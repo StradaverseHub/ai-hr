@@ -52,7 +52,7 @@ describe('e87723c4 merit matrix versions and review binding',()=>{
   await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);people.length=0;
   const [adminPerson]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Fictional Group Rewards editor',primaryEmail:'editor@merit-matrix.test'}).returning();
   await owner.db.update(schema.appUser).set({personId:adminPerson.id}).where(eq(schema.appUser.id,admin.userId!));admin={...admin,personId:adminPerson.id};
-  await keepCarriedRewardsAdmin(admin); // 6b85f06a (8610): the administrator acts as the kept HR Admin (Rewards)
+  await keepCarriedRewardsAdmin(admin); // 6b85f06a (8890): the administrator acts as the kept HR Admin (Rewards)
   const [unit]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'MM',name:'Merit matrix unit'}).returning();bu=unit.id;
   const [grade]=await owner.db.insert(schema.jobGrade).values({tenantId:b.tenantId,code:'12',name:'Grade 12'}).returning();
   // RM 4,000 is below CR 0.90 of the fixture's grade 12 midpoint (RM 5,000); RM 5,000 is at it.

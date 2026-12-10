@@ -2,6 +2,8 @@
 -- docs/adr/2026-12-08-rewards-access-single-owner.md records the decision; it replaces decision 4 of
 -- docs/adr/2026-12-02-rewards-full-config-rights.md and the df0567ea amendment of
 -- docs/adr/2026-11-30-reward-desk-limits-rules-access.md ("Security Center HR Admins keep Rewards rights").
+-- Allocated 8890 / idx 12290 / when 1795495008890 (renumbered from 8610 above the landed 8690, owner decision of
+-- 8 December 2026; docs/MIGRATION-ALLOCATION.md).
 --
 -- Security Center roles (role_assignment hr_admin / super_admin, app.is_group_admin(), app.is_admin(), app.has_role_for)
 -- stop giving any Rewards access. Every Rewards authority below reads Rewards-owned grants only:
@@ -36,7 +38,7 @@
 -- Applies as the restricted ai_hr_owner: CREATE OR REPLACE of owner-owned functions only (owner, SECURITY DEFINER, pinned
 -- search path and grants kept), two new tables with row security on, no policy and no application grant (the owner definers only, as 8410), one widened CHECK, one nullable
 -- column. No policy text changes. Rollback (manual, only if never relied upon): restate the 0524, 0681, 0947, 2250, 5580,
--- 8050, 8070, 8100, 8110, 8120, 8170, 8270 and 8410 bodies named below, delete hr_admin reward_scope_grant rows, restore
+-- 8050, 8070, 8100, 8110, 8120, 8170, 8270 and 8410 bodies named below (with the 8510 and 8670 edits), delete hr_admin reward_scope_grant rows, restore
 -- NOT NULL on reward_scope_grant.cycle_id and its role CHECK, and drop the two new tables and the new functions.
 
 -- 1. HR Admin (Rewards) for named companies, in the scope grant store.
@@ -277,7 +279,8 @@ CREATE OR REPLACE FUNCTION app.reward_config_editor_anywhere() RETURNS boolean L
   OR cardinality(app.reward_hr_admin_company_ids())>0)
 $$;
 --> statement-breakpoint
--- 8410 body; the HR Admin companies are the named companies of a current HR Admin (Rewards) grant (one statement).
+-- 8410 body as 8510 left it (voided employments filtered); the HR Admin companies are the named companies of a current
+-- HR Admin (Rewards) grant (one statement).
 CREATE OR REPLACE FUNCTION app.reward_config_editor_companies() RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  WITH principal AS MATERIALIZED(
@@ -285,7 +288,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
    coalesce(app.reward_full_config_admin(),false)
     OR EXISTS(SELECT 1 FROM app.reward_current_group_roles() g(role) WHERE g.role IN('gr','ctro')) AS whole_group,
    NOT app.login_blocked_on(u.id,d.today) AS seat_login,
-   EXISTS(SELECT 1 FROM public.employment e WHERE e.tenant_id=u.tenant_id AND e.person_id=u.person_id AND e.tender_resignation_date<=d.today
+   EXISTS(SELECT 1 FROM public.employment e WHERE e.tenant_id=u.tenant_id AND e.person_id=u.person_id AND e.voided_at IS NULL AND e.tender_resignation_date<=d.today
     AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR d.today<=least(e.resignation_date,e.last_working_date,e.terminated_on))) AS on_notice
   FROM public.app_user u CROSS JOIN (SELECT timezone('Asia/Kuala_Lumpur',now())::date AS today) d
   WHERE app.current_user_id() IS NOT NULL AND u.id=app.current_user_id() AND u.tenant_id=app.current_tenant_id()
@@ -471,7 +474,8 @@ BEGIN
   'label',left(coalesce(holder,'Rewards user') || ' · ' || role_label || ' (whole group)',300),'highImpact',action='revoked');
 END $$;
 --> statement-breakpoint
--- 8120 people list; the same audience that may save (full set-up rights, or the first set-up door).
+-- 8120 people list as 8510 left it (voided employments filtered); the same audience that may save (full set-up rights,
+-- or the first set-up door).
 CREATE OR REPLACE FUNCTION app.reward_group_grant_people() RETURNS TABLE(user_id uuid, name text, email text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  WITH gate AS (SELECT (coalesce(app.reward_full_config_admin(),false) OR coalesce(app.reward_access_bootstrap_allowed(),false)) AND coalesce(app.reward_not_viewing_as(),false) AS ok,
@@ -479,7 +483,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
  SELECT u.id, p.full_name, p.primary_email
  FROM gate g CROSS JOIN public.app_user u JOIN public.person p ON p.id=u.person_id AND p.tenant_id=u.tenant_id
  WHERE g.ok AND u.tenant_id=app.current_tenant_id() AND u.archived_at IS NULL AND NOT app.login_blocked(u.id)
-  AND EXISTS(SELECT 1 FROM public.employment e WHERE e.tenant_id=u.tenant_id AND e.person_id=u.person_id AND e.hired_on<=g.today AND e.blacklisted_at IS NULL
+  AND EXISTS(SELECT 1 FROM public.employment e WHERE e.tenant_id=u.tenant_id AND e.person_id=u.person_id AND e.voided_at IS NULL AND e.hired_on<=g.today AND e.blacklisted_at IS NULL
    AND (least(e.resignation_date,e.last_working_date,e.terminated_on) IS NULL OR g.today<=least(e.resignation_date,e.last_working_date,e.terminated_on)))
  ORDER BY p.full_name, u.id LIMIT 5000
 $$;
@@ -630,7 +634,8 @@ $$;
 --> statement-breakpoint
 -- 8170 body; holders are Rewards grants only (the platform HR Admin UNION is gone, HR Admin (Rewards) for named companies
 -- joins), and a group_role / access change also reaches the person it is about. The final line still only gates the
--- notification dispatcher's own call context.
+-- notification dispatcher's own call context. Keeps 8510 (voided employments filtered) and 8670 (still employed:
+-- terminated_on empty or later than today in Kuala Lumpur; a blocked login is not addressed).
 CREATE OR REPLACE FUNCTION app.reward_config_change_recipients(wanted_change uuid) RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  WITH change AS (
   SELECT c.* FROM public.reward_config_change c WHERE c.id=wanted_change AND c.tenant_id=app.current_tenant_id()
@@ -659,13 +664,14 @@ CREATE OR REPLACE FUNCTION app.reward_config_change_recipients(wanted_change uui
  SELECT DISTINCT e.id FROM holder h
   JOIN change c ON true
   JOIN public.app_user a ON a.id=h.user_id AND a.tenant_id=c.tenant_id
-  JOIN public.employment e ON e.person_id=a.person_id AND e.tenant_id=a.tenant_id
+  JOIN public.employment e ON e.person_id=a.person_id AND e.tenant_id=a.tenant_id AND e.voided_at IS NULL
  WHERE a.archived_at IS NULL AND a.person_id IS NOT NULL AND a.person_id IS DISTINCT FROM c.actor_person_id AND a.id IS DISTINCT FROM c.actor_id
-  AND e.hired_on<=timezone('Asia/Kuala_Lumpur',now())::date AND e.terminated_on IS NULL
+  AND e.hired_on<=timezone('Asia/Kuala_Lumpur',now())::date AND (e.terminated_on IS NULL OR e.terminated_on>timezone('Asia/Kuala_Lumpur',now())::date) AND NOT app.login_blocked(a.id)
   AND app.is_admin() AND (app.current_user_id() IS NULL OR app.is_group_admin());
 $$;
 --> statement-breakpoint
 -- 8270 body; holders are Rewards grants only (the platform HR Admin UNION is gone). The final line gates the dispatcher.
+-- Keeps 8510 (voided employments filtered) and 8670 (the still-employed and blocked-login rules).
 CREATE OR REPLACE FUNCTION app.reward_data_sync_recipients(p_run uuid,p_hr_admin boolean) RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
  WITH run AS(SELECT r.tenant_id FROM public.reward_data_sync_run r WHERE r.id=p_run AND r.tenant_id=app.current_tenant_id() AND r.actor_kind='system'),
@@ -674,8 +680,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
    WHERE g.active AND (g.role='gr' OR (p_hr_admin AND g.role='hr_admin')) AND app.reward_group_person_eligible(g.user_id))
  SELECT DISTINCT e.id FROM holder h JOIN run ON true
   JOIN public.app_user a ON a.id=h.user_id AND a.tenant_id=run.tenant_id
-  JOIN public.employment e ON e.person_id=a.person_id AND e.tenant_id=a.tenant_id
- WHERE a.archived_at IS NULL AND a.person_id IS NOT NULL AND e.hired_on<=timezone('Asia/Kuala_Lumpur',now())::date AND e.terminated_on IS NULL
+  JOIN public.employment e ON e.person_id=a.person_id AND e.tenant_id=a.tenant_id AND e.voided_at IS NULL
+ WHERE a.archived_at IS NULL AND a.person_id IS NOT NULL AND e.hired_on<=timezone('Asia/Kuala_Lumpur',now())::date AND (e.terminated_on IS NULL OR e.terminated_on>timezone('Asia/Kuala_Lumpur',now())::date) AND NOT app.login_blocked(a.id)
   AND app.is_admin() AND (app.current_user_id() IS NULL OR app.is_group_admin())
 $$;
 --> statement-breakpoint

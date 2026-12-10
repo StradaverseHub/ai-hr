@@ -73,7 +73,7 @@ async function main(){
   const {resolveEntitlementsTx}=await load('core/entitlements.ts');
   const entitlements=await client.withTenant(input.ctx,(tx:ReadTx)=>resolveEntitlementsTx(tx,input.ctx.tenantId));
   let ctx={...input.ctx,personId:maker.person_id,entitlements};
-  // 8610 (6b85f06a): Security Center roles give no Rewards access. Where 8610 is installed the maker acts as a kept
+  // 8890 (6b85f06a): Security Center roles give no Rewards access. Where 8890 is installed the maker acts as a kept
   // whole-group HR Admin (Rewards), which needs a current employment. The seed child gives the maker one in the copied
   // company and department (an assignment from its hire date, so a Group structure run has no failed row) before the
   // twins are cut, so both hold the same rows; no company row is written. The grant row has no clock or generated id.

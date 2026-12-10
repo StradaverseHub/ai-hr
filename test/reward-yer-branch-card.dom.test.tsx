@@ -114,4 +114,20 @@ describe('a40dcebd Data Centre YER Branch',()=>{
   expect(screen.getByText('YER Branch "BTW" is not in the Branch performance rating table for 2026')).toBeTruthy();
   expect((screen.getByRole('button',{name:'Save 1 row'}) as HTMLButtonElement).disabled).toBe(false);
  });
+ // 6035dd7a: a person without a Data Centre value shows the live branch named by their employee record as their YER
+ // Branch; only a person with neither (or without a segment) is marked missing.
+ it.each(Object.keys(copies) as (keyof typeof copies)[])('shows the employee record\'s branch as the default YER Branch in %s',async locale=>{
+  const shown:RewardYerView={...view,total:2,missing:1,more:false,rows:[
+   person(5,{hrBranch:'klg',branchId:null,branchCode:null,branchName:null,branchArchived:null,defaultBranchId:'b1',defaultBranchCode:'KLG',defaultBranchName:'Klang',segment:'Sales',source:'edited',unitId:null}),
+   person(6,{hrBranch:'klg',branchId:null,branchCode:null,branchName:null,branchArchived:null,defaultBranchId:'b1',defaultBranchCode:'KLG',defaultBranchName:'Klang',segment:null,source:null,revision:null,updatedAt:null,updatedByName:null,unitId:null})]};
+  await card(locale,{tab:'up'},shown);
+  const fromRecord=copies[locale].rewardBranchRatings.yer.fromRecord;
+  expect(within(yerRow('P20105')).getByText('KLG · Klang')).toBeTruthy();
+  expect(within(yerRow('P20105')).getByText(fromRecord)).toBeTruthy();
+  expect(yerRow('P20105').className).not.toContain('bg-red-50');
+  // The record's branch alone does not supply the segment: still missing.
+  expect(within(yerRow('P20106')).getByText(fromRecord)).toBeTruthy();
+  expect(yerRow('P20106').className).toContain('bg-red-50');
+ });
 });
+

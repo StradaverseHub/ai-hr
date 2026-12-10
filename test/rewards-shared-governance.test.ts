@@ -23,7 +23,7 @@ beforeEach(async()=>{
  await establishRewardMembership(admin,{tenantId:b.tenantId,companyId:companyB,businessUnitId:buB,year});
 });
 afterAll(closeAll);
-/** 8610: a company HR Admin (Rewards) grant follows the test's move of the person's administered company (fixture write). */
+/** 8890: a company HR Admin (Rewards) grant follows the test's move of the person's administered company (fixture write). */
 const moveRewardsScope=(userId:string,companyId:string)=>owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
  await tx.execute(sql`update reward_scope_grant set company_ids=array[${companyId}::uuid] where tenant_id=${b.tenantId}::uuid and user_id=${userId}::uuid and role='hr_admin' and status='active'`);});
 const group=(targets=[{companyId:b.companyId,businessUnitId:buA}])=>saveRewardPolicyGroup(admin,{groupId:null,expectedRevision:0,name:`Fictional ${randomUUID()}`,policy:completeSharedRewardPolicy(year),targets});

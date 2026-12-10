@@ -13,9 +13,9 @@
  * `array_agg(c.id ORDER BY c.id) WHERE app.reward_config_editor(c.id)` over the tenant's companies, and both equal an
  * independently written expected set. The 8410 policy-timing limits are in reward-er-cases-8410-policy-timing.test.ts,
  * unchanged.
- * Board 6b85f06a (migration 8610): Security Center roles give no Rewards access, so every HR Admin persona above now
+ * Board 6b85f06a (migration 8890): Security Center roles give no Rewards access, so every HR Admin persona above now
  * edits no company, and HR Admin (Rewards) holders (a whole-group grant; a company-scoped reward_scope_grant, current or
- * revoked) are added. The old-body comparison is against 8610's own app.reward_config_editor. Fictional data only. */
+ * revoked) are added. The old-body comparison is against 8890's own app.reward_config_editor. Fictional data only. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {eq,sql} from 'drizzle-orm';
@@ -82,12 +82,12 @@ beforeAll(async()=>{
  await groupRole(ctro.userId,'ctro',true,null);await groupRole(gr.userId,'gr',true,null);
  await groupRole(inactive.userId,'ctro',false,null);await groupRole(expired.userId,'ctro',true,sql`${KL_TODAY}-1`);
 
- // 8610: HR Admin (Rewards) for the whole group; HR Admin (Rewards) for C[13] and C[23] (current) and a revoked grant
+ // 8890: HR Admin (Rewards) for the whole group; HR Admin (Rewards) for C[13] and C[23] (current) and a revoked grant
  // for C[33] on another login.
  const rewardsAdmin=await user(),companyRewardsAdmin=await user(),revokedRewardsAdmin=await user();
  await groupRole(rewardsAdmin.userId,'hr_admin',true,null);
  const hrScope=(userId:string,companies:readonly string[],status:'active'|'revoked')=>replica(tx=>tx.execute(sql`insert into reward_scope_grant(tenant_id,cycle_id,user_id,role,whole_group,company_ids,valid_from,status,reason,updated_by)
-  values(${b.tenantId}::uuid,null,${userId}::uuid,'hr_admin',false,${`{${companies.join(',')}}`}::uuid[],'2020-01-01',${status},'Fictional HR Admin (Rewards) for the 8610 equivalence fixture',${group.userId!}::uuid)`));
+  values(${b.tenantId}::uuid,null,${userId}::uuid,'hr_admin',false,${`{${companies.join(',')}}`}::uuid[],'2020-01-01',${status},'Fictional HR Admin (Rewards) for the 8890 equivalence fixture',${group.userId!}::uuid)`));
  await hrScope(companyRewardsAdmin.userId,[C[13],C[23]],'active');await hrScope(revokedRewardsAdmin.userId,[C[33]],'revoked');
 
  // Setup grants: CTRO on C[10] and C[20], Group Rewards on C[30]; inactive on C[40], expired on C[50], future on C[60].
@@ -153,7 +153,7 @@ beforeAll(async()=>{
 
  const all=C;
  personas.push(
-  // 8610: a Security Center HR Admin role edits nothing in Rewards, whatever its reach.
+  // 8890: a Security Center HR Admin role edits nothing in Rewards, whatever its reach.
   {label:'group-wide Security Center HR Admin (no Rewards grant)',ctx:group,tenantId:b.tenantId,expected:[]},
   {label:'Security Center HR Admin of every company, company by company',ctx:fixture.personas.multi,tenantId:b.tenantId,expected:[]},
   {label:'single-company Security Center HR Admin',ctx:fixture.personas.single,tenantId:b.tenantId,expected:[]},

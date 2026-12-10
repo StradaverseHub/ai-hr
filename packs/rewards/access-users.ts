@@ -12,7 +12,7 @@
  *    reward_group_role_grant through app.reward_group_grant_save, by a holder of full set-up rights (Group Rewards, HR
  *    Admin (Rewards) or CTRO for the whole group); Group Rewards also once through the first set-up door (a group
  *    administrator while the company group has no current Group Rewards). Never oneself.
- *  - Pending confirmation (the one-time carry-over of Security Center admins, 8610): Group Rewards keeps (the grant is
+ *  - Pending confirmation (the one-time carry-over of Security Center admins, 8890): Group Rewards keeps (the grant is
  *    written by the writers above) or revokes each row with app.reward_access_carryover_decide.
  * Each change writes one Activity row in the database; this module sends the notice (the person affected and the Rewards
  * owners, app.reward_config_change_recipients). */

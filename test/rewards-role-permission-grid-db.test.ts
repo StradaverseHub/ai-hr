@@ -23,8 +23,8 @@ import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 let b:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);
-// Board 6b85f06a (8610): Security Center roles give no Rewards access; administrator actors hold the HR Admin (Rewards)
-// grants the 8610 carry-over keeps for them (test/helpers/rewards-owner.ts).
+// Board 6b85f06a (8890): Security Center roles give no Rewards access; administrator actors hold the HR Admin (Rewards)
+// grants the 8890 carry-over keeps for them (test/helpers/rewards-owner.ts).
 beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await keepCarriedRewardsAdmin(adminCtx(b));});
 
 type Change={role:(typeof rewardAccessRoles)[number];capability:string;after:'full'|'step'|'view'|'none'};

@@ -45,7 +45,7 @@ export async function rewardUnitCoverage(tx: Tx, unitIds: string[]): Promise<Rew
  *  count and its coverage names. One statement; the database returns rows only to people who administer Rewards access
  *  (full set-up rights, an eligible per-review Group Rewards seat, or the first set-up door) and none to anyone else.
  *  Board df0567ea (8120): also HR Admin (Rewards), each grant's dates and reason and old company-scoped set-up grants
- *  (source 'setup'). Board 6b85f06a (8610): Security Center roles are not listed (they give no Rewards access). */
+ *  (source 'setup'). Board 6b85f06a (8890): Security Center roles are not listed (they give no Rewards access). */
 export type RewardGroupRoleHolder = { userId: string; name: string; email: string | null; role: 'gr' | 'ctro' | 'ec' | 'hr_admin'; active: boolean; eligible: boolean;
   revision: number; changedOn: string | null; validFrom: string | null; validTo: string | null; reason: string | null; source: 'grant' | 'setup';
   setupId: string | null; companyId: string | null; companyName: string | null; current: boolean };

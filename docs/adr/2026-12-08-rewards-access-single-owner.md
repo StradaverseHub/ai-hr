@@ -1,7 +1,7 @@
 # Rewards access has one owner: Access › Users
 
 Date: 8 December 2026. Board item 6b85f06a ("Keep Rewards access separate from Security Center roles", approved plan).
-Migration 8610 (`db/migrations/8610_reward_access_single_owner.sql`). Amends
+Migration 8890 (`db/migrations/8890_reward_access_single_owner.sql`). Amends
 [2026-12-02-rewards-full-config-rights.md](2026-12-02-rewards-full-config-rights.md) (decisions 1 and 4) and the
 df0567ea amendment of [2026-11-30-reward-desk-limits-rules-access.md](2026-11-30-reward-desk-limits-rules-access.md).
 
@@ -29,12 +29,12 @@ revokes it.
    Admin (Rewards) grant, or a company-scoped HR Admin (Rewards) grant naming that company. Company-scoped holders have
    no set-up rights for the group (decision 1 of the full-config ADR still applies only to whole-group holders). A
    Rewards-only whole-group HR Admin grant made under df0567ea now also answers "HR Admin of the company" — the one
-   documented widening, proved in `test/reward-access-8610-upgrade.test.ts`; before 8610 only Security Center gave it.
+   documented widening, proved in `test/reward-access-8890-upgrade.test.ts`; before 8890 only Security Center gave it.
 3. **The first set-up door.** While a group has no current Group Rewards person
    (`app.reward_config_group_rewards_reachable()` is false) the Security Center group administrator may name the first
    Group Rewards person, never themself and no other role (`app.reward_access_bootstrap_allowed()`; Activity action
    `bootstrap-granted`). Once a Group Rewards person exists the door is shut.
-4. **The one-time carry-over.** 8610 lists every live login that held `hr_admin` or `super_admin` in `role_assignment`
+4. **The one-time carry-over.** 8890 lists every live login that held `hr_admin` or `super_admin` in `role_assignment`
    and no current Rewards grant, seat, scope grant or set-up grant (`reward_access_carryover`, owner only, one row per
    person, populated by the owner-only `app.reward_access_carryover_populate()` inside the migration). The proposed role is
    HR Admin (Rewards); the proposed scope is what the person effectively had: the whole group for a system administrator

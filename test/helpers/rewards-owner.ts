@@ -1,4 +1,4 @@
-/** Board 6b85f06a (migration 8610): Security Center roles (role_assignment hr_admin / super_admin) give no Rewards access.
+/** Board 6b85f06a (migration 8890): Security Center roles (role_assignment hr_admin / super_admin) give no Rewards access.
  * A fixture that needs a Rewards administrator gives the login a Rewards grant, exactly as Access › Users does:
  * a whole-group reward_group_role_grant (HR Admin (Rewards) by default: the rights the Security Center group administrator
  * used to have in Rewards). The grant holder must be a current employee (app.reward_group_person_eligible), so a login
@@ -56,12 +56,12 @@ export async function grantRewardsToContext(ctx:{tenantId:string;userId?:string|
  await grantRewardsWholeGroup({tenantId:ctx.tenantId},roles,ctx.userId);
 }
 
-/** The Security Center administrator a fixture acts as, as Access › Users would record it after the 8610 carry-over was
+/** The Security Center administrator a fixture acts as, as Access › Users would record it after the 8890 carry-over was
  *  kept: a group-wide HR Admin or system administrator becomes HR Admin (Rewards) for the whole group; a company HR Admin
  *  becomes HR Admin (Rewards) for those companies. Anyone else is left alone. Idempotent. */
 export async function keepCarriedRewardsAdmin(ctx:{tenantId:string;userId?:string|null;personId?:string|null;roles?:readonly string[];grants?:readonly {role:string;companyId:string|null}[]}){
  if(!ctx.userId)return;
- // Only where 8610 is installed: an upgrade test's older prefix keeps its own Security Center behaviour.
+ // Only where 8890 is installed: an upgrade test's older prefix keeps its own Security Center behaviour.
  const [installed]=await owner.db.execute<{on:boolean}>(sql`select to_regclass('public.reward_access_carryover') is not null as on`);
  if(!installed?.on)return;
  const admin=(r:string)=>r==='hr_admin'||r==='super_admin';

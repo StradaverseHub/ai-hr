@@ -165,7 +165,7 @@ Owner-approved plan df0567ea (migration 8120). Supersedes the "whole-group roles
 
 ## Amendment, 8 December 2026: Rewards access has one owner (board 6b85f06a)
 
-Migration 8610; see [2026-12-08-rewards-access-single-owner.md](2026-12-08-rewards-access-single-owner.md). Amends the
+Migration 8890; see [2026-12-08-rewards-access-single-owner.md](2026-12-08-rewards-access-single-owner.md). Amends the
 df0567ea amendment above:
 
 - **HR Admin granted here is Rewards-only** stays, and is now the only HR Admin in Rewards: people who hold HR Admin in

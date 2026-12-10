@@ -21,7 +21,8 @@ import {parseCsvWithLineNumbers} from '../../lib/csv';
 import {setupPersonTx,setupReadTenant,setupTenant} from './setup-data';
 import {setupReason,setupYear} from './setup-model';
 import {recordRewardConfigChangeTx} from './config-change';
-import {rewardConfigSummary,type RewardConfigAffected,type RewardConfigLine} from './config-change-model';
+import {REWARD_CONFIG_LINE_LIMIT,rewardConfigSummary,type RewardConfigAffected,type RewardConfigLine} from './config-change-model';
+import {todayInKualaLumpur} from '../../lib/hr-date';
 import {BRANCH_RATING_UPLOAD_MAX_ROWS,YER_BRANCH_UPLOAD_MAX_ROWS,classifyBranchRatingUpload,classifyYerUpload,yerUploadCodes,
  type BranchRatingUploadPreview,type RewardBranchRating,type YerUploadFacts,type YerUploadPreview} from './branch-ratings-model';
 
@@ -52,15 +53,52 @@ function mapped(error:unknown):never{
 export const REWARD_BRANCH_RECALC_KIND='reward_branch_recalc';
 export type RewardBranchReach={unitId:string;companyId:string;status:string;opened:boolean;label:string};
 export type RewardBranchRatingRow={id:string;code:string;name:string;companyId:string;company:string;systemLabelId:string|null;systemLabel:string|null;
- rating:RewardBranchRating|null;suppliedByPersonId:string|null;suppliedByName:string|null;suppliedOn:string|null;note:string|null;archived:boolean;revision:number;headcount:number};
+ rating:RewardBranchRating|null;suppliedByPersonId:string|null;suppliedByName:string|null;suppliedOn:string|null;note:string|null;archived:boolean;revision:number;headcount:number;
+ /** 6035dd7a: headcount minus the people not bonus-eligible; null when the company has no branch-factor review this year. */
+ bonusEligible?:number|null};
+/** 6035dd7a: how the year's headcount was counted (as at refDate; Provisional before 31 December) and its reconciliation:
+ *  tagged (every branch's headcount) + untagged = total, unless crossCompany people (a Data Centre value naming another
+ *  company's branch) are counted on neither side. */
+export type RewardBranchCount={refDate:string;finalOn:string;provisional:boolean;total:number;untagged:number;crossCompany:number;tagged:number;fromRecord:number;companies:number};
 export type RewardBranchRatingsView={year:number;canManage:boolean;rows:RewardBranchRatingRow[];
- checks:{unrated:number;unratedWithStaff:number;missing:number;empty:number};labels:{id:string;value:string;label:string}[];
+ checks:{unrated:number;unratedWithStaff:number;missing:number;empty:number};count?:RewardBranchCount;labels:{id:string;value:string;label:string}[];
  companies:{id:string;name:string;branchFactor:boolean}[];pbps:{personId:string;name:string}[];previous:{year:number;branches:number;reviewBranches:number}};
 
-/** The Matrices › Branch factors rating table of a reward year, or null without view rights. One statement. */
-export async function rewardBranchRatingsView(ctx:SessionContext,year:number):Promise<RewardBranchRatingsView|null>{
- const y=setupYear.parse(year);
- return setupReadTenant(ctx,async tx=>(await tx.execute<{v:RewardBranchRatingsView|null}>(sql`select app.reward_branch_ratings(${y}) as v`))[0]?.v??null);
+const isoDay=z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** The Matrices › Branch factors rating table of a reward year, or null without view rights. One statement. 6035dd7a:
+ *  headcount is counted from employee records as at 31 December of the year, or today (the HR date owner) before then. */
+export async function rewardBranchRatingsView(ctx:SessionContext,year:number,today:string=todayInKualaLumpur()):Promise<RewardBranchRatingsView|null>{
+ const y=setupYear.parse(year),d=isoDay.parse(today);
+ return setupReadTenant(ctx,async tx=>(await tx.execute<{v:RewardBranchRatingsView|null}>(sql`select app.reward_branch_ratings(${y},${d}::date) as v`))[0]?.v??null);
+}
+
+// ── The headcount side panel (6035dd7a) ───────────────────────────────────────────────────────────────────────
+export type RewardBranchHeadcountKind='branch'|'untagged'|'cross';
+export type RewardBranchIneligibleReason='not_in_review'|'left'|'notice'|'not_confirmed'|'senior'|'ec'|'er_case'|'no_review';
+export type RewardBranchHeadcountPerson={employmentId:string;name:string;employeeCode:string;company:string|null;grade:string|null;segment:string|null;
+ eligible:boolean|null;reason:RewardBranchIneligibleReason|null;source:'datacentre'|'employee_record'|null;branchCode:string|null;key:[string,string,string]};
+export type RewardBranchHeadcountPage={year:number;kind:RewardBranchHeadcountKind;branchId:string|null;refDate:string;provisional:boolean;canManage:boolean;
+ branch:{id:string;code:string;name:string;company:string|null}|null;total:number;more:boolean;rows:RewardBranchHeadcountPerson[]};
+export const REWARD_BRANCH_HEADCOUNT_PAGE_SIZE=50;
+const headcountQuery=z.object({year:setupYear,kind:z.enum(['branch','untagged','cross']),branchId:z.uuid().nullable().optional(),
+ after:z.tuple([z.string().max(400),z.string().max(400),z.string().max(40)]).nullable().optional()}).strict()
+ .refine(q=>(q.kind==='branch')===!!q.branchId,{message:'A branch is needed for its headcount, and only then.'});
+/** One keyset page of the people a headcount counts, with names only for those who may see the Data Centre YER Branch
+ *  list (maintainers: everyone; a PBP: their released reviews' people); null for everyone else. One statement. */
+export async function rewardBranchHeadcountPeople(ctx:SessionContext,raw:unknown,today:string=todayInKualaLumpur()):Promise<RewardBranchHeadcountPage|null>{
+ const q=headcountQuery.parse(raw),d=isoDay.parse(today);
+ const after=q.after?sql`ARRAY[${q.after[0]},${q.after[1]},${q.after[2]}]::text[]`:sql`NULL::text[]`;
+ return setupReadTenant(ctx,async tx=>{
+  try{return(await tx.execute<{v:RewardBranchHeadcountPage|null}>(sql`select app.reward_branch_headcount_people(${q.year},${d}::date,${q.kind},${q.branchId??null}::uuid,${after},${REWARD_BRANCH_HEADCOUNT_PAGE_SIZE}) as v`))[0]?.v??null;}
+  catch(error){mapped(error);}
+ });
+}
+type HeadcountMove={branchId:string;code:string;name:string;before:number;after:number};
+/** Activity lines for the branches whose headcount a YER Branch change moved; the people lines fill the rest of the
+ *  summary's line limit, so the headcount lines are never cut off. */
+function withHeadcountLines(people:RewardConfigLine[],moves:readonly HeadcountMove[]|undefined):RewardConfigLine[]{
+ const head=(moves??[]).slice(0,REWARD_CONFIG_LINE_LIMIT).map(m=>({key:`headcount:${m.branchId}`,label:`Headcount · ${m.code} · ${m.name}`,before:String(m.before),after:String(m.after)}));
+ return[...head,...people.slice(0,Math.max(0,REWARD_CONFIG_LINE_LIMIT-head.length))];
 }
 
 /** After a change: one recalculation job for the reached reviews already open to their Company CEO (none for drafts). */
@@ -125,7 +163,9 @@ export async function previewRewardBranchRatingUpload(ctx:SessionContext,raw:{ye
 
 // ── YER Branch in Data Centre (a40dcebd) ──────────────────────────────────────────────────────────────────────
 export type RewardYerRow={employmentId:string;employeeCode:string|null;name:string|null;companyId:string;company:string;hrBranch:string|null;branchId:string|null;branchCode:string|null;
- branchName:string|null;branchArchived:boolean|null;segment:string|null;source:'upload'|'edited'|'copied'|'backfill'|null;revision:number|null;updatedAt:string|null;updatedByName:string|null;unitId:string;
+ branchName:string|null;branchArchived:boolean|null;
+ /** 6035dd7a: the live branch of the person's company named by the Branch on their employee record (used when Data Centre has none). */
+ defaultBranchId?:string|null;defaultBranchCode?:string|null;defaultBranchName?:string|null;segment:string|null;source:'upload'|'edited'|'copied'|'backfill'|null;revision:number|null;updatedAt:string|null;updatedByName:string|null;unitId:string|null;
  key:[string,string,string,string]};
 export type RewardYerView={year:number;canManage:boolean;total:number;missing:number;more:boolean;rows:RewardYerRow[];branches:{id:string;code:string;name:string;companyId:string;rating:string|null}[];
  companies:{id:string;name:string}[];previous:{year:number;values:number}};
@@ -174,13 +214,13 @@ export async function saveRewardYerBranches(ctx:SessionContext,raw:unknown){
  if(reason&&reason.length<10)throw fail('reason');
  return setupTenant(ctx,async tx=>{
   await setupPersonTx(tx);
-  let saved:{added:number;updated:number;changed:YerChange[];reach:RewardBranchReach[]};
+  let saved:{added:number;updated:number;changed:YerChange[];reach:RewardBranchReach[];headcount?:HeadcountMove[]};
   try{const [r]=await tx.execute<{v:typeof saved}>(sql`select app.reward_yer_branch_save(${p.year},${JSON.stringify(p.rows)}::jsonb,${p.source},${reason}) as v`);saved=r.v;}catch(error){mapped(error);}
   const count=saved.added+saved.updated;
   if(!count)return{added:0,updated:0,jobId:null};
   const label=`YER Branch ${p.year}`;
   const lines:RewardConfigLine[]=saved.changed.map(c=>({key:c.employmentId,label:'Employee',before:c.beforeBranch===null&&c.beforeSegment===null?null:yerText(c.beforeBranch,c.beforeSegment),after:yerText(c.afterBranch,c.afterSegment)}));
-  const summary={...rewardConfigSummary({area:'yer_branch',itemLabel:label,lines,affected:affectedOf(saved.reach)}),changedCount:count};
+  const summary={...rewardConfigSummary({area:'yer_branch',itemLabel:label,lines:withHeadcountLines(lines,saved.headcount),affected:affectedOf(saved.reach)}),changedCount:count};
   const changeId=await recordRewardConfigChangeTx(tx,ctx,{area:'yer_branch',action:p.source==='upload'?'uploaded':'edited',itemId:null,itemLabel:label,companyIds:[],versionRef:String(p.year),
    reason:reason??(p.source==='upload'?`Uploaded ${count} YER Branch values`:'Edited a YER Branch value'),summary});
   try{return{added:saved.added,updated:saved.updated,jobId:await queueRecalcTx(tx,ctx,p.year,'yer_branch',saved.reach,changeId)};}catch(error){mapped(error);}
@@ -192,12 +232,12 @@ export async function copyRewardYerBranches(ctx:SessionContext,raw:{year:number;
  if(reason&&(reason.length<10||reason.length>4000))throw fail('reason');
  return setupTenant(ctx,async tx=>{
   await setupPersonTx(tx);
-  let copied:{copied:number;reach:RewardBranchReach[]};
+  let copied:{copied:number;reach:RewardBranchReach[];headcount?:HeadcountMove[]};
   try{const [r]=await tx.execute<{v:typeof copied}>(sql`select app.reward_yer_copy(${year},${reason}) as v`);copied=r.v;}catch(error){mapped(error);}
   if(!copied.copied)return{copied:0,jobId:null};
   const label=`YER Branch ${year}`;
   const changeId=await recordRewardConfigChangeTx(tx,ctx,{area:'yer_branch',action:'copied',itemId:null,itemLabel:label,companyIds:[],versionRef:String(year),
-   reason:reason??`Copied ${copied.copied} values from ${year-1}`,summary:{...rewardConfigSummary({area:'yer_branch',itemLabel:label,lines:[{key:'copied',label:`Copied from ${year-1}`,before:null,after:String(copied.copied)}],affected:affectedOf(copied.reach)}),changedCount:copied.copied}});
+   reason:reason??`Copied ${copied.copied} values from ${year-1}`,summary:{...rewardConfigSummary({area:'yer_branch',itemLabel:label,lines:withHeadcountLines([{key:'copied',label:`Copied from ${year-1}`,before:null,after:String(copied.copied)}],copied.headcount),affected:affectedOf(copied.reach)}),changedCount:copied.copied}});
   try{return{copied:copied.copied,jobId:await queueRecalcTx(tx,ctx,year,'yer_branch',copied.reach,changeId)};}catch(error){mapped(error);}
  });
 }

@@ -387,8 +387,18 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:11850,version:'7',when:1795495008450,tag:'8450_group_structure_restore',breakpoints:true},
  // Board 3a58ec92 — payroll_cycle's read rule asks payroll administration (and the employee's own payslips) once per statement.
  {idx:11870,version:'7',when:1795495008470,tag:'8470_payroll_cycle_admin_read',breakpoints:true},
+ // 8 Dec 2026 — Rewards never takes a voided employment into a review or an IR / ER case (no key or table change).
+ {idx:11890,version:'7',when:1795495008490,tag:'8490_reward_voided_employment',breakpoints:true},
+ // 8 Dec 2026 — the other Rewards readers filter voided employments (no key or table change).
+ {idx:11910,version:'7',when:1795495008510,tag:'8510_reward_voided_employment_reads',breakpoints:true},
+ // Board 6035dd7a — Branch performance rating headcount from employee records (company, then YER Branch), one set-wise read.
+ {idx:11990,version:'7',when:1795495008590,tag:'8590_reward_branch_headcount',breakpoints:true},
+ // Board 87757bca — Group structure publication in the background (one owner-only table keyed (run_id,tenant_id) to its run).
+ {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
+ {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
+ {idx:12090,version:'7',when:1795495008690,tag:'8690_reward_upload_checker_rule',breakpoints:true},
  // Board 6b85f06a — Rewards access single owner (two tenant-keyed tables, no company key).
- {idx:12010,version:'7',when:1795495008610,tag:'8610_reward_access_single_owner',breakpoints:true},
+ {idx:12290,version:'7',when:1795495008890,tag:'8890_reward_access_single_owner',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1897,7 +1907,25 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8470 (3a58ec92): payroll_cycle's read rule asks, once per statement, 8210's app.payroll_admin_company_ids() and the
    // cycles of the session's own payslips; the rule's role is the application's.
    {fn:'app.payroll_own_payslip_cycle_ids()',app:true},
-   // 8610 (6b85f06a): Rewards access has one owner. The principal check, the company HR Admin (Rewards) companies, the
+   {fn:'app.reward_branch_people(integer,date)',app:false},
+   {fn:'app.reward_branch_eligibility(integer,date)',app:false},
+   {fn:'app.reward_branch_ratings(integer,date)',app:true},
+   {fn:'app.reward_yer_scope(integer)',app:false},
+   {fn:'app.reward_branch_headcount_people(integer,date,text,uuid,text[],integer)',app:true},
+   {fn:'app.reward_branch_headcounts(integer)',app:false},
+   {fn:'app.reward_branch_headcount_moves(integer,jsonb,jsonb)',app:false},
+   // 8630 (87757bca): Publish, Retry, the job link, the job's plan / step / record / finish and the export rows are the
+   // application's (each re-checks its actor and job); the job-run check is internal.
+   {fn:'app.company_org_publication_job_run(uuid,uuid)',app:false},
+   {fn:'app.company_organisation_publication_start(uuid)',app:true},
+   {fn:'app.company_organisation_publication_retry(uuid)',app:true},
+   {fn:'app.company_organisation_publication_job(uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_plan(uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_step(uuid,uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_record(uuid,uuid,uuid)',app:true},
+   {fn:'app.company_organisation_publication_finish(uuid,uuid,jsonb)',app:true},
+   {fn:'app.company_organisation_run_report_rows(uuid)',app:true},
+   // 8890 (6b85f06a): Rewards access has one owner. The principal check, the company HR Admin (Rewards) companies, the
    // first set-up check, the company HR Admin (Rewards) writer, the carry-over decision, the list review and the owner
    // state read are the application's.
    {fn:'app.reward_grant_principal_current()',app:true},
@@ -3142,7 +3170,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.payroll_closed_run_change':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    // 8410 (5932fc04): the IR / ER case list; no application grant, reached only through the 8410 definers.
    'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
-   // 8610 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (8610 definers only).
+   // 8630 (87757bca): a run's background publication; no application grant, reached only through the 8630 definers.
+   'company_organisation_publication':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8890 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (8890 definers only).
    'reward_access_carryover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_access_review':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
@@ -3795,6 +3825,31 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const beforePayrollCycleRead=beforePerformancePrivileges.policies.find(isPayrollCycleRead),afterPayrollCycleRead=afterPerformancePrivileges.policies.find(isPayrollCycleRead);
   expect(beforePayrollCycleRead?.qual).toBe('(tenant_id = app.current_tenant_id())');expect(afterPayrollCycleRead?.qual).toBe(renderedPayrollCycleRead);
   expect({...afterPayrollCycleRead,qual:beforePayrollCycleRead?.qual}).toEqual(beforePayrollCycleRead);
+  // 8490 and 8510 add voided_at IS NULL to two existing reader-role employment policies (ALTER POLICY, same name, role
+  // and command). Each is checked exactly against an independently parsed predicate and then compared as it was before.
+  const voidedAmended=[
+   {name:'reward_setup_employment_source',role:'ai_hr_reward_setup_reader',using:'tenant_id=app.current_tenant_id() AND voided_at IS NULL AND app.reward_source_employment_scope(id,company_id)'},
+   {name:'reward_upload_notice_employment',role:'ai_hr_reward_upload_reader',using:'tenant_id=app.current_tenant_id() AND voided_at IS NULL'},
+  ];
+  const isVoidedAmended=(row:(typeof afterPerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='employment'&&voidedAmended.some(policy=>policy.name===row.policyname);
+  const renderedVoided=await storage.client.begin(async tx=>{
+   const quals=new Map<string,string>();
+   for(const policy of voidedAmended){
+    await tx.unsafe(`create policy approved_forward_reference on public.employment for select to ${policy.role} using (${policy.using})`);
+    const [row]=await tx<{qual:string}[]>`select qual from pg_policies where schemaname='public' and tablename='employment' and policyname='approved_forward_reference'`;
+    await tx.unsafe('drop policy approved_forward_reference on public.employment');quals.set(policy.name,row.qual);
+   }
+   return quals;
+  });
+  const beforeVoided=new Map(beforePerformancePrivileges.policies.filter(isVoidedAmended).map(row=>[String(row.policyname),row]));
+  const afterVoided=afterPerformancePrivileges.policies.filter(isVoidedAmended);
+  expect(beforeVoided.size).toBe(voidedAmended.length);expect(afterVoided).toHaveLength(voidedAmended.length);
+  for(const row of afterVoided){
+   const before=beforeVoided.get(String(row.policyname))!;
+   expect(before.qual,String(row.policyname)).not.toContain('voided_at');
+   expect(row.qual,String(row.policyname)).toBe(renderedVoided.get(String(row.policyname)));
+   expect({...row,qual:before.qual}).toEqual(before);
+  }
   const beforeSetupGrant=beforePerformancePrivileges.relations.find(row=>row.rel==='reward_setup_grant');
   expect(beforeSetupGrant).toBeTruthy();
   expect(await storage.client`select has_table_privilege('ai_hr_app','public.reward_setup_grant','INSERT') as ins,has_table_privilege('ai_hr_app','public.reward_setup_grant','UPDATE') as upd,
@@ -3812,13 +3867,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    expect(restored,fn).toEqual({app_execute:true});
    expect(afterPerformancePrivileges.functions.find(row=>row.fn===fn)?.acl,fn).toBe(beforeAclOf(fn));
   }
-  // 8610 (6b85f06a): the two 2250 stage rules are re-created so that HR Admin (Rewards) alone does not confine its holder
+  // 8890 (6b85f06a): the two 2250 stage rules are re-created so that HR Admin (Rewards) alone does not confine its holder
   // to a review stage; GR, CTRO and EC stay confined. Same names, commands, roles and restrictive form.
   const isStage8610=(row:Record<string,unknown>)=>row.schemaname==='public'&&(row.tablename==='reward_entry'&&row.policyname==='reward_entry_group_stage_update'||row.tablename==='reward_decision'&&row.policyname==='reward_decision_group_stage_insert');
   expect(beforePerformancePrivileges.policies.filter(isStage8610)).toHaveLength(2);
-  const stageAfter8610=afterPerformancePrivileges.policies.filter(isStage8610);
-  expect(stageAfter8610.map(row=>[row.tablename,row.permissive,row.roles])).toEqual(beforePerformancePrivileges.policies.filter(isStage8610).map(row=>[row.tablename,row.permissive,row.roles]));
-  for(const row of stageAfter8610)expect(String(row.with_check),row.policyname).toContain("g.role <> 'hr_admin'::text");
+  const stageAfter8890=afterPerformancePrivileges.policies.filter(isStage8610);
+  expect(stageAfter8890.map(row=>[row.tablename,row.permissive,row.roles])).toEqual(beforePerformancePrivileges.policies.filter(isStage8610).map(row=>[row.tablename,row.permissive,row.roles]));
+  for(const row of stageAfter8890)expect(String(row.with_check),row.policyname).toContain("g.role <> 'hr_admin'::text");
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
@@ -3828,7 +3883,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
     isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
-     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:row),
+     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row),
   };
   expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);

@@ -1,8 +1,11 @@
 'use server';
 import {redirect} from 'next/navigation';
+import {getTranslations} from 'next-intl/server';
 import {getSession} from '@/lib/session';
+import {publicErrorMessage} from '@/lib/public-error';
+import {BULK_JOB_ALREADY_RUNNING,BulkJobError} from '@/core/bulk-job';
 import {requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
-import {prepareCompanyOrganisationRun,decideCompanyOrganisationRun,processCompanyOrganisationRun,type CompanyOrganisationRunInput} from '@/core/company-organisation';
+import {prepareCompanyOrganisationRun,decideCompanyOrganisationRun,publishCompanyOrganisationRun,retryCompanyOrganisationPublication,CompanyOrganisationPublishError,type CompanyOrganisationRunInput} from '@/core/company-organisation';
 import {isCalendarDate} from '@/lib/calendar-date';
 // Board bdaae643 revision 2: the decision and Continue forms keep the app frame (ADR 0181 decision 4). From an
 // <ActionNavigateForm> the action returns the run address; from a plain form it redirects without revalidating (every
@@ -22,7 +25,27 @@ export async function decideOrganisationAction(form:FormData):Promise<ActionNavi
  await decideCompanyOrganisationRun(s,{id,digest:String(form.get('digest')),approve:decision==='approve',reason:String(form.get('reason')??'')});
  return go(form,`/admin/organization/organisation-tagging?runId=${id}`);
 }
-export async function processOrganisationAction(form:FormData):Promise<ActionNavigation>{
- const s=await getSession(),id=uuid(form.get('runId'));await processCompanyOrganisationRun(s,id);
- return go(form,`/admin/organization/organisation-tagging?runId=${id}`);
+/** Board 87757bca: Publish and Retry failed employees return at once; the background job updates the employees and the
+ * run page follows its progress. A refusal that changed nothing (no background worker, another publication still
+ * running, nothing left to retry, the feature still being installed) comes back as the page's error message. */
+async function refusalMessage(error:unknown){
+ const t=await getTranslations('organisationTagging.publication');
+ if(error instanceof CompanyOrganisationPublishError)return t(`refused.${error.code}`);
+ if(error instanceof BulkJobError&&error.status===503)return t('refused.installing');
+ if(error instanceof BulkJobError&&error.message===BULK_JOB_ALREADY_RUNNING)return t('refused.busy');
+ return publicErrorMessage(error);
+}
+async function publicationCommand(form:FormData,command:(id:string)=>Promise<unknown>):Promise<ActionNavigation>{
+ const id=uuid(form.get('runId')),href=`/admin/organization/organisation-tagging?runId=${id}`;
+ try{await command(id);}catch(error){
+  if(!(error instanceof CompanyOrganisationPublishError)&&!(error instanceof BulkJobError))throw error;
+  return go(form,`${href}&error=${encodeURIComponent(await refusalMessage(error))}`);
+ }
+ return go(form,href);
+}
+export async function publishOrganisationAction(form:FormData):Promise<ActionNavigation>{
+ const s=await getSession();return publicationCommand(form,id=>publishCompanyOrganisationRun(s,id));
+}
+export async function retryOrganisationPublicationAction(form:FormData):Promise<ActionNavigation>{
+ const s=await getSession();return publicationCommand(form,id=>retryCompanyOrganisationPublication(s,id));
 }

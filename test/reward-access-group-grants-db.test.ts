@@ -1,6 +1,6 @@
 /** Board df0567ea against the database (migration 8120, packs/rewards/access-users.ts and group-roles.ts): Group Rewards,
  * HR Admin and CTRO are granted, edited and revoked from Access › Users in one grant store (reward_group_role_grant).
- * Board 6b85f06a (8610): Security Center roles give no Rewards access and grant nothing here.
+ * Board 6b85f06a (8890): Security Center roles give no Rewards access and grant nothing here.
  * Fictional data only. It proves:
  *  - who may grant: a holder of Group Rewards, HR Admin (Rewards) or CTRO for the whole group, every role including
  *    Executive Chairman; never oneself (the same login or another login of the same person); a group administrator, a

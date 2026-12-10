@@ -1,4 +1,4 @@
-/** Board 6b85f06a (migration 8610): Rewards access has one owner, Access › Users. Against the database through the real
+/** Board 6b85f06a (migration 8890): Rewards access has one owner, Access › Users. Against the database through the real
  * service (packs/rewards/access-users.ts, group-roles.ts). Fictional data only. It proves:
  *  - Security Center roles give no Rewards access: a group-wide HR Admin, a company HR Admin and a system administrator
  *    are not Rewards administrators of any company, have no set-up rights, configure no company and open no ER case;
@@ -49,7 +49,7 @@ const facts=async(ctx:SessionContext)=>(await withTenant(ctx,tx=>tx.execute<{ful
   coalesce(app.reward_admin(${other}::uuid),false) as "adminOther",app.reward_config_editor_companies()::text[] as editor,
   coalesce(app.reward_er_case_allowed(),false) as er,array(select app.reward_current_group_roles()) as roles`)))[0];
 const NONE={full:false,adminOwn:false,adminOther:false,editor:[],er:false,roles:[]};
-/** A carry-over row as 8610 lists it (the migration's own list is proved in reward-access-8610-upgrade.test.ts). */
+/** A carry-over row as 8890 lists it (the migration's own list is proved in reward-access-8890-upgrade.test.ts). */
 async function carried(a:Actor,source:'super_admin'|'hr_admin_group'|'hr_admin_company',companies:string[]=[]){
  const [row]=await owner.db.execute<{id:string}>(sql`insert into reward_access_carryover(tenant_id,user_id,source_role,source_company_ids,proposed_whole_group,proposed_company_ids)
   values(${b.tenantId}::uuid,${a.userId}::uuid,${source},${`{${companies.join(',')}}`}::uuid[],${companies.length===0},${`{${companies.join(',')}}`}::uuid[]) returning id::text as id`);

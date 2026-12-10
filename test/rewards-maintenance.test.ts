@@ -150,7 +150,7 @@ describe('Rewards review maintenance and canonical scoped access', () => {
         let state = await rewardAccessAdministration(admin, [b.companyId]);
         const gr = state.reviews.find(r => r.id === id)!.coverage.roles.find(r => r.role === 'gr')!;
         expect(gr).toMatchObject({ required: true, wholeGroup: true });
-        // The administrator's own kept HR Admin (Rewards) grant (8610) is listed beside it; only Group Rewards is checked here.
+        // The administrator's own kept HR Admin (Rewards) grant (8890) is listed beside it; only Group Rewards is checked here.
         expect(state.wholeGroup.filter(w => w.role === 'gr')).toEqual([expect.objectContaining({ userId: groupRewards, role: 'gr', active: true, eligible: true })]);
         await save(await preview(null, { userId: admin.userId!, role: 'gr' }));
         state = await rewardAccessAdministration(admin, [b.companyId]);

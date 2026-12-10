@@ -15,7 +15,7 @@ beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);
 async function user(name:string,role:'employee'|'hr_admin'|'super_admin'='employee'){
  const [p]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:name,primaryEmail:randomUUID()+'@rewards.test'}).returning();
  const id=await createAppUser(b.tenantId,p.id,role);const ctx={...admin,userId:id,personId:p.id,roles:[role],grants:[{role,companyId:null}]} satisfies SessionContext;
- // 6b85f06a (8610): an administrator acts through the HR Admin (Rewards) grant the carry-over keeps for them.
+ // 6b85f06a (8890): an administrator acts through the HR Admin (Rewards) grant the carry-over keeps for them.
  await keepCarriedRewardsAdmin(ctx);return ctx;
 }
 async function seat(ctx:SessionContext,role:'gr'|'ctro'|'bg'|'pbp',unit=unitId){await owner.db.insert(s.rewardMember).values({tenantId:b.tenantId,unitId:unit,userId:ctx.userId!,role});}

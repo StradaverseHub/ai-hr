@@ -1475,7 +1475,7 @@ describe('approved organisation and Rewards company retention',()=>{
  });
  it.each(['test_demo','alias'] as const)('retains native Rewards %s classification and canonical company without changing evidence',async disposition=>{
   await setModule(b.tenantId,'rewards','active');
-  // Board 6b85f06a (8610): classifying is HR Admin (Rewards) work; the Security Center administrator holds it as a Rewards grant.
+  // Board 6b85f06a (8890): classifying is HR Admin (Rewards) work; the Security Center administrator holds it as a Rewards grant.
   await grantRewardsWholeGroup(b);
   const id=await bare(),canonical=disposition==='alias'?await bare():null;
   expect(await verdict(ADMIN(),id)).toBeNull();

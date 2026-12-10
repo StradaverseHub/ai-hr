@@ -5,8 +5,8 @@ import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 const fixtures=approvedRewardFixtures(owner);
 export const {setupChecker,setupGrades,setupCompanyStructureFixture,confirmFixturePat,setupRewardLibrariesFixture,ensureFixtureWholeGroupGroupRewards}=fixtures;
-/** Board 6b85f06a (8610): Security Center roles give no Rewards access. A fixture acting as a Security Center
- * administrator acts as the HR Admin (Rewards) the 8610 carry-over would have kept (test/helpers/rewards-owner.ts). */
+/** Board 6b85f06a (8890): Security Center roles give no Rewards access. A fixture acting as a Security Center
+ * administrator acts as the HR Admin (Rewards) the 8890 carry-over would have kept (test/helpers/rewards-owner.ts). */
 export async function createApprovedRewardPlan(...args:Parameters<typeof fixtures.createApprovedRewardPlan>){
  await keepCarriedRewardsAdmin(args[0]);
  return fixtures.createApprovedRewardPlan(...args);

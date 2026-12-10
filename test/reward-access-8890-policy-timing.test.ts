@@ -1,6 +1,6 @@
-/** Migration 8610 (board 6b85f06a) access-rule timing at group scale (ADR 0181 rule 2, FUTURE-BUILD-CONTRACT).
+/** Migration 8890 (board 6b85f06a) access-rule timing at group scale (ADR 0181 rule 2, FUTURE-BUILD-CONTRACT).
  *
- * 8610 redefines the Rewards predicates the row-security rules reach (app.reward_admin, app.reward_full_config_admin,
+ * 8890 redefines the Rewards predicates the row-security rules reach (app.reward_admin, app.reward_full_config_admin,
  * app.reward_config_editor, app.reward_config_editor_anywhere, app.reward_config_editor_companies,
  * app.reward_actor_holds_role, app.reward_er_case_allowed): the Security Center branches (app.is_group_admin,
  * app.is_admin, app.has_role_for) are removed and HR Admin (Rewards) is read from the Rewards grants (a whole-group
@@ -8,10 +8,10 @@
  * builds the 71-company / 1,000-employment scale fixture with libraries, PAT versions, page grants and old company-scoped
  * set-up grants for every company and, as the application role under row security with JIT off, EXPLAIN ANALYZEs the
  * application's reads of the tables whose rules reach the redefined functions, for the Security Center group
- * administrator (no Rewards access since 8610), a whole-group HR Admin (Rewards), an HR Admin (Rewards) for 36 companies,
+ * administrator (no Rewards access since 8890), a whole-group HR Admin (Rewards), an HR Admin (Rewards) for 36 companies,
  * a whole-group Group Rewards holder and a company-scoped Security Center administrator. Each read stays within the
- * recorded ceilings (the 8120 ceilings, unchanged). The measurements are printed as POLICY_TIMING_8610 lines. Fictional
- * data only. The two 2250 stage rules 8610 re-creates (reward_entry_group_stage_update,
+ * recorded ceilings (the 8120 ceilings, unchanged). The measurements are printed as POLICY_TIMING_8890 lines. Fictional
+ * data only. The two 2250 stage rules 8890 re-creates (reward_entry_group_stage_update,
  * reward_decision_group_stage_insert) add only a role filter over the actor's own group roles; the entry and decision
  * reads and a no-row entry update are timed with the rest. */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -36,18 +36,18 @@ beforeAll(async()=>{
  await owner.db.transaction(async tx=>{
   await tx.execute(sql`set local session_replication_role=replica`);
   await tx.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision,valid_from,valid_to,reason,created_by) values
-   (${b.tenantId}::uuid,${users[0]}::uuid,'hr_admin',true,1,'2026-01-01',null,'Fictional whole-group HR Admin (Rewards) for the 8610 timing fixture',${group.userId!}::uuid),
-   (${b.tenantId}::uuid,${users[2]}::uuid,'gr',true,1,'2026-01-01',null,'Fictional Group Rewards for the 8610 timing fixture',${group.userId!}::uuid)`);
+   (${b.tenantId}::uuid,${users[0]}::uuid,'hr_admin',true,1,'2026-01-01',null,'Fictional whole-group HR Admin (Rewards) for the 8890 timing fixture',${group.userId!}::uuid),
+   (${b.tenantId}::uuid,${users[2]}::uuid,'gr',true,1,'2026-01-01',null,'Fictional Group Rewards for the 8890 timing fixture',${group.userId!}::uuid)`);
   await tx.execute(sql`insert into reward_scope_grant(tenant_id,cycle_id,user_id,role,whole_group,company_ids,valid_from,status,reason,updated_by)
-   values(${b.tenantId}::uuid,null,${users[1]}::uuid,'hr_admin',false,${`{${scoped.join(',')}}`}::uuid[],'2026-01-01','active','Fictional HR Admin (Rewards) for 36 companies (8610 timing)',${group.userId!}::uuid)`);
+   values(${b.tenantId}::uuid,null,${users[1]}::uuid,'hr_admin',false,${`{${scoped.join(',')}}`}::uuid[],'2026-01-01','active','Fictional HR Admin (Rewards) for 36 companies (8890 timing)',${group.userId!}::uuid)`);
   await tx.execute(sql`insert into reward_library(tenant_id,kind,name,year,created_by) select ${b.tenantId}::uuid,k,'Fictional '||k||' '||c,2026,${group.userId!}::uuid
    from unnest(array['salary','bonus']) k cross join generate_series(1,36) c`);
   await tx.execute(sql`insert into reward_pat_version(tenant_id,company_id,year,revision,inputs,state,created_by,created_by_person_id,reason)
-   select ${b.tenantId}::uuid,c,2026,1,'{}'::jsonb,'pending',${group.userId!}::uuid,${people[0].id}::uuid,'Fictional PAT for the 8610 timing fixture' from unnest(${`{${fixture.companyIds.join(',')}}`}::uuid[]) c`);
+   select ${b.tenantId}::uuid,c,2026,1,'{}'::jsonb,'pending',${group.userId!}::uuid,${people[0].id}::uuid,'Fictional PAT for the 8890 timing fixture' from unnest(${`{${fixture.companyIds.join(',')}}`}::uuid[]) c`);
   await tx.execute(sql`insert into reward_page_grant(tenant_id,user_id,company_id,capability,valid_from,created_by,reason)
-   select ${b.tenantId}::uuid,${users[1]}::uuid,c,'rules.view','2026-01-01',${group.userId!}::uuid,'Fictional page grant for the 8610 timing fixture' from unnest(${`{${fixture.companyIds.join(',')}}`}::uuid[]) c`);
+   select ${b.tenantId}::uuid,${users[1]}::uuid,c,'rules.view','2026-01-01',${group.userId!}::uuid,'Fictional page grant for the 8890 timing fixture' from unnest(${`{${fixture.companyIds.join(',')}}`}::uuid[]) c`);
   await tx.execute(sql`insert into reward_setup_grant(tenant_id,user_id,company_id,role,valid_from,created_by,reason)
-   select ${b.tenantId}::uuid,${users[0]}::uuid,c,'gr','2026-01-01',${group.userId!}::uuid,'Fictional old company set-up grant for the 8610 timing fixture' from unnest(${`{${fixture.companyIds.join(',')}}`}::uuid[]) c`);
+   select ${b.tenantId}::uuid,${users[0]}::uuid,c,'gr','2026-01-01',${group.userId!}::uuid,'Fictional old company set-up grant for the 8890 timing fixture' from unnest(${`{${fixture.companyIds.join(',')}}`}::uuid[]) c`);
  });
  await owner.db.execute(sql`analyze public.reward_library, public.reward_pat_version, public.reward_page_grant, public.reward_group_role_grant, public.reward_setup_grant, public.reward_scope_grant`);
 },600_000);
@@ -65,7 +65,7 @@ async function explain(ctx:SessionContext,statement:string){
 }
 const nodes=(n:Plan):Plan[]=>[n,...(n.Plans??[]).flatMap(nodes)];
 
-describe('8610 Rewards access has one owner, at group scale (71 companies, 1,000 employments)',()=>{
+describe('8890 Rewards access has one owner, at group scale (71 companies, 1,000 employments)',()=>{
  it('keeps the application reads of the tables whose rules reach the Rewards predicates bounded',async()=>{
   expect(fixture.companyIds).toHaveLength(71);expect(scoped).toHaveLength(36);
   const statements=[
@@ -89,13 +89,13 @@ describe('8610 Rewards access has one owner, at group scale (71 companies, 1,000
     const explained=await explain(ctx,statement);
     expect(explained.profile,`${persona} | ${label}`).toEqual({role:'ai_hr_app',bypass:false,rowSecurity:'on',jit:'off'});
     const loops=Math.max(0,...nodes(explained.plan).map(n=>n['Actual Loops']??0));
-    console.log('POLICY_TIMING_8610 '+JSON.stringify({persona,label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,maxLoops:loops}));
+    console.log('POLICY_TIMING_8890 '+JSON.stringify({persona,label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,maxLoops:loops}));
     expect(explained.executionMs,`${persona} | ${label}: execution ms`).toBeLessThanOrEqual(LIMITS.executionMs);
     expect(explained.planningMs,`${persona} | ${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
    }
   }
   // The visible populations: whole-group Rewards grants reach every company's PAT; the company-scoped HR Admin (Rewards)
-  // at most its 36; a Security Center company administrator none (8610).
+  // at most its 36; a Security Center company administrator none (8890).
   const count=async(ctx:SessionContext,table:string)=>Number((await withTenant(ctx,tx=>tx.execute<{n:number}>(sql.raw(`select count(*)::int as n from ${table}`))))[0].n);
   for(const ctx of [hrWhole,gr])expect(await count(ctx,'reward_pat_version')).toBe(71);
   const companyCount=await count(hrCompanies,'reward_pat_version');

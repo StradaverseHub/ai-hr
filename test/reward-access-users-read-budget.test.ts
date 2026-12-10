@@ -13,7 +13,7 @@
  *  - df0567ea: a whole-group role grant from the same form stays within the same budget.
  *  - 6b85f06a: "Mark list as reviewed" (markRewardAccessReviewedAction) is one transaction of a few statements, the same
  *    for 60 reviews of access as for none (one definer call writes the review, the Activity row and the event).
- * Board 6b85f06a (8610): Security Center roles give no Rewards access, so the seeded administrator acts here as a current
+ * Board 6b85f06a (8890): Security Center roles give no Rewards access, so the seeded administrator acts here as a current
  * whole-group Group Rewards holder (test/helpers/rewards-owner.ts).
  * Every measurement is printed as one `RDUSERS_BUDGET {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';

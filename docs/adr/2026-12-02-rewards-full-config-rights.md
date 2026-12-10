@@ -76,7 +76,7 @@ predicate in their own lanes.
 
 ## Amendment, 8 December 2026: Security Center roles give no Rewards access (board 6b85f06a)
 
-Migration 8610; see [2026-12-08-rewards-access-single-owner.md](2026-12-08-rewards-access-single-owner.md).
+Migration 8890; see [2026-12-08-rewards-access-single-owner.md](2026-12-08-rewards-access-single-owner.md).
 
 - **Decision 1** now reads: `app.reward_full_config_admin()` is a live, not-viewing-as, currently employed user with an
   active whole-group Group Rewards, CTRO or HR Admin (Rewards) grant. The group administrator branch (`super_admin`,

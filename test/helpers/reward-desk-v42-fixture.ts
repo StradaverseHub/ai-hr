@@ -40,7 +40,7 @@ export async function buildRewardDeskV42Fixture():Promise<RewardDeskFixture>{
  const person=async(label:string)=>(await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:`Fictional ${label}`,primaryEmail:`${randomUUID()}@reward-desk-v42.test`}).returning())[0];
  const adminPerson=await person('Group Rewards officer');
  await owner.db.update(schema.appUser).set({personId:adminPerson.id}).where(eq(schema.appUser.id,admin.userId!));admin={...admin,personId:adminPerson.id};
- // Board 6b85f06a (8610): Security Center roles give no Rewards access. The fixture's Group Rewards officer is HR Admin
+ // Board 6b85f06a (8890): Security Center roles give no Rewards access. The fixture's Group Rewards officer is HR Admin
  // (Rewards) for the whole group, as Access › Users records it (the rights their Security Center role used to give).
  await grantRewardsWholeGroup(b,['hr_admin'],admin.userId!);
  const account=async(label:string,personId?:string):Promise<SessionContext>=>{
