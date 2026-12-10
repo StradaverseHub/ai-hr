@@ -47,7 +47,10 @@ describe('settings defaults and checks',()=>{
   expect(rewardSettingsIssues({...d,offcycleBlockedFrom:'2027-01-31',offcycleBlockedTo:'2026-10-01'})).toEqual([{field:'offcycleBlockedFrom',key:'reversed',values:{from:'2027-01-31',to:'2026-10-01'}}]);
   expect(rewardSettingsIssues({...d,caseDecisionBy:'2026-12-12'})).toEqual([{field:'caseDecisionBy',key:'caseAfterBu',values:{date:'2026-12-11'}}]);
   expect(rewardSettingsIssues({...d,caseDecisionBy:'2026-12-11'})).toEqual([{field:'caseDecisionBy',key:'caseAfterBu',values:{date:'2026-12-11'}}]);
-  expect(rewardSettingsIssues({...d,due:{...d.due,gr:'2026-12-15'}})).toEqual([{field:'due.gr',key:'routeOrder',values:{date:'2026-12-15'}}]);
+  // 0015f666: steps may overlap, so a due date before the previous step's is no longer an issue; a start after its end is.
+  expect(rewardSettingsIssues({...d,due:{...d.due,gr:'2026-12-15'}})).toEqual([]);
+  expect(rewardSettingsIssues({...d,start:{gr:'2026-12-20'}})).toEqual([{field:'start.gr',key:'startAfterEnd',values:{date:d.due.gr}}]);
+  expect(rewardSettingsIssues({...d,start:{gr:d.due.gr,bu:null}})).toEqual([]);
   expect(rewardSettingsIssues({...d,due:{...d.due,returned:'2026-12-11'}})).toEqual([{field:'due.returned',key:'returnedOrder',values:{date:'2026-12-11'}}]);
   expect(rewardSettingsBanner(rewardSettingsIssues({...d,performanceYearTo:'2025-12-31'}))).toEqual({cutoffs:true,ranges:false,caseDate:true});
  });
@@ -88,20 +91,20 @@ describe('approval route timeline',()=>{
   expect(g.span).toBe(119);expect(g.today).toBeCloseTo(70/119*100,5);
   expect(rewardRouteTimeline(d.due,'2026-10-01','2027-06-01').today).toBeNull();
  });
- it('keeps a moved date after the step ahead of it and before the next (v42 gShift)',()=>{
+ it('0015f666: moves a due date anywhere (steps may run concurrently) and ignores an unchanged date',()=>{
   expect(rewardShiftRouteDue(d.due,'2026-10-01','gr','2026-12-20')).toBe('2026-12-20');
-  expect(rewardShiftRouteDue(d.due,'2026-10-01','gr','2026-12-01')).toBe('2026-12-16');
-  expect(rewardShiftRouteDue(d.due,'2026-10-01','gr','2027-02-01')).toBe('2027-01-04');
-  expect(rewardShiftRouteDue(d.due,'2026-10-01','bu','2026-09-01')).toBe('2026-10-02');
+  expect(rewardShiftRouteDue(d.due,'2026-10-01','gr','2026-12-01')).toBe('2026-12-01');
+  expect(rewardShiftRouteDue(d.due,'2026-10-01','gr','2027-02-01')).toBe('2027-02-01');
+  expect(rewardShiftRouteDue(d.due,'2026-10-01','bu','2026-09-01')).toBe('2026-09-01');
   expect(rewardShiftRouteDue(d.due,'2026-10-01','payroll','2027-03-01')).toBe('2027-03-01');
   expect(rewardShiftRouteDue(d.due,'2026-10-01','ec','2027-01-11')).toBeNull();
   expect(REWARD_ROUTE_STEPS).toEqual(['bu','bg','gr','ctro','ec','payroll']);
  });
- it('works PAT achievement out as achieved ÷ target, one decimal (v42 demo values)',()=>{
-  expect(rewardPatAchievement(4_800_000_000,4_560_000_000)).toEqual({pct:'95.0%',met:false});
-  expect(rewardPatAchievement(3_000_000_000,3_120_000_000)).toEqual({pct:'104.0%',met:true});
-  expect(rewardPatAchievement(2_600_000_000,2_650_000_000)).toEqual({pct:'101.9%',met:true});
-  expect(rewardPatAchievement(1_800_000_000,1_580_000_000)).toEqual({pct:'87.8%',met:false});
+ it('works PAT achievement out as achieved ÷ target, two decimals (v42 demo values, board 27025296)',()=>{
+  expect(rewardPatAchievement(4_800_000_000,4_560_000_000)).toEqual({pct:'95.00%',met:false});
+  expect(rewardPatAchievement(3_000_000_000,3_120_000_000)).toEqual({pct:'104.00%',met:true});
+  expect(rewardPatAchievement(2_600_000_000,2_650_000_000)).toEqual({pct:'101.92%',met:true});
+  expect(rewardPatAchievement(1_800_000_000,1_580_000_000)).toEqual({pct:'87.78%',met:false});
   expect(rewardPatAchievement(null,100)).toBeNull();expect(rewardPatAchievement(100,null)).toBeNull();
  });
 });

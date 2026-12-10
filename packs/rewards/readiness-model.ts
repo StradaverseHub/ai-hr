@@ -136,6 +136,9 @@ export type RewardReadinessFacts = {
   c01Total?: number; c02Total?: number; c04Total?: number; o02Total?: number; d02Total?: number; d03Total?: number; d05Total?: number;
   d06Total?: number; d07Total?: number; m01Total?: number; m05Total?: number; b02Total?: number; b06Total?: number; e01Total?: number;
   e02Total?: number; g01Total?: number; branchCompanies?: number; companies?: number; reviewedCompanies?: number;
+  /** 27025296 (migration 8870): companies set to the PPCH structure on Organisation & route, and those still missing
+   *  the YER Branch upload or branch ratings. */
+  ppch?: number; ppchMissing?: number;
 };
 /** One message part, a key under rewardReadiness.checks with its values. */
 export type RewardReadinessMessage = { key: string; values?: Record<string, string | number> };
@@ -221,10 +224,18 @@ export function rewardReadinessChecks(facts: Partial<RewardReadinessFacts> | nul
   // "Not applicable – no PPCH companies in this cycle" when no review of the year is on branch factors.
   const branch = (code: 'D05' | 'M05', value: unknown, totalValue: unknown): RewardReadinessCheck =>
     num(f.branchCompanies) === 0 && num(value) === 0 ? na(code) : counted(code, value, totalValue);
+  // 27025296: a company set to the PPCH structure needs its YER Branch upload and branch ratings, review or not.
+  const d05 = ((): RewardReadinessCheck => {
+    const base = branch('D05', f.d05, f.d05Total), missing = num(f.ppchMissing) ?? 0;
+    if (missing <= 0) return base;
+    const message = { key: 'D05.ppchMissing', values: { count: missing } };
+    return base.status === 'issue' ? { ...base, count: (base.count ?? 0) + missing, messages: [...base.messages, message] }
+      : { status: 'issue', count: missing, ...(base.total !== undefined && base.status !== 'na' ? { total: base.total } : {}), messages: [message] };
+  })();
   return {
     C01: c01, C02: dated('C02', f.c02Bad, f.c02Total, f.c02CaseDue), C04: c04,
     O02: counted('O02', f.o02, f.o02Total), O04: o04,
-    D01: counted('D01', f.d01, f.d01Total), D02: counted('D02', f.d02, f.d02Total), D03: counted('D03', f.d03, f.d03Total, { year }), D04: d04, D05: branch('D05', f.d05, f.d05Total), D06: counted('D06', f.d06, f.d06Total), D07: d07,
+    D01: counted('D01', f.d01, f.d01Total), D02: counted('D02', f.d02, f.d02Total), D03: counted('D03', f.d03, f.d03Total, { year }), D04: d04, D05: d05, D06: counted('D06', f.d06, f.d06Total), D07: d07,
     M01: counted('M01', f.m01, f.m01Total), M05: branch('M05', f.m05, f.m05Total), B02: counted('B02', f.b02, f.b02Total), B06: counted('B06', f.b06, f.b06Total),
     E01: plain('E01', f.e01, f.e01Total), E02: plain('E02', f.e02, f.e02Total), G01: counted('G01', f.g01, f.g01Total),
   };

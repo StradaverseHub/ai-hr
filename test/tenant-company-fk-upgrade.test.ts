@@ -402,6 +402,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12250,version:'7',when:1795495008850,tag:'8850_reward_activity_current_grade',breakpoints:true},
  // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
  {idx:12260,version:'7',when:1795495008860,tag:'8860_reward_data_sync_route_requests',breakpoints:true},
+ // Board 27025296 — the Companies grid (one table keyed (company_id,tenant_id) to its company).
+ {idx:12270,version:'7',when:1795495008870,tag:'8870_reward_org_companies_grid',breakpoints:true},
+ // Board 0015f666 — the cycle timeline (one table keyed (tenant_id,cycle_id) to its cycle; no company key).
+ {idx:12280,version:'7',when:1795495008880,tag:'8880_reward_cycle_timeline',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1935,6 +1939,19 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_unit_sync_state(uuid)',app:true},
    {fn:'app.reward_data_sync_request(uuid)',app:true},
    {fn:'app.reward_cycle_headcount_check(uuid)',app:true},
+   // 8870 (27025296): the Companies grid save is the application's; the listed-company rule is a private helper.
+   {fn:'app.reward_org_grid_save(uuid,jsonb,date)',app:true},
+   {fn:'app.reward_org_listed(text)',app:false},
+   // 8880 (0015f666): the timeline commands and reads are the application's; the item JSON and applies-to helpers are private.
+   {fn:'app.reward_timeline_item_save(uuid,uuid,integer,jsonb)',app:true},
+   {fn:'app.reward_timeline_item_delete(uuid,uuid,integer)',app:true},
+   {fn:'app.reward_timeline_item_done(uuid,uuid,integer,boolean)',app:true},
+   {fn:'app.reward_timeline_item_reorder(uuid,jsonb)',app:true},
+   {fn:'app.reward_timeline_copy_previous_year(uuid)',app:true},
+   {fn:'app.reward_timeline_items(uuid)',app:true},
+   {fn:'app.reward_timeline_reminders(date)',app:true},
+   {fn:'app.reward_timeline_item_json(reward_cycle_timeline_item)',app:false},
+   {fn:'app.reward_timeline_applies(jsonb)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3173,6 +3190,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8630 (87757bca): a run's background publication; no application grant, reached only through the 8630 definers.
    'company_organisation_publication':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8870 (27025296): each company's bonus structure for a reward year; no application grant (8870 definers only).
+   'reward_company_bonus_structure':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8880 (0015f666): the cycle timeline's items and step names; no application grant (8880 definers only).
+   'reward_cycle_timeline_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

@@ -41948,6 +41948,15 @@
       "dataState": "Data state",
       "dataUsing": "Using data as at",
       "dataUpdated": "People changed by the 31 Dec data"
+    },
+    "reminders": {
+      "title": "Cycle timeline reminders",
+      "range": "{from} – {to}",
+      "overdue": "Overdue",
+      "kinds": {
+        "activity": "Activity",
+        "milestone": "Milestone"
+      }
     }
   },
   "rewardDeskBudgets": {
@@ -49771,7 +49780,8 @@
         "issue": "{count, plural, one {# PPCH bonus-eligible employee} other {# PPCH bonus-eligible employees}} without a YER Branch or segment",
         "okOf": "{total, number} of {total, plural, one {# PPCH bonus-eligible employee has} other {# PPCH bonus-eligible employees have}} a YER Branch and a segment",
         "issueOf": "{count, number} of {total, plural, one {# PPCH bonus-eligible employee is} other {# PPCH bonus-eligible employees are}} without a YER Branch or segment",
-        "na": "Not applicable – no PPCH companies in this cycle"
+        "na": "Not applicable – no PPCH companies in this cycle",
+        "ppchMissing": "{count, plural, one {# PPCH company is} other {# PPCH companies are}} missing the YER Branch upload or branch ratings"
       },
       "D06": {
         "issue": "{count, plural, one {# nomination} other {# nominations}} missing a business case or a required successor",
@@ -49952,7 +49962,34 @@
     "titleYear": "Cycle readiness · Reward year {year}",
     "rewardYear": "Reward year",
     "yearOption": "Reward year {year}",
-    "overdue": "Overdue"
+    "overdue": "Overdue",
+    "timeline": {
+      "title": "Timeline items",
+      "link": "Edit on Organisation & route",
+      "columns": {
+        "item": "Item",
+        "kind": "Type",
+        "owner": "Owner role",
+        "dates": "Dates",
+        "status": "Status"
+      },
+      "kinds": {
+        "activity": "Activity",
+        "milestone": "Milestone"
+      },
+      "done": "Done",
+      "planned": "Planned",
+      "none": "No activities or milestones yet. Add them on the Organisation & route timeline.",
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
+    }
   },
   "rewardOrganisation": {
     "title": "Organisation & route",
@@ -49991,13 +50028,13 @@
     "forecastShown": "9+3 forecast {value} until the actual is entered",
     "achievedOverTarget": "achieved ÷ target",
     "structure": {
-      "standard": "Standard",
-      "branch": "Branch factors"
+      "standard": "Standard matrix",
+      "branch": "PPCH structure"
     },
     "coreMismatch": "Employee Core: {unit}",
     "coreMissing": "Not in the Group structure",
     "coreLink": "Open the Group structure",
-    "tableNote": "Company CEO, BU CEO and PBP are picked from active employees in the Employee Core module. Sign-in rights still come from the Access page (shown under each pick). Moving a company to another business unit moves its approval to that BU's CEO. The bonus structure follows the bonus library of the company's review plan.",
+    "tableNote": "Company CEO and BU CEO are picked from active employees in the Employee Core module and become the approvers on the route for that company. Companies and Business Units come from the Group structure.",
     "route": {
       "title": "Year-end approval route · timeline",
       "windowOpens": "Window opens {date}",
@@ -50031,18 +50068,91 @@
           "what": "Pay on payroll date"
         }
       },
-      "earlier": "{step} due one day earlier",
-      "later": "{step} due one day later",
-      "dueDate": "{step} due date",
-      "payrollDate": "{step} payroll date",
-      "drag": "Drag to change the due date",
       "today": "Today · {date}",
       "barTitle": "{from} → {to} · {days} days",
-      "due": "Due {date}",
-      "pay": "Pay {date}",
-      "helpEdit": "Drag the end of a bar, use ◀ ▶, or pick a date to move a due date. A step cannot end before the one ahead of it.",
-      "help": "Any step after the Company CEO can return the pack with a reason. The same dates show on the Eligibility & dates tab.",
-      "datesLink": "Open Eligibility & dates"
+      "helpEdit": "Drag either end of a bar, or type the dates. Items may overlap; a step that ends before the one ahead of it, or after the payroll date, shows a warning.",
+      "help": "Approval steps still pass each pack along one at a time. Any step after the Company CEO can return the pack with a reason. The same dates show on the Eligibility & dates tab.",
+      "datesLink": "Open Eligibility & dates",
+      "scopeUnit": "Business Unit: {unit}",
+      "unitNote": "Cycle dates, with the items for {unit} and for all companies.",
+      "snapshot": "Data snapshot (31 Dec)",
+      "snapshotHelp": "Fixed · review data is taken as at 31 December",
+      "add": "+ Add item",
+      "addSave": "Add item",
+      "copy": "Copy from last year",
+      "copyConfirm": "Copy last year's ({year}) items and step dates to this cycle, each moved on by one year?",
+      "copyName": "{name} (copy)",
+      "downloadPdf": "Download PDF",
+      "downloadXlsx": "Download Excel",
+      "renameStep": "Name for {step}",
+      "renameHelp": "Leave blank for the usual name. Home, Approvals and notifications keep the usual step names.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "columns": {
+        "item": "Item",
+        "start": "Start",
+        "end": "End",
+        "days": "Days"
+      },
+      "moveUp": "Move {item} up",
+      "moveDown": "Move {item} down",
+      "kinds": {
+        "step": "Approval step",
+        "activity": "Activity",
+        "milestone": "Milestone"
+      },
+      "appliesAll": "All companies",
+      "appliesUnits": "Business Units",
+      "appliesCompanies": "Companies",
+      "warnings": {
+        "beforePrevious": "Ends before the step ahead of it",
+        "afterPayroll": "Ends after the payroll date"
+      },
+      "overdue": "Overdue",
+      "days": "{days}d",
+      "dragStart": "Drag to change the start date",
+      "dragEnd": "Drag to change the end date",
+      "startFor": "Start date of {item}",
+      "endFor": "End date of {item}",
+      "rename": "Rename",
+      "markDone": "Mark done",
+      "markNotDone": "Mark not done",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "deleteConfirm": "Delete {item}? The change stays in Activity.",
+      "done": "Done",
+      "noOwner": "No owner role (reminds nobody)",
+      "fields": {
+        "name": "Name",
+        "kind": "Type",
+        "owner": "Owner role",
+        "start": "Start",
+        "end": "End",
+        "date": "Date",
+        "applies": "Applies to",
+        "note": "Note"
+      },
+      "ownerHelp": "People holding the owner role see the item on Home from 7 days before it starts until it is marked done.",
+      "errors": {
+        "failed": "That change was not saved. Try again.",
+        "startAfterEnd": "The start date must be on or before the end date.",
+        "stepOrder": "The approval steps keep their route order.",
+        "name": "Give the item a name.",
+        "stepFixed": "An approval step cannot be deleted.",
+        "hasItems": "This cycle already has its own items, so last year was not copied.",
+        "noPrevious": "There is no previous reward year to copy.",
+        "tooMany": "A cycle can have at most 200 items."
+      },
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
     },
     "grades": {
       "title": "Grade thresholds",
@@ -50070,7 +50180,8 @@
       "caseAfterBu": "The PIP and IR / ER date must be before the Company CEO due date{date}.",
       "routeOrder": "A step cannot end before the one ahead of it{date}.",
       "returnedOrder": "The resubmission date must be after the Company CEO due date.",
-      "grade": "Choose a job grade."
+      "grade": "Choose a job grade.",
+      "startAfterEnd": "A step cannot start after it ends{date}."
     },
     "errors": {
       "forbidden": "Only Group Rewards can change Organisation & route.",
@@ -50080,7 +50191,9 @@
       "locked": "PAT figures are locked once an affected review reaches Executive Chairman approval.",
       "failed": "That change was not saved. Try again.",
       "replacement": "Add a replacement first: an open review would be left without this role. Name another person instead of clearing this one.",
-      "unavailable": "This review can no longer move to the new Business Unit."
+      "unavailable": "This review can no longer move to the new Business Unit.",
+      "structure": "This company's review is priced on its bonus library's structure. Change the library on Review Plans first.",
+      "self": "You cannot name yourself. Ask another Group Rewards administrator."
     },
     "toast": {
       "saved": "Saved"
@@ -50136,6 +50249,39 @@
         "since": "since {date}"
       },
       "noBusinessUnit": "No Business Unit"
+    },
+    "grid": {
+      "title": "Companies",
+      "count": "{companies, plural, one {# company} other {# companies}} in {units, plural, one {# Business Unit} other {# Business Units}}",
+      "attention": "{count, plural, one {# needs attention} other {# need attention}}",
+      "search": "Search company, CEO or employee ID",
+      "unitFilter": "Business Unit",
+      "allUnits": "All Business Units",
+      "missingOnly": "Missing only",
+      "importExport": "Import / Export PAT",
+      "versions": "Versions",
+      "groupCount": "{count, plural, one {# company} other {# companies}}",
+      "noRows": "No company matches the filters.",
+      "note": "PAT achievement % = PAT achieved ÷ PAT target × 100, 2 decimals, worked out by the system. PAT figures are shown only to Group Rewards, HR Admin, CTRO and the Executive Chairman. PBPs are given their companies in Access › Users.",
+      "discard": "Discard",
+      "save": "Save changes ({count})",
+      "confirmTitle": "Save {count, plural, one {# change} other {# changes}}?",
+      "confirmHelp": "{count, plural, one {# review is} other {# reviews are}} already on the approval route. They will be recalculated and the person currently holding each review is told.",
+      "stage": "now at {stage}",
+      "reason": "Reason (recorded in Activity)",
+      "back": "Back",
+      "confirm": "Save changes",
+      "enterTarget": "Enter target",
+      "enterAchieved": "Enter achieved",
+      "targetMissing": "PAT target missing",
+      "needsUnit": "Needs a Business Unit first",
+      "appliesToUnit": "Applies to all companies in {unit}",
+      "notAssigned": "Not assigned",
+      "setOnOrganization": "set in the Group structure",
+      "structureFor": "Bonus structure for {company}",
+      "multiplierFixed": "Multiplier fixed at 1.00",
+      "branchNeeded": "YER Branch and branch ratings needed – see Cycle readiness",
+      "pickerSearch": "Name or employee ID"
     }
   },
   "rewardEligibility": {
@@ -50254,7 +50400,8 @@
       "routeOrder": "Must be after the step ahead of it{date}.",
       "returnedOrder": "Must be after the Company CEO due date.",
       "grade": "Choose a job grade.",
-      "windowAfterBu": "Must be before the Company CEO due date{date}."
+      "windowAfterBu": "Must be before the Company CEO due date{date}.",
+      "startAfterEnd": "Must be on or before the step's end date{date}."
     },
     "errors": {
       "forbidden": "Only Group Rewards can change Eligibility & dates.",
@@ -51764,10 +51911,10 @@
         "reason": "Reason for the upload",
         "save": "Save {count, plural, one {# row} other {# rows}}",
         "job": {
-         "running": "Saving your upload {file}: {done, number} of {total, number} parts saved. Reload to see the latest.",
-         "completed": "Your last upload ({file}) was saved: {added, number} added, {updated, number} updated, {rejected, number} rejected.",
-         "failed": "Your last upload ({file}) could not finish: {error}",
-         "cancelled": "Your last upload ({file}) was stopped. Rows already saved are kept."
+          "running": "Saving your upload {file}: {done, number} of {total, number} parts saved. Reload to see the latest.",
+          "completed": "Your last upload ({file}) was saved: {added, number} added, {updated, number} updated, {rejected, number} rejected.",
+          "failed": "Your last upload ({file}) could not finish: {error}",
+          "cancelled": "Your last upload ({file}) was stopped. Rows already saved are kept."
         }
       },
       "errors": {

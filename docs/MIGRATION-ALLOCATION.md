@@ -62,6 +62,34 @@ run after install also updates reviews released to the Company CEO or with the B
 [Team Review ADR](adr/2026-11-30-reward-desk-team-review.md) (fc1ce5ce sections; owner decisions (a)-(c) still open).
 This entry carries no deployment authority.
 
+# Boards 27025296 + 0015f666: Organisation & route Companies grid and editable cycle timeline, renumbered 10 December 2026
+
+Reserve `8870_reward_org_companies_grid`, journal index `12270`, timestamp `1795495008870`, SQL SHA-256
+`d1592f130e5f47dfdb0d6fa2ae93609ac58c1708114e74bf3f539f3d4393356b`, and `8880_reward_cycle_timeline`, journal index
+`12280`, timestamp `1795495008880`, SQL SHA-256 `b94372b477e38aee753db139e491f87c665abba5a51a7660c89700e987269879`
+(branch `claude/org-route-27025296`, PR 453). Renumbered from `8570_reward_org_companies_grid` (index `11970`, SHA-256
+`390ad16d…0859`) and `8580_reward_cycle_timeline` (index `11980`, SHA-256 `89a500b2…f448`) under the owner's decision of
+8 December 2026 (recorded in the 8690 entry below): a gated reservation is renumbered above whatever has landed. Slots
+assigned by the board-round coordinator on 10 December 2026. Built on main `897b778ff8`, whose journal ends at
+`8690_reward_upload_checker_rule` (index `12090`). Competing reservations of other open branches: `8710`, `8730`,
+`8750`, `8770`, `8790`, `8810`, `8830`, `8850`, `8860`, `8890` and `8910`. Admission must recheck both installations'
+watermarks and ordered applied hashes and every competing reservation: a lower number arriving after 8880 is applied
+would be silently skipped. Both apply as the restricted owner.
+
+8870 was regenerated against main's current bodies: `app.reward_org_employee_search`, `app.reward_org_seat_set` and
+`app.reward_cycle_company_facts` keep 8510's voided-employment filters, `app.reward_config_create_planned_unit` keeps
+8490's, and `app.reward_cycle_readiness` is restated from 8590's body (branch headcount from employee records). The
+27025296 Matrices change moves to 8590's two-argument `app.reward_branch_ratings(integer,date)`; 8590's one-argument
+wrapper is no longer restated. The new grid save refuses a voided employment. Otherwise unchanged from the 8570
+reservation: one new table, `public.reward_company_bonus_structure` (RLS on, no policy, no application grant; definers
+only), the definer `app.reward_org_grid_save` (EXECUTE to ai_hr_app), the helper `app.reward_org_listed`, and CREATE OR
+REPLACE restates of `reward_org_route`, `reward_org_readiness_facts` and `reward_org_delete_company` (8170). 8880 is
+unchanged from 8580 apart from its header (its three restated bodies, 7960 / 8270, are unchanged on main): one new
+table, `public.reward_cycle_timeline_item` (definers only), six nullable `reward_calendar` start columns, seven new
+definers with EXECUTE to ai_hr_app and two revoked helpers. No data change. ADRs
+`docs/adr/2026-12-08-reward-org-companies-grid.md` and `docs/adr/2026-12-08-reward-cycle-timeline.md`. This entry
+carries no deployment authority.
+
 # Rewards upload checker recipients use the still-employed rule, 8 December 2026
 
 Reserve `8690_reward_upload_checker_rule`, journal index `12090`, timestamp `1795495008690`, SQL SHA-256

@@ -626,6 +626,12 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12250,when:1795495008850,tag:'8850_reward_activity_current_grade'},
  // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
  {idx:12260,when:1795495008860,tag:'8860_reward_data_sync_route_requests'},
+ // Board 27025296 — the Organisation & route Companies grid: one new table (company bonus structure), the grid save,
+ // and the Organisation & route / readiness readers restated (no data change).
+ {idx:12270,when:1795495008870,tag:'8870_reward_org_companies_grid'},
+ // Board 0015f666 — the editable cycle timeline: one new table (timeline items), six nullable reward_calendar start
+ // columns, the step order relaxed to a warning, the timeline definers (no data change).
+ {idx:12280,when:1795495008880,tag:'8880_reward_cycle_timeline'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -719,6 +725,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
  '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',
  '8850_reward_activity_current_grade':'1aa0a51475f757aec6a10124fc623c4cab5fa712e7319550f91d7acf681aae45',
+ '8870_reward_org_companies_grid':'d1592f130e5f47dfdb0d6fa2ae93609ac58c1708114e74bf3f539f3d4393356b',
+ '8880_reward_cycle_timeline':'b94372b477e38aee753db139e491f87c665abba5a51a7660c89700e987269879',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
@@ -1176,6 +1184,9 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'8860_reward_data_sync_route_requests',table:'reward_entry_source_prior',columns:['after_source']},
  {tag:'8860_reward_data_sync_route_requests',table:'reward_data_sync_run',columns:['requested_by']},
  {tag:'8410_reward_er_cases',table:'reward_entry',columns:['case_effects']},
+ // 0015f666: a company's own planned start per approval step; NULL (the cycle's start, else the previous step's due
+ // date) on every calendar row that predates 8880.
+ {tag:'8880_reward_cycle_timeline',table:'reward_calendar',columns:['bu_start','bg_start','gr_start','ctro_start','ec_start','payroll_start']},
  // e87723c4: the review's Matrices merit version; NULL on every review created before 8130 (it keeps its own matrix).
  {tag:'8130_reward_merit_matrix_versions',table:'reward_unit',columns:['merit_version_id']},
  // b47378d2: the scope grant a projected Reward Desk seat came from; NULL on every seat that predates it (old access).

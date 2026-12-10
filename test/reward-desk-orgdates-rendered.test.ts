@@ -2,11 +2,13 @@
  *
  * A Linux loopback preview (test/helpers/owned-visual-preview.ts) serves the actual application on the fictional group of
  * test/helpers/reward-desk-v42-fixture.ts. Each persona signs in through the development identity cookie. In the browser:
- *  - Group Rewards sees Organisation & route as v42 cfgOrg (title, description, the companies table in v42 column order
- *    with "Access:" lines, PAT columns, the approval route timeline with six steps, the grade thresholds and senior plan
- *    cards), names a PBP through the Employee Core picker (saved and shown, Access unchanged), moves the payroll date
- *    one day with ▶ (saved and shown on Eligibility & dates too), and sees Eligibility & dates with the three checks
- *    passing; a PIP / ER date on the Company CEO due date is refused and the field says why;
+ *  - Group Rewards sees Organisation & route as v42 cfgOrg (title, description, the Companies grid in the column order
+ *    of board 27025296 with no PBP column, PAT columns, the approval route timeline with six steps, the grade thresholds
+ *    and senior plan cards); in the grid picks company A's Company CEO through the Employee Core picker and types PAT in
+ *    ringgit and sen (the % shows 2 decimals at once, the cells stay highlighted), saves them together with
+ *    "Save changes (3)" (stored and shown after the redraw); moves the Payroll step's end date one day on the cycle timeline (saved and shown on
+ *    Eligibility & dates too), and sees Eligibility & dates with the three checks passing; a PIP / ER date on the
+ *    Company CEO due date is refused and the field says why;
  *  - CTRO and the Executive Chairman see both pages read only, with PAT;
  *  - a Company CEO and the PBP are refused both pages.
  * Every screen is saved as a PNG in the focused evidence directory (desktop width), named rd42-orgdates-<page>-<persona>.png,
@@ -74,8 +76,9 @@ it('renders Organisation & route and Eligibility & dates for the v42 users',asyn
   expect(main).toContain(O.description);
   for(const k of ['A','B','C','D'] as const)expect(main).toContain(f.units[k].company);
   const headers=(await page.locator('main table thead th').allInnerTexts()).map(t=>t.trim().toLowerCase());
-  expect(headers).toEqual(['businessUnit','company','companyCeo','buCeo','patTarget','patAchieved','patPct','pbp','bonusStructure'].map(k=>(O.columns as Record<string,string>)[k].toLowerCase()));
-  expect(main).toContain('Access: Fictional ceoA');expect(main).toContain(`applies to all of ${f.units.A.label}`);
+  // 27025296: the final column order, no PBP column.
+  expect(headers).toEqual(['businessUnit','company','companyCeo','buCeo','patTarget','patAchieved','patPct','bonusStructure'].map(k=>(O.columns as Record<string,string>)[k].toLowerCase()));
+  expect(main).toContain(O.grid.title);expect(main).toContain(O.grid.importExport);
   for(const k of ['bu','bg','gr','ctro','ec','payroll'] as const)expect(main).toContain(`${['bu','bg','gr','ctro','ec','payroll'].indexOf(k)+1}. ${O.route.steps[k].name}`);
   expect(main).toContain(O.grades.title.toUpperCase().slice(0,5));
   await page.screenshot({path:join(evidence,`rd42-orgdates-organisation-${persona}.png`),fullPage:true});
@@ -91,27 +94,46 @@ it('renders Organisation & route and Eligibility & dates for the v42 users',asyn
    await page.getByText(E.lastSaved.split('{')[0].trim()).first().waitFor();await settle(page);
    await page.goto(origin+'/admin/rewards/organisation',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByRole('heading',{name:O.title}).first().waitFor();await settle(page);
-   // Name company A's PBP through the Employee Core picker.
-   const row=page.locator(`#org-${f.units.A.companyId}`),pbpName='Fictional Home Employee A2';
-   const picker=row.locator('details').last();
-   await picker.locator('summary').click();
-   await picker.locator('input[type=search]').fill(pbpName);
-   await picker.getByRole('button',{name:new RegExp(pbpName)}).first().click();
-   await row.locator('details').last().locator('summary').filter({hasText:pbpName}).waitFor();await settle(page);
-   // Move the payroll date one day later with ▶; Eligibility & dates shows the same date.
-   const payroll=page.getByLabel(`${O.route.steps.payroll.name} payroll date`);
+   // 27025296: pick company A's Company CEO and type its PAT in ringgit and sen; nothing is saved until Save changes.
+   const A=f.units.A,ceoName='Fictional Home Employee B0';
+   await page.getByRole('button',{name:`${O.columns.companyCeo} for ${A.company}`}).click();
+   await page.getByLabel(O.grid.pickerSearch,{exact:true}).fill(ceoName);
+   await page.getByRole('button',{name:new RegExp(ceoName)}).first().click();
+   await page.getByLabel(`PAT target for ${A.company}`).fill('8,500,000.00');
+   await page.getByLabel(`PAT achieved for ${A.company}`).fill('8106450');
+   const row=page.locator(`#org-${A.companyId}`);
+   expect(await row.getByTestId('org-pat-pct').innerText()).toBe('95.37%');
+   const saveButton=page.getByRole('button',{name:'Save changes (3)'});
+   await saveButton.waitFor();await settle(page);
+   await page.screenshot({path:join(evidence,`rd42-orgdates-organisation-grid-edited-${persona}.png`),fullPage:true});
+   expect(await owner.db.execute(sql`select 1 from reward_org_seat where seat='bu' and scope_id=${A.companyId}::uuid`)).toHaveLength(0);
+   await saveButton.click();
+   await page.getByRole('button',{name:'Save changes (0)'}).waitFor();await settle(page);
+   const [seat]=await owner.db.execute<{name:string}>(sql`select p.full_name as name from reward_org_seat s join employment e on e.id=s.employment_id join person p on p.id=e.person_id
+    where s.seat='bu' and s.scope_id=${A.companyId}::uuid`);
+   expect(seat?.name).toBe(ceoName);
+   expect(await row.getByRole('button',{name:`${O.columns.companyCeo} for ${A.company}`}).innerText()).toContain(ceoName);
+   expect(await page.getByLabel(`PAT target for ${A.company}`).inputValue()).toBe('8,500,000.00');
+   expect(await row.getByTestId('org-pat-pct').innerText()).toBe('95.37%');
+   // 0015f666: move the Payroll step's end date one day later on the cycle timeline; Eligibility & dates shows the same date.
+   const label=O.route.endFor.replace('{item}',O.route.steps.payroll.name);
+   const payroll=page.getByLabel(label,{exact:true});
    const before=await payroll.inputValue();
-   await page.getByRole('button',{name:`${O.route.steps.payroll.name} due one day later`}).click();
    const after=new Date(Date.parse(`${before}T00:00:00Z`)+86_400_000).toISOString().slice(0,10);
-   // Saved, or say why not: the toast, the address, the field and the stored cycle setting are recorded before asserting.
-   const label=`${O.route.steps.payroll.name} payroll date`;
-   const moved=await page.waitForFunction(([l,value])=>(document.querySelector(`input[aria-label="${l}"]`) as HTMLInputElement|null)?.value===value,[label,after],{timeout:30000}).then(()=>true,()=>false);
+   await payroll.fill(after);
+   // Saved, or say why not: the alert, the address, the field and the stored cycle setting are recorded before asserting.
+   let moved=false;
+   for(let i=0;i<60&&!moved;i++){
+    const [r]=await owner.db.execute<{payroll:string|null}>(sql`select settings->'due'->>'payroll' as payroll from reward_cycle_setting`);
+    moved=r?.payroll===after;if(!moved)await new Promise(res=>setTimeout(res,500));
+   }
    await settle(page);
-   await page.screenshot({path:join(evidence,`rd42-orgdates-organisation-after-${persona}.png`),fullPage:true});
    const stored=await owner.db.execute<{payroll:string|null;revision:number}>(sql`select settings->'due'->>'payroll' as payroll,revision from reward_cycle_setting`);
-   const diagnosis={moved,url:page.url(),toasts:await page.locator('[data-sonner-toast]').allInnerTexts(),field:await page.getByLabel(label).inputValue(),stored};
+   await page.screenshot({path:join(evidence,`rd42-orgdates-organisation-after-${persona}.png`),fullPage:true});
+   const diagnosis={moved,url:page.url(),alerts:await page.locator('[data-testid="org-timeline"] [role=alert]').allInnerTexts(),field:await page.getByLabel(label,{exact:true}).inputValue(),
+    stored:stored.map(r=>r.payroll)};
    writeFileSync(join(evidence,'rd42-orgdates-route-move.json'),JSON.stringify(diagnosis,null,2));
-   expect(diagnosis,'route move').toMatchObject({moved:true,field:after});
+   expect(diagnosis,'route move').toMatchObject({moved:true,alerts:[],field:after,stored:[after]});
    await page.goto(origin+'/admin/rewards/eligibility',{waitUntil:'domcontentloaded',timeout:180000});
    await page.getByRole('heading',{name:E.title}).first().waitFor();await settle(page);await clean(page);
    expect(await page.locator('#ed-due-payroll').inputValue()).toBe(after);

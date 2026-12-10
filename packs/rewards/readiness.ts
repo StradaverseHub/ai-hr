@@ -1,4 +1,5 @@
 import 'server-only';
+import {rewardTimelineItemsFrom,type RewardTimelineItem} from './timeline-model';
 import {sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
@@ -63,22 +64,27 @@ export type RewardCycleReadiness={
  summary:ReturnType<typeof rewardReadinessSummary>;
  /** Opened, or treated as opened because a review of the cycle was already released before the gate existed. */
  open:boolean;
+ /** Board 0015f666: the cycle timeline's activities and milestones (Organisation & route), in timeline order. */
+ timeline:RewardTimelineItem[];
 };
 type Raw={cycles:{id:string;name:string;year:number}[];cycle:RewardCycleReadinessCycle|null;companies?:number;reviews?:number;reviewedCompanies?:number;companyCeoDue?:string|null;windowOpens?:string|null;
- performanceYearTo?:string|null;signoffs?:{code:string;at:string;byName:string|null}[];facts?:Partial<RewardReadinessFacts>};
+ performanceYearTo?:string|null;signoffs?:{code:string;at:string;byName:string|null}[];facts?:Partial<RewardReadinessFacts>;timeline?:{items?:unknown}|null};
 const uuid=z.uuid();
 export class RewardReadinessError extends Error{constructor(public code:'forbidden'|'invalid'|'reason'|'opened'|'notFound'|'cycleClosed',message:string){super(message);this.name='RewardReadinessError';}}
 
 async function readTx(tx:Tx,cycleId:string|null,today:string){
  // e19d105a: the same statement also reads the cycle's Data check certification (migration 7970) for D07.
  // fc1ce5ce: and D01, each review's headcount at its last sync check against Employee Core (migration 8860).
- const [row]=await tx.execute<{value:Raw|null;cert:{blockers:number;certified:boolean}|null;headcount:{d01:number;d01Total:number}|null}>(sql`select x.v as value,
+ // 0015f666: and the cycle timeline (app.reward_timeline_items) for the Timeline items section. One statement for all.
+ const [row]=await tx.execute<{value:Raw|null;cert:{blockers:number;certified:boolean}|null;headcount:{d01:number;d01Total:number}|null;timeline:{items?:unknown}|null}>(sql`select x.v as value,
   case when x.v->'cycle'->>'id' is not null then app.reward_data_certification_state((x.v->'cycle'->>'id')::uuid) end as cert,
-  case when x.v->'cycle'->>'id' is not null then app.reward_cycle_headcount_check((x.v->'cycle'->>'id')::uuid) end as headcount
+  case when x.v->'cycle'->>'id' is not null then app.reward_cycle_headcount_check((x.v->'cycle'->>'id')::uuid) end as headcount,
+  case when x.v->'cycle'->>'id' is not null then app.reward_timeline_items((x.v->'cycle'->>'id')::uuid) end as timeline
   from (select app.reward_cycle_readiness(${cycleId}::uuid,${today}::date) as v) x`);
  const value=row?.value??null;
  if(value&&row?.cert)value.facts={...value.facts,d07Blockers:row.cert.blockers,d07Certified:row.cert.certified};
  if(value&&row?.headcount)value.facts={...value.facts,d01:row.headcount.d01,d01Total:row.headcount.d01Total};
+ if(value)value.timeline=row?.timeline??null;
  return value;
 }
 const isoDay=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):null;
@@ -91,7 +97,8 @@ function shape(raw:Raw|null,today:string):{allowed:boolean;value:RewardCycleRead
  const signoffs=Object.fromEntries((raw.signoffs??[]).filter(s=>isRewardReadinessCode(s.code)).map(s=>[s.code,{at:s.at,byName:s.byName}]));
  return{allowed:true,value:{cycles:raw.cycles??[],cycle:raw.cycle,companies:raw.companies??0,reviews:raw.reviews??0,reviewedCompanies:raw.reviewedCompanies??raw.companies??0,
   companyCeoDue:isoDay(raw.companyCeoDue),windowOpens,ratingsYear,today,
-  signoffs,checks,summary:rewardReadinessSummary(new Set(Object.keys(signoffs)),checks),open:!!raw.cycle.openedAt||raw.cycle.releasedReview}};
+  signoffs,checks,summary:rewardReadinessSummary(new Set(Object.keys(signoffs)),checks),open:!!raw.cycle.openedAt||raw.cycle.releasedReview,
+  timeline:rewardTimelineItemsFrom(raw.timeline?.items).filter(i=>i.kind!=='step')}};
 }
 
 /** The page read: `allowed` false for anyone without the authority; `value` null when there is no annual cycle yet.

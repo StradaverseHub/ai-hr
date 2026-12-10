@@ -150,8 +150,11 @@ it('lets a whole-group CTRO create from the grid without a seat: the review equa
  const reads=await Promise.all(cycleIds.map(id=>rewardCycleCompanies(c,id)));
  if(reads.some(r=>!r.allowed||!r.value))throw Error('The creator must see Cycle readiness › Companies');
  // c0d8f827: whichever cycle of the reward year is read, the tab lists the whole year's reviews, each once.
- for(const r of reads)expect(r.value!.rows.map(row=>row.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());
- const list={checklist:reads.some(r=>r.checklist),rows:reads[0].value!.rows};
+ // 27025296: the tab also lists the year's companies without a review (a listed company whose Business Unit is not set
+ // yet, here the base company with no review), as rows with no review.
+ for(const r of reads)expect(r.value!.rows.filter(row=>row.unitId).map(row=>row.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());
+ for(const r of reads)expect(r.value!.rows.filter(row=>!row.unitId).every(row=>!row.canOpen&&!row.opened)).toBe(true);
+ const list={checklist:reads.some(r=>r.checklist),rows:reads[0].value!.rows.filter(row=>row.unitId)};
  // Board 44c00a5d (8070): a whole-group CTRO holds full set-up rights, Cycle readiness's Checklist included.
  expect(list.checklist).toBe(true);expect(list.rows.map(r=>r.unitId).sort()).toEqual([unitA,unitB,unitGr].sort());expect(list.rows.every(r=>!r.opened)).toBe(true);
  const detail=await getRewardCreatorSetup(c,unitA);expect(detail).toMatchObject({unitId:unitA,released:false,steps:{},expectedRelease:null});

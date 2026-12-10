@@ -41948,6 +41948,15 @@
       "dataState": "Status data",
       "dataUsing": "Menggunakan data setakat",
       "dataUpdated": "Orang yang berubah oleh data 31 Dis"
+    },
+    "reminders": {
+      "title": "Peringatan garis masa kitaran",
+      "range": "{from} – {to}",
+      "overdue": "Lewat",
+      "kinds": {
+        "activity": "Aktiviti",
+        "milestone": "Pencapaian penting"
+      }
     }
   },
   "rewardDeskBudgets": {
@@ -49771,7 +49780,8 @@
         "issue": "{count, plural, other {# pekerja PPCH yang layak bonus}} tanpa YER Branch atau segmen",
         "okOf": "{total, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} mempunyai YER Branch dan segmen",
         "issueOf": "{count, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} tanpa YER Branch atau segmen",
-        "na": "Tidak berkenaan – tiada syarikat PPCH dalam kitaran ini"
+        "na": "Tidak berkenaan – tiada syarikat PPCH dalam kitaran ini",
+        "ppchMissing": "{count, plural, other {# syarikat PPCH}} tiada muat naik Cawangan YER atau penarafan cawangan"
       },
       "D06": {
         "issue": "{count, plural, other {# pencalonan}} tiada kes perniagaan atau pengganti yang diperlukan",
@@ -49952,7 +49962,34 @@
     "titleYear": "Kesediaan kitaran · Tahun ganjaran {year}",
     "rewardYear": "Tahun ganjaran",
     "yearOption": "Tahun ganjaran {year}",
-    "overdue": "Lewat"
+    "overdue": "Lewat",
+    "timeline": {
+      "title": "Item garis masa",
+      "link": "Edit di Organisasi & laluan",
+      "columns": {
+        "item": "Item",
+        "kind": "Jenis",
+        "owner": "Peranan pemilik",
+        "dates": "Tarikh",
+        "status": "Status"
+      },
+      "kinds": {
+        "activity": "Aktiviti",
+        "milestone": "Pencapaian penting"
+      },
+      "done": "Selesai",
+      "planned": "Dirancang",
+      "none": "Belum ada aktiviti atau pencapaian penting. Tambahkannya pada garis masa Organisasi & laluan.",
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
+    }
   },
   "rewardOrganisation": {
     "title": "Organisasi & laluan",
@@ -49991,13 +50028,13 @@
     "forecastShown": "Ramalan 9+3 {value} sehingga angka sebenar dimasukkan",
     "achievedOverTarget": "dicapai ÷ sasaran",
     "structure": {
-      "standard": "Standard",
-      "branch": "Faktor cawangan"
+      "standard": "Matriks standard",
+      "branch": "Struktur PPCH"
     },
     "coreMismatch": "Employee Core: {unit}",
     "coreMissing": "Tiada dalam struktur Kumpulan",
     "coreLink": "Buka struktur Kumpulan",
-    "tableNote": "CEO Syarikat, CEO BU dan PBP dipilih daripada pekerja aktif dalam modul Employee Core. Hak log masuk masih datang daripada halaman Akses (ditunjukkan di bawah setiap pilihan). Memindahkan syarikat ke unit perniagaan lain memindahkan kelulusannya kepada CEO BU tersebut. Struktur bonus mengikut pustaka bonus dalam pelan semakan syarikat.",
+    "tableNote": "CEO Syarikat dan CEO BU dipilih daripada pekerja aktif dalam modul Employee Core dan menjadi pelulus laluan bagi syarikat itu. Syarikat dan Unit Perniagaan datang dari struktur Kumpulan.",
     "route": {
       "title": "Laluan kelulusan akhir tahun · garis masa",
       "windowOpens": "Tetingkap dibuka {date}",
@@ -50031,18 +50068,91 @@
           "what": "Bayar pada tarikh gaji"
         }
       },
-      "earlier": "Tarikh akhir {step} satu hari lebih awal",
-      "later": "Tarikh akhir {step} satu hari lebih lewat",
-      "dueDate": "Tarikh akhir {step}",
-      "payrollDate": "Tarikh gaji {step}",
-      "drag": "Seret untuk menukar tarikh akhir",
       "today": "Hari ini · {date}",
       "barTitle": "{from} → {to} · {days} hari",
-      "due": "Tamat {date}",
-      "pay": "Bayar {date}",
-      "helpEdit": "Seret hujung bar, guna ◀ ▶, atau pilih tarikh untuk mengalihkan tarikh akhir. Satu langkah tidak boleh tamat sebelum langkah di hadapannya.",
-      "help": "Mana-mana langkah selepas CEO Syarikat boleh memulangkan pek dengan sebab. Tarikh yang sama dipaparkan di tab Kelayakan & tarikh.",
-      "datesLink": "Buka Kelayakan & tarikh"
+      "helpEdit": "Seret mana-mana hujung bar, atau taip tarikh. Item boleh bertindih; langkah yang tamat sebelum langkah di hadapannya, atau selepas tarikh gaji, menunjukkan amaran.",
+      "help": "Langkah kelulusan masih menghantar setiap pek satu demi satu. Mana-mana langkah selepas Company CEO boleh memulangkan pek dengan sebab. Tarikh yang sama ditunjukkan pada tab Kelayakan & tarikh.",
+      "datesLink": "Buka Kelayakan & tarikh",
+      "scopeUnit": "Unit Perniagaan: {unit}",
+      "unitNote": "Tarikh kitaran, dengan item untuk {unit} dan untuk semua syarikat.",
+      "snapshot": "Petikan data (31 Dis)",
+      "snapshotHelp": "Tetap · data semakan diambil pada 31 Disember",
+      "add": "+ Tambah item",
+      "addSave": "Tambah item",
+      "copy": "Salin dari tahun lepas",
+      "copyConfirm": "Salin item dan tarikh langkah tahun lepas ({year}) ke kitaran ini, setiap satu dianjak satu tahun?",
+      "copyName": "{name} (salinan)",
+      "downloadPdf": "Muat turun PDF",
+      "downloadXlsx": "Muat turun Excel",
+      "renameStep": "Nama untuk {step}",
+      "renameHelp": "Biarkan kosong untuk nama biasa. Laman Utama, Kelulusan dan pemberitahuan mengekalkan nama langkah biasa.",
+      "save": "Simpan",
+      "cancel": "Batal",
+      "columns": {
+        "item": "Item",
+        "start": "Mula",
+        "end": "Tamat",
+        "days": "Hari"
+      },
+      "moveUp": "Alih {item} ke atas",
+      "moveDown": "Alih {item} ke bawah",
+      "kinds": {
+        "step": "Langkah kelulusan",
+        "activity": "Aktiviti",
+        "milestone": "Pencapaian penting"
+      },
+      "appliesAll": "Semua syarikat",
+      "appliesUnits": "Unit Perniagaan",
+      "appliesCompanies": "Syarikat",
+      "warnings": {
+        "beforePrevious": "Tamat sebelum langkah di hadapannya",
+        "afterPayroll": "Tamat selepas tarikh gaji"
+      },
+      "overdue": "Lewat",
+      "days": "{days}h",
+      "dragStart": "Seret untuk menukar tarikh mula",
+      "dragEnd": "Seret untuk menukar tarikh tamat",
+      "startFor": "Tarikh mula {item}",
+      "endFor": "Tarikh tamat {item}",
+      "rename": "Namakan semula",
+      "markDone": "Tanda selesai",
+      "markNotDone": "Tanda belum selesai",
+      "edit": "Edit",
+      "duplicate": "Pendua",
+      "delete": "Padam",
+      "deleteConfirm": "Padam {item}? Perubahan ini kekal dalam Aktiviti.",
+      "done": "Selesai",
+      "noOwner": "Tiada peranan pemilik (tiada peringatan)",
+      "fields": {
+        "name": "Nama",
+        "kind": "Jenis",
+        "owner": "Peranan pemilik",
+        "start": "Mula",
+        "end": "Tamat",
+        "date": "Tarikh",
+        "applies": "Terpakai kepada",
+        "note": "Nota"
+      },
+      "ownerHelp": "Pemegang peranan pemilik melihat item ini di Laman Utama dari 7 hari sebelum ia bermula sehingga ditanda selesai.",
+      "errors": {
+        "failed": "Perubahan itu tidak disimpan. Cuba lagi.",
+        "startAfterEnd": "Tarikh mula mestilah pada atau sebelum tarikh tamat.",
+        "stepOrder": "Langkah kelulusan mengekalkan susunan laluannya.",
+        "name": "Beri item ini nama.",
+        "stepFixed": "Langkah kelulusan tidak boleh dipadam.",
+        "hasItems": "Kitaran ini sudah mempunyai item sendiri, jadi tahun lepas tidak disalin.",
+        "noPrevious": "Tiada tahun ganjaran sebelumnya untuk disalin.",
+        "tooMany": "Satu kitaran boleh mempunyai paling banyak 200 item."
+      },
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
     },
     "grades": {
       "title": "Ambang gred",
@@ -50070,7 +50180,8 @@
       "caseAfterBu": "Tarikh PIP dan IR / ER mesti sebelum tarikh akhir CEO Syarikat{date}.",
       "routeOrder": "Satu langkah tidak boleh tamat sebelum langkah di hadapannya{date}.",
       "returnedOrder": "Tarikh hantar semula mesti selepas tarikh akhir CEO Syarikat.",
-      "grade": "Pilih gred kerja."
+      "grade": "Pilih gred kerja.",
+      "startAfterEnd": "Satu langkah tidak boleh bermula selepas ia tamat{date}."
     },
     "errors": {
       "forbidden": "Hanya Ganjaran Kumpulan boleh mengubah Organisasi & laluan.",
@@ -50080,7 +50191,9 @@
       "locked": "Angka PAT dikunci apabila semakan yang terjejas mencapai kelulusan Pengerusi Eksekutif.",
       "failed": "Perubahan itu tidak disimpan. Cuba lagi.",
       "replacement": "Tambah pengganti dahulu: semakan yang terbuka akan ditinggalkan tanpa peranan ini. Namakan orang lain dan bukannya mengosongkan yang ini.",
-      "unavailable": "Semakan ini tidak lagi boleh dipindahkan ke Unit Perniagaan baharu."
+      "unavailable": "Semakan ini tidak lagi boleh dipindahkan ke Unit Perniagaan baharu.",
+      "structure": "Semakan syarikat ini dikira mengikut struktur perpustakaan bonusnya. Tukar perpustakaan di Pelan Semakan dahulu.",
+      "self": "Anda tidak boleh menamakan diri sendiri. Minta pentadbir Group Rewards yang lain."
     },
     "toast": {
       "saved": "Disimpan"
@@ -50136,6 +50249,39 @@
         "since": "sejak {date}"
       },
       "noBusinessUnit": "Tiada Unit Perniagaan"
+    },
+    "grid": {
+      "title": "Syarikat",
+      "count": "{companies, plural, other {# syarikat}} dalam {units, plural, other {# Unit Perniagaan}}",
+      "attention": "{count, plural, other {# perlu perhatian}}",
+      "search": "Cari syarikat, CEO atau ID pekerja",
+      "unitFilter": "Unit Perniagaan",
+      "allUnits": "Semua Unit Perniagaan",
+      "missingOnly": "Yang tiada sahaja",
+      "importExport": "Import / Eksport PAT",
+      "versions": "Versi",
+      "groupCount": "{count, plural, other {# syarikat}}",
+      "noRows": "Tiada syarikat yang sepadan dengan penapis.",
+      "note": "% pencapaian PAT = PAT dicapai ÷ sasaran PAT × 100, 2 perpuluhan, dikira oleh sistem. Angka PAT hanya ditunjukkan kepada Group Rewards, Pentadbir HR, CTRO dan Pengerusi Eksekutif. PBP diberi syarikat mereka di Akses › Pengguna.",
+      "discard": "Buang",
+      "save": "Simpan perubahan ({count})",
+      "confirmTitle": "Simpan {count, plural, other {# perubahan}}?",
+      "confirmHelp": "{count, plural, other {# semakan}} sudah berada di laluan kelulusan. Semakan itu akan dikira semula dan orang yang memegang setiap semakan akan dimaklumkan.",
+      "stage": "kini di {stage}",
+      "reason": "Sebab (direkodkan dalam Aktiviti)",
+      "back": "Kembali",
+      "confirm": "Simpan perubahan",
+      "enterTarget": "Masukkan sasaran",
+      "enterAchieved": "Masukkan pencapaian",
+      "targetMissing": "Sasaran PAT tiada",
+      "needsUnit": "Perlukan Unit Perniagaan dahulu",
+      "appliesToUnit": "Terpakai kepada semua syarikat dalam {unit}",
+      "notAssigned": "Belum ditetapkan",
+      "setOnOrganization": "tetapkan dalam struktur Kumpulan",
+      "structureFor": "Struktur bonus untuk {company}",
+      "multiplierFixed": "Pengganda tetap pada 1.00",
+      "branchNeeded": "Cawangan YER dan penarafan cawangan diperlukan – lihat Kesediaan kitaran",
+      "pickerSearch": "Nama atau ID pekerja"
     }
   },
   "rewardEligibility": {
@@ -50254,7 +50400,8 @@
       "routeOrder": "Mesti selepas langkah di hadapannya{date}.",
       "returnedOrder": "Mesti selepas tarikh akhir CEO Syarikat.",
       "grade": "Pilih gred kerja.",
-      "windowAfterBu": "Mesti sebelum tarikh akhir CEO Syarikat{date}."
+      "windowAfterBu": "Mesti sebelum tarikh akhir CEO Syarikat{date}.",
+      "startAfterEnd": "Mestilah pada atau sebelum tarikh tamat langkah{date}."
     },
     "errors": {
       "forbidden": "Hanya Ganjaran Kumpulan boleh mengubah Kelayakan & tarikh.",
@@ -51764,10 +51911,10 @@
         "reason": "Sebab muat naik",
         "save": "Simpan {count, plural, one {# baris} other {# baris}}",
         "job": {
-         "running": "Menyimpan muat naik anda {file}: {done, number} daripada {total, number} bahagian disimpan. Muat semula untuk melihat yang terkini.",
-         "completed": "Muat naik terakhir anda ({file}) telah disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak.",
-         "failed": "Muat naik terakhir anda ({file}) tidak dapat diselesaikan: {error}",
-         "cancelled": "Muat naik terakhir anda ({file}) telah dihentikan. Baris yang telah disimpan dikekalkan."
+          "running": "Menyimpan muat naik anda {file}: {done, number} daripada {total, number} bahagian disimpan. Muat semula untuk melihat yang terkini.",
+          "completed": "Muat naik terakhir anda ({file}) telah disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak.",
+          "failed": "Muat naik terakhir anda ({file}) tidak dapat diselesaikan: {error}",
+          "cancelled": "Muat naik terakhir anda ({file}) telah dihentikan. Baris yang telah disimpan dikekalkan."
         }
       },
       "errors": {
