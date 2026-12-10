@@ -709,7 +709,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
- '8810_leave_approval_cc':'bb9c53bfd6e1f1d382d48b4aea8d37505b7092045b2271bca32121907e3a118b',
+ '8810_leave_approval_cc':'82ce61995cbfd2f2a05f74056ab6efe85f3ab4b5137a35f4b1b9086c2e0439f4',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
  '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',

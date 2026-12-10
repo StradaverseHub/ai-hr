@@ -1,7 +1,7 @@
 # Board d2736b4c: leave approval CC, 9 December 2026
 
 Reserve `8810_leave_approval_cc`, journal index `12210`, timestamp `1795495008810`, SQL SHA-256
-`bb9c53bfd6e1f1d382d48b4aea8d37505b7092045b2271bca32121907e3a118b`. Self-allocated on main `5b8d1ef6a2`, whose journal ends at `8690` (index `12090`).
+`82ce61995cbfd2f2a05f74056ab6efe85f3ab4b5137a35f4b1b9086c2e0439f4`. Self-allocated on main `5b8d1ef6a2`, whose journal ends at `8690` (index `12090`).
 Open branches hold `8710`, `8730`, `8750`, `8770` and `8790`, so 8810 applies after all of them. Admission must recheck
 both installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after
 8810 is applied would be silently skipped. Applies as the restricted owner.

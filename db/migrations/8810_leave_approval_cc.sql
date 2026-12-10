@@ -52,6 +52,7 @@ CREATE TABLE public.leave_approval_cc_delivery (
  created_at timestamptz NOT NULL DEFAULT now(),
  updated_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE (source_event_id, recipient_employment_id),
+ CONSTRAINT leave_approval_cc_delivery_company_tenant_fk FOREIGN KEY (company_id, tenant_id) REFERENCES public.company(id, tenant_id),
  CHECK (address = lower(address) AND length(address) BETWEEN 3 AND 320)
 );
 --> statement-breakpoint
