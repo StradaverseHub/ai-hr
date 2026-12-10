@@ -7,6 +7,9 @@
  *    audit pack). It names the surface, the company, the pay month and run where known, the format, and for a file its sha256,
  *    size and row count. It never carries a figure, a name or a bank or identity number. No employment subject: only
  *    administrators read it.
+ *    Board 3a58ec92: the same event with action `refused` records an attempt to open another company's payroll that was
+ *    refused (a direct link or an edited request naming a company the person does not administer payroll for): the
+ *    surface, the company asked for and, where known, the run. Nothing of that company is read or shown.
  *  - `payslip.opened`: an employee opened one of their own released payslips. Subject: that employment (they may read it).
  * Fail closed: a view or an export whose entry cannot be written does not proceed. One exception, stated rather than hidden:
  * a tenant out of good standing gets read-only transactions (ADR-0077 slice 9: read and export, never a lock-out on payroll),
@@ -22,7 +25,7 @@ import {PAYROLL_ACCESS_EVENT,PAYROLL_ACCESS_SURFACES,PAYSLIP_OPENED_EVENT,type P
 const uuid=z.guid();
 export const PayrollAccessEntrySchema=z.object({
  surface:z.enum(PAYROLL_ACCESS_SURFACES),
- action:z.enum(['view','export']),
+ action:z.enum(['view','export','refused']),
  companyId:uuid,
  payPeriod:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(),
  batchId:uuid.optional(),
@@ -39,7 +42,7 @@ export const PayrollAccessEntrySchema=z.object({
 export type PayrollAccessEntry=z.infer<typeof PayrollAccessEntrySchema>;
 /** `no_login`: a context with no signed-in person (a script or a fixture); no page or route serves one, and there is nobody to
  * name. An agent context is refused outright: the agent principal never reads payroll data through these surfaces. */
-export type AccessRecord=Readonly<{recorded:true;eventId:string}>|Readonly<{recorded:false;reason:'read_only_tenant'|'no_login'}>;
+export type AccessRecord=Readonly<{recorded:true;eventId:string}>|Readonly<{recorded:false;reason:'read_only_tenant'|'no_login'|'no_company'}>;
 
 
 export const sha256Hex=(bytes:Uint8Array|string)=>createHash('sha256').update(bytes).digest('hex');
@@ -87,6 +90,25 @@ export async function recordPayslipOpened(ctx:SessionContext,input:Readonly<{pay
    subjectEmploymentId:slip.employment_id,payload:{batchId:slip.batch_id,companyId:slip.company_id,payPeriod:slip.pay_period,channel:input.channel??'web'}},{returnId:true});
   return Object.freeze({recorded:true as const,eventId});
  });
+}
+
+/** Board 3a58ec92 — a refused attempt on a payroll surface: one `refused` entry per company asked for, written together.
+ * The company ids are the ones the request named (never resolved or looked up), so nothing of a refused company is read.
+ * Ids that are not uuids name no company and are not recorded. Recorded like a view (unrecorded for no login or a
+ * read-only tenant; an agent is refused outright). */
+export async function recordPayrollAccessRefused(ctx:SessionContext,entry:Readonly<{surface:PayrollAccessSurface;companyIds:readonly string[];batchId?:string;payPeriod?:string}>):Promise<AccessRecord>{
+ const skipped=unrecorded(ctx);if(skipped)return skipped;
+ const ids=[...new Set(entry.companyIds)].filter(id=>uuid.safeParse(id).success).sort();
+ if(!ids.length)return Object.freeze({recorded:false as const,reason:'no_company' as const});
+ const batchId=entry.batchId&&uuid.safeParse(entry.batchId).success?entry.batchId:undefined;
+ const payPeriod=entry.payPeriod&&/^\d{4}-(0[1-9]|1[0-2])$/.test(entry.payPeriod)?entry.payPeriod:undefined;
+ const eventIds=await withTenant(ctx,async tx=>{
+  const out:string[]=[];
+  for(const companyId of ids)out.push(await recordPayrollAccessTx(tx,ctx,{surface:entry.surface,action:'refused',companyId,
+   ...(batchId?{batchId}:{}),...(payPeriod?{payPeriod}:{})}));
+  return out;
+ });
+ return Object.freeze({recorded:true as const,eventId:eventIds[0]!});
 }
 
 /** An export that spans several companies (a transaction view, a history workbook): one entry per company in it, written

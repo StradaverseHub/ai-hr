@@ -128,7 +128,7 @@ export type RewardReadinessFacts = {
   /** 5932fc04 (migration 8410): D04, the reward year's people with an active IR / ER case on the case list, those
    *  recorded after the cycle's PIP / ER decision date, and that date. */
   d04?: number; d04Late?: number; d04Due?: string | null;
-  /** fc1ce5ce (migration 8560): D01, the cycle's reviews whose last sync check found a headcount different from
+  /** fc1ce5ce (migration 8860): D01, the cycle's reviews whose last sync check found a headcount different from
    *  Employee Core (or that no run has checked yet), of its reviews. */
   d01?: number; d01Total?: number;
   /** c0d8f827: companies whose Company CEO due date is before the window opens (route otherwise in order). */

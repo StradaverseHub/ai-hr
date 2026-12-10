@@ -71,7 +71,7 @@ export class RewardReadinessError extends Error{constructor(public code:'forbidd
 
 async function readTx(tx:Tx,cycleId:string|null,today:string){
  // e19d105a: the same statement also reads the cycle's Data check certification (migration 7970) for D07.
- // fc1ce5ce: and D01, each review's headcount at its last sync check against Employee Core (migration 8560).
+ // fc1ce5ce: and D01, each review's headcount at its last sync check against Employee Core (migration 8860).
  const [row]=await tx.execute<{value:Raw|null;cert:{blockers:number;certified:boolean}|null;headcount:{d01:number;d01Total:number}|null}>(sql`select x.v as value,
   case when x.v->'cycle'->>'id' is not null then app.reward_data_certification_state((x.v->'cycle'->>'id')::uuid) end as cert,
   case when x.v->'cycle'->>'id' is not null then app.reward_cycle_headcount_check((x.v->'cycle'->>'id')::uuid) end as headcount

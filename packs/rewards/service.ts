@@ -6,8 +6,11 @@ export {rewardCycleRefreshJobHandler} from './cycle-refresh-job';
 export {rewardDataSyncJobHandler} from './data-sync-job';
 // 36a2e10b + a40dcebd: the Branch performance rating table and Data Centre YER Branch (migration 8290).
 export {rewardBranchRecalcJobHandler,rewardBranchRatingsView,saveRewardBranchRatings,copyRewardBranchRatings,previewRewardBranchRatingUpload,
- rewardYerBranchView,rewardYerTemplate,previewRewardYerUpload,saveRewardYerBranches,copyRewardYerBranches,RewardBranchError,REWARD_YER_PAGE_SIZE} from './branch-ratings';
-export type {RewardBranchRatingsView,RewardBranchRatingRow,RewardYerView,RewardYerRow,RewardYerFilter,RewardBranchRatingInput} from './branch-ratings';
+ rewardYerBranchView,rewardYerTemplate,previewRewardYerUpload,saveRewardYerBranches,copyRewardYerBranches,RewardBranchError,REWARD_YER_PAGE_SIZE,
+ // 6035dd7a: the headcount side panel.
+ rewardBranchHeadcountPeople,REWARD_BRANCH_HEADCOUNT_PAGE_SIZE} from './branch-ratings';
+export type {RewardBranchRatingsView,RewardBranchRatingRow,RewardYerView,RewardYerRow,RewardYerFilter,RewardBranchRatingInput,
+ RewardBranchCount,RewardBranchHeadcountKind,RewardBranchHeadcountPage,RewardBranchHeadcountPerson,RewardBranchIneligibleReason} from './branch-ratings';
 export {rewardErCaseUploadJobHandler} from './er-case-upload-job';
 export {runRewardPlanCompanyTick} from './review-plans-outbox';
 import { applyRewardCell, parseRewardCellValue, rewardCellSuggestion, type RewardCellField } from './review-cell';
@@ -704,7 +707,7 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
     // 251eb59b rev 2: whether this viewer is HR Admin (Rewards) and a configuration editor for the company rides in the
     // same statement (the lump-sum plan switches), so the review read gains no statement.
     // 6ea6a6fc: canCancel is cancelRewardReview's one decider, projected for the header's Cancel review (the service decides).
-    // fc1ce5ce: the Team Review sync line (app.reward_unit_sync_state, migration 8560) rides in the same statement.
+    // fc1ce5ce: the Team Review sync line (app.reward_unit_sync_state, migration 8860) rides in the same statement.
     const [libraryBinding]=await tx.execute<{bound:boolean;merit:RewardMeritFacts;dataUpdate:RewardDataUpdateRaw|null;rewardAdmin:boolean;configEditor:boolean;canCancel:boolean;sync:RewardUnitSyncState|null}>(sql`select exists(select 1 from reward_unit_setup where unit_id=${unitId}::uuid and tenant_id=${ctx.tenantId}::uuid) as bound,app.reward_unit_merit(${unitId}::uuid) as merit,case when ${unit.kind}='annual' then app.reward_data_update_view(${unitId}::uuid) end as "dataUpdate",
       case when ${unit.kind}='annual' then coalesce(app.reward_admin(${unit.companyId}::uuid),false) else false end as "rewardAdmin",case when ${unit.kind}='annual' then coalesce(app.reward_config_editor(${unit.companyId}::uuid),false) else false end as "configEditor",
       (${unit.status} not in ('approved','posted','withdrawn','rejected') and app.reward_review_cancel_allowed(${unitId}::uuid)) as "canCancel",
@@ -1517,7 +1520,7 @@ export async function acceptRewardDataUpdate(ctx: SessionContext, unitId: string
 export type RewardDataCorrectionPreview = { unitId: string; revision: number; asOf: string; stage: 'open' | 'route' | 'settled'; digest: string;
   counts: Record<string, number>; people: (RewardRefreshPerson & { categories: RewardRefreshCategory[] })[]; hidden: number };
 async function correctionPlanTx(tx: Tx, ctx: SessionContext, unitId: string, lock: boolean, runId: string | null) {
-  // fc1ce5ce: Group Rewards, the CTRO or HR Admin (Rewards) (app.reward_data_correction_allowed, migration 8560).
+  // fc1ce5ce: Group Rewards, the CTRO or HR Admin (Rewards) (app.reward_data_correction_allowed, migration 8860).
   const [auth] = await tx.execute<{ ok: boolean }>(sql`select app.principal_snapshot_current() and app.reward_not_viewing_as() and coalesce(app.reward_data_correction_allowed(${unitId}::uuid),false) as ok`);
   if (!auth?.ok) throw new RewardError('Only Group Rewards, the CTRO or HR Admin (Rewards) can correct this review\'s data.');
   const { unit, roles, entries } = await load(tx, unitId, lock);
@@ -1567,7 +1570,7 @@ export async function applyRewardDataCorrection(ctx: SessionContext, unitId: str
 }
 
 /** fc1ce5ce — "Refresh data" on Team Review: anyone who can view the annual review asks for one update of it from
- *  Employee Core (app.reward_data_sync_request, migration 8560). The update itself runs in the worker as the Rewards
+ *  Employee Core (app.reward_data_sync_request, migration 8860). The update itself runs in the worker as the Rewards
  *  sync's system kind, never in this request. Returns the request's state ('pending' or 'running', or 'fresh' when the
  *  review was checked in the last 10 minutes). */
 export type RewardDataRefreshRequest = { state: 'pending' | 'running' | 'fresh'; requestedAt?: string; checkedAt?: string };

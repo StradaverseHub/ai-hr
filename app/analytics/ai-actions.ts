@@ -4,6 +4,7 @@ import {z} from 'zod';
 import {getBrowserCommandSession} from '@/lib/session';
 import {getScopeIds} from '@/lib/scope';
 import {allowedCompanies} from '@/core/read';
+import {isRoleCovered} from '@/core/admin-company-scope';
 import {todayInKualaLumpur} from '@/lib/hr-date';
 import {isPayrollComparisonPeriod,previousPayrollComparisonPeriod} from '@/lib/payroll-period-comparison';
 import {generateWorkforceAnalysis} from '@/core/ai-workforce-analysis';
@@ -28,7 +29,7 @@ export async function readProtectedAnalysisAction(raw:unknown):Promise<Protected
  if(!monthly&&parsed.data.month!==undefined)return {ok:false,notice:'invalid_request'};
  try{
   const session=await getBrowserCommandSession();
-  const available=await allowedCompanies(session),allowed=new Set(available.map(company=>company.id));
+  const available=(await allowedCompanies(session)).filter(isRoleCovered),allowed=new Set(available.map(company=>company.id));
   const selected=await getScopeIds([...allowed]);
   if(!selected.length||selected.some(id=>!allowed.has(id)))return {ok:false,notice:'unavailable'};
   const companyIds=Object.freeze([...new Set(selected)].sort());

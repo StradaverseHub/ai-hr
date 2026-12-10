@@ -97,7 +97,7 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  // 251eb59b rev 2: switching a plan's lump sum is one transaction (authority, the change, its change-log row and event),
  // whatever the number of companies or people. Measured on the CI runner (alpha-focused-checks run 47897475466): 1 and 18.
  lumpPlan:{transactions:1,statements:18},
- // fc1ce5ce (migration 8560), first ceilings: "Refresh data" is one owner statement that only queues the request (the
+ // fc1ce5ce (migration 8860), first ceilings: "Refresh data" is one owner statement that only queues the request (the
  // update itself runs in the worker); the status poll is one statement; "Checked – keep recommendation" is one review's
  // read and one entry write; the correction is one review's plan (its roster in one statement) and the record, whatever
  // the number of companies.

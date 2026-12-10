@@ -8,7 +8,7 @@ import {readUnclockedSplitSources,verifyUnclockedSplit} from './attendance-unclo
 const root=fileURLToPath(new URL('../../',import.meta.url));
 test('all32original registrations retain exact table values, callbacks, financial controls and per-case resets',()=>{
  const p=verifyUnclockedSplit(readUnclockedSplitSources(root));assert.equal(p.remainingCases+p.financialCases,p.originalCases);assert.equal(p.originalCases,32);assert.equal(p.releaseAuthorized,false);
- assert.equal(p.boardSubmissionFixtureBound,true);assert.equal(p.caseTimeoutMs,60000);
+ assert.equal(p.boardSubmissionFixtureBound,true);assert.equal(p.caseTimeoutMs,60000);assert.equal(p.settleCaseTimeoutMs,60000);
 });
 test('actual case-registration expression gives disjoint cash/TOIL rows with the exact original18-row union',()=>{
  const s=readUnclockedSplitSources(root);
@@ -37,6 +37,9 @@ for(const [label,key,from,to] of [
  ['changed measured case timeout','financialFixture','const ATTESTED_CASE_TIMEOUT_MS=60_000;','const ATTESTED_CASE_TIMEOUT_MS=600_000;'],
  ['omitted case timeout argument','financialFixture',' },ATTESTED_CASE_TIMEOUT_MS);',' });'],
  ['undeclared case timeout','financialFixture','const ATTESTED_CASE_TIMEOUT_MS=60_000;\n',''],
+ ['changed settle-case timeout','remaining',' },60_000); // Whole approve',' },600_000); // Whole approve'],
+ ['omitted settle-case timeout','remaining',' },60_000); // Whole approve',' }); // Whole approve'],
+ ['changed settle-case body','remaining','releasedAt).not.toBeNull();\n  }\n },60_000);','releasedAt).toBeNull();\n  }\n },60_000);'],
 ])test('refuse '+label,()=>{const s=readUnclockedSplitSources(root);assert(s[key].includes(from),'Negative-control boundary is nonempty');s[key]=s[key].replace(from,to);assert.throws(()=>verifyUnclockedSplit(s));});
 test('refuse an omitted Board 3 import, the historical unconfigured reset or changed routing fixture source',()=>{
  for(const [key,from,to,reason] of [

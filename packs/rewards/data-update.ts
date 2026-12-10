@@ -31,7 +31,7 @@ export function rewardDataStage(unit:{kind:string;status:string;preparationRequi
 
 /** fc1ce5ce: the reviews the nightly, catch-up and requested runs update: at draft (being prepared or with the Company
  *  CEO) or with the BU CEO. Group Rewards, the CTRO, the Executive Chairman and approved reviews are left to the final
- *  run and to a correction with a reason. Mirrors app.reward_data_sync_begin / _record (migration 8560). */
+ *  run and to a correction with a reason. Mirrors app.reward_data_sync_begin / _record (migration 8860). */
 export const rewardDataSyncInScope=(status:string)=>status==='draft'||status==='bg';
 
 type PlanEntry=RewardSourceChangeEntry&Pick<RewardEntry,'recommendation'>;

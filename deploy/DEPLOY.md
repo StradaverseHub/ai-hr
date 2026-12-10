@@ -109,6 +109,23 @@ sudo -u postgres psql -X -v ON_ERROR_STOP=1 --dbname=ai_hr --file=deploy/runner-
 
 Without it the 03:00 review sweep exits 1 for every tenant with notifications, and the minute notification sweep fails whenever events are pending (staging, 25 October to 4 November 2026). `deploy.sh` refuses at `phase=notification-role` until it is present.
 
+### Rewards upload reader prerequisite (8690)
+
+A release that applies `8690_reward_upload_checker_rule` to an installation whose ledger predates it needs the
+installation DBA immediately around the migration, because the migration replaces a function owned by the confined role
+`ai_hr_reward_upload_reader`. Run the migration with `--migrate-only` between the two scripts, then resume the regular
+deployment:
+
+```sh
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 --dbname=ai_hr --file=deploy/runner-control/reward-upload-reader-prerequisite.sql
+# the release's migration (--migrate-only)
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 --dbname=ai_hr --file=deploy/runner-control/reward-upload-reader-cleanup.sql
+```
+
+Run the cleanup whether the migration passed or failed. Without the prerequisite, 8690 refuses with a message naming it
+and the migration transaction applies nothing. Both scripts are safe to repeat and change no table row. This privileged
+step needs the owner's approval on every installation.
+
 ### Rewards database prerequisite
 
 After the Rewards migrations, the installation DBA must apply this script once to the

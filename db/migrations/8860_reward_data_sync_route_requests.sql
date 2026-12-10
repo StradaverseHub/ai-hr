@@ -14,6 +14,9 @@
 --    and the cycle readiness D01 headcount check; each changed person keeps the source the update wrote;
 --  - a deleted (voided) employment leaves the review.
 -- Owner decisions (a), (b) and (c) of the plan govern its release (docs/adr/2026-11-30-reward-desk-data-centre-matrices.md).
+-- Renumbered from 8560 (owner decision, 8 December 2026: gated reservations go above what has landed); built on main
+-- after 8690. The roster (section 8) is restated from 8490's body (voided filters on candidates, manager and subject)
+-- and guarded by its exact installed source.
 --
 -- 1. Runs: two more modes and who asked. The 8270 CHECKs naming the modes are replaced (found by their definition).
 ALTER TABLE public.reward_data_sync_run ADD COLUMN requested_by uuid REFERENCES public.app_user(id);
@@ -24,7 +27,7 @@ BEGIN
  FOR c IN SELECT conname FROM pg_constraint WHERE conrelid='public.reward_data_sync_run'::regclass AND contype='c' AND pg_get_constraintdef(oid) LIKE '%nightly%' LOOP
   EXECUTE format('ALTER TABLE public.reward_data_sync_run DROP CONSTRAINT %I',c.conname);
  END LOOP;
- IF (SELECT count(*) FROM pg_constraint WHERE conrelid='public.reward_data_sync_run'::regclass AND contype='c' AND pg_get_constraintdef(oid) LIKE '%nightly%')<>0 THEN RAISE EXCEPTION '8560: run mode checks not replaced';END IF;
+ IF (SELECT count(*) FROM pg_constraint WHERE conrelid='public.reward_data_sync_run'::regclass AND contype='c' AND pg_get_constraintdef(oid) LIKE '%nightly%')<>0 THEN RAISE EXCEPTION '8860: run mode checks not replaced';END IF;
 END $$;
 --> statement-breakpoint
 ALTER TABLE public.reward_data_sync_run ADD CONSTRAINT reward_data_sync_run_mode CHECK(mode IN('nightly','final','correction','catchup','request'));
@@ -218,7 +221,15 @@ BEGIN
  RETURN jsonb_build_object('runId',r.id,'year',r.year,'mode',r.mode,'asOf',r.as_of,'units',result);
 END $$;
 --> statement-breakpoint
--- 8. The roster (8270 section 6) without deleted (voided) employment records; a deleted record on the review leaves it.
+-- 8. The roster (8490's body) without deleted (voided) employment records; a deleted record on the review leaves it.
+DO $roster_8490_guard$
+BEGIN
+ IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_catalog.pg_proc WHERE oid='app.reward_source_roster(uuid,date)'::regprocedure AND prosecdef AND provolatile='v')
+   IS DISTINCT FROM '2292bbd49a488235604e5c129bf8f6fd5bc73a13bab85de16b2f115c32f0da65' THEN
+  RAISE EXCEPTION 'Expected the 8490 app.reward_source_roster body' USING ERRCODE='55000';
+ END IF;
+END $roster_8490_guard$;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION app.reward_source_roster(p_unit uuid,p_as_of date) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,app AS $$
 DECLARE t uuid:=app.current_tenant_id();u public.reward_unit%ROWTYPE;yr integer;cands jsonb;roster jsonb;gone jsonb;held boolean:=app.reward_data_sync_runner();
@@ -272,9 +283,9 @@ BEGIN
  floors AS(
   SELECT DISTINCT ON (line.subordinate_employment_id) line.subordinate_employment_id AS employment_id,m.role AS level,line.manager_employment_id
   FROM public.reward_member m JOIN public.app_user au ON au.id=m.user_id AND au.tenant_id=m.tenant_id
-  JOIN public.employment manager ON manager.person_id=au.person_id AND manager.tenant_id=au.tenant_id AND manager.import_pending_attempt_id IS NULL AND manager.hired_on<=p_as_of AND (manager.terminated_on IS NULL OR p_as_of<manager.terminated_on)
+  JOIN public.employment manager ON manager.person_id=au.person_id AND manager.tenant_id=au.tenant_id AND manager.import_pending_attempt_id IS NULL AND manager.voided_at IS NULL AND manager.hired_on<=p_as_of AND (manager.terminated_on IS NULL OR p_as_of<manager.terminated_on)
   JOIN public.reporting_line line ON line.manager_employment_id=manager.id AND line.tenant_id=manager.tenant_id AND line.line_type='administrative' AND line.superseded_at IS NULL AND line.valid_from<=p_as_of AND (line.valid_to IS NULL OR p_as_of<line.valid_to)
-  JOIN public.employment subject ON subject.id=line.subordinate_employment_id AND subject.tenant_id=m.tenant_id AND subject.company_id=u.company_id AND subject.import_pending_attempt_id IS NULL
+  JOIN public.employment subject ON subject.id=line.subordinate_employment_id AND subject.tenant_id=m.tenant_id AND subject.company_id=u.company_id AND subject.import_pending_attempt_id IS NULL AND subject.voided_at IS NULL
   WHERE m.unit_id=u.id AND m.tenant_id=t AND m.role IN('bg','ec') AND line.subordinate_employment_id IN(SELECT id FROM base)
   ORDER BY line.subordinate_employment_id,CASE m.role WHEN 'ec' THEN 0 ELSE 1 END,line.manager_employment_id)
  SELECT coalesce(jsonb_object_agg(b.id::text,

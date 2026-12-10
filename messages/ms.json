@@ -41347,8 +41347,9 @@
     "reason": "Sebab keputusan",
     "approve": "Luluskan pratonton tepat",
     "reject": "Tolak cadangan",
-    "processHint": "Teruskan titik semak pementasan terhad. Apabila semua baris dipentaskan, penerbitan dan unjuran penugasan asal dikomit bersama. Percubaan semula tidak menerbitkan dua kali.",
-    "continue": "Teruskan operasi diluluskan",
+    "publishHint": "Terbitkan menggunakan struktur baharu mulai tarikh berkuat kuasanya serta-merta. Setiap pekerja yang terjejas kemudian dikemas kini di latar belakang dalam kumpulan kecil; anda boleh meninggalkan halaman ini dan kerja akan diteruskan.",
+    "publishBlocked": "Satu lagi perubahan struktur Kumpulan masih mengemas kini pekerja. Anda boleh menerbitkan perubahan ini apabila ia selesai.",
+    "publish": "Terbitkan",
     "employee": "Pekerja",
     "before": "Sebelum",
     "after": "Selepas",
@@ -41357,6 +41358,28 @@
     "previous": "Sebelumnya",
     "next": "Seterusnya",
     "export": "Muat turun laporan lengkap",
+    "publication": {
+      "title": "Kemas kini pekerja",
+      "progress": "{updated, number} daripada {total, number} pekerja dikemas kini",
+      "failedCount": "{count, number} tidak dapat dikemas kini",
+      "status": {
+        "queued": "Struktur baharu berkuat kuasa mulai {date}. Menunggu perkhidmatan latar belakang mula mengemas kini pekerja; halaman ini dimuat semula dengan sendirinya.",
+        "running": "Struktur baharu berkuat kuasa mulai {date}. Pekerja dikemas kini di latar belakang dalam kumpulan kecil; anda boleh meninggalkan halaman ini. Ia dimuat semula dengan sendirinya.",
+        "stopped": "Kemas kini pekerja berhenti sebelum semua selesai. Cuba semula pekerja yang gagal hanya mengemas kini pekerja yang tinggal; tiada sesiapa dikemas kini dua kali.",
+        "finished": "Setiap pekerja telah diproses. Laporan dan sejarah adalah muktamad."
+      },
+      "failuresTitle": "Pekerja yang tidak dikemas kini",
+      "employee": "Pekerja",
+      "company": "Syarikat",
+      "reason": "Sebab",
+      "retry": "Cuba semula pekerja yang gagal",
+      "refused": {
+        "worker": "Perkhidmatan latar belakang tidak berjalan, jadi tiada apa-apa diterbitkan. Minta pentadbir anda memulakannya, kemudian terbitkan semula.",
+        "busy": "Satu lagi perubahan struktur Kumpulan masih mengemas kini pekerja. Tiada apa-apa diubah; terbitkan perubahan ini apabila ia selesai.",
+        "nothing": "Setiap pekerja sudah dikemas kini. Tiada apa-apa diubah.",
+        "installing": "Ciri ini masih dipasang. Tiada apa-apa diterbitkan. Cuba lagi dalam beberapa minit."
+      }
+    },
     "counts": {
       "total": "Jumlah",
       "changed": "Diubah",
@@ -41369,6 +41392,7 @@
       "prepared": "Menunggu semakan bebas",
       "approved": "Diluluskan — sedia dipentaskan",
       "staging": "Pementasan — tiada perubahan kelihatan",
+      "publishing": "Sedang diterbitkan — mengemas kini pekerja",
       "published": "Diterbitkan",
       "stale": "Lapuk — sediakan pratonton baharu",
       "rejected": "Ditolak",
@@ -43364,6 +43388,20 @@
         "cancelled": {
           "title": "Penandaan Unit Perniagaan dibatalkan",
           "body": "Buka Organisasi untuk memulakan penandaan sekali lagi."
+        }
+      },
+      "companyOrganisationPublication": {
+        "completed": {
+          "title": "Pekerja struktur Kumpulan dikemas kini",
+          "body": "Setiap pekerja bagi perubahan struktur Kumpulan yang diterbitkan telah diproses. Buka Struktur Kumpulan untuk melihat laporan."
+        },
+        "failed": {
+          "title": "Kemas kini struktur Kumpulan berhenti",
+          "body": "Sesetengah pekerja tidak dikemas kini. Buka Struktur Kumpulan dan gunakan Cuba semula pekerja yang gagal."
+        },
+        "cancelled": {
+          "title": "Kemas kini struktur Kumpulan berhenti",
+          "body": "Buka Struktur Kumpulan dan gunakan Cuba semula pekerja yang gagal untuk mengemas kini yang selebihnya."
         }
       },
       "rewardBranchRecalc": {
@@ -51776,6 +51814,60 @@
     "ratingsOnly": "Penarafan prestasi cawangan, baca sahaja."
   },
   "rewardBranchRatings": {
+    "bonusEligible": "Layak bonus",
+    "headcountFor": "Lihat {count, plural, one {# orang} other {# orang}} yang dikira untuk {branch}",
+    "emptyHint": "Tiada pekerja: boleh diarkibkan",
+    "count": {
+      "provisional": "Sementara · dikira setakat {date}, muktamad pada {final}",
+      "final": "Muktamad · dikira setakat {date}",
+      "how": "Bilangan pekerja dikira daripada rekod pekerja: pekerja aktif syarikat baris ini yang YER Branch mereka ialah cawangan ini. YER Branch seseorang ialah nilai Data Centre mereka, atau cawangan pada rekod pekerja mereka."
+    },
+    "untagged": {
+      "title": "Pekerja dalam syarikat faktor cawangan tanpa YER Branch: {count, number}",
+      "seeWho": "Lihat siapa",
+      "tag": "Tetapkan dalam Data Centre",
+      "help": "Mereka tidak boleh mendapat faktor cawangan, jadi semakan syarikat mereka tidak boleh dihantar sehingga mereka ditetapkan."
+    },
+    "check": {
+      "matches": "Semakan: bilangan cawangan {tagged, number} + tanpa YER Branch {untagged, number} = {total, number} pekerja aktif dalam syarikat faktor cawangan",
+      "differs": "Semakan: bilangan cawangan {tagged, number} + tanpa YER Branch {untagged, number} = {sum, number}, tetapi terdapat {total, number} pekerja aktif dalam syarikat faktor cawangan",
+      "ok": "Sepadan",
+      "bad": "Tidak sepadan",
+      "cross": "{count, plural, one {# orang mempunyai} other {# orang mempunyai}} YER Branch Data Centre bagi cawangan syarikat lain, jadi mereka tidak dikira di mana-mana pihak",
+      "help": "Jika kedua-dua pihak berbeza, baris ini menjadi merah dan menyenaraikan orang yang dikira di satu pihak sahaja (contohnya, ditetapkan kepada cawangan syarikat lain)."
+    },
+    "panel": {
+      "title": "{branch} · {count, plural, one {# orang} other {# orang}}",
+      "untaggedTitle": "Tiada YER Branch · {count, plural, one {# orang} other {# orang}}",
+      "crossTitle": "Cawangan syarikat lain · {count, plural, one {# orang} other {# orang}}",
+      "asAt": "setakat {date}",
+      "asAtProvisional": "setakat {date} (sementara)",
+      "close": "Tutup",
+      "numbersOnly": "Anda hanya boleh melihat angka. Nama ditunjukkan kepada mereka yang boleh melihat senarai YER Branch Data Centre.",
+      "name": "Nama",
+      "grade": "Gred",
+      "segment": "Segmen",
+      "eligible": "Layak",
+      "yes": "Ya",
+      "no": "Tidak",
+      "reasons": {
+        "not_in_review": "Tiada dalam semakan syarikat",
+        "left": "Telah berhenti",
+        "notice": "Dalam tempoh notis",
+        "not_confirmed": "Belum disahkan sebelum tarikh akhir",
+        "senior": "Pelan kanan",
+        "ec": "Pelan sulit",
+        "er_case": "Kes IR / ER",
+        "no_review": "Belum ada semakan untuk tahun ini"
+      },
+      "fromRecord": "YER Branch daripada rekod pekerja",
+      "crossBranch": "YER Branch Data Centre {code} milik syarikat lain",
+      "none": "Tiada siapa untuk disenaraikan.",
+      "more": "Tunjuk lagi",
+      "moreCount": "… {count, number} lagi",
+      "scoped": "Menunjukkan {shown, number} daripada {count, number} orang yang boleh anda lihat dalam Data Centre.",
+      "namesOnly": "Hanya mereka yang dibenarkan melihat senarai YER Branch Data Centre melihat nama di sini; yang lain melihat angka sahaja."
+    },
     "title": "Penarafan prestasi cawangan · {year}",
     "description": "Penarafan ditetapkan selepas keputusan 9+3, dipersetujui dengan Company CEO dan diluluskan oleh CTRO. PBP boleh melihat jadual ini.",
     "copy": "Salin cawangan dari {year}",
@@ -51858,6 +51950,7 @@
       "failed": "Tidak dapat disimpan. Cuba lagi."
     },
     "yer": {
+      "fromRecord": "Daripada rekod pekerja",
       "title": "YER Branch",
       "source": "Muat naik atau edit",
       "description": "Dipaparkan hanya untuk syarikat dengan bonus faktor cawangan. Cawangan yang penarafannya digunakan untuk bonus setiap orang, ditetapkan bagi setiap tahun ganjaran.",

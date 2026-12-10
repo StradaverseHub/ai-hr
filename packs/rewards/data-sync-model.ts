@@ -74,7 +74,7 @@ export const rewardDataChangesOutcome=(value:unknown):RewardDataChangesOutcome=>
 /** "1,000+" past the cap (the reader counts at most 1,001 rows). */
 export const rewardDataChangesTotal=(total:number)=>total>1000?{count:1000,capped:true}:{count:total,capped:false};
 
-/** fc1ce5ce — one review's sync state (app.reward_unit_sync_state, migration 8560): the year's data state, the review's
+/** fc1ce5ce — one review's sync state (app.reward_unit_sync_state, migration 8860): the year's data state, the review's
  *  last check by a run, its latest "Refresh data" request and what the viewer may do. */
 export type RewardSyncMode='nightly'|'final'|'correction'|'catchup'|'request';
 export type RewardUnitSyncState={year:number;yearState:RewardYearDataState;finalAt:string|null;dataDate:string|null;

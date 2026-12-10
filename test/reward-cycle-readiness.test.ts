@@ -202,6 +202,17 @@ describe('343ae9cf Cycle readiness live checks',()=>{
    expect(r.checks.D05).toMatchObject({status:'issue',count:1});
    expect(r.checks.M05).toMatchObject({status:'issue',count:1,total:1});
    expect(r.checks.D04).toMatchObject({status:'ok',count:0,total:2});
+   // 6035dd7a (8590): a person with no Data Centre YER Branch takes the live row of their company named by the Branch on
+   // their employee record (code, any case); with a Data Centre segment that clears D05, and M05 counts them on that row.
+   await raw(async tx=>{await tx.execute(sql`update employment set org_branch=' tpg ' where id=${staff[1].actor.employmentId}::uuid`);
+    await tx.execute(sql`insert into reward_yer_branch(tenant_id,employment_id,reward_year,branch_rating_id,segment,source)
+     values(${b.tenantId}::uuid,${staff[1].actor.employmentId}::uuid,${year},null,'Non-sales','edited')`);});
+   expect(await issues(),'the employee record names the branch').toEqual([['M05',1]]);
+   expect((await read()).checks.M05).toMatchObject({count:1,total:1});
+   // Without a segment the record's branch alone does not clear D05.
+   await raw(tx=>tx.execute(sql`delete from reward_yer_branch where employment_id=${staff[1].actor.employmentId}::uuid`));
+   expect(await issues()).toEqual([['D05',1],['M05',1]]);
+   await raw(tx=>tx.execute(sql`update employment set org_branch='Kuala Lumpur' where id=${staff[1].actor.employmentId}::uuid`));
    await raw(tx=>tx.execute(sql`update reward_er_case set status='closed',closed_at=now(),closed_reason='Fictional case closed after review' where case_ref='IR-RD-2'`));
    expect((await read()).checks.D04).toMatchObject({total:1});
    // One recorded after the decision date is D04's issue, beside 8290's two.

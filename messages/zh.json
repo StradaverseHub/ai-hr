@@ -41347,8 +41347,9 @@
     "reason": "决定原因",
     "approve": "批准此准确预览",
     "reject": "拒绝提案",
-    "processHint": "继续有限批次的暂存。全部记录暂存后，发布与原生任职投影在同一事务中提交。重试不会重复发布。",
-    "continue": "继续已批准操作",
+    "publishHint": "发布后，新结构立即自其生效日期起适用。随后每位受影响的员工会在后台分小批更新；您可以离开此页面，工作会继续进行。",
+    "publishBlocked": "另一项集团结构变更仍在更新员工。待其完成后，您即可发布此变更。",
+    "publish": "发布",
     "employee": "员工",
     "before": "变更前",
     "after": "变更后",
@@ -41357,6 +41358,28 @@
     "previous": "上一页",
     "next": "下一页",
     "export": "下载完整报告",
+    "publication": {
+      "title": "员工更新",
+      "progress": "已更新 {updated, number} / {total, number} 名员工",
+      "failedCount": "{count, number} 名无法更新",
+      "status": {
+        "queued": "新结构自 {date} 起适用。正在等待后台服务开始更新员工；此页面会自动刷新。",
+        "running": "新结构自 {date} 起适用。员工正在后台分小批更新；您可以离开此页面。页面会自动刷新。",
+        "stopped": "员工更新在全部完成前停止。“重试失败的员工”只会更新剩余的员工；不会重复更新任何人。",
+        "finished": "所有员工均已处理。报告和历史记录已定稿。"
+      },
+      "failuresTitle": "未更新的员工",
+      "employee": "员工",
+      "company": "公司",
+      "reason": "原因",
+      "retry": "重试失败的员工",
+      "refused": {
+        "worker": "后台服务未运行，因此未发布任何内容。请联系管理员启动该服务，然后重新发布。",
+        "busy": "另一项集团结构变更仍在更新员工。未做任何更改；待其完成后再发布此变更。",
+        "nothing": "所有员工均已更新。未做任何更改。",
+        "installing": "此功能仍在安装中。未发布任何内容。请几分钟后再试。"
+      }
+    },
     "counts": {
       "total": "总计",
       "changed": "已更改",
@@ -41369,6 +41392,7 @@
       "prepared": "等待独立审核",
       "approved": "已批准 — 可暂存",
       "staging": "暂存中 — 尚无可见更改",
+      "publishing": "发布中 — 正在更新员工",
       "published": "已发布",
       "stale": "已过期 — 请重新预览",
       "rejected": "已拒绝",
@@ -43364,6 +43388,20 @@
         "cancelled": {
           "title": "业务单元标记已取消",
           "body": "打开组织页面以重新开始标记。"
+        }
+      },
+      "companyOrganisationPublication": {
+        "completed": {
+          "title": "集团结构员工已更新",
+          "body": "已发布的集团结构变更涉及的所有员工均已处理。打开集团结构查看报告。"
+        },
+        "failed": {
+          "title": "集团结构更新已停止",
+          "body": "部分员工未更新。打开集团结构并使用“重试失败的员工”。"
+        },
+        "cancelled": {
+          "title": "集团结构更新已停止",
+          "body": "打开集团结构并使用“重试失败的员工”更新其余员工。"
         }
       },
       "rewardBranchRecalc": {
@@ -51776,6 +51814,60 @@
     "ratingsOnly": "分行绩效评级，只读。"
   },
   "rewardBranchRatings": {
+    "bonusEligible": "符合奖金资格",
+    "headcountFor": "查看 {branch} 计入的 {count, number} 人",
+    "emptyHint": "无员工：可以归档",
+    "count": {
+      "provisional": "暂定 · 截至 {date} 计算，于 {final} 定稿",
+      "final": "定稿 · 截至 {date} 计算",
+      "how": "人数根据员工记录计算：该行公司中 YER Branch 为此分行的在职员工。员工的 YER Branch 取自 Data Centre，否则取其员工记录上的分行。"
+    },
+    "untagged": {
+      "title": "分行系数公司中没有 YER Branch 的员工：{count, number}",
+      "seeWho": "查看名单",
+      "tag": "在 Data Centre 中设置",
+      "help": "他们无法获得分行系数，因此在设置之前，其公司的评审无法提交。"
+    },
+    "check": {
+      "matches": "核对：分行人数 {tagged, number} + 未设置 {untagged, number} = 分行系数公司在职员工 {total, number}",
+      "differs": "核对：分行人数 {tagged, number} + 未设置 {untagged, number} = {sum, number}，但分行系数公司有 {total, number} 名在职员工",
+      "ok": "一致",
+      "bad": "不一致",
+      "cross": "{count, number} 人的 Data Centre YER Branch 属于其他公司的分行，因此两边都未计入",
+      "help": "如果两边不一致，此行会变红并列出只在一边计入的人员（例如设置为其他公司的分行）。"
+    },
+    "panel": {
+      "title": "{branch} · {count, number} 人",
+      "untaggedTitle": "没有 YER Branch · {count, number} 人",
+      "crossTitle": "其他公司的分行 · {count, number} 人",
+      "asAt": "截至 {date}",
+      "asAtProvisional": "截至 {date}（暂定）",
+      "close": "关闭",
+      "numbersOnly": "您只能查看数字。姓名仅向可查看 Data Centre YER Branch 名单的人员显示。",
+      "name": "姓名",
+      "grade": "职级",
+      "segment": "类别",
+      "eligible": "资格",
+      "yes": "是",
+      "no": "否",
+      "reasons": {
+        "not_in_review": "不在公司评审中",
+        "left": "已离职",
+        "notice": "通知期内",
+        "not_confirmed": "截止日期前未转正",
+        "senior": "高层计划",
+        "ec": "保密计划",
+        "er_case": "IR / ER 案件",
+        "no_review": "今年尚无评审"
+      },
+      "fromRecord": "YER Branch 取自员工记录",
+      "crossBranch": "Data Centre YER Branch {code} 属于其他公司",
+      "none": "没有可列出的人员。",
+      "more": "显示更多",
+      "moreCount": "… 还有 {count, number} 人",
+      "scoped": "显示您在 Data Centre 中可查看的 {shown, number} 人（共 {count, number} 人）。",
+      "namesOnly": "只有可查看 Data Centre YER Branch 名单的人员能在此看到姓名；其他人只能看到数字。"
+    },
     "title": "分行绩效评级 · {year}",
     "description": "评级在 9+3 结果出来后设定，经 Company CEO 同意并由 CTRO 批准。PBP 可以查看此表。",
     "copy": "从 {year} 复制分行",
@@ -51858,6 +51950,7 @@
       "failed": "无法保存。请重试。"
     },
     "yer": {
+      "fromRecord": "取自员工记录",
       "title": "YER Branch",
       "source": "上传或编辑",
       "description": "仅对采用分行系数奖金的公司显示。每个人的奖金所适用评级的分行，按奖励年度设定。",

@@ -120,7 +120,7 @@ describe('Rewards nightly employee-data sync (182c7136 + 88e26a6f)',()=>{
  });
 
  it('updates the review being prepared as the system, keeps the opened one, and admits once per Kuala Lumpur day',async()=>{
-  // fc1ce5ce (8560): the nightly run now also updates reviews with the Company CEO or the BU CEO (covered in
+  // fc1ce5ce (8860): the nightly run now also updates reviews with the Company CEO or the BU CEO (covered in
   // reward-data-sync-route-db.test.ts); B is put with Group Rewards here, which no nightly run touches (the final run
   // below moves it to the BU CEO).
   await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);await tx.execute(sql`update reward_unit set status='gr' where id=${units.B}::uuid`);});
@@ -212,7 +212,7 @@ describe('Rewards nightly employee-data sync (182c7136 + 88e26a6f)',()=>{
   const [data]=await owner.client<{state:string;final_as_of:string;final_run_id:string}[]>`select state,final_as_of::text,final_run_id from reward_year_data where tenant_id=${b.tenantId}::uuid and year=${year}`;
   expect(data).toEqual({state:'final',final_as_of:`${year}-12-31`,final_run_id:r.id});
   expect(await owner.client`select 1 from reward_config_change where tenant_id=${b.tenantId}::uuid and action='data-final' and actor_kind='system'`).toHaveLength(1);
-  // fc1ce5ce (8560): a final year is admitted again only as the nightly catch-up (as at 31 December) while a review is
+  // fc1ce5ce (8860): a final year is admitted again only as the nightly catch-up (as at 31 December) while a review is
   // still at draft or with the BU CEO (A, B); it changes nothing here.
   const catchup=await admit(kl(`${year+1}-01-02`));expect(catchup).toBeTruthy();
   expect(await admit(kl(`${year+1}-01-02`,'03:00'))).toBeNull();
