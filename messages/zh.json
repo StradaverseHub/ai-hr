@@ -42305,7 +42305,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "代理 BU CEO",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42407,7 +42407,7 @@
       "viewAs": "以此用户查看",
       "viewAsFor": "以 {name} 的身份查看 Reward Desk",
       "empty": "尚无人拥有 Reward Desk 访问权限。",
-      "help": "Company CEO 和 BU CEO 在组织与流程中更改。不能移除必需角色中最后一位有效人员：请先添加替代人员。离职人员的访问权限会自动变为无效，其历史记录会保留。",
+      "help": "每个 Rewards 角色都在此授予、更改或撤销。Security Center 角色不提供 Rewards 权限。不能移除必需角色中最后一位有效人员：请先添加替代人员。离职人员的访问权限会自动变为无效，其历史记录会保留。",
       "noCompanyCeo": "{company} 没有有效的 Company CEO",
       "noBuCeo": "{unit} 没有有效的 BU CEO",
       "gaps": "{count, plural, one {# 个缺口：} other {# 个缺口：}}",
@@ -42432,7 +42432,6 @@
       "setInOrganisation": "在组织与流程中设置",
       "groupGap": "{role}：{count, plural, other {# 个评审}}没有有效人员",
       "groupCovered": "Group Rewards、CTRO、Executive Chairman 和 Payroll：已覆盖整个集团。",
-      "noCycle": "尚无年度评审周期。",
       "conflicts": "{count, plural, other {# 个访问冲突}}需在改为按公司范围后处理",
       "conflict": {
         "several-people": "{scope} 的 {role}：由多人担任（{people}）",
@@ -42459,6 +42458,7 @@
         "validFrom": "生效日期",
         "validTo": "截止日期（可选）",
         "validToRequired": "截止日期（代理必填）",
+        "validToEnd": "有效期至（必填）",
         "extra": "额外页面访问",
         "extraWholeGroup": "整个集团角色可打开其角色允许的所有页面。",
         "extraGroupRewards": "只有 Group Rewards 设置权限可更改额外页面。",
@@ -42477,13 +42477,23 @@
           "validFrom": "请填写开始日期。",
           "dates": "截止日期必须不早于开始日期。",
           "reason": "请填写原因后保存。",
-          "roleAuthority": "您不能授予此角色。"
+          "roleAuthority": "您不能授予此角色。",
+          "orgScope": "请选择公司或 Business Unit。",
+          "employee": "请选择员工。",
+          "decision": "请选择保留或撤销。",
+          "endDate": "请输入结束日期。"
         },
         "wholeGroupFixedRole": "整个集团（此角色固定）",
-        "groupOnly": "只有 Group Rewards、HR Admin、CTRO 或集团管理员可以授予此角色",
-        "ecOnly": "只有集团管理员可以授予此角色",
+        "groupOnly": "只有 Group Rewards、HR Admin (Rewards) 或 CTRO 可以授予此角色",
+        "ecOnly": "只有 Group Rewards、HR Admin (Rewards) 或 CTRO 可以授予此角色",
         "convertOld": "保存后此授权变为整个集团，并结束旧的公司设置授权。",
-        "revokeOld": "保存后结束此旧的公司设置授权。"
+        "revokeOld": "保存后结束此旧的公司设置授权。",
+        "endTitle": "设置结束日期",
+        "revokeTitle": "撤销权限",
+        "revokeNote": "保存后将撤销 {name} 在此角色中的 Rewards 权限。",
+        "logged": "已记录在活动中。该人员和 Group Rewards 会收到通知。",
+        "searchEmployee": "按姓名或员工编号搜索在职员工",
+        "employeeChosen": "已选择：{name}"
       },
       "errors": {
         "self": "您不能更改自己的访问权限。请联系其他管理员。",
@@ -42512,12 +42522,49 @@
         "lastHolderGroup": "您是最后一位有效的 {role} 持有人。请先添加另一位持有人。"
       },
       "oldSetupGrant": "（旧设置）",
-      "fromSecurity": "来自安全中心",
-      "changeInSecurity": "请在安全中心更改",
       "revoke": "撤销",
-      "revokeFor": "撤销 {name} 的旧设置权限"
+      "revokeFor": "撤销 {name} 的权限",
+      "pending": "待确认",
+      "actions": "操作",
+      "actionsFor": "{name} 的操作",
+      "setEnd": "设置结束日期",
+      "setEndFor": "为 {name} 的权限设置结束日期",
+      "keepFor": "保留 {name} 的权限",
+      "carriedFrom": "原为：{source}（Security Center）",
+      "waitingForGroupRewards": "等待 Group Rewards",
+      "pendingBanner": "{count, plural, other {# 人}}正在等待确认。在 Group Rewards 保留或撤销之前，他们没有 Rewards 权限。",
+      "showPending": "只显示这些",
+      "showAll": "显示全部",
+      "bootstrap": "此公司集团还没有 Group Rewards 人员。作为系统管理员，您可以指定第一位 Group Rewards 人员，仅限一次（不能是您本人）。之后，所有 Rewards 权限由 Group Rewards、HR Admin (Rewards) 和 CTRO 管理。",
+      "review": {
+        "last": "最近一次审核：{date}，审核人 {name}",
+        "never": "此列表尚未审核。",
+        "due": "需要审核：已超过 90 天。",
+        "mark": "将列表标记为已审核"
+      },
+      "confirm": {
+        "title": "确认 Rewards 权限 — {name}",
+        "source": "Rewards 权限来自 Security Center：{source}。在您决定之前不提供任何权限。",
+        "keep": "保留",
+        "revoke": "撤销",
+        "role": "Rewards 角色",
+        "revokeNote": "{name} 将没有 Rewards 权限。其 Security Center 角色不变。",
+        "logged": "已记录在活动中。{name} 和 Group Rewards 会收到通知。",
+        "save": "确认",
+        "from": {
+          "super_admin": "系统管理员",
+          "hr_admin_group": "HR Admin（整个集团）",
+          "hr_admin_company": "HR Admin（公司）"
+        }
+      }
     },
-    "approvalsOnly": "仅审批"
+    "approvalsOnly": "仅审批",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "Maybank 付款文件设置",

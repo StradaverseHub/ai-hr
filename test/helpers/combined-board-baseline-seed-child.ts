@@ -29,6 +29,7 @@ type Receipt={source:string;actor:{userId:string;personId:string};businessUnitId
  expected:{incrementCents:string;bonusCents:string;incrementBp:number;bonusMonthsBp:number}};
 type Input={sourceRoot:string;mode:'seed'|'read';ctx:Context;companyId:string;departmentId:string;employmentId:string;employeeCode:'F8-924';year:number;receipt?:Receipt};
 type ReadTx={execute(query:unknown):Promise<Record<string,unknown>[]>};
+type OwnerSql=(strings:TemplateStringsArray,...values:unknown[])=>Promise<Record<string,string>[]>;
 const uuid=(value:unknown)=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 function sqlState(error:unknown):string|undefined{
  for(let cause=error,n=0;cause&&typeof cause==='object'&&n<8;cause=(cause as {cause?:unknown}).cause,n++){
@@ -72,6 +73,20 @@ async function main(){
   const {resolveEntitlementsTx}=await load('core/entitlements.ts');
   const entitlements=await client.withTenant(input.ctx,(tx:ReadTx)=>resolveEntitlementsTx(tx,input.ctx.tenantId));
   let ctx={...input.ctx,personId:maker.person_id,entitlements};
+  // 8890 (6b85f06a): Security Center roles give no Rewards access. Where 8890 is installed the maker acts as a kept
+  // whole-group HR Admin (Rewards), which needs a current employment. The seed child gives the maker one in the copied
+  // company and department (an assignment from its hire date, so a Group structure run has no failed row) before the
+  // twins are cut, so both hold the same rows; no company row is written. The grant row has no clock or generated id.
+  await storage.client.begin(async(tx:OwnerSql)=>{
+   await tx`select set_config('app.tenant_id',${input.ctx.tenantId},true)`;
+   if(input.mode==='seed'){
+    const [job]=await tx`insert into public.employment(id,tenant_id,person_id,company_id,hired_on,employee_code) values(md5(${input.ctx.tenantId}||':exact924-maker-employment')::uuid,${input.ctx.tenantId}::uuid,${maker.person_id}::uuid,${input.companyId}::uuid,'2000-01-01','F8-924-RWA') returning id::text as id`;
+    await tx`insert into public.assignment(id,tenant_id,employment_id,company_id,department_id,employment_type,valid_from) values(md5(${input.ctx.tenantId}||':exact924-maker-assignment')::uuid,${input.ctx.tenantId}::uuid,${job.id}::uuid,${input.companyId}::uuid,${input.departmentId}::uuid,'full_time','2000-01-01')`;
+   }
+   const [single]=await tx`select (to_regclass('public.reward_access_carryover') is not null)::text as on`;
+   if(single?.on==='true')await tx`insert into public.reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${input.ctx.tenantId}::uuid,${input.ctx.userId}::uuid,'hr_admin',true,1)
+    on conflict(tenant_id,user_id,role) do nothing`;
+  });
   const [subject]=await client.withTenant(ctx,(tx:ReadTx)=>tx.execute(sql`select e.company_id::text as company_id,e.employee_code,
    exists(select 1 from public.assignment a where a.tenant_id=e.tenant_id and a.employment_id=e.id and a.department_id=${input.departmentId}::uuid and a.superseded_at is null and a.valid_to is null) as assigned
    from public.employment e where e.tenant_id=app.current_tenant_id() and e.id=${input.employmentId}::uuid`));

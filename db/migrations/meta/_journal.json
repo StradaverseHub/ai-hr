@@ -8590,6 +8590,13 @@
       "when": 1795495008690,
       "tag": "8690_reward_upload_checker_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 12290,
+      "version": "7",
+      "when": 1795495008890,
+      "tag": "8890_reward_access_single_owner",
+      "breakpoints": true
     }
   ]
 }

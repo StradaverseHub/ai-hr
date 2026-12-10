@@ -1,11 +1,9 @@
-import { rewardWholeGroupSetupCompanies } from '@/packs/rewards/group-roles';
-import { getSession } from '@/lib/session';
+import { rewardConfigEditorCompanies, rewardWholeGroupSetupCompanies } from '@/packs/rewards/group-roles';
+import {scopedSession} from '@/lib/scope';
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
 import {getTranslations} from 'next-intl/server';
-import {scopedAdmin} from '@/lib/scope';
 import {requireModule} from '@/lib/authz';
-import {adminCompanies} from '@/core/read';
 import {rewardPolicyHistory,listRewardPolicyGroups,rewardPolicyGroupUsage,rewardSetupChoices} from '@/packs/rewards/service';
 import {Card,PageHeader} from '@/components/ui';
 import {SharedRewardHistory} from '../shared/history';
@@ -13,8 +11,11 @@ import {rewardConfigItemRemoval,rewardConfigItemReviews,rewardConfigItemUsage} f
 import {ConfigItemRemovalPanel,RemovedConfigItems} from '../config-items/removal';
 export default async function SharedRewardPolicyPage({searchParams}:{searchParams:Promise<{group?:string;versions?:string;version?:string;compare?:string|string[]}>}){
  await requireModule('rewards');
- const session=await getSession(),wholeGroup=await rewardWholeGroupSetupCompanies(session);
- const {s}=wholeGroup.length?{s:session}:await scopedAdmin(),t=await getTranslations('rewards.sharedPolicy'),params=await searchParams,{group:groupId}=params;
+ // Board 6b85f06a: Rewards grants only decide the companies (no Security Center administrator fallback); nobody else sees it.
+ const {s:session}=await scopedSession(),wholeGroup=await rewardWholeGroupSetupCompanies(session);
+ const editorCompanies=wholeGroup.length?wholeGroup:await rewardConfigEditorCompanies(session);
+ if(!editorCompanies.length)notFound();
+ const s=session,t=await getTranslations('rewards.sharedPolicy'),params=await searchParams,{group:groupId}=params;
  const groups=await listRewardPolicyGroups(s),selected=groupId?groups.find(row=>row.groupId===groupId):null;if(groupId&&!selected)notFound();
  // Board 44c00a5d: deleted and archived plans leave the list; the full set-up authority deletes, archives and restores.
  const removal=await rewardConfigItemRemoval(s,'plan'),hidden=new Set(removal.removedIds),listed=groups.filter(g=>!hidden.has(g.groupId)||g.groupId===groupId);
@@ -22,7 +23,7 @@ export default async function SharedRewardPolicyPage({searchParams}:{searchParam
  // 6ea6a6fc: the reviews the removal affects (live ones are cancelled with it, Approved and Posted ones stay).
  const planReviews=selected&&usedBy!==null?await rewardConfigItemReviews(s,'plan',selected.groupId):null;
  // Deliberately all permitted companies for multi-company setup, rather than the current header filter.
- const companies=wholeGroup.length?wholeGroup:await adminCompanies(s),choices=await rewardSetupChoices(s,companies.map(company=>company.id),{includeArchived:true,sharedPolicy:true,fields:['units']});
+ const companies=editorCompanies,choices=await rewardSetupChoices(s,companies.map(company=>company.id),{includeArchived:true,sharedPolicy:true,fields:['units']});
  const selectedHistory=selected&&params.version?await rewardPolicyHistory(s,selected.groupId):[];
  const shownVersion=params.version?selectedHistory.find(row=>row.version.versionId===params.version):null;
  if(params.version&&!shownVersion)notFound();

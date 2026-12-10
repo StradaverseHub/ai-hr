@@ -12,6 +12,7 @@ import { cancelRewardReviewTx, cancelRewardReview, createRewardUnit, decideRewar
 import { defaultPolicy, emptyFacts, type RewardRole } from '../packs/rewards/model';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { keepCarriedRewardsAdmin } from './helpers/rewards-owner';
 
 beforeAll(migrateRewardMembershipFixture);
 const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
@@ -70,7 +71,10 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
   it('withholds counts from a viewer without a seat rather than showing a partial total', async () => {
     const [p] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Fictional seatless administrator', primaryEmail: 'seatless@rewards-config.test' }).returning();
     const userId = await createAppUser(b.tenantId, p.id, 'hr_admin');
-    const r = await row({ ...admin, userId, personId: p.id });
+    // A company HR Admin (Rewards) without a seat: a whole-group grant would itself be a Rewards role (8890).
+    const viewer = { ...admin, userId, personId: p.id, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: b.companyId }] };
+    await keepCarriedRewardsAdmin(viewer);
+    const r = await row(viewer);
     expect(r.people).toBeNull(); expect(r.verified).toBeNull();
     expect(r.seat).toBe('bu');
   });
@@ -141,6 +145,7 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
     const rev = await submit();
     const [p] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Fictional seatless administrator', primaryEmail: 'seatless@rewards-config.test' }).returning();
     const seatless = { ...admin, userId: await createAppUser(b.tenantId, p.id, 'hr_admin'), personId: p.id };
+    await keepCarriedRewardsAdmin(seatless);
     expect((await row(seatless)).canCancel).toBe(true);
     await cancelRewardReview(seatless, unitId, rev, 'Stopped by the company administrator');
     expect((await view()).decisions.filter(d => d.action === 'withdraw')).toEqual([]);

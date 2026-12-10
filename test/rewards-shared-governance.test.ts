@@ -10,11 +10,12 @@ import {client as applicationClient,withTenant,type SessionContext} from '../db/
 import {migrateTestDb,resetDb,seedBase,setModule,entitledCtx,owner,closeAll,type Base} from './harness';
 import {createOffcycleReview,changeRewardCompanyExclusion,rewardCompanyExclusions,rewardPolicyHistory,rewardPolicyHiddenCount,saveRewardPolicyGroup,defaultPolicy,createRewardUnit,rewardSetupChoices} from '../packs/rewards/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 let b:Base,admin:SessionContext,companyB:string,buA:string,buB:string;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 beforeAll(migrateRewardMembershipFixture);
 beforeEach(async()=>{
- await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);
+ await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);await keepCarriedRewardsAdmin(admin);
  const [company]=await owner.db.insert(s.company).values({tenantId:b.tenantId,legalName:'Fictional company B'}).returning();companyB=company.id;
  const units=await owner.withTenant(admin,tx=>tx.insert(s.businessUnit).values([{tenantId:b.tenantId,companyId:b.companyId,code:'GOV-A',name:'Unit A',label:'Unit A'},{tenantId:b.tenantId,companyId:companyB,code:'GOV-B',name:'Unit B',label:'Unit B'}]).returning());
  buA=units.find(row=>row.code==='GOV-A')!.id;buB=units.find(row=>row.code==='GOV-B')!.id;
@@ -22,6 +23,9 @@ beforeEach(async()=>{
  await establishRewardMembership(admin,{tenantId:b.tenantId,companyId:companyB,businessUnitId:buB,year});
 });
 afterAll(closeAll);
+/** 8890: a company HR Admin (Rewards) grant follows the test's move of the person's administered company (fixture write). */
+const moveRewardsScope=(userId:string,companyId:string)=>owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+ await tx.execute(sql`update reward_scope_grant set company_ids=array[${companyId}::uuid] where tenant_id=${b.tenantId}::uuid and user_id=${userId}::uuid and role='hr_admin' and status='active'`);});
 const group=(targets=[{companyId:b.companyId,businessUnitId:buA}])=>saveRewardPolicyGroup(admin,{groupId:null,expectedRevision:0,name:`Fictional ${randomUUID()}`,policy:completeSharedRewardPolicy(year),targets});
 describe('shared Rewards company participation and history',()=>{
  it('stores explicit identity designations, rejects alias chains and forged audits, and preserves saved policy targets',async()=>{
@@ -36,11 +40,12 @@ describe('shared Rewards company participation and history',()=>{
   const [scopedUser]=await owner.db.insert(s.appUser).values({tenantId:b.tenantId,workosUserId:`classification_${randomUUID()}`}).returning();
   await owner.db.insert(s.roleAssignment).values({tenantId:b.tenantId,appUserId:scopedUser.id,role:'hr_admin',companyId:b.companyId});
   const scoped={...admin,userId:scopedUser.id,personId:null,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]} satisfies SessionContext;
+  await keepCarriedRewardsAdmin(scoped);
   expect(await rewardCompanyClassifications(scoped)).toEqual([]);
-  await owner.db.update(s.roleAssignment).set({companyId:companyB}).where(eq(s.roleAssignment.appUserId,scopedUser.id));
+  await owner.db.update(s.roleAssignment).set({companyId:companyB}).where(eq(s.roleAssignment.appUserId,scopedUser.id));await moveRewardsScope(scopedUser.id,companyB);
   const aliasScoped={...scoped,grants:[{role:'hr_admin',companyId:companyB}]};
   expect(await rewardCompanyClassifications(aliasScoped)).toEqual([expect.objectContaining({companyId:companyB,disposition:'alias',canonicalCompanyId:null})]);
-  await owner.db.update(s.roleAssignment).set({companyId:b.companyId}).where(eq(s.roleAssignment.appUserId,scopedUser.id));
+  await owner.db.update(s.roleAssignment).set({companyId:b.companyId}).where(eq(s.roleAssignment.appUserId,scopedUser.id));await moveRewardsScope(scopedUser.id,b.companyId);
   await expect(classifyRewardCompany(scoped,{companyId:companyB,disposition:'visible',canonicalCompanyId:null,reason:'Out of scope designation must be refused'})).rejects.toBeDefined();
   await expect(classifyRewardCompany(scoped,{companyId:b.companyId,disposition:'alias',canonicalCompanyId:companyB,reason:'Out of scope canonical identity must be refused'})).rejects.toBeDefined();
   expect(await owner.db.select().from(s.company).where(eq(s.company.id,companyB))).toEqual(before);
@@ -72,6 +77,7 @@ describe('shared Rewards company participation and history',()=>{
   const [user]=await owner.db.insert(s.appUser).values({tenantId:b.tenantId,workosUserId:`gov_${randomUUID()}`}).returning();
   await owner.db.insert(s.roleAssignment).values({tenantId:b.tenantId,appUserId:user.id,role:'hr_admin',companyId:b.companyId});
   const scoped={...admin,userId:user.id,personId:null,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]} satisfies SessionContext;
+  await keepCarriedRewardsAdmin(scoped);
   const history=await rewardPolicyHistory(scoped,v1.groupId);expect(history.map(row=>row.version.revision)).toEqual([2]);expect(history[0].current).toBe(true);expect(history[0].savedBy).toBeNull();
   await changeRewardCompanyExclusion(admin,{companyId:b.companyId,year,reason:'A company-year participation choice',endId:null});
   expect((await rewardCompanyExclusions(scoped,year))[0].createdBy).toBeNull();

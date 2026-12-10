@@ -12,11 +12,12 @@ import {rewardPolicyTaken,defaultPolicy,createRewardUnit,listRewardUnits,saveRew
 import type {RewardPolicy} from '../packs/rewards/model';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {pgSqlState} from '../lib/db-error';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 let b:Base,admin:SessionContext,companyB:string,buA:string,buB:string,globalBu:string,policy:RewardPolicy;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 beforeAll(migrateRewardMembershipFixture);
 beforeEach(async()=>{
- await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);policy=completeSharedRewardPolicy(year);
+ await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);await keepCarriedRewardsAdmin(admin);policy=completeSharedRewardPolicy(year);
  const [c]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional reward company B'}).returning({id:schema.company.id});companyB=c.id;
  const units=await owner.withTenant({...admin,grants:[{role:'hr_admin',companyId:null}]},tx=>tx.insert(schema.businessUnit).values([
   {tenantId:b.tenantId,companyId:b.companyId,code:'B25-REWARD-A',label:'Fictional Unit A',name:'Different legacy A'},
@@ -35,7 +36,9 @@ const unit=(companyId:string,businessUnitId:string,versionId:string)=>createAppr
 async function scopeActor(){
  const [user]=await owner.db.insert(schema.appUser).values({tenantId:b.tenantId,workosUserId:`fictional_shared_${randomUUID()}`}).returning({id:schema.appUser.id});
  const [role]=await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:user.id,role:'hr_admin',companyId:b.companyId}).returning({id:schema.roleAssignment.id});
- return {grantId:role.id,ctx:{...admin,userId:user.id,personId:null,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]} satisfies SessionContext};
+ const ctx={...admin,userId:user.id,personId:null,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}]} satisfies SessionContext;
+ await keepCarriedRewardsAdmin(ctx);
+ return {grantId:role.id,ctx};
 }
 async function sqlRefusal(run:()=>Promise<unknown>,expected:string){let error:unknown;try{await run();}catch(e){error=e;}expect(error).toBeDefined();expect(pgSqlState(error)).toBe(expected);}
 describe('shared reward configuration versions',()=>{
@@ -86,6 +89,9 @@ describe('shared reward configuration versions',()=>{
   expect(await owner.db.select({id:schema.rewardUnit.id}).from(schema.rewardUnit).where(eq(schema.rewardUnit.companyId,b.companyId))).toHaveLength(0);
   expect(await unit(b.companyId,buA,v.versionId)).toBeTruthy();
   await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.id,actor.grantId));
+  // 8890: the access is the HR Admin (Rewards) grant; revoking it is what ends it.
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+   await tx.execute(sql`update reward_scope_grant set status='revoked' where tenant_id=${b.tenantId}::uuid and user_id=${actor.ctx.userId}::uuid and role='hr_admin'`);});
   expect(await rewardSharedPolicyChoices(actor.ctx,[b.companyId])).toEqual([]);
   await expect(saveRewardPolicyGroup(actor.ctx,{groupId:null,expectedRevision:0,name:'Revoked actor cannot save',policy,targets:[{companyId:b.companyId,businessUnitId:globalBu}]})).rejects.toMatchObject({code:'scope'});
  });
@@ -94,6 +100,9 @@ describe('shared reward configuration versions',()=>{
   expect(await rewardPolicyTaken(actor.ctx,[b.companyId,companyB],year)).toEqual([{companyId:b.companyId,businessUnitId:buA,groupId:v.groupId,name:v.name}]);
   expect(await rewardPolicyTaken(actor.ctx,[b.companyId,companyB],year+1)).toEqual([]);
   await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.id,actor.grantId));
+  // 8890: the access is the HR Admin (Rewards) grant; revoking it is what ends it.
+  await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);
+   await tx.execute(sql`update reward_scope_grant set status='revoked' where tenant_id=${b.tenantId}::uuid and user_id=${actor.ctx.userId}::uuid and role='hr_admin'`);});
   expect(await rewardPolicyTaken(actor.ctx,[b.companyId],year)).toEqual([]);
  });
  it('serializes racing overlapping creations and returns the winning configuration name to the loser',async()=>{

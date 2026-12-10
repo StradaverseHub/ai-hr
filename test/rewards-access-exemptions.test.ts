@@ -8,12 +8,15 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {createRewardUnit,getRewardConfiguration,previewRewardAccessChange,saveRewardAccessChange,previewRewardAccessBatch,saveRewardAccessBatch,decideRewardAccessRequest,rewardAccessRequests,rewardAccessAdministration,rewardAccessCompanies} from '../packs/rewards/service';
 import {migrateRewardMembershipFixture,establishRewardMembership} from './rewards-shared-policy-fixture';
 import {owner,resetDb,seedBase,setModule,entitledCtx,createAppUser,closeAll,type Base} from './harness';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 let b:Base,admin:SessionContext,unitId:string,bu:string;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4)),reason='Reviewed fictional access request';
 beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);
 async function user(name:string,role:'employee'|'hr_admin'|'super_admin'='employee'){
  const [p]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:name,primaryEmail:randomUUID()+'@rewards.test'}).returning();
- const id=await createAppUser(b.tenantId,p.id,role);return {...admin,userId:id,personId:p.id,roles:[role],grants:[{role,companyId:null}]} satisfies SessionContext;
+ const id=await createAppUser(b.tenantId,p.id,role);const ctx={...admin,userId:id,personId:p.id,roles:[role],grants:[{role,companyId:null}]} satisfies SessionContext;
+ // 6b85f06a (8890): an administrator acts through the HR Admin (Rewards) grant the carry-over keeps for them.
+ await keepCarriedRewardsAdmin(ctx);return ctx;
 }
 async function seat(ctx:SessionContext,role:'gr'|'ctro'|'bg'|'pbp',unit=unitId){await owner.db.insert(s.rewardMember).values({tenantId:b.tenantId,unitId:unit,userId:ctx.userId!,role});}
 async function revision(id=unitId){return (await getRewardConfiguration(admin,id)).unit.revision;}

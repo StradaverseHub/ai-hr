@@ -43,11 +43,11 @@ export async function rewardUnitCoverage(tx: Tx, unitIds: string[]): Promise<Rew
 }
 /** Board 5785648f: the whole-group Group Rewards, CTRO and Executive Chairman holders for the Access Users table, its
  *  count and its coverage names. One statement; the database returns rows only to people who administer Rewards access
- *  (group administrator, full set-up rights, or an eligible per-review Group Rewards seat) and none to anyone else.
- *  Board df0567ea (8120): also HR Admin (a Rewards-only grant), each grant's dates and reason, platform group-wide HR
- *  Admins (source 'security', changed in Security Center) and old company-scoped set-up grants (source 'setup'). */
+ *  (full set-up rights, an eligible per-review Group Rewards seat, or the first set-up door) and none to anyone else.
+ *  Board df0567ea (8120): also HR Admin (Rewards), each grant's dates and reason and old company-scoped set-up grants
+ *  (source 'setup'). Board 6b85f06a (8890): Security Center roles are not listed (they give no Rewards access). */
 export type RewardGroupRoleHolder = { userId: string; name: string; email: string | null; role: 'gr' | 'ctro' | 'ec' | 'hr_admin'; active: boolean; eligible: boolean;
-  revision: number; changedOn: string | null; validFrom: string | null; validTo: string | null; reason: string | null; source: 'grant' | 'security' | 'setup';
+  revision: number; changedOn: string | null; validFrom: string | null; validTo: string | null; reason: string | null; source: 'grant' | 'setup';
   setupId: string | null; companyId: string | null; companyName: string | null; current: boolean };
 export function rewardGroupRoleHoldersTx(tx: Tx) {
     return tx.execute<RewardGroupRoleHolder>(sql`select user_id as "userId", name, email, role, active, eligible, revision, changed_on::text as "changedOn",

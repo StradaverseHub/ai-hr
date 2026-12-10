@@ -25,6 +25,7 @@ import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,set
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
 import {rewardCycleSettingsDefaults} from '../packs/rewards/organisation-model';
 import {REWARD_READINESS_CODES,REWARD_READINESS_LIVE,RewardReadinessError,openRewardCompanies,openRewardCycle,rewardCycleCompanies,rewardCycleReadiness,rewardCycleReadinessCard,signRewardReadinessItem} from '../packs/rewards/readiness';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 type Actor={userId:string;personId:string;employmentId:string;ctx:SessionContext};
 let b:Base,gr:Actor,ctro:Actor,ec:Actor,cycleId:string,unitA:string,unitB:string,companyB:string;
@@ -324,7 +325,10 @@ const rowOf=async(unitId:string,ctx?:SessionContext)=>(await companies(ctx)).row
 async function staffActor(name:string,role:'hr_admin'|'employee',companyId:string|null=null){
  const a=await actor(name);
  if(role==='hr_admin')await owner.db.execute(sql`insert into role_assignment(tenant_id,app_user_id,role,company_id) values(${b.tenantId}::uuid,${a.userId}::uuid,'hr_admin',${companyId}::uuid)`);
- return{...a,ctx:{...a.ctx,roles:[role,'employee'],grants:[{role,companyId},{role:'employee',companyId:null}]} as SessionContext};
+ const ctx={...a.ctx,roles:[role,'employee'],grants:[{role,companyId},{role:'employee',companyId:null}]} as SessionContext;
+ // 6b85f06a (8890): the HR Admin (Rewards) grant the carry-over keeps for a Security Center HR Admin.
+ await keepCarriedRewardsAdmin(ctx);
+ return{...a,ctx};
 }
 
 describe('3d3b46d4 Companies: per-company checks from the one owner',()=>{

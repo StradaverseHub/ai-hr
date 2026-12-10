@@ -28,11 +28,14 @@ import {rewardRulesPage} from '../packs/rewards/limit-controls';
 import {rewardMenuDestinations,rewardNavigation} from '../packs/rewards/access-policy';
 import {pgSqlState} from '../lib/db-error';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 let b:Base;
 beforeAll(migrateRewardMembershipFixture,600_000);afterAll(closeAll);
-beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');});
+// Board 6b85f06a (8890): Security Center roles give no Rewards access. The "group administrator" and "company HR Admin"
+// actors below hold the HR Admin (Rewards) grants the 8890 carry-over keeps for them (test/helpers/rewards-owner.ts).
+beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await keepCarriedRewardsAdmin(adminCtx(b));});
 
 type Actor=SessionContext&{personId:string;employmentId:string};
 async function person(name:string,base=b):Promise<Actor>{
@@ -44,7 +47,8 @@ const groupGrant=(base:Base,userId:string,role:'gr'|'ctro'|'ec')=>owner.db.execu
 async function wholeGroup(role:'gr'|'ctro'|'ec',name=`Fictional whole-group ${role}`,base=b){const a=await person(name,base);await groupGrant(base,a.userId!,role);return a;}
 async function companyHrAdmin(companyId:string,name='Fictional company HR Admin'){
  const a=await person(name);await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:a.userId!,companyId,role:'hr_admin'});
- return{...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId}]} as Actor;
+ const ctx={...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId}]} as Actor;
+ await keepCarriedRewardsAdmin(ctx);return ctx;
 }
 const one=async<T>(ctx:SessionContext,statement:ReturnType<typeof sql>)=>(await withTenant(ctx,tx=>tx.execute<{v:T}>(statement)))[0].v;
 const full=(ctx:SessionContext)=>withTenant(ctx,rewardFullConfigAdminTx);
@@ -241,7 +245,9 @@ describe('Data operations without a review seat (8080 sections 8 and 9)',()=>{
  /** A whole-group HR Admin (group administrator) who holds no seat on any review. */
  async function groupHrAdmin(name='Fictional group HR Admin without a seat'){
   const a=await person(name);await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:a.userId!,companyId:null,role:'hr_admin'});
-  return{...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:null}]} as Actor;
+  const r={...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:null}]} as Actor;
+  await keepCarriedRewardsAdmin(r);
+  return r;
  }
  async function draftUnit(){
   const gr=await entitledCtx(b),[bu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'DATA',name:'Fictional data unit'}).returning();
@@ -257,7 +263,8 @@ describe('Data operations without a review seat (8080 sections 8 and 9)',()=>{
 
  it('lets a group HR Admin without a seat refresh the snapshot, set the Senior plan list and run the data check',async()=>{
   const unitId=await draftUnit(),hr=await groupHrAdmin();
-  expect(await one<string[]>(hr,sql`select array(select app.reward_roles(${unitId}::uuid)) as v`)).toEqual([]);
+  // No review seat: the only role is the whole-group HR Admin (Rewards) grant itself (8890).
+  expect(await one<string[]>(hr,sql`select array(select app.reward_roles(${unitId}::uuid)) as v`)).toEqual(['hr_admin']);
   // Snapshot refresh: preview and apply, as the Data Centre cycle refresh does for each review.
   const revision=await revisionOf(unitId);
   const preview=await previewRewardSourceRefresh(hr,unitId,revision);
@@ -276,8 +283,9 @@ describe('Data operations without a review seat (8080 sections 8 and 9)',()=>{
   // The Data Centre data check covers the review.
   const check=await rewardCycleDataCheck(hr);
   expect(check).not.toBeNull();
-  // Outside the opted-in operation the review stays closed to the seatless administrator's own reads.
-  expect(await withTenant(hr,tx=>tx.execute(sql`select id from reward_entry where unit_id=${unitId}::uuid`))).toEqual([]);
+  // 8890: the administrator is a whole-group HR Admin (Rewards), and that grant is itself a Rewards role (as it was for
+  // every holder before 8890), so the review's entries are readable to it; a Security Center role alone reads none.
+  expect((await withTenant(hr,tx=>tx.execute(sql`select id from reward_entry where unit_id=${unitId}::uuid`))).length).toBeGreaterThan(0);
  },300_000);
 
  it('keeps a company HR Admin outside its scope and anyone viewing as refused',async()=>{

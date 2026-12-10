@@ -1,3 +1,35 @@
+# Board 6b85f06a: Rewards access has one owner (renumbered from 8610), 10 December 2026
+
+Reserve `8890_reward_access_single_owner`, journal index `12290`, timestamp `1795495008890`, SQL SHA-256
+`4b915e9004835dd7606289570f8151acf801f1be4d083698ab3268aa71ca06cf`. Renumbered from the gated reservation
+`8610_reward_access_single_owner` (index `12010`, SHA-256 `5d13ada5e8ccbb21e77391705b62b2165254936b1e59b85196a8c2dbb1cbf4d5`,
+never applied anywhere) above what has landed, under the owner's decision of 8 December 2026 recorded in the 8690 entry
+below; slot assigned by the board-round coordinator (10 December 2026). Built on main `897b778ff8`, whose journal ends at
+`8690` (index `12090`). Competing reservations of other open branches: `8710`, `8730`, `8750`, `8770`, `8790`, `8810`,
+and the parallel refreshes `8830`, `8850`, `8860`, `8870`, `8880`, `8910`. Admission must recheck both installations'
+watermarks and ordered applied hashes and every competing reservation: a lower number arriving after 8890 is applied
+would be silently skipped. Applies as the restricted owner.
+
+Regenerated against main's current bodies: `app.reward_config_change_recipients` and `app.reward_data_sync_recipients`
+keep 8670's rules (still employed = `terminated_on` empty or later than today in Kuala Lumpur; a blocked login is not
+addressed) and 8510's voided-employment filter; `app.reward_config_editor_companies` and `app.reward_group_grant_people`
+keep 8510's voided-employment filter. `app.reward_upload_checker_recipients` (8690, owned by the confined
+`ai_hr_reward_upload_reader`) is not touched, so no DBA prerequisite is needed for this migration. The restated bodies
+are full `CREATE OR REPLACE` statements without installed-body guards (as 8610 was): any later migration that edits one
+of the restated Rewards authority functions must be regenerated against this one if it lands after it.
+
+Security Center roles stop giving Rewards access. Two new tenant tables (`reward_access_carryover`,
+`reward_access_review`; row security on with no policy and no application grant, as 8410), `reward_scope_grant.cycle_id`
+becomes nullable for company HR Admin (Rewards) rows with a widened role CHECK and a shape CHECK (every existing row
+satisfies both), seven new functions and restated Rewards authority functions (owner, definer flags, search paths and
+grants kept; no other policy text changes). The two 2250 restrictive stage policies (`reward_entry_group_stage_update`,
+`reward_decision_group_stage_insert`) are re-created so that HR Admin (Rewards) alone does not confine its holder to a
+review stage (timing evidence `test/reward-access-8890-policy-timing.test.ts`). A one-off set-based carry-over lists
+Security Center admins with no Rewards grant as pending (no access) for Group Rewards to keep or revoke. Access-exclusive
+locks: the ALTERs on `reward_scope_grant` and the brief DROP/CREATE POLICY locks on `reward_entry` and `reward_decision`,
+so install it in a release window, not under load. Decision record:
+[ADR 2026-12-08](adr/2026-12-08-rewards-access-single-owner.md). This entry carries no deployment authority.
+
 # Rewards upload checker recipients use the still-employed rule, 8 December 2026
 
 Reserve `8690_reward_upload_checker_rule`, journal index `12090`, timestamp `1795495008690`, SQL SHA-256

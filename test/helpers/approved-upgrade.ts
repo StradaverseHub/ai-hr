@@ -620,6 +620,9 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12070,when:1795495008670,tag:'8670_reward_recipient_rules'},
  // 8 Dec 2026 — the upload checker recipients use the same still-employed rule (function body; DBA prerequisite for the upload reader).
  {idx:12090,when:1795495008690,tag:'8690_reward_upload_checker_rule'},
+ // Board 6b85f06a — Rewards access has one owner (Rewards grants only), carry-over confirmations and list reviews (two new tables,
+ // a nullable reward_scope_grant cycle for company HR Admin (Rewards) rows, functions and a one-off carry-over list).
+ {idx:12290,when:1795495008890,tag:'8890_reward_access_single_owner'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -710,6 +713,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
  '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',
+ '8890_reward_access_single_owner':'4b915e9004835dd7606289570f8151acf801f1be4d083698ab3268aa71ca06cf',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

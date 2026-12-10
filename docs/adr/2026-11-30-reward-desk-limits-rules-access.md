@@ -162,3 +162,17 @@ Owner-approved plan df0567ea (migration 8120). Supersedes the "whole-group roles
   refused when an open review of that scope would be left without one ("Add a replacement first"), as scope grants are.
   Stale access requests lapse in the nightly pass (`app.reward_access_lapse_sweep`, owner only, from
   `scripts/review-sweep.ts`); the Access page read no longer writes and shows a stale pending request as lapsed.
+
+## Amendment, 8 December 2026: Rewards access has one owner (board 6b85f06a)
+
+Migration 8890; see [2026-12-08-rewards-access-single-owner.md](2026-12-08-rewards-access-single-owner.md). Amends the
+df0567ea amendment above:
+
+- **HR Admin granted here is Rewards-only** stays, and is now the only HR Admin in Rewards: people who hold HR Admin in
+  Security Center no longer keep Rewards rights and are no longer listed "from Security Center". HR Admin (Rewards) may
+  also be given for named companies (`reward_scope_grant`, role `hr_admin`, no cycle).
+- **Who grants:** Group Rewards, HR Admin (Rewards), CTRO, Executive Chairman and the Group ER contact are granted by a
+  holder of full set-up rights; a group administrator may only name the first Group Rewards person while none exists.
+- **One last-holder guard:** a live platform group-wide HR Admin no longer counts as an HR Admin holder.
+- Security Center administrators who had Rewards access only through their role are listed once as Pending confirmation;
+  Group Rewards keeps (as HR Admin (Rewards)) or revokes each.

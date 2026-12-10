@@ -11,6 +11,7 @@ import { deleteRewardReview, getRewardConfiguration, getRewardUnit, listRewardUn
 import { emptyFacts, emptyRecommendation, type RewardRole } from '../packs/rewards/model';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { keepCarriedRewardsAdmin } from './helpers/rewards-owner';
 beforeAll(migrateRewardMembershipFixture);
 const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
 describe('Rewards review maintenance and canonical scoped access', () => {
@@ -149,7 +150,8 @@ describe('Rewards review maintenance and canonical scoped access', () => {
         let state = await rewardAccessAdministration(admin, [b.companyId]);
         const gr = state.reviews.find(r => r.id === id)!.coverage.roles.find(r => r.role === 'gr')!;
         expect(gr).toMatchObject({ required: true, wholeGroup: true });
-        expect(state.wholeGroup).toEqual([expect.objectContaining({ userId: groupRewards, role: 'gr', active: true, eligible: true })]);
+        // The administrator's own kept HR Admin (Rewards) grant (8890) is listed beside it; only Group Rewards is checked here.
+        expect(state.wholeGroup.filter(w => w.role === 'gr')).toEqual([expect.objectContaining({ userId: groupRewards, role: 'gr', active: true, eligible: true })]);
         await save(await preview(null, { userId: admin.userId!, role: 'gr' }));
         state = await rewardAccessAdministration(admin, [b.companyId]);
         expect(state.members.filter(m => m.role === 'gr')).toEqual([]);
@@ -253,6 +255,7 @@ describe('Rewards review maintenance and canonical scoped access', () => {
         const scoped = await user('hr_admin');
         await owner.db.update(s.roleAssignment).set({ companyId: b.companyId }).where(eq(s.roleAssignment.appUserId, scoped.userId!));
         const companyAdmin = { ...scoped, grants: [{ role: 'hr_admin', companyId: b.companyId }] };
+        await keepCarriedRewardsAdmin(companyAdmin);
         await owner.db.insert(s.rewardMember).values({ tenantId: b.tenantId, unitId: id, userId: foreignUser, role: 'pbp' });
         const summary = await rewardAccessAdministration(companyAdmin, [b.companyId, foreignCompany.id]);
         expect(summary.users.some(u => u.id === foreignUser)).toBe(false);

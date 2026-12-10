@@ -8,12 +8,14 @@ import {defaultPolicy,type RewardPolicy} from '../packs/rewards/model';
 import {owner,createAppUser} from './harness';
 import {setRewardMember} from './rewards-access-fixture';
 import {confirmFixturePat} from './rewards-setup-fixture';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 const checkers=new Map<string,SessionContext>();
 export async function ensureRewardGovernanceFixtureSchema(){
  const [ready]=await owner.db.execute<{ready:boolean}>(sql`select to_regclass('public.reward_governance') is not null as ready`);
  if(!ready.ready)throw new Error('Ordinary migrations did not install Rewards governance.');
 }
 export async function initializeRewardGovernanceFixture(ctx:SessionContext,unitId:string){
+ await keepCarriedRewardsAdmin(ctx);
  await ensureRewardGovernanceFixtureSchema();
  let checker=checkers.get(unitId);
  if(!checker){
@@ -47,6 +49,7 @@ async function refreshCompanyPatFixture(ctx:SessionContext,unitId:string,inputs:
  if(after.patRecalculationRequired&&v.unit.status==='draft')await adoptConfirmedCompanyPat(ctx,unitId,after.revision,'Adopt independently checked fictional company PAT');
 }
 export async function configureRewardFixture(ctx:SessionContext,unitId:string,_revision:number,raw:RewardPolicy){
+ await keepCarriedRewardsAdmin(ctx);
  const checker=await initializeRewardGovernanceFixture(ctx,unitId),policy=completeRewardFixturePolicy(raw);
  await saveRewardPolicy(ctx,unitId,(await getRewardUnit(ctx,unitId)).unit.revision,policy);
  await refreshCompanyPatFixture(ctx,unitId,{forecastCents:null,actualCents:raw.patActual,targetCents:raw.patTarget,targetMonthsBp:raw.targetMonthsBp});
@@ -57,10 +60,12 @@ export async function configureRewardFixture(ctx:SessionContext,unitId:string,_r
  }
 }
 export async function refreshRewardFixtureBudget(ctx:SessionContext,unitId:string){
+ await keepCarriedRewardsAdmin(ctx);
  const value=await getRewardUnitGovernance(ctx,unitId);
  if(value.inputs)await saveRewardUnitInputs(ctx,unitId,value.revision,value.inputs,'Reviewed fictional eligibility and current source facts');
 }
 export async function changeRewardFixtureInputs(ctx:SessionContext,unitId:string,values:Partial<{patActual:number;patTarget:number;targetMonthsBp:number;multiplierBp:number|null;branchRatings:RewardPolicy['branchRatings'];exemptReason:string}>){
+ await keepCarriedRewardsAdmin(ctx);
  const checker=await initializeRewardGovernanceFixture(ctx,unitId),value=await getRewardUnitGovernance(ctx,unitId),existing=value.inputs??value.legacyInputs!;
  await refreshCompanyPatFixture(ctx,unitId,{targetCents:values.patTarget??existing.targetCents,forecastCents:existing.forecastCents,actualCents:values.patActual??existing.actualCents,targetMonthsBp:values.targetMonthsBp??existing.targetMonthsBp});
  await saveRewardUnitInputs(ctx,unitId,(await getRewardUnit(ctx,unitId)).unit.revision,{...existing,...(values.patActual===undefined?{}:{actualCents:values.patActual}),...(values.patTarget===undefined?{}:{targetCents:values.patTarget}),...(values.targetMonthsBp===undefined?{}:{targetMonthsBp:values.targetMonthsBp}),...(values.multiplierBp===undefined?{}:{multiplierBp:values.multiplierBp}),...(values.branchRatings===undefined?{}:{branchRatings:values.branchRatings})},'Fictional independently reviewed budget input change');

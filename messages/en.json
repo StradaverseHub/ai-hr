@@ -42305,7 +42305,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "BU CEO’s proxy",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42407,7 +42407,7 @@
       "viewAs": "View as",
       "viewAsFor": "View Reward Desk as {name}",
       "empty": "No one has Reward Desk access yet.",
-      "help": "Company CEO and BU CEO are changed in Organisation & route. Removing the last active person in a required role is blocked: add a replacement first. A leaver’s access turns Inactive automatically and their history is kept.",
+      "help": "Every Rewards role is given, changed or revoked here. Security Center roles give no Rewards access. Removing the last active person in a required role is blocked: add a replacement first. A leaver’s access turns Inactive automatically and their history is kept.",
       "noCompanyCeo": "{company} has no active Company CEO",
       "noBuCeo": "{unit} has no active BU CEO",
       "gaps": "{count, plural, one {# gap:} other {# gaps:}}",
@@ -42432,7 +42432,6 @@
       "setInOrganisation": "Set them in Organisation & route",
       "groupGap": "{role}: no active person for {count, plural, one {# review} other {# reviews}}",
       "groupCovered": "Group Rewards, CTRO, Executive Chairman and Payroll: covered for the whole group.",
-      "noCycle": "No annual review cycle yet.",
       "conflicts": "{count, plural, one {# access conflict} other {# access conflicts}} to settle from the move to company scope",
       "conflict": {
         "several-people": "{role} for {scope}: several people held it ({people})",
@@ -42459,6 +42458,7 @@
         "validFrom": "Valid from",
         "validTo": "Valid to (optional)",
         "validToRequired": "Valid to (required for proxies)",
+        "validToEnd": "Valid to (required)",
         "extra": "Extra page access",
         "extraWholeGroup": "Whole-group roles open every page their role permits.",
         "extraGroupRewards": "Only Group Rewards set-up can change extra pages.",
@@ -42477,13 +42477,23 @@
           "validFrom": "Enter a start date.",
           "dates": "The end date must be on or after the start date.",
           "reason": "Enter a reason to save.",
-          "roleAuthority": "You cannot grant this role."
+          "roleAuthority": "You cannot grant this role.",
+          "orgScope": "Choose a company or Business Unit.",
+          "employee": "Choose an employee.",
+          "decision": "Choose Keep or Revoke.",
+          "endDate": "Enter an end date."
         },
         "wholeGroupFixedRole": "Whole group (fixed for this role)",
-        "groupOnly": "Only Group Rewards, HR Admin, CTRO or a Group Administrator can grant this role",
-        "ecOnly": "Only a Group Administrator can grant this role",
+        "groupOnly": "Only Group Rewards, HR Admin (Rewards) or CTRO can grant this role",
+        "ecOnly": "Only Group Rewards, HR Admin (Rewards) or CTRO can grant this role",
         "convertOld": "Saving makes this grant Whole group and ends the old company set-up grant.",
-        "revokeOld": "Saving ends this old company set-up grant."
+        "revokeOld": "Saving ends this old company set-up grant.",
+        "endTitle": "Set end date",
+        "revokeTitle": "Revoke access",
+        "revokeNote": "Saving revokes {name}'s Rewards access in this role.",
+        "logged": "Logged in Activity. The person and Group Rewards are notified.",
+        "searchEmployee": "Search active employees by name or employee code",
+        "employeeChosen": "Chosen: {name}"
       },
       "errors": {
         "self": "You cannot change your own access. Ask another administrator.",
@@ -42512,12 +42522,49 @@
         "lastHolderGroup": "You are the last active {role} holder. Add another holder first."
       },
       "oldSetupGrant": "(old set-up)",
-      "fromSecurity": "from Security Center",
-      "changeInSecurity": "Change in Security Center",
       "revoke": "Revoke",
-      "revokeFor": "Revoke {name}'s old set-up access"
+      "revokeFor": "Revoke {name}'s access",
+      "pending": "Pending confirmation",
+      "actions": "Actions",
+      "actionsFor": "Actions for {name}",
+      "setEnd": "Set end date",
+      "setEndFor": "Set an end date for {name}'s access",
+      "keepFor": "Keep {name}'s access",
+      "carriedFrom": "Was: {source} (Security Center)",
+      "waitingForGroupRewards": "Waiting for Group Rewards",
+      "pendingBanner": "{count, plural, one {# person is} other {# people are}} waiting for confirmation. They have no Rewards access until Group Rewards keeps or revokes them.",
+      "showPending": "Show only these",
+      "showAll": "Show everyone",
+      "bootstrap": "This company group has no Group Rewards person yet. As a system administrator you may name the first Group Rewards person once (never yourself). After that, Group Rewards, HR Admin (Rewards) and CTRO manage all Rewards access.",
+      "review": {
+        "last": "Last reviewed {date} by {name}",
+        "never": "This list has not been reviewed yet.",
+        "due": "Review due: 90 days have passed.",
+        "mark": "Mark list as reviewed"
+      },
+      "confirm": {
+        "title": "Confirm Rewards access — {name}",
+        "source": "Rewards access came from Security Center: {source}. It gives no access until you decide.",
+        "keep": "Keep",
+        "revoke": "Revoke",
+        "role": "Rewards role",
+        "revokeNote": "{name} will have no Rewards access. Their Security Center role does not change.",
+        "logged": "Logged in Activity. {name} and Group Rewards are notified.",
+        "save": "Confirm",
+        "from": {
+          "super_admin": "System administrator",
+          "hr_admin_group": "HR Admin (whole group)",
+          "hr_admin_company": "HR Admin (companies)"
+        }
+      }
     },
-    "approvalsOnly": "Approvals only"
+    "approvalsOnly": "Approvals only",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "Maybank payment file settings",

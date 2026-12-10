@@ -42305,7 +42305,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "ตัวแทน BU CEO",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42407,7 +42407,7 @@
       "viewAs": "ดูในฐานะ",
       "viewAsFor": "ดู Reward Desk ในฐานะ {name}",
       "empty": "ยังไม่มีใครมีสิทธิ์เข้าถึง Reward Desk",
-      "help": "Company CEO และ BU CEO เปลี่ยนได้ในองค์กรและเส้นทาง ไม่สามารถลบผู้ใช้งานคนสุดท้ายในบทบาทที่จำเป็นได้ ให้เพิ่มผู้แทนก่อน สิทธิ์ของผู้ลาออกจะเป็นไม่ใช้งานโดยอัตโนมัติและเก็บประวัติไว้",
+      "help": "บทบาท Rewards ทุกบทบาทจะให้ เปลี่ยน หรือเพิกถอนที่นี่ บทบาทใน Security Center ไม่ให้สิทธิ์ Rewards ไม่สามารถนำบุคคลที่ใช้งานอยู่คนสุดท้ายในบทบาทที่จำเป็นออกได้: เพิ่มผู้แทนก่อน สิทธิ์ของผู้ลาออกจะเปลี่ยนเป็นไม่ใช้งานโดยอัตโนมัติ และเก็บประวัติไว้",
       "noCompanyCeo": "{company} ไม่มี Company CEO ที่ใช้งานอยู่",
       "noBuCeo": "{unit} ไม่มี BU CEO ที่ใช้งานอยู่",
       "gaps": "{count, plural, one {# ช่องว่าง:} other {# ช่องว่าง:}}",
@@ -42432,7 +42432,6 @@
       "setInOrganisation": "กำหนดในองค์กรและเส้นทาง",
       "groupGap": "{role}: ไม่มีผู้ใช้งานที่ใช้งานได้สำหรับ {count, plural, other {# การพิจารณา}}",
       "groupCovered": "Group Rewards, CTRO, Executive Chairman และ Payroll: ครอบคลุมทั้งกลุ่ม",
-      "noCycle": "ยังไม่มีรอบการพิจารณาประจำปี",
       "conflicts": "{count, plural, other {# ความขัดแย้งด้านสิทธิ์}} ที่ต้องแก้ไขจากการย้ายไปใช้ขอบเขตบริษัท",
       "conflict": {
         "several-people": "{role} ของ {scope}: มีหลายคนดำรงตำแหน่ง ({people})",
@@ -42459,6 +42458,7 @@
         "validFrom": "มีผลตั้งแต่",
         "validTo": "มีผลถึง (ไม่บังคับ)",
         "validToRequired": "มีผลถึง (จำเป็นสำหรับผู้แทน)",
+        "validToEnd": "ใช้ได้ถึง (จำเป็น)",
         "extra": "สิทธิ์เข้าถึงหน้าเพิ่มเติม",
         "extraWholeGroup": "บทบาทระดับทั้งกลุ่มเปิดได้ทุกหน้าที่บทบาทอนุญาต",
         "extraGroupRewards": "เฉพาะผู้ตั้งค่า Group Rewards เท่านั้นที่เปลี่ยนหน้าเพิ่มเติมได้",
@@ -42477,13 +42477,23 @@
           "validFrom": "ระบุวันเริ่มต้น",
           "dates": "วันสิ้นสุดต้องไม่ก่อนวันเริ่มต้น",
           "reason": "ระบุเหตุผลเพื่อบันทึก",
-          "roleAuthority": "คุณให้บทบาทนี้ไม่ได้"
+          "roleAuthority": "คุณให้บทบาทนี้ไม่ได้",
+          "orgScope": "เลือกบริษัทหรือ Business Unit",
+          "employee": "เลือกพนักงาน",
+          "decision": "เลือกคงไว้หรือเพิกถอน",
+          "endDate": "ป้อนวันที่สิ้นสุด"
         },
         "wholeGroupFixedRole": "ทั้งกลุ่ม (กำหนดตายตัวสำหรับบทบาทนี้)",
-        "groupOnly": "เฉพาะ Group Rewards, HR Admin, CTRO หรือผู้ดูแลระบบกลุ่มเท่านั้นที่ให้บทบาทนี้ได้",
-        "ecOnly": "เฉพาะผู้ดูแลระบบกลุ่มเท่านั้นที่ให้บทบาทนี้ได้",
+        "groupOnly": "เฉพาะ Group Rewards, HR Admin (Rewards) หรือ CTRO เท่านั้นที่ให้บทบาทนี้ได้",
+        "ecOnly": "เฉพาะ Group Rewards, HR Admin (Rewards) หรือ CTRO เท่านั้นที่ให้บทบาทนี้ได้",
         "convertOld": "เมื่อบันทึก สิทธิ์นี้จะเป็นทั้งกลุ่มและสิทธิ์การตั้งค่าบริษัทเดิมจะสิ้นสุด",
-        "revokeOld": "เมื่อบันทึก สิทธิ์การตั้งค่าบริษัทเดิมนี้จะสิ้นสุด"
+        "revokeOld": "เมื่อบันทึก สิทธิ์การตั้งค่าบริษัทเดิมนี้จะสิ้นสุด",
+        "endTitle": "กำหนดวันสิ้นสุด",
+        "revokeTitle": "เพิกถอนสิทธิ์",
+        "revokeNote": "เมื่อบันทึก สิทธิ์ Rewards ของ {name} ในบทบาทนี้จะถูกเพิกถอน",
+        "logged": "บันทึกในกิจกรรมแล้ว บุคคลนั้นและ Group Rewards จะได้รับแจ้ง",
+        "searchEmployee": "ค้นหาพนักงานที่ทำงานอยู่ตามชื่อหรือรหัสพนักงาน",
+        "employeeChosen": "เลือกแล้ว: {name}"
       },
       "errors": {
         "self": "คุณเปลี่ยนสิทธิ์ของตนเองไม่ได้ ให้ผู้ดูแลคนอื่นดำเนินการ",
@@ -42512,12 +42522,49 @@
         "lastHolderGroup": "คุณเป็นผู้ถือบทบาท {role} ที่ยังใช้งานอยู่คนสุดท้าย เพิ่มผู้ถืออีกคนก่อน"
       },
       "oldSetupGrant": "(การตั้งค่าเดิม)",
-      "fromSecurity": "จากศูนย์ความปลอดภัย",
-      "changeInSecurity": "เปลี่ยนในศูนย์ความปลอดภัย",
       "revoke": "เพิกถอน",
-      "revokeFor": "เพิกถอนสิทธิ์การตั้งค่าเดิมของ {name}"
+      "revokeFor": "เพิกถอนสิทธิ์ของ {name}",
+      "pending": "รอการยืนยัน",
+      "actions": "การดำเนินการ",
+      "actionsFor": "การดำเนินการสำหรับ {name}",
+      "setEnd": "กำหนดวันสิ้นสุด",
+      "setEndFor": "กำหนดวันสิ้นสุดสิทธิ์ของ {name}",
+      "keepFor": "คงสิทธิ์ของ {name}",
+      "carriedFrom": "เดิม: {source} (Security Center)",
+      "waitingForGroupRewards": "รอ Group Rewards",
+      "pendingBanner": "{count, plural, other {# คน}}กำลังรอการยืนยัน พวกเขาไม่มีสิทธิ์ Rewards จนกว่า Group Rewards จะคงไว้หรือเพิกถอน",
+      "showPending": "แสดงเฉพาะรายการเหล่านี้",
+      "showAll": "แสดงทั้งหมด",
+      "bootstrap": "กลุ่มบริษัทนี้ยังไม่มีผู้ดูแล Group Rewards ในฐานะผู้ดูแลระบบ คุณสามารถแต่งตั้ง Group Rewards คนแรกได้เพียงครั้งเดียว (ไม่ใช่ตัวคุณเอง) หลังจากนั้น Group Rewards, HR Admin (Rewards) และ CTRO จะจัดการสิทธิ์ Rewards ทั้งหมด",
+      "review": {
+        "last": "ตรวจสอบล่าสุดเมื่อ {date} โดย {name}",
+        "never": "รายการนี้ยังไม่เคยได้รับการตรวจสอบ",
+        "due": "ถึงกำหนดตรวจสอบ: ผ่านไป 90 วันแล้ว",
+        "mark": "ทำเครื่องหมายว่าตรวจสอบรายการแล้ว"
+      },
+      "confirm": {
+        "title": "ยืนยันสิทธิ์ Rewards — {name}",
+        "source": "สิทธิ์ Rewards มาจาก Security Center: {source} จะไม่ให้สิทธิ์ใดๆ จนกว่าคุณจะตัดสินใจ",
+        "keep": "คงไว้",
+        "revoke": "เพิกถอน",
+        "role": "บทบาท Rewards",
+        "revokeNote": "{name} จะไม่มีสิทธิ์ Rewards บทบาทใน Security Center ของเขาไม่เปลี่ยนแปลง",
+        "logged": "บันทึกในกิจกรรมแล้ว {name} และ Group Rewards จะได้รับแจ้ง",
+        "save": "ยืนยัน",
+        "from": {
+          "super_admin": "ผู้ดูแลระบบ",
+          "hr_admin_group": "HR Admin (ทั้งกลุ่ม)",
+          "hr_admin_company": "HR Admin (บริษัท)"
+        }
+      }
     },
-    "approvalsOnly": "การอนุมัติเท่านั้น"
+    "approvalsOnly": "การอนุมัติเท่านั้น",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "การตั้งค่าไฟล์ชำระเงิน Maybank",

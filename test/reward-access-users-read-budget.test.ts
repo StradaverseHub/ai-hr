@@ -11,6 +11,10 @@
  *    the one-company cycle (the projection, the guard and the Activity row run inside the one definer call);
  *  - the save is right at scale: the grant is projected onto all 60 reviews (counted independently).
  *  - df0567ea: a whole-group role grant from the same form stays within the same budget.
+ *  - 6b85f06a: "Mark list as reviewed" (markRewardAccessReviewedAction) is one transaction of a few statements, the same
+ *    for 60 reviews of access as for none (one definer call writes the review, the Activity row and the event).
+ * Board 6b85f06a (8890): Security Center roles give no Rewards access, so the seeded administrator acts here as a current
+ * whole-group Group Rewards holder (test/helpers/rewards-owner.ts).
  * Every measurement is printed as one `RDUSERS_BUDGET {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
@@ -26,18 +30,22 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
-import {saveRewardAccessUserAction} from '../app/admin/rewards/access/users-actions';
+import {markRewardAccessReviewedAction,saveRewardAccessUserAction} from '../app/admin/rewards/access/users-actions';
 import {hireEmployee} from '../core/org';
 import {defaultPolicy} from '../packs/rewards/model';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {observeStatements} from './helpers/statement-observer';
+import {grantRewardsWholeGroup} from './helpers/rewards-owner';
 
-type Key='saveRewardAccessUserAction';
+type Key='saveRewardAccessUserAction'|'markRewardAccessReviewedAction';
 /** Recorded budgets: the largest (transactions, statements) measured. Budgets only go down; raising one needs an ADR note.
  * Measured on the CI runner (run 46840588789, RDUSERS_BUDGET lines): 1 transaction, 4 statements, 60 reviews or one. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  saveRewardAccessUserAction:{transactions:1,statements:4},
+ // 6b85f06a: first budget, set from the design (one definer call inside one Rewards transaction); lower it to the CI
+ // measurement (RDUSERS_BUDGET lines) once recorded.
+ markRewardAccessReviewedAction:{transactions:1,statements:4},
 };
 let b:Base,admin:SessionContext,bigCycle:string,smallCycle:string,companies:string[]=[];
 const measured:Record<string,{transactions:number;statements:number}>={};
@@ -46,6 +54,7 @@ beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');
  await buildScaleFixture(b,{employments:1000,events:200});
  admin=adminCtx(b);
+ await grantRewardsWholeGroup(b,['gr']);
  const employments=await owner.db.execute<{company_id:string}>(sql`select distinct company_id from employment where tenant_id=${b.tenantId}::uuid and employee_code like 'FX-%'`);
  companies=employments.map(e=>e.company_id).sort();
  expect(companies.length).toBeGreaterThanOrEqual(60);
@@ -100,5 +109,13 @@ describe('b47378d2 at group scale',()=>{
    validFrom:'2026-11-01',validTo:null,reason:'Fictional scale whole-group CTRO'}));
   expect(saved.result).toEqual({ok:true});
   expect((await owner.db.execute<{active:boolean}>(sql`select active from reward_group_role_grant where user_id=${ctroUser}::uuid and role='ctro'`))[0].active).toBe(true);
+ },300_000);
+ // Board 6b85f06a: the quarterly "Mark list as reviewed" save costs the same with 60 reviews of access as on the small
+ // cycle (it reads no review or grant rows; one definer call writes the review, the Activity row and the event).
+ it('marks the Rewards access list reviewed in one transaction',async()=>{
+  const before=Number((await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_access_review where tenant_id=${b.tenantId}::uuid`))[0].n);
+  const marked=await measure('markRewardAccessReviewedAction','list reviewed',()=>markRewardAccessReviewedAction('Fictional quarterly review of the access list'));
+  expect(marked.result).toEqual({ok:true});
+  expect(Number((await owner.db.execute<{n:number}>(sql`select count(*)::int as n from reward_access_review where tenant_id=${b.tenantId}::uuid`))[0].n)).toBe(before+1);
  },300_000);
 });

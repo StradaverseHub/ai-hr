@@ -12,7 +12,10 @@
  * principal. For each, as the application role, the new function equals the old body's
  * `array_agg(c.id ORDER BY c.id) WHERE app.reward_config_editor(c.id)` over the tenant's companies, and both equal an
  * independently written expected set. The 8410 policy-timing limits are in reward-er-cases-8410-policy-timing.test.ts,
- * unchanged. Fictional data only. */
+ * unchanged.
+ * Board 6b85f06a (migration 8890): Security Center roles give no Rewards access, so every HR Admin persona above now
+ * edits no company, and HR Admin (Rewards) holders (a whole-group grant; a company-scoped reward_scope_grant, current or
+ * revoked) are added. The old-body comparison is against 8890's own app.reward_config_editor. Fictional data only. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {eq,sql} from 'drizzle-orm';
@@ -47,7 +50,7 @@ beforeAll(async()=>{
  };
  const replica=(work:(tx:Parameters<Parameters<typeof owner.db.transaction>[0]>[0])=>Promise<unknown>)=>owner.db.transaction(async tx=>{
   await tx.execute(sql`set local session_replication_role=replica`);await work(tx);});
- const groupRole=(userId:string,role:'gr'|'ctro',active:boolean,validTo:ReturnType<typeof sql>|null)=>replica(tx=>tx.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision,valid_from,valid_to,reason,created_by)
+ const groupRole=(userId:string,role:'gr'|'ctro'|'hr_admin',active:boolean,validTo:ReturnType<typeof sql>|null)=>replica(tx=>tx.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision,valid_from,valid_to,reason,created_by)
   values(${b.tenantId}::uuid,${userId}::uuid,${role},${active},1,'2020-01-01',${validTo},'Fictional group role for the 8410 equivalence fixture',${group.userId!}::uuid)`));
 
  // Published organisation mappings (app.company_org_parent_for_tenant): operating[1] moves from region B to region A
@@ -78,6 +81,14 @@ beforeAll(async()=>{
  const ctro=await user(),gr=await user(),inactive=await user(),expired=await user();
  await groupRole(ctro.userId,'ctro',true,null);await groupRole(gr.userId,'gr',true,null);
  await groupRole(inactive.userId,'ctro',false,null);await groupRole(expired.userId,'ctro',true,sql`${KL_TODAY}-1`);
+
+ // 8890: HR Admin (Rewards) for the whole group; HR Admin (Rewards) for C[13] and C[23] (current) and a revoked grant
+ // for C[33] on another login.
+ const rewardsAdmin=await user(),companyRewardsAdmin=await user(),revokedRewardsAdmin=await user();
+ await groupRole(rewardsAdmin.userId,'hr_admin',true,null);
+ const hrScope=(userId:string,companies:readonly string[],status:'active'|'revoked')=>replica(tx=>tx.execute(sql`insert into reward_scope_grant(tenant_id,cycle_id,user_id,role,whole_group,company_ids,valid_from,status,reason,updated_by)
+  values(${b.tenantId}::uuid,null,${userId}::uuid,'hr_admin',false,${`{${companies.join(',')}}`}::uuid[],'2020-01-01',${status},'Fictional HR Admin (Rewards) for the 8890 equivalence fixture',${group.userId!}::uuid)`));
+ await hrScope(companyRewardsAdmin.userId,[C[13],C[23]],'active');await hrScope(revokedRewardsAdmin.userId,[C[33]],'revoked');
 
  // Setup grants: CTRO on C[10] and C[20], Group Rewards on C[30]; inactive on C[40], expired on C[50], future on C[60].
  // A group-wide Group Rewards setup grant on another user.
@@ -142,12 +153,16 @@ beforeAll(async()=>{
 
  const all=C;
  personas.push(
-  {label:'group editor (group-wide HR Admin)',ctx:group,tenantId:b.tenantId,expected:all},
-  {label:'HR Admin of every company, company by company',ctx:fixture.personas.multi,tenantId:b.tenantId,expected:all},
-  {label:'single-company HR Admin',ctx:fixture.personas.single,tenantId:b.tenantId,expected:[single]},
-  {label:'region HR Admin (published mapping in effect, superseded, future and unpublished moves)',ctx:regionAdmin,tenantId:b.tenantId,expected:regionA},
-  {label:'HR Admin whose session grant is narrower than the assignment',ctx:narrowSession,tenantId:b.tenantId,expected:[single]},
-  {label:'HR Admin whose session grant and assignment do not overlap',ctx:disjoint,tenantId:b.tenantId,expected:[]},
+  // 8890: a Security Center HR Admin role edits nothing in Rewards, whatever its reach.
+  {label:'group-wide Security Center HR Admin (no Rewards grant)',ctx:group,tenantId:b.tenantId,expected:[]},
+  {label:'Security Center HR Admin of every company, company by company',ctx:fixture.personas.multi,tenantId:b.tenantId,expected:[]},
+  {label:'single-company Security Center HR Admin',ctx:fixture.personas.single,tenantId:b.tenantId,expected:[]},
+  {label:'region Security Center HR Admin',ctx:regionAdmin,tenantId:b.tenantId,expected:[]},
+  {label:'Security Center HR Admin whose session grant is narrower than the assignment',ctx:narrowSession,tenantId:b.tenantId,expected:[]},
+  {label:'Security Center HR Admin whose session grant and assignment do not overlap',ctx:disjoint,tenantId:b.tenantId,expected:[]},
+  {label:'whole-group HR Admin (Rewards)',ctx:employee(rewardsAdmin),tenantId:b.tenantId,expected:all},
+  {label:'HR Admin (Rewards) for two companies',ctx:employee(companyRewardsAdmin),tenantId:b.tenantId,expected:[C[13],C[23]]},
+  {label:'revoked HR Admin (Rewards) company grant',ctx:employee(revokedRewardsAdmin),tenantId:b.tenantId,expected:[]},
   {label:'whole-group CTRO',ctx:employee(ctro),tenantId:b.tenantId,expected:all},
   {label:'whole-group Group Rewards',ctx:employee(gr),tenantId:b.tenantId,expected:all},
   {label:'inactive whole-group CTRO grant',ctx:employee(inactive),tenantId:b.tenantId,expected:[]},
@@ -167,9 +182,9 @@ afterAll(closeAll);
 
 describe('8410 app.reward_config_editor_companies(): one set-based statement, the same companies as app.reward_config_editor',()=>{
  it('returns exactly the old body\'s company set for every editor persona at group scale (71 companies)',async()=>{
-  expect(personas.length).toBeGreaterThanOrEqual(19);
+  expect(personas.length).toBeGreaterThanOrEqual(22);
   const nonEmpty=personas.filter(p=>p.expected.length>0).length;
-  expect(nonEmpty).toBeGreaterThanOrEqual(12);
+  expect(nonEmpty).toBeGreaterThanOrEqual(9);
   for(const persona of personas){
    // The tenant's companies, read as the owner: the old body iterated every company of the tenant as its definer.
    const companies=(await owner.db.execute<{id:string}>(sql`select id::text as id from company where tenant_id=${persona.tenantId}::uuid order by id`)).map(r=>r.id);
