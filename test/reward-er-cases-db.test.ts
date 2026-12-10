@@ -16,6 +16,7 @@ import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 import {dispatchNotifications,listNotifications} from '../core/notifications';
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
 import {getRewardUnit} from '../packs/rewards/service';
@@ -158,7 +159,10 @@ describe('5932fc04 a case applies by itself',()=>{
   expect(ceoFlags).toContain(REWARD_IR_ER_NOT_ELIGIBLE);
   const card=(await rewardTeamPeople(ceo.ctx,unitB))[ceoRow.id],history=await rewardPersonHistory(ceo.ctx,unitB,ceoRow.id);
   expect(card).toBeDefined();
-  for(let i=0;i<10;i++){const r=await dispatchNotifications(await entitledCtx(b),{limit:250});if(r.processed===0)break;}
+  // 6b85f06a (8890): a signed-in dispatcher's call context needs Rewards administration (app.reward_admin); the Security
+  // Center administrator acts through the HR Admin (Rewards) grant the carry-over keeps for them.
+  const dispatcher=await entitledCtx(b);await keepCarriedRewardsAdmin(dispatcher);
+  for(let i=0;i<10;i++){const r=await dispatchNotifications(dispatcher,{limit:250});if(r.processed===0)break;}
   const bell=(await listNotifications(ceo.ctx,undefined,{limit:100})).filter(n=>n.kind==='rewards.eligibility-changed');
   expect(bell).toHaveLength(1);
   expect(bell[0].body).toContain('Eligibility changed for 1 person');

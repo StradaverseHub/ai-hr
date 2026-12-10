@@ -180,6 +180,7 @@ describe('e87723c4 merit matrix versions and review binding',()=>{
   // Another tenant sees none of it, and cannot read this tenant's review binding.
   const unitId=await create();
   const other=await seedBase();await setModule(other.tenantId,'rewards','active');const otherAdmin=await entitledCtx(other);
+  await keepCarriedRewardsAdmin(otherAdmin); // 6b85f06a (8890): the other tenant's administrator holds its own HR Admin (Rewards) grant
   const otherView=await rewardMatricesView(otherAdmin,year);
   expect(otherView?.meritVersions??[]).toEqual([]);expect(otherView?.merit.isDefault??true).toBe(true);
   const [leak]=await withTenant(otherAdmin,tx=>tx.execute<{v:unknown}>(sql`select app.reward_unit_merit(${unitId}::uuid) as v`));
