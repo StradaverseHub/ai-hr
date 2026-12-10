@@ -24,7 +24,49 @@
  * no way to know the answer was cut, and neither has the spreadsheet they send on. Narrowing by the status
  * tab is a real way out, because the status now narrows the READ rather than the array.
  */
+import { isCalendarDate } from '@/lib/calendar-date';
 import { REQUEST_STATUSES, type RequestStatus } from '../request-ui';
+
+/**
+ * 99da8d42 — the `?from=` / `?to=` submitted-date window, in ONE place, for the screen and its export.
+ *
+ * Both bounds are optional and inclusive Malaysian calendar days (the kernel compares them with the submitted day,
+ * see `OwnAttendanceRequestWindow` in core/attendance.ts). A value that is not a real day is IGNORED and reported
+ * (`invalid`), so a mistyped bookmark still shows the list rather than an error page. From later than To is
+ * `reversed`: nothing is swapped and the caller does not read at all, because a silently corrected range is a
+ * list the employee did not ask for.
+ */
+export type SubmittedWindow = {
+  from: string | null;
+  to: string | null;
+  problem: 'invalid' | 'reversed' | null;
+};
+export function parseSubmittedWindow(rawFrom: string | undefined | null, rawTo: string | undefined | null): SubmittedWindow {
+  const clean = (raw: string | undefined | null) => (raw ?? '').trim();
+  const f = clean(rawFrom), t = clean(rawTo);
+  const from = f && isCalendarDate(f) ? f : null;
+  const to = t && isCalendarDate(t) ? t : null;
+  const invalid = (f !== '' && from === null) || (t !== '' && to === null);
+  if (from && to && from > to) return { from, to, problem: 'reversed' };
+  return { from, to, problem: invalid ? 'invalid' : null };
+}
+
+/** The read options a valid window adds: the submitted bounds that are set, and the latest-submitted-first order. */
+export const submittedWindowRead = (w: SubmittedWindow) => ({
+  ...(w.from ? { submittedFrom: w.from } : {}),
+  ...(w.to ? { submittedTo: w.to } : {}),
+  order: 'submitted' as const,
+});
+
+/** The query string that carries the window (and a status) on every link the screen draws. */
+export function requestStatusQuery(p: { status?: RequestStatus | null; from?: string | null; to?: string | null }): string {
+  const q = new URLSearchParams();
+  if (p.status) q.set('status', p.status);
+  if (p.from) q.set('from', p.from);
+  if (p.to) q.set('to', p.to);
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
 
 /**
  * The `?status=` whitelist, in ONE place.

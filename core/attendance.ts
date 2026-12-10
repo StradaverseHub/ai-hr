@@ -7057,7 +7057,7 @@ async function hasPendingAttendanceCorrectionInDayHistoryTx(tx: Tx, employmentId
 export function myAttendanceCorrections(
   ctx: SessionContext,
   employmentId: string,
-  opts: { limit?: number; date?: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled' } = {},
+  opts: { limit?: number; date?: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled' } & OwnAttendanceRequestWindow = {},
 ): Promise<MyAttendanceRequestRow[]> {
   // D13 (mobile M12): the read moved into `ownAttendanceRequestRowsTx` below so the keyset page reads the SAME
   // rows in the SAME order; this caller asks for neither the keyset nor the cursor text and gets what it always got.
@@ -7091,12 +7091,14 @@ export function myAttendanceCorrectionsPage(
 export function myAttendanceCorrectionCounts(
   ctx: SessionContext,
   employmentId: string,
+  /** 99da8d42 — Approval Status counts its status buttons over the submitted dates on screen. Omitted ⇒ every request (mobile). */
+  window: Pick<OwnAttendanceRequestWindow, 'submittedFrom' | 'submittedTo'> = {},
 ): Promise<Record<'pending' | 'approved' | 'rejected' | 'cancelled', number>> {
   return withTenant(ctx, async (tx) => {
     const rows = await tx
       .select({ status: attendanceCorrection.status, n: sql<number>`count(*)::int` })
       .from(attendanceCorrection)
-      .where(eq(attendanceCorrection.employmentId, employmentId))
+      .where(and(eq(attendanceCorrection.employmentId, employmentId), ...submittedWindowConditions(window)))
       .groupBy(attendanceCorrection.status);
     const out = { pending: 0, approved: 0, rejected: 0, cancelled: 0 };
     for (const r of rows) if (r.status in out) out[r.status as keyof typeof out] = Number(r.n);
@@ -7104,7 +7106,23 @@ export function myAttendanceCorrectionCounts(
   });
 }
 
-type OwnAttendanceRequestFilter = { limit?: number; date?: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; before?: MyAttendanceRequestCursor | null; ids?: readonly string[] };
+/**
+ * 99da8d42 — Approval Status narrows by the day a request was SUBMITTED and lists the latest submitted first.
+ *
+ * The submitted day is the Malaysian calendar day of `created_at`, the same expression HR's Application History
+ * filters by (core/attendance-application-history.ts), so a request filed at 07:00 in Kuala Lumpur belongs to that
+ * day on both screens. Both bounds are inclusive; callers validate them first (app/attendance/request-status/rows.ts).
+ *
+ * `order: 'submitted'` (created_at desc, id desc) is for the web list and its export only. Every other caller keeps
+ * OWN_ATTENDANCE_REQUEST_ORDER, which is also the mobile keyset, so the mobile cursor never meets the second order.
+ */
+export type OwnAttendanceRequestWindow = { submittedFrom?: string; submittedTo?: string; order?: 'attendance' | 'submitted' };
+const submittedDaySql = sql`(${attendanceCorrection.createdAt} at time zone 'Asia/Kuala_Lumpur')::date`;
+const submittedWindowConditions = (w: Pick<OwnAttendanceRequestWindow, 'submittedFrom' | 'submittedTo'>) => [
+  w.submittedFrom ? sql`${submittedDaySql} >= ${w.submittedFrom}::date` : undefined,
+  w.submittedTo ? sql`${submittedDaySql} <= ${w.submittedTo}::date` : undefined,
+];
+type OwnAttendanceRequestFilter = { limit?: number; date?: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; before?: MyAttendanceRequestCursor | null; ids?: readonly string[] } & OwnAttendanceRequestWindow;
 const ownAttendanceRequestLimit = (limit: number | undefined) => Math.min(Math.max(1, Math.trunc(limit ?? 100)), MY_ATTENDANCE_REQUEST_ROW_CEILING + 1);
 function ownAttendanceRequestWhere(employmentId: string, opts: OwnAttendanceRequestFilter) {
   return and(
@@ -7112,6 +7130,7 @@ function ownAttendanceRequestWhere(employmentId: string, opts: OwnAttendanceRequ
     opts.status ? eq(attendanceCorrection.status, opts.status) : undefined,
     opts.date ? eq(attendanceCorrection.attendanceDate, opts.date) : undefined,
     opts.ids ? inArray(attendanceCorrection.id, [...opts.ids]) : undefined,
+    ...submittedWindowConditions(opts),
     // Strictly after the cursor in the one order below (every key descending).
     opts.before ? sql`(${attendanceCorrection.attendanceDate}, ${attendanceCorrection.createdAt}, ${attendanceCorrection.id}) < (${opts.before.date}::date, ${opts.before.at}::timestamptz, ${opts.before.id}::uuid)` : undefined,
   );
@@ -7119,6 +7138,8 @@ function ownAttendanceRequestWhere(employmentId: string, opts: OwnAttendanceRequ
 // Newest first BY THE ATTENDANCE DATE, then by when it was filed — the same ordering the Plan OT
 // list uses, so two lists on one screen are not sorted two different ways.
 const OWN_ATTENDANCE_REQUEST_ORDER = [desc(attendanceCorrection.attendanceDate), desc(attendanceCorrection.createdAt), desc(attendanceCorrection.id)];
+// 99da8d42 — Approval Status: the latest SUBMITTED first, ties broken by id so the order is stable.
+const OWN_ATTENDANCE_REQUEST_SUBMITTED_ORDER = [desc(attendanceCorrection.createdAt), desc(attendanceCorrection.id)];
 /** The fields of `myAttendanceCorrections` the Before payroll checklist reads (core/pre-salary/person-items.ts). */
 const OWN_ATTENDANCE_REQUEST_CHECKLIST_FIELDS = { id: attendanceCorrection.id, attendanceDate: attendanceCorrection.attendanceDate,
   requestKind: attendanceCorrection.requestKind, status: attendanceCorrection.status };
@@ -7137,10 +7158,12 @@ export function ownAttendanceRequestChecklistFromBundle(value: unknown): OwnAtte
 async function ownAttendanceRequestRowsTx(
   tx: Tx,
   employmentId: string,
-  opts: { limit?: number; date?: string; status?: 'pending' | 'approved' | 'rejected' | 'cancelled'; before?: MyAttendanceRequestCursor | null; ids?: readonly string[] },
+  opts: OwnAttendanceRequestFilter,
 ): Promise<(MyAttendanceRequestRow & { cursorAt: string })[]> {
   const limit = ownAttendanceRequestLimit(opts.limit);
   if (opts.ids && opts.ids.length === 0) return [];
+  // The keyset cursor is a position in OWN_ATTENDANCE_REQUEST_ORDER; it means nothing in the submitted order.
+  if (opts.order === 'submitted' && opts.before) throw new Error('A keyset cursor cannot page the submitted order.');
   {
     const rows = await tx
       .select({
@@ -7168,7 +7191,7 @@ async function ownAttendanceRequestRowsTx(
       })
       .from(attendanceCorrection)
       .where(ownAttendanceRequestWhere(employmentId, opts))
-      .orderBy(...OWN_ATTENDANCE_REQUEST_ORDER)
+      .orderBy(...(opts.order === 'submitted' ? OWN_ATTENDANCE_REQUEST_SUBMITTED_ORDER : OWN_ATTENDANCE_REQUEST_ORDER))
       .limit(limit);
     if (rows.length === 0) return [];
     // Which of them carry a file. One extra query for the page rather than one per row; the content

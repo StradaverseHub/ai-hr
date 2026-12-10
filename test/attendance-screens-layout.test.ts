@@ -499,12 +499,14 @@ describe('r239 — My Request: table on a wide screen, blocks on a narrow one', 
     const lineEnd = closingTagOf(block, lineStart, 'div');
     expect(lineEnd, 'the flex row must be a closed element').toBeGreaterThan(lineStart);
     const firstLine = block.slice(lineStart, lineEnd);
-    expect(firstLine, 'the DATE is on that line').toContain('r.attendanceDate');
+    // 99da8d42 (Approval Status): the list is sorted and filtered by SUBMITTED date, so that is the date the
+    // first line carries now; the attendance date moved to the second line, under its own heading.
+    expect(firstLine, 'the SUBMITTED date is on that line').toContain('submittedOn(r)');
     expect(firstLine, 'and so is the outcome — this is the whole complaint').toContain('<Pill status={r.status}');
 
     // …and the detail follows it rather than sharing it.
     const rest = block.slice(lineEnd);
-    for (const marker of ['askedFor(r, t)', 'r.reason', 'r.remark', "t('maColSubmitted')", 'maAttachmentOnRequest']) {
+    for (const marker of ['askedFor(r, t)', 'r.reason', 'r.remark', 'r.attendanceDate', "t('maColAttendanceDate')", 'maAttachmentOnRequest']) {
       expect(rest.includes(marker), `the block face must carry ${marker} BELOW the first line`).toBe(true);
     }
     // Both render faces must pass persisted cancellation provenance through the shared vocabulary.

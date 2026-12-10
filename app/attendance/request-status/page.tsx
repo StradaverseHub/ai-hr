@@ -4,18 +4,24 @@ import { attendanceApplicationType } from '@/lib/attendance-workflow';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
 import { myEmployment, reportingLinesFor } from '@/core/read';
-import { MY_ATTENDANCE_REQUEST_ROW_CEILING, myAttendanceCorrections } from '@/packs/attendance/service';
-import { Button, Card, ErrorBanner, PageHeader, pageWideCls, tableWrapCls, tbodyCls, theadCls, thCls } from '@/components/ui';
+import { MY_ATTENDANCE_REQUEST_ROW_CEILING, myAttendanceCorrectionCounts, myAttendanceCorrections } from '@/packs/attendance/service';
+import { Button, Card, ErrorBanner, PageHeader, inputCls, pageWideCls, tableWrapCls, tbodyCls, theadCls, thCls } from '@/components/ui';
 import { Pager } from '@/components/pager';
 import { AttendanceWorkflowProgress } from '@/components/attendance-workflow-progress';
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { myCancelAttendanceRequest } from '@/app/me/actions';
 import { KIND_LABEL, Pill, REQUEST_STATUSES, askedFor, requestStatusFilterLabel, statusLabel } from '../request-ui';
-import { parseRequestStatus, requestRowsProbeLimit, resolveRequestRows } from './rows';
+import { parseRequestStatus, parseSubmittedWindow, requestRowsProbeLimit, requestStatusQuery, resolveRequestRows, submittedWindowRead } from './rows';
 
 /**
- * My Attendance > My Request — every request the employee has filed, and what happened to it.
+ * My Attendance > Approval Status — every request the employee has filed, and what happened to it.
+ *
+ * 99da8d42 — "My Request" became "Approval Status" (label values only: key, href and route unchanged, as r369
+ * did), and the list gained a SUBMITTED-date window and the latest-submitted-first order. Submitted is now the
+ * first column, since it is the date the list sorts and filters by, and the request's own day is headed
+ * "Attendance date" so the two cannot be confused. Each status button counts its requests over the same dates,
+ * and the export carries the same dates, status and order. Still no client state: the dates are a plain GET form.
  *
  * 7709ffd1 (r369) — THE ROW AND THE TITLE READ "My Request", and the LABELS are all that changed about
  * either. The rail truncated "My Attendance Request Status" to "My Attendance Request …", which is the
@@ -78,6 +84,9 @@ export default async function MyRequestStatusPage({
     error?: string;
     /** pending | approved | rejected | cancelled (absent = All). */
     status?: string;
+    /** 99da8d42 — the submitted-date window, inclusive Malaysian days (YYYY-MM-DD). */
+    from?: string;
+    to?: string;
     page?: string;
     size?: string;
   }>;
@@ -116,22 +125,36 @@ export default async function MyRequestStatusPage({
    * ./rows.ts. The pager's total is therefore always counted over a list that is known to be complete.
    */
   const statusFilter = parseRequestStatus(sp.status);
-  const [fetched, lines] = await Promise.all([
-    myAttendanceCorrections(s, me.employmentId, {
+  // 99da8d42 — a reversed window is not searched at all (nothing is swapped); an invalid day is ignored and said so.
+  const dates = parseSubmittedWindow(sp.from, sp.to);
+  const reversed = dates.problem === 'reversed';
+  const [fetched, lines, counts] = await Promise.all([
+    reversed ? Promise.resolve([] as Awaited<ReturnType<typeof myAttendanceCorrections>>) : myAttendanceCorrections(s, me.employmentId, {
       ...(statusFilter ? { status: statusFilter } : {}),
+      ...submittedWindowRead(dates),
       limit: requestRowsProbeLimit(MY_ATTENDANCE_REQUEST_ROW_CEILING),
     }),
     reportingLinesFor(s, me.employmentId),
+    reversed ? Promise.resolve(null) : myAttendanceCorrectionCounts(s, me.employmentId, {
+      ...(dates.from ? { submittedFrom: dates.from } : {}),
+      ...(dates.to ? { submittedTo: dates.to } : {}),
+    }),
   ]);
   const approver = lines.managers.find((m) => m.lineType === 'administrative')?.name ?? t('otGoesToUnknown');
 
   const { rows: shown, refusal } = resolveRequestRows(fetched, MY_ATTENDANCE_REQUEST_ROW_CEILING);
   const reqPage = paginateRows(shown, parsePageQuery(sp));
   /** The file must hold what the screen holds, so it is offered only when the screen has a complete list. */
-  const exportHref = `/attendance/request-status/export?format=xlsx${statusFilter ? `&status=${statusFilter}` : ''}`;
+  const listQuery = requestStatusQuery({ status: statusFilter, from: dates.from, to: dates.to });
+  const exportHref = `/attendance/request-status/export?format=xlsx${listQuery ? `&${listQuery.slice(1)}` : ''}`;
 
-  const href = (status: string | null) =>
-    status ? `/attendance/request-status?status=${status}` : '/attendance/request-status';
+  /** A status button keeps the dates; Clear keeps the status. */
+  const href = (status: (typeof STATUS_FILTERS)[number]) =>
+    `/attendance/request-status${requestStatusQuery({ status, from: dates.from, to: dates.to })}`;
+  const clearHref = `/attendance/request-status${requestStatusQuery({ status: statusFilter })}`;
+  const countFor = (status: (typeof STATUS_FILTERS)[number]) =>
+    counts == null ? null : status ? counts[status] : counts.pending + counts.approved + counts.rejected + counts.cancelled;
+  const windowed = dates.from != null || dates.to != null;
 
   return (
     /* 7709ffd1 (r369) — `pageWideCls`, the twelfth list screen in this menu to take it. At
@@ -161,17 +184,46 @@ export default async function MyRequestStatusPage({
               It is NOT DRAWN when the list was refused (a file cannot be more complete than the screen it
               was asked from) and not when there is nothing in it — an export link over an empty tab is an
               empty workbook nobody asked for, so the muted sentence says so instead. */}
-          {refusal == null && reqPage.state.total > 0 ? (
+          {!reversed && refusal == null && reqPage.state.total > 0 ? (
             <ExportDownloadLink
               href={exportHref}
               className="ml-auto font-medium text-primary underline-offset-2 hover:underline"
             >
               {t('maExportExcel')}
             </ExportDownloadLink>
-          ) : refusal == null ? (
+          ) : !reversed && refusal == null ? (
             <span className="ml-auto text-xs font-normal text-muted-foreground">{t('maExportNone')}</span>
           ) : null}
         </div>
+        {/* 99da8d42 — the submitted-date window: a plain GET form, like every other date filter in this module.
+            The status rides along as a hidden field so searching dates keeps the pressed button. Fields stack on
+            a phone (flex-wrap) and sit in one row on a wider screen. */}
+        <form method="GET" action="/attendance/request-status" className="flex flex-wrap items-end gap-3 border-b border-border px-4 py-3" data-testid="submitted-window">
+          {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
+          <label className="flex min-w-[10rem] flex-1 flex-col gap-1 text-xs text-muted-foreground sm:flex-none">
+            {t('maSubmittedFrom')}
+            <input type="date" name="from" defaultValue={dates.from ?? ''} className={inputCls} />
+          </label>
+          <label className="flex min-w-[10rem] flex-1 flex-col gap-1 text-xs text-muted-foreground sm:flex-none">
+            {t('maSubmittedTo')}
+            <input type="date" name="to" defaultValue={dates.to ?? ''} className={inputCls} />
+          </label>
+          <Button type="submit" size="sm" variant="outline">{t('maSubmittedSearch')}</Button>
+          {windowed || dates.problem ? (
+            <Link href={clearHref} className="pb-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline">
+              {t('maSubmittedClear')}
+            </Link>
+          ) : null}
+        </form>
+        {dates.problem === 'reversed' ? (
+          <p role="alert" className="border-b border-border px-4 py-2.5 text-sm text-red-700 dark:text-red-300" data-testid="submitted-reversed">
+            {t('maSubmittedReversed')}
+          </p>
+        ) : dates.problem === 'invalid' ? (
+          <p role="status" className="border-b border-border px-4 py-2.5 text-sm text-muted-foreground" data-testid="submitted-invalid">
+            {t('maSubmittedInvalid')}
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
           {STATUS_FILTERS.map((f) => {
             const on = (f ?? null) === statusFilter;
@@ -189,23 +241,26 @@ export default async function MyRequestStatusPage({
                 }`}
               >
                 {requestStatusFilterLabel(f, t, historyT('cancelledFilter'))}
+                {/* 99da8d42 — how many requests the button covers over the dates on screen. */}
+                {countFor(f ?? null) != null ? <span className="ml-1.5 tabular-nums opacity-80">{countFor(f ?? null)}</span> : null}
               </Link>
             );
           })}
         </div>
         {/* No pager over a refused list: its total would be 0 beside a sentence saying there are hundreds. */}
-        {refusal == null ? (
-          <Pager basePath="/attendance/request-status" params={{ status: sp.status }} state={reqPage.state} />
+        {!reversed && refusal == null ? (
+          <Pager basePath="/attendance/request-status" params={{ status: statusFilter ?? undefined, from: dates.from, to: dates.to }} state={reqPage.state} />
         ) : null}
         {/* REFUSED, NOT SLICED. `maNoRequests` says "you have not filed any" and would be a lie here: the
             reader has MORE than this screen shows, not none. The status pills above stay drawn, because
             narrowing by one of them is the way out — the status is part of the query now. */}
-        {refusal === 'too_many' ? (
+        {reversed ? null : refusal === 'too_many' ? (
           <p className="px-4 py-8 text-center text-sm text-muted-foreground" data-testid="ma-too-many">
             {t('maTooManyRequests', { ceiling: MY_ATTENDANCE_REQUEST_ROW_CEILING })}
           </p>
         ) : reqPage.rows.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-muted-foreground">{t('maNoRequests')}</p>
+          // With dates set, "you have not filed any" would be untrue: there are none in THESE dates.
+          <p className="px-4 py-8 text-center text-sm text-muted-foreground">{windowed ? t('maNoRequestsInRange') : t('maNoRequests')}</p>
         ) : (
           <>
             {/* WIDE (lg and up) — the seven-column table, unchanged but for the Cancel control's styling.
@@ -224,19 +279,19 @@ export default async function MyRequestStatusPage({
                     would clip those two sub-lines instead of wrapping them. */}
                 <colgroup>
                   <col className="w-[10%]" />
+                  <col className="w-[10%]" />
                   <col className="w-[12%]" />
                   <col className="w-[34%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[16%]" />
+                  <col className="w-[18%]" />
                   <col className="w-[10%]" />
                   <col className="w-[6%]" />
                 </colgroup>
                 <thead className={theadCls}>
                   <tr>
-                    <th className={thCls}>{t('maColDate')}</th>
+                    <th className={thCls}>{t('maColSubmitted')}</th>
+                    <th className={thCls}>{t('maColAttendanceDate')}</th>
                     <th className={thCls}>{t('maColType')}</th>
                     <th className={thCls}>{t('maColAsked')}</th>
-                    <th className={thCls}>{t('maColSubmitted')}</th>
                     <th className={thCls}>{t('otGoesToColumn')}</th>
                     <th className={thCls}>{t('otStatusColumn')}</th>
                     <th className={thCls} />
@@ -245,7 +300,8 @@ export default async function MyRequestStatusPage({
                 <tbody className={tbodyCls}>
                   {reqPage.rows.map((r) => (
                     <tr key={r.id}>
-                      <td className="px-3 py-2.5 tabular-nums">{r.attendanceDate}</td>
+                      <td className="px-3 py-2.5 tabular-nums">{submittedOn(r)}</td>
+                      <td className="px-3 py-2.5 tabular-nums text-muted-foreground">{r.attendanceDate}</td>
                       <td className="px-3 py-2.5">{t(kindKey(r))}</td>
                       <td className="px-3 py-2.5 text-muted-foreground">
                         <div className="tabular-nums">{askedFor(r, t)}</div>
@@ -261,7 +317,6 @@ export default async function MyRequestStatusPage({
                           </a>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 tabular-nums text-muted-foreground">{submittedOn(r)}</td>
                       <td className="px-3 py-2.5 text-muted-foreground">{r.workflow ? <AttendanceWorkflowProgress workflow={r.workflow} status={r.status} /> : r.status === 'pending' ? approver : '—'}</td>
                       <td className="px-3 py-2.5">
                         <Pill status={r.status} label={statusLabel(r.status, t, isOvertime(r), { kind: r.cancellationKind, cancelledLabel: historyT('statuses.cancelled') })} />
@@ -282,13 +337,20 @@ export default async function MyRequestStatusPage({
             <ul className="divide-y divide-border lg:hidden">
               {reqPage.rows.map((r) => (
                 <li key={r.id} className="space-y-1.5 px-4 py-3.5">
+                  {/* 99da8d42 — first line: when it was submitted and where it stands; second: what kind, for which day. */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 text-sm">
-                      <span className="font-semibold tabular-nums">{r.attendanceDate}</span>
-                      <span className="ml-2 text-muted-foreground">{t(kindKey(r))}</span>
+                      <span className="text-muted-foreground">{t('maColSubmitted')}</span>{' '}
+                      <span className="font-semibold tabular-nums">{submittedOn(r)}</span>
                     </div>
                     <Pill status={r.status} label={statusLabel(r.status, t, isOvertime(r), { kind: r.cancellationKind, cancelledLabel: historyT('statuses.cancelled') })} />
                   </div>
+                  <p className="text-sm">
+                    <span>{t(kindKey(r))}</span>
+                    <span className="ml-2 text-muted-foreground">
+                      {t('maColAttendanceDate')} <span className="tabular-nums">{r.attendanceDate}</span>
+                    </span>
+                  </p>
                   <p className="text-sm">
                     <span className="tabular-nums">{askedFor(r, t)}</span>
                     {r.reason && <span className="text-muted-foreground"> — {r.reason}</span>}
@@ -296,9 +358,6 @@ export default async function MyRequestStatusPage({
                   {r.remark && <p className="text-sm italic text-muted-foreground">{r.remark}</p>}
                   {r.status === 'rejected' && <p className="break-words text-sm text-red-700 dark:text-red-300">{t('maRejectReason')}: {r.rejectReason ?? t('maRejectNotRecorded')} {r.decidedAt ? t('decidedOn', {date: new Intl.DateTimeFormat(locale, {timeZone:'Asia/Kuala_Lumpur',dateStyle:'medium'}).format(r.decidedAt)}) : ''}</p>}
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    <span>
-                      {t('maColSubmitted')} <span className="tabular-nums">{submittedOn(r)}</span>
-                    </span>
                     {/* ⚠️ THE LABEL ONLY WHERE IT IS STILL TRUE. `otGoesToColumn` reads "Goes to" (ms
                         "Kepada", th/vi "sent to") — fine as a column HEADING over a list of names, and a
                         false statement as a running caption beside a red Rejected pill: it says the

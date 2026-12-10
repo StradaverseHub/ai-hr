@@ -206,9 +206,10 @@ describe('7709ffd1 — "My Request": the labels moved and nothing else did', () 
     }
   });
 
-  it('English reads "My Request" and "My requests", and the old long name is gone', () => {
-    expect(en.nav.myAttendanceRequestStatus).toBe('My Request');
-    expect(en.me.myAttendanceRequestStatus).toBe('My Request');
+  // 99da8d42 renamed the row and the title again, to the reporter's "Approval Status"; the same label-only pattern.
+  it('English reads "Approval Status" and "My requests", and the old long name is gone', () => {
+    expect(en.nav.myAttendanceRequestStatus).toBe('Approval Status');
+    expect(en.me.myAttendanceRequestStatus).toBe('Approval Status');
     expect(en.me.maRequestsTitle).toBe('My requests');
     for (const loc of LOCALES) {
       const c = CATALOGUES[loc] as unknown as { nav: Record<string, string> };
@@ -233,11 +234,12 @@ describe('7709ffd1 — nobody exports somebody else’s requests', () => {
     expect(src, 'nor an employee code').not.toMatch(/searchParams\.get\(['"]employeeCode['"]\)/);
     // Only these two things come off the query string.
     const reads = [...src.matchAll(/searchParams\.get\('([^']+)'\)/g)].map((m) => m[1]).sort();
-    expect(reads, 'format and status, and nothing else').toEqual(['format', 'status']);
+    // 99da8d42 added the submitted-date window (`from` / `to`), parsed by the screen's own helper.
+    expect(reads, 'format, status and the submitted dates, and nothing else').toEqual(['format', 'from', 'status', 'to']);
   });
 
   it('the workbook is named for the employee and the Malaysian date, and promises no .xlsx', () => {
-    expect(code(EXPORT)).toContain('`MyRequest_${me.employeeCode ?? me.employmentId}_${stamp}`');
+    expect(code(EXPORT)).toContain('`ApprovalStatus_${me.employeeCode ?? me.employmentId}_${stamp}`');
     // serializeReport's xlsx writer returns ext 'xls' + application/vnd.ms-excel (lib/report-export.ts), so
     // the route must take the extension from the serializer and never write one itself.
     expect(code(EXPORT), 'the extension comes from the serializer').toContain('contentDisposition(base, ext)');
