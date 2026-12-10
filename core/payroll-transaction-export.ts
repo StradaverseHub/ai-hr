@@ -15,11 +15,11 @@ import { bulkJobTx, BulkJobError, enqueueBulkJobTx } from './bulk-job';
 import { bulkJobActive, type BulkJobState } from '../lib/bulk-job';
 import { BulkJobAuthorityLost, type BulkJobHandler } from './bulk-job-worker';
 import {
-  INDIVIDUAL_TXN_STATUS_FILTERS, listPayComponents, readProcessedPayslipsForExport, readTransactionExport, TXN_KINDS,
+  INDIVIDUAL_TXN_STATUS_FILTERS, listPayComponents, listPayrollCyclesForCompanies, readProcessedPayslipsForExport, readTransactionExport, TXN_KINDS,
   type FixedTransactionViewRow, type IndividualTxnViewRow, type TransactionExportQuery,
 } from '../packs/payroll/service';
 import { packFor } from '../localization/registry';
-import { toXlsxReport } from '../lib/report-export';
+import { toOpenXmlReport, XLSX_CONTENT_TYPE } from '../lib/report-xlsx';
 // The History sheet's pure, i18n-free builder (no React, no DB). It lives beside the screen it mirrors so the screen,
 // the panel and this file share one column rule; the worker only calls it.
 import { buildHistoryExport } from '../app/payroll/transaction-view/history-export';
@@ -99,8 +99,11 @@ type TransactionWorkbookReceipt = {
   bytes: number;
   fileSha256: string;
   parts: number;
-  /** History only: the builder's filename stem; its file is the SpreadsheetML `.xls` the History export has always been. */
+  /** History only: the builder's filename stem. */
   filename?: string;
+  /** History only. a74c4ba8: 'xlsx' for a genuine Open XML workbook. Absent on every History workbook written
+   *  before it, whose stored bytes are the SpreadsheetML `.xls` and must still download as that. */
+  format?: 'xlsx';
 };
 
 function fixedCells(row: FixedTransactionViewRow, asOf: string): TransactionCell[] {
@@ -165,21 +168,25 @@ async function writeHistoryWorkbook(ctx: SessionContext, query: HistoryWorkbookQ
   const payItemNames: Record<string, string> = Object.fromEntries(
     (await listPayComponents(ctx, { includeArchived: true })).map((c) => [c.code, c.name]),
   );
+  // a74c4ba8 — the configured Payroll Cycle names, ONE read for the export's companies (never per row).
+  const cycleNames: Record<string, string> = Object.fromEntries(
+    (await listPayrollCyclesForCompanies(ctx, f.companyIds)).map((c) => [c.id, c.name]),
+  );
   const sheet = f.sheet;
   const data = buildHistoryExport({
-    rows, hrdfRegisteredCompanyIds, payItemNames,
+    rows, hrdfRegisteredCompanyIds, payItemNames, cycleNames,
     cycleLabels: sheet.cycleLabels, statusLabels: sheet.statusLabels,
     title: sheet.title, filename: sheet.filename,
     filterCaption: sheet.filterCaption, filterDescription: sheet.filterDescription,
     detailNote: sheet.detailNote,
   });
-  const file = toXlsxReport(data);
+  const file = await toOpenXmlReport(data, data.format);
   await writeFile(path, file.bytes, { mode: 0o600 });
   const bytes = file.bytes.byteLength;
   return {
     kind: 'history', employmentId: f.employmentId, rows: rows.length, bytes,
     fileSha256: createHash('sha256').update(file.bytes).digest('hex'), parts: Math.ceil(bytes / partBytes),
-    filename: data.filename,
+    filename: data.filename, format: 'xlsx',
   };
 }
 
@@ -286,6 +293,7 @@ export function transactionWorkbookReceipt(result: unknown): TransactionWorkbook
   const receipt = result as TransactionWorkbookReceipt | null;
   if (!receipt || (receipt.kind !== 'fixed' && receipt.kind !== 'individual' && receipt.kind !== 'history') ||
       (receipt.kind === 'history' && !/^[a-z0-9-]{1,80}$/.test(receipt.filename ?? '')) ||
+      (receipt.format !== undefined && receipt.format !== 'xlsx') ||
       !Number.isSafeInteger(receipt.bytes) || receipt.bytes < 1 || !Number.isSafeInteger(receipt.parts) ||
       receipt.parts !== Math.ceil(receipt.bytes / partBytes) || !/^[a-f0-9]{64}$/.test(receipt.fileSha256)) {
     throw new BulkJobError('Workbook unavailable.', 404);
@@ -293,11 +301,15 @@ export function transactionWorkbookReceipt(result: unknown): TransactionWorkbook
   return receipt;
 }
 
-/** The download's name and type. History keeps the SpreadsheetML `.xls` its in-request export always produced. */
+/** The download's name and type. a74c4ba8: a History workbook is a genuine `.xlsx`; one written before that (no
+ *  `format` on its receipt) is the SpreadsheetML `.xls` it was stored as, and keeps that name and type. */
 export function transactionWorkbookFile(receipt: TransactionWorkbookReceipt): { name: string; contentType: string } {
-  return receipt.kind === 'history'
-    ? { name: `${receipt.filename}.xls`, contentType: 'application/vnd.ms-excel; charset=utf-8' }
-    : { name: `${receipt.kind}-transactions.xlsx`, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+  if (receipt.kind === 'history') {
+    return receipt.format === 'xlsx'
+      ? { name: `${receipt.filename}.xlsx`, contentType: XLSX_CONTENT_TYPE }
+      : { name: `${receipt.filename}.xls`, contentType: 'application/vnd.ms-excel; charset=utf-8' };
+  }
+  return { name: `${receipt.kind}-transactions.xlsx`, contentType: XLSX_CONTENT_TYPE };
 }
 
 export async function readTransactionWorkbookPart(ctx: SessionContext, id: string, part: number) {
