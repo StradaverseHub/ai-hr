@@ -439,11 +439,11 @@ The YER Branch save and copy read the headcount inside their definer (no extra s
 
 ## Amendment, 8 December 2026: the sync reaches reviews on the route, Refresh data and corrections before the final data (board fc1ce5ce)
 
-Built with the plan's recommended defaults for three owner decisions that are **still open** and gate the release:
+Built with the plan's recommended defaults for three owner decisions, all approved as built by the owner on 10 December 2026:
 (a) widening the 4 December approval of the `reward_data_sync` system kind (same kind, lane and worker list; no new kind)
 to route-before-Group Rewards nightly runs, post-final catch-up runs and on-request runs; (b) correction authority for
 the CTRO and HR Admin (Rewards) besides Group Rewards; (c) the read budgets of the Team Review sync line and its status
-poll (below). If the owner refuses one, the matching part is reverted before release.
+poll (below).
 
 1. **Scope of the automatic runs (migration 8860, renumbered from 8560).** Nightly, catch-up and requested runs update annual reviews at draft
    (being prepared or with the Company CEO) or with the BU CEO; Group Rewards, the CTRO, the Executive Chairman and

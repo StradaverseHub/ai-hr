@@ -59,7 +59,7 @@ RLS on with no policy and no application grant. New definers granted to the appl
 `reward_data_sync_status`, `reward_data_update_view` and `reward_data_correction_begin`. No data step: the first nightly
 run after install also updates reviews released to the Company CEO or with the BU CEO (decision (a)). Decision records:
 [Data Centre ADR](adr/2026-11-30-reward-desk-data-centre-matrices.md) and
-[Team Review ADR](adr/2026-11-30-reward-desk-team-review.md) (fc1ce5ce sections; owner decisions (a)-(c) still open).
+[Team Review ADR](adr/2026-11-30-reward-desk-team-review.md) (fc1ce5ce sections; owner decisions (a)-(c) approved 10 December 2026).
 This entry carries no deployment authority.
 
 # Boards 27025296 + 0015f666: Organisation & route Companies grid and editable cycle timeline, renumbered 10 December 2026

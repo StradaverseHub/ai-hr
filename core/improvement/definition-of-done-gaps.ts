@@ -37,7 +37,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'action:leave.adjustment.apply','action:notifications.email_preferences.save',
  ],
  'semantic,corpus':[
- // a9cfdca9 (pending owner decision, listed like 0735d1b7 and 6c833a14): Role / User Groups ships with its guide link
+ // a9cfdca9 (owner exception, 10 Dec 2026, "Record gap like siblings"; listed like 0735d1b7 and 6c833a14): Role / User Groups ships with its guide link
  // (admin-users-roles-audit); a semantic read of access configuration would be a new AI guidance purpose.
  'page:/admin/security-center/roles',
  // 038c304b (owner exception, 26 Nov 2026, "List it like its siblings"): the CP38 Deduction page ships with its guide link;

@@ -104,7 +104,7 @@ the decision below is taken from the approved plan text, not from a separate own
 - Schedule Group Overtime Settings (`attendance_group_policy_revision`) keep precedence over assignments for their
   employees in this phase.
 
-### Addendum — 948d1662 The Payroll Pay Item owns quantity pricing (8 December 2026; owner to confirm)
+### Addendum — 948d1662 The Payroll Pay Item owns quantity pricing (8 December 2026; owner confirmed 10 December 2026)
 
 Recorded from the reporter-approved plan of board item 948d1662 (Attendance > Settings > Overtime Patterns, Improve
 Overtime Settings Configuration). It replaces, for patterns saved from the editor's table from now on, the 4197534a

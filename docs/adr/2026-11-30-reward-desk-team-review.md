@@ -149,7 +149,7 @@ top-up to the range minimum is unchanged. Reviews released before this change ke
 
 ## Amendment, 8 December 2026 (board fc1ce5ce, Employee Core sync on Team Review)
 
-Owner decisions (a)-(c) of the plan are still open; the build follows the recommended defaults (see the Data Centre ADR's
+Owner decisions (a)-(c) of the plan were approved as built on 10 December 2026 (the recommended defaults) (see the Data Centre ADR's
 fc1ce5ce amendment for the sync itself).
 
 - **Sync line** in the People toolbar: "Last synced: … (Malaysia time)", "Provisional (as at …)" before the final data or
