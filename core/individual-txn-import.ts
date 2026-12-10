@@ -11,7 +11,7 @@ import {isAdmin} from '../lib/authz-model';
 import {analyzeTxnImport,txnImportReason} from './payroll-txn-import';
 import {BatchNotDraftError,WRITABLE_BATCH_STATUSES,createIndividualTxnsBulkTx,deleteImportedIndividualTxnsTx,lockNativePayrollPeriodsTx,deriveIndividualTxnAmountTx,priceIndividualTxnInputTx,resolveDailyImportInput,type PayRule,type WritableBatchStatus} from '../packs/payroll/service';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
-import {parseIndividualImport} from '../lib/individual-txn-import-contract';
+import {detectIndividualImportMethod,parseIndividualImport} from '../lib/individual-txn-import-contract';
 import type {IndividualImportMethod,TxnImportPreview,TxnImportRow} from '../lib/payroll-txn-import-schema';
 import type {IndividualImportAttempt,IndividualImportAttemptState,IndividualImportOutcome,IndividualImportPage,IndividualImportPageRow,IndividualImportSummary} from '../lib/individual-txn-import-model';
 import {actorOn,creatorOf,resolveImportActors} from './import-actor-label';
@@ -76,9 +76,13 @@ async function stamp(tx:Tx,ctx:SessionContext,id:string,event:string,extra:Recor
  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'payroll-txn-import',aggregateId:id,eventType:`payroll.txn-import.${event}`,actor:actorOf(ctx),payload:extra});
 }
 /** Persist the exact validated source. Repeated upload operation IDs cannot overwrite its meaning. */
-export async function validateIndividualImport(ctx:SessionContext,p:{operationId:string;sourceName:string;csv:string;method:IndividualImportMethod;scopeIds:string[];allowPreviousDaily?:boolean}):Promise<IndividualImportAttempt>{
- uuid.parse(p.operationId);if(p.method!=='monthly'&&p.method!=='daily')throw new IndividualImportError('templateMismatch');
- if(typeof p.csv!=='string'||new TextEncoder().encode(p.csv).byteLength>INDIVIDUAL_IMPORT_MAX_CSV_BYTES)throw new IndividualImportError('contentTooLarge');
+/** 6e53dd5f — without `method` the layout is read from the file's headings (the background import's only path); a file
+ *  matching neither layout is recorded as One Total for the Month with the templateMismatch file error. */
+export async function validateIndividualImport(ctx:SessionContext,input:{operationId:string;sourceName:string;csv:string;method?:IndividualImportMethod;scopeIds:string[];allowPreviousDaily?:boolean}):Promise<IndividualImportAttempt>{
+ uuid.parse(input.operationId);
+ if(typeof input.csv!=='string'||new TextEncoder().encode(input.csv).byteLength>INDIVIDUAL_IMPORT_MAX_CSV_BYTES)throw new IndividualImportError('contentTooLarge');
+ const p={...input,method:input.method??detectIndividualImportMethod(input.csv)??'monthly'};
+ if(p.method!=='monthly'&&p.method!=='daily')throw new IndividualImportError('templateMismatch');
  const ids=await scope(ctx,p.scopeIds);
  const name=p.sourceName.trim();if(!name.toLowerCase().endsWith('.xlsx')||name.length>255)throw new IndividualImportError('invalidFormat');
  let records:Record<string,string>[]=[],fileError:string|undefined;

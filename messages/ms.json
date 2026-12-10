@@ -9997,12 +9997,15 @@
         "dailyItemAmountUseMonthly": "Item gaji ini tidak menyokong kemasukan Hari demi Hari. Untuk mengimport amaun, gunakan Satu Jumlah untuk Sebulan.",
         "cycleAmbiguous": "Kitaran gaji tiada atau tidak jelas. Pilih kod atau nama tepat kitaran syarikat pekerja.",
         "runAmbiguous": "Lebih daripada satu proses gaji boleh ditulis sepadan dengan kitaran dan bulan ini. Selesaikan pertindihan dahulu.",
-        "previewChanged": "Item gaji atau amaun dikira berubah selepas pratonton. Sahkan import baharu sebelum meneruskan."
+        "previewChanged": "Item gaji atau amaun dikira berubah selepas pratonton. Sahkan import baharu sebelum meneruskan.",
+        "duplicateInRunDated": "Larian gaji sudah mempunyai {code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} other {{type}}} {value} untuk pekerja ini pada {date}: semua medan sepadan dengan transaksi yang disimpan",
+        "duplicateInFileDated": "Pendua tepat bagi baris {row} fail ini: semua medan sepadan, termasuk Tarikh Berkuat Kuasa"
       },
       "warning": {
         "runAlreadyProcessed": "Larian gaji {period} telah pun menghasilkan slip gaji. Baris ini akan ditambah dan larian ditanda untuk diproses semula — ia belum dibayar sehingga anda memprosesnya semula.",
         "bonusRunExists": "Bulan ini mempunyai larian bonus, dan {code} sedang menuju larian gaji biasa. Isi “bonus” dalam lajur Kitaran Gaji untuk menghantarnya ke larian bonus.",
-        "employeeNameMismatch": "Nama pekerja tidak sepadan dengan Employee ID. Employee ID akan digunakan."
+        "employeeNameMismatch": "Nama pekerja tidak sepadan dengan Employee ID. Employee ID akan digunakan.",
+        "sameValueOtherDate": "{code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} other {{type}}} {value} sudah disimpan untuk pekerja ini pada {date} dalam larian ini. Pastikan fail ini belum diimport sebelum ini."
       }
     },
     "borang8a": {
@@ -11359,16 +11362,12 @@
       "logHint": "Semak import transaksi individu dan hasil asal setiap baris.",
       "back": "Transaksi Individu",
       "close": "Tutup",
-      "workflow": "Muat turun templat yang sepadan, sahkan fail, semak baris dan sahkan transaksi yang sah.",
-      "choose": "1. Pilih kaedah input dan fail",
+      "workflow": "Muat turun templat, sahkan fail, semak baris dan sahkan transaksi yang sah.",
+      "choose": "1. Muat turun templat dan pilih fail",
       "method": "Kaedah input",
       "monthly": "Satu Jumlah untuk Sebulan",
       "daily": "Hari demi Hari",
-      "monthlyTemplate": "Muat turun templat bulanan",
-      "dailyTemplate": "Muat turun templat harian",
-      "dailyHint": "Baris harian memerlukan Jenis Input. Semak jenis yang diperlukan dalam helaian Item Gaji.",
-      "dailyInstructions": "Pilih Jenis Input bagi item gaji. Masukkan jam atau hari dalam Kuantiti untuk item yang dikira. Untuk amaun terus, pilih amount dan masukkan nilai wang dalam Kuantiti.",
-      "downloadNewDailyTemplate": "Ini templat Hari demi Hari lama. Muat turun templat terkini dan tambah Jenis Input pada setiap baris.",
+      "downloadNewDailyTemplate": "Ini fail Hari demi Hari versi lama tanpa lajur Jenis Input. Muat turun templat semasa dan masukkan satu baris bagi setiap tarikh.",
       "file": "Fail",
       "working": "Sedang diproses…",
       "validate": "Sahkan fail",
@@ -11408,7 +11407,7 @@
       "revertFailed": "Kelompok tidak dapat dibatalkan. Semak rekod yang berubah atau proses gaji yang ditutup.",
       "importAccessDenied": "Import ini tidak tersedia dalam skop syarikat semasa anda.",
       "operationChanged": "Muat naik berubah. Pilih fail semula dan sahkan sebagai import baharu.",
-      "templateMismatch": "Tajuk lajur tidak sepadan dengan kaedah input. Gunakan templat yang sepadan tanpa mengubah tajuk.",
+      "templateMismatch": "Tajuk lajur tidak sepadan dengan templat Transaksi Individu. Muat turun templat dan jangan ubah tajuk lajurnya.",
       "fileTooLarge": "Fail ini melebihi 10 MB, saiz maksimum bagi satu muat naik. Pecahkannya kepada muat naik yang lebih kecil.",
       "emptyFile": "Lembaran data tidak mengandungi baris.",
       "tooManyRows": "Fail ini mempunyai lebih daripada 10,000 transaksi. Satu muat naik boleh memuatkan maksimum 10,000. Pecahkannya kepada muat naik yang lebih kecil.",
@@ -11416,7 +11415,7 @@
       "revertUnavailable": "Kelompok ini tiada rekod import lengkap untuk dibatalkan.",
       "importRowsChanged": "Rekod import telah berubah atau dibuang. Tiada rekod diterbalikkan.",
       "confirmProcessedRevert": "Sahkan bahawa gaji yang diproses memerlukan pengiraan semula sebelum membatalkan kelompok ini.",
-      "instructions": "Isi lembaran pertama sahaja tanpa menukar tajuk lajur. Month with Year menggunakan YYYY-MM dan Effective Date menggunakan YYYY-MM-DD; bulan gaji berasingan daripada tarikh berkuat kuasa. Gunakan kod pekerja dan item gaji daripada lembaran rujukan. Pay Cycle menerima kod atau nama tepat kitaran aktif bagi syarikat pekerja; kosong hanya jika tepat satu kitaran tersedia. Nama pekerja adalah pilihan. Input Type bulanan menerima amount, qty, hours, days atau units mengikut peraturan item gaji. Amaun berformula dikira sistem. Setiap baris harian kekal berasingan dan mesti menggunakan peraturan harian berasaskan kuantiti. Kawalan pendua dan gaji sedia ada terpakai.",
+      "instructions": "Isi lembaran kerja pertama sahaja. Jangan ubah tajuk lajur. Bulan dengan Tahun menggunakan YYYY-MM; Tarikh Berkuat Kuasa menggunakan YYYY-MM-DD dan bebas daripada bulan pemprosesan. ID Pekerja dan Item Gaji menggunakan kod dalam lembaran rujukan. Kitaran Gaji menerima kod kitaran aktif yang dikonfigurasi atau nama tepat daripada syarikat pekerja; biarkan kosong hanya jika terdapat tepat satu kitaran yang sah. Nama Pekerja adalah pilihan. Jenis Input menerima amount, qty, hours, days atau units dan mesti sepadan dengan peraturan item gaji. Amaun berasaskan formula dikira oleh sistem. Untuk jumlah bulanan, masukkan satu baris bagi bulan itu. Untuk catatan hari demi hari, masukkan satu baris bagi setiap tarikh dengan Tarikh Berkuat Kuasa sendiri; setiap baris disimpan sebagai transaksi berasingan dan tidak digabungkan dengan baris lain. Sesuatu baris hanya pendua tepat apabila ID Pekerja, Bulan dengan Tahun, Kitaran Gaji, Item Gaji, Tarikh Berkuat Kuasa, Jenis Input, Kuantiti dan Amaun semuanya sepadan. Kawalan gaji sedia ada terpakai.",
       "downloadErrors": "Muat turun ralat baris",
       "older": "Import terdahulu",
       "audit": "Sejarah import dan pembatalan",
@@ -11453,7 +11452,11 @@
       "pageRows": "Baris {from}–{to} daripada {total}",
       "previousPage": "Sebelumnya",
       "nextPage": "Seterusnya",
-      "pending": "Belum diimport"
+      "pending": "Belum diimport",
+      "template": "Muat turun templat",
+      "templateMonthly": "Jumlah bulanan: satu baris dengan jumlah untuk bulan itu.",
+      "templateDaily": "Hari demi hari: satu baris bagi setiap tarikh, masing-masing dengan Tarikh Berkuat Kuasa sendiri. Setiap baris menjadi transaksi tersendiri.",
+      "oldDailyFiles": "Fail yang telah disediakan dengan templat Hari demi Hari masih boleh dimuat naik dan diproses seperti sebelum ini."
     },
     "kwspValidation": {
       "title": "Amaran pengesahan",
@@ -51604,10 +51607,10 @@
         "reason": "Sebab muat naik",
         "save": "Simpan {count, plural, one {# baris} other {# baris}}",
         "job": {
-         "running": "Menyimpan muat naik anda {file}: {done, number} daripada {total, number} bahagian disimpan. Muat semula untuk melihat yang terkini.",
-         "completed": "Muat naik terakhir anda ({file}) telah disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak.",
-         "failed": "Muat naik terakhir anda ({file}) tidak dapat diselesaikan: {error}",
-         "cancelled": "Muat naik terakhir anda ({file}) telah dihentikan. Baris yang telah disimpan dikekalkan."
+          "running": "Menyimpan muat naik anda {file}: {done, number} daripada {total, number} bahagian disimpan. Muat semula untuk melihat yang terkini.",
+          "completed": "Muat naik terakhir anda ({file}) telah disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak.",
+          "failed": "Muat naik terakhir anda ({file}) tidak dapat diselesaikan: {error}",
+          "cancelled": "Muat naik terakhir anda ({file}) telah dihentikan. Baris yang telah disimpan dikekalkan."
         }
       },
       "errors": {

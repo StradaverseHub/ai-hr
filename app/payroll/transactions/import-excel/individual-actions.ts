@@ -3,7 +3,6 @@ import {revalidatePath} from 'next/cache';
 import {scopedAdmin} from '@/lib/scope';
 import {submitIndividualImportJob,queueIndividualImportConfirmation,requestIndividualImportRevert,IndividualImportError,BatchNotDraftError} from '@/packs/payroll/service';
 import {INDIVIDUAL_IMPORT_MAX_BYTES} from '@/lib/individual-import-job';
-import type {IndividualImportMethod} from '@/lib/payroll-txn-import-schema';
 async function result<T>(run:()=>Promise<T>){try{return {ok:true as const,data:await run()};}catch(e){return {ok:false as const,error:e instanceof IndividualImportError?e.message:e instanceof BatchNotDraftError?'revertFailed':'failed'};}}
 export async function submitIndividualImportAction(form: FormData) {
   const {s, scopeIds} = await scopedAdmin();
@@ -13,7 +12,7 @@ export async function submitIndividualImportAction(form: FormData) {
   try {
     const id = await submitIndividualImportJob(s, {
       id: String(form.get('id') ?? ''), name: file.name, content: Buffer.from(await file.arrayBuffer()),
-      method: form.get('method') as IndividualImportMethod, scopeIds,
+      scopeIds,
     });
     return {ok: true as const, id};
   } catch (error) {
