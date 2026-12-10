@@ -10,6 +10,7 @@
 import { getSession } from '@/lib/session';
 import { isAdmin } from '@/lib/authz';
 import { allowedCompanies } from '@/core/read';
+import { isRoleCovered } from '@/core/admin-company-scope';
 import { getScopeIds } from '@/lib/scope';
 import { ReportAccessError, runCustomReport } from '@/core/custom-reports';
 import { validateReportSpec } from '@/core/report-registry';
@@ -45,7 +46,7 @@ export async function GET(req: Request) {
   const id = url.searchParams.get('id');
   if (!id) return new Response('Missing report id', { status: 400 });
   const format = pickFormat(url.searchParams.get('format'));
-  const allowed = await allowedCompanies(s);
+  const allowed = (await allowedCompanies(s)).filter(isRoleCovered);
   const scopeIds = await getScopeIds(allowed.map((c) => c.id));
   try {
     // Downloading a saved report is the reporter's 'export' verb — enforced against the report's grid.
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
   const spec = body.spec;
   if (!spec || !validateReportSpec(spec).ok) return new Response('Invalid report spec', { status: 400 });
   const format = pickFormat(body.format ?? null);
-  const allowed = await allowedCompanies(s);
+  const allowed = (await allowedCompanies(s)).filter(isRoleCovered);
   const scopeIds = await getScopeIds(allowed.map((c) => c.id));
   try {
     const data = await runCustomReport(s, scopeIds, { spec });

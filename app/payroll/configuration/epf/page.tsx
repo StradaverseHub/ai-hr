@@ -19,7 +19,7 @@ import {
 } from '../shared';
 import { requireConfigSection } from '../guard';
 import { setEpfRoundingAction } from '../actions';
-import { companyContextForPage } from '@/lib/scope';
+import { adminCompanyContextForPage } from '@/lib/scope';
 import { EpfRoundingCard } from './rounding-card';
 
 const BASE = '/payroll/configuration';
@@ -82,12 +82,13 @@ export default async function EpfConfigPage({
   const epfOverrides = componentOverrides.filter((co) => co.body === 'epf');
 
   // Board e742b5d2 — the EPF Contribution Rounding Method card. Its companies are the ones this administrator
-  // reaches by a role in the current company selection (the cached company context the frame already read),
-  // narrowed to Malaysian companies with their saved method in ONE statement through the pack.
-  const { allowed, scopeIds } = await companyContextForPage(s);
+  // reaches by a role in the current company selection (the cached company context the frame already read; board
+  // 3a58ec92: the admin context, role-covered companies only), narrowed to Malaysian companies with their saved method
+  // in ONE statement through the pack.
+  const { allowed, scopeIds } = await adminCompanyContextForPage(s);
   const inScope = new Set(scopeIds);
   const roundingCompanies = (await pack.companyStatutory.listEpfRounding?.(
-    s, allowed.filter((c) => c.access === 'role' && inScope.has(c.id)).map((c) => c.id),
+    s, allowed.filter((c) => inScope.has(c.id)).map((c) => c.id),
   )) ?? [];
   const roundingCompany = roundingCompanies.find((c) => c.companyId === company) ?? roundingCompanies[0];
 

@@ -605,8 +605,23 @@ export const APPROVED_UPGRADE_TAIL=[
  // Board bdaae643 revision 2 — the Group structure page returns: the 2126 run functions regain their application grant,
  // 8230's Business Unit commands and readers lose theirs, behind a cutover fence (no waiting change, owed or running re-tag).
  {idx:11850,when:1795495008450,tag:'8450_group_structure_restore'},
+ // Board 3a58ec92 — payroll cycles read only by their company's payroll administrators and, for their own payslips' cycles, by the employee (one policy, two definers).
+ {idx:11870,when:1795495008470,tag:'8470_payroll_cycle_admin_read'},
+ // 8 Dec 2026 — Rewards never takes a voided employment into a review or an IR / ER case (function bodies, one policy predicate).
+ {idx:11890,when:1795495008490,tag:'8490_reward_voided_employment'},
+ // 8 Dec 2026 — the other Rewards readers (lists, seats, grants, notices, checks) filter voided employments (function bodies, one policy predicate).
+ {idx:11910,when:1795495008510,tag:'8510_reward_voided_employment_reads'},
+ // Board 6035dd7a — Branch performance rating headcount from employee records (company, then YER Branch), one set-wise read.
+ {idx:11990,when:1795495008590,tag:'8590_reward_branch_headcount'},
+ // Board 87757bca — Group structure publication in the background (one owner-only table, a bulk-job kind, definers;
+ // the 2126 run view and begin restated).
+ {idx:12030,when:1795495008630,tag:'8630_group_structure_background_publish'},
+ // 8 Dec 2026 — Rewards notice recipients: one blocked-login and still-employed rule; current-source grade join bound to the tenant (function bodies only).
+ {idx:12070,when:1795495008670,tag:'8670_reward_recipient_rules'},
+ // 8 Dec 2026 — the upload checker recipients use the same still-employed rule (function body; DBA prerequisite for the upload reader).
+ {idx:12090,when:1795495008690,tag:'8690_reward_upload_checker_rule'},
  // Board 948d1662 — a quantity-priced overtime line (three nullable attendance_overtime_line columns and their CHECK).
- {idx:12050,when:1795495008650,tag:'8650_overtime_line_quantity'},
+ {idx:12310,when:1795495008910,tag:'8910_overtime_line_quantity'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -690,7 +705,14 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8410_reward_er_cases':'90068dfa98cec8e540829881d7ab061b437ac37ff09adbbb07fba062aa4ff135',
  '8430_reward_review_cancel_restore':'abf6d12d427d2e4aab148d765ac9fc66608a60b7696a0366fc0c91491325a517',
  '8450_group_structure_restore':'083b728f126a1333524842de396419c61aaf485ed70ceccff5a4dbff471d476e',
- '8650_overtime_line_quantity':'2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5',
+ '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
+ '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
+ '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
+ '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
+ '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
+ '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
+ '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',
+ '8910_overtime_line_quantity':'2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
@@ -1143,8 +1165,8 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
  // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
  // that predates 8310 unless its person had a Data check ER mark, which the one-off backfill brings onto the list.
- // 948d1662: a quantity-priced overtime line's converted quantity; NULL (a money line) on every line that predates 8650.
- {tag:'8650_overtime_line_quantity',table:'attendance_overtime_line',columns:['quantity_unit','quantity_numerator','quantity_denominator']},
+ // 948d1662: a quantity-priced overtime line's converted quantity; NULL (a money line) on every line that predates 8910.
+ {tag:'8910_overtime_line_quantity',table:'attendance_overtime_line',columns:['quantity_unit','quantity_numerator','quantity_denominator']},
  {tag:'8410_reward_er_cases',table:'reward_entry',columns:['case_effects']},
  // e87723c4: the review's Matrices merit version; NULL on every review created before 8130 (it keeps its own matrix).
  {tag:'8130_reward_merit_matrix_versions',table:'reward_unit',columns:['merit_version_id']},

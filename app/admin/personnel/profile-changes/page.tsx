@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {getTranslations} from 'next-intl/server';
 import {requireAdmin,isGroupAdmin} from '@/lib/authz';
 import {allowedCompanies} from '@/core/read';
+import {isRoleCovered} from '@/core/admin-company-scope';
 import {getScopeIds} from '@/lib/scope';
 import {listProfileChangeRequests,pendingProfileTaskMetadata} from '@/core/profile';
 import {profileRouteCounts,profileRerouteCandidates} from '@/core/profile-routing';
@@ -26,7 +27,7 @@ export default async function ProfileChangesPage({searchParams}:{searchParams:Pr
  if(cursorParts&&(cursorParts.length!==2||!z.iso.datetime().safeParse(cursorParts[0]).success||!z.uuid().safeParse(cursorParts[1]).success))notFound();
  const rerouteAfter=cursorParts?{createdAt:cursorParts[0],id:cursorParts[1]}:undefined;
 
- const scopeIds=await getScopeIds((await allowedCompanies(s)).map(company=>company.id));
+ const scopeIds=await getScopeIds((await allowedCompanies(s)).filter(isRoleCovered).map(company=>company.id));
  const status=sp.status==='approved'||sp.status==='rejected'?sp.status:'pending';
  const page=Math.max(0,Math.min(2000,Number.isSafeInteger(Number(sp.page))?Number(sp.page):0));
  const [rows,counts,candidates]=await Promise.all([listProfileChangeRequests(s,{companyIds:assigned?undefined:scopeIds,...(requestId?{requestId}:{status}),offset:requestId?0:page*50,limit:50}),profileRouteCounts(s,scopeIds),profileRerouteCandidates(s,{query:rerouteQ,after:rerouteAfter})]);

@@ -7,7 +7,8 @@ import { batchHeader, listBatches } from '@/core/payroll';
 import { listBusinessUnits, listCostCenters, listPositions } from '@/core/admin';
 import { listCompanies, listDepartments, listJobGrades } from '@/core/read';
 import { listPayrollConfigs } from '@/core/payroll-config';
-import { listPayrollCycles } from '@/core/payroll-cycle';
+import { listPayrollCyclesForCompanies } from '@/core/payroll-cycle';
+import { assertPayrollCompanies, payrollScreenCompanies, isPayrollCompanyAccessRefused } from '@/core/payroll-company-access';
 import { Wizard, type ResumeBatch } from './wizard';
 // 7076f8af — the draft adjustment panel, rendered HERE (on the server) and handed to the client wizard as
 // a node. See app/payroll/adjustments-panel.tsx for why the panel moved and why it was not deleted.
@@ -45,11 +46,17 @@ export default async function PayrollProcessPage({
 }: {
   // iPage/iSize page the adjustment panel's input grid on the Review step, using the same prefixed pair
   // the run screen used, so paging it can never be confused with a future listing on this page.
-  searchParams: Promise<{ error?: string; resume?: string; from?: string; iPage?: string; iSize?: string }>;
+  searchParams: Promise<{ error?: string; denied?: string; resume?: string; from?: string; iPage?: string; iSize?: string }>;
 }) {
-  const { s, scopeIds } = await scopedAdmin();
+  const { s, scopeIds: adminScopeIds } = await scopedAdmin();
   const t = await getTranslations('payroll.process');
-  const { error, resume, from, iPage, iSize } = await searchParams;
+  const { error, denied, resume, from, iPage, iSize } = await searchParams;
+  // Board 3a58ec92 — this screen shows companies, payroll cycles and periods only for companies the person administers
+  // payroll for, narrowed to the admin company context (one statement). Being employed at a company never adds it.
+  const payrollCompanies = await payrollScreenCompanies(s, adminScopeIds);
+  const scopeIds = payrollCompanies.map((company) => company.id);
+  // A refused attempt (a typed link or an edited request for another company) shows one plain message naming nothing.
+  const refusedMessage = denied === 'company' ? t('reason.NOT_AUTHORIZED') : undefined;
   // d75b0c11 — the Payroll Process list hands this screen its own filter query as `?from=…` (on the
   // period cell, on Continue and on the New-run button). Whitelisted BY SHAPE inside the helper, never
   // echoed raw. Absent or hostile ⇒ `/payroll`, i.e. byte-identical to the pre-d75b0c11 destination.
@@ -71,7 +78,20 @@ export default async function PayrollProcessPage({
   let resumeError: string | undefined;
   if (resume) {
     const data = await batchHeader(s, resume);
-    if (!data) {
+    // Board 3a58ec92 — a run that is visible (for example through one's own payslip) but belongs to a company this
+    // person does not administer payroll for is refused and the attempt recorded; nothing of the run is shown.
+    let refused = false;
+    if (data && !scopeIds.includes(data.batch.companyId)) {
+      try {
+        await assertPayrollCompanies(s, [data.batch.companyId], { surface: 'payroll_process', batchId: data.batch.id });
+      } catch (e) {
+        if (!isPayrollCompanyAccessRefused(e)) throw e;
+        refused = true;
+      }
+    }
+    if (refused) {
+      resumeError = t('reason.NOT_AUTHORIZED');
+    } else if (!data) {
       // Not found OR not authorised for this admin's scope — show an explicit error, NOT a blank Step 1
       // (a silent fresh wizard reads as "my draft vanished"). Access-control edge case, per plan §3b.
       resumeError = t('draftNotFoundOrNoAccess');
@@ -112,12 +132,12 @@ export default async function PayrollProcessPage({
   // client filters by the selected company. The multiCycle flag still gates non-regular visibility in
   // step-period.tsx (an admin can pre-configure custom cycles on a flag-off company without risk).
   // A resumed draft only uses its own cycle options. Keep the original active-scope fence.
+  // Board 3a58ec92 — one set-based read for every company's cycles (no read per company), grouped here.
   const cycleCompanyIds = resumeError ? [] : resumeBatch ? scopeIds.filter(id => id === resumeBatch.companyId) : scopeIds;
-  const cycleLists = await Promise.all(cycleCompanyIds.map((id) => listPayrollCycles(s, id, { activeOnly: true })));
-  const cyclesByCompany: Record<string, CycleOption[]> = {};
-  cycleCompanyIds.forEach((id, i) => {
-    cyclesByCompany[id] = cycleLists[i].map((c) => ({ id: c.id, name: c.name, runType: c.runType, remarks: c.remarks, description: c.description }));
-  });
+  const cyclesByCompany: Record<string, CycleOption[]> = Object.fromEntries(cycleCompanyIds.map((id) => [id, [] as CycleOption[]]));
+  for (const c of await listPayrollCyclesForCompanies(s, cycleCompanyIds, { activeOnly: true })) {
+    cyclesByCompany[c.companyId]?.push({ id: c.id, name: c.name, runType: c.runType, remarks: c.remarks, description: c.description });
+  }
 
   // Organization Module (361e3b15): each company's SAVED default cycle name, so the wizard's Step-1 pre-select
   // for the single/primary company loads the stored default (matched by name against the active options) —
@@ -133,15 +153,16 @@ export default async function PayrollProcessPage({
           wizard is entered from — d75b0c11 makes that the listing AS IT WAS LEFT rather than a bare
           /payroll, which is the same destination whenever no filter selection was carried in. */}
       <PageHeader title={t('title')} description={t('subtitle')} back={back} />
-      <ErrorBanner message={error} />
+      <ErrorBanner message={refusedMessage ?? error} />
       {resumeError ? (
         <ErrorBanner message={resumeError} />
       ) : (
         <Wizard
           // 3653d14b: the company MULTI-select is bounded to the admin's ACTIVE scope (scopeIds) — the same
-          // set the per-company masters + cycle catalogs are loaded for. "All my companies" therefore means
-          // "all companies I'm scoped to", and the server re-resolves it against allowedCompanies as a
-          // backstop so the run can never widen beyond the admin's grants.
+          // set the per-company masters + cycle catalogs are loaded for. Board 3a58ec92: scopeIds here are only
+          // companies this person administers payroll for. "All my companies" therefore means "all companies I
+          // administer payroll for in this scope", and the server re-resolves it against the payroll-admin set
+          // so the run can never widen beyond the admin's grants.
           companies={companies.filter((c) => scopeIds.includes(c.id)).map((c) => ({ id: c.id, name: c.name }))}
           departments={organisationChoiceLabels(departments).map((d) => ({ id: d.id, name: d.displayLabel, companyId: d.companyId, isGlobal: d.isGlobal, assignedCompanyIds: d.assignedCompanyIds, businessUnitId: d.businessUnitId }))}
           businessUnits={organisationChoiceLabels(businessUnits).map((b) => ({ id: b.id, name: b.displayLabel, companyId: b.companyId, isGlobal: b.isGlobal, assignedCompanyIds: b.assignedCompanyIds }))}

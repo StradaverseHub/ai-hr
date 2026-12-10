@@ -45,7 +45,9 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   // 0735d1b7 — Security Center By Batch Send Invitation: one invitation and one email per step.
   'account_invitation_batch',
   // bdaae643 (8230; retired by 8450, board bdaae643 revision 2) — the installed re-tag kind; its handler finishes with nothing to do.
-  'company_business_unit_retag']),
+  'company_business_unit_retag',
+  // 87757bca — Group structure publication (8630): user-started, employee steps of about 100 ms.
+  'company_organisation_publication']),
 });
 
 export const WORKER_LANE_ENV='AIHR_WORKER_LANE';

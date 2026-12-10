@@ -8,6 +8,7 @@
  * RLS, so a direct read would be a false zero); null without the draft or without the settings card's authority. */
 import type {SessionContext} from '@/db/client';
 import {allowedCompanies} from '@/core/read';
+import {isRoleCovered} from '@/core/admin-company-scope';
 import {getScopeIds} from '@/lib/scope';
 import {isMobileOfflineDeploymentActiveForCompany,isMobileOfflineStorageReady} from '@/core/mobile-offline-rollout';
 import {countOfflineClaimsAwaitingReview,countOpenOfflineContexts,readOfflineClockingSettings} from '@/packs/attendance/service';
@@ -16,7 +17,7 @@ export type OfflineClockingCompanySettings={companyId:string;companyName:string;
  enabled:boolean;maxProvenWindowSeconds:number;waiting:number|null;phonesOffline:number|null};
 
 export async function loadOfflineClockingSettings(s:SessionContext):Promise<OfflineClockingCompanySettings[]>{
- const allowed=await allowedCompanies(s),scope=await getScopeIds(allowed.map(c=>c.id));
+ const allowed=(await allowedCompanies(s)).filter(isRoleCovered),scope=await getScopeIds(allowed.map(c=>c.id));
  const companies=allowed.filter(c=>scope.includes(c.id));
  if(!companies.length)return [];
  const storage=await isMobileOfflineStorageReady(s);

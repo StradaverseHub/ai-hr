@@ -26,8 +26,9 @@
  * shows the same outcomes the synchronous loop reported (core/payroll-run-group-store.ts). HAZARD DISCIPLINE
  * (both covered by tests):
  *   1. Per-company AUTHORIZATION — the submitted company set (and the "all" affordance) is re-intersected
- *      server-side with the admin's actual grants (`allowedCompanies`). A company the admin cannot access
- *      becomes a NOT_AUTHORIZED failure row, never a widened run and never a hard throw.
+ *      server-side with the companies the person administers payroll for (`payrollAdminCompanies`, board
+ *      3a58ec92: never a company they are merely employed at). A company outside it becomes a NOT_AUTHORIZED
+ *      failure row, never a widened run and never a hard throw.
  *   2. CATCH PER COMPANY — one company failing (typically "already processed this month") must never abort
  *      the run; its throw is mapped to a reason code and the loop continues to the next company.
  */
@@ -35,8 +36,8 @@ import { withTenant, type SessionContext } from '../db/client';
 import { createAdditionalRun, createBatch } from './payroll';
 import { requestPayrollProcessing } from './payroll-processing-job';
 import { appendRunGroupEventTx, recordRunGroup, type StoredCompanyOutcome } from './payroll-run-group-store';
-import { getActivePayrollCycle, listPayrollCycles } from './payroll-cycle';
-import { allowedCompanies, listEmployeesForPayrollRun } from './read';
+import { getActivePayrollCycle, listPayrollCycles, listPayrollCyclesForCompanies } from './payroll-cycle';
+import { listEmployeesForPayrollRun, payrollAdminCompanies } from './read';
 import { reasonForPayrollError, summarize, type CompanyOutcome, type IntendedRunType, type RunGroupReasonCode, type RunGroupResult } from './payroll-run-group-result';
 export * from './payroll-run-group-result';
 
@@ -46,24 +47,22 @@ export * from './payroll-run-group-result';
  * the run applies per company (listPayrollCycles active → find runType===intendedRunType), keyed on the actual
  * run runType — so it flags a genuinely un-runnable company (no false positive for a null default that still
  * resolves, no false negative for a default pointing at a different type) BEFORE submit, with the company
- * named. Companies outside the admin's grants are simply dropped (authz is re-checked in the run itself).
+ * named. Companies the person does not administer payroll for are simply dropped (authz is re-checked in the run
+ * itself). Board 3a58ec92: one set-based cycle read for all requested companies, not one read per company.
  */
 export async function companiesMissingCycle(
   ctx: SessionContext,
   companyIds: string[],
   intendedRunType: IntendedRunType,
 ): Promise<{ companyId: string; companyName: string }[]> {
-  const allowed = await allowedCompanies(ctx);
-  const allowedById = new Map(allowed.map((c) => [c.id, c.name]));
+  const allowedById = new Map((await payrollAdminCompanies(ctx)).map((c) => [c.id, c.name]));
   const requested = [...new Set(companyIds)].filter(Boolean).filter((id) => allowedById.has(id));
-  const missing: { companyId: string; companyName: string }[] = [];
-  for (const companyId of requested) {
-    const cycle = (await listPayrollCycles(ctx, companyId, { activeOnly: true })).find(
-      (c) => c.runType === intendedRunType,
-    );
-    if (!cycle) missing.push({ companyId, companyName: allowedById.get(companyId)! });
-  }
-  return missing;
+  const covered = new Set(
+    (await listPayrollCyclesForCompanies(ctx, requested, { activeOnly: true }))
+      .filter((c) => c.runType === intendedRunType)
+      .map((c) => c.companyId),
+  );
+  return requested.filter((companyId) => !covered.has(companyId)).map((companyId) => ({ companyId, companyName: allowedById.get(companyId)! }));
 }
 
 export type RunMultiCompanyInput = {
@@ -132,9 +131,10 @@ export async function startResumedPayrollRun(ctx: SessionContext, p: { batchId: 
 async function executeRunGroup(ctx:SessionContext,input:RunMultiCompanyInput,mode:'draft'|'process'):Promise<{startedAt:string;requested:string[];perCompany:StoredCompanyOutcome[]}> {
   const startedAt = new Date().toISOString();
 
-  // HAZARD 1 — authorize every submitted company id against the admin's ACTUAL grants. The client list is
-  // untrusted; a company outside allowedCompanies is dropped to a NOT_AUTHORIZED row, never a widened run.
-  const allowed = await allowedCompanies(ctx);
+  // HAZARD 1 — authorize every submitted company id against the companies this person administers payroll for
+  // (board 3a58ec92). The client list is untrusted; any other company is dropped to a NOT_AUTHORIZED row, never a
+  // widened run.
+  const allowed = await payrollAdminCompanies(ctx);
   const allowedById = new Map(allowed.map((c) => [c.id, c.name]));
   const requested = [...new Set(input.companyIds)].filter(Boolean);
 

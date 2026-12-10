@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
 import { getScopeIds } from '@/lib/scope';
 import { allowedCompanies } from '@/core/read';
+import { isRoleCovered } from '@/core/admin-company-scope';
 import { isAdmin } from '@/lib/authz-model';
 import { isSameOriginBrowserRequest } from '@/lib/request-origin';
 import { publicErrorMessage } from '@/lib/public-error';
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   if (!(file instanceof File) || !/\.xlsx$/i.test(file.name)) return failure('invalidWorkbook');
   if (file.size > CARD_IMPORT_MAX_BYTES) return failure('tooLarge', 413);
   if (!['preview', 'confirm'].includes(String(operation))) return failure('invalidReview');
-  let scope = await getScopeIds((await allowedCompanies(ctx)).map(c => c.id));
+  let scope = await getScopeIds((await allowedCompanies(ctx)).filter(isRoleCovered).map(c => c.id));
   const company = String(form.get('company') ?? '');
   if (company) { if (!scope.includes(company)) return failure('scope', 403); scope = [company]; }
   try {

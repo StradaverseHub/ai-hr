@@ -119,7 +119,7 @@ rate table above (OT Rate, rest/off day rate, PH rate, monthly hours and the sin
 - Each range has a Convert unit (minutes, hours or days; days divide by the minutes in one day HR enters on the
   pattern, never chosen by the system), a Pay Item and an optional remark. The Overtime Pattern no longer prices
   money for these ranges: the calculation records an exact rational **quantity** on the overtime line
-  (`attendance_overtime_line.quantity_unit/_numerator/_denominator`, migration 8650) with an amount of zero, and the
+  (`attendance_overtime_line.quantity_unit/_numerator/_denominator`, migration 8910, renumbered from 8650) with an amount of zero, and the
   range's rounding is applied in the duration stage so payable minutes and the settled duration stay equal.
 - **The Payroll Pay Item owns quantity pricing.** At payroll transfer the lines are grouped by employment, Pay Item
   and run; the exact quantities are summed and priced once through the Pay Item's own quantity pricing

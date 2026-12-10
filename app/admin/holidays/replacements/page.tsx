@@ -3,6 +3,7 @@ import Link from 'next/link';
 import {getTranslations} from 'next-intl/server';
 import {scopedAdmin} from '@/lib/scope';
 import {allowedCompanies} from '@/core/read';
+import {isRoleCovered} from '@/core/admin-company-scope';
 import {listReplacementHolidayPolicies} from '@/core/holiday-replacements';
 import {replacementHolidayReviewRows,replacementHolidayHistory} from '@/core/holiday-replacement-read';
 import {todayInKualaLumpur} from '@/lib/hr-date';
@@ -12,7 +13,7 @@ import {Card,ErrorBanner,Field,PageHeader,btnPrimary,inputCls,pageWideCls,tableW
 import {adjustReplacementAction,saveReplacementPolicyAction} from './actions';
 export default async function ReplacementHolidayPage({searchParams}:{searchParams:Promise<{company?:string;error?:string;toast?:string;saveAck?:string;history?:string}>}){
  const {s,scopeIds}=await scopedAdmin(),sp=await searchParams,t=await getTranslations('replacementHoliday');
- const companies=(await allowedCompanies(s)).filter(c=>scopeIds.includes(c.id));
+ const companies=(await allowedCompanies(s)).filter(c=>isRoleCovered(c)&&scopeIds.includes(c.id));
  const selected=companies.find(c=>c.id===sp.company)??companies[0];
  const [policies,review]=selected?await Promise.all([listReplacementHolidayPolicies(s,[selected.id]),replacementHolidayReviewRows(s,selected.id)]):[[],{rows:[],failures:[]}];
  const history=sp.history&&review.rows.some(r=>r.allocation.id===sp.history)?await replacementHolidayHistory(s,sp.history):[];
