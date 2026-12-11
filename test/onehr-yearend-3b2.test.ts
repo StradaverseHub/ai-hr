@@ -278,3 +278,299 @@ describe('Year-End slice 3b-2: Round 2 writers, TS vs OneHR (cc994df2)', () => {
     });
   }
 });
+
+// ================================================================================================================ Part B
+// Every guard tag the oracle's cases carry is falsified by a hand-written TypeScript mutant of the write service (or of a helper it
+// imports: the curve key, the remark rules), or carries a written proof that its edit changes nothing. A mutant must change at least one
+// case tagged with each tag it lists; an equivalent's edit is run over EVERY case and must change none.
+type Pair = [from: string, to: string];
+interface Mut { tags: string[]; m: Pair[]; move?: Pair[]; curve?: (p: number | null) => string }
+const mm = (tags: string[], ...m: Pair[]): Mut => ({ tags, m });
+interface Equiv extends Mut { why: string }
+
+// source anchors
+const NU = 'if (!period || !cyc || !inUnit(d, bg, company)) return [false, NOT_UNIT];';
+const SAVE_SUPER = "if (!isSuper(me)) return [false, 'Only the super admin enters the actual PAT.'];";
+const R1 = 'const [remark, err] = superBandRemark(remarkIn, storedTextRefusal);\n  if (err) return [false, err];';
+const F1 = 'const [pct, why] = patFigure(rawPct);';
+const F2 = "if (why || pct === null) return [false, `The actual PAT ${why || 'must be a number, e.g. 84 or 132.5'}.`];";
+const S_NU = 'if (!period || !inUnit(d, bg, company)) return [false, NOT_UNIT];\n  const pid = period.id;\n  const [ctx, cwhy] = roundCtx(await snap(d, { periods: [pid] }), me, bg);\n  if (!ctx) return [false, cwhy as string];';
+const S_CTX = 'if (!ctx) return [false, cwhy as string];\n  const p = await snap(d, { periods: [pid], locks: [[pid, ctx.business_group]], released: relNeed(ctx) });';
+const S_LOCKED = "if (!roundLocked(p, ctx, members)) return [false, `The BG CEO hasn't locked ${label} on the Talent Box yet, so its PAT is still the forecast: change it on PAT Ref.`];";
+const S_REL = "if (roundReleased(p, ctx, members)) return [false, `Results are released for people of ${label}, so its PAT can't change now.`];";
+const S_ROWS = 'const rows = roundRowsOf(p, pid, bg, members);';
+const S_OPEN = "if (rows.some((r) => r.mode)) return [false, `Round 2 has already been opened for ${label}: the actual PAT can't change now.`];";
+const S_FORE = 'const forecast = rows.length ? rows[0].forecast_pct : (stored ?? null);';
+const S_BEFORE = 'const before = rows.length ? (rows[0].curve_before as string) : curveKeyForPct(forecast);';
+const S_PAT = 'const [, perr] = await d.hooks.patSave(me_, period, bg, [[company, rawPct]], true);\n    if (perr) { await d.store.rollback(); return [false, perr]; }';
+const S_CATCH = '  } catch (e) {\n    await d.store.rollback();\n    throw e;\n  }\n  return [true, `${label}: actual PAT';
+const O_SUPER = "if (!isSuper(me)) return [false, 'Only the super admin opens Round 2.'];";
+const O_MODE = "if (mode !== 'admin' && mode !== 'bgceo') return [false, 'Choose how Round 2 is done: here, or sent to the BG CEO.'];";
+const O_NU = NU + '\n  const pid = period.id;\n  const [ctx, cwhy]';
+const O_CTX = 'if (!ctx) return [false, cwhy as string];\n  if (roundReleased(p, ctx, members)) return';
+const O_REL = "if (roundReleased(p, ctx, members)) return [false, `Results are released for people of ${label}, so Round 2 can't open now.`];";
+const O_LOCKED = "if (!roundLocked(p, ctx, members)) return [false, `${label} isn't locked on the Talent Box now (it was unlocked since the actual PAT was saved): nothing to open.`];";
+const O_SEAT = 'if (!ceos.length) return [false, `${d.env.displayBg(bg) || bg} has nobody in the BG CEO seat: seat someone first, or do Round 2 here.`];';
+const O_HELD = "const held = await d.hooks.lateHeldRows(L.id, 'tb_bgceo', cyc.id, null, [bg]);";
+const O_CATCH = '  } catch (e) {\n    await d.store.rollback();\n    if (e instanceof ValueError)';
+const O_SKIPS = '  await d.hooks.writeSkips(cyc.id, skips, d.store.inTx());\n  if (mode === ';
+const R_NU = NU + '\n  const pid = period.id;\n  const p = await';
+const R_REMOVE_SKIPS = '  await d.hooks.writeSkips(cyc.id, skips, d.store.inTx());\n  if (sent.queued) return [true,';
+const L_NU = 'if (!period || !inUnit(d, bg, company)) return [false, NOT_UNIT];\n  const pid = period.id;\n  const [ctx, cwhy] = roundCtx(await snap(d, { periods: [pid] }), me, bg);\n  const p = await snap(d, { periods: [pid] });';
+const L_CTX = '  if (!ctx) return [false, cwhy as string];\n  // asked as the one locking';
+const L_LIM = "const lim = await d.hooks.limitRefusal(isSuper(me) ? 'super' : 'bgceo', ctx, [lead]);\n  if (lim) return [false, lim];";
+const L_BGCEO = "if (rows[0].mode === 'bgceo' && st === 'open') return [false, `${label} is with the BG CEO until ${lateDisp(rows[0].due_at).split(',')[0]}: they lock it, or you finish it after that day.`];";
+const L_LOCKEDST = "if (st === 'locked') return [false, `Round 2 is already locked for ${label}.`];";
+const INUNIT: Pair = ['(d.env.orgMap()[bg] ?? []).includes(company)', '(d.env.orgMap()[bg]).includes(company)'];
+const LOGP: Pair = ['withSuperRemark(detail, d.env.superRemark())', 'detail'];
+const SWAP_PAIR = (a: string, b: string): Pair => [`${a}\n  ${b}`, `${b}\n  ${a}`];
+
+const HAND: Mut[] = [
+  // ---- helpers
+  mm(['pf-direct'], ['if (!raw) return [null, null];', 'if (false) return [null, null];']),
+  mm(['as-fig-none'], [F2, F2.replace('why || pct === null', 'why')]),
+  mm(['as-comma'], ["const s = raw.replace(/,/g, '').trim();", 'const s = raw.trim();']),
+  mm(['as-fig-why'], ["return [null, 'must be a positive number'];", "return [null, 'x'];"]),
+  mm(['as-zero'], ['v < 0) return [null', 'v <= 0) return [null']),
+  mm(['lr-direct'], ["if (!r) return [null, 'Give a reason: the person sees it.'];", "if (false) return [null, 'Give a reason: the person sees it.'];"]),
+  mm(['op-reason-len'], ['[...r].length > 500', '[...r].length > 5000']),
+  mm(['op-reason-inj'], ["if (storedTextRefusal(r, 'manager')) return [null, 'Reword the reason", "if (false) return [null, 'Reword the reason"]),
+  mm(['op-reason-clean'], ["const r = pyWords(reason ?? '').join(' ');", "const r = (reason ?? '').trim();"]),
+  mm(['op-due-at'], ['fmt(t - 8 * 3600_000, true)', 'fmt(t - 7 * 3600_000, true)']),
+  { tags: ['wsr-dup'], m: [], move: [['(detail && detail.includes(remark))', 'false']] },
+  { tags: ['as-remark-clean'], m: [], move: [["const remark = pyWords(raw ?? '').join(' ');", "const remark = (raw ?? '').trim();"]] },
+  { tags: ['as-remark-len'], m: [], move: [['[...remark].length > SUPER_BAND_REMARK_MAX', '[...remark].length > 100000']] },
+  { tags: ['as-after-edge'], m: [], curve: (p) => (p === null ? 'normal' : p <= 70 ? 'negative' : p >= 130 ? 'positive' : 'normal') },
+  mm(['pc-none'], ["p === null ? 'not entered'", "false ? 'not entered'"]),
+  mm(['pc-zero'], ["p === null ? 'not entered'", "!p ? 'not entered'"]),
+  mm(['pc-fmt'], ['`${pctG(round2dp(p))}%`', '`${round2dp(p).toFixed(1)}%`']),
+  mm(['pc-round'], ['`${pctG(round2dp(p))}%`', '`${pctG(p)}%`']),
+  mm(['se-bg'], ['u.bgceo_bg === bg && !u.left_at', '!u.left_at']),
+  mm(['se-left'], ['!u.left_at && u.role', 'u.role']),
+  mm(['se-admin'], ["&& u.role !== 'admin')", ')']),
+  mm(['se-order'], ["u.role !== 'admin').sort((a, b) =>", "u.role !== 'admin').sort((b, a) =>"]),
+  // ---- save
+  mm(['as-super'], [SAVE_SUPER, '']),
+  mm(['as-super-first'], [SAVE_SUPER, ''], [R1 + '\n  ' + F1, R1 + '\n  ' + SAVE_SUPER + '\n  ' + F1]),
+  mm(['as-remark'], [R1 + '\n  ' + F1, 'const [remark, err] = superBandRemark(remarkIn, storedTextRefusal);\n  ' + F1]),
+  mm(['as-remark-first'], [R1 + '\n  ' + F1 + '\n  ' + F2, F1 + '\n  ' + F2 + '\n  ' + R1]),
+  mm(['as-fig-first'], [F1 + '\n  ' + F2 + '\n  const period', 'const period'], [S_NU, S_NU + '\n  ' + F1 + '\n  ' + F2]),
+  mm(['as-period'], [S_NU, S_NU.replace('!period || ', '')]),
+  mm(['as-ctx'], [S_CTX, S_CTX.replace('if (!ctx) return [false, cwhy as string];\n  ', '')]),
+  mm(['as-follow'], ['if (grp.follow !== company) {', 'if (false) {']),
+  mm(['as-follow-words'], ['d.env.displayCompany(bg, grp.follow) || grp.follow', 'grp.follow']),
+  mm(['as-label'], ['}\n  const members = grp.members;\n  const label = roundLabel(p, bg, grp.lead);\n  if (!roundLocked', '}\n  const members = grp.members;\n  const label = grp.lead;\n  if (!roundLocked']),
+  mm(['as-locked'], [S_LOCKED, 'if (false) return [false, "x"];']),
+  mm(['as-released'], [S_REL, 'if (false) return [false, "x"];']),
+  mm(['as-order-locked'], [S_LOCKED + '\n  ', ''], [S_OPEN, S_OPEN + '\n  ' + S_LOCKED]),
+  mm(['as-order-released'], [S_REL + '\n  ' + S_ROWS + '\n  ' + S_OPEN, S_ROWS + '\n  ' + S_OPEN + '\n  ' + S_REL]),
+  mm(['as-opened'], [S_OPEN, 'if (false) return [false, "x"];']),
+  mm(['as-opened-any'], ['if (rows.some((r) => r.mode)) return', 'if (rows[0]?.mode) return']),
+  mm(['as-forecast-stored'], [S_FORE, 'const forecast = rows.length ? rows[0].forecast_pct : null;']),
+  mm(['as-forecast-row'], [S_FORE, 'const forecast = (stored ?? null);']),
+  mm(['as-forecast-none'], ['(stored ?? null)', '(stored ?? 0)']),
+  mm(['as-rows-first'], ['rows[0].forecast_pct : (stored', 'rows[rows.length - 1].forecast_pct : (stored'], ['(rows[0].curve_before as string)', '(rows[rows.length - 1].curve_before as string)']),
+  mm(['as-forecast-key'], ['d.store.patStored(pid, bg, company)', 'd.store.patStored(ctx.cycle_id as number, bg, company)']),
+  mm(['as-before'], [S_BEFORE, "const before = 'normal' as string;"]),
+  mm(['as-before-row'], [S_BEFORE, 'const before = curveKeyForPct(forecast);']),
+  mm(['as-after'], ['const after = curveKeyForPct(pct);', 'const after = before;']),
+  mm(['as-first'], ['const first = rows.length < members.length;', 'const first = false;']),
+  mm(['as-first-count'], ['const first = rows.length < members.length;', 'const first = !rows.length;']),
+  mm(['as-first-note'], ["${first ? '; the Round 1 record was taken' : ''}", "${'; the Round 1 record was taken'}"]),
+  mm(['as-people-unit'], ["ctx.population.filter((x) => (x.company || '') === m)", 'ctx.population']),
+  mm(['as-people'], ['if (people.length) {', 'if (true) {']),
+  mm(['as-ignore'], ['if (!this.t.tb_round1_marks.some((x) => x.round_id === m.round_id && x.subject_id === m.subject_id)) this.t.tb_round1_marks.push', 'this.t.tb_round1_marks.push']),
+  mm(['as-marks'], ['perf_band: row.perf_band, pot_band: row.pot_band,', 'perf_band: row.pot_band, pot_band: row.perf_band,']),
+  mm(['as-tb-before-pat'], [S_PAT, ''], ['try {\n    await d.store.begin();\n    for (const m of members) {', 'try {\n    await d.store.begin();\n    ' + S_PAT + '\n    for (const m of members) {']),
+  mm(['as-pat-arg'], ['[[company, rawPct]], true)', '[[company, String(pct)]], true)']),
+  mm(['as-pat-round-ok'], ['[[company, rawPct]], true)', '[[company, rawPct]], false)']),
+  mm(['as-pat-err'], [S_PAT, 'await d.hooks.patSave(me_, period, bg, [[company, rawPct]], true);']),
+  mm(['as-pat-raise'], [S_CATCH, '  } catch (e) {\n    throw e;\n  }\n  return [true, `${label}: actual PAT']),
+  mm(['as-commit'], ['    await d.store.commit();\n  } catch (e) {\n    await d.store.rollback();\n    throw e;\n  }\n  return [true, `${label}: actual', '  } catch (e) {\n    await d.store.rollback();\n    throw e;\n  }\n  return [true, `${label}: actual']),
+  mm(['as-join-rows'], ['d.store.setActual(pid, bg, members,', 'd.store.setActual(pid, bg, [company],']),
+  mm(['as-update'], ['curve_after: after,', 'curve_after: before,']),
+  mm(['as-actor'], ['actual_set_by: me_.id', 'actual_set_by: 0']),
+  mm(['as-remark-stored'], ['actual_remark: remark as string', "actual_remark: ''"]),
+  mm(['as-update-period'], ['d.store.setActual(pid, bg, members,', 'd.store.setActual(ctx.cycle_id as number, bg, members,']),
+  mm(['as-update-key'], ['d.store.setActual(pid, bg, members,', "d.store.setActual(pid, bg + 'x', members,"]),
+  mm(['as-audit'], ["'tb_round_actual'", "'tb_round_x'"]),
+  mm(['as-audit-remark', 'op-audit-super', 'rm-audit-super'], LOGP),
+  mm(['as-state-same'], ['before === after ?', 'false ?']),
+  mm(['as-state-diff'], ['before === after ?', 'true ?']),
+  mm(['as-later', 'as-later-keeps'], ['if (!rows.find((x) => x.company === m)) {', 'if (true) {']),
+    mm(['as-unit', 'op-unit', 'rm-unit', 'lk-unit'], INUNIT),
+  // ---- open
+  mm(['op-super'], [O_SUPER, '']),
+  mm(['op-super-first'], SWAP_PAIR(O_SUPER, O_MODE)),
+  mm(['op-mode'], [O_MODE, '']),
+  mm(['op-mode-first'], [O_MODE + '\n  ' + R1, R1 + '\n  ' + O_MODE]),
+  mm(['op-remark'], [R1 + '\n  const period = d.env.activePeriod();\n  const cyc', 'const [remark, err] = superBandRemark(remarkIn, storedTextRefusal);\n  const period = d.env.activePeriod();\n  const cyc']),
+  mm(['op-period'], [O_NU, O_NU.replace('!period || ', '')]),
+  mm(['op-cycle'], [O_NU, O_NU.replace('!cyc || ', '')]),
+  mm(['op-st-partial'], ['rows.length === members.length ? roundState(p, rows[0]) : \'none\';\n  if (st !== \'waiting\')', "rows.length > 0 ? roundState(p, rows[0]) : 'none';\n  if (st !== 'waiting')"]),
+  mm(['op-st-none'], ['none: `Enter the actual PAT for ${label} first.`,', "none: 'x',"]),
+  mm(['op-st-same'], ["same: `${label}'s curve didn't change, so there is no Round 2 to open.`,", "same: 'x',"]),
+  mm(['op-st-open'], ['open: `Round 2 is already open for ${label}.`,', "open: 'x',"]),
+  mm(['op-st-due'], ['due: `Round 2 is already open for ${label}.`,', "due: 'x',"]),
+  mm(['op-st-locked'], ['locked: `Round 2 is done for ${label}.`,', "locked: 'x',"]),
+  mm(['op-order-state'], [O_CTX, 'if (roundReleased(p, ctx, members)) return'], ["const st = rows.length === members.length ? roundState(p, rows[0]) : 'none';\n  if (st !== 'waiting') {", "if (!ctx) return [false, cwhy as string];\n  const st = rows.length === members.length ? roundState(p, rows[0]) : 'none';\n  if (st !== 'waiting') {"]),
+  mm(['op-ctx'], [O_CTX, 'if (roundReleased(p, ctx, members)) return']),
+  mm(['op-released'], [O_REL, 'if (false) return [false, "x"];']),
+  mm(['op-locked'], [O_LOCKED, 'if (false) return [false, "x"];']),
+  mm(['op-order-released'], SWAP_PAIR(O_REL, O_LOCKED)),
+  mm(['op-admin-noseat', 'op-admin-due'], ["if (mode === 'bgceo') {\n    ceos = await round2Seated(d, bg);", 'if (true) {\n    ceos = await round2Seated(d, bg);']),
+  mm(['op-seat'], [O_SEAT, '']),
+  mm(['op-seat-label'], ['return [false, `${d.env.displayBg(bg) || bg} has nobody in the BG CEO seat: seat someone first, or do', 'return [false, `${bg} has nobody in the BG CEO seat: seat someone first, or do']),
+  mm(['op-due-why'], ['if (dwhy) return [false, dwhy];', '']),
+  mm(['op-day-fmt'], ['`${Number(iso.slice(8, 10))} ${MON', '`${iso.slice(8, 10)} ${MON']),
+  mm(['op-bgceo-words'], [': sent to the BG CEO to lock by', ': sent to BG CEO to lock by']),
+  mm(['op-admin-words'], ['`Round 2 is open for ${label}: re-place it on the admin card', '`Round 2 is open for ${label}: re-place it on admin card']),
+  mm(['op-members-unlock'], ['await d.store.deleteLocks(pid, bg, members);\n      await d.store.setCleared', 'await d.store.setCleared']),
+  mm(['op-members-unlock-only'], ['l.business_group === bg && members.includes(l.company)', 'l.business_group === bg']),
+  mm(['op-members-all'], ['await d.store.deleteLocks(pid, bg, members);', 'await d.store.deleteLocks(pid, bg, [company]);']),
+  mm(['op-update-members'], ['await d.store.setOpened(pid, bg, members,', 'await d.store.setOpened(pid, bg, [company],']),
+  mm(['op-lock-key'], ['l.business_group === bg && members.includes(l.company)', 'members.includes(l.company)']),
+  mm(['op-lock-cycle-col'], ['(l.period_id === periodId || l.cycle_id === periodId)', '(l.period_id === periodId)']),
+  mm(['op-cleared-zero'], ['let cleared = 0;', 'let cleared = 1;']),
+  mm(['op-whole'], ['if ((pm && pm.locked_at) || (pot && pot.locked_at)) {', 'if (false) {']),
+  mm(['op-whole-pm'], ['if ((pm && pm.locked_at) || (pot && pot.locked_at)) {', 'if (pot && pot.locked_at) {']),
+  mm(['op-whole-pot'], ['if ((pm && pm.locked_at) || (pot && pot.locked_at)) {', 'if (pm && pm.locked_at) {']),
+  mm(['op-whole-by-pm-null'], ['(pm && pm.locked_by ? pm.locked_by : pot ? pot.locked_by : null)', '(pm ? pm.locked_by : pot ? pot.locked_by : null)']),
+  mm(['op-whole-by-me'], ['|| me_.id;\n        for', '|| null;\n        for']),
+  mm(['op-whole-others'], ['.filter((c) => !members.includes(c))', '.filter((c) => members.includes(c))']),
+  mm(['op-whole-unitless'], ["(ctx.population.some((x) => !x.company) ? [''] : [])", '[]']),
+  mm(['op-whole-ignore'], ['if (this.t.talent_box_bu_locks.some((l) => l.period_id === periodId && l.business_group === bg && l.company === company)) {', 'if (false) {']),
+  mm(['op-whole-key'], ['l.business_group === bg && l.company === company)) {', 'l.business_group === bg)) {']),
+  mm(['op-whole-tier'], ["s.cycle_id === periodId && s.tier === 'bgceo' && s.scope_key === bg", 's.cycle_id === periodId && s.scope_key === bg'], ["s.cycle_id === cycleId && s.tier === 'bgceo' && s.scope_key === bg", 's.cycle_id === cycleId && s.scope_key === bg']),
+  mm(['op-whole-unlock'], ['await d.store.unlockSessions(pid, ctx.cycle_id as number, bg);\n        cleared = 1;', 'cleared = 1;']),
+  mm(['op-whole-unlock-cyc'], ['s.cycle_id === cycleId && s.tier', 's.cycle_id === periodId && s.tier']),
+  mm(['op-pass-window'], ["(await d.hooks.windowState('tb_bgceo', cyc.id)) === 'closed'", "(await d.hooks.windowState('tb_bgceo', cyc.id)) !== 'closed'"]),
+  mm(['op-window-cell'], ["windowState('tb_bgceo', cyc.id)", "windowState('tb_x', cyc.id)"]),
+  mm(['op-pass-until'], ['const untilWall = `${dueDay} 23:59:59`;', 'const untilWall = `${dueDay} 23:59:00`;']),
+  mm(['op-pass-reason'], ['`Talent Box Round 2: PAT updated for ${label}`', '`PAT updated for ${label}`']),
+  mm(['op-pass-reason-label'], ['`Talent Box Round 2: PAT updated for ${label}`', '`Talent Box Round 2: PAT updated for ${company}`']),
+  mm(['op-reason-refusal'], ['if (rerr) throw new ValueError(rerr);', '']),
+  mm(['op-pass-loop'], ['for (const L of ceos) {', 'for (const L of ceos.slice(0, 1)) {']),
+  mm(['op-held-user'], ["lateHeldRows(L.id, 'tb_bgceo'", "lateHeldRows(ceos[0].id, 'tb_bgceo'"]),
+  mm(['op-held-per-ceo'], ['await d.store.extendPass(held[0].id, untilUtc);\n            continue;', 'await d.store.extendPass(held[0].id, untilUtc);\n            break;']),
+  mm(['op-held-scope'], ["cyc.id, null, [bg]);", 'cyc.id, null, []);']),
+  mm(['op-held'], ['if (held.length) { // a pass', 'if (false) { // a pass']),
+  mm(['op-held-continue'], ['await d.store.extendPass(held[0].id, untilUtc);\n            continue;', 'await d.store.extendPass(held[0].id, untilUtc);']),
+  mm(['op-held-never-shorten'], ['r.id === id && r.until_at < to', 'r.id === id']),
+  mm(['op-held-extend'], ['await d.store.extendPass(held[0].id, untilUtc);', '']),
+  mm(['op-pass-check'], ["lateCheck(cyc, L, 'tb_bgceo', bg, true)", "lateCheck(cyc, L, 'tb_bgceo', bg, false)"]),
+  mm(['op-check-refusal', 'op-check-refusal-late', 'op-check-refusal-whole'], ['if (w) throw new ValueError(w);', '']),
+  mm(['op-check-words'], ['if (e instanceof ValueError) return [false, e.message];', "if (e instanceof ValueError) return [false, 'x'];"]),
+  mm(['op-pass'], ['untilWall, reason as string, false)', 'untilWall, reason as string, true)']),
+  mm(['op-notify-args'], ['d.hooks.notify(me_, bg, fresh, cyc, false)', 'd.hooks.notify(me_, bg, fresh, cyc, true)']),
+  mm(['op-notify-raise'], [O_CATCH, '  } catch (e) {\n    if (e instanceof ValueError)']),
+  mm(['op-emailed'], ['if (sent.queued) await d.store.setEmailed', 'if (false) await d.store.setEmailed']),
+  mm(['op-emailed-zero'], ['if (sent.queued) await d.store.setEmailed', 'if (true) await d.store.setEmailed']),
+  mm(['op-emailed-members'], ['d.store.setEmailed(pid, bg, members,', 'd.store.setEmailed(pid, bg, [company],']),
+  mm(['op-sent-note'], ['note = `; email to the BG CEO: ${sent.queued} queued, ${sent.skipped} skipped`', 'note = `; email to the BG CEO: ${sent.skipped} queued, ${sent.queued} skipped`']),
+  mm(['op-audit-admin'], ["'Group People re-place it on the admin card'", "'x'"]),
+  mm(['op-audit-bgceo'], ['`pushed to the BG CEO to lock by ${dueDay}`', '`pushed to the BG CEO to lock by ${dueAt}`']),
+  mm(['op-audit-lifted'], ['; the whole group\'s lock was lifted for it', '; lifted']),
+  mm(['op-audit-lifted-only-bgceo'], ["${mode === 'bgceo' && fresh.length && fresh[0].cleared_bg_lock ?", '${fresh.length && fresh[0].cleared_bg_lock ?']),
+  mm(['op-update'], ['remark: remark as string, due_at: dueAt', "remark: '', due_at: dueAt"]),
+  mm(['op-skips-after'], [O_SKIPS, '  if (mode === ']),
+  mm(['op-skips-after-commit'], [O_SKIPS, '  if (mode === '], [O_CATCH.replace('  } catch', '    await d.store.commit();\n  } catch'), '    await d.hooks.writeSkips(cyc.id, skips, d.store.inTx());\n' + O_CATCH.replace('  } catch', '    await d.store.commit();\n  } catch')], ),
+  mm(['op-no-email-empty'], ['else if (skips.length) msg', 'else if (true) msg']),
+  mm(['op-no-email-words'], ['No email went: ${skips[0][2]}', 'No email went: ${skips[0][1]}']),
+  mm(['op-queued-over-skips'], ["if (sent.queued) msg += ' Emailed the BG CEO.';\n  else if", "if (sent.queued) msg += ' Emailed the BG CEO.';\n  if"]),
+  // ---- remind
+  mm(['rm-super'], ["if (!isSuper(me)) return [false, 'Only the super admin sends the reminder.'];", '']),
+  mm(['rm-period'], [R_NU, R_NU.replace('!period || ', '')]),
+  mm(['rm-cycle'], [R_NU, R_NU.replace('!cyc || ', '')]),
+    mm(['rm-mode'], ["rows.some((r) => r.mode !== 'bgceo') ||", 'false ||']),
+  mm(['rm-mode-any'], ["rows.some((r) => r.mode !== 'bgceo')", "rows[0].mode !== 'bgceo'"]),
+  mm(['rm-state-open'], ["|| roundState(p, rows[0]) !== 'open') return [false, `${label} has no Round 2 waiting", ') return [false, `${label} has no Round 2 waiting']),
+  mm(['rm-label'], ['const label = roundLabel(p, bg, grp.lead);\n  const rows = roundRowsOf(p, pid, bg, grp.members);', 'const label = roundLabel(p, bg, company);\n  const rows = roundRowsOf(p, pid, bg, grp.members);']),
+  mm(['rm-seat'], ['if (!(await round2Seated(d, bg)).length) return [false, `${d.env.displayBg(bg) || bg} has nobody in the BG CEO seat: seat someone first.`];', '']),
+  mm(['rm-notify-reminder'], ['d.hooks.notify(me_, bg, rows, cyc, true)', 'd.hooks.notify(me_, bg, rows, cyc, false)']),
+  mm(['rm-notify-rows'], ['d.hooks.notify(me_, bg, rows, cyc, true)', 'd.hooks.notify(me_, bg, rows.slice(0, 1), cyc, true)']),
+  mm(['rm-update'], ['d.store.setReminded(pid, bg, grp.members', 'd.store.setEmailed(pid, bg, grp.members']),
+  mm(['rm-members'], ['d.store.setReminded(pid, bg, grp.members', 'd.store.setReminded(pid, bg, [company]']),
+  mm(['rm-audit'], ["'tb_round_remind'", "'tb_round_x'"]),
+  mm(['rm-audit-counts'], ['Round 2 reminder to the BG CEO: ${sent.queued} queued, ${sent.skipped} skipped', 'Round 2 reminder to the BG CEO: ${sent.skipped} queued, ${sent.queued} skipped']),
+  mm(['rm-ok'], ['if (sent.queued) return [true, `Reminder sent', 'if (!sent.queued) return [true, `Reminder sent']),
+  mm(['rm-fail-words'], ["skips[0][2] : 'nobody to send to'", "skips[0][1] : 'nobody to send to'"]),
+  mm(['rm-fail-empty'], ["'nobody to send to'", "'x'"]),
+  mm(['rm-fail-update'], ['await d.store.setReminded(pid, bg, grp.members, nowUtc(d));', 'if (sent.queued) await d.store.setReminded(pid, bg, grp.members, nowUtc(d));']),
+  mm(['rm-raise'], ['    await d.store.rollback();\n    throw e;\n  }\n  await d.hooks.writeSkips(cyc.id, skips, d.store.inTx());\n  if (sent.queued) return', '    throw e;\n  }\n  await d.hooks.writeSkips(cyc.id, skips, d.store.inTx());\n  if (sent.queued) return']),
+  mm(['rm-skips-after-commit'], [R_REMOVE_SKIPS, '  if (sent.queued) return [true,'], ["skipped`);\n    await d.store.commit();\n  } catch (e) {\n    await d.store.rollback();\n    throw e;\n  }", "skipped`);\n    await d.hooks.writeSkips(cyc.id, skips, d.store.inTx());\n    await d.store.commit();\n  } catch (e) {\n    await d.store.rollback();\n    throw e;\n  }"]),
+  // ---- lock
+  mm(['lk-super'], ["if (!isSuper(me)) return [false, 'Only the super admin locks Round 2.'];", '']),
+  mm(['lk-period'], [L_NU, L_NU.replace('!period || ', '')]),
+  mm(['lk-locked'], [L_LOCKEDST, 'if (false) return [false, "x"];']),
+  mm(['lk-none'], ["if (st !== 'open' && st !== 'due') return [false, `${label} has no open Round 2 to lock.`];", 'if (false) return [false, "x"];']),
+  mm(['lk-none-state'], ["if (st !== 'open' && st !== 'due') return", "if (st !== 'open' && st !== 'due' && st !== 'waiting' && st !== 'same') return"]),
+  mm(['lk-partial'], ["const st = rows.length && rows.length === members.length ? roundState(p, rows[0]) : 'none';\n  if (st === 'locked')", "const st = rows.length ? roundState(p, rows[0]) : 'none';\n  if (st === 'locked')"]),
+  mm(['lk-with-ceo'], [L_BGCEO, 'if (false) return [false, "x"];']),
+  mm(['lk-ok'], ["rows[0].mode === 'bgceo' && st === 'open') return [false, `${label} is with", "st === 'open') return [false, `${label} is with"]),
+  mm(['lk-due-ok'], ["rows[0].mode === 'bgceo' && st === 'open') return [false, `${label} is with", "rows[0].mode === 'bgceo') return [false, `${label} is with"]),
+  mm(['lk-with-ceo-day'], ["split(',')[0]}: they lock it", "split(',')[1]}: they lock it"]),
+  mm(['lk-ctx'], [L_CTX, '  // asked as the one locking']),
+  mm(['lk-order-ctx'], [L_CTX, '  // asked as the one locking'], [L_LOCKEDST, "if (!ctx) return [false, cwhy as string];\n  " + L_LOCKEDST]),
+  mm(['lk-order-limit'], ['\n  ' + L_LIM, ''], [L_BGCEO, L_LIM + '\n  ' + L_BGCEO]),
+  mm(['lk-limit'], ['if (lim) return [false, lim];', '']),
+  mm(['lk-limit-tier'], ["isSuper(me) ? 'super' : 'bgceo', ctx, [lead]", "'bgceo', ctx, [lead]"]),
+  mm(['lk-limit-units'], ["'bgceo', ctx, [lead]);", "'bgceo', ctx, [company]);"]),
+  mm(['lk-lead'], ['lockUnitCore(adminOf(me), ctx, lead,', 'lockUnitCore(adminOf(me), ctx, company,']),
+  mm(['lk-core-args'], ['`; Round 2 locked by Group People${', '`; Round 2 locked${']),
+  mm(['lk-note-remark'], ["const rr = rows[0].remark || '';", "const rr = '';"]),
+  mm(['lk-note-none'], ["${rr && !(d.env.superRemark() ?? '').includes(rr) ?", '${true ?']),
+  mm(['lk-note-dup'], ["${rr && !(d.env.superRemark() ?? '').includes(rr) ?", '${rr ?']),
+  mm(['lk-note-other'], ["${rr && !(d.env.superRemark() ?? '').includes(rr) ?", '${rr && false ?']),
+  mm(['lk-whole'], ["${res.whole ? ' Every business unit is locked.' : ''}", "${!res.whole ? ' Every business unit is locked.' : ''}"]),
+  mm(['lk-ok-words'], ['`Round 2 is locked for ${label}.', '`Round 2 locked for ${label}.']),
+];
+
+const EQUIVALENT: Equiv[] = [
+  { tags: ['op-notify-fresh'], m: [['fresh = roundRowsOf(await snap(d, { periods: [pid] }), pid, bg, members);', 'fresh = rows;']],
+    why: 'MemoryRound2WriteStore hands out its own row objects and setOpened mutates them in place with Object.assign, so the pre-open rows and the re-read are the same references with the same content; the Python store returned copies, which is why Python killed it. A store that returns copies (the SQL one) must re-read, so the re-read stays in the source' },
+  { tags: ['rm-rows'], m: [['if (!rows.length || rows.some', 'if (rows.some']],
+    why: 'with no rows, roundState(p, undefined) is none, never open, so the open check refuses with the same words; Python needed the guard only because rows[0] raised there' },
+];
+const EQUIVALENT_ARMS: Equiv[] = [];
+
+const TAGS = [...new Set(CASES.flatMap((c) => c.guards))].sort();
+const FLAT = HAND.flatMap((h, i) => h.tags.map((tag) => [`${tag} #${i}`, tag, h] as const));
+
+function build(h: Mut): W {
+  const over: Record<string, unknown> = { './source-screen': STUB_SCREEN };
+  if (h.move) over['./yearend-talent-move-model'] = loadAny('yearend-talent-move-model.ts', h.move);
+  if (h.curve) over['./source-rules'] = { ...srules, curveKeyForPct: h.curve };
+  return loadAny(WRITE, h.m, over) as unknown as W;
+}
+async function differs(b: W, tag: string): Promise<boolean> {
+  for (const c of CASES.filter((x) => x.guards.includes(tag))) {
+    let got: unknown;
+    try { got = await run(c, b); } catch { return true; }
+    if (JSON.stringify(got) !== JSON.stringify(EXPECTED.get(c.id))) return true;
+  }
+  return false;
+}
+
+describe('Year-End slice 3b-2 part B: every guard tag is falsified in TypeScript', () => {
+  it('there are 204 guard tags', () => { expect(TAGS).toHaveLength(204); });
+  it('every tag has a killed mutant or an equivalent, never both, and nothing else is named', () => {
+    const hand = new Set(HAND.flatMap((h) => h.tags));
+    const eq = new Set(EQUIVALENT.flatMap((e) => e.tags));
+    expect(TAGS.filter((t) => !hand.has(t) && !eq.has(t))).toEqual([]);
+    expect([...hand].filter((t) => eq.has(t))).toEqual([]);
+    expect([...hand, ...eq].filter((t) => !TAGS.includes(t))).toEqual([]);
+    for (const a of EQUIVALENT_ARMS) for (const t of a.tags) expect(hand.has(t), `${t} arm needs a killed mutant`).toBe(true);
+  });
+  it('the unmutated source passes through the same loader', async () => {
+    const b = build({ tags: [], m: [] });
+    for (const c of CASES) expect(await run(c, b)).toEqual(EXPECTED.get(c.id));
+  });
+  it.each(FLAT)('without %s a case tagged with it fails', async (_n, tag, h) => {
+    expect(await differs(build(h), tag)).toBe(true);
+  }, 30000);
+  it.each([...EQUIVALENT, ...EQUIVALENT_ARMS].map((e) => [`${e.tags.join(',')}: ${e.why.slice(0, 60)}`, e] as const))('equivalent: %s', async (_n, e) => {
+    const b = build(e);
+    for (const c of CASES) expect(await run(c, b), c.id).toEqual(EXPECTED.get(c.id));
+  }, 60000);
+});
