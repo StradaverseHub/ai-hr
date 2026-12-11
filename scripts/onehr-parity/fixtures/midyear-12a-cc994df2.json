@@ -5088,6 +5088,180 @@
    }
   },
   {
+   "id": "pf_int_err_empty",
+   "expected": {
+    "error": "ValueError"
+   }
+  },
+  {
+   "id": "pf_int_err_float_str",
+   "expected": {
+    "error": "ValueError"
+   }
+  },
+  {
+   "id": "pf_int_err_none",
+   "expected": {
+    "error": "TypeError"
+   }
+  },
+  {
+   "id": "pf_int_err_abc",
+   "expected": {
+    "error": "ValueError"
+   }
+  },
+  {
+   "id": "pf_int_err_nan_str",
+   "expected": {
+    "error": "ValueError"
+   }
+  },
+  {
+   "id": "pf_int_err_lead_us",
+   "expected": {
+    "error": "ValueError"
+   }
+  },
+  {
+   "id": "pf_int_err_dbl_us",
+   "expected": {
+    "error": "ValueError"
+   }
+  },
+  {
+   "id": "pf_int_err_trail_us",
+   "expected": {
+    "error": "ValueError"
+   }
+  },
+  {
+   "id": "pf_int_err_list",
+   "expected": {
+    "error": "TypeError"
+   }
+  },
+  {
+   "id": "pf_int_ok_spaces",
+   "expected": {
+    "params": [
+     7,
+     12
+    ],
+    "out": [
+     {
+      "name": "Person B",
+      "staff_no": "P0002",
+      "job_grade": "H",
+      "business_group": "BG1",
+      "joined": "2020-01-01",
+      "years_of_service": 0,
+      "work_location": "KL"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_plus",
+   "expected": {
+    "params": [
+     3,
+     12
+    ],
+    "out": [
+     {
+      "name": "Person B",
+      "staff_no": "P0002",
+      "job_grade": "H",
+      "business_group": "BG1",
+      "joined": "2020-01-01",
+      "years_of_service": 0,
+      "work_location": "KL"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_us",
+   "expected": {
+    "params": [
+     10,
+     12
+    ],
+    "out": [
+     {
+      "name": "Person B",
+      "staff_no": "P0002",
+      "job_grade": "H",
+      "business_group": "BG1",
+      "joined": "2020-01-01",
+      "years_of_service": 0,
+      "work_location": "KL"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_float",
+   "expected": {
+    "params": [
+     5,
+     12
+    ],
+    "out": [
+     {
+      "name": "Person B",
+      "staff_no": "P0002",
+      "job_grade": "H",
+      "business_group": "BG1",
+      "joined": "2020-01-01",
+      "years_of_service": 0,
+      "work_location": "KL"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_bool",
+   "expected": {
+    "params": [
+     1,
+     12
+    ],
+    "out": [
+     {
+      "name": "Person B",
+      "staff_no": "P0002",
+      "job_grade": "H",
+      "business_group": "BG1",
+      "joined": "2020-01-01",
+      "years_of_service": 0,
+      "work_location": "KL"
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_unicode_ws",
+   "expected": {
+    "params": [
+     7,
+     12
+    ],
+    "out": [
+     {
+      "name": "Person B",
+      "staff_no": "P0002",
+      "job_grade": "H",
+      "business_group": "BG1",
+      "joined": "2020-01-01",
+      "years_of_service": 0,
+      "work_location": "KL"
+     }
+    ]
+   }
+  },
+  {
    "id": "constants",
    "expected": {
     "PM_BAND_ORDER": [

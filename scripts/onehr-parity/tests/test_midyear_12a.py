@@ -101,7 +101,7 @@ class MidYear12a(unittest.TestCase):
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 115)
+        self.assertEqual(len(CASES), 130)
 
     def test_every_guard_is_falsified(self):
         for name, old, new, guard in MUTANTS:

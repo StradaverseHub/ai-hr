@@ -31,6 +31,18 @@ def load(repo):
     return {"app": a, "order": order, "fileSha256": {"app.py": slice_a.sha256(app)}}
 
 
+def floaty(ov):
+    """OneHR's `talent_cell_reference` always returns `round(perf * target / 100.0, 2)`, a Python float: a cell's `ref` is a float
+    (None when the cell has no reference), so json.dumps prints a whole one as "49.0". The cases file may hold 5 or 5.0; both are
+    loaded here as floats, as in OneHR, so the fixture really shows the ".0"."""
+    if not isinstance(ov, dict):
+        return ov
+    out = dict(ov)
+    if "cells" in out and isinstance(out["cells"], list):
+        out["cells"] = [dict(x, ref=float(x["ref"])) if isinstance(x, dict) and x.get("ref") is not None else x for x in out["cells"]]
+    return out
+
+
 def namespace(src, c, mutate=None):
     late = c.get("late") or {}
     ns = {
@@ -39,7 +51,7 @@ def namespace(src, c, mutate=None):
         "current_user": lambda: {"id": 1},
         "has_request_context": lambda: c.get("inRequest", True),
         "_journey_talent_box_scope": lambda db, u, fresh=False: ((c["tier"], "scope") if c.get("tier") else None),
-        "_journey_talent_box_overview": lambda db, u, sc: c.get("ov"),
+        "_journey_talent_box_overview": lambda db, u, sc: floaty(c.get("ov")),
         "_late_note_for": lambda db, u, stage, *a: ({"until": late[stage]} if late.get(stage) else None),
     }
     for name in src["order"]:
@@ -58,7 +70,10 @@ def derive(src, cases, mutate=None):
         ns = namespace(src, c, mutate)
         k = c["kind"]
         if k == "prompt":
-            out[c["id"]] = ns["_talent_box_system"](None, {"id": 1})
+            try:
+                out[c["id"]] = ns["_talent_box_system"](None, {"id": 1})
+            except Exception as e:   # the TS port throws an Error named the same (KeyError, TypeError) for the same raise
+                out[c["id"]] = {"error": type(e).__name__}
         elif k == "limits":
             out[c["id"]] = ns["_tb_limits_brief"](c["lim"])
         elif k == "round":

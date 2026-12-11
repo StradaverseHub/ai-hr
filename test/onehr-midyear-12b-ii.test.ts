@@ -14,7 +14,15 @@ type Row = Record<string, any> & { id: string; kind: string };
 const want = new Map<string, unknown>((fx.results as { id: string; expected: unknown }[]).map((r) => [r.id, r.expected]));
 const rows: Row[] = cases.cases;
 
-function run(c: Row): string {
+function run(c: Row): unknown {
+  try {
+    return runRaw(c);
+  } catch (e) {
+    return { error: String((e as Error).message).split(':')[0] };
+  }
+}
+
+function runRaw(c: Row): string {
   if (c.kind === 'limits') return tbLimitsBrief(c.lim as TbLimits | null);
   if (c.kind === 'round') return tbRoundBrief(c.ov as TbOverview | null);
   if (c.kind === 'r1') return tbR1Brief(c.ov as TbOverview | null);
@@ -29,12 +37,27 @@ function run(c: Row): string {
 
 describe('Mid-Year 12b-ii: the Talent Box assistant prompt equals OneHR', () => {
   it('has the whole case set', () => {
-    expect(rows.length).toBe(68);
+    expect(rows.length).toBe(75);
     expect(want.size).toBe(rows.length);
   });
   for (const c of rows) {
     it(c.id, () => {
-      expect(run(c)).toBe(want.get(c.id));
+      expect(run(c)).toEqual(want.get(c.id));
     });
   }
+
+  it('guards: a whole-number reference prints as a float, as Python does', () => {
+    const t = run(rows.find((r) => r.id === 'bg-ref-float-whole')!) as string;
+    expect(t).toContain('"reference_pct": 49.0');
+    expect(t).toContain('"reference_pct": 0.0');
+  });
+  it('guards: group pills without a companies key is a KeyError, null a TypeError', () => {
+    expect(run(rows.find((r) => r.id === 'group-pills-no-companies-key')!)).toEqual({ error: 'KeyError' });
+    expect(run(rows.find((r) => r.id === 'group-pills-companies-null')!)).toEqual({ error: 'TypeError' });
+  });
+  it('guards: a source named like an Object.prototype key is not a label', () => {
+    const t = run(rows.find((r) => r.id === 'bg-source-proto-keys')!) as string;
+    expect(typeof t).toBe('string');
+    expect(t).not.toContain('function');
+  });
 });

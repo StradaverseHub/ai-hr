@@ -35,13 +35,27 @@ export function pyFmt(template: string, ...args: unknown[]): string {
   return template.replace(/%([s%])/g, (_m, c: string) => (c === '%' ? '%' : String(args[i++])));
 }
 
-type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
+/** A Python float: `json.dumps` prints a whole one with ".0" (49.0, 0.0), where a JS number prints "49" / "0". */
+export class PyFloat {
+  constructor(readonly value: number) {}
+}
+
+type Json = null | boolean | number | string | PyFloat | Json[] | { [k: string]: Json };
+
+/** Python's `repr(float)` for the finite values OneHR's prompts carry (percentages): a whole number keeps its ".0". */
+function pyFloatRepr(x: number): string {
+  if (Number.isNaN(x)) return 'NaN';
+  if (!Number.isFinite(x)) return x > 0 ? 'Infinity' : '-Infinity';
+  if (Object.is(x, -0)) return '-0.0';
+  return Number.isInteger(x) && Math.abs(x) < 1e16 ? x.toFixed(1) : String(x);
+}
 
 /** Python's `json.dumps(x, ensure_ascii=False)`: separators ", " and ": ", keys in insertion order. */
 export function jsonDumps(v: Json): string {
   if (v === null) return 'null';
   if (typeof v === 'string') return JSON.stringify(v);
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  if (v instanceof PyFloat) return pyFloatRepr(v.value);
   if (Array.isArray(v)) return '[' + v.map(jsonDumps).join(', ') + ']';
   return '{' + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ': ' + jsonDumps(x)).join(', ') + '}';
 }

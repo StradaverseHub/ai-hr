@@ -202,7 +202,10 @@ def _plan(ns, c):
 
 def _profiles(ns, c):
     db, u = _Db(c), {"id": c.get("uid", 1)}
-    out = ns["_journey_team_profiles"](db, u, c.get("reportIds"), c.get("withDirect", True))
+    try:
+        out = ns["_journey_team_profiles"](db, u, c.get("reportIds"), c.get("withDirect", True))
+    except Exception as e:   # int(i) refusing an id: the TS port throws an Error named the same (ValueError, TypeError)
+        return {"error": type(e).__name__}
     return {"params": db.params, "out": out}
 
 

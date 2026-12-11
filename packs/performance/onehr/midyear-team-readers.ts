@@ -368,11 +368,30 @@ export function teamProfilesWithDirect(activeStage: string | null | undefined): 
   return activeStage != null && TEAM_DIRECT_STAGES.includes(activeStage);
 }
 
+/** Python `int(i)` for one report id: an int or bool as is; a float truncated, NaN a ValueError and an infinity an OverflowError; a
+ *  string stripped (Python's whitespace) and then an optional sign and digits, single underscores allowed BETWEEN digits ("1_0" is 10,
+ *  "_1", "1__0", "5.0", "" and "abc" are ValueErrors); None or anything else a TypeError. (Non-ASCII decimal digits, which Python
+ *  also reads, are refused here: a report id is never one.) */
+export function pyInt(i: unknown): number {
+  if (typeof i === 'boolean') return i ? 1 : 0;
+  if (typeof i === 'number') {
+    if (Number.isNaN(i)) throw new Error('ValueError: cannot convert float NaN to integer');
+    if (!Number.isFinite(i)) throw new Error('OverflowError: cannot convert float infinity to integer');
+    return Math.trunc(i);
+  }
+  if (typeof i === 'string') {
+    const t = pyStrip(i);
+    if (!/^[+-]?\d+(?:_\d+)*$/.test(t)) throw new Error(`ValueError: invalid literal for int(): ${JSON.stringify(i)}`);
+    return Number(t.replace(/_/g, ''));
+  }
+  throw new Error("TypeError: int() argument must be a string, a bytes-like object or a real number");
+}
+
 /** `_journey_team_profiles`' read (app.py 86573-86585): this review's people, plus the caller's direct reports when `withDirect`;
  *  no one else. Empty = no query. The rows then go through 9a's `journeyTeamProfiles` projection. */
-export function readTeamProfiles(h: ProfileReadHooks, userId: number, reportIds: readonly (number | string)[] | null,
+export function readTeamProfiles(h: ProfileReadHooks, userId: number, reportIds: readonly unknown[] | null,
   withDirect = true): readonly TeamProfileRow[] {
-  const ids = new Set<number>((reportIds ?? []).map((i) => Math.trunc(Number(i))));
+  const ids = new Set<number>((reportIds ?? []).map(pyInt));
   if (withDirect) for (const id of h.directReportIds(userId)) ids.add(id);
   if (ids.size === 0) return [];
   return h.profileRows([...ids].sort((x, y) => x - y));

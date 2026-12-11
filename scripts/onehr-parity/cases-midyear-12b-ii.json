@@ -11110,6 +11110,752 @@
      "n_moves": 0
     }
    }
+  },
+  {
+   "id": "bg-ref-float-whole",
+   "kind": "prompt",
+   "tier": "bgceo",
+   "ov": {
+    "scope_label": "BG 1",
+    "company_label": "BU 1",
+    "cells": [
+     {
+      "col": "Mid",
+      "pot": "Mid",
+      "label": "Solid Core",
+      "n": 3,
+      "ref": 49.0,
+      "target": 4,
+      "people": [
+       {
+        "name": "Person A",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false
+       },
+       {
+        "name": "Person B",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "hod",
+        "pot_src": "self",
+        "moved": true
+       },
+       {
+        "name": "Person C",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "default",
+        "pot_src": "lm",
+        "moved": false
+       }
+      ]
+     },
+     {
+      "col": "High",
+      "pot": "High",
+      "label": "Super Star",
+      "n": 2,
+      "ref": 0.0,
+      "target": 1,
+      "people": [
+       {
+        "name": "Person D",
+        "company": "BU 1",
+        "perf": "OU",
+        "pot": "High",
+        "perf_src": "super",
+        "pot_src": "bgceo",
+        "moved": false
+       },
+       {
+        "name": "Person E",
+        "company": null,
+        "perf": "AE",
+        "pot": "High",
+        "perf_src": "weird",
+        "pot_src": null,
+        "moved": false,
+        "offline": true
+       }
+      ]
+     },
+     {
+      "col": "Low",
+      "pot": "Low",
+      "label": "PIP / Improvement",
+      "n": 1,
+      "ref": 7,
+      "target": null,
+      "people": [
+       {
+        "name": "Person F",
+        "company": "BU 1",
+        "perf": "UA",
+        "pot": "Low",
+        "perf_src": "offline",
+        "pot_src": "default",
+        "moved": false,
+        "offline": false
+       }
+      ]
+     }
+    ],
+    "companies": [
+     {
+      "label": "BU 1",
+      "tb_locked": true,
+      "tb_gp": true
+     },
+     {
+      "label": "BU 2",
+      "tb_locked": true,
+      "tb_gp": false
+     },
+     {
+      "label": "BU 3",
+      "tb_locked": false,
+      "locked": true
+     },
+     {
+      "label": "BU 4",
+      "tb_locked": false,
+      "locked": false,
+      "tbx_open": "Person G"
+     },
+     {
+      "label": "BU 5"
+     }
+    ],
+    "n_bu_locked": 2,
+    "n_bu": 5
+   }
+  },
+  {
+   "id": "group-ref-float-whole",
+   "kind": "prompt",
+   "tier": "group",
+   "ov": {
+    "scope_label": "Group 1",
+    "placed": 12,
+    "mode_word": "agree",
+    "cells": [
+     {
+      "col": "Mid",
+      "pot": "Mid",
+      "label": "Solid Core",
+      "n": 4,
+      "ref": 49.0,
+      "target": 4,
+      "people": [
+       {
+        "name": "Person A",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false,
+        "bgc_perf": "ME",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person B",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "hod",
+        "pot_src": "self",
+        "moved": false,
+        "bgc_perf": "AE",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person C",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "default",
+        "pot_src": "lm",
+        "moved": false,
+        "bgc_perf": null,
+        "bgc_pot": null
+       },
+       {
+        "name": "Person D",
+        "company": "BU 1",
+        "perf": "UA",
+        "pot": "Low",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false,
+        "bgc_perf": "UA",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person E",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false,
+        "offline": true,
+        "bgc_perf": "ME",
+        "bgc_pot": null
+       }
+      ]
+     },
+     {
+      "col": "High",
+      "pot": "High",
+      "label": "Super Star",
+      "n": 1,
+      "ref": 0.0,
+      "target": 1,
+      "people": [
+       {
+        "name": "Person F",
+        "company": "BU 1",
+        "perf": "OU",
+        "pot": "High",
+        "perf_src": "top",
+        "pot_src": "group",
+        "moved": false,
+        "bgc_perf": "OU",
+        "bgc_pot": "High"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "bu-ref-float-whole",
+   "kind": "prompt",
+   "tier": "buceo",
+   "ov": {
+    "scope_label": "Group 1",
+    "company_label": "BU 1",
+    "cells": [
+     {
+      "col": "Mid",
+      "pot": "Mid",
+      "label": "Solid Core",
+      "n": 3,
+      "ref": 49.0,
+      "target": 4,
+      "people": [
+       {
+        "name": "Person A",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false
+       },
+       {
+        "name": "Person B",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "hod",
+        "pot_src": "self",
+        "moved": true
+       },
+       {
+        "name": "Person C",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "default",
+        "pot_src": "lm",
+        "moved": false
+       }
+      ]
+     },
+     {
+      "col": "High",
+      "pot": "High",
+      "label": "Super Star",
+      "n": 2,
+      "ref": 0.0,
+      "target": 1,
+      "people": [
+       {
+        "name": "Person D",
+        "company": "BU 1",
+        "perf": "OU",
+        "pot": "High",
+        "perf_src": "super",
+        "pot_src": "bgceo",
+        "moved": false
+       },
+       {
+        "name": "Person E",
+        "company": null,
+        "perf": "AE",
+        "pot": "High",
+        "perf_src": "weird",
+        "pot_src": null,
+        "moved": false,
+        "offline": true
+       }
+      ]
+     },
+     {
+      "col": "Low",
+      "pot": "Low",
+      "label": "PIP / Improvement",
+      "n": 1,
+      "ref": 7,
+      "target": null,
+      "people": [
+       {
+        "name": "Person F",
+        "company": "BU 1",
+        "perf": "UA",
+        "pot": "Low",
+        "perf_src": "offline",
+        "pot_src": "default",
+        "moved": false,
+        "offline": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "group-pills-no-companies-key",
+   "kind": "prompt",
+   "tier": "group",
+   "ov": {
+    "scope_label": "Group 1",
+    "placed": 12,
+    "mode_word": "agree",
+    "cells": [
+     {
+      "col": "Mid",
+      "pot": "Mid",
+      "label": "Solid Core",
+      "n": 4,
+      "ref": 12.5,
+      "target": 4,
+      "people": [
+       {
+        "name": "Person A",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false,
+        "bgc_perf": "ME",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person B",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "hod",
+        "pot_src": "self",
+        "moved": false,
+        "bgc_perf": "AE",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person C",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "default",
+        "pot_src": "lm",
+        "moved": false,
+        "bgc_perf": null,
+        "bgc_pot": null
+       },
+       {
+        "name": "Person D",
+        "company": "BU 1",
+        "perf": "UA",
+        "pot": "Low",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false,
+        "bgc_perf": "UA",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person E",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false,
+        "offline": true,
+        "bgc_perf": "ME",
+        "bgc_pot": null
+       }
+      ]
+     },
+     {
+      "col": "High",
+      "pot": "High",
+      "label": "Super Star",
+      "n": 1,
+      "ref": 5,
+      "target": 1,
+      "people": [
+       {
+        "name": "Person F",
+        "company": "BU 1",
+        "perf": "OU",
+        "pot": "High",
+        "perf_src": "top",
+        "pot_src": "group",
+        "moved": false,
+        "bgc_perf": "OU",
+        "bgc_pot": "High"
+       }
+      ]
+     }
+    ],
+    "group_pills": true
+   }
+  },
+  {
+   "id": "group-pills-companies-null",
+   "kind": "prompt",
+   "tier": "group",
+   "ov": {
+    "scope_label": "Group 1",
+    "placed": 12,
+    "mode_word": "agree",
+    "cells": [
+     {
+      "col": "Mid",
+      "pot": "Mid",
+      "label": "Solid Core",
+      "n": 4,
+      "ref": 12.5,
+      "target": 4,
+      "people": [
+       {
+        "name": "Person A",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false,
+        "bgc_perf": "ME",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person B",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "hod",
+        "pot_src": "self",
+        "moved": false,
+        "bgc_perf": "AE",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person C",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "default",
+        "pot_src": "lm",
+        "moved": false,
+        "bgc_perf": null,
+        "bgc_pot": null
+       },
+       {
+        "name": "Person D",
+        "company": "BU 1",
+        "perf": "UA",
+        "pot": "Low",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false,
+        "bgc_perf": "UA",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person E",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "lm",
+        "pot_src": "lm",
+        "moved": false,
+        "offline": true,
+        "bgc_perf": "ME",
+        "bgc_pot": null
+       }
+      ]
+     },
+     {
+      "col": "High",
+      "pot": "High",
+      "label": "Super Star",
+      "n": 1,
+      "ref": 5,
+      "target": 1,
+      "people": [
+       {
+        "name": "Person F",
+        "company": "BU 1",
+        "perf": "OU",
+        "pot": "High",
+        "perf_src": "top",
+        "pot_src": "group",
+        "moved": false,
+        "bgc_perf": "OU",
+        "bgc_pot": "High"
+       }
+      ]
+     }
+    ],
+    "group_pills": true,
+    "companies": null
+   }
+  },
+  {
+   "id": "bg-source-proto-keys",
+   "kind": "prompt",
+   "tier": "bgceo",
+   "ov": {
+    "scope_label": "BG 1",
+    "company_label": "BU 1",
+    "cells": [
+     {
+      "col": "Mid",
+      "pot": "Mid",
+      "label": "Solid Core",
+      "n": 3,
+      "ref": 12.5,
+      "target": 4,
+      "people": [
+       {
+        "name": "Person A",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "constructor",
+        "pot_src": "toString",
+        "moved": false
+       },
+       {
+        "name": "Person B",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "toString",
+        "pot_src": "__proto__",
+        "moved": true
+       },
+       {
+        "name": "Person C",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "__proto__",
+        "pot_src": "hasOwnProperty",
+        "moved": false
+       }
+      ]
+     },
+     {
+      "col": "High",
+      "pot": "High",
+      "label": "Super Star",
+      "n": 2,
+      "ref": 5,
+      "target": 1,
+      "people": [
+       {
+        "name": "Person D",
+        "company": "BU 1",
+        "perf": "OU",
+        "pot": "High",
+        "perf_src": "hasOwnProperty",
+        "pot_src": "lm",
+        "moved": false
+       },
+       {
+        "name": "Person E",
+        "company": null,
+        "perf": "AE",
+        "pot": "High",
+        "perf_src": "lm",
+        "pot_src": "constructor",
+        "moved": false,
+        "offline": true
+       }
+      ]
+     },
+     {
+      "col": "Low",
+      "pot": "Low",
+      "label": "PIP / Improvement",
+      "n": 1,
+      "ref": null,
+      "target": null,
+      "people": [
+       {
+        "name": "Person F",
+        "company": "BU 1",
+        "perf": "UA",
+        "pot": "Low",
+        "perf_src": "constructor",
+        "pot_src": "toString",
+        "moved": false,
+        "offline": false
+       }
+      ]
+     }
+    ],
+    "companies": [
+     {
+      "label": "BU 1",
+      "tb_locked": true,
+      "tb_gp": true
+     },
+     {
+      "label": "BU 2",
+      "tb_locked": true,
+      "tb_gp": false
+     },
+     {
+      "label": "BU 3",
+      "tb_locked": false,
+      "locked": true
+     },
+     {
+      "label": "BU 4",
+      "tb_locked": false,
+      "locked": false,
+      "tbx_open": "Person G"
+     },
+     {
+      "label": "BU 5"
+     }
+    ],
+    "n_bu_locked": 2,
+    "n_bu": 5
+   }
+  },
+  {
+   "id": "group-source-proto-keys",
+   "kind": "prompt",
+   "tier": "group",
+   "ov": {
+    "scope_label": "Group 1",
+    "placed": 12,
+    "mode_word": "agree",
+    "cells": [
+     {
+      "col": "Mid",
+      "pot": "Mid",
+      "label": "Solid Core",
+      "n": 4,
+      "ref": 12.5,
+      "target": 4,
+      "people": [
+       {
+        "name": "Person A",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "constructor",
+        "pot_src": "toString",
+        "moved": false,
+        "bgc_perf": "ME",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person B",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "toString",
+        "pot_src": "__proto__",
+        "moved": false,
+        "bgc_perf": "AE",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person C",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "__proto__",
+        "pot_src": "hasOwnProperty",
+        "moved": false,
+        "bgc_perf": null,
+        "bgc_pot": null
+       },
+       {
+        "name": "Person D",
+        "company": "BU 1",
+        "perf": "UA",
+        "pot": "Low",
+        "perf_src": "hasOwnProperty",
+        "pot_src": "lm",
+        "moved": false,
+        "bgc_perf": "UA",
+        "bgc_pot": "Mid"
+       },
+       {
+        "name": "Person E",
+        "company": "BU 1",
+        "perf": "ME",
+        "pot": "Mid",
+        "perf_src": "lm",
+        "pot_src": "constructor",
+        "moved": false,
+        "offline": true,
+        "bgc_perf": "ME",
+        "bgc_pot": null
+       }
+      ]
+     },
+     {
+      "col": "High",
+      "pot": "High",
+      "label": "Super Star",
+      "n": 1,
+      "ref": 5,
+      "target": 1,
+      "people": [
+       {
+        "name": "Person F",
+        "company": "BU 1",
+        "perf": "OU",
+        "pot": "High",
+        "perf_src": "constructor",
+        "pot_src": "toString",
+        "moved": false,
+        "bgc_perf": "OU",
+        "bgc_pot": "High"
+       }
+      ]
+     }
+    ]
+   }
   }
  ]
 }

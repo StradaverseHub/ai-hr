@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PM_BAND_ORDER, PM_CAREER_MOBILITY, TC_ANSWER_LABELS, TEAM_DIRECT_STAGES,
   idpRemarkOwner, idpVisibleToManager, pmApproverDone, pmBandDistance, pmLineActionableBy, readPlan, readPm, readSubmittedRemark,
-  readTeamProfiles, readTm, teamProfilesWithDirect,
+  pyInt, readTeamProfiles, readTm, teamProfilesWithDirect,
   type PlanReadHooks, type PmReadHooks, type PmTarget, type TmReadHooks,
 } from '../packs/performance/onehr/midyear-team-readers';
 import { journeyTeamProfiles, type TeamProfileRow } from '../packs/performance/onehr/midyear-team-prompt';
@@ -67,7 +67,15 @@ function planHooks(w: Record<string, any>): PlanReadHooks {
   };
 }
 
-function profiles(c: Row): { params: number[] | null; out: unknown } {
+function profiles(c: Row): unknown {
+  try {
+    return profilesRaw(c);
+  } catch (e) {
+    return { error: String((e as Error).message).split(':')[0] };
+  }
+}
+
+function profilesRaw(c: Row): { params: number[] | null; out: unknown } {
   let params: number[] | null = null;
   const got = readTeamProfiles({
     directReportIds: () => c.w.direct ?? [],
@@ -99,9 +107,9 @@ function run(c: Row): unknown {
 }
 
 describe('cases equal the fixture', () => {
-  it('has 115 cases', () => {
-    expect(rows.length).toBe(115);
-    expect(want.size).toBe(115);
+  it('has 130 cases', () => {
+    expect(rows.length).toBe(130);
+    expect(want.size).toBe(130);
   });
   for (const c of rows) {
     it(c.id, () => {
@@ -152,5 +160,18 @@ describe('privacy and the batched read', () => {
   it('direct reports join only on the Team view parts', () => {
     for (const s of TEAM_DIRECT_STAGES) expect(teamProfilesWithDirect(s)).toBe(true);
     for (const s of ['talent_box', 'calibration', 'dept_review', '', null, undefined]) expect(teamProfilesWithDirect(s)).toBe(false);
+  });
+
+  it('pyInt refuses what Python int() refuses (NaN and infinity cannot be in the JSON cases)', () => {
+    expect(() => pyInt(Number.NaN)).toThrow(/^ValueError/);
+    expect(() => pyInt(Infinity)).toThrow(/^OverflowError/);
+    expect(() => pyInt(-Infinity)).toThrow(/^OverflowError/);
+    expect(() => pyInt(undefined)).toThrow(/^TypeError/);
+    expect(() => pyInt('')).toThrow(/^ValueError/);
+    expect(() => pyInt('5.0')).toThrow(/^ValueError/);
+    expect(pyInt(' 7 ')).toBe(7);
+    expect(pyInt('1_0')).toBe(10);
+    expect(pyInt(-5.9)).toBe(-5);
+    expect(pyInt(true)).toBe(1);
   });
 });

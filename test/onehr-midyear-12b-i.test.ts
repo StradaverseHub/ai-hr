@@ -33,6 +33,11 @@ describe('wiring', () => {
   it('the first name is the plan part\'s own', () => {
     expect(teamFirstName('  person  b ')).toBe('Person');
     expect(teamFirstName(null)).toBe('them');
+    // Python's str.split() whitespace, not JS's \s: \x1c and \x85 split (JS \s does not), a BOM does not (JS \s does)
+    expect(teamFirstName('ann\x1cbob')).toBe('Ann');
+    expect(teamFirstName('ann\x85bob')).toBe('Ann');
+    expect(teamFirstName('\ufeffann bob')).toBe('\ufeffAnn');
+    expect(teamFirstName('\u3000\u00a0')).toBe('them');
   });
 
   it('9a reads the fallback only when the insight is not cached', () => {

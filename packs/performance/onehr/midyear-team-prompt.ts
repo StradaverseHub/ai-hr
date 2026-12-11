@@ -21,6 +21,7 @@
 // it shows), so no number is printed through a float path.
 import { AGENT_SCOPE_GUARD, CALIB_OPEN_PERSON_LINE, LIST_REPLY_RULE, MGR_BEHALF_RULE, STAR_COACH } from './midyear-agent-text';
 import { jsonDumps, pyFmt } from './midyear-journey-prompt';
+import { pySplit } from './midyear-kpi-import-model';
 import journeySource from './midyear-journey-prompt-source.json';
 import source from './midyear-team-prompt-source.json';
 
@@ -175,9 +176,9 @@ function tmStage(rname: string, d: TmData): string {
     jsonDumps(comps as Json);
 }
 
-/** The plan part's first name (app.py 86485): `(rname or "").split()[0].title()`, else "them". Slice 12b-i's fit fallback reads it too. */
+/** The plan part's first name (app.py 86485): `(rname or "").split()[0].title()`, else "them". `split()` is Python's whitespace set (`pySplit`), not JS's `\s`. Slice 12b-i's fit fallback reads it too. */
 export function teamFirstName(rawName: string | null | undefined): string {
-  const words = (rawName ?? '').trim().split(/\s+/).filter(Boolean);
+  const words = pySplit(rawName ?? '');
   return words.length ? pyTitle(words[0]) : T.them;
 }
 

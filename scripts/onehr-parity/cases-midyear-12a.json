@@ -8597,6 +8597,474 @@
    }
   },
   {
+   "id": "pf_int_err_empty",
+   "kind": "profiles",
+   "reportIds": [
+    ""
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_float_str",
+   "kind": "profiles",
+   "reportIds": [
+    "5.0"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_none",
+   "kind": "profiles",
+   "reportIds": [
+    null
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_abc",
+   "kind": "profiles",
+   "reportIds": [
+    "abc"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_nan_str",
+   "kind": "profiles",
+   "reportIds": [
+    "nan"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_lead_us",
+   "kind": "profiles",
+   "reportIds": [
+    "_1"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_dbl_us",
+   "kind": "profiles",
+   "reportIds": [
+    "1__0"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_trail_us",
+   "kind": "profiles",
+   "reportIds": [
+    "1_"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_err_list",
+   "kind": "profiles",
+   "reportIds": [
+    [
+     1
+    ]
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_spaces",
+   "kind": "profiles",
+   "reportIds": [
+    " 7 "
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_plus",
+   "kind": "profiles",
+   "reportIds": [
+    "+3"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_us",
+   "kind": "profiles",
+   "reportIds": [
+    "1_0"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_float",
+   "kind": "profiles",
+   "reportIds": [
+    5.0,
+    5.9
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_bool",
+   "kind": "profiles",
+   "reportIds": [
+    true
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
+   "id": "pf_int_ok_unicode_ws",
+   "kind": "profiles",
+   "reportIds": [
+    "\u00a07\u3000"
+   ],
+   "withDirect": true,
+   "w": {
+    "direct": [
+     12
+    ],
+    "rows": [
+     {
+      "full_name": "Person B",
+      "employee_id": "P0002",
+      "job_title": null,
+      "job_grade": "H",
+      "department": null,
+      "company": null,
+      "business_group": "BG1",
+      "employment_type": null,
+      "joined_date": "2020-01-01",
+      "confirmation_date": null,
+      "years_of_service": 0,
+      "position_start_date": null,
+      "work_location": "KL",
+      "line_manager": null
+     }
+    ]
+   }
+  },
+  {
    "id": "constants",
    "kind": "constants"
   }

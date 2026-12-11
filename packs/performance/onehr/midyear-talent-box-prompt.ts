@@ -18,8 +18,9 @@
 //
 // Privacy by construction: `ov` carries bands and sources for the people on screen, exactly what OneHR's prompt shows. Past talent
 // status DATA is never an input: only the brief that names the past_talent tool is here, as in OneHR.
-// Python floats that are whole numbers print as "12.0" in json.dumps and "12" here: `ref` / `target` are ints or fractions.
-import { jsonDumps } from './midyear-journey-prompt';
+// `ref` (the box's reference %) is ALWAYS a Python float in OneHR (`talent_cell_reference`: `round(perf * target / 100.0, 2)`), so
+// json.dumps prints a whole one as "49.0" / "0.0": `boxesOf` wraps it in `PyFloat`. `target` (`round(total * tgt / 100.0)`) is an int.
+import { jsonDumps, PyFloat } from './midyear-journey-prompt';
 import { lateAgentNote } from './midyear-leader-prompt';
 import leader from './midyear-leader-prompt-source.json';
 import source from './midyear-talent-box-prompt-source.json';
@@ -27,7 +28,7 @@ import source from './midyear-talent-box-prompt-source.json';
 const T = source.text as Record<string, string>;
 const SOURCE_LABEL = source.sourceLabel as Record<string, string>;
 
-type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
+type Json = null | boolean | number | string | PyFloat | Json[] | { [k: string]: Json };
 type Raw = boolean | number | string | null | undefined;
 
 /** Python truthiness for the values `ov` carries. */
@@ -240,7 +241,7 @@ function boxesOf(ov: TbOverview): Json {
     box: fmt(T.boxKey, c.col, c.pot),
     category: c.label,
     n: c.n,
-    reference_pct: c.ref,
+    reference_pct: c.ref === null || c.ref === undefined ? null : new PyFloat(c.ref),
     target_n: c.target,
   }));
 }
@@ -256,9 +257,9 @@ function peopleOf(ov: TbOverview): Json {
         business_unit: p.company ?? null,
         box: fmt(T.boxKey, c.col, c.pot),
         performance_band: p.perf,
-        performance_from: ps !== null && ps in SOURCE_LABEL ? SOURCE_LABEL[ps] : ps,
+        performance_from: ps !== null && Object.hasOwn(SOURCE_LABEL, ps) ? SOURCE_LABEL[ps] : ps,
         potential_band: p.pot,
-        potential_from: qs !== null && qs in SOURCE_LABEL ? SOURCE_LABEL[qs] : qs,
+        potential_from: qs !== null && Object.hasOwn(SOURCE_LABEL, qs) ? SOURCE_LABEL[qs] : qs,
         moved_here: p.moved,
         ...(p.offline ? { offline: true } : {}),
       });
@@ -312,6 +313,11 @@ function groupSystem(ov: TbOverview, boxes: Json, people: Json, nDflt: number, l
         bgc.push({ name: p.name, bg_ceo_side: or(p.bgc_perf, '-') + ' / ' + or(p.bgc_pot, '-') });
       }
     }
+  }
+  // OneHR reads `ov["companies"]` only when `group_pills` is on: a missing key is a KeyError, a null one a TypeError (`len(None)`).
+  if (ov.group_pills) {
+    if (!Object.hasOwn(ov, 'companies')) throw new Error('KeyError: companies');
+    if (ov.companies === null) throw new Error("TypeError: object of type 'NoneType' has no len()");
   }
   const companies = ov.companies ?? [];
   const parts = [
