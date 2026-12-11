@@ -30,9 +30,9 @@ MUTANTS = (
     ("_kti_in", "out += db.execute", "out = db.execute", "in-accumulate"),
     # _kti_classify
     ("_kti_classify", "cid = period[\"id\"]", "cid = 5", "cl-cycle"),
-    ("_kti_classify", "WHERE cycle_id=%d AND subject_id IN (%%s)\" % int(cid), sids)", "WHERE subject_id IN (%%s)\" % 0, sids)", "cl-targets-cycle"),
+    ("_kti_classify", "WHERE cycle_id=%d AND subject_id IN (%%s)\" % int(cid)", "WHERE subject_id IN (%%s)\" % ()", "cl-targets-cycle"),
     ("_kti_classify", "sids = sorted({r[\"subject_id\"] for r in valid})", "sids = sorted({r[\"subject_id\"] for r in valid[:1]})", "cl-sids-all"),
-    ("_kti_classify", "DISTINCT kpi_target_id FROM pm_kpi_approvals", "DISTINCT kpi_target_id FROM pm_kpi_approvals WHERE id < 0", "cl-acted-read"),
+    ("_kti_classify", "pm_kpi_approvals WHERE kpi_target_id IN (%s)", "pm_kpi_approvals WHERE 0 AND kpi_target_id IN (%s)", "cl-acted-read"),
     ("_kti_classify", "ORDER BY kpi_target_id, seq", "ORDER BY kpi_target_id, seq DESC", "cl-chain-order"),
     ("_kti_classify", "{a for v in chain.values() for a in v} | {a for r in valid for a in r[\"approver_ids\"]}",
      "{a for v in chain.values() for a in v}", "cl-names-file-approvers"),
@@ -55,7 +55,6 @@ MUTANTS = (
     ("_kti_classify", "r[\"skip\"] = \"bu\"\n            continue", "r[\"skip\"] = \"bu\"", "cl-bu-continue"),
     ("_kti_classify", "if not _kti_same_scale(t, r):", "if False:", "cl-scale-change"),
     ("_kti_classify", "if _kti_num(t[\"weightage\"]) != _kti_num(r[\"weightage\"]):", "if False:", "cl-weight-change"),
-    ("_kti_classify", "\"%g%%\" % (t[\"weightage\"] or 0)", "\"%g%%\" % (t[\"weightage\"])", "cl-weight-old-none"),
     ("_kti_classify", "(\"Method\", \"method\"), ", "", "cl-field-method"),
     ("_kti_classify", "(\"Unit\", \"unit\"), ", "", "cl-field-unit"),
     ("_kti_classify", "(\"Category\", \"category\"),", "", "cl-field-category"),
@@ -92,7 +91,6 @@ MUTANTS = (
     ("_kti_ctx", "groups = sorted({r[\"business_group\"] for r in rows})", "groups = sorted({r[\"business_group\"] for r in rows[:1]})", "ctx-lib-groups"),
     ("_kti_ctx", "after.setdefault(sid, {})[n] = (t[\"weightage\"] or 0, _kpi_key(kpi_line_base(n, t[\"focus\"])))",
      "after.setdefault(sid, {})[n] = (t[\"weightage\"] or 0, _kpi_key(n))", "ctx-after-focus-base"),
-    ("_kti_ctx", "after.setdefault(sid, {})[n] = (t[\"weightage\"] or 0,", "after.setdefault(sid, {})[n] = (t[\"weightage\"],", "ctx-after-weight-none"),
     ("_kti_ctx", "        if not r[\"skip\"]:\n            after.setdefault", "        if True:\n            after.setdefault", "ctx-after-skip"),
     ("_kti_ctx", "after.setdefault(r[\"subject_id\"], {})[r[\"kpi_name\"]] = (r[\"weightage\"] or 0, _kpi_key(r[\"base_name\"]))",
      "after.setdefault(r[\"subject_id\"], {})[r[\"kpi_name\"]] = (0, _kpi_key(r[\"base_name\"]))", "ctx-after-file-weight"),
@@ -214,24 +212,30 @@ MUTANTS = (
     # pure helpers run by the step (slice 8 rules, hit again through this path)
     ("_kti_pick_setup", "return exact[:1]\n    root =", "return exact\n    root =", "ps-exact-one"),
     ("_kti_lib_row", "here.sort(key=lambda x: x[\"id\"])", "here.sort(key=lambda x: -x[\"id\"])", "lib-template-first"),
+    # Opus review fixes (11 Dec): blank-company units, and guards the first sweep had no case for
+    ("_kti_units", "if (co or \"\").strip()}", "if co}", "units-blank"),
+    ("_kti_row_options", "if (x[1] or \"\").strip()}", "if x[1]}", "ro-xgroup-blank"),
+    ("_kti_row_options", "key=lambda x: (display_company(x[0], x[1]) or \"\").lower())", "key=lambda x: (x[1] or \"\").lower())", "xg-sort"),
+    ("_kti_row_options", "sorted(by_root.get((bg, rk_used), []), key=lambda x: _kpi_key(x[\"kpi_name\"]))", "by_root.get((bg, rk_used), [])", "ps-sorted"),
+    ("_kti_row_options", "for t in (display_company(bg, co), co)) for co in targets)]", "for t in (co,)) for co in targets)]", "var-display"),
+    ("_kti_row_options", "_kti_lib_row(c[\"libs\"], bg, rk_used, co)", "_kti_lib_row(c[\"libs\"], bg, base_key, co)", "lib-rk-used"),
 )
 
 # Equivalent mutants: no output of any case can move, each with the reason (the derive result is asserted unchanged below).
 EQUIVALENT = (
-    # a company of only white space can never name a unit: its terms tidy to nothing and are dropped (_kti_unit_terms / _kti_names)
     # ctx-order-company: by_unit is keyed per company and every reader filters by company, so the cross-company row order is never seen
     # _kti_qualifier("") is "" and _kti_names(<anything>, "") is False, so the root's empty qualifier already fails `all(any(...))`
-    # a blank unit cannot be named either (see the first note), in the other-group list
     # alias into_name is never empty (the library refuses it), so `alias_of or <setup name>` always takes alias_of
     # first["kind"] == "saved" means options[0] is the first saved option: the `next(...)` finds that same row
     # terms only feed `any(...)`, so a duplicate term changes nothing
-    ("_kti_units", "if (co or \"\").strip()}", "if co}", "units-blank"),
+    # pm_kpi_targets.weightage is REAL NOT NULL in OneHR, so `weightage or 0` only ever sees a number: the `or 0` changes nothing (the two weight-none mutants)
     ("_kti_ctx", "ORDER BY company, kpi_name", "ORDER BY company DESC, kpi_name", "ctx-order-company"),
     ("_kti_row_options", "and _kti_qualifier(x[\"kpi_name\"]) and all(", "and all(", "ro-variants-qualifier"),
-    ("_kti_row_options", "if (x[1] or \"\").strip()}", "if x[1]}", "ro-xgroup-blank"),
     ("_kti_row_options", "\"alias\": \"Library alias of %s\" % (alias_of or s[\"kpi_name\"])", "\"alias\": \"Library alias of %s\" % s[\"kpi_name\"]", "ro-alias-words"),
     ("_kti_row_options", "s0 = next(x for k, x, co, _b in options if k == \"saved\")", "s0 = options[0][1]", "ro-s0"),
     ("_kti_unit_terms", "t.lower() not in seen", "True", "terms-dedup"),
+    ("_kti_classify", "\"%g%%\" % (t[\"weightage\"] or 0)", "\"%g%%\" % (t[\"weightage\"])", "cl-weight-old-none"),
+    ("_kti_ctx", "after.setdefault(sid, {})[n] = (t[\"weightage\"] or 0,", "after.setdefault(sid, {})[n] = (t[\"weightage\"],", "ctx-after-weight-none"),
 )
 
 
@@ -246,7 +250,7 @@ class MidYear13a(unittest.TestCase):
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 185)
+        self.assertEqual(len(CASES), 192)
 
     def test_equivalent_mutants_move_nothing(self):
         for name, old, new, guard in EQUIVALENT:

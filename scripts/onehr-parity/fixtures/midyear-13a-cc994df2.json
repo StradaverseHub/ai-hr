@@ -6,6 +6,31 @@
    "app.py": "cf2283e7676941ce0713f0e4a19286716fdacdb4f4c29809e6dd9cf2a89cdd9e"
   },
   "definitions": {
+   "PROPER_KEEP_UPPER@cc994df2": {
+    "file": "app.py",
+    "line": 15453,
+    "sourceSha256": "16529a5bbc7e7213e5ec7da1a75b47147c9c8e9eabcfc251e835892ff5f6682a"
+   },
+   "PROPER_SMALL@cc994df2": {
+    "file": "app.py",
+    "line": 15459,
+    "sourceSha256": "6aadfd4a9a775cdfe14984e3e8f15a2f32db04e3f3953c6474ad78d27b9d6b83"
+   },
+   "PROPER_ROMAN@cc994df2": {
+    "file": "app.py",
+    "line": 15460,
+    "sourceSha256": "e6517a2419134cddb02f9ec357f305c8e4ad898e9bbe21e492238c156cd242a0"
+   },
+   "_PROPER_SPLIT@cc994df2": {
+    "file": "app.py",
+    "line": 15461,
+    "sourceSha256": "a9ad2abca90a499f148db5127079619fe4be72c1aabfc82ade763af2db1f06c4"
+   },
+   "proper_name@cc994df2": {
+    "file": "app.py",
+    "line": 15464,
+    "sourceSha256": "0da6ffcfd2668aab8f72c1bba924eab635ae5a37e8f2e8d905ae72a2357c13e2"
+   },
    "_KTI_BU_WHY@cc994df2": {
     "file": "app.py",
     "line": 47489,
@@ -186,11 +211,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -235,11 +260,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -289,11 +314,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -349,11 +374,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": 1,
        "rate2": 2,
        "rate3": 3,
@@ -409,11 +434,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -469,11 +494,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -524,11 +549,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -579,11 +604,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -639,11 +664,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "RM (mil)",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -699,11 +724,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -727,7 +752,7 @@
    }
   },
   {
-   "id": "cl_weight_old_none",
+   "id": "cl_weight_old_zero",
    "expected": {
     "valid": [
      {
@@ -758,12 +783,12 @@
        "subject_id": 1,
        "kpi_name": "Sales",
        "bu_kpi_id": null,
-       "weightage": null,
-       "method": "More",
+       "weightage": 0.0,
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -814,11 +839,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -854,8 +879,8 @@
       "changes": [
        [
         "Method",
-        "More",
-        "Less"
+        "more",
+        "less"
        ],
        [
         "Moderator",
@@ -874,11 +899,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -934,11 +959,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -994,11 +1019,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1054,11 +1079,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "Old words",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1114,11 +1139,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1169,11 +1194,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": null,
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1229,11 +1254,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "Old",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1279,8 +1304,8 @@
        ],
        [
         "Method",
-        "More",
-        "Less"
+        "more",
+        "less"
        ],
        [
         "Unit",
@@ -1319,11 +1344,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1374,11 +1399,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1429,11 +1454,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1484,11 +1509,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1539,11 +1564,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1594,11 +1619,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1649,11 +1674,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1698,11 +1723,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1753,11 +1778,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1802,11 +1827,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1851,11 +1876,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1911,11 +1936,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1933,11 +1958,11 @@
        "kpi_name": "Other",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -1982,11 +2007,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": 4,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2042,11 +2067,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": 0,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2091,11 +2116,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": 4,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2148,11 +2173,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2197,11 +2222,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": 4,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2257,11 +2282,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2317,11 +2342,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2440,11 +2465,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2514,11 +2539,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2538,11 +2563,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2612,11 +2637,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2634,11 +2659,11 @@
        "kpi_name": "Cost",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2694,11 +2719,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2749,11 +2774,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2771,11 +2796,11 @@
        "kpi_name": "Cost",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -2793,11 +2818,11 @@
        "kpi_name": "Ops",
        "bu_kpi_id": 2,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -3024,11 +3049,11 @@
        "kpi_name": "Sales",
        "bu_kpi_id": 3,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -3150,6 +3175,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -3245,6 +3275,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -3330,6 +3365,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -3425,6 +3465,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -3520,6 +3565,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -3615,6 +3665,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -3755,6 +3810,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -3850,6 +3910,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -3945,6 +4010,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -4040,6 +4110,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -4135,6 +4210,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -4230,6 +4310,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -4325,6 +4410,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -4420,6 +4510,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -4547,11 +4642,11 @@
        "kpi_name": "PAT",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -4675,11 +4770,11 @@
        "kpi_name": "PAT",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -4807,11 +4902,11 @@
        "kpi_name": "PAT",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -4906,6 +5001,11 @@
      ],
      [
       "locked",
+      1
+     ],
+     [
+      "covers",
+      1,
       1
      ]
     ]
@@ -5002,6 +5102,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -5097,6 +5202,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -5192,6 +5302,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -5287,6 +5402,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -5382,6 +5502,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -5408,11 +5533,11 @@
        "kpi_name": "PAT",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -5504,6 +5629,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -5536,11 +5666,11 @@
        "kpi_name": "PAT",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -5635,6 +5765,11 @@
      ],
      [
       "locked",
+      1
+     ],
+     [
+      "covers",
+      1,
       1
      ]
     ]
@@ -5786,12 +5921,22 @@
       }
      ],
      [
+      "covers",
+      1,
+      1
+     ],
+     [
       "weight",
       1,
       1,
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -5887,6 +6032,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -6356,6 +6506,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -6451,6 +6606,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -6546,6 +6706,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -7587,11 +7752,11 @@
        "kpi_name": "PAT",
        "bu_kpi_id": null,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -7721,11 +7886,11 @@
        "kpi_name": "Old",
        "bu_kpi_id": null,
        "weightage": 12.5,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -7743,11 +7908,11 @@
        "kpi_name": "Gone",
        "bu_kpi_id": null,
        "weightage": 7.25,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -7891,11 +8056,11 @@
        "kpi_name": "PAT",
        "bu_kpi_id": null,
        "weightage": 40.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -7913,11 +8078,11 @@
        "kpi_name": "Cost",
        "bu_kpi_id": null,
        "weightage": 25.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -8458,6 +8623,11 @@
       }
      ],
      [
+      "covers",
+      1,
+      1
+     ],
+     [
       "guest",
       1,
       2,
@@ -8656,6 +8826,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -9026,7 +9201,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -9036,12 +9211,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "Unit Three",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -9064,7 +9239,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -9169,7 +9344,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -9179,12 +9354,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "Unit Three",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -9207,7 +9382,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -9312,7 +9487,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -9322,12 +9497,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "Unit Three",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -9350,7 +9525,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -9455,7 +9630,7 @@
        "why_text": "Setup is closed. It goes in as their own line.",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -9465,12 +9640,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "Unit Three",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -9493,7 +9668,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -10042,6 +10217,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -10137,6 +10317,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -10328,6 +10513,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -10417,7 +10607,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -10427,12 +10617,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "Unit Two",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -10455,7 +10645,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -11062,6 +11252,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -11297,7 +11492,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -11307,12 +11502,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -11335,7 +11530,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -11488,7 +11683,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -11498,12 +11693,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -11526,7 +11721,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -11635,7 +11830,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -11645,12 +11840,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -11673,7 +11868,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -11782,7 +11977,7 @@
        "why_text": "Setup is closed. It goes in as their own line.",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -11792,12 +11987,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -11820,7 +12015,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -12179,7 +12374,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -12189,12 +12384,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -12217,7 +12412,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -12386,7 +12581,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -12396,12 +12591,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -12424,7 +12619,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       },
       "new|BG2|Other Unit|pat": {
        "gkey": "new|BG2|Other Unit|pat",
@@ -12438,7 +12633,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 2,
@@ -12448,12 +12643,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG2",
           "company": "Other Unit",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -12476,7 +12671,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -12701,7 +12896,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 2,
          "row": {
           "row": 1,
@@ -12711,12 +12906,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -12739,7 +12934,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 2 lines"
         },
         {
-         "id": "214ee480",
+         "id": "d0c684f5",
          "n": 1,
          "row": {
           "row": 3,
@@ -12749,12 +12944,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -12777,7 +12972,7 @@
          "text": "Threshold \u2013 \u00b7 Target 90 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -12950,45 +13145,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "214ee480",
-         "n": 1,
-         "row": {
-          "row": 2,
-          "eid": "P0002",
-          "subject_id": 2,
-          "subject_name": "Person B",
-          "job": "Job",
-          "kpi_name": "PAT",
-          "base_name": "PAT",
-          "focus": "",
-          "description": "",
-          "business_group": "BG1",
-          "company": "Unit One",
-          "weightage": 20,
-          "method": "More",
-          "unit": "%",
-          "category": "",
-          "approver_ids": [
-           9
-          ],
-          "rate1": null,
-          "rate2": null,
-          "rate3": null,
-          "rate4": null,
-          "rate5": null,
-          "threshold": null,
-          "target": 90,
-          "multiple": null,
-          "excellence": null,
-          "existing_id": null,
-          "skip": null,
-          "changes": []
-         },
-         "scale": "Threshold \u2013 \u00b7 Target 90 %",
-         "text": "Threshold \u2013 \u00b7 Target 90 % \u00b7 1 line"
-        },
-        {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -12998,12 +13155,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -13024,6 +13181,44 @@
          },
          "scale": "Threshold \u2013 \u00b7 Target 100 %",
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
+        },
+        {
+         "id": "d0c684f5",
+         "n": 1,
+         "row": {
+          "row": 2,
+          "eid": "P0002",
+          "subject_id": 2,
+          "subject_name": "Person B",
+          "job": "Job",
+          "kpi_name": "PAT",
+          "base_name": "PAT",
+          "focus": null,
+          "description": "",
+          "business_group": "BG1",
+          "company": "Unit One",
+          "weightage": 20,
+          "method": "more",
+          "unit": "%",
+          "category": "",
+          "approver_ids": [
+           9
+          ],
+          "rate1": null,
+          "rate2": null,
+          "rate3": null,
+          "rate4": null,
+          "rate5": null,
+          "threshold": null,
+          "target": 90,
+          "multiple": null,
+          "excellence": null,
+          "existing_id": null,
+          "skip": null,
+          "changes": []
+         },
+         "scale": "Threshold \u2013 \u00b7 Target 90 %",
+         "text": "Threshold \u2013 \u00b7 Target 90 % \u00b7 1 line"
         }
        ],
        "default": null
@@ -13307,7 +13502,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 2,
          "row": {
           "row": 1,
@@ -13317,12 +13512,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -13345,7 +13540,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 2 lines"
         },
         {
-         "id": "518b0249",
+         "id": "0201f00f",
          "n": 1,
          "row": {
           "row": 2,
@@ -13355,12 +13550,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "RM",
           "category": "",
           "approver_ids": [
@@ -13383,7 +13578,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 RM \u00b7 1 line"
         },
         {
-         "id": "e8f13211",
+         "id": "26a295ab",
          "n": 1,
          "row": {
           "row": 4,
@@ -13393,12 +13588,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -13421,7 +13616,7 @@
          "text": "Threshold \u2013 \u00b7 Target 80 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -13654,7 +13849,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "ae274ba1",
+         "id": "f23102ff",
          "n": 2,
          "row": {
           "row": 1,
@@ -13664,12 +13859,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -13692,7 +13887,7 @@
          "text": "Threshold 10 \u00b7 Target \u2013 % \u00b7 2 lines"
         },
         {
-         "id": "5113e3e7",
+         "id": "fe4f8598",
          "n": 1,
          "row": {
           "row": 2,
@@ -13702,12 +13897,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "Less",
+          "method": "less",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -13730,7 +13925,7 @@
          "text": "Threshold 10 \u00b7 Target \u2013 % \u00b7 1 line"
         }
        ],
-       "default": "ae274ba1"
+       "default": "f23102ff"
       }
      },
      "open": true,
@@ -13903,7 +14098,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -13913,12 +14108,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -13941,7 +14136,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       },
       "new|BG1|Unit One|margin": {
        "gkey": "new|BG1|Unit One|margin",
@@ -13955,7 +14150,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 2,
@@ -13965,12 +14160,12 @@
           "job": "Job",
           "kpi_name": "Margin",
           "base_name": "Margin",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -13993,7 +14188,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -14118,7 +14313,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -14128,12 +14323,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "Unit Two and Unit Three",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -14156,7 +14351,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       },
       "new|BG1|Unit Two|pat": {
        "gkey": "new|BG1|Unit Two|pat",
@@ -14170,7 +14365,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -14180,12 +14375,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "Unit Two and Unit Three",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -14208,7 +14403,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -14458,7 +14653,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -14468,12 +14663,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "Unit Three",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -14496,7 +14691,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -14520,6 +14715,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      2
      ],
      [
       "guest",
@@ -14734,6 +14934,11 @@
       }
      ],
      [
+      "covers",
+      1,
+      2
+     ],
+     [
       "weight",
       1,
       1,
@@ -14742,12 +14947,22 @@
       }
      ],
      [
+      "covers",
+      1,
+      1
+     ],
+     [
       "weight",
       2,
       1,
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      2,
+      1
      ]
     ]
    }
@@ -14940,11 +15155,11 @@
        "kpi_name": "PAT",
        "bu_kpi_id": 9,
        "weightage": 20.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -15036,6 +15251,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -15526,12 +15746,12 @@
        "subject_id": 1,
        "kpi_name": "Legacy",
        "bu_kpi_id": null,
-       "weightage": null,
-       "method": "More",
+       "weightage": 0.0,
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -15665,11 +15885,11 @@
        "kpi_name": "Cost",
        "bu_kpi_id": null,
        "weightage": 5.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -15790,7 +16010,7 @@
        "kpi_name": "PAT \u00b7 Retail",
        "bu_kpi_id": null,
        "weightage": 5.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
@@ -15812,11 +16032,11 @@
        "kpi_name": "Cost",
        "bu_kpi_id": null,
        "weightage": 6.0,
-       "method": "More",
+       "method": "more",
        "unit": "%",
        "category": "",
        "description": "",
-       "focus": "",
+       "focus": null,
        "rate1": null,
        "rate2": null,
        "rate3": null,
@@ -16094,7 +16314,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -16104,12 +16324,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "Unit Seven",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -16132,7 +16352,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -17186,6 +17406,11 @@
       {
        "weightage": 20
       }
+     ],
+     [
+      "covers",
+      1,
+      1
      ]
     ]
    }
@@ -17460,7 +17685,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 2,
          "row": {
           "row": 1,
@@ -17470,12 +17695,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -17498,7 +17723,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 2 lines"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       },
       "new|BG1|Unit One|margin": {
        "gkey": "new|BG1|Unit One|margin",
@@ -17512,7 +17737,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 2,
@@ -17522,12 +17747,12 @@
           "job": "Job",
           "kpi_name": "Margin",
           "base_name": "Margin",
-          "focus": "",
+          "focus": null,
           "description": "",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -17550,7 +17775,7 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
       }
      },
      "open": true,
@@ -17663,7 +17888,7 @@
        "why_text": "",
        "targets": [
         {
-         "id": "309a369b",
+         "id": "5bc75526",
          "n": 1,
          "row": {
           "row": 1,
@@ -17673,12 +17898,12 @@
           "job": "Job",
           "kpi_name": "PAT",
           "base_name": "PAT",
-          "focus": "",
+          "focus": null,
           "description": "Unit Three",
           "business_group": "BG1",
           "company": "Unit One",
           "weightage": 20,
-          "method": "More",
+          "method": "more",
           "unit": "%",
           "category": "",
           "approver_ids": [
@@ -17701,7 +17926,682 @@
          "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
         }
        ],
-       "default": "309a369b"
+       "default": "5bc75526"
+      }
+     },
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "m_blank_org_unit_named",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "",
+       "options": [
+        {
+         "kind": "saved",
+         "setup_id": 1,
+         "co": "Unit One",
+         "unit": "Unit One",
+         "setup_name": "PAT",
+         "own_unit": true,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 10.0,
+         "value": "bu"
+        }
+       ],
+       "rec": "bu",
+       "alias_of": null,
+       "existing_id": null,
+       "how": "Same name",
+       "kind": "own",
+       "setup_id": 1,
+       "setup_name": "PAT",
+       "target_unit": "Unit One",
+       "gkey": "s|1",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "each person's own",
+       "unit_weight": 10.0,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ],
+     [
+      "weight",
+      1,
+      1,
+      {
+       "weightage": 20
+      }
+     ],
+     [
+      "covers",
+      1,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "m_blank_setup_company_named",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "",
+       "options": [
+        {
+         "kind": "saved",
+         "setup_id": 1,
+         "co": "Unit One",
+         "unit": "Unit One",
+         "setup_name": "PAT",
+         "own_unit": true,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 10.0,
+         "value": "bu"
+        }
+       ],
+       "rec": "bu",
+       "alias_of": null,
+       "existing_id": null,
+       "how": "Same name",
+       "kind": "own",
+       "setup_id": 1,
+       "setup_name": "PAT",
+       "target_unit": "Unit One",
+       "gkey": "s|1",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "each person's own",
+       "unit_weight": 10.0,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ],
+     [
+      "weight",
+      1,
+      1,
+      {
+       "weightage": 20
+      }
+     ],
+     [
+      "covers",
+      1,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "m_blank_other_group_unit",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ],
+     [
+      "buNames",
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "m_xgroup_units_sorted_by_display",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "",
+       "options": [],
+       "rec": null,
+       "alias_of": null,
+       "existing_id": null,
+       "kind": "info",
+       "status": "info",
+       "why": "xgroup",
+       "gkey": "info|pat",
+       "target_unit": "Other Unit",
+       "how": "Description names Other Unit",
+       "setup_id": null,
+       "setup_name": "PAT",
+       "unit_target": "",
+       "same": false,
+       "unit_weight": null,
+       "weight_rule": "",
+       "why_text": "Names Other Unit, another business group: it goes in as their own line."
+      }
+     ],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "m_pick_setup_sorted_by_key",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "Unit Two alpha Beta",
+       "options": [
+        {
+         "kind": "saved",
+         "setup_id": 3,
+         "co": "Unit Two",
+         "unit": "Unit Two",
+         "setup_name": "PAT: alpha",
+         "own_unit": false,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 20,
+         "value": "bu:3"
+        },
+        {
+         "kind": "saved",
+         "setup_id": 4,
+         "co": "Unit Two",
+         "unit": "Unit Two",
+         "setup_name": "PAT: Beta",
+         "own_unit": false,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 20,
+         "value": "bu:4"
+        }
+       ],
+       "rec": null,
+       "alias_of": null,
+       "existing_id": null,
+       "how": "Description names Unit Two",
+       "kind": "other",
+       "setup_id": 3,
+       "setup_name": "PAT: alpha",
+       "target_unit": "Unit Two",
+       "gkey": "s|3",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "theirs, from the file",
+       "unit_weight": 20,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ],
+     [
+      "guest",
+      1,
+      3,
+      1,
+      20,
+      [],
+      0.0
+     ],
+     [
+      "guest",
+      1,
+      4,
+      1,
+      20,
+      [],
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "m_variant_names_display",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "Unit Two and Unit Three",
+       "options": [
+        {
+         "kind": "saved",
+         "setup_id": 6,
+         "co": "Unit Two",
+         "unit": "Alpha Two",
+         "setup_name": "PAT: Alpha Two & Unit Three",
+         "own_unit": false,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 20,
+         "value": "bu"
+        }
+       ],
+       "rec": "bu",
+       "alias_of": null,
+       "existing_id": null,
+       "how": "Description names 2 units",
+       "kind": "other",
+       "setup_id": 6,
+       "setup_name": "PAT: Alpha Two & Unit Three",
+       "target_unit": "Alpha Two",
+       "gkey": "s|6",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "theirs, from the file",
+       "unit_weight": 20,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ],
+     [
+      "guest",
+      1,
+      6,
+      1,
+      20,
+      [],
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "m_lib_row_uses_root_key",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT: Retail",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT: Retail",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT: Retail",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "Unit Two",
+       "options": [
+        {
+         "kind": "new",
+         "setup_id": null,
+         "co": "Unit Two",
+         "unit": "Unit Two",
+         "setup_name": "PAT",
+         "lib_id": 1,
+         "bu_here": true,
+         "own_unit": false,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 20,
+         "gkey": "new|BG1|Unit Two|pat",
+         "value": "new"
+        }
+       ],
+       "rec": "new",
+       "alias_of": null,
+       "existing_id": null,
+       "how": "Description names Unit Two",
+       "kind": "new",
+       "setup_id": null,
+       "setup_name": "PAT",
+       "target_unit": "Unit Two",
+       "gkey": "new|BG1|Unit Two|pat",
+       "unit_target": "",
+       "same": false,
+       "weight_rule": "each person's own, from the file",
+       "unit_weight": null,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {
+      "new|BG1|Unit Two|pat": {
+       "gkey": "new|BG1|Unit Two|pat",
+       "bg": "BG1",
+       "co": "Unit Two",
+       "unit": "Unit Two",
+       "kpi": "PAT",
+       "lib_id": 1,
+       "bu_here": true,
+       "why": null,
+       "why_text": "",
+       "targets": [
+        {
+         "id": "5bc75526",
+         "n": 1,
+         "row": {
+          "row": 1,
+          "eid": "P0001",
+          "subject_id": 1,
+          "subject_name": "Person A",
+          "job": "Job",
+          "kpi_name": "PAT: Retail",
+          "base_name": "PAT: Retail",
+          "focus": null,
+          "description": "Unit Two",
+          "business_group": "BG1",
+          "company": "Unit One",
+          "weightage": 20,
+          "method": "more",
+          "unit": "%",
+          "category": "",
+          "approver_ids": [
+           9
+          ],
+          "rate1": null,
+          "rate2": null,
+          "rate3": null,
+          "rate4": null,
+          "rate5": null,
+          "threshold": null,
+          "target": 100,
+          "multiple": null,
+          "excellence": null,
+          "existing_id": null,
+          "skip": null,
+          "changes": []
+         },
+         "scale": "Threshold \u2013 \u00b7 Target 100 %",
+         "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
+        }
+       ],
+       "default": "5bc75526"
       }
      },
      "open": true,

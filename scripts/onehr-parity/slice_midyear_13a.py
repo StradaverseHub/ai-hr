@@ -9,7 +9,9 @@ pm_kpi_aliases, pm_kpi_library, org_units), so every WHERE / ORDER BY the port's
 Named shims (each fed from the case's world `w`): display_company (w.display "bg|co" -> name, else the company), pm_bu_level_names
 (w.buNames[<person id>]), _bu_kpi_state (w.state), _bu_add_cycle_refusal (w.cycleWhy), _bu_kpi_weight (w.weights[<setup id>], else the
 setup's weight), _bu_kpi_covers (setup id not in w.notCovers), _bu_line_locked (w.locked), _bu_guest_refusal (w.guest[<setup id>]),
-kpi_unit_normalise (tidy, "RM(Mil)" -> "RM (mil)"), KPI_FOCUS_SEP. The writers' own rules (`_bu_*`) are slices 13c; their arguments are
+kpi_unit_normalise (a SHIM, tidy, "RM(Mil)" -> "RM (mil)": NOT OneHR's real rule, which part 2 must port itself), KPI_FOCUS_SEP.
+Schema CHECKs and defaults are OneHR's own (users.role user/admin, method more/less, carriers, weight_mode, NOT NULLs). display_company falls back to
+OneHR's real proper_name, as the app does. The writers' own rules (`_bu_*`) are slices 13c; their arguments are
 RECORDED (`calls`) so the port is held to passing the same ones. Case kinds: classify, matches, in.
 """
 import argparse
@@ -30,24 +32,27 @@ FIXTURE_PATH = os.path.join(HERE, "fixtures", "midyear-13a-%s.json" % SHA)
 
 APP_DEFS = ("_kti_in", "_kti_classify", "_kti_ctx", "_kti_units", "_kti_info", "_kti_row_options", "_kti_bu_matches",
             "_kti_num", "_kti_scale_text", "_kti_same_scale", "_kti_names", "_kti_qualifier", "_kti_unit_terms", "_kti_named_in",
-            "_kti_pick_setup", "_kti_lib_row", "_kti_target_sig", "_kti_sig_id", "_kpi_key", "_bu_root", "kpi_line_base")
-APP_CONSTANTS = ("_BU_SCALE_COLS", "_KTI_BU_WHY", "_KTI_WORD", "_KTI_FIELDS")
+            "_kti_pick_setup", "_kti_lib_row", "_kti_target_sig", "_kti_sig_id", "_kpi_key", "_bu_root", "kpi_line_base", "proper_name")
+APP_CONSTANTS = ("_BU_SCALE_COLS", "_KTI_BU_WHY", "_KTI_WORD", "_KTI_FIELDS",
+                 "PROPER_KEEP_UPPER", "PROPER_SMALL", "PROPER_ROMAN", "_PROPER_SPLIT")
 
 SCALE = ("rate1", "rate2", "rate3", "rate4", "rate5", "threshold", "target", "multiple", "excellence")
 SCHEMA = """
 CREATE TABLE pm_kpi_targets (id INTEGER PRIMARY KEY, cycle_id INTEGER, subject_id INTEGER, kpi_name TEXT, bu_kpi_id INTEGER,
-  weightage REAL, method TEXT, unit TEXT, category TEXT, description TEXT, focus TEXT, rate1, rate2, rate3, rate4, rate5,
+  weightage REAL NOT NULL, method TEXT CHECK (method IN ('more','less')), unit TEXT, category TEXT, description TEXT, focus TEXT, rate1, rate2, rate3, rate4, rate5,
   threshold, target, multiple, excellence);
 CREATE TABLE pm_kpi_approvals (id INTEGER PRIMARY KEY, kpi_target_id INTEGER);
 CREATE TABLE pm_kpi_target_approvers (id INTEGER PRIMARY KEY, kpi_target_id INTEGER, approver_id INTEGER, seq INTEGER);
 CREATE TABLE users (id INTEGER PRIMARY KEY, full_name TEXT, manager_id INTEGER, business_group TEXT, company TEXT, left_at TEXT,
-  role TEXT NOT NULL DEFAULT 'employee');
+  role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user','admin')));
 CREATE TABLE pm_kpi_nr (id INTEGER PRIMARY KEY, cycle_id INTEGER, subject_id INTEGER, undone_at TEXT);
-CREATE TABLE pm_bu_kpis (id INTEGER PRIMARY KEY, cycle_id INTEGER, business_group TEXT, company TEXT, kpi_name TEXT, carriers TEXT,
-  weight_mode TEXT, weight REAL, method TEXT, unit TEXT, rate1, rate2, rate3, rate4, rate5, threshold, target, multiple, excellence);
+CREATE TABLE pm_bu_kpis (id INTEGER PRIMARY KEY, cycle_id INTEGER, business_group TEXT, company TEXT NOT NULL, kpi_name TEXT,
+  carriers TEXT NOT NULL DEFAULT 'everyone' CHECK (carriers IN ('everyone','departments','grade','pick','holders')),
+  weight_mode TEXT NOT NULL DEFAULT 'one' CHECK (weight_mode IN ('one','grade','own')), weight REAL,
+  method TEXT CHECK (method IN ('more','less')), unit TEXT, rate1, rate2, rate3, rate4, rate5, threshold, target, multiple, excellence);
 CREATE TABLE pm_kpi_aliases (id INTEGER PRIMARY KEY, business_group TEXT, alias_key TEXT, into_name TEXT);
-CREATE TABLE pm_kpi_library (id INTEGER PRIMARY KEY, business_group TEXT, company TEXT, kpi_name TEXT, bu_level INTEGER, active INTEGER);
-CREATE TABLE org_units (id INTEGER PRIMARY KEY, business_group TEXT, company TEXT);
+CREATE TABLE pm_kpi_library (id INTEGER PRIMARY KEY, business_group TEXT, company TEXT NOT NULL DEFAULT '*', kpi_name TEXT, bu_level INTEGER, active INTEGER);
+CREATE TABLE org_units (id INTEGER PRIMARY KEY, business_group TEXT, company TEXT NOT NULL DEFAULT '');
 """
 COLS = {
     "pm_kpi_targets": ("id", "cycle_id", "subject_id", "kpi_name", "bu_kpi_id", "weightage", "method", "unit", "category", "description",
@@ -109,7 +114,7 @@ def namespace(src, c, calls, mutate=None):
     def display(bg, co):
         if not co:
             return co
-        return (w.get("display") or {}).get("%s|%s" % (bg, co)) or co
+        return (w.get("display") or {}).get("%s|%s" % (bg, co)) or ns["proper_name"](co)
 
     def bu_state(db, act):
         st = w.get("state", [True, None])
@@ -125,6 +130,7 @@ def namespace(src, c, calls, mutate=None):
         return ws[str(s["id"])] if str(s["id"]) in ws else s["weight"]
 
     def covers(s, person):
+        calls.append(["covers", s["id"], person["id"]])
         return s["id"] not in (w.get("notCovers") or [])
 
     def locked(db, tid):

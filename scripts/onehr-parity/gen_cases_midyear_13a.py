@@ -11,33 +11,33 @@ cases = []
 
 def frow(n=1, sid=1, kpi="Sales", **kw):
     r = dict(row=n, eid="P%04d" % sid, subject_id=sid, subject_name="Person %s" % chr(64 + sid), job="Job", kpi_name=kpi, base_name=kpi,
-             focus="", description="", business_group="BG1", company="Unit One", weightage=20, method="More", unit="%", category="",
+             focus=None, description="", business_group="BG1", company="Unit One", weightage=20, method="more", unit="%", category="",
              approver_ids=[9], **SC)
     r.update(kw)
     return r
 
 
 def trow(tid=1, sid=1, kpi="Sales", **kw):
-    t = dict(id=tid, cycle_id=5, subject_id=sid, kpi_name=kpi, bu_kpi_id=None, weightage=20, method="More", unit="%", category="",
-             description="", focus="", **SC)
+    t = dict(id=tid, cycle_id=5, subject_id=sid, kpi_name=kpi, bu_kpi_id=None, weightage=20, method="more", unit="%", category="",
+             description="", focus=None, **SC)
     t.update(kw)
     return t
 
 
 def user(i, name=None, mgr=9, bg="BG1", co="Unit One", **kw):
-    u = dict(id=i, full_name=name or "Person %s" % chr(64 + i), manager_id=mgr, business_group=bg, company=co, left_at=None, role="employee")
+    u = dict(id=i, full_name=name or "Person %s" % chr(64 + i), manager_id=mgr, business_group=bg, company=co, left_at=None, role="user")
     u.update(kw)
     return u
 
 
 def setup(i, kpi, co="Unit One", bg="BG1", **kw):
     s = dict(id=i, cycle_id=5, business_group=bg, company=co, kpi_name=kpi, carriers="holders", weight_mode="own", weight=10.0,
-             method="More", unit="%", **SC)
+             method="more", unit="%", **SC)
     s.update(kw)
     return s
 
 
-def lib(i, kpi, bu=1, co=None, bg="BG1", active=1):
+def lib(i, kpi, bu=1, co="*", bg="BG1", active=1):
     return dict(id=i, business_group=bg, company=co, kpi_name=kpi, bu_level=bu, active=active)
 
 
@@ -62,14 +62,14 @@ add("cl_target_blank_both", "classify", dict(valid=[frow(target=None)], targets=
 add("cl_scale_float_noise", "classify", dict(valid=[frow(target=100.0000001)], targets=[trow(target=100)], users=BASEU))
 add("cl_scale_unit_in_text", "classify", dict(valid=[frow(target=120, unit="RM (mil)")], targets=[trow(unit="RM (mil)")], users=BASEU))
 add("cl_weight", "classify", dict(valid=[frow(weightage=25.5)], targets=[trow()], users=BASEU))
-add("cl_weight_old_none", "classify", dict(valid=[frow(weightage=25)], targets=[trow(weightage=None)], users=BASEU))
+add("cl_weight_old_zero", "classify", dict(valid=[frow(weightage=25)], targets=[trow(weightage=0)], users=BASEU))
 add("cl_weight_int_float", "classify", dict(valid=[frow(weightage=20.0)], targets=[trow()], users=BASEU))
-for fld, new, old in (("method", "Less", "More"), ("unit", "RM", "%"), ("category", "Sales", ""), ("description", "New words", "Old words"),
-                      ("focus", "Retail", "")):
+for fld, new, old in (("method", "less", "more"), ("unit", "RM", "%"), ("category", "Sales", ""), ("description", "New words", "Old words"),
+                      ("focus", "Retail", None)):
     add("cl_field_" + fld, "classify", dict(valid=[frow(**{fld: new})], targets=[trow(**{fld: old})], users=BASEU))
 add("cl_field_none_vs_empty", "classify", dict(valid=[frow(category=None, description="")], targets=[trow(category="", description=None)], users=BASEU))
 add("cl_field_to_none", "classify", dict(valid=[frow(category="")], targets=[trow(category="Old")], users=BASEU))
-add("cl_all_changes", "classify", dict(valid=[frow(target=1, weightage=30, method="Less", unit="RM", category="A", description="B", focus="C", approver_ids=[8])],
+add("cl_all_changes", "classify", dict(valid=[frow(target=1, weightage=30, method="less", unit="RM", category="A", description="B", focus="C", approver_ids=[8])],
                                        targets=[trow()], chain=[dict(kpi_target_id=1, approver_id=9, seq=1)], users=BASEU))
 add("cl_mod_lm_to_matrix", "classify", dict(valid=[frow(approver_ids=[8])], targets=[trow()], chain=[dict(kpi_target_id=1, approver_id=9, seq=1)], users=BASEU))
 add("cl_mod_matrix_to_lm", "classify", dict(valid=[frow(approver_ids=[9])], targets=[trow()], chain=[dict(kpi_target_id=1, approver_id=8, seq=1)], users=BASEU))
@@ -138,14 +138,14 @@ m("m_diff_unit", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", target=100, uni
 m("m_same_scale_unit_none", mw(valid=[frow(kpi="PAT", unit="")], bu=[setup(1, "PAT", target=100, unit=None)]))
 m("m_weight_own", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", weight_mode="own")]))
 m("m_weight_grade", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", weight_mode="grade")], weights={"1": 15}))
-m("m_weight_fixed", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", weight_mode="fixed", weight=12.5)]))
+m("m_weight_fixed", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", weight_mode="one", weight=12.5)]))
 m("m_weight_fixed_none", mw(valid=[frow(kpi="PAT")], bu=[PAT1], weights={"1": None}))
 m("m_why_closed", mw(valid=[frow(kpi="PAT")], bu=[PAT1], state=[False, "BU KPIs read only."]))
 m("m_why_closed_beats_locked", mw(valid=[frow(kpi="PAT")], bu=[PAT1], targets=[trow(kpi="PAT")], locked=[1], state=[False, "x"]))
 m("m_why_locked", mw(valid=[frow(kpi="PAT")], bu=[PAT1], targets=[trow(kpi="PAT")], locked=[1]))
 m("m_not_locked_other_line", mw(valid=[frow(kpi="PAT")], bu=[PAT1], targets=[trow(kpi="PAT")], locked=[2]))
-m("m_why_rule", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", carriers="fixed")], notCovers=[1]))
-m("m_rule_covers_ok", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", carriers="fixed")]))
+m("m_why_rule", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", carriers="everyone")], notCovers=[1]))
+m("m_rule_covers_ok", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", carriers="everyone")]))
 m("m_rule_pick_ok", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", carriers="pick")], notCovers=[1]))
 m("m_rule_holders_ok", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", carriers="holders")], notCovers=[1]))
 m("m_why_band", mw(valid=[frow(kpi="PAT")], bu=[PAT1], weights={"1": None}))
@@ -254,7 +254,7 @@ nw2 = [frow(i, i, kpi="PAT", base_name="PAT", target=t) for i, t in ((1, 100), (
 m("m_group_tie", mw(valid=nw2, library=[lib(1, "PAT")], buNames={"1": ["pat"], "2": ["pat"]}))
 nw3 = [frow(i, i, kpi="PAT", base_name="PAT", target=t, unit=u) for i, (t, u) in ((1, (100, "%")), (2, (100, "RM")), (3, (100, "%")), (4, (80, "%")))]
 m("m_group_sigs_units", mw(valid=nw3, users=[user(i) for i in (1, 2, 3, 4)] + [user(9, "Manager X", None)], library=[lib(1, "PAT")], buNames={str(i): ["pat"] for i in (1, 2, 3, 4)}))
-nw4 = [frow(i, i, kpi="PAT", base_name="PAT", method=mt, threshold=th, target=None) for i, (mt, th) in ((1, ("More", 10)), (2, ("Less", 10)), (3, ("More", 10)))]
+nw4 = [frow(i, i, kpi="PAT", base_name="PAT", method=mt, threshold=th, target=None) for i, (mt, th) in ((1, ("more", 10)), (2, ("less", 10)), (3, ("more", 10)))]
 m("m_group_sig_method", mw(valid=nw4, users=[user(i) for i in (1, 2, 3)] + [user(9, "Manager X", None)], library=[lib(1, "PAT")], buNames={str(i): ["pat"] for i in (1, 2, 3)}))
 m("m_group_two_kpis", mw(valid=[frow(1, 1, kpi="PAT", base_name="PAT"), frow(2, 1, kpi="Margin", base_name="Margin")], library=[lib(1, "PAT"), lib(2, "Margin")],
                          buNames={"1": ["pat", "margin"]}))
@@ -275,7 +275,7 @@ m("m_snippet_name", mw(valid=[frow(kpi="PAT: Unit Two", base_name="PAT: Unit Two
 m("m_people_missing_unit_names", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Unit Two")], bu=[PAT1, PAT2], display={"BG1|Unit One": "Alpha One"}))
 m("m_info_item_shape", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Unit Three")], bu=[PAT1]))
 m("m_weight_in_after_uses_file", mw(valid=[frow(1, 1, kpi="PAT", base_name="PAT", description="Unit Two", weightage=10), frow(2, 1, kpi="Cost", base_name="Cost", weightage=33.5)],
-                                    **XU, targets=[trow(3, 1, kpi="Legacy", weightage=None)]))
+                                    **XU, targets=[trow(3, 1, kpi="Legacy", weightage=0)]))
 m("m_after_acted_row_keeps_current", mw(valid=[frow(1, 1, kpi="PAT", base_name="PAT", description="Unit Two"), frow(2, 1, kpi="Cost", base_name="Cost", weightage=44)], **XU,
                                          targets=[trow(3, 1, kpi="Cost", weightage=5)], approvals=[dict(kpi_target_id=3)]))
 m("m_after_focus_base", mw(valid=[frow(1, 1, kpi="PAT", base_name="PAT", description="Unit Two")], **XU,
@@ -302,12 +302,28 @@ m("m_variant_other_company", mw(valid=[frow(kpi="PAT", base_name="PAT", descript
                                 bu=[PAT1, PAT2, setup(5, "PAT", co="Unit Three"), setup(6, "PAT: Unit Two & Unit Three", co="Unit One")]))
 m("m_xgroup_hris_name", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Other Unit")], bu=[PAT1], display={"BG2|Other Unit": "Beta Unit"}))
 m("m_lib_variant_row_rk0", mw(valid=[frow(kpi="PAT: Starken 2", base_name="PAT: Starken 2")], bu=[PAT1], library=[lib(1, "PAT: Starken 2")], buNames={"1": ["pat: starken 2"]}))
-m("m_weight_fixed_blank_weight", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", weight_mode="fixed", weight=None)]))
+m("m_weight_fixed_blank_weight", mw(valid=[frow(kpi="PAT")], bu=[setup(1, "PAT", weight_mode="one", weight=None)]))
 m("m_info_unit_display", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Unit Three")], bu=[PAT1], display={"BG1|Unit Three": "Banana Three"}))
 m("m_two_people_bu_names_once", mw(valid=[frow(1, 1, kpi="PAT", base_name="PAT"), frow(2, 1, kpi="Margin", base_name="Margin"), frow(3, 2, kpi="PAT", base_name="PAT")],
                                    library=[lib(1, "PAT"), lib(2, "Margin")], buNames={"1": ["pat", "margin"], "2": ["pat"]}))
 m("m_lib_template_lowest_id", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Unit Three")], bu=[PAT1],
                                  library=[lib(9, "PAT", co="Unit Four"), lib(2, "pat", co="Unit Two")], orgUnits=ORG + [dict(business_group="BG1", company="Unit Four")]))
+
+# ---- Opus review fixes (11 Dec): the guards the first sweep left without a case ----
+BLANK = dict(business_group="BG1", company=" ")
+m("m_blank_org_unit_named", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Unit Nine")], bu=[PAT1], library=[lib(1, "PAT")],
+                               orgUnits=ORG + [BLANK], display={"BG1| ": "Unit Nine"}))
+m("m_blank_setup_company_named", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Starken 9")],
+                                    bu=[PAT1, setup(3, "PAT: Starken 9", co=" ")]))
+m("m_blank_other_group_unit", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Gamma")], bu=[setup(1, "PAT", co="Other Unit", bg="BG2")],
+                                 orgUnits=ORG + [dict(business_group="BG2", company=" ")], display={"BG2| ": "Gamma"}))
+m("m_xgroup_units_sorted_by_display", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Other Unit and Zeta")], bu=[setup(1, "PAT", co="Other Unit", bg="BG2")],
+                                         orgUnits=ORG + [dict(business_group="BG2", company="Alpha Unit")], display={"BG2|Alpha Unit": "Zeta"}))
+m("m_pick_setup_sorted_by_key", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Unit Two alpha Beta")],
+                                   bu=[PAT1, setup(3, "PAT: alpha", co="Unit Two"), setup(4, "PAT: Beta", co="Unit Two")]))
+m("m_variant_names_display", mw(valid=[frow(kpi="PAT", base_name="PAT", description="Unit Two and Unit Three")],
+                                bu=[PAT1, PAT2, setup(5, "PAT", co="Unit Three"), setup(6, "PAT: Alpha Two & Unit Three", co="Unit Two")], display={"BG1|Unit Two": "Alpha Two"}))
+m("m_lib_row_uses_root_key", mw(valid=[frow(kpi="PAT: Retail", base_name="PAT: Retail", description="Unit Two")], bu=[PAT1], library=[lib(1, "PAT")]))
 
 json.dump({"comment": "Mid-Year slice 13a cases: synthetic worlds only. The fixture is derived by slice_midyear_13a.py.", "cases": cases},
           open(os.path.join(HERE, "cases-midyear-13a.json"), "w"), indent=1)
