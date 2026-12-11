@@ -162,13 +162,16 @@ WR = {"writes": [tgt(101, 11, "KPI A", 20.0, bu_kpi_id=1), tgt(102, 12, "KPI A",
 for how in ("commit", "rollback", None):
     tag = "none" if how is None else how
     kw = {} if how is None else {"catch": how}
+    if how == "commit":   # direct: the import's _kti_make_setup passes people=[] and _bu_kpi_apply returns at once on an empty pool, so people and scripted target writes never reach a commit catch there
+        kw["direct"] = True
     so("so-gh-refusal-insert-catch-%s" % tag, st(), script=dict(GH_BAD, apply={"counts": {"added": 2}, "writes": WR["writes"]}), **kw)
     so("so-gh-refusal-insert-added-w-catch-%s" % tag, st(carriers_json=cj({"people": ["ZZ11"], "added_w": {"ZZ12": 25}})),
        script=dict(GH_BAD, apply={"counts": {"added": 1}, "writes": WR["writes"]}), **kw)
     so("so-gh-refusal-update-catch-%s" % tag, st(target=77.0), seed=world(bu=[bu(1, "CoA", "KPI A", {"people": ["ZZ11"]}, target=1.0)]),
        script=dict(GH_BAD, apply={"counts": {"updated": 1}, "writes": []}), **kw)
 so("so-gh-refusal-why-none", st(), script={"gradeh": [False, None, {}], "apply": {"counts": {}}}, catch="rollback")
-so("so-gh-refusal-with-remark-still-no-audit", st(), script=dict(GH_BAD, remark="R", apply={"counts": {"added": 2}}), catch="commit")
+so("so-gh-refusal-with-remark-still-no-audit", st(), script=dict(GH_BAD, remark="R", apply={"counts": {"added": 2}}), catch="commit", direct=True)   # direct: people (11, 12) never reach the import's commit catch (people=[])
+so("so-gh-refusal-import-path-catch-commit", st(), people=(), script=dict(GH_BAD, apply={"counts": {}}), catch="commit")   # the real import shape: no people, no target writes
 so("so-gh-off-no-refresh-call", st(), script=dict(GH_BAD, apply=GOOD["counts"] and GOOD), gh_refresh=False)
 so("so-gh-on-ok", st(), script={"gradeh": [True, None, {}], "apply": GOOD["counts"] and GOOD}, gh_refresh=True)
 so("so-gh-on-zero-ok-value", st(), script={"gradeh": [0, "x", {}], "apply": GOOD["counts"] and GOOD})
@@ -292,10 +295,10 @@ pl("pool-chunk-edge-other-group-excluded", dict({"GG%04d" % j: 1 for j in range(
 P = {"employee_id": "ZZ11", "job_grade": 15}
 
 
-def wt(cid, s, person=None, line=None):
+def wt(cid, s, person=None, line=None, **kw):
     base = {"carriers_json": None, "weight_mode": "one", "weight": 10.0, "bands_json": None}
     base.update(s)
-    add(cid, "weight", world(), s=base, person=person or P, line=line)
+    add(cid, "weight", world(), s=base, person=person or P, line=line, **kw)
 
 
 wt("wt-one", {})
@@ -443,8 +446,8 @@ fl("flush-sums-both-groups", {"11": True, "12": False}, script={"follow": {"bu_k
 
 # ---- added for the unit-row, save_one and flush mutants -------------------------------------------------------------------------------------
 add("unit_row-copy-from-inactive-lib", "unit_row", world(library=[lib(1, "*", "Library One", active=0)]), lib=1, co="CoB")
-add("unit_row-copy-carries-no-updated-by", "unit_row", world(library=[lib(1, "*", "Library One", updated_by=7, updated_at=S)]), lib=1, co="CoB")
-add("unit_row-copy-existing-lib-updated-by", "unit_row", world(library=[lib(1, "*", "Library One", updated_by=7, updated_at=S)],
+add("unit_row-copy-carries-no-updated-by", "unit_row", world(library=[lib(1, "*", "Library One", updated_by=2, updated_at=S)]), lib=1, co="CoB")
+add("unit_row-copy-existing-lib-updated-by", "unit_row", world(library=[lib(1, "*", "Library One", updated_by=2, updated_at=S)],
                                                               library_extra=[lib(5, "CoB", "Library One", bu_level=0)]), lib=1, co="CoB")
 add("unit_row-lib-company-empty-direct", "unit_row", world(library=[lib(1, "", "Library One")]), lib=1, co="*", direct=True)
 so("so-update-row-id-not-one", st(), seed=world(bu=[bu(7, "CoA", "KPI A", {"people": ["ZZ11"]})]), script=GOOD)
@@ -466,6 +469,29 @@ for _tag, _d, _r in (("empty-detail", "", "R"), ("none-detail", None, "R"), ("de
     add("remark-%s-direct" % _tag, "remark", world(), detail=_d, script={"remark": _r}, direct=True)
 add("flow27-empty-list-direct", "flow27", world(), steps=[[]], direct=True)
 add("flow27-row-of-other-table-direct", "flow27", world(), steps=[{"row_of": ["users", 11]}], direct=True)
+
+# ---- review fixes (Opus, 13c-ii-a): control-character whitespace, %g ties, odd guest ids, pool rows SQLite matches differently ------------------------
+for _i, _raw in enumerate(["\x1c2\x1f", "\ufeff1", "\u0661.\u0665", "\x1f7", "\x1c", " \x1c3 ", "\u00a05", "\u20281"]):
+    add("aw-review-%02d" % _i, "add_weight", world(), raw=_raw)
+add("aw-review-g-tie", "save_one", world(), act=1, bg="BG1", co="CoA", lib=None, people=[11], script=GOOD,
+    st=st(carriers_json=cj({"people": ["ZZ11"], "added_w": {"ZZ12": 1234565, "ZZ13": 0.5, "ZZ14": 2.5, "ZZ15": 1234575}})))
+for _i, _g in enumerate(["\x1c2\x1f", "\ufeff1", "\u0661.\u0665", " 4 ", "\x1f"]):
+    wt("wt-review-guest-weight-%02d" % _i, {"carriers_json": cj({"guests": {"ZZ11": _g}})})
+    add("guests-review-weight-%02d" % _i, "guests", world(), s={"carriers_json": cj({"guests": {"ZZ31": _g}})})
+for _tag, _a in (("fs-prefix", "\x1c3"), ("fs-suffix", "3\x1f"), ("fs-both", "\x1c3\x1f"), ("us-prefix", "\x1f3"), ("bom", "\ufeff3"), ("nbsp", "\u00a03"), ("arabic-digit", "\u0663")):
+    add("flow27-review-%s" % _tag, "flow27", world(), steps=[_a])
+# a plain-digit Employee ID that is not first: ja_eid keeps the float form ("12345.0" for 12345 stored as a float, text otherwise)
+_dg = world(users_extra=[user(51, "12345", co="CoC"), user(52, "123.0", co="CoC"), user(53, "\tZZ53", co="CoC"), user(54, "\u00e9a54", co="CoC"), user(55, "zz55", co="CoC")])
+pl("pool-review-plain-digit-eid-not-first", {"ZZ31": 5, "12345": 3}, people=(11,), ids=True, seed=dict(_dg, bu=[bu(1, "CoA", "KPI A", {"people": ["ZZ11"], "guests": {"ZZ31": 5, "12345": 3}})]))
+pl("pool-review-plain-digit-eid-float-form", {"ZZ31": 5, "12345.0": 3}, people=(11,), ids=True, seed=dict(_dg, bu=[bu(1, "CoA", "KPI A", {"people": ["ZZ11"], "guests": {"ZZ31": 5, "12345.0": 3}})]))
+pl("pool-review-dotzero-eid", {"ZZ31": 1, "123.0": 2}, people=(11,), ids=True, seed=dict(_dg, bu=[bu(1, "CoA", "KPI A", {"people": ["ZZ11"], "guests": {"ZZ31": 1, "123.0": 2}})]))
+pl("pool-review-tab-eid", {"ZZ31": 1, "ZZ53": 2}, people=(11,), ids=True, seed=dict(_dg, bu=[bu(1, "CoA", "KPI A", {"people": ["ZZ11"], "guests": {"ZZ31": 1, "ZZ53": 2}})]))
+pl("pool-review-non-ascii-lower-eid", {"ZZ31": 1, "\u00c9A54": 2, "\u00e9a54": 3}, people=(11,), ids=True, seed=dict(_dg, bu=[bu(1, "CoA", "KPI A", {"people": ["ZZ11"], "guests": {"ZZ31": 1, "\u00c9A54": 2, "\u00e9a54": 3}})]))
+pl("pool-review-lowercase-eid-row", {"ZZ31": 1, "ZZ55": 2}, people=(11,), ids=True, seed=dict(_dg, bu=[bu(1, "CoA", "KPI A", {"people": ["ZZ11"], "guests": {"ZZ31": 1, "ZZ55": 2}})]))
+_ln = world(users_extra=[user(61, co="CoC", full_name="beta lower"), user(62, co="CoC", full_name="Alpha"), user(63, co="CoC", full_name="alpha lower"), user(64, co="CoC", full_name="Zed")])
+pl("pool-review-order-by-lowercase-name", {"ZZ61": 1, "ZZ62": 1, "ZZ63": 1, "ZZ64": 1}, people=(11,), ids=True, seed=dict(_ln, bu=[bu(1, "CoA", "KPI A", {"people": ["ZZ11"], "guests": {"ZZ61": 1, "ZZ62": 1, "ZZ63": 1, "ZZ64": 1}})]))
+for _tag, _b in (("bad-json", "{bad"), ("not-list", '{"a": 1}'), ("band-no-keys", '[{}]'), ("band-text-min", '[{"min": "x", "max": 20, "w": 5}]'), ("band-text-weight", '[{"min": 1, "max": 20, "w": "n"}]'), ("band-non-dict", "[5]")):
+    wt("wt-review-grade-bands-%s" % _tag, {"weight_mode": "grade", "bands_json": _b}, **({"direct": True} if _tag in ("bad-json", "not-list", "band-text-min", "band-non-dict") else {}))   # bad bands raise: OneHR's caller never reaches it with a saved setup
 
 with open(os.path.join(HERE, "cases-midyear-13c2.json"), "w") as f:
     json.dump({"comment": "Generated by gen_cases_midyear_13c2.py: inputs only, never expectations.", "cases": cases}, f, indent=1)

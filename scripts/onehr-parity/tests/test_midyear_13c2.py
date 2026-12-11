@@ -88,7 +88,6 @@ MUTANTS = (
     # _bu_kpi_weight
     (W, 'if line and line["weightage"] is not None:\n            return line["weightage"]', 'if line:\n            return line["weightage"]', "wt-guest-line-none"),
     (W, 'return guests[ja_eid(person["employee_id"])]', 'return None', "wt-guest-given-weight"),
-    (W, 'if guests and ja_eid(person["employee_id"]) in guests:', 'if ja_eid(person["employee_id"]) in guests and False:', "wt-guest-branch"),
     (W, 'if guests and ja_eid(person["employee_id"]) in guests:', 'if guests and person["employee_id"] in guests:', "wt-guest-eid-normalised"),
     (W, 'if s["weight_mode"] == "own":\n        if line:\n            return line["weightage"]', 'if s["weight_mode"] == "own":\n        if False:\n            return line["weightage"]', "wt-own-line"),
     (W, 'return added.get(ja_eid(person["employee_id"]))', 'return added.get(person["employee_id"])', "wt-added-eid-normalised"),
@@ -293,6 +292,10 @@ MUTANTS = (
     (AG, 'if adopt else ""), p["id"])', 'if False else ""), p["id"])', "ag-log-adopt"),
     (AG, 'if adopt else ""), p["id"])', 'if adopt else ""), None)', "ag-log-target"),
     (AG, 'return n, None', 'return None, None', "ag-returns-n"),
+    # review fixes: str.strip() removes \x1c-\x1f but int() and float() do not, so these were never equivalent
+    (AW, '.replace("%", "").strip()', '.replace("%", "")', "aw-strip"),
+    (F27, 'key = int(str(cycle).strip())', 'key = int(str(cycle))', "flow27-int-strip"),
+    (F27, 'key = int(str(cycle).strip())', 'key = int(cycle)', "flow27-text-id"),
 )
 
 # (definition, old, new, why it moves nothing): each must leave every result unchanged. Each claim also holds on a direct call
@@ -304,21 +307,24 @@ EQUIVALENT = (
     (FL, 'done, ask, left, room = done + a_, ask + b_, left + c_, room - a_', 'done, ask, left, room = done + a_, ask + b_, c_, room - a_', "flush-again-sums-left"),   # left is 0 before the first pass, so left + c_ is c_
     (AG, 'pid = person["id"] if person else None', 'pid = person["id"] if person else 0', "ag-pid-default"),   # pid is read only as a truth test (None and 0 are both falsy), so p is None either way (ag-person-none-unrefused-direct runs both)
     (GU, 'data = json.loads(s["carriers_json"]) if s["carriers_json"] else {}', 'data = json.loads(s["carriers_json"])', "guests-empty-text"),   # None raises TypeError and "" ValueError, both caught and answered {}: the same as the guard
-    (PL, 'if not guests:\n        return out', 'if False:\n        return out', "pool-no-guests-fast-path"),   # no guests: ids is empty, the loop never runs and out is returned: the same list
-    (W, 'if guests and ja_eid(person["employee_id"]) in guests:', 'if ja_eid(person["employee_id"]) in guests:', "wt-guest-empty-guard"),   # an empty map contains nothing
     (AW, 'str(raw if raw is not None else "")', 'str(raw)', "aw-none-text"),   # "None" is words: float() raises ValueError, 0.0, as the blank does
-    (AW, '.replace("%", "").strip()', '.replace("%", "")', "aw-strip"),   # float() trims whitespace itself
-    (F27, 'key = int(str(cycle).strip())', 'key = int(str(cycle))', "flow27-int-strip"),   # int() trims whitespace itself
     (S1, '.get("guests") if row and row["carriers_json"] else None) or None', '.get("guests") if row and row["carriers_json"] else None)', "so-guests-saved-empty"),   # {} and None are both falsy, and guests_saved is only read as a truth value
     (S1, 'if made:\n            clean["made"] = made', 'if False:\n            clean["made"] = made', "so-clean-made"),   # made was already put in data["made"] whenever it is truthy, and clean is data without added_w
     (PL, 'and ja_eid(r["employee_id"]) in guests:', ':', "pool-ja-eid-recheck"),   # the SQL has matched UPPER(TRIM(employee_id)) against the normalised keys already
     (PL, 'have.add(r["id"])', 'pass', "pool-dedup-guests"),   # the SQL returns each user row once and a person already in `have` is skipped by the id test: a repeat could only come from a duplicate row, which users.id (a primary key) rules out
     (PL, 'out = list(people)\n    guests', 'out = list(people)\n    people = out\n    guests', "pool-copy-noop"),   # people is not read again after the copy
-    ("_row_get", 'return default', 'return None', "rowget-default"),   # the one caller passes no default, so it is None either way
     ("_flow27_year", 'isinstance(y, int) and not isinstance(y, bool)', 'isinstance(y, int)', "year-bool"),   # True is 1 and False is 0, both below FLOW27_FROM_YEAR: the year gate answers False either way
     ("_flow27_year", 'return y if', 'return y or None if', "year-zero"),   # 0 is below FLOW27_FROM_YEAR as well as None, which the gate also reads as False
     (F27, 'if isinstance(cycle, bool):\n        return False', 'if False:\n        return False', "flow27-bool"),   # True: int("True") raises ValueError, answered False; False: stopped by `not cycle`
-    (F27, 'key = int(str(cycle).strip())', 'key = int(cycle)', "flow27-text-id"),   # int(str(x)) is int(x) for an int, and for text it is the same parse
+)
+
+
+# (definition, old, new, why it moves nothing in this closure, a direct call where it does): equal on every case, but NOT proved equal for every
+# caller, so they are not EQUIVALENT claims. test_closure_only_claims_differ_on_a_direct_call shows the difference, so the label is true.
+CLOSURE_ONLY = (
+    (PL, 'if not guests:\n        return out', 'if False:\n        return out', "pool-no-guests-fast-path"),   # people always carry `id` here; without it the mutant raises KeyError
+    (W, 'if guests and ja_eid(person["employee_id"]) in guests:', 'if ja_eid(person["employee_id"]) in guests:', "wt-guest-empty-guard"),   # people always carry employee_id here; without it the mutant raises KeyError
+    ("_row_get", 'return default', 'return None', "rowget-default"),   # the closure's callers pass no default; OneHR's other callers (app.py 11604, 11686) do: the TS port keeps `default`
 )
 
 
@@ -333,7 +339,7 @@ class MidYear13c2(unittest.TestCase):
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 370)
+        self.assertEqual(len(CASES), 410)
 
     def test_must_have_cases_exist(self):
         ids = {c["id"] for c in CASES}
@@ -346,7 +352,8 @@ class MidYear13c2(unittest.TestCase):
         self.assertEqual(direct, ['ag-person-missing-direct', 'ag-person-none-unrefused-direct', 'flow27-empty-list-direct', 'flow27-float-raw', 'flow27-row-of-other-table-direct',
                                   'guests-nonstr-json-direct', 'guests-row-key-missing-direct', 'remark-detail-plain-direct',
                                   'remark-detail-with-remark-direct', 'remark-empty-detail-direct', 'remark-no-remark-direct',
-                                  'remark-none-detail-direct', 'so-pick-none-lib-direct', 'so-saved-json-null-direct', 'unit_row-lib-company-empty-direct', 'wt-own-no-line-nonstr-json-direct'])
+                                  'remark-none-detail-direct', 'so-gh-refusal-insert-added-w-catch-commit', 'so-gh-refusal-insert-catch-commit',
+                                  'so-gh-refusal-update-catch-commit', 'so-gh-refusal-with-remark-still-no-audit', 'so-pick-none-lib-direct', 'so-saved-json-null-direct', 'unit_row-lib-company-empty-direct', 'wt-own-no-line-nonstr-json-direct', 'wt-review-grade-bands-bad-json', 'wt-review-grade-bands-band-non-dict', 'wt-review-grade-bands-band-text-min', 'wt-review-grade-bands-not-list'])
 
     def test_only_the_intended_cases_raise(self):
         got = {i: e["error"] for i, e in EXPECTED.items() if "error" in e}
@@ -411,8 +418,72 @@ class MidYear13c2(unittest.TestCase):
                 if name == "_row_get":
                     for row in ({"year": 3}, {}, db.execute("SELECT * FROM cycles WHERE id=3").fetchone()):
                         self.assertEqual(self._try(a["_row_get"], row, "year"), self._try(b["_row_get"], row, "year"))
-                if name == PL:
-                    pass   # covered by the pool cases, including the two copy cases and the chunk cases
+                if name in (FL, AG, S1, PL, W):   # the closures that need a database: a battery of direct calls, run on both
+                    self.assertEqual(self._battery(name), self._battery(name, (name, old, new)), guard)
+
+    def test_closure_only_claims_differ_on_a_direct_call(self):
+        for name, old, new, guard in CLOSURE_ONLY:
+            with self.subTest(guard=guard):
+                self.assertEqual(mod.derive(self.src, DOC, (name, old, new)), EXPECTED)   # nothing in the cases moves
+                if name == PL:   # people without an id: a raw call, which the pool kind cannot make
+                    ca, cb = mod.Ctx({}), mod.Ctx({})
+                    ca.cache, cb.cache = {}, {}
+                    a, b = mod.namespace(self.src, ca), mod.namespace(self.src, cb, (name, old, new))
+                    self.assertEqual(self._try(a[PL], None, None, {"carriers_json": None, "business_group": "BG1"}, [{"x": 1}]), ("ok", [{"x": 1}]))
+                    self.assertEqual(self._try(b[PL], None, None, {"carriers_json": None, "business_group": "BG1"}, [{"x": 1}]), ("raised", "KeyError"))
+                elif name != "_row_get":   # _row_get is the direct assertion below
+                    self.assertNotEqual(self._battery(name), self._battery(name, (name, old, new)), "%s is equivalent after all" % guard)
+        a = mod.namespace(self.src, mod.Ctx({}))
+        b = mod.namespace(self.src, mod.Ctx({}), ("_row_get", "return default", "return None"))
+        self.assertEqual((a["_row_get"]({}, "x", 5), b["_row_get"]({}, "x", 5)), (5, None))
+
+    def _battery(self, name, mutate=None):
+        """Direct calls (foreign keys off) the cases cannot make: people without an id, with no employee_id, odd carriers, bad touched keys."""
+        def u(i, eid):
+            r = {"id": i, "username": "u%d" % i, "full_name": "P%d" % i, "password_hash": "x", "role": "user", "business_group": "BG1", "company": "CoA",
+                 "department": "D", "job_grade": 15}
+            if eid is not None:
+                r["employee_id"] = eid
+            return r
+        users = [dict(u(1, "ADM"), role="admin"), u(11, "ZZ11"), u(12, "ZZ12"), u(31, "12345"), u(32, " zz32 ")]
+        cyc = [{"id": 1, "code": "C1", "name": "One", "created_at": "2026-01-01 00:00:00", "year": 2027}]
+
+        def bu(cj):
+            return {"id": 1, "cycle_id": 1, "business_group": "BG1", "company": "CoA", "kpi_name": "K", "method": "more", "carriers": "holders",
+                    "carriers_json": cj, "weight_mode": "own", "updated_at": "2026-01-01 00:00:00"}
+        seed = lambda cj: {"cycles": cyc, "users": users, "bu": [bu(cj)], "library": [], "targets": [], "approvers": []}   # noqa: E731
+        out = []
+        for cj in (None, "", "{}", '{"guests": {}}', '{"guests": {"12345": 5}}', '{"people": ["ZZ11"], "guests": {"ZZ12": 7.5}}', "{bad", '{"made": 3}'):
+            sd = seed(cj)
+            if name == FL:
+                for touched in (None, {}, {"11": False}, {"11": True, "12": False}, {"0": True}, {"11": True, "12": True, "31": False}):
+                    out.append(mod.run(self.src, {"id": "x", "kind": "flush", "direct": True, "seed": sd, "touched": touched, "cycle": 1, "event": "e"}, mutate))
+                    out.append(mod.run(self.src, {"id": "x", "kind": "flush", "direct": True, "seed": sd, "touched": touched, "cycle": 0, "event": "e"}, mutate))
+            if name == AG:
+                for person, adopt in ((None, None), (999, None), (31, None), (11, None), (32, None)):
+                    for weight in (None, "", "12.5", "x", "nan", "\x1c2\x1f"):
+                        c = {"id": "x", "kind": "add_guest", "direct": True, "seed": sd, "act": 1, "setup": 1, "person": person, "weight": weight, "adopt": adopt,
+                             "touched": {}, "script": {"apply": {"counts": {"added": 1}}}}
+                        out.append(mod.run(self.src, c, mutate))
+            if name == S1:
+                for stcj in (None, "", "{}", '{"people": ["ZZ11"]}', '{"guests": {"12345": 5}}'):
+                    for people in ([], [11], [11, 31]):
+                        st = {"kpi_name": "K", "pick": False, "library_id": None, "category": "c", "unit": "%", "method": "more", "rate1": 1.0, "rate2": 2.0,
+                              "rate3": 3.0, "rate4": 4.0, "rate5": 5.0, "threshold": 0.5, "target": 10.0, "multiple": 2, "excellence": 12.0,
+                              "carriers": "holders", "carriers_json": stcj, "weight_mode": "own", "weight": None, "bands_json": None, "n": len(people)}
+                        c = {"id": "x", "kind": "save_one", "direct": True, "seed": sd, "act": 1, "bg": "BG1", "co": "CoA", "lib": None, "st": st,
+                             "people": people, "touched": {}, "script": {"apply": {"counts": {"added": 1}}}}
+                        out.append(mod.run(self.src, c, mutate))
+            if name == PL:
+                for people in ([], [11], [11, 12], [31]):
+                    out.append(mod.run(self.src, {"id": "x", "kind": "pool", "direct": True, "seed": sd, "act": 1, "setup": 1, "people": people}, mutate))
+            if name == W:
+                for person in ({"employee_id": "12345"}, {"employee_id": " zz12 "}, {"employee_id": None}, {}):
+                    for s_ in ({"carriers_json": cj, "weight_mode": "own", "weight": 10.0, "bands_json": None},
+                               {"carriers_json": cj, "weight_mode": "one", "weight": 10.0, "bands_json": None}):
+                        for line in (None, {"weightage": 4.0}, {"weightage": None}):
+                            out.append(mod.run(self.src, {"id": "x", "kind": "weight", "direct": True, "seed": sd, "s": s_, "person": person, "line": line}, mutate))
+        return out
 
     @staticmethod
     def _try(fn, *args):
