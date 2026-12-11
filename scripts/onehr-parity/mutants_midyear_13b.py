@@ -77,9 +77,9 @@ MUTANTS = {
     "M_units_no_unit_words_empty": (Q, "${pyTruthy(r.unit) ? pyStr(r.unit) : '(no unit)'}", "${r.unit === null ? '(no unit)' : pyStr(r.unit)}", "unit-empty"),
     "M_units_detail_order": (Q, '`"${pyStr(r.unit_typed)}" is stored as ${pyTruthy(r.unit) ? pyStr(r.unit) : \'(no unit)\'}`', '`"${pyTruthy(r.unit) ? pyStr(r.unit) : \'(no unit)\'}" is stored as ${pyStr(r.unit_typed)}`', "unit-differs"),
     # library
-    "M_lib_active_ignored": (Q, "if (r.active === 1) lib.add", "if (true) lib.add", "lib-inactive"),
-    "M_lib_active_truthy": (Q, "if (r.active === 1) lib.add", "if (pyTruthy(r.active)) lib.add", "lib-active-2"),
-    "M_lib_active_not_zero": (Q, "if (r.active === 1) lib.add", "if (r.active !== 0) lib.add", "lib-active-null"),
+    "M_lib_active_ignored": (Q, "if (Number(r.active) === 1) lib.add", "if (true) lib.add", "lib-inactive"),
+    "M_lib_active_truthy": (Q, "if (Number(r.active) === 1) lib.add", "if (pyTruthy(r.active)) lib.add", "lib-active-2"),
+    "M_lib_active_not_zero": (Q, "if (Number(r.active) === 1) lib.add", "if (r.active !== 0) lib.add", "lib-active-null"),
     "M_lib_name_not_folded": (Q, "lib.add(pair(r.business_group, kpiKey(r.kpi_name as string | null)))", "lib.add(pair(r.business_group, r.kpi_name))", "lib-fold-lib-name"),
     "M_lib_group_dropped": (Q, "lib.add(pair(r.business_group, kpiKey(r.kpi_name as string | null)))", "lib.add(pair('', kpiKey(r.kpi_name as string | null)))", "clean-person"),
     "M_lib_alias_dropped": (Q, "for (const r of h.aliasRows()) lib.add(pair(r.business_group, r.alias_key));", "", "lib-alias"),
