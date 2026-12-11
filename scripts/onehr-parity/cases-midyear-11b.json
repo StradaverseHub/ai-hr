@@ -1,0 +1,2737 @@
+{
+ "comment": "Hand-written cases for slice 11b.",
+ "cases": [
+  {
+   "id": "head-csf-commit",
+   "msg": "anything",
+   "ctx": {},
+   "w": {
+    "csfOn": true,
+    "csfCommit": {
+     "say": "csf commit",
+     "cards": [],
+     "mark": null
+    }
+   }
+  },
+  {
+   "id": "head-csf-commit-off",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {
+    "csfCommit": {
+     "say": "x"
+    }
+   }
+  },
+  {
+   "id": "head-csf-commit-empty",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {
+    "csfOn": true,
+    "csfCommit": {}
+   }
+  },
+  {
+   "id": "head-csf-commit-msg",
+   "msg": "commit it",
+   "ctx": {},
+   "w": {
+    "csfOn": true,
+    "csfCommit": {
+     "say": "c"
+    },
+    "csfCommitMsg": "commit"
+   }
+  },
+  {
+   "id": "head-csf-commit-msg-miss",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {
+    "csfOn": true,
+    "csfCommit": {
+     "say": "c"
+    },
+    "csfCommitMsg": "commit"
+   }
+  },
+  {
+   "id": "head-chair-0",
+   "msg": "show me the talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    },
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "head-chair-1",
+   "msg": "where are the group ratings",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    },
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "head-chair-2",
+   "msg": "who has not submitted",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    },
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "head-chair-3",
+   "msg": "open the 360 results",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    },
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "head-chair-4",
+   "msg": "what is alpha group",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    },
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "head-chair-5",
+   "msg": "how is the group doing",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    },
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "head-chair-empty",
+   "msg": "who has not submitted",
+   "ctx": {
+    "chair": {},
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "head-csf-switch",
+   "msg": "switch it",
+   "ctx": {},
+   "w": {
+    "csfOn": true,
+    "csfSwitch": {
+     "say": "sw",
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "head-csf-switch-off",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": {
+     "scopes": [
+      {
+       "key": "k"
+      }
+     ]
+    }
+   },
+   "w": {
+    "csfSwitch": {
+     "say": "sw"
+    }
+   }
+  },
+  {
+   "id": "head-csf-switch-after-chair",
+   "msg": "show me the talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   },
+   "w": {
+    "csfOn": true,
+    "csfSwitch": {
+     "say": "sw"
+    }
+   }
+  },
+  {
+   "id": "head-how27",
+   "msg": "How do 2027 KPIs get set?",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/t"
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "head-how27-no",
+   "msg": "How do 2027 KPIs get set?",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "head-how27-before-csfsw",
+   "msg": "How do 2027 KPIs get set?",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/t"
+    }
+   },
+   "w": {
+    "csfOn": true,
+    "csfSwitch": null
+   }
+  },
+  {
+   "id": "gate-learning-off",
+   "msg": "show me my training",
+   "ctx": {},
+   "w": {
+    "lmsOn": false
+   }
+  },
+  {
+   "id": "gate-learning-on-unported",
+   "msg": "show me my training",
+   "ctx": {},
+   "w": {
+    "lmsOn": true
+   },
+   "unported": true,
+   "key": "learning"
+  },
+  {
+   "id": "gate-history-off-unported",
+   "msg": "open my history drawer",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "history"
+  },
+  {
+   "id": "gate-history-on-unported",
+   "msg": "open my history drawer",
+   "ctx": {
+    "history_on": true
+   },
+   "w": {},
+   "unported": true,
+   "key": "history"
+  },
+  {
+   "id": "gate-twostep-closed",
+   "msg": "how do I set up two-step",
+   "ctx": {},
+   "w": {
+    "twostep": false
+   }
+  },
+  {
+   "id": "gate-twostep-open",
+   "msg": "how do I set up two-step",
+   "ctx": {},
+   "w": {
+    "twostep": true
+   }
+  },
+  {
+   "id": "gate-twostep-open-mfa",
+   "msg": "mfa",
+   "ctx": {},
+   "w": {
+    "twostep": true
+   }
+  },
+  {
+   "id": "gate-gradeh-none",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "gate-gradeh-aud",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehAud": [
+     1
+    ]
+   },
+   "unported": true,
+   "key": "gradeh"
+  },
+  {
+   "id": "gate-gradeh-held",
+   "msg": "my appraisal",
+   "ctx": {},
+   "w": {
+    "gradehHeld": "held words"
+   },
+   "unported": true,
+   "key": "gradeh"
+  },
+  {
+   "id": "gate-nomatch",
+   "msg": "what is the weather like",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "gate-empty",
+   "msg": "",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "csf-jump-pending",
+   "msg": "csf what is pending",
+   "ctx": {},
+   "w": {
+    "csfOn": true,
+    "csfVisible": true,
+    "csfRe": "csf",
+    "csfAnswer": {
+     "say": "csf answer",
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "csf-jump-subs",
+   "msg": "csf who has not submitted",
+   "ctx": {
+    "subs": {
+     "scopes": [
+      {
+       "key": "bu1"
+      }
+     ]
+    }
+   },
+   "w": {
+    "csfOn": true,
+    "csfVisible": true,
+    "csfRe": "csf",
+    "csfAnswer": {
+     "say": "csf answer",
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "csf-jump-settings-skip",
+   "msg": "csf change my name",
+   "ctx": {},
+   "w": {
+    "csfOn": true,
+    "csfVisible": true,
+    "csfRe": "csf",
+    "csfAnswer": {
+     "say": "csf answer",
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "csf-jump-help-skip",
+   "msg": "csf is broken",
+   "ctx": {},
+   "w": {
+    "csfOn": true,
+    "csfVisible": true,
+    "csfRe": "csf",
+    "csfAnswer": {
+     "say": "csf answer",
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "csf-jump-notice-skip",
+   "msg": "csf upgrade tonight",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 60,
+     "closes": 0
+    },
+    "csfOn": true,
+    "csfVisible": true,
+    "csfRe": "csf",
+    "csfAnswer": {
+     "say": "csf answer",
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "csf-jump-not-visible",
+   "msg": "csf what is pending",
+   "ctx": {},
+   "w": {
+    "csfOn": true,
+    "csfVisible": false,
+    "csfRe": "csf",
+    "csfAnswer": {
+     "say": "csf answer",
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "csf-jump-csf-off",
+   "msg": "csf what is pending",
+   "ctx": {},
+   "w": {
+    "csfOn": false,
+    "csfVisible": true,
+    "csfRe": "csf",
+    "csfAnswer": {
+     "say": "csf answer",
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "csf-jump-no-match",
+   "msg": "what is pending",
+   "ctx": {},
+   "w": {
+    "csfOn": true,
+    "csfVisible": true,
+    "csfRe": "csf",
+    "csfAnswer": {
+     "say": "csf answer",
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "csf-jump-nokey",
+   "msg": "csf weather",
+   "ctx": {},
+   "w": {
+    "csfOn": true,
+    "csfVisible": true,
+    "csfRe": "csf",
+    "csfAnswer": {
+     "say": "csf answer",
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "csf-jump-answer-null",
+   "msg": "csf what is pending",
+   "ctx": {},
+   "w": {
+    "csfOn": true,
+    "csfVisible": true,
+    "csfRe": "csf",
+    "csfAnswer": null
+   }
+  },
+  {
+   "id": "go-subs-long",
+   "msg": "can you tell me who has not yet submitted their forms in my team",
+   "ctx": {
+    "subs": {
+     "scopes": [
+      {
+       "key": "bu1"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "go-own-long",
+   "msg": "I would like to know about my own results this cycle please",
+   "ctx": {
+    "mode": "running",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "go-own-where",
+   "msg": "where are my own results",
+   "ctx": {
+    "mode": "running",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "go-own-short",
+   "msg": "my own results",
+   "ctx": {
+    "mode": "running",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "go-own-five",
+   "msg": "tell me about my own results",
+   "ctx": {
+    "mode": "running",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "go-own-open",
+   "msg": "please open my own results for me now",
+   "ctx": {
+    "mode": "running",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "go-approve-long",
+   "msg": "I would like to approve the team kpis please",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": 2,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "go-approve-set",
+   "msg": "set up approve team kpis for me please thanks",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": 2,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "go-approve-short",
+   "msg": "approve kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": 2,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "go-pending-long",
+   "msg": "I would like to know what is pending for me right now",
+   "ctx": {
+    "here": {
+     "acts": []
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "go-help-long",
+   "msg": "I would like to report a problem with the page please",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "go-settings-long",
+   "msg": "I would like to change my display name on the page please",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "go-twostep-long",
+   "msg": "I would like to know about two-step sign in please",
+   "ctx": {},
+   "w": {
+    "twostep": true
+   }
+  },
+  {
+   "id": "go-theme-long",
+   "msg": "I would like to switch to dark mode in the app please",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "go-textsize-long",
+   "msg": "I would like the text size to be a lot bigger please",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "go-whatsnew-long",
+   "msg": "I would like to see what is new in the app please",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "go-missed-long",
+   "msg": "I would like more time on my deadline please",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "go-notice-long",
+   "msg": "I would like to know about the upgrade planned for tonight",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": null
+   }
+  },
+  {
+   "id": "subs-ok",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": {
+     "scopes": [
+      {
+       "key": "bu1"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "subs-empty-subs",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": 0
+   },
+   "w": {}
+  },
+  {
+   "id": "subs-none",
+   "msg": "who has not submitted",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "subs-noscopes",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": {
+     "x": 1
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "subs-emptyscopes",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": {
+     "scopes": []
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "subs-nokey",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": {
+     "scopes": [
+      {}
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "subs-scopes-none",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": {
+     "scopes": null
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "subs-subs-int",
+   "msg": "who has not submitted",
+   "ctx": {
+    "subs": 3
+   },
+   "w": {}
+  },
+  {
+   "id": "subs-second",
+   "msg": "who is still to do",
+   "ctx": {
+    "subs": {
+     "scopes": [
+      {
+       "key": "a"
+      },
+      {
+       "key": "b"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "own-ownview",
+   "msg": "my own results",
+   "ctx": {
+    "mode": "running",
+    "standing": true,
+    "own_view": true
+   },
+   "w": {}
+  },
+  {
+   "id": "own-standing",
+   "msg": "my own results",
+   "ctx": {
+    "mode": "running",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "own-notrunning",
+   "msg": "my own results",
+   "ctx": {
+    "mode": "between",
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "own-nostanding",
+   "msg": "my own results",
+   "ctx": {
+    "mode": "running"
+   },
+   "w": {}
+  },
+  {
+   "id": "own-nomode",
+   "msg": "my own results",
+   "ctx": {
+    "standing": true
+   },
+   "w": {}
+  },
+  {
+   "id": "own-ownview-nostanding",
+   "msg": "my own results",
+   "ctx": {
+    "mode": "running",
+    "own_view": true
+   },
+   "w": {}
+  },
+  {
+   "id": "help-0",
+   "msg": "something is broken",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "help-1",
+   "msg": "report a problem",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "help-2",
+   "msg": "I need help",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "help-3",
+   "msg": "it won't load",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "missed-0",
+   "msg": "I missed the deadline",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "missed-1",
+   "msg": "can I get an extension",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "missed-2",
+   "msg": "more time please",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "missed-3",
+   "msg": "the deadline has passed",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "textsize-0",
+   "msg": "change the text size",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "textsize-1",
+   "msg": "the font is too small",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "textsize-2",
+   "msg": "I can't read the words",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "whatsnew-0",
+   "msg": "what's new",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "whatsnew-1",
+   "msg": "release notes",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "whatsnew-2",
+   "msg": "latest updates",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "theme-0",
+   "msg": "dark mode",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "theme-1",
+   "msg": "switch to a dark theme",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "theme-2",
+   "msg": "the screen is too bright",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "settings-0",
+   "msg": "change my display name",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "settings-1",
+   "msg": "my profile",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "settings-2",
+   "msg": "what do you call me",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "twostep-open",
+   "msg": "two-step sign in",
+   "ctx": {},
+   "w": {
+    "twostep": true
+   }
+  },
+  {
+   "id": "twostep-open-lost",
+   "msg": "I lost my phone and need a code",
+   "ctx": {},
+   "w": {
+    "twostep": true
+   }
+  },
+  {
+   "id": "twostep-closed",
+   "msg": "two-step sign in",
+   "ctx": {},
+   "w": {
+    "twostep": false
+   }
+  },
+  {
+   "id": "twostep-closed-recovery",
+   "msg": "recovery codes",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "notice-none",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": null
+   }
+  },
+  {
+   "id": "notice-tonight",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-tonight-open",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 60,
+     "closes": 0
+    }
+   }
+  },
+  {
+   "id": "notice-today",
+   "msg": "is there maintenance",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "maintenance",
+     "starts_at": "2026-12-11 13:00",
+     "downtime_min": 90,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-today-edge17",
+   "msg": "is there maintenance",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "maintenance",
+     "starts_at": "2026-12-11 17:59",
+     "downtime_min": 120,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-tonight-edge18",
+   "msg": "is there maintenance",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "maintenance",
+     "starts_at": "2026-12-11 18:00",
+     "downtime_min": 120,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-tomorrow",
+   "msg": "is there downtime",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "data",
+     "starts_at": "2026-12-12 09:30",
+     "downtime_min": 45,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-later",
+   "msg": "is there downtime",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "data",
+     "starts_at": "2026-12-16 19:30",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-later-open",
+   "msg": "is there downtime",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "data",
+     "starts_at": "2026-12-24 07:05",
+     "downtime_min": 60,
+     "closes": 0
+    }
+   }
+  },
+  {
+   "id": "notice-fix",
+   "msg": "is there an outage",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "fix",
+     "starts_at": "2026-12-11 14:00",
+     "downtime_min": 30,
+     "closes": 0
+    }
+   }
+  },
+  {
+   "id": "notice-fix-tomorrow",
+   "msg": "is there an outage",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "fix",
+     "starts_at": "2026-12-12 14:00",
+     "downtime_min": 120,
+     "closes": 0
+    }
+   }
+  },
+  {
+   "id": "notice-mins-90",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 90,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-mins-120",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 120,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-mins-other",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 75,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-mins-str",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": "60",
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-mins-badstr",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": "abc",
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-mins-none",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": null,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-crosses-midnight",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 23:30",
+     "downtime_min": 90,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-date-only",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-12",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-t-sep",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-12T09:30:15",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-bad-when",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "soon",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-when-none",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": null,
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-feb31",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-02-31 10:00",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-bad-kind",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "zzz",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-no-closes-key",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 60
+    }
+   }
+  },
+  {
+   "id": "notice-no-kind-key",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-no-rules",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 60,
+     "closes": 0
+    },
+    "rules": {}
+   }
+  },
+  {
+   "id": "notice-no-fixlead",
+   "msg": "is there an outage",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "notice": {
+     "kind": "fix",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 60,
+     "closes": 0
+    },
+    "rules": {
+     "bar_lead": 60,
+     "warn_lead": 10
+    }
+   }
+  },
+  {
+   "id": "notice-fix-before-lead",
+   "msg": "is there an outage",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 19:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "fix",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 60,
+     "closes": 0
+    }
+   }
+  },
+  {
+   "id": "notice-fix-in-lead",
+   "msg": "is there an outage",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 19:50",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "fix",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": 60,
+     "closes": 0
+    }
+   }
+  },
+  {
+   "id": "notice-month-jan",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2027-01-05 09:00",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-month-sep",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-09-01 10:00",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-09-09 09:00",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-weekday-sun",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-13 09:00",
+     "downtime_min": 60,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "pending-none",
+   "msg": "what is pending",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "pending-empty",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": []
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-notreq",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [],
+     "not_required": "Nothing is open for you."
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-notreq-empty",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [],
+     "not_required": ""
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-1",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-2",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      },
+      {
+       "title": "T2",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-3",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      },
+      {
+       "title": "T2",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      },
+      {
+       "title": "T3",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-4",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      },
+      {
+       "title": "T2",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      },
+      {
+       "title": "T3",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      },
+      {
+       "title": "T4",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-5-waits",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      },
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      },
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      },
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      },
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ],
+     "waits": [
+      "a",
+      "b",
+      "c"
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-waits-only",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [],
+     "waits": [
+      "a"
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-team-tag",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "team",
+       "tag": "BU One",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-team-notag",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "team",
+       "tag": "",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-team-nonetag",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "team",
+       "tag": null,
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-own-nodue",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-own-nodue-nosub",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "",
+       "sub": "",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-team-sub",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "team",
+       "tag": "Early year",
+       "due": "by Mon",
+       "sub": "",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-label-aria",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a",
+       "aria": "Aria",
+       "button": "Btn"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-label-button",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a",
+       "button": "Btn"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-label-title",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-no-kicker",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-ai-false",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a",
+       "ai": false
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-ai-none",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a",
+       "ai": null
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-ai-true",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Rate Alex",
+       "kind": "own",
+       "tag": "Early year",
+       "due": "by Fri",
+       "sub": "3 left",
+       "url": "/a",
+       "ai": true
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-nourl",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      {
+       "title": "Only title"
+      }
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-here-str",
+   "msg": "what is pending",
+   "ctx": {
+    "here": "x"
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-acts-none",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": null
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-act-nondict",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": [
+      "x"
+     ]
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-toolcard-nokey",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": []
+    },
+    "tool_cards": [
+     {
+      "name": "x"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-toolcard-ok",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": []
+    },
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "x"
+     }
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-toolcard-nondict",
+   "msg": "what is pending",
+   "ctx": {
+    "here": {
+     "acts": []
+    },
+    "tool_cards": [
+     "x"
+    ]
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-rec-ok",
+   "msg": "what is pending",
+   "ctx": {
+    "rec": {
+     "led": 1
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "pending-panel-str",
+   "msg": "what is pending",
+   "ctx": {
+    "panel": "x"
+   },
+   "w": {}
+  },
+  {
+   "id": "approve-1",
+   "msg": "approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": 1,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "approve-2",
+   "msg": "approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": 2,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "approve-0",
+   "msg": "approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": 0,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "approve-nowaiting-key",
+   "msg": "approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "approve-nourl",
+   "msg": "approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": 2
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "approve-nopanel",
+   "msg": "approve team kpis",
+   "ctx": {},
+   "w": {}
+  },
+  {
+   "id": "approve-noapprovals",
+   "msg": "approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": null
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "approve-empty-approvals",
+   "msg": "approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {}
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "approve-team-noflow",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    },
+    "cycle": {
+     "id": 5
+    },
+    "panel": {
+     "approvals": {
+      "waiting": 2,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {
+    "flowCycle": 7
+   }
+  },
+  {
+   "id": "approve-flow",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    },
+    "cycle": {
+     "id": 5
+    }
+   },
+   "w": {
+    "flowCycle": 5
+   }
+  },
+  {
+   "id": "approve-flow-nourl",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": {
+     "x": 1
+    },
+    "cycle": {
+     "id": 5
+    }
+   },
+   "w": {
+    "flowCycle": 5
+   }
+  },
+  {
+   "id": "approve-flow-nocycle",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    },
+    "panel": {
+     "approvals": {
+      "waiting": 2,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {
+    "flowCycle": 5
+   }
+  },
+  {
+   "id": "approve-flow-cycle-noid",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    },
+    "cycle": {
+     "x": 1
+    },
+    "panel": {
+     "approvals": {
+      "waiting": 2,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {
+    "flowCycle": 5
+   }
+  },
+  {
+   "id": "approve-flow-cycle-none-id",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    },
+    "cycle": {
+     "id": null
+    }
+   },
+   "w": {
+    "flowCycle": null
+   }
+  },
+  {
+   "id": "approve-flow-cycle-nondict",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    },
+    "cycle": [
+     1
+    ]
+   },
+   "w": {
+    "flowCycle": 5
+   }
+  },
+  {
+   "id": "approve-flow-team-nondict",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": [
+     1
+    ],
+    "cycle": {
+     "id": 5
+    }
+   },
+   "w": {
+    "flowCycle": 5
+   }
+  },
+  {
+   "id": "approve-flow-set-msg",
+   "msg": "set approve team kpis now please",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    },
+    "cycle": {
+     "id": 5
+    }
+   },
+   "w": {
+    "flowCycle": 5
+   }
+  },
+  {
+   "id": "gate-words-4",
+   "msg": "please approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": 1,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "gate-words-5",
+   "msg": "can you approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": 1,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "gate-words-5-go",
+   "msg": "can you open approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": 1,
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "approve-team-nocycle-noflow",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    }
+   },
+   "w": {
+    "flowCycle": 5
+   }
+  },
+  {
+   "id": "approve-waiting-str",
+   "msg": "approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": "2",
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "approve-waiting-1str",
+   "msg": "approve team kpis",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "waiting": "1",
+      "url": "/ap"
+     }
+    }
+   },
+   "w": {}
+  },
+  {
+   "id": "un-kpis27",
+   "msg": "my 2027 kpis",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "kpis27"
+  },
+  {
+   "id": "un-setting",
+   "msg": "kpi setting",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "setting"
+  },
+  {
+   "id": "un-targets",
+   "msg": "my kpis",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "targets"
+  },
+  {
+   "id": "un-comps",
+   "msg": "my competencies",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "comps"
+  },
+  {
+   "id": "un-report",
+   "msg": "360 report",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "report"
+  },
+  {
+   "id": "un-plan",
+   "msg": "my plan",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "plan"
+  },
+  {
+   "id": "un-card",
+   "msg": "report card",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "card"
+  },
+  {
+   "id": "un-records",
+   "msg": "my record",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "records"
+  },
+  {
+   "id": "un-team",
+   "msg": "team review",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "team"
+  },
+  {
+   "id": "un-dept",
+   "msg": "my department review",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "dept"
+  },
+  {
+   "id": "un-calib",
+   "msg": "my calibration",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "calib"
+  },
+  {
+   "id": "un-led",
+   "msg": "my people",
+   "ctx": {},
+   "w": {},
+   "unported": true,
+   "key": "led"
+  }
+ ]
+}

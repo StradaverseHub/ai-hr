@@ -17,15 +17,15 @@ export interface AskIntentPartsWorld {
 }
 
 // Python truthiness, `or`, `%` formatting and KeyError / IndexError, for a faithful port.
-const py = (x: unknown): boolean => {
+export const py = (x: unknown): boolean => {
   if (x == null || x === false || x === 0 || x === '') return false;
   if (Array.isArray(x)) return x.length > 0;
   if (typeof x === 'object') return Object.keys(x as object).length > 0;
   return true;
 };
-const or = (a: any, b: any): any => (py(a) ? a : b);
-const pys = (v: unknown): string => (v == null ? 'None' : v === true ? 'True' : v === false ? 'False' : String(v));
-const pf = (fmt: string, ...a: unknown[]): string => {
+export const or = (a: any, b: any): any => (py(a) ? a : b);
+export const pys = (v: unknown): string => (v == null ? 'None' : v === true ? 'True' : v === false ? 'False' : String(v));
+export const pf = (fmt: string, ...a: unknown[]): string => {
   let i = 0;
   return fmt.replace(/%([sd%])/g, (_m: string, c: string) => {
     if (c === '%') return '%';
@@ -33,26 +33,26 @@ const pf = (fmt: string, ...a: unknown[]): string => {
     return c === 'd' ? String(Math.trunc(Number(v))) : pys(v);
   });
 };
-const K = (o: any, k: string): any => {
+export const K = (o: any, k: string): any => {
   if (o == null || typeof o !== 'object' || !(k in o)) throw new Error('KeyError: ' + k);
   return o[k];
 };
 // `x.get(k)`: a dict's read; a list, string, number or None raises AttributeError, as Python does.
-const G = (o: any, k: string): any => {
+export const G = (o: any, k: string): any => {
   if (o == null || typeof o !== 'object' || Array.isArray(o)) throw new Error('AttributeError: get');
   return o[k];
 };
-const at = (a: any, i: number): any => {
+export const at = (a: any, i: number): any => {
   if (!Array.isArray(a) || i >= a.length) throw new Error('IndexError: [' + i + ']');
   return a[i];
 };
 // Python's `\s` / str.split(): str.isspace().
 const WS = '\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
-const pySplit = (s: string): string[] => s.split(new RegExp('[' + WS + ']+')).filter((x) => x !== '');
+export const pySplit = (s: string): string[] => s.split(new RegExp('[' + WS + ']+')).filter((x) => x !== '');
 /** `re.escape` (3.7+): a backslash before each special character. */
-const reEscape = (s: string): string => s.replace(/[()[\]{}?*+\-|^$\\.&~# \t\n\r\v\f]/g, '\\$&');
+export const reEscape = (s: string): string => s.replace(/[()[\]{}?*+\-|^$\\.&~# \t\n\r\v\f]/g, '\\$&');
 
-const pat = (name: string): RegExp => {
+export const pat = (name: string): RegExp => {
   const p = ASK_PATTERNS[name];
   if (!p) throw new Error(`missing ask pattern ${name}`);
   return pyRe(p[0], { i: p[1].includes('i') });
