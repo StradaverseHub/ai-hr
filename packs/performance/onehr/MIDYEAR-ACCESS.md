@@ -474,3 +474,21 @@ No new route, ability or role: classify is the read-only half of step 2 of slice
   EQUIVALENT, each stored as exact old/new text with its proof and run green (`pm_kpi_results.kpi_target_id` and `users.employee_id` are UNIQUE; an ID that
   already resolved is dropped by the linked read's own guard; the 900 batch size is invisible below 32766 variables; an empty
   pool changes nothing after the early return).
+
+## Slice 13d: the KPI targets import's views (TypeScript port)
+
+- `midyear-kpi-import-view.ts`: `ktiLoad` (`_kti_load`, 48114) and `ktiView` (`_kti_view`, 48269) only, from OneHR `app.py` at cc994df2. The helpers
+  they call are slice 8's (`ktiChangesFp`, `ktiChoice`, `ktiChoiceLabel`, `ktiNewPlan`, `ktiUndecided`, `ktiRouting`, `ktiAfter`, `ktiTargetSig`,
+  `ktiSigId` in `midyear-kpi-import-model.ts`), imported and never copied. The 2027 path (`_kti27_*`) is a later slice.
+- Nothing is read or written here: the kept upload and the three upstream owners (13a classify and matches, 13b check and quality) are typed
+  hooks (`LoadHooks`) and the caller hands the SAME objects along. Access is the import's own: super admin only, as slice 8 set it.
+- Parity: `test/onehr-midyear-13d.test.ts` replays all 158 oracle cases (14 `direct: true`) of every kind (view, load, fp, label, choice, plan,
+  undecided, routing, after) with the fixture's hook calls, floats kept as `PyFloat` where a fingerprint hashes them. 5 direct cases are DOCUMENTED
+  slice-8 differences (Python raises, the TS returns a value; no real caller builds those inputs; slice 8 is not edited): `label-unknown-kind`,
+  `label-own-unit-missing`, `choice-option-no-disabled`, `routing-bad-route`, `after-weight-none-file`. The 2 `ktiView` crash cases throw `KeyError`.
+- Mutants: `scripts/onehr-parity/sweep_midyear_13d.py`, 193 named TS mutants each killed by its named case (85 on the new file, 108 on slice 8's
+  helpers), plus 6 EQUIVALENT with the exact before/after text and a proof (`after-lines-weights`, `after-tolerance-ge`, `after-tolerance-exact`,
+  `view-step-list`, and two that hold only in TS: `plan-kind`, `after-weight-none`). 4 are killed only by direct cases (`after-new-branch`,
+  `after-own-branch`, `view-row-of`, `view-same-target-none`).
+- Known gap: slice 8's plan sort compares UTF-16 units and `toLowerCase`; Python compares code points, so an astral unit name sorts differently
+  in `ktiNewPlan` (the view's own group sort is code-point exact). No case reaches it; fix belongs to a slice 8 change.
