@@ -3,6 +3,8 @@
  * `str.isdecimal()` / `int()` digits, `str.isdigit()` (decimals plus superscripts, circled digits and the like, which `int()` then refuses),
  * and Python `ja_eid` / `grade_num` helpers built on them.
  */
+import { pyStrip } from './midyear-kpi-import-model';
+
 const DECIMAL: [number, number][] = [
   [0x30, 0x39], [0x660, 0x669], [0x6f0, 0x6f9], [0x7c0, 0x7c9], [0x966, 0x96f], [0x9e6, 0x9ef],
   [0xa66, 0xa6f], [0xae6, 0xaef], [0xb66, 0xb6f], [0xbe6, 0xbef], [0xc66, 0xc6f], [0xce6, 0xcef],
@@ -56,4 +58,32 @@ export function pyIntOfDigits(s: string): number {
     v = v * 10n + BigInt(c - z);
   }
   return Number(v);
+}
+
+/** The ASCII text of a string whose decimal digits (any script) are mapped to 0-9, as Python's `float()` reads them. */
+function decimalsToAscii(s: string): string {
+  let out = '';
+  for (const ch of s) {
+    const c = ch.codePointAt(0) as number;
+    if (c > 0x7f && inRanges(DECIMAL, c)) {
+      let z = ZEROS[0] as number;
+      for (const x of ZEROS) if (x <= c) z = x;
+      out += String(c - z);
+    } else out += ch;
+  }
+  return out;
+}
+/**
+ * Python 3.11 `float(text)` for a str: ASCII whitespace stripped and non-ASCII Python whitespace read as a space (a BOM is not whitespace), decimal digits of any script, underscores
+ * between digits, "inf" / "infinity" / "nan" in any case with an optional sign. Anything else raises `ValueError`.
+ */
+export function pyFloatParse(text: string): number {
+  // non-ASCII Unicode whitespace becomes a space first; the C strip after it trims ASCII whitespace only (\x1c-\x1f stay)
+  const sp = [...text].map((ch) => (ch.charCodeAt(0) > 127 && pyStrip(ch) === '' ? ' ' : ch)).join('');
+  const s = decimalsToAscii(sp.replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, ''));
+  if (/^[+-]?(inf|infinity)$/i.test(s)) return s.startsWith('-') ? -Infinity : Infinity;
+  if (/^[+-]?nan$/i.test(s)) return Number.NaN;
+  const d = '[0-9](?:_?[0-9])*';
+  if (!new RegExp(`^[+-]?(?:${d}(?:\\.(?:${d})?)?|\\.${d})(?:[eE][+-]?${d})?$`).test(s)) throw new Error('ValueError');
+  return Number(s.replaceAll('_', ''));
 }

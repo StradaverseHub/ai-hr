@@ -430,3 +430,16 @@ No new route, ability or role: classify is the read-only half of step 2 of slice
 - Mutants: `scripts/onehr-parity/mutants_midyear_13c.py`, 100 named TS mutants, each killed by its named case or own check;
   1 EQUIVALENT with its proof in that file (a missing decision key reads undefined instead of null, and `ktiChoice` finds no
   option for either).
+
+## Slice 13c-ii-a: the BU KPI writers (TypeScript port)
+
+- No new route, ability or role. These are the writers the BU KPI page and the KPI targets import already call; who may use
+  them stays as slices 8 and 13c-i set it (the BU KPI page's own gate, the import super admin only).
+- `packs/performance/onehr/midyear-bu-kpi-writers.ts`: `cycleFlow27`, `buCols`, `buBandOf`, `buAddWeight`, `buKpiPool`,
+  `buKpiWeight`, `buFollowFlush` (batch of 300), `buApplyTrail`, `withSuperRemark`, `leaderLog`, `buKpiUnitRow`,
+  `buKpiSaveOne` and `buKpiAddGuest`, ported from OneHR `app.py` at cc994df2. The rest of slice 13c-ii (apply, fill-carry and
+  the page routes) stays as typed hooks (`BuHooks`) until 13c-ii-b.
+- Small fixes in the shared 13c-i files, found by the oracle: `buTouch` reads Python truthiness, `buKpiGuests` skips a
+  non-string guest block, `pyFloatParse` takes Python's whitespace and digit forms.
+- Parity: `test/onehr-midyear-13c2.test.ts` replays all 410 oracle cases (15 EQUIVALENT claims, 3 closure only) plus own checks.
+- Mutants: `scripts/onehr-parity/mutants_midyear_13c2.py`, each killed by its named case; proofs for the equivalent ones are in the file.

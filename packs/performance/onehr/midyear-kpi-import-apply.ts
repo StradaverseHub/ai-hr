@@ -26,10 +26,10 @@
  */
 import { BU_SCALE_COLS, PyFloat, ktiChoice, ktiNewPlan, pyStr, pyStrip, type Rec } from './midyear-kpi-import-model';
 import { PyError, getJ, numJ, pyIter, pyJsonDumps, pyJsonLoads, pySetOf, strIn, truthyJ } from './midyear-py-json';
-import { pyIntOfDigits, pyIsDigit } from './midyear-py-text';
+import { pyFloatParse, pyIntOfDigits, pyIsDigit } from './midyear-py-text';
 import { cpCmp } from './midyear-kpi-import-classify';
 import { kpiUnitNormalise } from './kpi-unit-model';
-import { pyFloat, pyTruthy } from './source-rules';
+import { pyTruthy } from './source-rules';
 
 export { PyError };
 /** OneHR's `GradehRefusal` (172737): a setup writer refused for a Grade H reason. */
@@ -52,13 +52,13 @@ export type ApplyHooks = {
   /** 54644: the cycle-level reason a person cannot be added to a saved BU KPI, or null. */
   buPersonCycleRefusal(me: Rec, act: Rec, srow: Rec): string | null | undefined;
   /** 55144: the setup writer; throws `GradehRefusal` when the Grade H refresh refuses (the row it inserted stays, as in OneHR). */
-  buKpiSaveOne(me: Rec, act: Rec, bg: unknown, co: unknown, lib: Rec, st: Rec, extra: unknown[], touched: Touched): [Rec, number];
+  buKpiSaveOne(me: Rec, act: Rec, bg: unknown, co: unknown, lib: Rec, st: Rec, extra: unknown[], touched: Touched): [Rec, unknown];
   /** 54819: the BU KPI apply for the given people. */
   buKpiApply(me: Rec, act: Rec, s: Rec, people: Rec[], only: number, touched: Touched): Rec;
   /** 54964. */
   buFillCarry(me: Rec, act: Rec, s: Rec, tids: number[]): void;
   /** 55496: `[n, why]`; `why` null when the guest joined. */
-  buKpiAddGuest(me: Rec, act: Rec, s: Rec, person: Rec, weight: unknown, adopt: number, touched: Touched): [number, string | null | undefined];
+  buKpiAddGuest(me: Rec, act: Rec, s: Rec, person: Rec, weight: unknown, adopt: number, touched: Touched): [unknown, string | null | undefined];
   /** 141655: `[done, ask, left]`. */
   buFollowFlush(me: Rec, cid: number, touched: Touched, event: string): [number, number, number];
 };
@@ -91,6 +91,7 @@ export function buKpiGuests(s: Rec): Map<string, number | null> {
   let data: any = new Map();
   const text = col(s, 'carriers_json');
   if (pyTruthy(text)) {
+    if (typeof text !== 'string') return new Map(); // json.loads of a non-text value: TypeError, which the guard also swallows
     try {
       data = pyJsonLoads(text);
     } catch (e) {
@@ -110,7 +111,7 @@ export function buKpiGuests(s: Rec): Map<string, number | null> {
     else if (w0 instanceof PyFloat) w = w0.v;
     else if (typeof w0 === 'string') {
       try {
-        w = pyFloat(pyStrip(w0));
+        w = pyFloatParse(w0);
       } catch {
         w = null;
       }
@@ -154,8 +155,8 @@ export function buAddCycleRefusal(h: ApplyHooks, me: Rec, act: Rec, srow: Rec): 
 }
 
 /** 141647: note that a BU KPI writer changed this person's lines (a falsy id, subject 0, is never noted). */
-export function buTouch(touched: Touched | null, uid: number, retarget = false): void {
-  if (touched !== null && pyTruthy(uid)) touched.set(uid, Boolean(retarget || touched.get(uid)));
+export function buTouch(touched: Touched | null, uid: number, retarget: unknown = false): void {
+  if (touched !== null && pyTruthy(uid)) touched.set(uid, pyTruthy(retarget) || Boolean(touched.get(uid)));
 }
 
 /** 167162: a writer queues a change for `p`; nothing is sent here. */
