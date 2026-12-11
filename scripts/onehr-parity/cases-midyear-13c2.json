@@ -151203,7 +151203,8 @@
     "employee_id": "ZZ11",
     "job_grade": 15
    },
-   "line": null
+   "line": null,
+   "direct": true
   },
   {
    "id": "band-min-empty-text",
@@ -151538,7 +151539,8 @@
      "w": 1
     }
    ],
-   "g": 13
+   "g": 13,
+   "direct": true
   },
   {
    "id": "band-min-zero-negative-grade",

@@ -339,7 +339,7 @@ class MidYear13c2(unittest.TestCase):
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 410)
+        self.assertEqual(len(CASES), 421)
 
     def test_must_have_cases_exist(self):
         ids = {c["id"] for c in CASES}
@@ -349,11 +349,11 @@ class MidYear13c2(unittest.TestCase):
 
     def test_direct_cases_are_labelled(self):
         direct = sorted(c["id"] for c in CASES if c.get("direct"))
-        self.assertEqual(direct, ['ag-person-missing-direct', 'ag-person-none-unrefused-direct', 'flow27-empty-list-direct', 'flow27-float-raw', 'flow27-row-of-other-table-direct',
+        self.assertEqual(direct, ['ag-person-empty-record-direct', 'ag-person-missing-direct', 'ag-person-none-unrefused-direct', 'band-min-empty-text', 'flow27-empty-list-direct', 'flow27-float-raw', 'flow27-row-of-other-table-direct',
                                   'guests-nonstr-json-direct', 'guests-row-key-missing-direct', 'remark-detail-plain-direct',
                                   'remark-detail-with-remark-direct', 'remark-empty-detail-direct', 'remark-no-remark-direct',
-                                  'remark-none-detail-direct', 'so-gh-refusal-insert-added-w-catch-commit', 'so-gh-refusal-insert-catch-commit',
-                                  'so-gh-refusal-update-catch-commit', 'so-gh-refusal-with-remark-still-no-audit', 'so-pick-none-lib-direct', 'so-saved-json-null-direct', 'unit_row-lib-company-empty-direct', 'wt-own-no-line-nonstr-json-direct', 'wt-review-grade-bands-bad-json', 'wt-review-grade-bands-band-non-dict', 'wt-review-grade-bands-band-text-min', 'wt-review-grade-bands-not-list'])
+                                  'remark-none-detail-direct', 'remark-nonstr-detail-direct', 'remark-nonstr-remark-direct', 'so-gh-refusal-insert-added-w-catch-commit', 'so-gh-refusal-insert-catch-commit',
+                                  'so-gh-refusal-update-catch-commit', 'so-gh-refusal-with-remark-still-no-audit', 'so-pick-none-lib-direct', 'so-saved-json-null-direct', 'unit_row-lib-company-empty-direct', 'wt-grade-band-no-w-key', 'wt-own-no-line-nonstr-json-direct', 'wt-review-grade-bands-bad-json', 'wt-review-grade-bands-band-non-dict', 'wt-review-grade-bands-band-text-min', 'wt-review-grade-bands-not-list'])
 
     def test_only_the_intended_cases_raise(self):
         got = {i: e["error"] for i, e in EXPECTED.items() if "error" in e}

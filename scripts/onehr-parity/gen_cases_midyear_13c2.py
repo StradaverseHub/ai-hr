@@ -494,8 +494,8 @@ for _tag, _b in (("bad-json", "{bad"), ("not-list", '{"a": 1}'), ("band-no-keys"
     wt("wt-review-grade-bands-%s" % _tag, {"weight_mode": "grade", "bands_json": _b}, **({"direct": True} if _tag in ("bad-json", "not-list", "band-text-min", "band-non-dict") else {}))   # bad bands raise: OneHR's caller never reaches it with a saved setup
 
 # ---- review fixes (Opus, 13c-ii-a, second pass): falsy-looking inputs the claims called unreachable --------------------------------------------------
-wt("wt-grade-band-no-w-key", {"weight_mode": "grade", "bands_json": json.dumps([{"min": 12, "max": 20}])})          # the band matches and has no "w": Python's b["w"] raises KeyError
-add("band-min-empty-text", "band", world(), bands=[{"min": "", "max": None, "w": 1}], g=13)                          # g >= "" raises TypeError; an open-min shortcut on a falsy min would hide it
+wt("wt-grade-band-no-w-key", {"weight_mode": "grade", "bands_json": json.dumps([{"min": 12, "max": 20}])}, direct=True)          # the band matches and has no "w": Python's b["w"] raises KeyError
+add("band-min-empty-text", "band", world(), bands=[{"min": "", "max": None, "w": 1}], g=13, direct=True)                          # g >= "" raises TypeError; an open-min shortcut on a falsy min would hide it
 add("band-min-zero-negative-grade", "band", world(), bands=[{"min": 0, "max": 5, "w": 1}], g=-1)                     # min 0 is a bound, not open: -1 is below it
 add("flow27-id-year-2027-5", "flow27", world(), steps=[{"set_year": [3, 2027.5]}, 3])                                # a non-integer year is no year: not the 2027 flow
 add("flow27-row-year-2027-5", "flow27", world(), steps=[{"set_year": [3, 2027.5]}, {"row": 3}])
