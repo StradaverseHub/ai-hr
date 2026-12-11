@@ -394,3 +394,23 @@ No new route, ability or role: classify is the read-only half of step 2 of slice
   8 EQUIVALENT (2, 9, 26, 27, 30, 31, 45, 81; #9 and #30 because `pm_kpi_targets.weightage` is NOT NULL, so a null weight
   cannot exist), proofs in the commit message. Carried over from the Python round, still equivalent: blank-company
   filters, cross-company ORDER BY, empty qualifier, alias_of-or, s0, term dedup. #19 was a no-op (a == b), skipped.
+
+## Slice 13b part 2: KPI targets import, quality step (TypeScript port)
+
+- No new route, ability or role. The quality step only reads and builds the "fix / look at" lists the import's Changes
+  screen shows; the import stays super admin only, as slice 8 set it.
+- `packs/performance/onehr/midyear-kpi-import-quality.ts`: `ktiQuality(chk, cls, hooks)` is OneHR's `_kti_quality`
+  (cc994df2, app.py 48059): fix groups by refusal kind, the five look groups in `KTI_LOOK` order (weights not 100%,
+  linked IDs, people not taking part, units written another way, KPIs not in the library), the clean-row count and the
+  fingerprint (`impFp`). It reuses the model's `KTI_LOOK`, `kpiKey`, `impFp`, `fmtG` and `pyRound2`, and 13a's `cpCmp`.
+- Two typed hooks, one call each, nothing else read: `libraryRows` (pm_kpi_library, all rows; the port keeps `active = 1`
+  so a NULL or 0 row is not a library KPI) and `aliasRows` (pm_kpi_aliases).
+- Python behaviours kept: round-half-even on the weight total (100.125 prints 100.12), `%g` printing, fix kinds sorted
+  by code point, Python whitespace folding in the library key, insertion order of every group, and a plain left-to-right
+  sum (production runs Python 3.11; the oracle's 3.15 `sum` is compensated, and no case differs).
+- One edit outside the new file: the model's `fmtG` now rounds an exact `%g` tie half to even as Python does
+  (`'%g' % 123456.5` is `123456`; JS gave `123457`). No earlier case reached a tie.
+- Parity: `test/onehr-midyear-13b.test.ts` replays all 87 oracle cases (12 `direct: true`: shapes the real tables never
+  produce), plus 16 `fmtG` values printed by CPython and a numeric row-sort check.
+- Mutants: `scripts/onehr-parity/mutants_midyear_13b.py`, 91 named TS mutants, each killed by its named case; 7
+  EQUIVALENT with written proofs in that file (not run).

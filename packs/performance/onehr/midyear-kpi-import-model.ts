@@ -15,7 +15,7 @@
  *    the library row, the target signature, the changes fingerprint, the decision readers, the new-BU-KPI plan, routing,
  *    the "after" table and its POST step machine (`ktiPostStep`).
  *
- * Not ported (database-heavy; they belong to the write-side slice): `_kti_classify`, `_kti_bu_matches`, `_kti_quality`,
+ * `_kti_quality` is in `midyear-kpi-import-quality.ts` (13b part 2). Not ported (database-heavy; they belong to the write-side slice): `_kti_classify`, `_kti_bu_matches`,
  * `_kti_load`, `_kti_ctx`, `_kti_row_options`, `_kti_apply`, `_kti_make_setup`, `_kti_bu_join`, `_kti_bu_guest`,
  * `_kti_log_and_flash`, the route and the views.
  *
@@ -78,11 +78,25 @@ export function fmtG(n: number): string {
   if (Number.isNaN(n)) return 'nan';
   if (!Number.isFinite(n)) return n > 0 ? 'inf' : '-inf';
   if (n === 0) return Object.is(n, -0) ? '-0' : '0';
+  const neg = n < 0;
   const [mant, e] = n.toExponential(5).split('e') as [string, string];
-  const exp = Number(e);
-  const strip = (s: string) => (s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s);
-  if (exp < -4 || exp >= 6) return `${strip(mant)}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
-  return strip(n.toFixed(5 - exp));
+  let digits = mant.replace('-', '').replace('.', '');
+  let exp = Number(e);
+  // JS rounds an exact tie up; Python's `%g` rounds it half to even (`'%g' % 123456.5` is '123456'). A tie is a double whose
+  // exact expansion is the 6 digits, then a 5, then only zeros: when the 6th digit is even, keep the truncated digits.
+  const [xm] = Math.abs(n).toExponential(100).split('e') as [string];
+  const xd = xm.replace('.', '');
+  if (/^50*$/.test(xd.slice(6)) && Number(xd[5]) % 2 === 0) {
+    digits = xd.slice(0, 6);
+    exp = Number(Math.abs(n).toExponential(100).split('e')[1]);
+  }
+  const strip = (x: string) => (x.includes('.') ? x.replace(/0+$/, '').replace(/\.$/, '') : x);
+  const sign = neg ? '-' : '';
+  if (exp < -4 || exp >= 6) {
+    return `${sign}${strip(`${digits[0]}.${digits.slice(1)}`)}e${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
+  }
+  if (exp >= 0) return sign + strip(`${digits.slice(0, exp + 1)}.${digits.slice(exp + 1)}`);
+  return sign + strip(`0.${'0'.repeat(-exp - 1)}${digits}`);
 }
 
 /** Python `json.dumps(obj, sort_keys=True, default=str, ensure_ascii=...)`. Whole JS numbers print as ints; a `PyFloat` as a float. */
