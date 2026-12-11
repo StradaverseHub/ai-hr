@@ -17,19 +17,21 @@
  * Quirks kept on purpose: `existing_id` updates count even when the row is gone; subject 0 is never touched (falsy); a missing plan group is a
  * KeyError, a missing user a TypeError; the unit check of `buKpiCovers` runs BEFORE the JSON is parsed; a JSON that is not an object raises
  * AttributeError where Python calls `.get` on it (join reads `[]`/`null` as `{}` first); `ja_eid` drops ".0" only after digits.
+ * Python's own JSON form is kept (`midyear-py-json.ts`): objects are Maps (insertion order, so a plain-digit key stays where it was), floats are
+ * `PyFloat` (`10.0` stays `10.0`), NaN / Infinity are read and written, and a join rewrites the text as `json.dumps` would. Not kept: an integer
+ * beyond 2^53 (read as a double). Strings iterate by character where Python does `set(str)` / `list(str)` (`departments`, `people`); `strip()` is
+ * Python's whitespace set (`pyStrip`; it trims \x1c-\x1f and \x85 but not a byte-order mark); `isdigit` / `int()` follow Python 3.11's Unicode
+ * digit tables (`midyear-py-text.ts`; a superscript is `isdigit` but `int()` raises ValueError); the `tidOf` key is a Python tuple key (1 and 1.0
+ * are one key, "1" another). 13c-ii reuses `midyear-py-json.ts` for stored weights.
  */
-import { BU_SCALE_COLS, ktiChoice, ktiNewPlan, pyJson, pyStr, type Rec } from './midyear-kpi-import-model';
+import { BU_SCALE_COLS, PyFloat, ktiChoice, ktiNewPlan, pyStr, pyStrip, type Rec } from './midyear-kpi-import-model';
+import { PyError, getJ, numJ, pyIter, pyJsonDumps, pyJsonLoads, pySetOf, strIn, truthyJ } from './midyear-py-json';
+import { pyIntOfDigits, pyIsDigit } from './midyear-py-text';
 import { cpCmp } from './midyear-kpi-import-classify';
 import { kpiUnitNormalise } from './kpi-unit-model';
-import { pyTruthy } from './source-rules';
+import { pyFloat, pyTruthy } from './source-rules';
 
-/** Python exceptions the port must raise by name (the oracle compares the class name). */
-export class PyError extends Error {
-  constructor(name: string, msg = '') {
-    super(msg || name);
-    this.name = name;
-  }
-}
+export { PyError };
 /** OneHR's `GradehRefusal` (172737): a setup writer refused for a Grade H reason. */
 export class GradehRefusal extends PyError {
   constructor(msg = 'refused') {
@@ -67,74 +69,56 @@ const col = (r: Rec, k: string): any => {
   if (r === null || r === undefined || !Object.hasOwn(r, k)) throw keyErr(k);
   return r[k];
 };
-const isDict = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
-
-/** `json.loads`: a bad text raises JSONDecodeError. */
-function jsonLoads(text: string): any {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new PyError('JSONDecodeError', 'bad JSON');
-  }
-}
-/** Python `json.dumps(obj)` (insertion order, ", " and ": ", ASCII only). */
-function pyDumps(v: unknown): string {
-  if (Array.isArray(v)) return v.length ? `[${v.map(pyDumps).join(', ')}]` : '[]';
-  if (isDict(v)) {
-    const ks = Object.keys(v);
-    return ks.length ? `{${ks.map((k) => `${pyJson(k, true)}: ${pyDumps(v[k])}`).join(', ')}}` : '{}';
-  }
-  return pyJson(v, true);
-}
-
 /** 59597: an Employee ID as the architecture and the roster hold it: trimmed, upper case, an Excel ".0" dropped. */
 export function jaEid(raw: unknown): string {
-  const t = (raw === null || raw === undefined ? '' : pyStr(raw)).trim().toUpperCase();
-  return t.endsWith('.0') && /^\p{Nd}+$/u.test(t.slice(0, -2)) ? t.slice(0, -2) : t;
+  const t = pyStrip(raw === null || raw === undefined ? '' : pyStr(raw)).toUpperCase();
+  return t.endsWith('.0') && pyIsDigit(t.slice(0, -2)) ? t.slice(0, -2) : t;
 }
 
 /** 14869: a job grade as an int, or null when it is not a number. */
 export function gradeNum(jg: unknown): number | null {
   if (typeof jg === 'boolean' || jg === null || jg === undefined) return null;
   if (typeof jg === 'number') return Math.trunc(jg);
-  const t = pyStr(jg).trim();
-  return /^\p{Nd}+$/u.test(t) ? Number.parseInt(t, 10) : null;
+  const t = pyStrip(pyStr(jg));
+  if (!pyIsDigit(t)) return null;
+  const n = pyIntOfDigits(t);
+  if (Number.isNaN(n)) throw new PyError('ValueError', 'invalid literal for int()');
+  return n;
 }
 
 /** 54181: the guest carriers of a setup: `{ja_eid: weight or null}`; tolerant of bad JSON, a non-map and bad weights. */
 export function buKpiGuests(s: Rec): Map<string, number | null> {
-  let data: any = {};
+  let data: any = new Map();
   const text = col(s, 'carriers_json');
   if (pyTruthy(text)) {
     try {
-      data = JSON.parse(text);
-    } catch {
-      return new Map();
+      data = pyJsonLoads(text);
+    } catch (e) {
+      if (e instanceof PyError && e.name === 'JSONDecodeError') return new Map();
+      throw e;
     }
   }
-  const g = isDict(data) ? data.guests : null;
-  if (!isDict(g)) return new Map();
+  const g = data instanceof Map ? (data.has('guests') ? data.get('guests') : null) : null;
+  if (!(g instanceof Map)) return new Map();
   const out = new Map<string, number | null>();
-  for (const [k, w0] of Object.entries(g)) {
+  for (const [k, w0] of g) {
     const e = jaEid(k);
     if (!e) continue;
     let w: number | null;
-    if (typeof w0 === 'number') w = Number.isFinite(w0) ? w0 : null;
+    if (typeof w0 === 'number') w = w0;
     else if (typeof w0 === 'boolean') w = w0 ? 1 : 0;
+    else if (w0 instanceof PyFloat) w = w0.v;
     else if (typeof w0 === 'string') {
-      const t = w0.trim();
-      w = t !== '' && Number.isFinite(Number(t)) && !/^[+-]?0[xob]/i.test(t) ? Number(t) : null;
+      try {
+        w = pyFloat(pyStrip(w0));
+      } catch {
+        w = null;
+      }
     } else w = null;
-    out.set(e, w);
+    out.set(e, w !== null && Number.isFinite(w) ? w : null);
   }
   return out;
 }
-
-const getJ = (data: any, key: string): any => {
-  if (!isDict(data)) throw new PyError('AttributeError', `'${typeof data}' object has no attribute 'get'`);
-  return Object.hasOwn(data, key) ? data[key] : null;
-};
-const num = (v: any): number => (typeof v === 'boolean' ? Number(v) : v);
 
 /** 54243: whether a BU KPI setup puts its line on this person of its unit. */
 export function buKpiCovers(s: Rec, person: Rec): boolean {
@@ -144,19 +128,19 @@ export function buKpiCovers(s: Rec, person: Rec): boolean {
   }
   const mode = col(s, 'carriers');
   const text = col(s, 'carriers_json');
-  const data: any = pyTruthy(text) ? jsonLoads(text) : {};
+  const data: any = pyTruthy(text) ? pyJsonLoads(text) : new Map();
   if (mode === 'everyone') return true;
   if (mode === 'departments') {
     const d = getJ(data, 'departments');
-    return (d ?? []).includes(pyTruthy(person.department) ? person.department.trim() : '');
+    return strIn(pyTruthy(person.department) ? pyStrip(person.department) : '', pySetOf(truthyJ(d) ? d : []));
   }
   if (mode === 'grade') {
     const g = gradeNum(person.job_grade);
-    return g !== null && (getJ(data, 'min') === null || g >= num(data.min)) && (getJ(data, 'max') === null || g <= num(data.max));
+    return g !== null && (getJ(data, 'min') === null || g >= numJ(data.get('min'))) && (getJ(data, 'max') === null || g <= numJ(data.get('max')));
   }
   if (mode === 'pick' || mode === 'holders') {
     const p = getJ(data, 'people');
-    return (pyTruthy(p) ? p : []).includes(jaEid(person.employee_id));
+    return strIn(jaEid(person.employee_id), pySetOf(truthyJ(p) ? p : []));
   }
   return false;
 }
@@ -213,7 +197,7 @@ export function ktiMakeSetup(db: ApplyDb, h: ApplyHooks, me: Rec, act: Rec, g: R
   for (const c of BU_SCALE_COLS) st[c] = col(tr, c);
   Object.assign(st, {
     carriers: 'holders',
-    carriers_json: pyDumps({ people: eids }),
+    carriers_json: pyJsonDumps(new Map([['people', eids]])),
     weight_mode: 'own',
     weight: null,
     bands_json: null,
@@ -241,14 +225,14 @@ export function ktiBuJoin(db: ApplyDb, h: ApplyHooks, me: Rec, act: Rec, it: Rec
   if (!s || !person) return false;
   if (!buKpiCovers(s, person)) {
     if (s.carriers !== 'pick' && s.carriers !== 'holders') return false;
-    let data: any = pyTruthy(s.carriers_json) ? jsonLoads(s.carriers_json) : {};
-    if (!pyTruthy(data)) data = {};
+    let data: any = pyTruthy(s.carriers_json) ? pyJsonLoads(s.carriers_json) : new Map();
+    if (!truthyJ(data)) data = new Map();
     const p = getJ(data, 'people');
-    const ppl: unknown[] = pyTruthy(p) ? Array.from(p as Iterable<unknown>) : [];
+    const ppl: unknown[] = [...pyIter(truthyJ(p) ? p : [])];
     const e = jaEid(person.employee_id);
     if (!ppl.includes(e)) ppl.push(e);
-    data.people = ppl;
-    db.run("UPDATE pm_bu_kpis SET carriers_json=?, updated_by=?, updated_at=datetime('now') WHERE id=?", [pyDumps(data), me.id, s.id]);
+    data.set('people', ppl);
+    db.run("UPDATE pm_bu_kpis SET carriers_json=?, updated_by=?, updated_at=datetime('now') WHERE id=?", [pyJsonDumps(data), me.id, s.id]);
     s = db.get('SELECT * FROM pm_bu_kpis WHERE id=?', [s.id])!;
   }
   db.run('UPDATE pm_kpi_targets SET bu_kpi_id=?, bu_keep_own=0 WHERE id=?', [s.id, tid]);
@@ -292,7 +276,10 @@ function apply(db: ApplyDb, h: ApplyHooks, me: Rec, period: Rec, chk: Rec, m: Re
   const fell: [unknown, unknown, string][] = [];
   const tidOf = new Map<string, number>();
   const touched: Touched = new Map();
-  const ofKey = (sid: unknown, name: unknown): string => `${pyStr(sid)}\u0000${pyStr(name)}`;
+  /** Python dict tuple key: 1, 1.0 and True are one key, "1" is another (so a type tag, numbers by value). */
+  const one = (v: unknown): string =>
+    typeof v === 'string' ? `s${v}` : typeof v === 'boolean' ? `n${Number(v)}` : typeof v === 'number' ? `n${v}` : v instanceof PyFloat ? `n${v.v}` : `o${pyStr(v)}`;
+  const ofKey = (sid: unknown, name: unknown): string => `${one(sid)}\u0000${one(name)}`;
   for (const r of col(chk, 'valid') as Rec[]) {
     if (pyTruthy(col(r, 'skip'))) continue;
     let tid: number;

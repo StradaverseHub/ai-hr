@@ -245,24 +245,41 @@ class MidYear13c(unittest.TestCase):
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 138)
+        self.assertEqual(len(CASES), 184)
 
     def test_direct_cases_are_labelled(self):
         direct = sorted(c["id"] for c in CASES if c.get("direct"))
         self.assertEqual(direct, sorted([
-            "create-two-approvers", "update-keeps-name", "update-missing-id", "direct-unknown-approver", "rollback-unique",
-            "rollback-null-weight", "rollback-bad-method", "rollback-null-bg", "join-null-eid", "join-grade-letter", "join-guest-bad-json",
-            "join-person-of-other-unit-holders", "join-setup-missing", "join-person-missing", "guest-setup-missing", "new-gkey-missing",
-            "new-kind-unknown", "join-other-unit-eid-listed", "join-other-bg-same-company", "join-guest-key-normalised",
-            "join-guest-empty-key", "join-guest-weight-list", "guest-line-gone", "create-subject-zero", "join-setup-json-list", "join-person-of-other-unit-list-json",
-            "join-person-of-other-unit-null-json", "join-everyone-empty-text", "new-plan-unit-none", "new-plan-kpi-none", "new-groups-none",
-            "choice-no-options-key"]))
+            "choice-missing-co", "choice-no-options-key", "create-duplicate-approver", "create-subject-zero",
+            "create-two-approvers", "direct-unknown-approver", "guest-line-gone", "guest-setup-missing",
+            "item-missing-unit-co", "join-bad-json-text", "join-covers-guest-weight-nan", "join-covers-guest-weight-string",
+            "join-departments-json-null", "join-dept-is-string", "join-dept-is-string-whole", "join-dept-strip-bom-kept",
+            "join-dept-strip-python", "join-eid-bom-kept", "join-eid-strip-python", "join-eid-unicode-dot-zero-arabic",
+            "join-eid-unicode-dot-zero-devanagari-text", "join-eid-unicode-dot-zero-fullwidth",
+            "join-eid-unicode-dot-zero-superscript", "join-everyone-bad-json", "join-everyone-empty-text", "join-grade-arabic",
+            "join-grade-circled", "join-grade-float-text", "join-grade-fullwidth", "join-grade-int-float",
+            "join-grade-int-float-edge", "join-grade-json-list", "join-grade-letter", "join-grade-min-bool",
+            "join-grade-min-string", "join-grade-nan-bound", "join-grade-signed", "join-grade-spaced",
+            "join-grade-superscript", "join-guest-bad-json", "join-guest-empty-key", "join-guest-key-normalised",
+            "join-guest-weight-list", "join-guests-not-object", "join-null-eid", "join-other-bg-same-company",
+            "join-other-unit-eid-listed", "join-people-has-list-entry", "join-people-is-false", "join-people-is-number",
+            "join-people-is-object", "join-people-is-string", "join-people-is-string-covers",
+            "join-people-is-string-not-covers", "join-person-missing", "join-person-of-other-unit-holders",
+            "join-person-of-other-unit-list-json", "join-person-of-other-unit-null-json", "join-rewrite-float-forms",
+            "join-rewrite-float-weights-holders", "join-rewrite-float-weights-pick", "join-rewrite-nan-infinity",
+            "join-rewrite-numeric-key-not-first", "join-setup-json-list", "join-setup-missing", "new-gkey-missing",
+            "new-groups-none", "new-kind-unknown", "new-plan-kpi-none", "new-plan-unit-none", "rollback-bad-method",
+            "rollback-null-bg", "rollback-null-weight", "rollback-unique", "tid-key-int-float", "tid-key-int-str",
+            "update-keeps-name", "update-missing-id"]))
 
     def test_only_the_intended_cases_raise(self):
         got = {i: e["error"] for i, e in EXPECTED.items() if "error" in e}
-        self.assertEqual(sorted(got), sorted(["flush-raises", "rollback-unique", "rollback-null-weight", "rollback-bad-method",
-                                              "rollback-null-bg", "join-guest-bad-json", "new-setup-raises-other", "new-gkey-missing",
-                                              "new-kind-unknown", "new-groups-none"]))
+        self.assertEqual(sorted(got), sorted([
+            "choice-missing-co", "flush-raises", "item-missing-unit-co", "join-bad-json-text", "join-departments-json-null",
+            "join-everyone-bad-json", "join-grade-circled", "join-grade-json-list", "join-grade-min-string",
+            "join-grade-superscript", "join-guest-bad-json", "join-people-has-list-entry", "join-people-is-number",
+            "new-gkey-missing", "new-groups-none", "new-kind-unknown", "new-setup-raises-other", "rollback-bad-method",
+            "rollback-null-bg", "rollback-null-weight", "rollback-unique"]))
         for i in ("rollback-unique", "rollback-null-weight", "rollback-bad-method", "rollback-null-bg"):
             self.assertEqual(got[i], "IntegrityError")
 

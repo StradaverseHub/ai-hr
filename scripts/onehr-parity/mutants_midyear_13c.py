@@ -12,33 +12,34 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 Q = "packs/performance/onehr/midyear-kpi-import-apply.ts"
+JSONF = "packs/performance/onehr/midyear-py-json.ts"
 TEST = "test/onehr-midyear-13c.test.ts"
 # name: (file, old, new, the test name (case id) that must be among the failures)
 MUTANTS = {
-    "M_eid_dot0_any": (Q, "t.endsWith('.0') && /^\\p{Nd}+$/u.test(t.slice(0, -2))", "t.endsWith('.0')", "join-eid-nondigit-dot-zero"),
-    "M_eid_no_upper": (Q, ".trim().toUpperCase();\n  return t.endsWith", ".trim();\n  return t.endsWith", "new-holders-sorted-deduped"),
+    "M_eid_dot0_any": (Q, "t.endsWith('.0') && pyIsDigit(t.slice(0, -2))", "t.endsWith('.0')", 'join-eid-nondigit-dot-zero'),
+    "M_eid_no_upper": (Q, 'pyStr(raw)).toUpperCase();\n  return t.endsWith', 'pyStr(raw));\n  return t.endsWith', 'new-holders-sorted-deduped'),
     "M_eid_no_dot0": (Q, "? t.slice(0, -2) : t;", "? t : t;", "join-eid-normalised"),
-    "M_guests_throw_on_bad_json": (Q, "} catch {\n      return new Map();\n    }", "} catch {\n      throw new PyError('JSONDecodeError', 'x');\n    }", "buKpiGuests reads bad JSON"),
+    "M_guests_throw_on_bad_json": (Q, "e.name === 'JSONDecodeError') return new Map();", "e.name === 'JSONDecodeError') throw e;", 'buKpiGuests reads bad JSON as no guests (54181)'),
     "M_guests_keep_empty_key": (Q, "if (!e) continue;", "", "join-guest-empty-key"),
     "M_guests_key_raw": (Q, "const e = jaEid(k);", "const e = k;", "join-guest-key-normalised"),
     "M_covers_no_unit_check": (Q, "if (person.business_group !== s.business_group || person.company !== s.company) return false;", "", "join-other-unit-eid-listed"),
     "M_covers_unit_company_only": (Q, "person.business_group !== s.business_group || person.company !== s.company", "person.company !== s.company", "join-other-bg-same-company"),
     "M_covers_guest_ignored": (Q, "if (buKpiGuests(s).has(jaEid(col(person, 'employee_id')))) return true;", "", "join-covered-by-guest"),
     "M_covers_everyone_false": (Q, "if (mode === 'everyone') return true;", "if (mode === 'everyone') return false;", "join-everyone-covered"),
-    "M_covers_dept_no_trim": (Q, "person.department.trim()", "person.department", "join-departments-covered"),
-    "M_covers_dept_null_as_text": (Q, "pyTruthy(person.department) ? person.department.trim() : ''", "String(person.department).trim()", "an empty department matches"),
-    "M_covers_grade_min_exclusive": (Q, "g >= num(data.min)", "g > num(data.min)", "join-grade-edge-min"),
-    "M_covers_grade_max_exclusive": (Q, "g <= num(data.max)", "g < num(data.max)", "join-grade-edge-max"),
+    "M_covers_dept_no_trim": (Q, 'pyStrip(person.department)', 'person.department', 'join-departments-covered'),
+    "M_covers_dept_null_as_text": (Q, "pyTruthy(person.department) ? pyStrip(person.department) : ''", 'pyStrip(String(person.department))', 'buKpiCovers: an empty department matches an empty list entry; an unknown mode covers nobody (54243)'),
+    "M_covers_grade_min_exclusive": (Q, "g >= numJ(data.get('min'))", "g > numJ(data.get('min'))", 'join-grade-edge-min'),
+    "M_covers_grade_max_exclusive": (Q, "g <= numJ(data.get('max'))", "g < numJ(data.get('max'))", 'join-grade-edge-max'),
     "M_covers_grade_letter_ok": (Q, "return g !== null && (getJ", "return (g === null || true) && (getJ", "join-grade-letter"),
-    "M_covers_grade_no_min": (Q, "(getJ(data, 'min') === null || g >= num(data.min))", "true", "join-grade-below"),
-    "M_covers_grade_no_max": (Q, "(getJ(data, 'max') === null || g <= num(data.max))", "true", "join-grade-above"),
+    "M_covers_grade_no_min": (Q, "(getJ(data, 'min') === null || g >= numJ(data.get('min')))", 'true', 'join-grade-below'),
+    "M_covers_grade_no_max": (Q, "(getJ(data, 'max') === null || g <= numJ(data.get('max')))", 'true', 'join-grade-above'),
     "M_covers_people_ignored_grade_mode": (Q, "if (mode === 'pick' || mode === 'holders') {", "if (mode === 'pick') {", "join-already-in"),
-    "M_covers_unknown_mode_true": (Q, "    return (pyTruthy(p) ? p : []).includes(jaEid(person.employee_id));\n  }\n  return false;", "    return (pyTruthy(p) ? p : []).includes(jaEid(person.employee_id));\n  }\n  return true;", "an unknown mode covers nobody"),
-    "M_covers_people_null_throws": (Q, "(pyTruthy(p) ? p : []).includes(jaEid(person.employee_id))", "(p as unknown[]).includes(jaEid(person.employee_id))", "join-people-null"),
+    "M_covers_unknown_mode_true": (Q, 'pySetOf(truthyJ(p) ? p : []));\n  }\n  return false;', 'pySetOf(truthyJ(p) ? p : []));\n  }\n  return true;', 'buKpiCovers: an empty department matches an empty list entry; an unknown mode covers nobody (54243)'),
+    "M_covers_people_null_throws": (Q, 'strIn(jaEid(person.employee_id), pySetOf(truthyJ(p) ? p : []))', 'strIn(jaEid(person.employee_id), pySetOf(p))', 'join-people-null'),
     "M_refusal_why_ignored": (Q, "if (pyTruthy(why)) return why as string;", "", "new-cycle-refusal"),
-    "M_refusal_not_holders": (Q, "srow.carriers !== 'holders' || srow.weight_mode !== 'own'", "srow.weight_mode !== 'own'", "buAddCycleRefusal refuses"),
+    "M_refusal_not_holders": (Q, "srow.carriers !== 'holders' || srow.weight_mode !== 'own'", "srow.weight_mode !== 'own'", "buAddCycleRefusal refuses a setup that is not holders at its own weight (54660)"),
     "M_touch_zero": (Q, "if (touched !== null && pyTruthy(uid))", "if (touched !== null)", "create-subject-zero"),
-    "M_touch_retarget_lost": (Q, "Boolean(retarget || touched.get(uid))", "Boolean(retarget)", "buTouch keeps"),
+    "M_touch_retarget_lost": (Q, "Boolean(retarget || touched.get(uid))", "Boolean(retarget)", "buTouch keeps an earlier retarget flag and sets it on request (141647)"),
     "M_redo_per_person": (Q, "if (!per.has(p.id)) per.set(p.id, []);", "per.set(p.id, []);", "create-two-lines-one-person"),
     "M_redo_per_cycle": (Q, "if (!b.has(act.id)) b.set(act.id, new Map());", "b.set(act.id, new Map());", "create-two-people"),
     "M_moderator_no_delete": (Q, "db.run('DELETE FROM pm_kpi_target_approvers WHERE kpi_target_id=?', [kpiTargetId]);", "", "update-clears-chain"),
@@ -48,7 +49,7 @@ MUTANTS = {
     "M_setup_exists_any_unit": (Q, "AND business_group=? AND company=? AND kpi_name=?', [act.id, col(g, 'bg'), col(g, 'co'), lib.kpi_name]", "AND kpi_name=?', [act.id, lib.kpi_name]", "new-setup-exists-other-unit"),
     "M_setup_exists_any_cycle": (Q, "WHERE cycle_id=? AND business_group=? AND company=? AND kpi_name=?', [act.id,", "WHERE business_group=? AND company=? AND kpi_name=?', [", "new-setup-exists-other-cycle"),
     "M_setup_eids_unsorted": (Q, "].sort(cpCmp);\n  const st", "];\n  const st", "new-holders-ids-descending"),
-    "M_setup_eids_not_deduped": (Q, "...new Set(\n      (col(g, 'holders') as Rec[]).map(", "...Array.from(\n      (col(g, 'holders') as Rec[]).map(", "lists one holder once"),
+    "M_setup_eids_not_deduped": (Q, "...new Set(\n      (col(g, 'holders') as Rec[]).map(", "...Array.from(\n      (col(g, 'holders') as Rec[]).map(", "ktiMakeSetup lists one holder once, sorted, and raises TypeError for a holder with no user (48434)"),
     "M_setup_eids_raw": (Q, "return jaEid(u.employee_id);", "return u.employee_id;", "new-holders-sorted-deduped"),
     "M_setup_unit_lib_first": (Q, "kpiUnitNormalise(pyTruthy(col(tr, 'unit')) ? tr.unit : lib.unit)", "kpiUnitNormalise(lib.unit)", "new-unit-from-target"),
     "M_setup_unit_target_only": (Q, "kpiUnitNormalise(pyTruthy(col(tr, 'unit')) ? tr.unit : lib.unit)", "kpiUnitNormalise(tr.unit)", "new-unit-from-library"),
@@ -57,20 +58,20 @@ MUTANTS = {
     "M_setup_pick_inverted": (Q, "pick: !pyTruthy(col(g, 'bu_here')),", "pick: pyTruthy(col(g, 'bu_here')),", "new-bu-here"),
     "M_setup_weight_mode": (Q, "weight_mode: 'own',\n    weight: null,", "weight_mode: 'shared',\n    weight: null,", "new-holder"),
     "M_setup_carriers": (Q, "carriers: 'holders',\n    carriers_json", "carriers: 'pick',\n    carriers_json", "new-holder"),
-    "M_setup_json_sorted_keys": (Q, "carriers_json: pyDumps({ people: eids }),", "carriers_json: JSON.stringify({ people: eids }),", "new-holder"),
+    "M_setup_json_sorted_keys": (Q, "carriers_json: pyJsonDumps(new Map([['people', eids]])),", 'carriers_json: JSON.stringify({ people: eids }),', 'new-holder'),
     "M_setup_gradeh_rethrown": (Q, "if (e instanceof GradehRefusal) return null;", "", "new-fell-twice"),
     "M_setup_any_error_swallowed": (Q, "if (e instanceof GradehRefusal) return null;", "return null;", "new-setup-raises-other"),
-    "M_setup_missing_holder_swallowed": (Q, "if (!u) throw new PyError('TypeError', \"'NoneType' object is not subscriptable\");", "if (!u) return 'x';", "lists one holder once"),
+    "M_setup_missing_holder_swallowed": (Q, "if (!u) throw new PyError('TypeError', \"'NoneType' object is not subscriptable\");", "if (!u) return 'x';", "ktiMakeSetup lists one holder once, sorted, and raises TypeError for a holder with no user (48434)"),
     "M_join_no_person_check": (Q, "if (!s || !person) return false;", "if (!s) return false;", "join-person-missing"),
     "M_join_setup_prefers_item": (Q, "[pyTruthy(setupId) ? setupId : col(it, 'setup_id')]", "[col(it, 'setup_id')]", "join-uses-choice-setup"),
     "M_join_adds_any_mode": (Q, "if (s.carriers !== 'pick' && s.carriers !== 'holders') return false;", "", "join-departments-not"),
     "M_join_adds_holders_only": (Q, "s.carriers !== 'pick' && s.carriers !== 'holders'", "s.carriers !== 'holders'", "join-pick-add"),
     "M_join_no_dedupe": (Q, "if (!ppl.includes(e)) ppl.push(e);", "ppl.push(e);", "join-other-unit-eid-listed"),
-    "M_join_drops_other_keys": (Q, "data.people = ppl;\n    db.run(\"UPDATE pm_bu_kpis SET carriers_json=?, updated_by=?, updated_at=datetime('now') WHERE id=?\", [pyDumps(data),", "data = { people: ppl };\n    db.run(\"UPDATE pm_bu_kpis SET carriers_json=?, updated_by=?, updated_at=datetime('now') WHERE id=?\", [pyDumps(data),", "join-keeps-guests"),
+    "M_join_drops_other_keys": (Q, "data.set('people', ppl);", "data = new Map([['people', ppl]]);", 'join-keeps-guests'),
     "M_join_no_updated_by": (Q, "carriers_json=?, updated_by=?, updated_at", "carriers_json=?, updated_by=updated_by, updated_at", "join-holders-add"),
-    "M_join_no_reread": (Q, "s = db.get('SELECT * FROM pm_bu_kpis WHERE id=?', [s.id])!;", "", "hands the writer the setup it just updated"),
-    "M_join_empty_json_throws": (Q, "let data: any = pyTruthy(s.carriers_json) ? jsonLoads(s.carriers_json) : {};", "let data: any = jsonLoads(s.carriers_json);", "reads an empty carriers text"),
-    "M_join_data_falsy_kept": (Q, "if (!pyTruthy(data)) data = {};", "", "join-person-of-other-unit-list-json"),
+    "M_join_no_reread": (Q, "s = db.get('SELECT * FROM pm_bu_kpis WHERE id=?', [s.id])!;", "", "ktiBuJoin reads an empty carriers text as {} and hands the writer the setup it just updated (48460)"),
+    "M_join_empty_json_throws": (Q, 'let data: any = pyTruthy(s.carriers_json) ? pyJsonLoads(s.carriers_json) : new Map();', 'let data: any = pyJsonLoads(s.carriers_json);', 'ktiBuJoin reads an empty carriers text as {} and hands the writer the setup it just updated (48460)'),
+    "M_join_data_falsy_kept": (Q, 'if (!truthyJ(data)) data = new Map();', '', 'join-person-of-other-unit-list-json'),
     "M_join_bu_keep_own_kept": (Q, "SET bu_kpi_id=?, bu_keep_own=0 WHERE id=?", "SET bu_kpi_id=? WHERE id=?", "join-resets-keep-own"),
     "M_join_held_not_undone": (Q, "db.run('UPDATE pm_kpi_targets SET bu_kpi_id=NULL WHERE id=? AND bu_prev_json IS NULL', [tid]);", "", "join-held"),
     "M_join_held_prev_undone": (Q, "WHERE id=? AND bu_prev_json IS NULL'", "WHERE id=?'", "join-held-prev"),
@@ -90,8 +91,8 @@ MUTANTS = {
     "M_apply_updated_count": (Q, "      updated += 1;", "      updated += 2;", "update-existing"),
     "M_apply_no_moderator": (Q, "pmSetModerator(db, tid, col(r, 'approver_ids'));", "", "create-two-approvers"),
     "M_apply_no_touch": (Q, "buTouch(touched, r.subject_id);", "", "mixed-lines"),
-    "M_apply_tid_key_name_only": (Q, "`${pyStr(sid)}\\u0000${pyStr(name)}`", "`${pyStr(name)}`", "two-items-order"),
-    "M_apply_tid_key_subject_only": (Q, "`${pyStr(sid)}\\u0000${pyStr(name)}`", "`${pyStr(sid)}`", "finds a person's line by person AND name"),
+    "M_apply_tid_key_name_only": (Q, "`${one(sid)}\\u0000${one(name)}`", "`${one(name)}`", "two-items-order"),
+    "M_apply_tid_key_subject_only": (Q, "`${one(sid)}\\u0000${one(name)}`", "`${one(sid)}`", "ktiApply finds a person\'s line by person AND name, so a second line of the same person is not linked by the first one\'s decision"),
     "M_apply_decide_all": (Q, "if (col(it, 'status') !== 'decide') continue;", "", "not-decide"),
     "M_apply_no_tid_continue": (Q, "if (!pyTruthy(tid) || ch === null) continue;", "if (ch === null) continue;", "own-skipped-row"),
     "M_apply_choice_null_continue": (Q, "if (!pyTruthy(tid) || ch === null) continue;", "if (!pyTruthy(tid)) continue;", "no-decision"),
@@ -115,6 +116,14 @@ MUTANTS = {
     "M_apply_flush_event": (Q, "touched, 'kpi_import')", "touched, 'kpi')", "flush-left"),
     "M_apply_redo_kept_on_raise": (Q, "    h.redoBucket().clear();\n    throw e;", "    throw e;", "flush-raises"),
     "M_apply_redo_cleared_on_success": (Q, "    return apply(db, h, me, period, chk, m, decisions);", "    const r = apply(db, h, me, period, chk, m, decisions);\n    h.redoBucket().clear();\n    return r;", "create-one"),
+    "M_getj_null_nonobject": (JSONF, "if (!(d instanceof Map)) throw new PyError('AttributeError', \"object has no attribute 'get'\");", "if (!(d instanceof Map)) return null;", "join-grade-json-list"),
+    "M_json_after_everyone": (Q, "  const data: any = pyTruthy(text) ? pyJsonLoads(text) : new Map();\n  if (mode === 'everyone') return true;", "  if (mode === 'everyone') return true;\n  const data: any = pyTruthy(text) ? pyJsonLoads(text) : new Map();", "join-everyone-bad-json"),
+    "M_covers_grade_no_trunc": (Q, "return Math.trunc(jg);", "return jg;", "join-grade-int-float-edge"),
+    "M_covers_unit_co_no_col": (Q, "if (col(it, 'unit_co') === col(ch, 'co')) {", "if (it.unit_co === ch.co) {", "item-missing-unit-co"),
+    "M_covers_ch_co_no_col": (Q, "if (col(it, 'unit_co') === col(ch, 'co')) {", "if (col(it, 'unit_co') === ch.co) {", "choice-missing-co"),
+    "M_moderator_deduped": (Q, "for (const aid of approverIds) {", "for (const aid of new Set(approverIds)) {", "create-duplicate-approver"),
+    "M_eid_strip_spaces_only": (Q, "const t = pyStrip(raw === null || raw === undefined ? '' : pyStr(raw)).toUpperCase();", "const t = (raw === null || raw === undefined ? '' : pyStr(raw)).replace(/^ +| +$/g, '').toUpperCase();", "join-eid-strip-python"),
+    "M_apply_tid_key_untyped": (Q, "typeof v === 'string' ? `s${v}` : typeof v === 'boolean'", "typeof v === 'string' ? `n${v}` : typeof v === 'boolean'", "tid-key-int-str"),
 }
 # EQUIVALENT: not run, each with its proof.
 EQUIVALENT = {
@@ -139,6 +148,11 @@ def run(files):
 def main():
     srcs = {}
     bad = 0
+    base = run(None)
+    if base is None or base[1] != 0:
+        print("BASELINE NOT GREEN: %s" % (base,))
+        sys.exit(2)
+    print("baseline green")
     try:
         for name, (f, old, new, case) in MUTANTS.items():
             p = os.path.join(ROOT, f)
@@ -161,7 +175,7 @@ def main():
             if n == 0:
                 print(name, "SURVIVED")
                 bad += 1
-            elif not any(case in t for t in failed):
+            elif not any(t.endswith(" " + case) or t.endswith(" " + case + " (direct)") for t in failed):
                 print(name, "KILLED but NOT by the named case %s (first: %s)" % (case, failed[0] if failed else "?"))
                 bad += 1
             else:

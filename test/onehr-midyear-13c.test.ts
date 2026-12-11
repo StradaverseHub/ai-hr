@@ -2,7 +2,7 @@
 // (cc994df2, `_kti_apply` with its real helpers) on an in-memory SQLite holding OneHR's own DDL (here node:sqlite, same CHECK / UNIQUE / FK).
 // The 13c-ii writers are scripted hooks exactly as the oracle's shims are. Each case pins the plan, the result (or the exception's class name),
 // whether a write ran, the committed database, the hook calls and the redo bucket. A raise rolls back and drops the bucket.
-// 32 cases are `direct: true`: shapes `_kti_check` never produces (and foreign keys off), kept because the port's own guards must hold.
+// 78 cases are `direct: true`: shapes `_kti_check` never produces (and foreign keys off), kept because the port's own guards must hold.
 // Named mutants: scripts/onehr-parity/mutants_midyear_13c.py (each names its killing case).
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -157,10 +157,10 @@ function run(c: Row): Row {
 }
 
 describe('Mid-Year 13c-i: the KPI import apply, replayed against OneHR\'s own answers', () => {
-  it('has every case answered, 32 of them direct', () => {
-    expect(rows.length).toBe(138);
-    expect(want.size).toBe(138);
-    expect(rows.filter((r) => r.direct).length).toBe(32);
+  it('has every case answered, 78 of them direct', () => {
+    expect(rows.length).toBe(184);
+    expect(want.size).toBe(184);
+    expect(rows.filter((r) => r.direct).length).toBe(78);
   });
   for (const c of rows) {
     it(`${c.id}${c.direct ? ' (direct)' : ''}`, () => {
@@ -169,7 +169,7 @@ describe('Mid-Year 13c-i: the KPI import apply, replayed against OneHR\'s own an
   }
 });
 
-// Own checks of the helpers' edges the 138 replayed cases do not reach through `ktiApply` (the expected values are the Python source's,
+// Own checks of the helpers' edges the 184 replayed cases do not reach through `ktiApply` (the expected values are the Python source's,
 // read line by line at cc994df2: 54181, 54243, 54660, 141647, 48434, 48460).
 describe('Mid-Year 13c-i: helper edges, each against the Python source', () => {
   const noHooks = (calls: Row[] = []): ApplyHooks => ({

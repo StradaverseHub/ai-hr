@@ -404,6 +404,77 @@ add("new-groups-none", "new_groups null reads as none: the new option's group is
 add("choice-no-options-key", "an item with no options key has no option for its decision: no change", [row(11, "KPI A")],
     [{k: v for k, v in item(11, "KPI A", [saved("s1", 7)]).items() if k != "options"}], decisions={D: "s1"}, bus=[bu(7, "CoA", "BU One")], direct=True)
 
+# ---- Opus review round 2 (13c part 1): Python's own JSON form (floats, key order, NaN), str membership, Unicode digits and strip, tuple keys
+def J(cid, why, carriers, raw, uid=11, users=None, sid=None, **kw):
+    """One person joins a saved setup of their unit whose carriers_json is the RAW text `raw` (so Python's own float / order form is in the seed)."""
+    sid = uid if sid is None else sid
+    add(cid, why, [row(uid, "KPI A")], [item(uid, "KPI A", [saved("s1", 7)])], decisions={"k%d|KPI A" % uid: "s1"},
+        bus=[bu(7, "CoA", "BU One", carriers, None, carriers_json=raw)], users=users, direct=True, **kw)
+
+
+_FW = '{"people": [], "guests": {"ZZ21": 10.0, "12345": 8.0}, "added_w": {"ZZ12": 5.0}}'
+J("join-rewrite-float-weights-pick", "a pick setup with float guest and added weights: the join rewrites the text and keeps 10.0 / 8.0 / 5.0 and the key order", "pick", _FW)
+J("join-rewrite-float-weights-holders", "the same for a holders setup", "holders", _FW)
+J("join-rewrite-numeric-key-not-first", "a plain-digit guest key that is not first keeps its place (JavaScript would move it to the front); people is last in the text and stays there",
+  "pick", '{"guests": {"ZZ21": 1, "7": 2.5, "12345": 8.0}, "added_w": {"ZZ12": 5.0, "3": 1.0}, "people": ["ZZ99"]}')
+J("join-rewrite-float-forms", "floats keep their Python form: 1e+16, 1.5e-07, -0.0, 2.0, 1e22 and the largest safe int", "holders",
+  '{"people": [], "w": [1e16, 1.5e-7, -0.0, 2.0, 1e22, 9007199254740991, 0.1]}')
+J("join-rewrite-nan-infinity", "json.loads takes NaN and Infinity and json.dumps writes them back", "pick", '{"people": [], "guests": {"ZZ21": NaN}, "w": [Infinity, -Infinity, NaN]}')
+J("join-covers-guest-weight-nan", "a NaN guest weight is no weight, the person is still covered by the guest key", "holders", '{"people": [], "guests": {"ZZ11": NaN}}')
+J("join-covers-guest-weight-string", "a guest weight written as text is read as a float, 'nan' and 'inf' are no weight, a plain word is none", "holders",
+  '{"people": [], "guests": {"ZZ11": "5.5", "ZZ12": " nan ", "ZZ13": "inf", "ZZ14": "x"}}')
+J("join-bad-json-text", "text that is not JSON: the guests read as none, and the covers read raises JSONDecodeError", "pick", '{"people": [,]}')
+J("join-people-is-string", "people is a string: the join lists its characters (list of a str) and writes them back", "pick", '{"people": "ZZ11x"}')
+J("join-people-is-string-covers", "people is a string: membership is by character, so an Employee ID of one letter is covered", "pick", '{"people": "ZQ"}',
+  users=[user(1, "ADM"), user(2), user(3), user(11, "Z"), user(21, co="CoB")])
+J("join-people-is-string-not-covers", "a string people list does not cover an ID that is the whole string", "pick", '{"people": "ZZ11"}')
+J("join-people-has-list-entry", "a list entry in people is unhashable: set() raises TypeError in the covers read", "pick", '{"people": [["ZZ11"]]}')
+J("join-people-is-number", "people is a number: truthy, not iterable, so the covers read raises TypeError", "pick", '{"people": 5}')
+J("join-people-is-object", "people is an object: its keys are the members", "pick", '{"people": {"ZZ11": 1}}')
+J("join-people-is-false", "people is false: it reads as an empty list and the join writes a list", "pick", '{"people": false, "keep": 1}')
+J("join-dept-is-string", "departments is a string: membership is by character, a one-letter department is covered", "departments", '{"departments": "Sales"}',
+  users=[user(1, "ADM"), user(2), user(3), user(11, dept="S"), user(21, co="CoB")])
+J("join-dept-is-string-whole", "a department that is the whole string is not a member", "departments", '{"departments": "Sales"}')
+J("join-dept-strip-python", "a department wrapped in Python-only whitespace (\\x1c \\x1d) is trimmed and covered", "departments", '{"departments": ["Sales"]}',
+  users=[user(1, "ADM"), user(2), user(3), user(11, dept="\x1cSales\x1d"), user(21, co="CoB")])
+J("join-dept-strip-bom-kept", "a byte-order mark is not Python whitespace: the department is not trimmed and is not covered", "departments", '{"departments": ["Sales"]}',
+  users=[user(1, "ADM"), user(2), user(3), user(11, dept="\ufeffSales"), user(21, co="CoB")])
+J("join-eid-strip-python", "an Employee ID wrapped in Python-only whitespace is trimmed and upper-cased; the guest key matches it", "holders",
+  '{"people": [], "guests": {"ZZ11": 5}}', users=[user(1, "ADM"), user(2), user(3), user(11, "\x1fzz11\x85"), user(21, co="CoB")])
+J("join-eid-bom-kept", "a byte-order mark in an Employee ID stays: the guest key does not match, the person is joined with the mark in the list", "holders",
+  '{"people": [], "guests": {"ZZ11": 5}}', users=[user(1, "ADM"), user(2), user(3), user(11, "\ufeffzz11"), user(21, co="CoB")])
+for cid, eid in (("arabic", "\u0663.0"), ("superscript", "\u00b2.0"), ("fullwidth", "\uff11\uff12.0"), ("devanagari-text", "\u0967x.0")):
+    J("join-eid-unicode-dot-zero-%s" % cid, "an Employee ID %r: the .0 is dropped only when the rest is all Unicode digits (isdigit)" % eid, "holders", '{"people": []}',
+      users=[user(1, "ADM"), user(2), user(3), user(11, eid), user(21, co="CoB")])
+for cid, jg in (("superscript", "\u00b2"), ("fullwidth", "\uff11\uff15"), ("arabic", "\u0661\u0665"), ("circled", "\u2460"), ("spaced", " 15 "),
+                ("float-text", "15.5"), ("signed", "+15"), ("int-float", 15.9)):
+    J("join-grade-%s" % cid, "a job grade %r read by grade_num: isdigit true but int() refuses a superscript (ValueError); fullwidth and Arabic digits are numbers" % (jg,),
+      "grade", '{"min": 10, "max": 20}', users=[user(1, "ADM"), user(2), user(3), user(11, jg=jg), user(21, co="CoB")])
+J("join-grade-min-bool", "a grade bound that is a boolean counts as 0 or 1", "grade", '{"min": true, "max": 15.5}')
+J("join-grade-min-string", "a grade bound that is text: comparing an int with a str raises TypeError", "grade", '{"min": "10"}')
+J("join-grade-json-list", "a grade setup whose JSON is a list: .get raises AttributeError", "grade", '[1]')
+J("join-grade-nan-bound", "a NaN bound compares false, so nobody is covered", "grade", '{"min": NaN}')
+J("join-departments-json-null", "a JSON null for a departments setup raises AttributeError in the covers read", "departments", 'null')
+J("join-everyone-bad-json", "an everyone setup returns before it uses the data, but the text is parsed first: bad JSON raises", "everyone", '{bad')
+J("join-guests-not-object", "guests that is a list is read as no guests", "holders", '{"people": [], "guests": [1, 2]}')
+# the tuple key: 1 and 1.0 are one key in a Python dict, "1" is another
+add("tid-key-int-float", "an item whose subject id is written 11.0 meets the row's 11: one dict key, so the decision applies", [row(11, "KPI A")],
+    [dict(item(11, "KPI A", [saved("s1", 7)], setup_id=8), subject_id=11.0)], decisions={D: "s1"}, bus=[bu(7, "CoA", "BU One", "holders", {"people": []})], direct=True)
+add("tid-key-int-str", "an item whose subject id is the text '11' is another key than the row's 11: the line is not linked", [row(11, "KPI A")],
+    [dict(item(11, "KPI A", [saved("s1", 7)], setup_id=8), subject_id="11")], decisions={D: "s1"}, bus=[bu(7, "CoA", "BU One", "holders", {"people": []})], direct=True)
+
+J("join-grade-int-float-edge", "a float grade 15.9 is cut to 15 (int()), so it is inside a max of 15", "grade", '{"min": 10, "max": 15}',
+  users=[user(1, "ADM"), user(2), user(3), user(11, jg=15.9), user(21, co="CoB")])
+add("create-duplicate-approver", "the same approver twice is written twice (seq 1 and 2), never de-duplicated", [row(11, "KPI A", approver_ids=[3, 3])], direct=True)
+_it = item(11, "KPI A", [saved("s1", 7)])
+del _it["unit_co"]
+add("item-missing-unit-co", "an item with no unit_co is a KeyError where the unit is compared", [row(11, "KPI A")], [_it], decisions={D: "s1"},
+    bus=[bu(7, "CoA", "BU One", "holders", {"people": []})], direct=True)
+_o = saved("s1", 7)
+del _o["co"]
+add("choice-missing-co", "a chosen option with no co is a KeyError where the unit is compared", [row(11, "KPI A")], [item(11, "KPI A", [_o])], decisions={D: "s1"},
+    bus=[bu(7, "CoA", "BU One", "holders", {"people": []})], direct=True)
+
 with open(os.path.join(HERE, "cases-midyear-13c.json"), "w") as f:
     json.dump({"comment": "Synthetic inputs for slice_midyear_13c.py; expectations come only from OneHR's own code.", "cases": cases}, f, indent=1)
     f.write("\n")
