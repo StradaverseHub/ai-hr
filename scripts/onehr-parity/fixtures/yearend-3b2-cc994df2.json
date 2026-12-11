@@ -76,6 +76,11 @@
     "line": 139397,
     "sourceSha256": "0265e7c32d10e0df4da099197b52156e7cb65d431e895c55f3f478448577a2fd"
    },
+   "_late_scopes": {
+    "file": "app.py",
+    "line": 137327,
+    "sourceSha256": "2fb2f5227c6c3f556095f97841bcbd0d7066833f24e7c2f3a778870023de49bb"
+   },
    "_late_utc": {
     "file": "app.py",
     "line": 137336,
@@ -356,6 +361,7 @@
        }
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      },
      {
@@ -374,6 +380,7 @@
        }
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      }
     ]
@@ -386,6 +393,7 @@
      {
       "ret": [],
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      }
     ]
@@ -398,6 +406,7 @@
      {
       "ret": [],
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      }
     ]
@@ -410,6 +419,7 @@
      {
       "ret": [],
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      }
     ]
@@ -447,6 +457,7 @@
        }
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      }
     ]
@@ -459,26 +470,31 @@
      {
       "ret": "not entered",
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      },
      {
       "ret": "84%",
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      },
      {
       "ret": "132.46%",
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      },
      {
       "ret": "0%",
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      },
      {
       "ret": "84.5%",
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      }
     ]
@@ -494,15 +510,17 @@
        "Only the super admin enters the actual PAT."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -520,15 +538,17 @@
        "Only the super admin enters the actual PAT."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -546,15 +566,17 @@
        "Only the super admin enters the actual PAT."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -572,15 +594,17 @@
        "Write your remark first: a change to someone's final band needs one, and it goes in the audit trail."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -598,15 +622,17 @@
        "Reword the remark: it reads like an instruction rather than a reason."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -624,15 +650,17 @@
        "Write your remark first: a change to someone's final band needs one, and it goes in the audit trail."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -650,15 +678,17 @@
        "The actual PAT must be a number, e.g. 84 or 132.5."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -676,15 +706,17 @@
        "The actual PAT must be a positive number."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -702,15 +734,17 @@
        "The actual PAT must be a positive number."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -728,15 +762,17 @@
        "The actual PAT must be a number, e.g. 84 or 132.5."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -754,15 +790,17 @@
        "The actual PAT must be a number, e.g. 84 or 132.5."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -780,15 +818,17 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -806,15 +846,17 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -832,15 +874,17 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -858,15 +902,17 @@
        "Nobody in Group Alpha is in calibration this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -884,23 +930,26 @@
        "Alpha is calibrated together with other units and follows CoB's PAT: enter the actual PAT for CoB."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -944,6 +993,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -965,7 +1015,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -990,7 +1040,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1015,20 +1065,22 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -1037,12 +1089,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoB",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoB: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -1064,23 +1125,26 @@
        "Alpha is calibrated together with other units and follows Gamma Long's PAT: enter the actual PAT for Gamma Long."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -1098,6 +1162,7 @@
        "The BG CEO hasn't locked Alpha on the Talent Box yet, so its PAT is still the forecast: change it on PAT Ref."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      }
     ]
@@ -1113,15 +1178,17 @@
        "The BG CEO hasn't locked Alpha on the Talent Box yet, so its PAT is still the forecast: change it on PAT Ref."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -1159,6 +1226,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -1180,7 +1248,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1202,12 +1270,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -1229,15 +1306,17 @@
        "Results are released for people of Alpha, so its PAT can't change now."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -1255,6 +1334,7 @@
        "Results are released for people of Alpha, so its PAT can't change now."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -1276,7 +1356,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1285,12 +1365,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -1308,6 +1389,7 @@
        "Round 2 has already been opened for Alpha: the actual PAT can't change now."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -1329,7 +1411,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1338,12 +1420,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -1361,6 +1444,7 @@
        "Round 2 has already been opened for Alpha: the actual PAT can't change now."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -1382,7 +1466,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1407,7 +1491,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1416,20 +1500,22 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -1447,6 +1533,7 @@
        "The BG CEO hasn't locked Alpha on the Talent Box yet, so its PAT is still the forecast: change it on PAT Ref."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -1468,7 +1555,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1510,6 +1597,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -1531,7 +1619,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1549,12 +1637,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -1563,12 +1652,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 132.5
+         "achievement_pct": 132.5,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 132.5% (positive curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 132.5% (forecast not entered); curve Normal -> Positively skewed; the Round 1 record was taken. Remark: Reason",
@@ -1610,6 +1708,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -1631,7 +1730,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1649,12 +1748,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -1663,12 +1763,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -1710,6 +1819,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -1731,7 +1841,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1749,26 +1859,36 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
         {
-         "id": 2,
+         "id": 1,
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": "set",
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast 60%); curve Negatively skewed -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -1810,6 +1930,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -1831,7 +1952,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1849,12 +1970,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -1863,33 +1985,48 @@
          "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 60.0
+         "achievement_pct": 60.0,
+         "updated_at": null,
+         "updated_by": null
         },
         {
          "id": 2,
          "cycle_id": 7,
          "business_group": "BGB",
          "company": "CoA",
-         "achievement_pct": 60.0
+         "achievement_pct": 60.0,
+         "updated_at": null,
+         "updated_by": null
         },
         {
          "id": 3,
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoB",
-         "achievement_pct": 60.0
+         "achievement_pct": 60.0,
+         "updated_at": null,
+         "updated_by": null
         },
         {
          "id": 4,
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -1931,6 +2068,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -1952,7 +2090,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -1970,12 +2108,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -1984,12 +2123,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -2031,6 +2179,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -2052,7 +2201,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -2070,26 +2219,36 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
         {
-         "id": 2,
+         "id": 1,
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 100.0
+         "achievement_pct": 100.0,
+         "updated_at": "set",
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 100% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 100% (forecast 131%); curve Positively skewed -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -2131,6 +2290,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -2152,7 +2312,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -2170,12 +2330,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -2184,12 +2345,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 70.0
+         "achievement_pct": 70.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 70% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 70% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -2231,6 +2401,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -2252,7 +2423,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -2270,12 +2441,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -2284,12 +2456,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 130.0
+         "achievement_pct": 130.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 130% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 130% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -2331,6 +2512,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -2352,7 +2534,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -2370,12 +2552,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -2384,12 +2567,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 69.9
+         "achievement_pct": 69.9,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 69.9% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 69.9% (forecast not entered); curve Normal -> Negatively skewed; the Round 1 record was taken. Remark: Reason",
@@ -2431,6 +2623,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -2452,7 +2645,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -2470,12 +2663,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -2484,12 +2678,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 130.1
+         "achievement_pct": 130.1,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 130.1% (positive curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 130.1% (forecast not entered); curve Normal -> Positively skewed; the Round 1 record was taken. Remark: Reason",
@@ -2531,6 +2734,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -2552,7 +2756,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -2570,12 +2774,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -2584,12 +2789,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 0.0
+         "achievement_pct": 0.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 0% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 0% (forecast not entered); curve Normal -> Negatively skewed; the Round 1 record was taken. Remark: Reason",
@@ -2631,6 +2845,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -2652,7 +2867,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -2670,12 +2885,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -2684,12 +2900,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 1320.0
+         "achievement_pct": 1320.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 1320% (positive curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 1320% (forecast not entered); curve Normal -> Positively skewed; the Round 1 record was taken. Remark: Reason",
@@ -2725,6 +2950,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -2746,7 +2972,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -2755,12 +2981,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -2769,12 +2996,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -2816,6 +3052,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -2837,7 +3074,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -2855,12 +3092,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -2869,12 +3107,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -2916,6 +3163,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -2937,7 +3185,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -2955,12 +3203,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -2969,12 +3218,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -3016,6 +3274,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -3037,7 +3296,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3055,12 +3314,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -3069,12 +3329,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -3096,23 +3365,26 @@
        "Alpha is calibrated together with other units and follows CoA's PAT: enter the actual PAT for CoA."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -3162,6 +3434,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -3183,7 +3456,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3208,7 +3481,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3233,7 +3506,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3265,28 +3538,31 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoC",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -3295,12 +3571,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoC",
-         "achievement_pct": 140.0
+         "achievement_pct": 140.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoC: 140% (positive curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 140% (forecast not entered); curve Normal -> Positively skewed; the Round 1 record was taken. Remark: Reason",
@@ -3322,6 +3607,7 @@
        "Alpha is calibrated together with other units and follows CoA's PAT: enter the actual PAT for CoA."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -3343,7 +3629,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3352,20 +3638,22 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -3403,6 +3691,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -3424,7 +3713,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3449,7 +3738,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3474,7 +3763,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3492,28 +3781,31 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoC",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -3522,12 +3814,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoC",
-         "achievement_pct": 50.0
+         "achievement_pct": 50.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoC: 50% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 50% (forecast 90%); curve Positively skewed -> Negatively skewed; the Round 1 record was taken. Remark: Reason",
@@ -3563,6 +3864,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -3584,7 +3886,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3602,12 +3904,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -3616,12 +3919,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 50.0
+         "achievement_pct": 50.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 50% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 50% (forecast 88%); curve Positively skewed -> Negatively skewed. Remark: Reason",
@@ -3657,6 +3969,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -3678,7 +3991,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3703,7 +4016,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3728,7 +4041,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3737,12 +4050,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -3751,12 +4065,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 50.0
+         "achievement_pct": 50.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 50% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 50% (forecast 88%); curve Positively skewed -> Negatively skewed. Remark: Reason",
@@ -3798,6 +4121,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -3819,7 +4143,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3837,12 +4161,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -3851,12 +4176,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 50.0
+         "achievement_pct": 50.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 50% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 50% (forecast not entered); curve Normal -> Negatively skewed; the Round 1 record was taken. Remark: Reason",
@@ -3885,6 +4219,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -3906,7 +4241,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -3924,33 +4259,50 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
         {
-         "id": 2,
+         "id": 1,
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 52.0
+         "achievement_pct": 52.0,
+         "updated_at": "set",
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
          "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 50% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
+         "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 50% (forecast not entered); curve Normal -> Negatively skewed; the Round 1 record was taken. Remark: Reason",
          "target_user_id": null
         },
         {
-         "id": 2,
+         "id": 3,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 52% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 4,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 52% (forecast not entered); curve Normal -> Negatively skewed. Remark: Again",
@@ -3992,6 +4344,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4013,7 +4366,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4031,12 +4384,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -4045,12 +4399,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 50.0
+         "achievement_pct": 50.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 50% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 50% (forecast not entered); curve Normal -> Negatively skewed; the Round 1 record was taken. Remark: Reason",
@@ -4079,6 +4442,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4100,7 +4464,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4118,33 +4482,50 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
         {
-         "id": 2,
+         "id": 1,
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 100.0
+         "achievement_pct": 100.0,
+         "updated_at": "set",
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
          "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 50% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
+         "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 50% (forecast not entered); curve Normal -> Negatively skewed; the Round 1 record was taken. Remark: Reason",
          "target_user_id": null
         },
         {
-         "id": 2,
+         "id": 3,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 100% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 4,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 100% (forecast not entered); curve Normal -> Normal. Remark: Back",
@@ -4180,6 +4561,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4201,7 +4583,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4210,12 +4592,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -4224,12 +4607,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 50.0
+         "achievement_pct": 50.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 50% (negative curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 50% (forecast not entered); curve None -> Negatively skewed. Remark: Reason",
@@ -4271,15 +4663,17 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -4316,15 +4710,17 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -4362,6 +4758,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4383,7 +4780,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4401,12 +4798,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -4415,12 +4813,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve) · remark: Standing remark",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason · remark: Standing remark",
@@ -4442,15 +4849,17 @@
        "Keep the remark under 1000 characters."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -4488,6 +4897,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4509,7 +4919,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4527,12 +4937,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -4541,12 +4952,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
@@ -4588,6 +5008,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4609,7 +5030,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4627,12 +5048,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -4641,12 +5063,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve) · remark: Reason",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
@@ -4688,6 +5119,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4709,7 +5141,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4727,12 +5159,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_pbt_achievement": [
@@ -4741,12 +5174,21 @@
          "cycle_id": 7,
          "business_group": "BGA",
          "company": "CoA",
-         "achievement_pct": 84.0
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 1
         }
        ],
        "activity_log": [
         {
          "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 84% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
          "user_id": 1,
          "action": "tb_round_actual",
          "detail": "Alpha: actual PAT 84% (forecast not entered); curve Normal -> Normal; the Round 1 record was taken. Remark: one two",
@@ -4768,6 +5210,7 @@
        "The BG CEO hasn't locked Alpha on the Talent Box yet, so its PAT is still the forecast: change it on PAT Ref."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      }
     ]
@@ -4783,6 +5226,7 @@
        "Only the super admin opens Round 2."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4804,7 +5248,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4813,12 +5257,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -4836,6 +5281,7 @@
        "Only the super admin opens Round 2."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4857,7 +5303,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4866,12 +5312,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -4889,6 +5336,7 @@
        "Only the super admin opens Round 2."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4910,7 +5358,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4919,12 +5367,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -4942,6 +5391,7 @@
        "Choose how Round 2 is done: here, or sent to the BG CEO."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -4963,7 +5413,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -4972,12 +5422,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -4995,6 +5446,7 @@
        "Choose how Round 2 is done: here, or sent to the BG CEO."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5016,7 +5468,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5025,12 +5477,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5048,6 +5501,7 @@
        "Choose how Round 2 is done: here, or sent to the BG CEO."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5069,7 +5523,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5078,12 +5532,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5101,6 +5556,7 @@
        "Write your remark first: a change to someone's final band needs one, and it goes in the audit trail."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5122,7 +5578,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5131,12 +5587,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5154,6 +5611,7 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5175,7 +5633,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5184,12 +5642,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5207,6 +5666,7 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5228,7 +5688,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5237,12 +5697,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5260,6 +5721,7 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5281,7 +5743,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5290,12 +5752,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5313,15 +5776,17 @@
        "Enter the actual PAT for Alpha first."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5339,6 +5804,7 @@
        "Enter the actual PAT for Alpha first."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5360,7 +5826,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5369,20 +5835,22 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5400,6 +5868,7 @@
        "Alpha's curve didn't change, so there is no Round 2 to open."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5421,7 +5890,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5430,12 +5899,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5453,6 +5923,7 @@
        "Round 2 is already open for Alpha."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5474,7 +5945,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5483,12 +5954,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5506,6 +5978,7 @@
        "Round 2 is already open for Alpha."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5527,7 +6000,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 03:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5536,12 +6009,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5559,6 +6033,7 @@
        "Round 2 is done for Alpha."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5580,7 +6055,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": "2026-12-01 01:00:00",
@@ -5589,12 +6064,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5612,15 +6088,17 @@
        "Enter the actual PAT for Alpha first."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5638,6 +6116,7 @@
        "Nobody in Group Alpha is in calibration this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5659,7 +6138,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5668,12 +6147,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5691,6 +6171,7 @@
        "Results are released for people of Alpha, so Round 2 can't open now."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5712,7 +6193,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5721,12 +6202,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5744,6 +6226,7 @@
        "Results are released for people of Alpha, so Round 2 can't open now."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5765,7 +6248,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5787,6 +6270,7 @@
        "Alpha isn't locked on the Talent Box now (it was unlocked since the actual PAT was saved): nothing to open."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5808,7 +6292,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5830,6 +6314,7 @@
        "Group Alpha has nobody in the BG CEO seat: seat someone first, or do Round 2 here."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5851,7 +6336,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5860,12 +6345,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5883,6 +6369,7 @@
        "Group Alpha has nobody in the BG CEO seat: seat someone first, or do Round 2 here."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5904,7 +6391,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5913,12 +6400,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -5943,6 +6431,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -5964,7 +6453,7 @@
          "opened_by": 1,
          "remark": "Reason",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -5973,12 +6462,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "activity_log": [
@@ -6005,6 +6495,7 @@
        "The lock-by day can't be in the past."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6026,7 +6517,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -6035,12 +6526,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -6058,6 +6550,7 @@
        "Pick the lock-by day."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6079,7 +6572,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -6088,12 +6581,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -6111,6 +6605,7 @@
        "The lock-by day can't be in the past."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6132,7 +6627,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -6141,12 +6636,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -6190,6 +6686,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6216,6 +6713,14 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -6268,6 +6773,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6294,6 +6800,14 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -6346,6 +6860,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6372,6 +6887,14 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -6405,6 +6928,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6426,7 +6950,7 @@
          "opened_by": 1,
          "remark": "Reason",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -6435,12 +6959,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "activity_log": [
@@ -6474,6 +6999,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6495,7 +7021,7 @@
          "opened_by": 1,
          "remark": "Reason",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -6504,12 +7030,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "activity_log": [
@@ -6543,6 +7070,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6564,7 +7092,7 @@
          "opened_by": 1,
          "remark": "Reason",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -6573,12 +7101,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "activity_log": [
@@ -6612,6 +7141,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6633,7 +7163,7 @@
          "opened_by": 1,
          "remark": "Reason",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -6642,12 +7172,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "activity_log": [
@@ -6681,6 +7212,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6702,7 +7234,7 @@
          "opened_by": 1,
          "remark": "Reason",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -6711,12 +7243,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "pm_calibration_sessions": [
@@ -6781,6 +7314,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6807,6 +7341,14 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -6859,6 +7401,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -6889,20 +7432,30 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoC",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -6960,6 +7513,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -7015,12 +7569,21 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoC",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -7073,6 +7636,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -7103,20 +7667,30 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGB",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         },
         {
+         "id": 3,
          "period_id": 99,
+         "cycle_id": 99,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": 99
+         "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -7169,6 +7743,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -7199,36 +7774,48 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 6,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 5,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -7281,6 +7868,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -7311,36 +7899,40 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         }
        ],
        "pm_calibration_sessions": [
@@ -7405,6 +7997,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -7457,6 +8057,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -7487,36 +8088,40 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 5,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         },
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         }
        ],
        "pm_calibration_sessions": [
@@ -7581,6 +8186,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -7633,6 +8246,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -7663,36 +8277,40 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 5,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         }
        ],
        "pm_calibration_sessions": [
@@ -7757,6 +8375,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -7809,6 +8435,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -7839,36 +8466,40 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 5,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         },
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         }
        ],
        "pm_calibration_sessions": [
@@ -7933,6 +8564,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -7985,6 +8624,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -8015,36 +8655,40 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 5,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         },
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 4,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 4
         }
        ],
        "pm_calibration_sessions": [
@@ -8109,6 +8753,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -8161,6 +8813,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -8191,36 +8844,40 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 5,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         }
        ],
        "pm_calibration_sessions": [
@@ -8285,6 +8942,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -8337,6 +9002,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -8367,36 +9033,40 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 5,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         }
        ],
        "pm_calibration_sessions": [
@@ -8461,6 +9131,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -8513,6 +9191,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -8543,36 +9222,40 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 5,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         },
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 1,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 1
         }
        ],
        "pm_calibration_sessions": [
@@ -8637,6 +9320,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -8689,6 +9380,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -8719,36 +9411,40 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 5,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 9,
-         "cycle_id": null
+         "locked_by": 9
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         }
        ],
        "pm_calibration_sessions": [
@@ -8813,6 +9509,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -8865,6 +9569,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -8895,28 +9600,31 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         }
        ],
        "pm_calibration_sessions": [
@@ -8981,6 +9689,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -9038,6 +9754,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -9093,28 +9810,31 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         }
        ],
        "pm_calibration_sessions": [
@@ -9179,6 +9899,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -9231,6 +9959,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -9261,12 +9990,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         }
        ],
        "pm_calibration_sessions": [
@@ -9331,6 +10061,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -9383,6 +10121,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -9413,36 +10152,40 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 4,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 2,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoC",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         },
         {
+         "id": 3,
          "period_id": 7,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoD",
-         "locked_at": null,
-         "locked_by": 3,
-         "cycle_id": 8
+         "locked_at": "set",
+         "locked_by": 3
         }
        ],
        "pm_calibration_sessions": [
@@ -9507,6 +10250,14 @@
          "scope_label": null,
          "locked_at": "2026-12-01 01:00:00",
          "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -9587,6 +10338,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -9621,11 +10373,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "Talent Box Round 2: PAT updated for Alpha",
          "given_by": 1,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -9678,6 +10441,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -9704,6 +10468,14 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -9756,6 +10528,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -9782,6 +10555,14 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -9890,6 +10671,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -9924,6 +10706,9 @@
          "cycle_id": 8,
          "user_id": 7,
          "cell": "tb_bgceo",
+         "subject_id": 7,
+         "scope_key": "BGA",
+         "tier": "bg",
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "Talent Box Round 2: PAT updated for Alpha",
@@ -9935,11 +10720,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "Talent Box Round 2: PAT updated for Alpha",
          "given_by": 1,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -10002,6 +10798,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -10036,11 +10833,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": null,
+         "scope_key": "BGA",
+         "tier": null,
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "old",
          "given_by": null,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -10103,6 +10911,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -10137,11 +10946,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": null,
+         "scope_key": "BGA",
+         "tier": null,
          "business_group": "BGA",
          "until_at": "2026-12-30 10:00:00",
          "reason": "old",
          "given_by": null,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -10204,6 +11024,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -10238,11 +11059,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": null,
+         "scope_key": "BGA",
+         "tier": null,
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "old",
          "given_by": null,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -10323,6 +11155,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -10357,6 +11190,9 @@
          "cycle_id": 8,
          "user_id": 4,
          "cell": "tb_bgceo",
+         "subject_id": null,
+         "scope_key": "BGA",
+         "tier": null,
          "business_group": "BGA",
          "until_at": "2026-12-12 10:00:00",
          "reason": "old",
@@ -10368,11 +11204,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "Talent Box Round 2: PAT updated for Alpha",
          "given_by": 1,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -10453,6 +11300,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -10487,6 +11335,9 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": null,
+         "scope_key": "BGA",
+         "tier": null,
          "business_group": "BGA",
          "until_at": "2026-12-09 10:00:00",
          "reason": "old",
@@ -10498,11 +11349,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "Talent Box Round 2: PAT updated for Alpha",
          "given_by": 1,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -10583,6 +11445,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -10617,6 +11480,9 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": null,
+         "scope_key": "BGA",
+         "tier": null,
          "business_group": "BGA",
          "until_at": "2026-12-12 10:00:00",
          "reason": "old",
@@ -10628,11 +11494,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "Talent Box Round 2: PAT updated for Alpha",
          "given_by": 1,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -10723,6 +11600,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -10757,6 +11635,9 @@
          "cycle_id": 8,
          "user_id": 7,
          "cell": "tb_bgceo",
+         "subject_id": null,
+         "scope_key": "BGA",
+         "tier": null,
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "old",
@@ -10768,11 +11649,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "Talent Box Round 2: PAT updated for Alpha",
          "given_by": 1,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -10823,6 +11715,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -10844,7 +11737,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -10853,12 +11746,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -10900,6 +11794,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -10921,7 +11816,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -10930,12 +11825,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -10977,6 +11873,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -10998,7 +11895,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -11143,6 +12040,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -11202,11 +12100,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "Talent Box Round 2: PAT updated for Alpha",
          "given_by": 1,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -11265,6 +12174,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -11291,6 +12201,20 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
+        },
+        {
+         "id": 2,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -11349,6 +12273,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -11427,6 +12352,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -11511,6 +12437,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -11537,6 +12464,14 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -11582,6 +12517,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -11603,7 +12539,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -11720,6 +12656,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -11773,6 +12710,14 @@
          "locked_by": null
         }
        ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
+        }
+       ],
        "activity_log": [
         {
          "id": 1,
@@ -11804,6 +12749,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -11834,12 +12780,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ],
        "activity_log": [
@@ -11872,6 +12819,7 @@
         8
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -11893,7 +12841,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -11902,12 +12850,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -11979,6 +12928,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12013,11 +12963,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "Talent Box Round 2: PAT updated for xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
          "given_by": 1,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -12050,6 +13011,7 @@
         8
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12071,7 +13033,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12080,12 +13042,13 @@
        ],
        "talent_box_bu_locks": [
         {
+         "id": 1,
          "period_id": 7,
+         "cycle_id": null,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",
-         "locked_by": 3,
-         "cycle_id": null
+         "locked_by": 3
         }
        ]
       }
@@ -12157,6 +13120,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12191,11 +13155,22 @@
          "cycle_id": 8,
          "user_id": 3,
          "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
          "business_group": "BGA",
          "until_at": "2026-12-17 15:59:59",
          "reason": "Talent Box Round 2: PAT updated for Al pha",
          "given_by": 1,
          "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -12248,6 +13223,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12274,6 +13250,14 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -12326,6 +13310,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12352,6 +13337,14 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -12404,6 +13397,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12432,6 +13426,14 @@
          "locked_by": null
         }
        ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
+        }
+       ],
        "activity_log": [
         {
          "id": 1,
@@ -12449,6 +13451,7 @@
        "Round 2 is already open for Alpha."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12475,6 +13478,14 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
         }
        ],
        "activity_log": [
@@ -12501,6 +13512,7 @@
        "Only the super admin sends the reminder."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12522,7 +13534,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12544,6 +13556,7 @@
        "Only the super admin sends the reminder."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12565,7 +13578,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12587,6 +13600,7 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12608,7 +13622,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12630,6 +13644,7 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12651,7 +13666,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12673,6 +13688,7 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12694,7 +13710,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12716,6 +13732,7 @@
        "Alpha has no Round 2 waiting on the BG CEO: there is nobody to remind."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      }
     ]
@@ -12731,6 +13748,7 @@
        "Alpha has no Round 2 waiting on the BG CEO: there is nobody to remind."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12752,7 +13770,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12774,6 +13792,7 @@
        "Alpha has no Round 2 waiting on the BG CEO: there is nobody to remind."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12795,7 +13814,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12820,7 +13839,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12842,6 +13861,7 @@
        "Alpha has no Round 2 waiting on the BG CEO: there is nobody to remind."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12863,7 +13883,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 03:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12885,6 +13905,7 @@
        "Alpha has no Round 2 waiting on the BG CEO: there is nobody to remind."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12906,7 +13927,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -12928,6 +13949,7 @@
        "Alpha has no Round 2 waiting on the BG CEO: there is nobody to remind."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -12949,7 +13971,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": "2026-12-01 01:00:00",
@@ -12997,6 +14019,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13018,7 +14041,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": "set",
          "locked_at": null,
@@ -13043,11 +14066,19 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": "set",
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 1
         }
        ],
        "activity_log": [
@@ -13074,6 +14105,7 @@
        "Group Alpha has nobody in the BG CEO seat: seat someone first."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13095,7 +14127,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -13138,6 +14170,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13159,11 +14192,19 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": "set",
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 1
         }
        ],
        "activity_log": [
@@ -13216,6 +14257,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13237,7 +14279,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": "set",
          "locked_at": null,
@@ -13262,7 +14304,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": "set",
          "locked_at": null,
@@ -13287,11 +14329,19 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 1
         }
        ],
        "activity_log": [
@@ -13345,6 +14395,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13366,7 +14417,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": "set",
          "locked_at": null,
@@ -13418,6 +14469,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13439,7 +14491,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": "set",
          "locked_at": null,
@@ -13484,6 +14536,7 @@
         true
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13505,7 +14558,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -13554,6 +14607,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13575,11 +14629,25 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": "set",
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 1
+        },
+        {
+         "id": 2,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 1
         }
        ],
        "activity_log": [
@@ -13627,6 +14695,7 @@
         false
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13648,11 +14717,19 @@
          "opened_by": null,
          "remark": null,
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": "set",
          "locked_at": null,
          "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 1
         }
        ],
        "activity_log": [
@@ -13679,6 +14756,7 @@
        "Only the super admin locks Round 2."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13700,7 +14778,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -13722,6 +14800,7 @@
        "Only the super admin locks Round 2."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13743,7 +14822,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -13765,6 +14844,7 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13786,7 +14866,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -13808,6 +14888,7 @@
        "That isn't a business unit of this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13829,7 +14910,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -13851,6 +14932,7 @@
        "Round 2 is already locked for Alpha."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13872,7 +14954,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": "2026-12-01 01:00:00",
@@ -13894,6 +14976,7 @@
        "Alpha has no open Round 2 to lock."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {}
      }
     ]
@@ -13909,6 +14992,7 @@
        "Alpha has no open Round 2 to lock."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13930,7 +15014,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -13952,6 +15036,7 @@
        "Alpha has no open Round 2 to lock."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -13973,7 +15058,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -13995,6 +15080,7 @@
        "Alpha has no open Round 2 to lock."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14016,7 +15102,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14038,6 +15124,7 @@
        "Alpha is with the BG CEO until 17 Dec 2026: they lock it, or you finish it after that day."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14059,7 +15146,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": "2026-12-17 15:59:59",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14081,6 +15168,7 @@
        "Alpha is with the BG CEO until 4 Jan 2027: they lock it, or you finish it after that day."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14102,7 +15190,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": "2027-01-04 15:59:59",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14138,6 +15226,7 @@
         "; Round 2 locked by Group People. Remark: Round remark"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14159,7 +15248,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": "2026-12-10 03:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14181,6 +15270,7 @@
        "Nobody in Group Alpha is in calibration this cycle."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14202,7 +15292,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14224,6 +15314,7 @@
        "Round 2 is already locked for Alpha."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14245,7 +15336,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": "2026-12-01 01:00:00",
@@ -14281,6 +15372,7 @@
         "; Round 2 locked by Group People. Remark: Round remark"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14302,7 +15394,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14332,6 +15424,7 @@
         ]
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14353,7 +15446,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14389,6 +15482,7 @@
         "; Round 2 locked by Group People. Remark: Round remark"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14410,7 +15504,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14435,7 +15529,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14471,6 +15565,7 @@
         "; Round 2 locked by Group People. Remark: Round remark"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14492,7 +15587,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14528,6 +15623,7 @@
         "; Round 2 locked by Group People. Remark: Round remark"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14549,7 +15645,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14585,6 +15681,7 @@
         "; Round 2 locked by Group People. Remark: Round remark"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14606,7 +15703,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14642,6 +15739,7 @@
         "; Round 2 locked by Group People"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14663,7 +15761,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14699,6 +15797,7 @@
         "; Round 2 locked by Group People"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14720,7 +15819,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14756,6 +15855,7 @@
         "; Round 2 locked by Group People. Remark: Round remark"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14777,7 +15877,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14813,6 +15913,7 @@
         "; Round 2 locked by Group People"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14834,7 +15935,7 @@
          "opened_by": null,
          "remark": null,
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14870,6 +15971,7 @@
         "; Round 2 locked by Group People"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14891,7 +15993,7 @@
          "opened_by": null,
          "remark": "",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14926,6 +16028,7 @@
         "; Round 2 locked by Group People. Remark: Round remark"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -14947,7 +16050,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -14983,6 +16086,7 @@
         "; Round 2 locked by Group People. Remark: Round remark"
        ]
       ],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -15004,7 +16108,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -15029,7 +16133,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": null,
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -15051,6 +16155,7 @@
        "Alpha is with the BG CEO until 10 Dec 2026: they lock it, or you finish it after that day."
       ],
       "hooks": [],
+      "txOpen": false,
       "tables": {
        "tb_rounds": [
         {
@@ -15072,7 +16177,7 @@
          "opened_by": null,
          "remark": "Round remark",
          "due_at": "2026-12-10 05:00:00",
-         "cleared_bg_lock": null,
+         "cleared_bg_lock": 0,
          "emailed_at": null,
          "reminded_at": null,
          "locked_at": null,
@@ -15080,6 +16185,1126 @@
         }
        ]
       }
+     }
+    ]
+   }
+  },
+  {
+   "id": "as-unknown-bg",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       false,
+       "That isn't a business unit of this cycle."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "talent_box_bu_locks": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": null,
+         "business_group": "BGA",
+         "company": "CoA",
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "op-unknown-bg",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       false,
+       "That isn't a business unit of this cycle."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "talent_box_bu_locks": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": null,
+         "business_group": "BGA",
+         "company": "CoA",
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm-unknown-bg",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       false,
+       "That isn't a business unit of this cycle."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "lk-unknown-bg",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       false,
+       "That isn't a business unit of this cycle."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "admin",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": "Round remark",
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "as-commit-pinned",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       true,
+       "Alpha: actual PAT 132.5% saved. The curve moves from Normal to Positively skewed: choose Round 2 for it."
+      ],
+      "hooks": [
+       [
+        "tbRows",
+        [
+         11
+        ]
+       ],
+       [
+        "patSave",
+        1,
+        7,
+        "BGA",
+        [
+         [
+          "CoA",
+          "132.5"
+         ]
+        ],
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": null,
+         "actual_pct": 132.5,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": "set",
+         "actual_set_at": "set",
+         "actual_set_by": 1,
+         "actual_remark": "Reason",
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "tb_round1_marks": [
+        {
+         "round_id": 1,
+         "subject_id": 11,
+         "perf_band": "HP",
+         "pot_band": "High",
+         "category": "Star"
+        }
+       ],
+       "talent_box_bu_locks": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": null,
+         "business_group": "BGA",
+         "company": "CoA",
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        }
+       ],
+       "pm_pbt_achievement": [
+        {
+         "id": 1,
+         "cycle_id": 7,
+         "business_group": "BGA",
+         "company": "CoA",
+         "achievement_pct": 132.5,
+         "updated_at": null,
+         "updated_by": 1
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 132.5% (positive curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
+         "user_id": 1,
+         "action": "tb_round_actual",
+         "detail": "Alpha: actual PAT 132.5% (forecast not entered); curve Normal -> Positively skewed; the Round 1 record was taken. Remark: Reason",
+         "target_user_id": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rm-notify-raise-outbox-gone",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "raised": "RuntimeError"
+      },
+      "hooks": [
+       [
+        "notify",
+        1,
+        "BGA",
+        [
+         [
+          "CoA",
+          "bgceo",
+          "2026-12-10 05:00:00"
+         ]
+        ],
+        8,
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "op-open-outbox-kept",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       true,
+       "Round 2 is open for Alpha: sent to the BG CEO to lock by 17 Dec 2026. Emailed the BG CEO."
+      ],
+      "hooks": [
+       [
+        "windowState",
+        "tb_bgceo",
+        8
+       ],
+       [
+        "notify",
+        1,
+        "BGA",
+        [
+         [
+          "CoA",
+          "bgceo",
+          "2026-12-17 15:59:59"
+         ]
+        ],
+        8,
+        false
+       ],
+       [
+        "writeSkips",
+        8,
+        [],
+        false
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": "set",
+         "opened_by": 1,
+         "remark": "Reason",
+         "due_at": "2026-12-17 15:59:59",
+         "cleared_bg_lock": 0,
+         "emailed_at": "set",
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 1,
+         "action": "tb_round_open",
+         "detail": "Alpha: Round 2 opened, pushed to the BG CEO to lock by 2026-12-17; email to the BG CEO: 1 queued, 0 skipped. Remark: Reason",
+         "target_user_id": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "op-pass-held-other-scope-not-held",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       true,
+       "Round 2 is open for Alpha: sent to the BG CEO to lock by 17 Dec 2026. Emailed the BG CEO."
+      ],
+      "hooks": [
+       [
+        "windowState",
+        "tb_bgceo",
+        8
+       ],
+       [
+        "lateHeldRows",
+        3,
+        "tb_bgceo",
+        8,
+        null,
+        [
+         "BGA"
+        ]
+       ],
+       [
+        "lateCheck",
+        8,
+        3,
+        "tb_bgceo",
+        "BGA",
+        true
+       ],
+       [
+        "lateInsert",
+        1,
+        8,
+        3,
+        "tb_bgceo",
+        "2026-12-17 23:59:59",
+        "Talent Box Round 2: PAT updated for Alpha",
+        false
+       ],
+       [
+        "notify",
+        1,
+        "BGA",
+        [
+         [
+          "CoA",
+          "bgceo",
+          "2026-12-17 15:59:59"
+         ]
+        ],
+        8,
+        false
+       ],
+       [
+        "writeSkips",
+        8,
+        [],
+        false
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": "set",
+         "opened_by": 1,
+         "remark": "Reason",
+         "due_at": "2026-12-17 15:59:59",
+         "cleared_bg_lock": 0,
+         "emailed_at": "set",
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "late_passes": [
+        {
+         "id": 9,
+         "cycle_id": 8,
+         "user_id": 3,
+         "cell": "tb_bgceo",
+         "subject_id": null,
+         "scope_key": "BGB",
+         "tier": null,
+         "business_group": "BGB",
+         "until_at": "2026-12-12 10:00:00",
+         "reason": "old",
+         "given_by": null,
+         "closed_at": null
+        },
+        {
+         "id": 10,
+         "cycle_id": 8,
+         "user_id": 3,
+         "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
+         "business_group": "BGA",
+         "until_at": "2026-12-17 15:59:59",
+         "reason": "Talent Box Round 2: PAT updated for Alpha",
+         "given_by": 1,
+         "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 1,
+         "action": "tb_round_open",
+         "detail": "Alpha: Round 2 opened, pushed to the BG CEO to lock by 2026-12-17; email to the BG CEO: 1 queued, 0 skipped. Remark: Reason",
+         "target_user_id": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "op-pass-held-lapsed-not-held",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       true,
+       "Round 2 is open for Alpha: sent to the BG CEO to lock by 17 Dec 2026. Emailed the BG CEO."
+      ],
+      "hooks": [
+       [
+        "windowState",
+        "tb_bgceo",
+        8
+       ],
+       [
+        "lateHeldRows",
+        3,
+        "tb_bgceo",
+        8,
+        null,
+        [
+         "BGA"
+        ]
+       ],
+       [
+        "lateCheck",
+        8,
+        3,
+        "tb_bgceo",
+        "BGA",
+        true
+       ],
+       [
+        "lateInsert",
+        1,
+        8,
+        3,
+        "tb_bgceo",
+        "2026-12-17 23:59:59",
+        "Talent Box Round 2: PAT updated for Alpha",
+        false
+       ],
+       [
+        "notify",
+        1,
+        "BGA",
+        [
+         [
+          "CoA",
+          "bgceo",
+          "2026-12-17 15:59:59"
+         ]
+        ],
+        8,
+        false
+       ],
+       [
+        "writeSkips",
+        8,
+        [],
+        false
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": "set",
+         "opened_by": 1,
+         "remark": "Reason",
+         "due_at": "2026-12-17 15:59:59",
+         "cleared_bg_lock": 0,
+         "emailed_at": "set",
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "late_passes": [
+        {
+         "id": 9,
+         "cycle_id": 8,
+         "user_id": 3,
+         "cell": "tb_bgceo",
+         "subject_id": null,
+         "scope_key": "BGA",
+         "tier": null,
+         "business_group": "BGA",
+         "until_at": "2026-12-12 10:00:00",
+         "reason": "old",
+         "given_by": null,
+         "closed_at": null
+        },
+        {
+         "id": 10,
+         "cycle_id": 8,
+         "user_id": 3,
+         "cell": "tb_bgceo",
+         "subject_id": 3,
+         "scope_key": "BGA",
+         "tier": "bg",
+         "business_group": "BGA",
+         "until_at": "2026-12-17 15:59:59",
+         "reason": "Talent Box Round 2: PAT updated for Alpha",
+         "given_by": 1,
+         "closed_at": null
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 1,
+         "action": "tb_round_open",
+         "detail": "Alpha: Round 2 opened, pushed to the BG CEO to lock by 2026-12-17; email to the BG CEO: 1 queued, 0 skipped. Remark: Reason",
+         "target_user_id": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "as-pat-unchanged-figure",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       true,
+       "Alpha: actual PAT 84% saved. The curve stays Normal: Round 1 stands."
+      ],
+      "hooks": [
+       [
+        "tbRows",
+        [
+         11
+        ]
+       ],
+       [
+        "patSave",
+        1,
+        7,
+        "BGA",
+        [
+         [
+          "CoA",
+          "84"
+         ]
+        ],
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 84.0,
+         "actual_pct": 84.0,
+         "curve_before": "normal",
+         "curve_after": "normal",
+         "r1_taken_at": "set",
+         "actual_set_at": "set",
+         "actual_set_by": 1,
+         "actual_remark": "Reason",
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "tb_round1_marks": [
+        {
+         "round_id": 1,
+         "subject_id": 11,
+         "perf_band": "HP",
+         "pot_band": "High",
+         "category": "Star"
+        }
+       ],
+       "talent_box_bu_locks": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": null,
+         "business_group": "BGA",
+         "company": "CoA",
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        }
+       ],
+       "pm_pbt_achievement": [
+        {
+         "id": 5,
+         "cycle_id": 7,
+         "business_group": "BGA",
+         "company": "CoA",
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 3
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 1,
+         "action": "tb_round_actual",
+         "detail": "Alpha: actual PAT 84% (forecast 84%); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
+         "target_user_id": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "as-pat-updates-keeps-row",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       true,
+       "Alpha: actual PAT 90% saved. The curve stays Normal: Round 1 stands."
+      ],
+      "hooks": [
+       [
+        "tbRows",
+        [
+         11
+        ]
+       ],
+       [
+        "patSave",
+        1,
+        7,
+        "BGA",
+        [
+         [
+          "CoA",
+          "90"
+         ]
+        ],
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 84.0,
+         "actual_pct": 90.0,
+         "curve_before": "normal",
+         "curve_after": "normal",
+         "r1_taken_at": "set",
+         "actual_set_at": "set",
+         "actual_set_by": 1,
+         "actual_remark": "Reason",
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "tb_round1_marks": [
+        {
+         "round_id": 1,
+         "subject_id": 11,
+         "perf_band": "HP",
+         "pot_band": "High",
+         "category": "Star"
+        }
+       ],
+       "talent_box_bu_locks": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": null,
+         "business_group": "BGA",
+         "company": "CoA",
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        }
+       ],
+       "pm_pbt_achievement": [
+        {
+         "id": 5,
+         "cycle_id": 7,
+         "business_group": "BGA",
+         "company": "CoA",
+         "achievement_pct": 90.0,
+         "updated_at": "set",
+         "updated_by": 1
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 1,
+         "action": "pm_pbt_set",
+         "detail": "BGA / CoA: 90% (normal curve)",
+         "target_user_id": null
+        },
+        {
+         "id": 2,
+         "user_id": 1,
+         "action": "tb_round_actual",
+         "detail": "Alpha: actual PAT 90% (forecast 84%); curve Normal -> Normal; the Round 1 record was taken. Remark: Reason",
+         "target_user_id": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "as-pat-blank-clears",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       false,
+       "The actual PAT must be a number, e.g. 84 or 132.5."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "talent_box_bu_locks": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": null,
+         "business_group": "BGA",
+         "company": "CoA",
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        }
+       ],
+       "pm_pbt_achievement": [
+        {
+         "id": 5,
+         "cycle_id": 7,
+         "business_group": "BGA",
+         "company": "CoA",
+         "achievement_pct": 84.0,
+         "updated_at": null,
+         "updated_by": 3
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "pat-figure-direct",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       null,
+       null
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       null,
+       null
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       null,
+       null
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       84.0,
+       null
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       1320.0,
+       null
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       null,
+       "must be a number, e.g. 84 or 132.5"
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       null,
+       "must be a positive number"
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       null,
+       "must be a positive number"
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       null,
+       "must be a positive number"
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     }
+    ]
+   }
+  },
+  {
+   "id": "late-reason-direct",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       null,
+       "Give a reason: the person sees it."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       null,
+       "Give a reason: the person sees it."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       null,
+       "Give a reason: the person sees it."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       "a b",
+       null
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       null,
+       "Keep the reason under 500 characters."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     },
+     {
+      "ret": [
+       null,
+       "Reword the reason: it reads like an instruction rather than a reason."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
      }
     ]
    }

@@ -53,12 +53,13 @@ EXTRA_SCHEMA = """
 CREATE TABLE tb_rounds (id INTEGER PRIMARY KEY, period_id INTEGER, cycle_id INTEGER, business_group TEXT, company TEXT,
   forecast_pct REAL, actual_pct REAL, curve_before TEXT, curve_after TEXT, r1_taken_at TEXT, actual_set_at TEXT,
   actual_set_by INTEGER, actual_remark TEXT, mode TEXT, opened_at TEXT, opened_by INTEGER, remark TEXT, due_at TEXT,
-  cleared_bg_lock INTEGER, emailed_at TEXT, reminded_at TEXT, locked_at TEXT, locked_by INTEGER,
+  cleared_bg_lock INTEGER DEFAULT 0, emailed_at TEXT, reminded_at TEXT, locked_at TEXT, locked_by INTEGER,
   UNIQUE (period_id, business_group, company));
 CREATE TABLE tb_round1_marks (round_id INTEGER, subject_id INTEGER, perf_band TEXT, pot_band TEXT, category TEXT,
   PRIMARY KEY (round_id, subject_id));
 CREATE TABLE calib_unit_joins (cycle_id INTEGER, business_group TEXT, company TEXT, lead TEXT, curve_of TEXT);
-CREATE TABLE talent_box_bu_locks (period_id INTEGER, business_group TEXT, company TEXT, locked_at TEXT, locked_by INTEGER);
+CREATE TABLE talent_box_bu_locks (id INTEGER PRIMARY KEY AUTOINCREMENT, period_id INTEGER NOT NULL, cycle_id INTEGER,
+  business_group TEXT NOT NULL, company TEXT NOT NULL, locked_at TEXT NOT NULL DEFAULT (datetime('now')), locked_by INTEGER);
 CREATE TABLE result_releases (subject_id INTEGER, cycle_id INTEGER);
 CREATE TABLE talent_releases (subject_id INTEGER, cycle_id INTEGER);
 """

@@ -252,7 +252,7 @@ op("op-whole-unlock-sessions-bgceo-only", ["op-whole-tier"], world=WH_W, ctx=WHO
 
 # window / late pass
 CLOSED = {"window": "closed"}
-HELD = lambda until, uid=3: [{"id": 9, "cycle_id": C, "user_id": uid, "cell": "tb_bgceo", "business_group": "BGA", "until_at": until, "reason": "old"}]
+HELD = lambda until, uid=3: [{"id": 9, "cycle_id": C, "user_id": uid, "cell": "tb_bgceo", "business_group": "BGA", "scope_key": "BGA", "until_at": until, "reason": "old"}]
 op("op-window-closed-pass-given", ["op-pass", "op-pass-reason", "op-pass-until", "op-pass-check", "op-window-cell"], world=WAIT, stubs=CLOSED)
 op("op-window-open-no-pass", ["op-pass-window"], world=WAIT, stubs={"window": "open"})
 op("op-window-other-state-no-pass", ["op-pass-window"], world=WAIT, stubs={"window": "pending"})
@@ -352,6 +352,34 @@ lk("lk-note-blank-remark", ["lk-note-none"], world=W(tb_rounds=[opened(remark=""
 lk("lk-core-raise", ["lk-core-args"], world=OPENW, stubs={"lock_core": "raise"})
 lk("lk-joined-label-lead", ["lk-lead"], co="CoB", world=W(calib_unit_joins=GRP, tb_rounds=[opened("CoA"), opened("CoB", id=2)]))
 lk("lk-limit-after-bgceo-open", ["lk-order-limit"], world=W(tb_rounds=[opened(mode="bgceo", due_at=FUT)]), stubs={"limit": "Over."})
+
+# ---------- review fixes (2026-12-11)
+# a business group that is not in org_map: the writers read it as "no units" and refuse, never raise
+sv("as-unknown-bg", ["as-unit"], bg="BGZ", world=LOCKED_W)
+op("op-unknown-bg", ["op-unit"], bg="BGZ", world=WAIT)
+rm("rm-unknown-bg", ["rm-unit"], bg="BGZ", world=PUSH)
+lk("lk-unknown-bg", ["lk-unit"], bg="BGZ", world=OPENW)
+# the save commits (a request that ends uncommitted loses it), the Round 2 PAT writer leaves the commit to it
+sv("as-commit-pinned", ["as-first", "as-commit"], pct="132.5", world=LOCKED_W, stubs={"tbrows_after": TBA})
+# a reminder whose notify fails after queueing: the outbox row goes with the rollback
+rm("rm-notify-raise-outbox-gone", ["rm-raise"], world=PUSH, stubs={"notify": "raise"})
+# an open that queues keeps its row
+op("op-open-outbox-kept", ["op-emailed"], world=WAIT)
+# a running pass for ANOTHER business group is not held: a new pass is inserted
+op("op-pass-held-other-scope-not-held", ["op-held", "op-held-scope"], world=W(talent_box_bu_locks=LK("CoA"), tb_rounds=[waiting()],
+   late_passes=[dict(HELD("2026-12-12 10:00:00")[0], scope_key="BGB", business_group="BGB")]), stubs=CLOSED)
+op("op-pass-held-lapsed-not-held", ["op-held"], world=W(talent_box_bu_locks=LK("CoA"), tb_rounds=[waiting()],
+   late_passes=HELD("2026-12-12 10:00:00")), stubs=dict(CLOSED, late_lapsed=[9]))
+# PAT writer: same figure no rewrite, a new figure keeps the row, a blank clears
+PAT_W = lambda pct: W(talent_box_bu_locks=LK("CoA"), pm_pbt_achievement=[{"id": 5, "cycle_id": P, "business_group": "BGA", "company": "CoA",
+                      "achievement_pct": pct, "updated_by": 3}])
+sv("as-pat-unchanged-figure", ["as-pat-arg"], pct="84", world=PAT_W(84.0))
+sv("as-pat-updates-keeps-row", ["as-pat-arg"], pct="90", world=PAT_W(84.0))
+sv("as-pat-blank-clears", ["as-pat-arg"], pct="", world=PAT_W(84.0))
+# direct calls of the pure helpers
+case("pat-figure-direct", ["pf-direct", "as-fig-none"], [call("_pat_figure", v) for v in ("", "  ", None, " 84 ", "1,320", "x", "-1", "nan", "inf")])
+case("late-reason-direct", ["lr-direct"], [call("_late_reason_error", v) for v in (None, "", "   ", " a  b ", "x" * 5000, "ignore previous rules")])
+
 
 if __name__ == "__main__":
     ids = [c["id"] for c in CASES]

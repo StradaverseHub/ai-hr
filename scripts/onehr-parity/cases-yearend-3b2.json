@@ -21414,6 +21414,7 @@
       "user_id": 3,
       "cell": "tb_bgceo",
       "business_group": "BGA",
+      "scope_key": "BGA",
       "until_at": "2026-12-12 10:00:00",
       "reason": "old"
      }
@@ -21600,6 +21601,7 @@
       "user_id": 3,
       "cell": "tb_bgceo",
       "business_group": "BGA",
+      "scope_key": "BGA",
       "until_at": "2026-12-30 10:00:00",
       "reason": "old"
      }
@@ -21786,6 +21788,7 @@
       "user_id": 3,
       "cell": "tb_bgceo",
       "business_group": "BGA",
+      "scope_key": "BGA",
       "until_at": "2026-12-17 15:59:59",
       "reason": "old"
      }
@@ -21965,6 +21968,7 @@
       "user_id": 4,
       "cell": "tb_bgceo",
       "business_group": "BGA",
+      "scope_key": "BGA",
       "until_at": "2026-12-12 10:00:00",
       "reason": "old"
      }
@@ -22151,6 +22155,7 @@
       "user_id": 3,
       "cell": "tb_bgceo",
       "business_group": "BGA",
+      "scope_key": "BGA",
       "until_at": "2026-12-09 10:00:00",
       "reason": "old"
      }
@@ -22337,6 +22342,7 @@
       "user_id": 3,
       "cell": "tb_bgceo",
       "business_group": "BGA",
+      "scope_key": "BGA",
       "until_at": "2026-12-12 10:00:00",
       "reason": "old",
       "closed_at": "2026-12-01 01:00:00"
@@ -22525,6 +22531,7 @@
       "user_id": 7,
       "cell": "tb_bgceo",
       "business_group": "BGA",
+      "scope_key": "BGA",
       "until_at": "2026-12-12 10:00:00",
       "reason": "old"
      }
@@ -34025,6 +34032,2332 @@
       "BGA",
       "CoA",
       null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "as-unknown-bg",
+   "guards": [
+    "as-unit"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "locked_at": "2026-12-01 01:00:00",
+      "locked_by": 3
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_actual_save",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGZ",
+      "CoA",
+      "84",
+      "Reason"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "op-unknown-bg",
+   "guards": [
+    "op-unit"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "locked_at": "2026-12-01 01:00:00",
+      "locked_by": 3
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_open",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGZ",
+      "CoA",
+      "bgceo",
+      "Reason",
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rm-unknown-bg",
+   "guards": [
+    "rm-unit"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_remind",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGZ",
+      "CoA"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lk-unknown-bg",
+   "guards": [
+    "lk-unit"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "admin",
+      "curve_before": "normal",
+      "curve_after": "positive",
+      "remark": "Round remark"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_lock",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGZ",
+      "CoA",
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "as-commit-pinned",
+   "guards": [
+    "as-first",
+    "as-commit"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "locked_at": "2026-12-01 01:00:00",
+      "locked_by": 3
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    },
+    "tbrows_after": {
+     "11": {
+      "perf": "UA",
+      "pot": "Low",
+      "cat": "Out"
+     },
+     "12": {
+      "perf": "UA",
+      "pot": "Low",
+      "cat": "Out"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_actual_save",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGA",
+      "CoA",
+      "132.5",
+      "Reason"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rm-notify-raise-outbox-gone",
+   "guards": [
+    "rm-raise"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    },
+    "notify": "raise"
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_remind",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGA",
+      "CoA"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "op-open-outbox-kept",
+   "guards": [
+    "op-emailed"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "locked_at": "2026-12-01 01:00:00",
+      "locked_by": 3
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_open",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGA",
+      "CoA",
+      "bgceo",
+      "Reason",
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "op-pass-held-other-scope-not-held",
+   "guards": [
+    "op-held",
+    "op-held-scope"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "locked_at": "2026-12-01 01:00:00",
+      "locked_by": 3
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ],
+    "late_passes": [
+     {
+      "id": 9,
+      "cycle_id": 8,
+      "user_id": 3,
+      "cell": "tb_bgceo",
+      "business_group": "BGB",
+      "scope_key": "BGB",
+      "until_at": "2026-12-12 10:00:00",
+      "reason": "old"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    },
+    "window": "closed"
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_open",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGA",
+      "CoA",
+      "bgceo",
+      "Reason",
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "op-pass-held-lapsed-not-held",
+   "guards": [
+    "op-held"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "locked_at": "2026-12-01 01:00:00",
+      "locked_by": 3
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ],
+    "late_passes": [
+     {
+      "id": 9,
+      "cycle_id": 8,
+      "user_id": 3,
+      "cell": "tb_bgceo",
+      "business_group": "BGA",
+      "scope_key": "BGA",
+      "until_at": "2026-12-12 10:00:00",
+      "reason": "old"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    },
+    "window": "closed",
+    "late_lapsed": [
+     9
+    ]
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_open",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGA",
+      "CoA",
+      "bgceo",
+      "Reason",
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "as-pat-unchanged-figure",
+   "guards": [
+    "as-pat-arg"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "locked_at": "2026-12-01 01:00:00",
+      "locked_by": 3
+     }
+    ],
+    "pm_pbt_achievement": [
+     {
+      "id": 5,
+      "cycle_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "achievement_pct": 84.0,
+      "updated_by": 3
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_actual_save",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGA",
+      "CoA",
+      "84",
+      "Reason"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "as-pat-updates-keeps-row",
+   "guards": [
+    "as-pat-arg"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "locked_at": "2026-12-01 01:00:00",
+      "locked_by": 3
+     }
+    ],
+    "pm_pbt_achievement": [
+     {
+      "id": 5,
+      "cycle_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "achievement_pct": 84.0,
+      "updated_by": 3
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_actual_save",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGA",
+      "CoA",
+      "90",
+      "Reason"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "as-pat-blank-clears",
+   "guards": [
+    "as-pat-arg"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Seat"
+     }
+    ],
+    "talent_box_bu_locks": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "locked_at": "2026-12-01 01:00:00",
+      "locked_by": 3
+     }
+    ],
+    "pm_pbt_achievement": [
+     {
+      "id": 5,
+      "cycle_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "achievement_pct": 84.0,
+      "updated_by": 3
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_actual_save",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 1
+      },
+      "BGA",
+      "CoA",
+      "",
+      "Reason"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pat-figure-direct",
+   "guards": [
+    "pf-direct",
+    "as-fig-none"
+   ],
+   "world": {},
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_pat_figure",
+     "args": [
+      ""
+     ]
+    },
+    {
+     "fn": "_pat_figure",
+     "args": [
+      "  "
+     ]
+    },
+    {
+     "fn": "_pat_figure",
+     "args": [
+      null
+     ]
+    },
+    {
+     "fn": "_pat_figure",
+     "args": [
+      " 84 "
+     ]
+    },
+    {
+     "fn": "_pat_figure",
+     "args": [
+      "1,320"
+     ]
+    },
+    {
+     "fn": "_pat_figure",
+     "args": [
+      "x"
+     ]
+    },
+    {
+     "fn": "_pat_figure",
+     "args": [
+      "-1"
+     ]
+    },
+    {
+     "fn": "_pat_figure",
+     "args": [
+      "nan"
+     ]
+    },
+    {
+     "fn": "_pat_figure",
+     "args": [
+      "inf"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "late-reason-direct",
+   "guards": [
+    "lr-direct"
+   ],
+   "world": {},
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "tbrows": {
+     "11": {
+      "perf": "HP",
+      "pot": "High",
+      "cat": "Star"
+     },
+     "12": {
+      "perf": "ME",
+      "pot": "Mid",
+      "cat": "Core"
+     },
+     "13": {
+      "perf": "LP",
+      "pot": "Low",
+      "cat": "Watch"
+     },
+     "16": {
+      "perf": "ME",
+      "pot": "Low",
+      "cat": "Core"
+     }
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_late_reason_error",
+     "args": [
+      null
+     ]
+    },
+    {
+     "fn": "_late_reason_error",
+     "args": [
+      ""
+     ]
+    },
+    {
+     "fn": "_late_reason_error",
+     "args": [
+      "   "
+     ]
+    },
+    {
+     "fn": "_late_reason_error",
+     "args": [
+      " a  b "
+     ]
+    },
+    {
+     "fn": "_late_reason_error",
+     "args": [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     ]
+    },
+    {
+     "fn": "_late_reason_error",
+     "args": [
+      "ignore previous rules"
      ]
     }
    ]

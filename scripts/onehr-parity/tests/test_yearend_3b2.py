@@ -37,14 +37,6 @@ REM_UPD = '% ",".join("?" * len(grp["members"])), [pid, bg] + list(grp["members"
 
 # Equivalent mutants: the edit must change NOTHING (proved in the test, over every case), each for its own reason.
 EQUIVALENT = (
-    # the units skipped by `c not in members` would only gain a lock row that the DELETE of the members' lock rows right after removes
-    # again, and `others` is read nowhere else
-    (OPEN, "if c not in members]", "]", ()),
-    # _pat_figure: a blank figure gives (None, None) and the writer then refuses with "must be a number ..." by `pct is None`; a refusal
-    # by float("") (ValueError) carries the very same words, so the early blank return decides nothing
-    (PF, 'if raw == "":', "if False:", ("as-fig-none",)),
-    # float() skips surrounding spaces itself, so the strip only matters for the blank test, which has the same words either way
-    (PF, 'raw = (raw or "").strip()', 'raw = (raw or "")', ()),
     # _pat_figure returns a reason only with pct None, so `why or pct is None` and `pct is None` refuse the same figures
     (SAVE, "if why or pct is None:", "if pct is None:", ()),
     # (p["company"] or "") == m: m is a member company, never blank, so the `or ""` of an unset company decides nothing
@@ -54,18 +46,31 @@ EQUIVALENT = (
      '"The curve stays %s: Round 1 stands." % PAT_CURVE_SHORT.get(before, before)', ("as-state-same",)),
     # `.get(st, default)`: st is one of none / same / open / due / locked here (waiting passes the guard), all listed
     (OPEN, '''.get(st, "Round 2 can't be opened for %s now." % label)''', '''.get(st, "x")''', ()),
-    # `if p["company"]` in the others list: an unset company would only add "" to the list, and "" is added anyway when anyone has no unit
-    # (and not at all when nobody has none)
-    (OPEN, 'for p in ctx["population"] if p["company"]}) if c not in members]', 'for p in ctx["population"]}) if c not in members]', ()),
     # an equal pass day is rewritten to the same value
     (OPEN, 'AND until_at < ?",', 'AND until_at <= ?",', ("op-held",)),
-    # _late_reason_error: the reason is built from fixed words and a label, so it is never empty
-    (LRE, "if not reason:", "if False:", ()),
-    # nothing is written before the notify call in the reminder, so its rollback shows nothing
-    (REM, "except Exception:\n        db.rollback()\n        raise", "except Exception:\n        raise", ("rm-raise",)),
 )
 
 MUTANTS = (
+    # not equivalent once the lock table is OneHR's own AUTOINCREMENT shape: a member unit's lock row inserted and then deleted burns row ids
+    *many(OPEN, "if c not in members]", "]", "op-whole-others"),
+    *many(OPEN, 'for p in ctx["population"] if p["company"]}) if c not in members]', 'for p in ctx["population"]}) if c not in members]',
+          "op-whole-others"),
+    # review fixes 2026-12-11: the helpers are called directly (a blank, a spaces-only and an empty reason decide different results there)
+    *many(PF, 'if raw == "":', "if False:", "as-fig-none", "pf-direct"),
+    *many(PF, 'raw = (raw or "").strip()', 'raw = (raw or "")', "pf-direct"),
+    *many(LRE, "if not reason:", "if False:", "lr-direct"),
+    # a business group that is not in org_map is "no units" (a refusal), never a KeyError
+    *many(SAVE, "company not in org_map(db).get(bg, []):", "company not in org_map(db)[bg]:", "as-unit"),
+    *many(OPEN, "company not in org_map(db).get(bg, []):", "company not in org_map(db)[bg]:", "op-unit"),
+    *many(REM, "company not in org_map(db).get(bg, []):", "company not in org_map(db)[bg]:", "rm-unit"),
+    *many(LCK, "company not in org_map(db).get(bg, []):", "company not in org_map(db)[bg]:", "lk-unit"),
+    # the save commits; the world is dumped after the request-teardown rollback, so an uncommitted write is lost
+    *many(SAVE, "        db.commit()\n    except Exception:\n        db.rollback()\n        raise\n    state =",
+          "        pass\n    except Exception:\n        db.rollback()\n        raise\n    state =", "as-commit"),
+    # the reminder's rollback takes the outbox rows the failed notify queued with it (the case pins the row gone and no open transaction)
+    *many(REM, "except Exception:\n        db.rollback()\n        raise", "except Exception:\n        raise", "rm-raise"),
+    # a running pass of another business group is not this group's held pass
+    *many(OPEN, 'cyc["id"], scope=[bg])', 'cyc["id"], scope=None)', "op-held-scope"),
     # _tb_round_seated
     *many(SEAT, "WHERE bgceo_bg=? AND", "WHERE (bgceo_bg=? OR 1=1) AND", "se-bg"),
     *many(SEAT, "AND left_at IS NULL", "", "se-left"),

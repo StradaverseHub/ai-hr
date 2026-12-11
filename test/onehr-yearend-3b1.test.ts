@@ -58,7 +58,7 @@ const ROUND_COLS = ['id', 'period_id', 'cycle_id', 'business_group', 'company', 
   'emailed_at', 'reminded_at', 'locked_at', 'locked_by'];
 const USER_COLS = ['id', 'role', 'admin_bg', 'full_name', 'company', 'business_group', 'department', 'bgceo_bg', 'buceo_company', 'left_at'];
 /** A SQLite row: every column present, the unset ones NULL. */
-const full = (cols: string[], r: Row): Row => Object.fromEntries(cols.map((c) => [c, r[c] ?? null]));
+const full = (cols: string[], r: Row): Row => Object.fromEntries(cols.map((c) => [c, r[c] ?? (c === 'cleared_bg_lock' ? 0 : null)]));
 
 /** Run one case's calls in order against one world, as the Python oracle does; the result is {calls}. */
 async function run(c: Case, b: Build): Promise<unknown> {
