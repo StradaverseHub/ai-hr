@@ -116,3 +116,16 @@ Equivalent mutants (no TS mutant): `rn-row-len`, `rn-row-type`, `rs-scopes-read`
 ## Slice 3a-ii: Talent Box limits enforcement
 
 `yearend-tbox-enforce-model.ts` and `yearend-tbox-enforce-service.ts` port OneHR (app.py @ cc994df2) `_tb_ratio_*`, `tb_ratio_check`, `tb_status_full`, `tb_limit_lock_refusal`, `tb_ratio_bg_lock_refusal`, `tb_limit` and `tb_ratio_move_refusal`. Limits are off until switched on and hard when on; only the `bgceo` tier is gated; the super and chair tiers are exempt. Target arithmetic is half-up (BigInt). Quirks ported as-is: a null period raises in the lock refusal; an unknown curve key raises KeyError. Reads the settings store once per refusal.
+
+## Slice 3b-1: Talent Box Round 2 state and gates
+
+`yearend-tbox-round2-model.ts` (pure rules) and `yearend-tbox-round2-service.ts` (the `Round2Store` port, one batched read per entry point,
+`MemoryRound2Store`) port OneHR (app.py @ cc994df2) `_tb_round_*` reads (row, state, unit open, group, label, ctx, locked, released, release hold,
+open note, due-on, actor), `_tb_r1_super_move_refusal`, `_tb_r1_gp_take`, `_tb_round_move_gate`, `_tb_round_bgceo_lock_refusal`,
+`_tb_round_whole_lock_refusal` and the `_tb_r2_*` helpers. No new grants and no route: the writers are 3b-2, the card builders 3b-3.
+Access as ported: only the `bgceo` tier is gated by a round (`round2MoveGate` is `[null, null]` for any other tier, with no read); the super admin
+passes a round gate only through its remark; a BG CEO's move is refused while the unit's round is locked, unopened or released.
+`round2Hooks` / `round2RemarkReader` in `yearend-talent-move-service.ts` bind the slice-1 hooks to this service.
+Quirks ported as-is: `_talent_box_bu_label` joins two units with " and "; `_tb_round_rows_of` fails on an empty member list; `_tb_round_release_hold`
+and `_tb_round_actor` pass the PERIOD id as the cycle id to the calibration join; `_tb_r2_cell_key` prints a missing side as "None".
+`test/onehr-yearend-3b1.test.ts` holds the TS to `fixtures/yearend-3b1-cc994df2.json` (336 cases). TS mutants for the guard tags are part B.

@@ -378,4 +378,9 @@ move gate, BG CEO lock refusals, lock-by day, actor, Round 1 Group People move r
 `cases-yearend-3b1.json` holds 336 cases (180 guard tags); `fixtures/yearend-3b1-cc994df2.json` the derived expected output (`--check`).
 `tests/test_yearend_3b1.py` runs 219 Python MUTANTS (each must change a tagged case) plus 8 EQUIVALENT ones, each with its own proof.
 Not run: `_tb_r2_curve_dict` / `_tb_r2_as_round1` (card builders, slice 3b-3), `_tb_round_seated`, the writers (3b-2).
-The TS model, service and test (`yearend-tbox-round2-*.ts`, `test/onehr-yearend-3b1.test.ts`) are the remaining part of 3b-1.
+The TS model, service and test (`yearend-tbox-round2-*.ts`, `test/onehr-yearend-3b1.test.ts`) are the TS part of 3b-1.
+Part A is done: the test runs all 336 cases through a case-to-world adapter (a `MemoryRound2Store` from the world, a `Round2Env` from the
+stubs) and matches the fixture; one fix was needed (`tbR2CellKey` prints a missing Potential as "None", as Python's `"%s"`, L105708).
+Part B (TS mutants for the 180 guard tags, in the block marked MUTANTS in the test) is still to do. The move service's slice-1 hooks
+(`roundMoveGate`, `r1GpTake`, `roundOpenNote`, and `roundRemark` through `round2RemarkReader`) are bound by `round2Hooks` in
+`yearend-talent-move-service.ts`; slice 1's tests still inject their own stubs.

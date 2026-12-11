@@ -155,6 +155,7 @@ function mutated(file: 'S' | 'M' | 'P', from: string, to: string) {
   const s = transpile('yearend-talent-move-service.ts', fs[0], fs[1], (q) => {
     if (q === './yearend-talent-move-model') return m;
     if (q === './yearend-permissions') return p;
+    if (q === './yearend-tbox-round2-service') return {}; // slice 3b-1 hooks factory only; slice 1 injects its own hooks
     throw new Error(`unexpected import ${q}`);
   }) as unknown as Svc;
   return { s, m, p };

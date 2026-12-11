@@ -20,6 +20,7 @@ import {
   calibRemarkOver, calibSelfMsg, gcReadsOnlyMsg, gpPrevKeep, gpRemarkIsNew, isSuper, pyInt, superBandAction,
   superBandRemark, talentCategory, withSuperRemark,
 } from './yearend-talent-move-model';
+import { round2MoveGate, round2OpenNote, round2R1GpTake, round2RemarkOf, type Round2Env, type Round2Store } from './yearend-tbox-round2-service';
 import { LEADER_ABILITY_LABEL, leaderTierAbility } from './yearend-permissions';
 
 export interface MoveUser { id: number; role: string | null; admin_bg: string | null; full_name: string | null; company: string | null }
@@ -60,6 +61,23 @@ export interface MoveCtx {
   period: { id: number }; cycle_id: number;
   population: readonly { id: number; full_name: string | null; company: string | null }[];
   pm_session: CalibSession | null; pot_session: CalibSession | null;
+}
+
+/**
+ * Slice 3b-1: the four Round 2 rules of the hooks, bound to the Round 2 service (one batched read per call). A caller
+ * spreads these over its other hooks: `{ ...other, ...round2Hooks(store, env) }`. The move context carries the same
+ * period, business group and population the Round 2 model reads, so the argument passes through unchanged.
+ */
+export function round2Hooks(store: Round2Store, env: Round2Env): Pick<TalentMoveHooks, 'roundMoveGate' | 'r1GpTake' | 'roundOpenNote'> {
+  return {
+    roundMoveGate: (u, tier, ctx, subjectId) => round2MoveGate(store, env, u, tier, ctx as never, subjectId) as Promise<[RoundGate | null, string | null]>,
+    r1GpTake: (u, ctx, subjectId, just, behalf) => round2R1GpTake(store, env, u, ctx as never, subjectId, just, behalf),
+    roundOpenNote: (u, ctx) => round2OpenNote(store, env, u, ctx as never),
+  };
+}
+/** `store.roundRemark` for the band-remark gate: `_tb_round_remark_of` (an opened, unlocked round's remark) over the Round 2 store. */
+export function round2RemarkReader(store: Round2Store, env: Round2Env): (roundId: number) => Promise<string | null> {
+  return (roundId) => round2RemarkOf(store, env, roundId);
 }
 
 /** The rules owned by other slices, each standing for one OneHR function. */

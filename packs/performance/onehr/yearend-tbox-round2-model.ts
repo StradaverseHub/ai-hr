@@ -455,9 +455,9 @@ export const TALENT_PERF_GROUP_ORDER: readonly string[] = ['low', 'mid', 'high']
 export const TB_R2_RANK: Readonly<Record<string, number>> = { 'PIP/Improvement': 0, 'Solid Core': 1, Star: 2, 'Super Star': 3 };
 export const TB_R2_POT_RANK: Readonly<Record<string, number>> = { Low: 0, Mid: 1, High: 2 };
 
-/** _tb_r2_cell_key (L105707): "high|Mid" for a Performance rating and a Potential. */
+/** _tb_r2_cell_key (L105708, "%s|%s" % (GROUP_OF.get(perf), pot)): "high|Mid"; a missing side prints as Python's "None". */
 export function tbR2CellKey(perf: string | null | undefined, pot: string | null | undefined): string {
-  return `${perf != null && Object.hasOwn(TALENT_PERF_GROUP_OF, perf) ? TALENT_PERF_GROUP_OF[perf] : 'None'}|${pot}`;
+  return `${perf != null && Object.hasOwn(TALENT_PERF_GROUP_OF, perf) ? TALENT_PERF_GROUP_OF[perf] : 'None'}|${pot ?? 'None'}`;
 }
 
 export interface R2Mark { perf?: string | null; pot?: string | null; category?: string | null }

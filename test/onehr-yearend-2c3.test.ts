@@ -37,6 +37,7 @@ type Mod = typeof rsvc;
 const MODS: Record<string, unknown> = {
   './yearend-calibration-group-service': gsvc, './yearend-calibration-group-model': gmodel, './yearend-talent-move-model': tmodel,
   './yearend-permissions': perms, './yearend-talent-move-service': tsvc, './yearend-calibration-lock-service': lsvc,
+  './yearend-tbox-round2-service': {}, // slice 3b-1 hooks factory only; these suites inject their own hooks
 };
 function loadAny(file: string, edits: [string, string][], over: Record<string, unknown> = {}): Record<string, unknown> {
   let src = readFileSync(join(ROOT, file), 'utf8');
