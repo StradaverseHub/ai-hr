@@ -51,6 +51,9 @@ export function parseWhen(raw: unknown): number | null {
   const s = String(raw).trim().replace(/T/g, ' ');
   const m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/.exec(s);
   if (!m) return null;
+  // Mutation sweep, equivalent mutants (proved, not hidden): `?? '0'` -> `?? !'0'` (Number(false) is 0, as Number('0'));
+  // the month and hour bounds below, and `||` -> `&&` in the round-trip check, change nothing because Date.UTC rolls an
+  // out-of-range month, day or hour over and the round-trip check (month AND date) refuses every such roll.
   const [y, mo, d, h, mi, se] = [m[1], m[2], m[3], m[4] ?? '0', m[5] ?? '0', m[6] ?? '0'].map(Number) as number[];
   if (mo! < 1 || mo! > 12 || h! > 23 || mi! > 59 || se! > 59) return null;
   const t = Date.UTC(y!, mo! - 1, d!, h!, mi!, se!);
@@ -78,6 +81,8 @@ function noticeTimes(world: AskIntentWorld, n: Obj): { start: number; end: numbe
   const down = pyInt(K(n, 'downtime_min')); // the timedelta is built before None + it is refused
   if (start == null) throw new Error('TypeError: None + timedelta');
   const end = start + down * MIN;
+  // `show_from` (and so `lead`) is computed as in OneHR but no ask answer reads it, so `fix_lead` is unobservable here
+  // (mutation `!K(rules, 'fix_lead')` is equivalent).
   const lead = K(n, 'kind') === 'fix' ? K(rules, 'fix_lead') : K(rules, 'bar_lead');
   return { start, end, show_from: start - lead * MIN, warn_at: start - K(rules, 'warn_lead') * MIN };
 }

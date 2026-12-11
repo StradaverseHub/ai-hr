@@ -2561,6 +2561,91 @@
    }
   },
   {
+   "id": "approve-flow-cycle-str",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    },
+    "cycle": "abc"
+   },
+   "w": {
+    "flowCycle": 5
+   }
+  },
+  {
+   "id": "approve-flow-cycle-int",
+   "msg": "approve team kpis",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    },
+    "cycle": 5
+   },
+   "w": {
+    "flowCycle": 5
+   }
+  },
+  {
+   "id": "notice-downtime-true",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": true,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "notice-downtime-false",
+   "msg": "is there an upgrade",
+   "ctx": {},
+   "w": {
+    "now": "2026-12-11 10:30",
+    "rules": {
+     "bar_lead": 60,
+     "fix_lead": 15,
+     "warn_lead": 10
+    },
+    "notice": {
+     "kind": "upgrade",
+     "starts_at": "2026-12-11 20:00",
+     "downtime_min": false,
+     "closes": 1
+    }
+   }
+  },
+  {
+   "id": "gate-heldsay-nongradeh-long",
+   "msg": "I would like to know about my own results this cycle please",
+   "ctx": {
+    "mode": "running",
+    "standing": true
+   },
+   "w": {
+    "gradehHeld": "held words"
+   }
+  },
+  {
+   "id": "gate-heldsay-gradeh-long",
+   "msg": "I would like to see my appraisal for this year please",
+   "ctx": {},
+   "w": {
+    "gradehHeld": "held words"
+   },
+   "unported": true,
+   "key": "gradeh"
+  },
+  {
    "id": "gate-words-4",
    "msg": "please approve team kpis",
    "ctx": {

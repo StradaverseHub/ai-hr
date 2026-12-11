@@ -2717,6 +2717,58 @@
    }
   },
   {
+   "id": "approve-flow-cycle-str",
+   "expected": {
+    "error": "TypeError"
+   }
+  },
+  {
+   "id": "approve-flow-cycle-int",
+   "expected": {
+    "error": "TypeError"
+   }
+  },
+  {
+   "id": "notice-downtime-true",
+   "expected": {
+    "say": "Yes. OneHR closes tonight for an upgrade.",
+    "cards": [
+     {
+      "type": "info",
+      "kicker": "TONIGHT",
+      "title": "20:00 \u2013 20:01 \u00b7 Upgrade",
+      "sub": "About 1 minutes. Save your work before 20:00. Anything saved is kept."
+     }
+    ],
+    "mark": null
+   }
+  },
+  {
+   "id": "notice-downtime-false",
+   "expected": {
+    "say": "Yes. OneHR closes tonight for an upgrade.",
+    "cards": [
+     {
+      "type": "info",
+      "kicker": "TONIGHT",
+      "title": "20:00 \u2013 20:00 \u00b7 Upgrade",
+      "sub": "About 0 minutes. Save your work before 20:00. Anything saved is kept."
+     }
+    ],
+    "mark": null
+   }
+  },
+  {
+   "id": "gate-heldsay-nongradeh-long",
+   "expected": null
+  },
+  {
+   "id": "gate-heldsay-gradeh-long",
+   "expected": {
+    "error": "Error"
+   }
+  },
+  {
    "id": "gate-words-4",
    "expected": {
     "say": "1 person's KPIs wait on you. They open on the KPI approval page.",

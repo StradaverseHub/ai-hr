@@ -131,9 +131,9 @@ class MidYear11b(unittest.TestCase):
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 197)
-        self.assertEqual(len(EXPECTED), 197)
-        self.assertEqual(sum(1 for r in EXPECTED.values() if isinstance(r, dict) and "error" in r), 42)
+        self.assertEqual(len(CASES), 203)
+        self.assertEqual(len(EXPECTED), 203)
+        self.assertEqual(sum(1 for r in EXPECTED.values() if isinstance(r, dict) and "error" in r), 45)
 
     def test_every_guard_is_falsified(self):
         self.assertEqual(len(MUTANTS), 90)
