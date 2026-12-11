@@ -30,6 +30,9 @@ def many(name, old, new, *guards):
 RB, OP, R1, DAY, PU, UV = ("_tb_rounds_for_bg", "_tb_round_open_pushed", "_tb_round1_view", "_tb_round_day", "_tb_round_pushed", "_tb_round_unit_view")
 BV, ST, PC, PW, BR, SY = ("_tb_round_bg_view", "_tb_round_steps", "_tb_round_perf_curve", "_tb_round_pat_words", "_tb_round_brief", "_tb_round_say")
 CD, A1, INI = "_tb_r2_curve_dict", "_tb_r2_as_round1", "_tb_initials"
+CP, PS, NO, OF, UA, UC = "calibration_population_sql", "participant_sql", "no360_sql", "offline_part_sql", "urole_allows_sql", "urole_confirmed_sql"
+GR, CT, CS, JS, JR, HM, JC, PK = ("get_calib_rule", "calib_tolerance", "calib_tol_size", "_journey_talent_box_scope", "_jtb_scope_raw",
+                                  "_tb_hidden_msg", "_journey_talent_box_company", "_tb_pick_company")
 
 EQUIVALENT = (
     ('_tb_rounds_for_bg', 'GROUP BY company ORDER BY company', 'GROUP BY company ORDER BY company DESC', ('rb-order',)),   # rows come back per company into a dict (counts_of) and the loop runs over sorted(counts_of): the SQL order never reaches the result
@@ -51,7 +54,9 @@ EQUIVALENT = (
     ('_tb_round_brief', 'elif on["state"] == "due":', 'elif on["state"] != "locked":', ('br-due',)),   # the states are open, due or locked and open is taken first, so 'not locked' there means due
     ('_tb_r2_curve_dict', '"band_order": list(order)', '"band_order": order', ('cd-fields',)),   # list(order) is a copy of a list that is only read: equal in the result
     ('_tb_r2_as_round1', 'if mk and mk["perf"] and mk["pot"] and', 'if mk and mk["perf"] and', ('a1-mark-complete',)),   # a mark with no performance or no potential builds a cell key that is no cell of the box (cells hold real band pairs only), so the next test stops it
-    ('_tb_r2_as_round1', 'if mk and mk["perf"] and mk["pot"] and', 'if mk and mk["pot"] and', ('a1-mark-complete',)),   # a mark with no performance or no potential builds a cell key that is no cell of the box (cells hold real band pairs only), so the next test stops it
+    ('_tb_r2_as_round1', 'if mk and mk["perf"] and mk["pot"] and', 'if mk and mk["pot"] and', ('a1-mark-complete',)),
+    ('_tb_round_perf_curve', '_calib_over_framework(gaps, n) if n else {}', '_calib_over_framework(gaps, n)', ('pc-empty',)),   # with no people every gap is 0 (direct call: the target of 0 people is 0 in every band), and |0| never exceeds a tolerance of 0 or more, so the breach map is {} either way
+    ('_tb_round_steps', 'if not sc or sc[0] != "bgceo":', 'if not sc:', ('st-tier',)),   # seam: the scope reads the BG CEO's seat only unless the BU, Group or Chair mode is on, and those modes are seams here (all False), so a non-bgceo scope never reaches this line; the BU / Group / Chair views are outside this slice (part 2b)   # a mark with no performance or no potential builds a cell key that is no cell of the box (cells hold real band pairs only), so the next test stops it
 )
 
 # Tags that falsify no text of their own: the positive "it works" tags and the gates that live in a shim or an earlier slice.
@@ -61,7 +66,9 @@ DOCUMENTARY = {
     # list is filtered after; an empty release list, a blank day and the rounding of the half cents are Python's own).
     "doc-rb-release-none", "doc-day-on-year", "doc-pu-other-period", "doc-pu-unknown-bg", "doc-bv-other-bg-ctx", "doc-bv-r1-day-none",
     # the no-mark and empty-card paths of the Round 1 record: the loops are vacuous there, and every mutant of the branches around them is tagged a1-mark-complete, a1-cell-known, a1-key-int, a1-counts
-    "a1-no-mark", "a1-empty"}
+    "a1-no-mark", "a1-empty",
+    # positive cases of the real population and scope rules: the ordinary participant stays in, a population with no one has no unit, an open box shows
+    "rb-pop-incl", "rb-pop-none", "hid-open", "gate-all-open"}
 
 MUTANTS = (
     *many(RB, "WHERE business_group=? AND role!='admin'", "WHERE business_group!=? AND role!='admin'", "rb-bg-none"),
@@ -178,7 +185,6 @@ MUTANTS = (
     *many(BV, "\"suggest_url\": url_for(\"tb_round_suggest\"), \"apply_url\": url_for(\"tb_round_apply\")", "\"suggest_url\": url_for(\"tb_round_apply\"), \"apply_url\": url_for(\"tb_round_suggest\")", "bv-urls"),
     *many(BV, "\"r1_day\": r1_day, \"bg\": bg", "\"r1_day\": r1_day, \"bg\": \"\"", "bv-view"),
     # steps
-    *many(ST, "if not sc or sc[0] != \"bgceo\":", "if not sc:", "st-tier"),
     *many(ST, "if not sc or sc[0] != \"bgceo\":", "if sc[0] != \"bgceo\":", "st-scope"),
     *many(ST, "if not r2:\n        return None", "if False:\n        return None", "st-none"),
     *many(ST, "\"tab\": r2[\"tab\"]", "\"tab\": \"2\"", "st-tab"),
@@ -192,7 +198,6 @@ MUTANTS = (
     *many(PC, "n = sum(pd.values())", "n = sum(pd.values()) + 1", "pc-total"),
     *many(PC, "\"tolerance\": calib_tolerance(n)", "\"tolerance\": 1", "pc-tol"),
     *many(PC, "\"tol_size\": calib_tol_size(n)", "\"tol_size\": None", "pc-tol-size"),
-    *many(PC, "_calib_over_framework(gaps, n) if n else {}", "_calib_over_framework(gaps, n)", "pc-empty"),
     *many(PC, "_calib_over_framework(gaps, n) if n else {}", "{}", "pc-breaches"),
     *many(PC, "PM_CURVE_LABELS[key][0]", "PM_CURVE_LABELS[\"normal\"][0]", "pc-key-label"),
     *many(PC, "\"entered\": pct is not None", "\"entered\": bool(pct)", "pc-entered"),
@@ -269,6 +274,38 @@ MUTANTS = (
     *many(A1, "payload[\"pat\"] = ru[\"forecast_pct\"]", "payload[\"pat\"] = None", "a1-pat"),
     *many(A1, "\"15-70-15\"", "\"15-70\"", "a1-pot-curve"),
     *many(A1, "PM_DIST_CURVES[key], PM_BAND_ORDER, PM_LABEL_NAMES", "PM_DIST_CURVES[\"normal\"], PM_BAND_ORDER, PM_LABEL_NAMES", "a1-perf-curve"),
+    # the real participant rule (calibration_population_sql / participant_sql and what they read)
+    *many(CP, "AND {p}is_demo=0", "AND 1=1", "rb-pop-demo"),
+    *many(NO, "!='H'", "!='ZZ'", "rb-pop-grade-h"),
+    *many(PS, "AND NOT {offline_part_sql(prefix)}", "AND 1=1", "rb-pop-offline"),
+    *many(OF, "AND ofp.scope='pmtm' ", "AND 1=1 ", "rb-pop-offline-status"),
+    *many(OF, "AND ofp.status='current'", "AND 1=1", "rb-pop-offline-status"),
+    *many(PS, "AND cp.mode='remove'", "AND cp.mode='zzz'", "rb-pop-removed"),
+    *many(PS, "AND cp.mode='add') OR", "AND cp.mode='zzz') OR", "rb-pop-add"),
+    *many(UA, "WHEN {p}user_role_id IS NOT NULL THEN {p}user_role_id IN {m} ", "WHEN 0 THEN 0 ", "rb-pop-role-given"),
+    *many(UA, "WHEN {urole_confirmed_sql(prefix)} THEN", "WHEN 1 THEN", "rb-pop-role"),
+    *many(UA, "ELSE (SELECT id FROM user_roles WHERE builtin='basic') IN {m} END", "ELSE 1 END", "rb-pop-role"),
+    *many(UC, "<= date('now', '+8 hours')", "<= '9999'", "rb-pop-role"),
+    # the real tolerance rule
+    *many(CT, "return min(tol, n)", "return tol", "pc-tol-cap"),
+    *many(CT, 'if r["mode"] == "size":', 'if r["mode"] == "zzz":', "pc-tol-size"),
+    *many(GR, '"people": max(1, people)', '"people": people', "pc-tol-floor"),
+    *many(GR, "or DEFAULT_CALIB_TOL_PEOPLE))", "or 5))", "pc-tol-default"),
+    *many(GR, 'if mode == "size" and rules is None:', "if False:", "pc-tol-size-mode"),
+    *many(CS, 'if n and get_calib_rule()["mode"] == "size" else None', "if n else None", "pc-tol-size-mode"),
+    # the real scope: hidden until the box opens, the gates, the unit pick
+    *many(JS, "and not exists and", "and", "hid-exists"),
+    *many(JS, 'sc[0] in ("bgceo", "group")', 'sc[0] in ("zzz",)', "hid-not-open"),
+    *many(HM, "if not u or is_super(u):", "if not u:", "hid-super"),
+    *many(HM, '!= "not_open":', '== "open":', "hid-window-state"),
+    *many(HM, 'if quick_start_pass(db, "tb_bgceo"):', "if False:", "hid-quick-start"),
+    *many(HM, 'window_closed(db, "tb_bgceo") or "The Talent Box isn\'t open yet."', '"The Talent Box isn\'t open yet."', "hid-msg"),
+    *many(HM, 'window_closed(db, "tb_bgceo") or "The Talent Box isn\'t open yet."', 'window_closed(db, "tb_bgceo")', "hid-msg"),
+    *many(JR, 'if _calib_assist_on(u) and cycle_module_on("tm", db) and active_pm_period(db):\n        for tier', 'if cycle_module_on("tm", db) and active_pm_period(db):\n        for tier', "gate-assist"),
+    *many(JR, 'if _calib_assist_on(u) and cycle_module_on("tm", db) and active_pm_period(db):\n        for tier', 'if _calib_assist_on(u) and active_pm_period(db):\n        for tier', "gate-tm"),
+    *many(JR, 'if _calib_assist_on(u) and cycle_module_on("tm", db) and active_pm_period(db):\n        for tier', 'if _calib_assist_on(u) and cycle_module_on("tm", db):\n        for tier', "gate-period"),
+    *many(JC, "return _tb_pick_company(ov if", "return (ov if", "st-unit-pick"),
+    *many(PK, "if want in cos:\n        return want", "if False:\n        return want", "st-unit-pick"),
 )
 
 

@@ -76,6 +76,24 @@ one("rb-waiting", ["rb-hold", "rb-shifted", "rb-curve-null"], "_tb_rounds_for_bg
 one("rb-shifted-null", ["rb-shifted", "rb-curve-null", "rb-shifted-null"], "_tb_rounds_for_bg", DB, P, "BGA",
     world=W([rd(1, "CoA", curve_before=None, curve_after="normal"), rd(2, "CoB", curve_before="normal", curve_after=None),
              rd(3, "CoC", curve_before=None, curve_after=None), rd(4, "CoD", curve_before="", curve_after="")]))
+# The real participant rule (calibration_population_sql): five people left out of the unit list and the counts, each alone in a unit of its
+# own (so a rule that lets one in makes the unit appear); CoX0 is an ordinary participant. Cycle 1 is the live seed's active cycle.
+XU = pop((31, "CoX0", "BGA"), (32, "CoX1", "BGA", {"job_grade": "H"}), (33, "CoX2", "BGA", {"is_demo": 1}), (34, "CoX3", "BGA"),
+         (35, "CoX4", "BGA"), (36, "CoX5", "BGA", {"confirmation_date": None}))
+XW = W([rd(1, "CoA")], users=USERS + POPU + XU,
+       offline_results=[{"scope": "pmtm", "cycle_id": 1, "subject_id": 34, "perf_band": "ME", "pot_band": "Mid", "status": "current"},
+                        {"scope": "pmtm", "cycle_id": 1, "subject_id": 36, "perf_band": "ME", "pot_band": "Mid", "status": "replaced"}],
+       cycle_participants=[{"cycle_id": 1, "subject_id": 35, "mode": "remove"}])
+one("rb-pop-excluded", ["rb-pop-incl", "rb-pop-grade-h", "rb-pop-demo", "rb-pop-offline", "rb-pop-removed", "rb-pop-role"], "_tb_rounds_for_bg", DB, P, "BGA", world=XW)
+# the other side of each rule: an admin's add beats the role, a replaced offline row and a past remove do not count, a leaver is out whatever
+XW2 = W([rd(1, "CoA")], users=USERS + POPU + pop((41, "CoY1", "BGA", {"confirmation_date": None}), (42, "CoY2", "BGA", {"confirmation_date": None, "user_role_id": 1}),
+                                                 (43, "CoY3", "BGA", {"user_role_id": 2}), (44, "CoY4", "BGA", {"job_grade": "13"}),
+                                                 (45, "CoY5", "BGA", {"confirmation_date": "2099-01-01"}), (46, "CoY6", "BGA", {"years_of_service": 3})),
+        cycle_participants=[{"cycle_id": 1, "subject_id": 41, "mode": "add"}],
+        offline_results=[{"scope": "pmtm", "cycle_id": 1, "subject_id": 44, "perf_band": "ME", "pot_band": "Mid", "status": "taken back"},
+                         {"scope": "other", "cycle_id": 1, "subject_id": 46, "perf_band": "ME", "pot_band": "Mid", "status": "current"}])
+one("rb-pop-roles", ["rb-pop-add", "rb-pop-role", "rb-pop-role-given", "rb-pop-offline-status"], "_tb_rounds_for_bg", DB, P, "BGA", world=XW2)
+one("rb-pop-empty", ["rb-pop-none"], "_tb_rounds_for_bg", DB, P, "BGA", world=W([rd(1, "CoA")], users=USERS))
 one("rb-unknown-bg", ["rb-bg-none"], "_tb_rounds_for_bg", DB, P, "BGX")
 one("rb-other-bg", ["rb-bg-key", "rb-label"], "_tb_rounds_for_bg", DB, P, "BGB",
     world=W([rd(1, "CoA"), rd(5, "CoE", bg="BGB")]))
@@ -235,17 +253,38 @@ case("bv-joined-marks", ["bv-marks-merge", "bv-r1-day-first"], [BV(3, "CoA")], M
 case("bv-r1-day-none", ["doc-bv-r1-day-none"], [BV(3, "CoA")], W([rd(1, "CoA", r1_taken_at=None)], tb_round1_marks=[{"round_id": 1, "subject_id": 11, "perf_band": "ME", "pot_band": "Mid", "category": "X"}]))
 for cid, g, tier, co, vals, w in (("st-open", ["st-steps", "st-lock-by", "st-has-r1"], "bgceo", "CoA", {}, PUSH),
                                   ("st-tab1", ["st-tab"], "bgceo", "CoA", {"rtab": "1"}, PUSH),
-                                  ("st-no-marks", ["st-has-r1"], "bgceo", "CoB", {}, PUSH),
-                                  ("st-no-unit", ["st-has-r1"], "bgceo", None, {}, PUSH),
+                                  ("st-no-marks", ["st-has-r1", "st-unit-pick"], "bgceo", "CoB", {}, PUSH),
+                                  ("st-default-unit", ["st-has-r1", "st-unit-pick"], "bgceo", None, {}, PUSH),      # no company asked: the real pick lands on the first unit still to lock
+                                  ("st-unit-unknown", ["st-unit-pick"], "bgceo", "CoZ", {}, PUSH),                  # a company outside the BG CEO's units falls back to the default pick
                                   ("st-wrong-tier", ["st-tier"], "buceo", "CoA", {}, PUSH),
                                   ("st-no-scope", ["st-scope"], None, "CoA", {}, PUSH),
                                   ("st-no-push", ["st-none"], "bgceo", "CoA", {}, NOPUSH),
                                   ("st-all-locked", ["st-r2-done"], "bgceo", "CoA", {}, ALLOCK),
                                   ("st-no-lock-by", ["st-lock-by-empty"], "bgceo", "CoA", {}, W([rd(1, "CoA", due_at=None)]))):
-    case(cid, g, [call("_tb_round_steps", DB, U(3), values=vals)], w, {"scope_tier": tier, "journey_company": co})
-case("st-not-seat", ["st-tier"], [call("_tb_round_steps", DB, U(5))], PUSH, {"scope_tier": "bgceo", "journey_company": "CoA"})
+    case(cid, g, [call("_tb_round_steps", DB, U(3), values=dict(vals, company=co) if co else vals)], w, {"scope_tier": tier})
+case("st-not-seat", ["st-tier"], [call("_tb_round_steps", DB, U(5))], PUSH, {"scope_tier": "bgceo"})
+# The hidden box (the real _tb_hidden_msg over window_state / cycle_windows, cycle 8 = the case's active cycle) and the gates of _jtb_scope_raw.
+CW = lambda opens, closes=None: W([rd(1, "CoA")], cycle_windows=[{"cycle_id": C, "cell": "tb_bgceo", "opens_at": opens, "closes_at": closes}], tb_round1_marks=PUSH["tb_round1_marks"])   # noqa: E731
+HID = lambda cid, g, w, st=None, me=3: case(cid, g, [call("_tb_round_steps", DB, U(me), values={"company": "CoA"})], w, dict({"scope_tier": "bgceo"}, **(st or {})))   # noqa: E731
+HID("hid-not-open", ["hid-not-open", "hid-msg"], CW("2099-01-01 00:00:00"))
+HID("hid-open", ["hid-window-state"], CW("2020-01-01 00:00:00"))
+HID("hid-closed", ["hid-window-state"], CW("2020-01-01 00:00:00", "2020-02-01 00:00:00"))
+HID("hid-quick-start", ["hid-quick-start"], CW("2099-01-01 00:00:00"), {"quick_start": True})
+HID("hid-super", ["hid-super"], CW("2099-01-01 00:00:00"), me=1)
+HID("hid-window-msg", ["hid-msg"], CW("2099-01-01 00:00:00"), {"window_msg": "Opens on 1 Jan."})
+HID("hid-no-window-row", ["hid-window-state"], W([rd(1, "CoA")], tb_round1_marks=PUSH["tb_round1_marks"]))
+HID("gate-assist-off", ["gate-assist"], PUSH, {"assist": False})
+HID("gate-tm-off", ["gate-tm"], PUSH, {"tm_on": False})
+HID("gate-no-period", ["gate-period"], PUSH, {"no_period": True})
+HID("gate-all-open", ["gate-assist", "gate-tm", "gate-period"], PUSH)
+case("hid-exists-only", ["hid-exists"], [call("_journey_talent_box_scope", DB, U(3), kw={"exists": True})], CW("2099-01-01 00:00:00"), {"scope_tier": "bgceo"})
+case("hid-exists-off", ["hid-exists", "hid-msg"], [call("_journey_talent_box_scope", DB, U(3))], CW("2099-01-01 00:00:00"), {"scope_tier": "bgceo"})
 
 # ---------------- _tb_round_perf_curve
+# The tolerance is OneHR's real get_calib_rule / calib_tolerance / calib_tol_size, read from app_settings (mode people|size, people, table):
+# the figure is min(rule, n), and tol_size is n only in mode size.
+SET = lambda **kv: W(app_settings=[{"key": k, "value": v} for k, v in kv.items()])   # noqa: E731
+SIZE = SET(calib_tol_mode="size", calib_tol_rules="[[1,29,1],[30,49,2],[50,null,3]]")
 PD = lambda *v: dict(zip(["UA", "BE", "ME", "AE", "OU"], v))   # noqa: E731
 for cid, g, pd, key, pct, st in (
         ("pc-normal", ["pc-fields", "pc-gaps"], PD(1, 2, 14, 2, 1), "normal", 85.0, {}),
@@ -256,12 +295,18 @@ for cid, g, pd, key, pct, st in (
         ("pc-pct-null", ["pc-entered"], PD(1, 1, 6, 1, 1), "normal", None, {}),
         ("pc-pct-zero", ["pc-entered"], PD(1, 1, 6, 1, 1), "normal", 0, {}),
         ("pc-empty", ["pc-empty", "pc-total"], PD(0, 0, 0, 0, 0), "normal", 50.0, {}),
-        ("pc-tol-zero", ["pc-breaches", "pc-tol"], PD(5, 0, 5, 0, 0), "normal", 50.0, {"tol": 0}),
-        ("pc-tol-wide", ["pc-breaches"], PD(5, 0, 5, 0, 0), "normal", 50.0, {"tol": 9}),
-        ("pc-tol-size", ["pc-tol-size"], PD(1, 1, 6, 1, 1), "normal", 50.0, {"tol_size": 2}),
+        ("pc-tol-two", ["pc-breaches", "pc-tol"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_people="2")),
+        ("pc-tol-wide", ["pc-breaches"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_people="9")),
+        ("pc-tol-cap", ["pc-tol-cap"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_people="15")),
+        ("pc-tol-default", ["pc-tol-default"], PD(5, 0, 5, 0, 0), "normal", 50.0, None),
+        ("pc-tol-floor", ["pc-tol-floor"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_people="0")),
+        ("pc-tol-people-mode", ["pc-tol-size-mode"], PD(1, 1, 6, 1, 1), "normal", 50.0, SET(calib_tol_mode="people")),
+        ("pc-tol-size-no-table", ["pc-tol-size-mode"], PD(1, 1, 6, 1, 1), "normal", 50.0, SET(calib_tol_mode="size")),
+        ("pc-tol-size-big", ["pc-tol-size"], PD(10, 10, 20, 5, 5), "normal", 50.0, SIZE),
+        ("pc-tol-size", ["pc-tol-size"], PD(1, 1, 6, 1, 1), "normal", 50.0, SIZE),
         ("pc-unknown-key", ["pc-key-label"], PD(1, 1, 6, 1, 1), "weird", 50.0, {}),
         ("pc-missing-band", ["pc-gaps"], {"UA": 1, "BE": 1, "ME": 6}, "normal", 50.0, {})):
-    one(cid, g, "_tb_round_perf_curve", pd, key, pct, stubs=st)
+    one(cid, g, "_tb_round_perf_curve", pd, key, pct, world=st)
 
 # ---------------- words
 V = lambda **kw: dict({"label": "Alpha", "state": "open", "forecast": "85%", "actual": "62%", "before": "Normal", "after": "Negatively skewed",   # noqa: E731
@@ -292,9 +337,9 @@ for cid, g, ov in (("sy-none", ["sy-empty"], None), ("sy-empty", ["sy-empty"], {
 TG = {"UA": 1, "BE": 0, "ME": -1, "AE": 0, "OU": 0}
 for cid, g, a, st in (("cd-n", ["cd-fields", "cd-total"], [PD(1, 2, 14, 2, 1), {"UA": 5}, ["UA", "BE"], {"UA": "U"}, "lab", TG], {}),
                       ("cd-empty", ["cd-breach-empty"], [PD(0, 0, 0, 0, 0), {}, [], {}, "lab", TG], {}),
-                      ("cd-tol0", ["cd-breach"], [PD(1, 2, 14, 2, 1), {}, ["UA"], {}, "lab", TG], {"tol": 0}),
-                      ("cd-tol-size", ["cd-tol-size"], [PD(1, 2, 14, 2, 1), {}, ("UA",), {}, "lab", TG], {"tol_size": 3})):
-    one(cid, g, "_tb_r2_curve_dict", *a, stubs=st)
+                      ("cd-tol0", ["cd-breach"], [PD(1, 2, 14, 2, 1), {}, ["UA"], {}, "lab", TG], SET(calib_tol_people="2")),
+                      ("cd-tol-size", ["cd-tol-size"], [PD(1, 2, 14, 2, 1), {}, ("UA",), {}, "lab", TG], SIZE)):
+    one(cid, g, "_tb_r2_curve_dict", *a, world=st)
 for cid, name in (("in-two", "Aa Bb"), ("in-three", "Aa Mid Cc"), ("in-one", "Aa"), ("in-none", None), ("in-blank", "  "), ("in-digit", "1st Aa"),
                   ("in-nonascii", "Élan Bb"), ("in-lower", "aa bb"), ("in-only-nonalpha", "123 456"), ("in-int", 12), ("in-spaces", "  Aa   Bb  ")):
     one(cid, ["in-initials"], "_tb_initials", name)
