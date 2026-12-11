@@ -31464,6 +31464,2250 @@
     "k11|KPI A": "s1"
    },
    "script": {}
+  },
+  {
+   "id": "join-person-of-other-unit-list-json",
+   "why": "the setup is another unit's and its carriers_json is []: the unit check returns before the text is read, OneHR joins and lists the person",
+   "direct": true,
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 22,
+      "username": "u22",
+      "full_name": "Person 22",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ22",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library One",
+      "category": "Cat L1",
+      "unit": "RM (mil)",
+      "method": "more",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library Two",
+      "category": null,
+      "unit": null,
+      "method": "less",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "targets": [],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 7,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "BU One",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "[]",
+      "weight_mode": "own",
+      "updated_at": "2000-01-01 00:00:00"
+     }
+    ]
+   },
+   "period": {
+    "id": 1,
+    "name": "Cycle One"
+   },
+   "chk": {
+    "valid": [
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 21,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     }
+    ]
+   },
+   "m": {
+    "items": [
+     {
+      "key": "k21|KPI A",
+      "subject_id": 21,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "options": [
+       {
+        "value": "s1",
+        "kind": "saved",
+        "disabled": false,
+        "setup_id": 7,
+        "co": "CoA",
+        "unit": "Unit A",
+        "own_unit": true
+       }
+      ],
+      "setup_id": null,
+      "unit_co": "CoA",
+      "eid": "ZZ21"
+     }
+    ],
+    "new_groups": {}
+   },
+   "decisions": {
+    "k21|KPI A": "s1"
+   },
+   "script": {}
+  },
+  {
+   "id": "join-person-of-other-unit-null-json",
+   "why": "the setup is another unit's and its carriers_json is null: the unit check returns before the text is read, OneHR joins and lists the person",
+   "direct": true,
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 22,
+      "username": "u22",
+      "full_name": "Person 22",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ22",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library One",
+      "category": "Cat L1",
+      "unit": "RM (mil)",
+      "method": "more",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library Two",
+      "category": null,
+      "unit": null,
+      "method": "less",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "targets": [],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 7,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "BU One",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "null",
+      "weight_mode": "own",
+      "updated_at": "2000-01-01 00:00:00"
+     }
+    ]
+   },
+   "period": {
+    "id": 1,
+    "name": "Cycle One"
+   },
+   "chk": {
+    "valid": [
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 21,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     }
+    ]
+   },
+   "m": {
+    "items": [
+     {
+      "key": "k21|KPI A",
+      "subject_id": 21,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "options": [
+       {
+        "value": "s1",
+        "kind": "saved",
+        "disabled": false,
+        "setup_id": 7,
+        "co": "CoA",
+        "unit": "Unit A",
+        "own_unit": true
+       }
+      ],
+      "setup_id": null,
+      "unit_co": "CoA",
+      "eid": "ZZ21"
+     }
+    ],
+    "new_groups": {}
+   },
+   "decisions": {
+    "k21|KPI A": "s1"
+   },
+   "script": {}
+  },
+  {
+   "id": "join-departments-no-key",
+   "why": "departments carriers whose carriers_json has no departments key: nobody is covered, not listable, not joined",
+   "direct": false,
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 22,
+      "username": "u22",
+      "full_name": "Person 22",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ22",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library One",
+      "category": "Cat L1",
+      "unit": "RM (mil)",
+      "method": "more",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library Two",
+      "category": null,
+      "unit": null,
+      "method": "less",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "targets": [],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 7,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "BU One",
+      "method": "more",
+      "carriers": "departments",
+      "carriers_json": "{}",
+      "weight_mode": "own",
+      "updated_at": "2000-01-01 00:00:00"
+     }
+    ]
+   },
+   "period": {
+    "id": 1,
+    "name": "Cycle One"
+   },
+   "chk": {
+    "valid": [
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     }
+    ]
+   },
+   "m": {
+    "items": [
+     {
+      "key": "k11|KPI A",
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "options": [
+       {
+        "value": "s1",
+        "kind": "saved",
+        "disabled": false,
+        "setup_id": 7,
+        "co": "CoA",
+        "unit": "Unit A",
+        "own_unit": true
+       }
+      ],
+      "setup_id": 8,
+      "unit_co": "CoA",
+      "eid": "ZZ11"
+     }
+    ],
+    "new_groups": {}
+   },
+   "decisions": {
+    "k11|KPI A": "s1"
+   },
+   "script": {}
+  },
+  {
+   "id": "join-everyone-empty-text",
+   "why": "an empty-string carriers_json reads as no data: everyone still covers the unit's person",
+   "direct": true,
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 22,
+      "username": "u22",
+      "full_name": "Person 22",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ22",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library One",
+      "category": "Cat L1",
+      "unit": "RM (mil)",
+      "method": "more",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library Two",
+      "category": null,
+      "unit": null,
+      "method": "less",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "targets": [],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 7,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "BU One",
+      "method": "more",
+      "carriers": "everyone",
+      "carriers_json": "",
+      "weight_mode": "own",
+      "updated_at": "2000-01-01 00:00:00"
+     }
+    ]
+   },
+   "period": {
+    "id": 1,
+    "name": "Cycle One"
+   },
+   "chk": {
+    "valid": [
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     }
+    ]
+   },
+   "m": {
+    "items": [
+     {
+      "key": "k11|KPI A",
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "options": [
+       {
+        "value": "s1",
+        "kind": "saved",
+        "disabled": false,
+        "setup_id": 7,
+        "co": "CoA",
+        "unit": "Unit A",
+        "own_unit": true
+       }
+      ],
+      "setup_id": 8,
+      "unit_co": "CoA",
+      "eid": "ZZ11"
+     }
+    ],
+    "new_groups": {}
+   },
+   "decisions": {
+    "k11|KPI A": "s1"
+   },
+   "script": {}
+  },
+  {
+   "id": "join-eid-nondigit-dot-zero",
+   "why": "an Employee ID ending .0 whose rest is not all digits keeps the .0 (listed as ZZ11.0)",
+   "direct": false,
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "zz11.0",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library One",
+      "category": "Cat L1",
+      "unit": "RM (mil)",
+      "method": "more",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library Two",
+      "category": null,
+      "unit": null,
+      "method": "less",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "targets": [],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 7,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "BU One",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "{\"people\": []}",
+      "weight_mode": "own",
+      "updated_at": "2000-01-01 00:00:00"
+     }
+    ]
+   },
+   "period": {
+    "id": 1,
+    "name": "Cycle One"
+   },
+   "chk": {
+    "valid": [
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     }
+    ]
+   },
+   "m": {
+    "items": [
+     {
+      "key": "k11|KPI A",
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "options": [
+       {
+        "value": "s1",
+        "kind": "saved",
+        "disabled": false,
+        "setup_id": 7,
+        "co": "CoA",
+        "unit": "Unit A",
+        "own_unit": true
+       }
+      ],
+      "setup_id": 8,
+      "unit_co": "CoA",
+      "eid": "ZZ11"
+     }
+    ],
+    "new_groups": {}
+   },
+   "decisions": {
+    "k11|KPI A": "s1"
+   },
+   "script": {}
+  },
+  {
+   "id": "new-plan-unit-none",
+   "why": "a group with no unit name sorts as empty text, before the named unit",
+   "direct": true,
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 22,
+      "username": "u22",
+      "full_name": "Person 22",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ22",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library One",
+      "category": "Cat L1",
+      "unit": "RM (mil)",
+      "method": "more",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library Two",
+      "category": null,
+      "unit": null,
+      "method": "less",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "targets": [],
+    "approvers": [],
+    "bu": []
+   },
+   "period": {
+    "id": 1,
+    "name": "Cycle One"
+   },
+   "chk": {
+    "valid": [
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     },
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 12,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     }
+    ]
+   },
+   "m": {
+    "items": [
+     {
+      "key": "k11|KPI A",
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "options": [
+       {
+        "value": "n1",
+        "kind": "new",
+        "disabled": false,
+        "gkey": "g1",
+        "co": "CoA",
+        "unit": "Unit A"
+       }
+      ],
+      "setup_id": null,
+      "unit_co": "CoA",
+      "eid": "ZZ11"
+     },
+     {
+      "key": "k12|KPI A",
+      "subject_id": 12,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "options": [
+       {
+        "value": "n2",
+        "kind": "new",
+        "disabled": false,
+        "gkey": "g2",
+        "co": "CoA",
+        "unit": "Unit A"
+       }
+      ],
+      "setup_id": null,
+      "unit_co": "CoA",
+      "eid": "ZZ12"
+     }
+    ],
+    "new_groups": {
+     "g1": {
+      "gkey": "g1",
+      "bg": "BG1",
+      "co": "CoA",
+      "unit": null,
+      "kpi": "Library One",
+      "lib_id": 1,
+      "bu_here": false,
+      "targets": [
+       {
+        "id": "t1",
+        "row": {
+         "rate1": 1.0,
+         "rate2": 2.0,
+         "rate3": 3.0,
+         "rate4": 4.0,
+         "rate5": 5.0,
+         "threshold": 0.5,
+         "target": 100.0,
+         "multiple": 3,
+         "excellence": 7.0,
+         "unit": "RM(Mil)",
+         "method": "less"
+        },
+        "scale": "100 RM (mil)"
+       }
+      ],
+      "default": "t1"
+     },
+     "g2": {
+      "gkey": "g2",
+      "bg": "BG1",
+      "co": "CoA",
+      "unit": "alpha",
+      "kpi": "Library Two",
+      "lib_id": 2,
+      "bu_here": false,
+      "targets": [
+       {
+        "id": "t1",
+        "row": {
+         "rate1": 1.0,
+         "rate2": 2.0,
+         "rate3": 3.0,
+         "rate4": 4.0,
+         "rate5": 5.0,
+         "threshold": 0.5,
+         "target": 100.0,
+         "multiple": 3,
+         "excellence": 7.0,
+         "unit": "RM(Mil)",
+         "method": "less"
+        },
+        "scale": "100 RM (mil)"
+       }
+      ],
+      "default": "t1"
+     }
+    }
+   },
+   "decisions": {
+    "k11|KPI A": "n1",
+    "k12|KPI A": "n2"
+   },
+   "script": {}
+  },
+  {
+   "id": "new-plan-kpi-none",
+   "why": "two groups of one unit, one with no KPI name: it sorts as empty text, first",
+   "direct": true,
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 22,
+      "username": "u22",
+      "full_name": "Person 22",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ22",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library One",
+      "category": "Cat L1",
+      "unit": "RM (mil)",
+      "method": "more",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library Two",
+      "category": null,
+      "unit": null,
+      "method": "less",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "targets": [],
+    "approvers": [],
+    "bu": []
+   },
+   "period": {
+    "id": 1,
+    "name": "Cycle One"
+   },
+   "chk": {
+    "valid": [
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     },
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 12,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     }
+    ]
+   },
+   "m": {
+    "items": [
+     {
+      "key": "k11|KPI A",
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "options": [
+       {
+        "value": "n1",
+        "kind": "new",
+        "disabled": false,
+        "gkey": "g1",
+        "co": "CoA",
+        "unit": "Unit A"
+       }
+      ],
+      "setup_id": null,
+      "unit_co": "CoA",
+      "eid": "ZZ11"
+     },
+     {
+      "key": "k12|KPI A",
+      "subject_id": 12,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "options": [
+       {
+        "value": "n2",
+        "kind": "new",
+        "disabled": false,
+        "gkey": "g2",
+        "co": "CoA",
+        "unit": "Unit A"
+       }
+      ],
+      "setup_id": null,
+      "unit_co": "CoA",
+      "eid": "ZZ12"
+     }
+    ],
+    "new_groups": {
+     "g1": {
+      "gkey": "g1",
+      "bg": "BG1",
+      "co": "CoA",
+      "unit": "U",
+      "kpi": null,
+      "lib_id": 1,
+      "bu_here": false,
+      "targets": [
+       {
+        "id": "t1",
+        "row": {
+         "rate1": 1.0,
+         "rate2": 2.0,
+         "rate3": 3.0,
+         "rate4": 4.0,
+         "rate5": 5.0,
+         "threshold": 0.5,
+         "target": 100.0,
+         "multiple": 3,
+         "excellence": 7.0,
+         "unit": "RM(Mil)",
+         "method": "less"
+        },
+        "scale": "100 RM (mil)"
+       }
+      ],
+      "default": "t1"
+     },
+     "g2": {
+      "gkey": "g2",
+      "bg": "BG1",
+      "co": "CoA",
+      "unit": "U",
+      "kpi": "Library Two",
+      "lib_id": 2,
+      "bu_here": false,
+      "targets": [
+       {
+        "id": "t1",
+        "row": {
+         "rate1": 1.0,
+         "rate2": 2.0,
+         "rate3": 3.0,
+         "rate4": 4.0,
+         "rate5": 5.0,
+         "threshold": 0.5,
+         "target": 100.0,
+         "multiple": 3,
+         "excellence": 7.0,
+         "unit": "RM(Mil)",
+         "method": "less"
+        },
+        "scale": "100 RM (mil)"
+       }
+      ],
+      "default": "t1"
+     }
+    }
+   },
+   "decisions": {
+    "k11|KPI A": "n1",
+    "k12|KPI A": "n2"
+   },
+   "script": {}
+  },
+  {
+   "id": "new-groups-none",
+   "why": "new_groups null reads as none: the new option's group is missing from the plan and nothing stays",
+   "direct": true,
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 22,
+      "username": "u22",
+      "full_name": "Person 22",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ22",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library One",
+      "category": "Cat L1",
+      "unit": "RM (mil)",
+      "method": "more",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library Two",
+      "category": null,
+      "unit": null,
+      "method": "less",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "targets": [],
+    "approvers": [],
+    "bu": []
+   },
+   "period": {
+    "id": 1,
+    "name": "Cycle One"
+   },
+   "chk": {
+    "valid": [
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     }
+    ]
+   },
+   "m": {
+    "items": [
+     {
+      "key": "k11|KPI A",
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "options": [
+       {
+        "value": "n1",
+        "kind": "new",
+        "disabled": false,
+        "gkey": "g1",
+        "co": "CoA",
+        "unit": "Unit A"
+       }
+      ],
+      "setup_id": null,
+      "unit_co": "CoA",
+      "eid": "ZZ11"
+     }
+    ],
+    "new_groups": {}
+   },
+   "decisions": {
+    "k11|KPI A": "n1"
+   },
+   "script": {}
+  },
+  {
+   "id": "choice-no-options-key",
+   "why": "an item with no options key has no option for its decision: no change",
+   "direct": true,
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 22,
+      "username": "u22",
+      "full_name": "Person 22",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ22",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library One",
+      "category": "Cat L1",
+      "unit": "RM (mil)",
+      "method": "more",
+      "created_at": "2000-01-01 00:00:00"
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "Library Two",
+      "category": null,
+      "unit": null,
+      "method": "less",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "targets": [],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 7,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "BU One",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": null,
+      "weight_mode": "own",
+      "updated_at": "2000-01-01 00:00:00"
+     }
+    ]
+   },
+   "period": {
+    "id": 1,
+    "name": "Cycle One"
+   },
+   "chk": {
+    "valid": [
+     {
+      "skip": false,
+      "existing_id": null,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "description": "Desc",
+      "weightage": 25.0,
+      "unit": "%",
+      "method": "more",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Dept",
+      "focus": "A focus",
+      "approver_ids": [
+       2
+      ]
+     }
+    ]
+   },
+   "m": {
+    "items": [
+     {
+      "key": "k11|KPI A",
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "status": "decide",
+      "setup_id": null,
+      "unit_co": "CoA",
+      "eid": "ZZ11"
+     }
+    ],
+    "new_groups": {}
+   },
+   "decisions": {
+    "k11|KPI A": "s1"
+   },
+   "script": {}
   }
  ]
 }

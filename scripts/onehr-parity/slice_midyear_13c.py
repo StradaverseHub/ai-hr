@@ -120,8 +120,6 @@ def _hooks(ns, ctx):
         how = (ctx.script.get("save_one") or {}).get("%s|%s" % (co, lib["kpi_name"]), "ok")
         ctx.log("_bu_kpi_save_one", bg=bg, co=co, lib=lib["id"], extra=extra, touched=touched is not None, how=how,
                 st={k: v for k, v in sorted(st.items())})
-        if how == "refuse":
-            raise ns["GradehRefusal"]("refused")
         if how == "raise":
             raise RuntimeError("setup writer failed")
         cols = ("cycle_id", "business_group", "company", "library_id", "kpi_name", "category", "unit", "method", "rate1", "rate2", "rate3",
@@ -131,6 +129,8 @@ def _hooks(ns, ctx):
                                                        "rate5", "threshold", "target", "multiple", "excellence", "carriers", "carriers_json",
                                                        "weight_mode", "weight", "bands_json")] + [me["id"]]
         i = db.execute("INSERT INTO pm_bu_kpis(%s) VALUES (%s)" % (",".join(cols), ",".join("?" * len(cols))), vals).lastrowid
+        if how == "refuse":   # OneHR raises AFTER the INSERT, `_bu_kpi_unit_row` and the apply (L55190, gradeh_bu_refresh): the setup row stays
+            raise ns["GradehRefusal"]("refused")
         return db.execute("SELECT * FROM pm_bu_kpis WHERE id=?", (i,)).fetchone(), st["n"]
 
     def _bu_kpi_apply(db, me, act, s, people, only=None, touched=None):   # shim: scripted held per person
@@ -218,7 +218,7 @@ def run(src, c, mutate=None):
     mm = json.loads(json.dumps(c["m"]))
     out = {}
     try:   # the plan's own return is pinned too: apply keys it by gkey, so its sort order is invisible in the writes
-        out["plan"] = _norm([{"gkey": g["gkey"], "target_id": g["target_id"], "holders": len(g["holders"]), "guests": len(g["guests"])}
+        out["plan"] = _norm([{"gkey": g["gkey"], "target_id": g["target_id"], "target_text": g["target_text"], "holders": len(g["holders"]), "guests": len(g["guests"])}
                              for g in ns["_kti_new_plan"](json.loads(json.dumps(c["m"])), c.get("decisions"))])
     except Exception as e:
         out["plan"] = "raises " + type(e).__name__
@@ -229,6 +229,7 @@ def run(src, c, mutate=None):
         m.commit()
     except Exception as e:  # a crash is a result too: the port must refuse the same inputs, and nothing may stay written
         m.rollback()
+        ctx.bucket.clear()   # OneHR never reaches `_redo_flush`, and `_redo_after_request` clears the bucket on a status of 400 or more
         out["error"] = type(e).__name__
     out["db"] = dump(m)
     out["calls"] = _norm(ctx.calls)

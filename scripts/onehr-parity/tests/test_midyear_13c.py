@@ -212,12 +212,20 @@ MUTANTS = (
     (U, 'except (TypeError, ValueError):\n            w = None', 'except ValueError:\n            w = None', "guests-weight-type"),
     (U, 'if not isinstance(g, dict):\n        return {}', 'pass', "guests-not-map"),
     (U, 'data.get("guests") if isinstance(data, dict) else None', 'data.get("guests")', "guests-data-dict"),
+    # Opus review fixes
+    (J, 'json.loads(s["carriers_json"] or "{}") or {}', 'json.loads(s["carriers_json"] or "{}")', "join-json-none"),   # a setup of another unit never reaches the unit check's covers read: "[]" / "null" must still yield {} (JS: [] || {} stays [])
+    (V, 'set(data.get("departments") or [])', 'set(data.get("departments"))', "covers-departments-none"),
+    (V, 'json.loads(s["carriers_json"]) if s["carriers_json"] else {}', 'json.loads(s["carriers_json"]) if s["carriers_json"] is not None else {}', "covers-empty-text"),
+    ("ja_eid", 't[:-2] if t.endswith(".0") and t[:-2].isdigit() else t', 't[:-2] if t.endswith(".0") else t', "eid-dot-zero-digits"),
+    (P, '(g["unit"] or "").lower(), (g["kpi"] or "").lower()', 'g["unit"].lower(), (g["kpi"] or "").lower()', "plan-sort-unit-none"),
+    (P, '(g["unit"] or "").lower(), (g["kpi"] or "").lower()', '(g["unit"] or "").lower(), g["kpi"].lower()', "plan-sort-kpi-none"),
+    (C, 'it.get("options", [])', 'it["options"]', "choice-options-key"),
+    (P, 'pg["target_text"] = t["scale"] if t else ""', 'pg["target_text"] = ""', "plan-target-text"),
 )
 
 # (definition, old, new, why it moves nothing): each must leave every result unchanged.
 EQUIVALENT = (
     (A, 'tid_of[(r["subject_id"], r["kpi_name"])] = tid', 'tid_of[(r["subject_id"], r["kpi_name"])] = r["existing_id"] or tid', "apply-tid-of-same"),   # tid IS existing_id on that branch and the new id otherwise
-    (J, 'json.loads(s["carriers_json"] or "{}") or {}', 'json.loads(s["carriers_json"] or "{}")', "join-json-none"),   # _bu_kpi_covers parses the same text first and raises on every non-dict, so only {} reaches here, and {} or {} is {}
     ("_bu_touch", 'if touched is not None and uid:', 'if uid:', "touch-none"),   # apply, make_setup and the hooks always hand it a dict in this closure; None is the other callers' (13c-ii)
     ("_bu_touch", 'touched[uid] = bool(retarget or touched.get(uid))', 'touched[uid] = bool(retarget)', "touch-keeps-retarget"),   # nothing in this closure passes retarget=True; the shimmed _bu_kpi_apply does (13c-ii)
     (V, 'except (KeyError, IndexError, TypeError):\n        pass', 'except (KeyError, IndexError):\n        pass', "covers-unit-type"),   # both sides are sqlite Rows here: a tuple compare of values never raises TypeError
@@ -237,7 +245,7 @@ class MidYear13c(unittest.TestCase):
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 129)
+        self.assertEqual(len(CASES), 138)
 
     def test_direct_cases_are_labelled(self):
         direct = sorted(c["id"] for c in CASES if c.get("direct"))
@@ -246,13 +254,15 @@ class MidYear13c(unittest.TestCase):
             "rollback-null-weight", "rollback-bad-method", "rollback-null-bg", "join-null-eid", "join-grade-letter", "join-guest-bad-json",
             "join-person-of-other-unit-holders", "join-setup-missing", "join-person-missing", "guest-setup-missing", "new-gkey-missing",
             "new-kind-unknown", "join-other-unit-eid-listed", "join-other-bg-same-company", "join-guest-key-normalised",
-            "join-guest-empty-key", "join-guest-weight-list", "guest-line-gone", "create-subject-zero", "join-setup-json-list"]))
+            "join-guest-empty-key", "join-guest-weight-list", "guest-line-gone", "create-subject-zero", "join-setup-json-list", "join-person-of-other-unit-list-json",
+            "join-person-of-other-unit-null-json", "join-everyone-empty-text", "new-plan-unit-none", "new-plan-kpi-none", "new-groups-none",
+            "choice-no-options-key"]))
 
     def test_only_the_intended_cases_raise(self):
         got = {i: e["error"] for i, e in EXPECTED.items() if "error" in e}
         self.assertEqual(sorted(got), sorted(["flush-raises", "rollback-unique", "rollback-null-weight", "rollback-bad-method",
                                               "rollback-null-bg", "join-guest-bad-json", "new-setup-raises-other", "new-gkey-missing",
-                                              "new-kind-unknown"]))
+                                              "new-kind-unknown", "new-groups-none"]))
         for i in ("rollback-unique", "rollback-null-weight", "rollback-bad-method", "rollback-null-bg"):
             self.assertEqual(got[i], "IntegrityError")
 

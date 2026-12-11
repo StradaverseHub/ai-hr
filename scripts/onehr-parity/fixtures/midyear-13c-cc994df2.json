@@ -2177,17 +2177,7 @@
       "hook": "_bu_follow_flush"
      }
     ],
-    "redo": {
-     "1": {
-      "11": [
-       {
-        "kind": "kpi",
-        "tid": 1,
-        "name": "KPI A"
-       }
-      ]
-     }
-    }
+    "redo": {}
    }
   },
   {
@@ -2429,17 +2419,7 @@
      "bu": []
     },
     "calls": [],
-    "redo": {
-     "1": {
-      "12": [
-       {
-        "kind": "kpi",
-        "tid": 6,
-        "name": "KPI B"
-       }
-      ]
-     }
-    }
+    "redo": {}
    }
   },
   {
@@ -7879,17 +7859,7 @@
      ]
     },
     "calls": [],
-    "redo": {
-     "1": {
-      "11": [
-       {
-        "kind": "kpi",
-        "tid": 1,
-        "name": "KPI A"
-       }
-      ]
-     }
-    }
+    "redo": {}
    }
   },
   {
@@ -10246,6 +10216,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -10449,6 +10420,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 1
      }
@@ -10728,12 +10700,14 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      },
      {
       "gkey": "g2",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -11095,6 +11069,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 3,
       "guests": 1
      }
@@ -11542,6 +11517,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 0,
       "guests": 1
      }
@@ -11737,6 +11713,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -11940,6 +11917,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -12143,6 +12121,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -12346,6 +12325,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -12549,6 +12529,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -12752,6 +12733,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -12955,6 +12937,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -13158,6 +13141,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -13361,6 +13345,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -13564,6 +13549,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -13767,12 +13753,14 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      },
      {
       "gkey": "g2",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -14134,12 +14122,14 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      },
      {
       "gkey": "g2",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -14501,6 +14491,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -14704,6 +14695,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "x",
       "holders": 1,
       "guests": 0
      }
@@ -14907,6 +14899,7 @@
      {
       "gkey": "g1",
       "target_id": "t2",
+      "target_text": "b",
       "holders": 1,
       "guests": 0
      }
@@ -15110,6 +15103,7 @@
      {
       "gkey": "g1",
       "target_id": "t2",
+      "target_text": "b",
       "holders": 1,
       "guests": 0
      }
@@ -15313,6 +15307,7 @@
      {
       "gkey": "g1",
       "target_id": null,
+      "target_text": "",
       "holders": 1,
       "guests": 0
      }
@@ -15431,6 +15426,7 @@
      {
       "gkey": "g1",
       "target_id": null,
+      "target_text": "",
       "holders": 1,
       "guests": 0
      }
@@ -15549,6 +15545,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 2,
       "guests": 0
      }
@@ -15700,7 +15697,44 @@
        "approver_id": 2
       }
      ],
-     "bu": []
+     "bu": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": 1,
+       "kpi_name": "Library One",
+       "category": "Cat L1",
+       "unit": "RM (mil)",
+       "method": "less",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 100.0,
+       "multiple": 3,
+       "excellence": 7.0,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ11\", \"ZZ12\"]}",
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": 1,
+       "updated_at": "<now>"
+      }
+     ]
     },
     "calls": [
      {
@@ -15778,6 +15812,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -15896,6 +15931,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -16020,6 +16056,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -16181,6 +16218,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -16420,6 +16458,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -16659,6 +16698,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -16709,17 +16749,7 @@
       "hook": "_bu_kpi_save_one"
      }
     ],
-    "redo": {
-     "1": {
-      "11": [
-       {
-        "kind": "kpi",
-        "tid": 1,
-        "name": "KPI A"
-       }
-      ]
-     }
-    }
+    "redo": {}
    }
   },
   {
@@ -16733,17 +16763,7 @@
      "bu": []
     },
     "calls": [],
-    "redo": {
-     "1": {
-      "11": [
-       {
-        "kind": "kpi",
-        "tid": 1,
-        "name": "KPI A"
-       }
-      ]
-     }
-    }
+    "redo": {}
    }
   },
   {
@@ -16757,17 +16777,7 @@
      "bu": []
     },
     "calls": [],
-    "redo": {
-     "1": {
-      "11": [
-       {
-        "kind": "kpi",
-        "tid": 1,
-        "name": "KPI A"
-       }
-      ]
-     }
-    }
+    "redo": {}
    }
   },
   {
@@ -16777,6 +16787,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 1
      }
@@ -17056,6 +17067,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -17249,12 +17261,14 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      },
      {
       "gkey": "g2",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -17532,6 +17546,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 1
      }
@@ -19029,6 +19044,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 1
      }
@@ -19257,6 +19273,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 2,
       "guests": 0
      }
@@ -19730,12 +19747,14 @@
      {
       "gkey": "g2",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      },
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -20097,12 +20116,14 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      },
      {
       "gkey": "g2",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -20464,12 +20485,14 @@
      {
       "gkey": "g2",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      },
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 1,
       "guests": 0
      }
@@ -20831,6 +20854,7 @@
      {
       "gkey": "g1",
       "target_id": "t1",
+      "target_text": "100 RM (mil)",
       "holders": 2,
       "guests": 0
      }
@@ -21247,6 +21271,1674 @@
       ],
       "hook": "_bu_fill_carry"
      },
+     {
+      "cycle": 1,
+      "touched": {
+       "11": false
+      },
+      "event": "kpi_import",
+      "hook": "_bu_follow_flush"
+     }
+    ],
+    "redo": {
+     "1": {
+      "11": [
+       {
+        "kind": "kpi",
+        "tid": 1,
+        "name": "KPI A"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "join-person-of-other-unit-list-json",
+   "expected": {
+    "plan": [],
+    "result": {
+     "created": 1,
+     "updated": 0,
+     "joined": 1,
+     "kept": 0,
+     "guests": 0,
+     "made": 0,
+     "fell": [],
+     "records_left": 0
+    },
+    "in_transaction": true,
+    "db": {
+     "targets": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "subject_id": 21,
+       "kpi_name": "KPI A",
+       "category": "Cat",
+       "description": "Desc",
+       "weightage": 25.0,
+       "unit": "%",
+       "method": "more",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 10.0,
+       "multiple": 2,
+       "excellence": 12.0,
+       "business_group": "BG1",
+       "company": "CoB",
+       "department": "Dept",
+       "created_at": "<now>",
+       "created_by": 1,
+       "updated_at": null,
+       "updated_by": null,
+       "status": "approved",
+       "library_id": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "from_target_id": null,
+       "origin": null,
+       "removed_at": null,
+       "remove_reason": null,
+       "fixed_kind": null,
+       "fixed_label": null,
+       "number_source": null,
+       "bu_kpi_id": 7,
+       "focus": "A focus",
+       "rating_line": 0,
+       "bg_pending": 0,
+       "bu_prev_json": null,
+       "bu_keep_own": 0,
+       "seq": null,
+       "conf_score": null,
+       "chart_node_id": null
+      }
+     ],
+     "approvers": [
+      {
+       "id": 1,
+       "kpi_target_id": 1,
+       "seq": 1,
+       "approver_id": 2
+      }
+     ],
+     "bu": [
+      {
+       "id": 7,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": null,
+       "kpi_name": "BU One",
+       "category": null,
+       "unit": null,
+       "method": "more",
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": null,
+       "multiple": null,
+       "excellence": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ21\"]}",
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": 1,
+       "updated_at": "<now>"
+      }
+     ]
+    },
+    "calls": [
+     {
+      "setup": 7,
+      "people": [
+       21
+      ],
+      "only": 21,
+      "touched": true,
+      "hook": "_bu_kpi_apply"
+     },
+     {
+      "setup": 7,
+      "tids": [
+       1
+      ],
+      "hook": "_bu_fill_carry"
+     },
+     {
+      "cycle": 1,
+      "touched": {
+       "21": false
+      },
+      "event": "kpi_import",
+      "hook": "_bu_follow_flush"
+     }
+    ],
+    "redo": {
+     "1": {
+      "21": [
+       {
+        "kind": "kpi",
+        "tid": 1,
+        "name": "KPI A"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "join-person-of-other-unit-null-json",
+   "expected": {
+    "plan": [],
+    "result": {
+     "created": 1,
+     "updated": 0,
+     "joined": 1,
+     "kept": 0,
+     "guests": 0,
+     "made": 0,
+     "fell": [],
+     "records_left": 0
+    },
+    "in_transaction": true,
+    "db": {
+     "targets": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "subject_id": 21,
+       "kpi_name": "KPI A",
+       "category": "Cat",
+       "description": "Desc",
+       "weightage": 25.0,
+       "unit": "%",
+       "method": "more",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 10.0,
+       "multiple": 2,
+       "excellence": 12.0,
+       "business_group": "BG1",
+       "company": "CoB",
+       "department": "Dept",
+       "created_at": "<now>",
+       "created_by": 1,
+       "updated_at": null,
+       "updated_by": null,
+       "status": "approved",
+       "library_id": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "from_target_id": null,
+       "origin": null,
+       "removed_at": null,
+       "remove_reason": null,
+       "fixed_kind": null,
+       "fixed_label": null,
+       "number_source": null,
+       "bu_kpi_id": 7,
+       "focus": "A focus",
+       "rating_line": 0,
+       "bg_pending": 0,
+       "bu_prev_json": null,
+       "bu_keep_own": 0,
+       "seq": null,
+       "conf_score": null,
+       "chart_node_id": null
+      }
+     ],
+     "approvers": [
+      {
+       "id": 1,
+       "kpi_target_id": 1,
+       "seq": 1,
+       "approver_id": 2
+      }
+     ],
+     "bu": [
+      {
+       "id": 7,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": null,
+       "kpi_name": "BU One",
+       "category": null,
+       "unit": null,
+       "method": "more",
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": null,
+       "multiple": null,
+       "excellence": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ21\"]}",
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": 1,
+       "updated_at": "<now>"
+      }
+     ]
+    },
+    "calls": [
+     {
+      "setup": 7,
+      "people": [
+       21
+      ],
+      "only": 21,
+      "touched": true,
+      "hook": "_bu_kpi_apply"
+     },
+     {
+      "setup": 7,
+      "tids": [
+       1
+      ],
+      "hook": "_bu_fill_carry"
+     },
+     {
+      "cycle": 1,
+      "touched": {
+       "21": false
+      },
+      "event": "kpi_import",
+      "hook": "_bu_follow_flush"
+     }
+    ],
+    "redo": {
+     "1": {
+      "21": [
+       {
+        "kind": "kpi",
+        "tid": 1,
+        "name": "KPI A"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "join-departments-no-key",
+   "expected": {
+    "plan": [],
+    "result": {
+     "created": 1,
+     "updated": 0,
+     "joined": 0,
+     "kept": 0,
+     "guests": 0,
+     "made": 0,
+     "fell": [],
+     "records_left": 0
+    },
+    "in_transaction": true,
+    "db": {
+     "targets": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "subject_id": 11,
+       "kpi_name": "KPI A",
+       "category": "Cat",
+       "description": "Desc",
+       "weightage": 25.0,
+       "unit": "%",
+       "method": "more",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 10.0,
+       "multiple": 2,
+       "excellence": 12.0,
+       "business_group": "BG1",
+       "company": "CoA",
+       "department": "Dept",
+       "created_at": "<now>",
+       "created_by": 1,
+       "updated_at": null,
+       "updated_by": null,
+       "status": "approved",
+       "library_id": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "from_target_id": null,
+       "origin": null,
+       "removed_at": null,
+       "remove_reason": null,
+       "fixed_kind": null,
+       "fixed_label": null,
+       "number_source": null,
+       "bu_kpi_id": null,
+       "focus": "A focus",
+       "rating_line": 0,
+       "bg_pending": 0,
+       "bu_prev_json": null,
+       "bu_keep_own": 0,
+       "seq": null,
+       "conf_score": null,
+       "chart_node_id": null
+      }
+     ],
+     "approvers": [
+      {
+       "id": 1,
+       "kpi_target_id": 1,
+       "seq": 1,
+       "approver_id": 2
+      }
+     ],
+     "bu": [
+      {
+       "id": 7,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": null,
+       "kpi_name": "BU One",
+       "category": null,
+       "unit": null,
+       "method": "more",
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": null,
+       "multiple": null,
+       "excellence": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "departments",
+       "carriers_json": "{}",
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": null,
+       "updated_at": "2000-01-01 00:00:00"
+      }
+     ]
+    },
+    "calls": [
+     {
+      "cycle": 1,
+      "touched": {
+       "11": false
+      },
+      "event": "kpi_import",
+      "hook": "_bu_follow_flush"
+     }
+    ],
+    "redo": {
+     "1": {
+      "11": [
+       {
+        "kind": "kpi",
+        "tid": 1,
+        "name": "KPI A"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "join-everyone-empty-text",
+   "expected": {
+    "plan": [],
+    "result": {
+     "created": 1,
+     "updated": 0,
+     "joined": 1,
+     "kept": 0,
+     "guests": 0,
+     "made": 0,
+     "fell": [],
+     "records_left": 0
+    },
+    "in_transaction": true,
+    "db": {
+     "targets": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "subject_id": 11,
+       "kpi_name": "KPI A",
+       "category": "Cat",
+       "description": "Desc",
+       "weightage": 25.0,
+       "unit": "%",
+       "method": "more",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 10.0,
+       "multiple": 2,
+       "excellence": 12.0,
+       "business_group": "BG1",
+       "company": "CoA",
+       "department": "Dept",
+       "created_at": "<now>",
+       "created_by": 1,
+       "updated_at": null,
+       "updated_by": null,
+       "status": "approved",
+       "library_id": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "from_target_id": null,
+       "origin": null,
+       "removed_at": null,
+       "remove_reason": null,
+       "fixed_kind": null,
+       "fixed_label": null,
+       "number_source": null,
+       "bu_kpi_id": 7,
+       "focus": "A focus",
+       "rating_line": 0,
+       "bg_pending": 0,
+       "bu_prev_json": null,
+       "bu_keep_own": 0,
+       "seq": null,
+       "conf_score": null,
+       "chart_node_id": null
+      }
+     ],
+     "approvers": [
+      {
+       "id": 1,
+       "kpi_target_id": 1,
+       "seq": 1,
+       "approver_id": 2
+      }
+     ],
+     "bu": [
+      {
+       "id": 7,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": null,
+       "kpi_name": "BU One",
+       "category": null,
+       "unit": null,
+       "method": "more",
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": null,
+       "multiple": null,
+       "excellence": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "everyone",
+       "carriers_json": "",
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": null,
+       "updated_at": "2000-01-01 00:00:00"
+      }
+     ]
+    },
+    "calls": [
+     {
+      "setup": 7,
+      "people": [
+       11
+      ],
+      "only": 11,
+      "touched": true,
+      "hook": "_bu_kpi_apply"
+     },
+     {
+      "setup": 7,
+      "tids": [
+       1
+      ],
+      "hook": "_bu_fill_carry"
+     },
+     {
+      "cycle": 1,
+      "touched": {
+       "11": false
+      },
+      "event": "kpi_import",
+      "hook": "_bu_follow_flush"
+     }
+    ],
+    "redo": {
+     "1": {
+      "11": [
+       {
+        "kind": "kpi",
+        "tid": 1,
+        "name": "KPI A"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "join-eid-nondigit-dot-zero",
+   "expected": {
+    "plan": [],
+    "result": {
+     "created": 1,
+     "updated": 0,
+     "joined": 1,
+     "kept": 0,
+     "guests": 0,
+     "made": 0,
+     "fell": [],
+     "records_left": 0
+    },
+    "in_transaction": true,
+    "db": {
+     "targets": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "subject_id": 11,
+       "kpi_name": "KPI A",
+       "category": "Cat",
+       "description": "Desc",
+       "weightage": 25.0,
+       "unit": "%",
+       "method": "more",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 10.0,
+       "multiple": 2,
+       "excellence": 12.0,
+       "business_group": "BG1",
+       "company": "CoA",
+       "department": "Dept",
+       "created_at": "<now>",
+       "created_by": 1,
+       "updated_at": null,
+       "updated_by": null,
+       "status": "approved",
+       "library_id": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "from_target_id": null,
+       "origin": null,
+       "removed_at": null,
+       "remove_reason": null,
+       "fixed_kind": null,
+       "fixed_label": null,
+       "number_source": null,
+       "bu_kpi_id": 7,
+       "focus": "A focus",
+       "rating_line": 0,
+       "bg_pending": 0,
+       "bu_prev_json": null,
+       "bu_keep_own": 0,
+       "seq": null,
+       "conf_score": null,
+       "chart_node_id": null
+      }
+     ],
+     "approvers": [
+      {
+       "id": 1,
+       "kpi_target_id": 1,
+       "seq": 1,
+       "approver_id": 2
+      }
+     ],
+     "bu": [
+      {
+       "id": 7,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": null,
+       "kpi_name": "BU One",
+       "category": null,
+       "unit": null,
+       "method": "more",
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": null,
+       "multiple": null,
+       "excellence": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ11.0\"]}",
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": 1,
+       "updated_at": "<now>"
+      }
+     ]
+    },
+    "calls": [
+     {
+      "setup": 7,
+      "people": [
+       11
+      ],
+      "only": 11,
+      "touched": true,
+      "hook": "_bu_kpi_apply"
+     },
+     {
+      "setup": 7,
+      "tids": [
+       1
+      ],
+      "hook": "_bu_fill_carry"
+     },
+     {
+      "cycle": 1,
+      "touched": {
+       "11": false
+      },
+      "event": "kpi_import",
+      "hook": "_bu_follow_flush"
+     }
+    ],
+    "redo": {
+     "1": {
+      "11": [
+       {
+        "kind": "kpi",
+        "tid": 1,
+        "name": "KPI A"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "new-plan-unit-none",
+   "expected": {
+    "plan": [
+     {
+      "gkey": "g1",
+      "target_id": "t1",
+      "target_text": "100 RM (mil)",
+      "holders": 1,
+      "guests": 0
+     },
+     {
+      "gkey": "g2",
+      "target_id": "t1",
+      "target_text": "100 RM (mil)",
+      "holders": 1,
+      "guests": 0
+     }
+    ],
+    "result": {
+     "created": 2,
+     "updated": 0,
+     "joined": 2,
+     "kept": 0,
+     "guests": 0,
+     "made": 2,
+     "fell": [],
+     "records_left": 0
+    },
+    "in_transaction": true,
+    "db": {
+     "targets": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "subject_id": 11,
+       "kpi_name": "KPI A",
+       "category": "Cat",
+       "description": "Desc",
+       "weightage": 25.0,
+       "unit": "%",
+       "method": "more",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 10.0,
+       "multiple": 2,
+       "excellence": 12.0,
+       "business_group": "BG1",
+       "company": "CoA",
+       "department": "Dept",
+       "created_at": "<now>",
+       "created_by": 1,
+       "updated_at": null,
+       "updated_by": null,
+       "status": "approved",
+       "library_id": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "from_target_id": null,
+       "origin": null,
+       "removed_at": null,
+       "remove_reason": null,
+       "fixed_kind": null,
+       "fixed_label": null,
+       "number_source": null,
+       "bu_kpi_id": 1,
+       "focus": "A focus",
+       "rating_line": 0,
+       "bg_pending": 0,
+       "bu_prev_json": null,
+       "bu_keep_own": 0,
+       "seq": null,
+       "conf_score": null,
+       "chart_node_id": null
+      },
+      {
+       "id": 2,
+       "cycle_id": 1,
+       "subject_id": 12,
+       "kpi_name": "KPI A",
+       "category": "Cat",
+       "description": "Desc",
+       "weightage": 25.0,
+       "unit": "%",
+       "method": "more",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 10.0,
+       "multiple": 2,
+       "excellence": 12.0,
+       "business_group": "BG1",
+       "company": "CoA",
+       "department": "Dept",
+       "created_at": "<now>",
+       "created_by": 1,
+       "updated_at": null,
+       "updated_by": null,
+       "status": "approved",
+       "library_id": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "from_target_id": null,
+       "origin": null,
+       "removed_at": null,
+       "remove_reason": null,
+       "fixed_kind": null,
+       "fixed_label": null,
+       "number_source": null,
+       "bu_kpi_id": 2,
+       "focus": "A focus",
+       "rating_line": 0,
+       "bg_pending": 0,
+       "bu_prev_json": null,
+       "bu_keep_own": 0,
+       "seq": null,
+       "conf_score": null,
+       "chart_node_id": null
+      }
+     ],
+     "approvers": [
+      {
+       "id": 1,
+       "kpi_target_id": 1,
+       "seq": 1,
+       "approver_id": 2
+      },
+      {
+       "id": 2,
+       "kpi_target_id": 2,
+       "seq": 1,
+       "approver_id": 2
+      }
+     ],
+     "bu": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": 1,
+       "kpi_name": "Library One",
+       "category": "Cat L1",
+       "unit": "RM (mil)",
+       "method": "less",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 100.0,
+       "multiple": 3,
+       "excellence": 7.0,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ11\"]}",
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": 1,
+       "updated_at": "<now>"
+      },
+      {
+       "id": 2,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": 2,
+       "kpi_name": "Library Two",
+       "category": null,
+       "unit": "RM (mil)",
+       "method": "less",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 100.0,
+       "multiple": 3,
+       "excellence": 7.0,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ12\"]}",
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": 1,
+       "updated_at": "<now>"
+      }
+     ]
+    },
+    "calls": [
+     {
+      "cycle": 1,
+      "carriers": "holders",
+      "weight_mode": "own",
+      "hook": "_bu_person_cycle_refusal"
+     },
+     {
+      "bg": "BG1",
+      "co": "CoA",
+      "lib": 1,
+      "extra": [],
+      "touched": true,
+      "how": "ok",
+      "st": {
+       "bands_json": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ11\"]}",
+       "category": "Cat L1",
+       "excellence": 7.0,
+       "kpi_name": "Library One",
+       "library_id": 1,
+       "method": "less",
+       "multiple": 3,
+       "n": 1,
+       "pick": true,
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "target": 100.0,
+       "threshold": 0.5,
+       "unit": "RM (mil)",
+       "weight": null,
+       "weight_mode": "own"
+      },
+      "hook": "_bu_kpi_save_one"
+     },
+     {
+      "setup": 1,
+      "people": [
+       11
+      ],
+      "only": 11,
+      "touched": true,
+      "hook": "_bu_kpi_apply"
+     },
+     {
+      "setup": 1,
+      "tids": [
+       1
+      ],
+      "hook": "_bu_fill_carry"
+     },
+     {
+      "cycle": 1,
+      "carriers": "holders",
+      "weight_mode": "own",
+      "hook": "_bu_person_cycle_refusal"
+     },
+     {
+      "bg": "BG1",
+      "co": "CoA",
+      "lib": 2,
+      "extra": [],
+      "touched": true,
+      "how": "ok",
+      "st": {
+       "bands_json": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ12\"]}",
+       "category": null,
+       "excellence": 7.0,
+       "kpi_name": "Library Two",
+       "library_id": 2,
+       "method": "less",
+       "multiple": 3,
+       "n": 1,
+       "pick": true,
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "target": 100.0,
+       "threshold": 0.5,
+       "unit": "RM (mil)",
+       "weight": null,
+       "weight_mode": "own"
+      },
+      "hook": "_bu_kpi_save_one"
+     },
+     {
+      "setup": 2,
+      "people": [
+       12
+      ],
+      "only": 12,
+      "touched": true,
+      "hook": "_bu_kpi_apply"
+     },
+     {
+      "setup": 2,
+      "tids": [
+       2
+      ],
+      "hook": "_bu_fill_carry"
+     },
+     {
+      "cycle": 1,
+      "touched": {
+       "11": false,
+       "12": false
+      },
+      "event": "kpi_import",
+      "hook": "_bu_follow_flush"
+     }
+    ],
+    "redo": {
+     "1": {
+      "11": [
+       {
+        "kind": "kpi",
+        "tid": 1,
+        "name": "KPI A"
+       }
+      ],
+      "12": [
+       {
+        "kind": "kpi",
+        "tid": 2,
+        "name": "KPI A"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "new-plan-kpi-none",
+   "expected": {
+    "plan": [
+     {
+      "gkey": "g1",
+      "target_id": "t1",
+      "target_text": "100 RM (mil)",
+      "holders": 1,
+      "guests": 0
+     },
+     {
+      "gkey": "g2",
+      "target_id": "t1",
+      "target_text": "100 RM (mil)",
+      "holders": 1,
+      "guests": 0
+     }
+    ],
+    "result": {
+     "created": 2,
+     "updated": 0,
+     "joined": 2,
+     "kept": 0,
+     "guests": 0,
+     "made": 2,
+     "fell": [],
+     "records_left": 0
+    },
+    "in_transaction": true,
+    "db": {
+     "targets": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "subject_id": 11,
+       "kpi_name": "KPI A",
+       "category": "Cat",
+       "description": "Desc",
+       "weightage": 25.0,
+       "unit": "%",
+       "method": "more",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 10.0,
+       "multiple": 2,
+       "excellence": 12.0,
+       "business_group": "BG1",
+       "company": "CoA",
+       "department": "Dept",
+       "created_at": "<now>",
+       "created_by": 1,
+       "updated_at": null,
+       "updated_by": null,
+       "status": "approved",
+       "library_id": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "from_target_id": null,
+       "origin": null,
+       "removed_at": null,
+       "remove_reason": null,
+       "fixed_kind": null,
+       "fixed_label": null,
+       "number_source": null,
+       "bu_kpi_id": 1,
+       "focus": "A focus",
+       "rating_line": 0,
+       "bg_pending": 0,
+       "bu_prev_json": null,
+       "bu_keep_own": 0,
+       "seq": null,
+       "conf_score": null,
+       "chart_node_id": null
+      },
+      {
+       "id": 2,
+       "cycle_id": 1,
+       "subject_id": 12,
+       "kpi_name": "KPI A",
+       "category": "Cat",
+       "description": "Desc",
+       "weightage": 25.0,
+       "unit": "%",
+       "method": "more",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 10.0,
+       "multiple": 2,
+       "excellence": 12.0,
+       "business_group": "BG1",
+       "company": "CoA",
+       "department": "Dept",
+       "created_at": "<now>",
+       "created_by": 1,
+       "updated_at": null,
+       "updated_by": null,
+       "status": "approved",
+       "library_id": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "from_target_id": null,
+       "origin": null,
+       "removed_at": null,
+       "remove_reason": null,
+       "fixed_kind": null,
+       "fixed_label": null,
+       "number_source": null,
+       "bu_kpi_id": 2,
+       "focus": "A focus",
+       "rating_line": 0,
+       "bg_pending": 0,
+       "bu_prev_json": null,
+       "bu_keep_own": 0,
+       "seq": null,
+       "conf_score": null,
+       "chart_node_id": null
+      }
+     ],
+     "approvers": [
+      {
+       "id": 1,
+       "kpi_target_id": 1,
+       "seq": 1,
+       "approver_id": 2
+      },
+      {
+       "id": 2,
+       "kpi_target_id": 2,
+       "seq": 1,
+       "approver_id": 2
+      }
+     ],
+     "bu": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": 1,
+       "kpi_name": "Library One",
+       "category": "Cat L1",
+       "unit": "RM (mil)",
+       "method": "less",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 100.0,
+       "multiple": 3,
+       "excellence": 7.0,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ11\"]}",
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": 1,
+       "updated_at": "<now>"
+      },
+      {
+       "id": 2,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": 2,
+       "kpi_name": "Library Two",
+       "category": null,
+       "unit": "RM (mil)",
+       "method": "less",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 100.0,
+       "multiple": 3,
+       "excellence": 7.0,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ12\"]}",
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": 1,
+       "updated_at": "<now>"
+      }
+     ]
+    },
+    "calls": [
+     {
+      "cycle": 1,
+      "carriers": "holders",
+      "weight_mode": "own",
+      "hook": "_bu_person_cycle_refusal"
+     },
+     {
+      "bg": "BG1",
+      "co": "CoA",
+      "lib": 1,
+      "extra": [],
+      "touched": true,
+      "how": "ok",
+      "st": {
+       "bands_json": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ11\"]}",
+       "category": "Cat L1",
+       "excellence": 7.0,
+       "kpi_name": "Library One",
+       "library_id": 1,
+       "method": "less",
+       "multiple": 3,
+       "n": 1,
+       "pick": true,
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "target": 100.0,
+       "threshold": 0.5,
+       "unit": "RM (mil)",
+       "weight": null,
+       "weight_mode": "own"
+      },
+      "hook": "_bu_kpi_save_one"
+     },
+     {
+      "setup": 1,
+      "people": [
+       11
+      ],
+      "only": 11,
+      "touched": true,
+      "hook": "_bu_kpi_apply"
+     },
+     {
+      "setup": 1,
+      "tids": [
+       1
+      ],
+      "hook": "_bu_fill_carry"
+     },
+     {
+      "cycle": 1,
+      "carriers": "holders",
+      "weight_mode": "own",
+      "hook": "_bu_person_cycle_refusal"
+     },
+     {
+      "bg": "BG1",
+      "co": "CoA",
+      "lib": 2,
+      "extra": [],
+      "touched": true,
+      "how": "ok",
+      "st": {
+       "bands_json": null,
+       "carriers": "holders",
+       "carriers_json": "{\"people\": [\"ZZ12\"]}",
+       "category": null,
+       "excellence": 7.0,
+       "kpi_name": "Library Two",
+       "library_id": 2,
+       "method": "less",
+       "multiple": 3,
+       "n": 1,
+       "pick": true,
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "target": 100.0,
+       "threshold": 0.5,
+       "unit": "RM (mil)",
+       "weight": null,
+       "weight_mode": "own"
+      },
+      "hook": "_bu_kpi_save_one"
+     },
+     {
+      "setup": 2,
+      "people": [
+       12
+      ],
+      "only": 12,
+      "touched": true,
+      "hook": "_bu_kpi_apply"
+     },
+     {
+      "setup": 2,
+      "tids": [
+       2
+      ],
+      "hook": "_bu_fill_carry"
+     },
+     {
+      "cycle": 1,
+      "touched": {
+       "11": false,
+       "12": false
+      },
+      "event": "kpi_import",
+      "hook": "_bu_follow_flush"
+     }
+    ],
+    "redo": {
+     "1": {
+      "11": [
+       {
+        "kind": "kpi",
+        "tid": 1,
+        "name": "KPI A"
+       }
+      ],
+      "12": [
+       {
+        "kind": "kpi",
+        "tid": 2,
+        "name": "KPI A"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "new-groups-none",
+   "expected": {
+    "plan": [],
+    "error": "KeyError",
+    "db": {
+     "targets": [],
+     "approvers": [],
+     "bu": []
+    },
+    "calls": [],
+    "redo": {}
+   }
+  },
+  {
+   "id": "choice-no-options-key",
+   "expected": {
+    "plan": [],
+    "result": {
+     "created": 1,
+     "updated": 0,
+     "joined": 0,
+     "kept": 0,
+     "guests": 0,
+     "made": 0,
+     "fell": [],
+     "records_left": 0
+    },
+    "in_transaction": true,
+    "db": {
+     "targets": [
+      {
+       "id": 1,
+       "cycle_id": 1,
+       "subject_id": 11,
+       "kpi_name": "KPI A",
+       "category": "Cat",
+       "description": "Desc",
+       "weightage": 25.0,
+       "unit": "%",
+       "method": "more",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": 0.5,
+       "target": 10.0,
+       "multiple": 2,
+       "excellence": 12.0,
+       "business_group": "BG1",
+       "company": "CoA",
+       "department": "Dept",
+       "created_at": "<now>",
+       "created_by": 1,
+       "updated_at": null,
+       "updated_by": null,
+       "status": "approved",
+       "library_id": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "from_target_id": null,
+       "origin": null,
+       "removed_at": null,
+       "remove_reason": null,
+       "fixed_kind": null,
+       "fixed_label": null,
+       "number_source": null,
+       "bu_kpi_id": null,
+       "focus": "A focus",
+       "rating_line": 0,
+       "bg_pending": 0,
+       "bu_prev_json": null,
+       "bu_keep_own": 0,
+       "seq": null,
+       "conf_score": null,
+       "chart_node_id": null
+      }
+     ],
+     "approvers": [
+      {
+       "id": 1,
+       "kpi_target_id": 1,
+       "seq": 1,
+       "approver_id": 2
+      }
+     ],
+     "bu": [
+      {
+       "id": 7,
+       "cycle_id": 1,
+       "business_group": "BG1",
+       "company": "CoA",
+       "library_id": null,
+       "kpi_name": "BU One",
+       "category": null,
+       "unit": null,
+       "method": "more",
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": null,
+       "multiple": null,
+       "excellence": null,
+       "mid_rate1": null,
+       "mid_rate2": null,
+       "mid_rate3": null,
+       "mid_rate4": null,
+       "mid_rate5": null,
+       "mid_threshold": null,
+       "mid_target": null,
+       "mid_multiple": null,
+       "mid_excellence": null,
+       "carriers": "holders",
+       "carriers_json": null,
+       "weight_mode": "own",
+       "weight": null,
+       "bands_json": null,
+       "updated_by": null,
+       "updated_at": "2000-01-01 00:00:00"
+      }
+     ]
+    },
+    "calls": [
      {
       "cycle": 1,
       "touched": {

@@ -384,6 +384,26 @@ add("join-setup-json-list", "an everyone setup whose carriers_json is a JSON lis
     [row(11, "KPI A")], [item(11, "KPI A", [saved("s1", 7)])], decisions={"k11|KPI A": "s1"},
     bus=[bu(7, "CoA", "BU One", "everyone", [0])], direct=True)
 
+# ---- Opus review fixes (13c part 1): the carriers_json reads, a trailing .0, None sort keys, a missing options key
+_OU = [item(21, "KPI A", [saved("s1", 7)], unit_co="CoA")]
+for cid, cj in (("list", "[]"), ("null", "null")):
+    add("join-person-of-other-unit-%s-json" % cid, "the setup is another unit's and its carriers_json is %s: the unit check returns before the text is read, OneHR joins and lists the person" % cj,
+        [row(21, "KPI A", company="CoB")], _OU, decisions={"k21|KPI A": "s1"}, bus=[bu(7, "CoA", "BU One", "holders", None, carriers_json=cj)], direct=True)
+add("join-departments-no-key", "departments carriers whose carriers_json has no departments key: nobody is covered, not listable, not joined",
+    [row(11, "KPI A")], SV, decisions=SD, bus=[bu(7, "CoA", "BU One", "departments", {})])
+add("join-everyone-empty-text", "an empty-string carriers_json reads as no data: everyone still covers the unit's person",
+    [row(11, "KPI A")], SV, decisions=SD, bus=[bu(7, "CoA", "BU One", "everyone", None, carriers_json="")], direct=True)
+add("join-eid-nondigit-dot-zero", "an Employee ID ending .0 whose rest is not all digits keeps the .0 (listed as ZZ11.0)", [row(11, "KPI A")], SV, decisions=SD,
+    bus=[bu(7, "CoA", "BU One", "holders", {"people": []})], users=[user(1, "ADM"), user(2), user(3), user(11, "zz11.0"), user(21, co="CoB")])
+_g1 = _g("g1", None, "Library One", 1)
+add("new-plan-unit-none", "a group with no unit name sorts as empty text, before the named unit", _r, _i,
+    {"g1": _g1, "g2": _g("g2", "alpha", "Library Two", 2)}, {"k11|KPI A": "n1", "k12|KPI A": "n2"}, direct=True)
+add("new-plan-kpi-none", "two groups of one unit, one with no KPI name: it sorts as empty text, first", _r, _i,
+    {"g1": _g("g1", "U", None, 1), "g2": _g("g2", "U", "Library Two", 2)}, {"k11|KPI A": "n1", "k12|KPI A": "n2"}, direct=True)
+add("new-groups-none", "new_groups null reads as none: the new option's group is missing from the plan and nothing stays", [row(11, "KPI A")], NI, None, ND, direct=True)
+add("choice-no-options-key", "an item with no options key has no option for its decision: no change", [row(11, "KPI A")],
+    [{k: v for k, v in item(11, "KPI A", [saved("s1", 7)]).items() if k != "options"}], decisions={D: "s1"}, bus=[bu(7, "CoA", "BU One")], direct=True)
+
 with open(os.path.join(HERE, "cases-midyear-13c.json"), "w") as f:
     json.dump({"comment": "Synthetic inputs for slice_midyear_13c.py; expectations come only from OneHR's own code.", "cases": cases}, f, indent=1)
     f.write("\n")
