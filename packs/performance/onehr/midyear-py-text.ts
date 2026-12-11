@@ -54,13 +54,13 @@ export function pyIsDigit(s: string): boolean {
 }
 /** `int(s)` for a string `isdigit()` accepted: its decimal digits as a number; a Digit-only character (a superscript) is a ValueError. */
 export function pyIntOfDigits(s: string): number {
-  let v = 0n;
+  let v = BigInt(0);
   for (const ch of s) {
     const c = ch.codePointAt(0) as number;
     if (!inRanges(DECIMAL, c)) return Number.NaN;
     let z = ZEROS[0] as number;
     for (const x of ZEROS) if (x <= c) z = x;
-    v = v * 10n + BigInt(c - z);
+    v = v * BigInt(10) + BigInt(c - z);
   }
   return Number(v);
 }

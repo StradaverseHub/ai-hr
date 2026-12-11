@@ -286,7 +286,7 @@ fails a per-person mutant.
 
 ## Mid-Year slice 13c-ii-b (people lists, the pick, back to moderation)
 `slice_midyear_13c2b.py` execs OneHR's real function source at cc994df2 against an in-memory SQLite built from the live
-`SCHEMA` text; `gen_cases_midyear_13c2b.py` writes 242 cases to `cases-midyear-13c2b.json` and
+`SCHEMA` text; `gen_cases_midyear_13c2b.py` writes 253 cases to `cases-midyear-13c2b.json` and
 `fixtures/midyear-13c2b-cc994df2.json`. `tests/test_midyear_13c2b.py` holds 148 mutants (each must be caught by at least
 one case) and 4 EQUIVALENT claims, each proven on a direct call with foreign keys off.
 

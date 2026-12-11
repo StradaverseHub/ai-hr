@@ -467,10 +467,10 @@ No new route, ability or role: classify is the read-only half of step 2 of slice
   (`pm_review`, `account`) return none.
 - Every write goes through `dbRun`: a transaction opens when the caller has none, and the caller commits or rolls back (a raise
   leaves nothing behind).
-- Parity: `test/onehr-midyear-13c2b.test.ts` replays all 242 oracle cases (21 `direct: true`) against the fixture OneHR's own
-  Python produced, plus 2 own checks (the leader-tier scopes raise; the bound apply passes `only`). The oracle also has direct
+- Parity: `test/onehr-midyear-13c2b.test.ts` replays all 253 oracle cases (14 `direct: true`) against the fixture OneHR's own
+  Python produced, plus 6 own checks (the float tags; the leader-tier scopes raise; the bound apply passes `only`; the wiring; an explicit `null` insert option is falsy like Python None; `eidResolve` of a truthy non-string raises). The oracle also has direct
   calls of `_reopen_pm_seed` with an approver and `lines_only`, and of `_eid_resolve_many`, which the BU stages never reach.
-- Mutants: `scripts/onehr-parity/mutants_midyear_13c2b.py`, 139 named TS mutants, each killed by its named case (0 bad), and 5
-  EQUIVALENT with a written proof in that file (`pm_kpi_results.kpi_target_id` and `users.employee_id` are UNIQUE; an ID that
+- Mutants: `scripts/onehr-parity/mutants_midyear_13c2b.py`, 147 named TS mutants, each killed by its named case (0 bad), and 5
+  EQUIVALENT, each stored as exact old/new text with its proof and run green (`pm_kpi_results.kpi_target_id` and `users.employee_id` are UNIQUE; an ID that
   already resolved is dropped by the linked read's own guard; the 900 batch size is invisible below 32766 variables; an empty
   pool changes nothing after the early return).

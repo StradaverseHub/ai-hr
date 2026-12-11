@@ -113,7 +113,8 @@ export function eidResolveMany(db: BuDb, eids: unknown[]): Map<string, [Rec, boo
 
 /** One Employee ID (stripped) to `[user row or null, via a linked ID]`. */
 export function eidResolve(db: BuDb, eid: unknown): [Rec | null, boolean] {
-  const e = pyStrip(pyTruthy(eid) ? pyStr(eid) : '');
+  if (pyTruthy(eid) && typeof eid !== 'string') throw new PyError('AttributeError', `'${typeof eid}' object has no attribute 'strip'`);
+  const e = pyStrip(pyTruthy(eid) ? (eid as string) : '');
   return e ? (eidResolveMany(db, [e]).get(e) ?? [null, false]) : [null, false];
 }
 
@@ -179,7 +180,10 @@ function pctG(v: unknown): string {
   throw typeErr(`must be real number, not ${typeof v === 'string' ? 'str' : 'NoneType'}`);
 }
 
-export type AdminInsertOpts = { how?: string; buKpiId?: number | null; log?: boolean; redo?: boolean; notify?: boolean };
+/** An option that defaults to True when absent; an explicit null (Python None) or false is off. */
+const optOn = (v: boolean | null | undefined): boolean => (v === undefined ? true : pyTruthy(v));
+
+export type AdminInsertOpts = { how?: string; buKpiId?: number | null; log?: boolean | null; redo?: boolean | null; notify?: boolean | null };
 
 /** Add a KPI line for a person: the row, its moderator, the queued redo and (when asked) the audit line. The new line's id. */
 export function adminKpiInsert(db: BuDb, h: BuApplyHooks, me: Rec, p: Rec, act: Rec, name: unknown, vals: Rec, mod: Rec, lib: Rec | null, o: AdminInsertOpts = {}): number {
@@ -193,11 +197,11 @@ export function adminKpiInsert(db: BuDb, h: BuApplyHooks, me: Rec, p: Rec, act: 
   );
   const tid = Number(cur.lastInsertRowid);
   pmSetModerator(db, tid, col(mod, 'approver_ids'));
-  if (o.redo ?? true) {
+  if (optOn(o.redo)) {
     redoCollect({ redoBucket: () => h.redoBucket() } as unknown as ApplyHooks, act, p, { kind: 'kpi', tid, name });
-    if (!(o.notify ?? true) && h.redoWithhold(db, act, p, me.id)) how += REDO_NOT_EMAILED;
+    if (!optOn(o.notify) && h.redoWithhold(db, act, p, me.id)) how += REDO_NOT_EMAILED;
   }
-  if (o.log ?? true) {
+  if (optOn(o.log)) {
     leaderLog(db, full(h), me.id, 'pm_kpi_add', `${pyStr(col(act, 'name'))}: '${pyStr(name)}' added (${pctG(col(vals, 'weightage'))}%)${lib !== null ? ' from the library' : ''}, moderated by ${personRouteWord(mod)}${how}`, p.id);
   }
   return tid;

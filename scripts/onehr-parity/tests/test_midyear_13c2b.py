@@ -247,7 +247,7 @@ class MidYear13c2b(unittest.TestCase):
             self.assertIn('"$float": "%s"' % tag, text)
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 242)
+        self.assertEqual(len(CASES), 253)
 
     def test_must_have_cases_exist(self):
         ids = {c["id"] for c in CASES}

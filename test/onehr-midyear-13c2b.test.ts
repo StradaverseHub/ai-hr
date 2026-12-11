@@ -11,7 +11,7 @@ import { PyError } from '../packs/performance/onehr/midyear-py-json';
 import type { BuDb } from '../packs/performance/onehr/midyear-bu-kpi-writers';
 import {
   adminKpiInsert, bindBuApply, buFillCarry, buKpiApply, buKpiApplyHook, buKpiBackToModeration, buKpiNotice, buLineLocked, buLineRelease, buLineUnitFill,
-  buMeaning, buNum, confirmationSetAsideIds, eidResolveMany, mchatScope, pmKpiModerator, reopenPmSeed, setupReleasedMany, type BuApplyHooks,
+  buMeaning, buNum, confirmationSetAsideIds, eidResolve, eidResolveMany, mchatScope, pmKpiModerator, reopenPmSeed, setupReleasedMany, type BuApplyHooks,
 } from '../packs/performance/onehr/midyear-bu-kpi-apply';
 import type { Touched } from '../packs/performance/onehr/midyear-kpi-import-apply';
 import { PyFloat } from '../packs/performance/onehr/midyear-kpi-import-model';
@@ -300,7 +300,7 @@ function call(w: ReturnType<typeof world>, h: BuApplyHooks, c: Row, ctx: Ctx): u
       const p = { ...(getRow('users', c.person) as Row) };
       const lib = c.lib !== undefined && c.lib !== null ? { id: c.lib } : null;
       return adminKpiInsert(db, h, me, p, act, c.name, { ...c.vals }, c.mod, lib, {
-        how: c.how ?? '', buKpiId: c.bu_kpi_id ?? null, log: c.log ?? true, redo: c.redo ?? true, notify: c.notify ?? true,
+        how: c.how ?? '', buKpiId: c.bu_kpi_id ?? null, log: c.log === undefined ? true : c.log, redo: c.redo === undefined ? true : c.redo, notify: c.notify === undefined ? true : c.notify,
       });
     }
     case 'moderator':
@@ -352,8 +352,8 @@ function run(c: Row): Row {
 
 describe('Mid-Year 13c-ii-b: _bu_kpi_apply and its helpers, replayed against OneHR\'s own answers', () => {
   it('has every case answered', () => {
-    expect(rows.length).toBe(242);
-    expect(want.size).toBe(242);
+    expect(rows.length).toBe(253);
+    expect(want.size).toBe(253);
   });
   for (const c of rows) {
     it(`${c.id}${c.direct ? ' (direct)' : ''}`, () => {
@@ -363,6 +363,21 @@ describe('Mid-Year 13c-ii-b: _bu_kpi_apply and its helpers, replayed against One
 });
 
 describe('Mid-Year 13c-ii-b: edges beyond the replayed cases', () => {
+  it('adminKpiInsert: an explicit null option is falsy, like Python None', () => {
+    for (const [id, opt] of [['ai-no-log', 'log'], ['ai-no-redo', 'redo'], ['ai-not-notified', 'notify']] as const) {
+      const c = rows.find((r) => r.id === id)!;
+      expect(c[opt], id).toBe(false);
+      expect(run({ ...c, [opt]: null }), id).toEqual(want.get(id));
+    }
+  });
+  it('eidResolve: a truthy non-string raises like Python', () => {
+    const c = rows.find((r) => r.kind === 'apply')!;
+    const w = world(c);
+    expect(() => eidResolve(w.db, 5)).toThrow(PyError);
+    expect(eidResolve(w.db, null)).toEqual([null, false]);
+    expect(eidResolve(w.db, 0)).toEqual([null, false]);
+    w.sq.close();
+  });
   it('decodes and tags the fixture floats', () => {
     const d = decode({ a: [{ $float: 'NaN' }, { $float: 'Infinity' }, { $float: '-Infinity' }, { $float: '-0' }], b: 1 }) as Row;
     expect(Number.isNaN(d.a[0])).toBe(true);

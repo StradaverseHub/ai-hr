@@ -415,6 +415,29 @@ add("em-main-id-wins-over-a-link", "eid_many", world(linked_ids=[{"user_id": 2, 
 mo("lm-chair-raises-other-error-propagates", 11, "", CH(raises="value"), direct=True)
 mo("lm-chair-manages-themself", 2, "", CH(), w=world(users=[dict(u, manager_id=2) if u["id"] == 2 else u for u in USERS]), direct=True)
 
+# ---- 13c-ii-b Opus review fixes (12 Dec): cases for guards real data reaches --------------------------------------------------------------------
+# (2) a grade-mode band weight written "20.0" is a float in the stored JSON: an unchanged line stays unchanged (nothing updated, nothing touched, prev kept)
+ap("ap-grade-weight-band-float-same-line-unchanged", world(bu=[bs(1, "KPI A", weight_mode="grade", weight=None, bands_json=json.dumps([{"min": 10, "max": 20, "w": 20.0}]))],
+                                                          targets=[tg(1, 11, "KPI A", 20.0, bu_kpi_id=1, bu_prev_json='{"added": 1}')]), people=(11,), touched={})
+ap("ap-grade-weight-band-float-different-line-updates", world(bu=[bs(1, "KPI A", weight_mode="grade", weight=None, bands_json=json.dumps([{"min": 10, "max": 20, "w": 20.0}]))],
+                                                             targets=[tg(1, 11, "KPI A", 25.0, bu_kpi_id=1, bu_prev_json='{"added": 1}')]), people=(11,), touched={})
+# (3) a lifted approval with no pm_kpi_target_approvers row for its seq falls back to acted_by (a draft with approver NULL would be refused)
+add("bm-approval-without-approver-row-uses-acted-by", "back_to_mod", world(targets=[tg(1, 11, "K1")], results=[res(1, 1)], approvals=[apr(1, 1, acted_by=3)]), act=1, changed=[[11, 1]], touched={})
+add("rs-no-approver-row-no-argument-uses-acted-by", "reopen_seed", world(targets=[tg(1, 11, "K1")], approvals=[apr(1, 1, acted_by=3)]), tids=[1])
+add("rs-no-approver-row-argument-matches-acted-by", "reopen_seed", world(targets=[tg(1, 11, "K1")], approvals=[apr(1, 1, acted_by=3)], nr=[_NR(1, 1)]), tids=[1], approver=3)
+add("rs-no-approver-row-argument-other-person", "reopen_seed", world(targets=[tg(1, 11, "K1")], approvals=[apr(1, 1, acted_by=3)], nr=[_NR(1, 1)]), tids=[1], approver=2)
+# (4) the people of one save come ORDER BY full_name, so their ids need not ascend: the refresh gets them sorted, the notes follow
+add("bm-people-descending-ids-refresh-sorted", "back_to_mod", world(**_B), act=1, changed=[[12, 3], [11, 1], [11, 2]], touched={})
+add("bm-people-descending-ids-no-touched", "back_to_mod", world(**_B), act=1, changed=[[12, 3], [11, 1]])
+# (5) _eid_resolve_many reads 500 IDs a time: 501 main IDs, and 501 linked IDs
+add("em-501-main-ids-two-batches", "eid_many", world(bulk_users=[{"n": 501, "from": 5000, "pre": "BX", "bg": "BG1", "co": "CoA"}]), eids=["BX%04d" % j for j in range(501)])
+add("em-501-linked-ids-two-batches", "eid_many", world(bulk_users=[{"n": 501, "from": 6000, "pre": "BY", "bg": "BG1", "co": "CoA"}],
+                                                      linked_ids=[{"user_id": 6000 + j, "employee_id": "LK%04d" % j, "linked_at": S} for j in range(501)]),
+    eids=["LK%04d" % j for j in range(501)])
+add("em-main-ids-over-500-and-linked-rest", "eid_many", world(bulk_users=[{"n": 502, "from": 7000, "pre": "BZ", "bg": "BG1", "co": "CoA"}],
+                                                             linked_ids=[{"user_id": 7001, "employee_id": "LKX", "linked_at": S}]),
+    eids=["BZ%04d" % j for j in range(502)] + ["LKX", "NOPE"])
+
 json.dump({"comment": "Synthetic worlds for the 13c-ii-b oracle; inputs only. `direct: true` = a shape the real callers never produce.", "cases": cases},
           open(os.path.join(HERE, "cases-midyear-13c2b.json"), "w"), indent=1, allow_nan=False)
 print(len(cases), "cases")

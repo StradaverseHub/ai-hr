@@ -27,10 +27,19 @@ MUTANTS = {
     "M_meaning_no_strip": (A, "return [pyStrip(m).toLowerCase(),", "return [m.toLowerCase(),", 'me-pairs'),
     "M_meaning_unit_raw": (A, "kpiUnitNormalise(unit as string | null) || ''];", "pyStr(unit ?? '')];", 'ap-locked-ok-same-meaning-unit-alias-updates'),
     # ---- eidResolve(Many)
-    "M_eid_no_strip": (A, "const e = pyStrip(pyTruthy(eid) ? pyStr(eid) : '');", "const e = pyTruthy(eid) ? pyStr(eid) : '';", 'mo-matrix-lm-id-with-spaces-is-trimmed'),
+    "M_eid_no_strip": (A, "const e = pyStrip(pyTruthy(eid) ? (eid as string) : '');", "const e = pyTruthy(eid) ? (eid as string) : '';", 'mo-matrix-lm-id-with-spaces-is-trimmed'),
     "M_eid_removed_link_resolves": (A, "WHERE l.removed_at IS NULL AND", "WHERE", 'mo-matrix-removed-link-not-resolved'),
     "M_eid_link_flag_false": (A, "out.set(r.linked_eid, [r, true]);", "out.set(r.linked_eid, [r, false]);", "em-linked-ids-flag-and-removed-link"),
     "M_eid_many_no_strip": (A, "eids.map((x) => (typeof x === 'string' ? pyStrip(x) : x))", "eids", "em-padded-and-repeated-ids-key-by-the-stripped-id"),
+    # ---- review round (11 Dec): the unwrap, the acted_by fallback, the id sort, the 500-batches, the Python-falsy options, the eid type check
+    "M_norm_pyfloat_not_unwrapped": (A, "typeof v === 'bigint' ? Number(v) : v instanceof PyFloat ? v.v : v);", "typeof v === 'bigint' ? Number(v) : v);", 'ap-grade-weight-band-float-same-line-unchanged'),
+    "M_reopen_cut_no_acted_by": (A, "(pyTruthy(r.approver_id) ? r.approver_id : r.acted_by) === approverId", "r.approver_id === approverId", 'rs-no-approver-row-argument-matches-acted-by'),
+    "M_reopen_who_no_acted_by": (A, "const who = pyTruthy(r.approver_id) ? r.approver_id : r.acted_by;", "const who = r.approver_id;", 'bm-approval-without-approver-row-uses-acted-by'),
+    "M_back_sids_unsorted": (A, "[...new Set(changed.map(([p]) => col(p, 'id') as number))].sort((a, b) => a - b);", "[...new Set(changed.map(([p]) => col(p, 'id') as number))];", 'bm-people-descending-ids-refresh-sorted'),
+    "M_eid_many_batch_step_main": (A, "for (let i = 0; i < ids.length; i += 500) {", "for (let i = 0; i < ids.length; i += 1000) {", 'em-501-main-ids-two-batches'),
+    "M_eid_many_batch_step_rest": (A, "for (let i = 0; i < rest.length; i += 500) {", "for (let i = 0; i < rest.length; i += 1000) {", 'em-501-linked-ids-two-batches'),
+    "M_opt_null_is_default": (A, "const optOn = (v: boolean | null | undefined): boolean => (v === undefined ? true : pyTruthy(v));", "const optOn = (v: boolean | null | undefined): boolean => v ?? true;", 'adminKpiInsert: an explicit null option is falsy, like Python None'),
+    "M_eid_nonstring_not_raised": (A, "if (pyTruthy(eid) && typeof eid !== 'string') throw", "if (false) throw", 'eidResolve: a truthy non-string raises like Python'),
     # ---- moderator
     "M_mod_admin_matrix_allowed": (A, "if (mm !== null && mm.role === 'admin') mm = null;", "", 'mo-matrix-admin'),
     "M_mod_left_matrix_allowed": (A, "if (mm === null || pyTruthy(mm.left_at))", "if (mm === null)", 'mo-matrix-left'),
@@ -46,10 +55,10 @@ MUTANTS = {
     "M_chair_subject_is_chair": (A, "managerId === cid && subjectId !== cid;", "managerId === cid;", "mo-lm-chair-manages-themself"),
     # ---- adminKpiInsert
     "M_insert_no_moderator_rows": (A, "  pmSetModerator(db, tid, col(mod, 'approver_ids'));\n", "", 'ap-add-added-w'),
-    "M_insert_redo_always": (A, "if (o.redo ?? true) {", "if (true) {", 'ai-no-redo'),
-    "M_insert_withhold_always_note": (A, "if (!(o.notify ?? true) && h.redoWithhold(db, act, p, me.id)) how += REDO_NOT_EMAILED;", "if (!(o.notify ?? true)) how += REDO_NOT_EMAILED;", 'ai-not-notified'),
-    "M_insert_notify_ignored": (A, "if (!(o.notify ?? true) && h.redoWithhold", "if (h.redoWithhold", 'ap-add-added-w'),
-    "M_insert_log_always": (A, "if (o.log ?? true) {", "if (true) {", 'ap-add-added-w'),
+    "M_insert_redo_always": (A, "if (optOn(o.redo)) {", "if (true) {", 'ai-no-redo'),
+    "M_insert_withhold_always_note": (A, "if (!optOn(o.notify) && h.redoWithhold(db, act, p, me.id)) how += REDO_NOT_EMAILED;", "if (!optOn(o.notify)) how += REDO_NOT_EMAILED;", 'ai-not-notified'),
+    "M_insert_notify_ignored": (A, "if (!optOn(o.notify) && h.redoWithhold", "if (h.redoWithhold", 'ap-add-added-w'),
+    "M_insert_log_always": (A, "if (optOn(o.log)) {", "if (true) {", 'ap-add-added-w'),
     "M_insert_no_library_words": (A, "${lib !== null ? ' from the library' : ''}", "", 'ai-with-library-and-link'),
     "M_insert_weight_str": (A, "pctG(col(vals, 'weightage'))", "pyStr(col(vals, 'weightage'))", 'ai-weight-g-format'),
     # ---- setupReleasedMany / confirmationSetAsideIds
@@ -170,16 +179,21 @@ MUTANTS = {
 
 # name: why no test can tell it from the original
 EQUIVALENT = {
-    "M_unitfill_len_ge1": "`r.length === 1` to `>= 1` in buLineUnitFill: pm_kpi_results.kpi_target_id is UNIQUE (schema, and OneHR's DDL), so the read returns 0 or 1 rows; "
-                          "a direct insert of a second result for one target raises IntegrityError (checked on the oracle's schema).",
-    "M_eid_link_wins_main": "`rest = ids.filter(not in out)` to `rest = ids` in eidResolveMany: the linked read then also asks for IDs that already resolved as a main ID, "
-                            "but its own `if (!out.has(linked_eid))` guard discards those rows; the result Map is identical (case em-main-id-wins-over-a-link passes with it).",
-    "M_eid_main_later_row_wins": "`if (!out.has(id)) set` to `set` in the MAIN-ID read of eidResolveMany: users.employee_id is UNIQUE, so one row per ID and the order never matters.",
-    "M_aside_batch_1800": "900 to 1800 ids a read in confirmationSetAsideIds: only the batch size, the union of the parts is the same set; node:sqlite and Python 3.11's SQLite both allow "
-                          "32766 variables, so the 1801 bound values still run (sa-901-ids-batches passes with it). Only a 999-variable engine could tell them apart.",
-    "M_apply_empty_pool_continues": "dropping `if (!pool.length) return out` in buKpiApply: every later read is over an empty pool (`IN ()` is valid SQLite, setupReleasedMany and "
-                                    "confirmationSetAsideIds return empty), the loop does not run and retarget / joined stay empty, so the same `out` comes back. "
-                                    "(Direct: ap-no-people and ap-only-nobody pass with it.)",
+    # name: (file, exact old text, exact new text, proof). Each is applied and the whole test file must stay green.
+    "M_unitfill_len_ge1": (A, "return r.length === 1 && pyTruthy(r[0]!.admin_filled)", "return r.length >= 1 && pyTruthy(r[0]!.admin_filled)",
+                           "pm_kpi_results.kpi_target_id is UNIQUE (schema, and OneHR's DDL), so the read returns 0 or 1 rows; a direct insert of a second result for one target "
+                           "raises IntegrityError (checked on the oracle's schema)."),
+    "M_eid_link_wins_main": (A, "const rest = ids.filter((e) => !out.has(e));", "const rest = ids;",
+                             "the linked read then also asks for IDs that already resolved as a main ID, but its own `if (!out.has(linked_eid))` guard discards those rows; "
+                             "the result Map is identical (case em-main-id-wins-over-a-link passes with it)."),
+    "M_eid_main_later_row_wins": (A, "if (!out.has(r.employee_id)) out.set(r.employee_id, [r, false]);", "out.set(r.employee_id, [r, false]);",
+                                  "users.employee_id is UNIQUE, so one row per ID in the main-ID read and the order never matters."),
+    "M_aside_batch_1800": (A, "i += 900) {\n    const part = ids.slice(i, i + 900);", "i += 1800) {\n    const part = ids.slice(i, i + 1800);",
+                           "only the batch size; the union of the parts is the same set. node:sqlite and Python 3.11's SQLite both allow 32766 variables, so the 1801 bound "
+                           "values still run (sa-901-ids-batches passes with it). Only a 999-variable engine could tell them apart."),
+    "M_apply_empty_pool_continues": (A, "if (!pool.length) return out;", "",
+                                     "every later read is over an empty pool (`IN ()` is valid SQLite; setupReleasedMany and confirmationSetAsideIds return empty), the loop does "
+                                     "not run and retarget / joined stay empty, so the same `out` comes back (ap-no-people and ap-only-nobody pass with it)."),
 }
 
 
@@ -238,10 +252,30 @@ def main():
                 bad += 1
             else:
                 print(name, "KILLED by", case, flush=True)
+        for name, (f, old, new, proof) in EQUIVALENT.items():
+            if only and name not in only:
+                continue
+            p = os.path.join(ROOT, f)
+            srcs.setdefault(f, open(p).read())
+            orig = srcs[f]
+            if orig.count(old) != 1:
+                print(name, "EQUIVALENT: PATTERN NOT UNIQUE (%d)" % orig.count(old), flush=True)
+                bad += 1
+                continue
+            open(p, "w").write(orig.replace(old, new))
+            try:
+                res = run(f)
+            finally:
+                open(p, "w").write(orig)
+            if res is None or res[1] != 0:
+                print(name, "EQUIVALENT but the tests FAIL: %s" % (res,), flush=True)
+                bad += 1
+            else:
+                print(name, "EQUIVALENT confirmed (tests stay green)", flush=True)
     finally:
         for f, s in srcs.items():
             open(os.path.join(ROOT, f), "w").write(s)
-    print("%d mutants, %d bad, %d EQUIVALENT (proved, not run)" % (len(todo), bad, len(EQUIVALENT)))
+    print("%d mutants, %d bad, %d EQUIVALENT (proved, run green)" % (len(todo), bad, len(EQUIVALENT)))
     sys.exit(1 if bad else 0)
 
 
