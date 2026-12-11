@@ -38,14 +38,12 @@ EQUIVALENT = (
     ('_tb_rounds_for_bg', 'GROUP BY company ORDER BY company', 'GROUP BY company ORDER BY company DESC', ('rb-order',)),   # rows come back per company into a dict (counts_of) and the loop runs over sorted(counts_of): the SQL order never reaches the result
     ('_tb_rounds_for_bg', 'rel_cos.add(r[0] or "")', 'rel_cos.add(r[0])', ('rb-rel-nocompany',)),   # a released person's blank company (None vs ''): members are non-empty companies, so neither value ever matches one
     ('_tb_rounds_for_bg', '(_myt(due) or "")[:10] if due else ""', '(_myt(due) or "")[:10]', ('rb-due-empty',)),   # _myt of a falsy lock-by time is falsy, so (x or '')[:10] is '' either way
-    ('_tb_round1_view', 'int(i) for i in (round_ids or [])', 'i for i in (round_ids or [])', ('r1-int',)),   # round ids are ints from the table (direct: a string id is never produced); int() of an int is a no-op
     ('_tb_round1_view', 'if not ids:\n        return {}', 'if False:\n        return {}', ('r1-empty',)),   # an empty IN () list matches no row in SQLite, so the result is {} either way
     ('_tb_round_day', 'if raw_utc else None', 'if raw_utc is not None else None', ('day-empty',)),   # '' and None both give a falsy parse and the day is ''; no caller passes a non-empty value that is falsy
     ('_tb_round_pushed', 'if not (pid and bg):', 'if not bg:', ('pu-guard',)),   # a missing period or group matches no tb_rounds row, so the read is [] either way
     ('_tb_round_pushed', 'if not (pid and bg):', 'if not pid:', ('pu-guard',)),   # a missing period or group matches no tb_rounds row, so the read is [] either way
     ('_tb_round_pushed', "mode='bgceo' LIMIT 1", "mode<>'zzz' LIMIT 1", ('pu-cheap-read',)),   # the cheap read only decides whether to build the list, which is then filtered to mode 'bgceo' again
     ('_tb_round_unit_view', '_tb_round_day(on=x["due_on"]) if x["due_on"] else ""', '_tb_round_day(on=x["due_on"])', ('uv-due-empty',)),   # on='' is falsy so _tb_round_day falls through to a None time and gives ''
-    ('_tb_round_unit_view', '_tb_round_day(on=x["due_on"]) if x["due_on"] else ""', '_tb_round_day(x["due_on"]) if x["due_on"] else ""', ('uv-due',)),   # due_on is a YYYY-MM-DD day (midnight UTC); reading it as a time and adding 8 hours lands on the same day (direct: a real due_on never carries a time)
     ('_tb_round_unit_view', '_tb_round_day(x["locked_at"]) if x["locked_at"] else ""', '_tb_round_day(x["locked_at"])', ('uv-locked-empty',)),   # a blank locked time parses to nothing and the day is ''
     ('_tb_round_bg_view', 'unit_co == v["key"] or unit_co in v["members"]', 'unit_co in v["members"]', ('bv-on-key',)),   # a unit's key (its lead) is always one of its members, so the member test alone finds the same unit
     ('_tb_round_bg_view', 'if unit_co and (', 'if (', ('bv-on-empty',)),   # a blank or None unit never equals a key and is never in a member list (members are non-empty companies)
@@ -56,7 +54,20 @@ EQUIVALENT = (
     ('_tb_r2_as_round1', 'if mk and mk["perf"] and mk["pot"] and', 'if mk and mk["perf"] and', ('a1-mark-complete',)),   # a mark with no performance or no potential builds a cell key that is no cell of the box (cells hold real band pairs only), so the next test stops it
     ('_tb_r2_as_round1', 'if mk and mk["perf"] and mk["pot"] and', 'if mk and mk["pot"] and', ('a1-mark-complete',)),
     ('_tb_round_perf_curve', '_calib_over_framework(gaps, n) if n else {}', '_calib_over_framework(gaps, n)', ('pc-empty',)),   # with no people every gap is 0 (direct call: the target of 0 people is 0 in every band), and |0| never exceeds a tolerance of 0 or more, so the breach map is {} either way
-    ('_tb_round_steps', 'if not sc or sc[0] != "bgceo":', 'if not sc:', ('st-tier',)),   # seam: the scope reads the BG CEO's seat only unless the BU, Group or Chair mode is on, and those modes are seams here (all False), so a non-bgceo scope never reaches this line; the BU / Group / Chair views are outside this slice (part 2b)   # a mark with no performance or no potential builds a cell key that is no cell of the box (cells hold real band pairs only), so the next test stops it
+)
+
+
+# CLOSURE_ONLY: equal on every case (the BU, Group and Chair modes are seams here, all False, so a non-bgceo scope cannot reach the line) but
+# different on a direct call that hands the function such a scope. (name, old, new, guards, proof(ns) -> the result to compare)
+def _proof_st_tier(ns):
+    ns["_journey_talent_box_scope"] = lambda db, u, **kw: ("buceo", {"bg": "BGA"}, {"business_group": "BGA", "period": {"id": 7}})
+    ns["_journey_talent_box_company"] = lambda: "CoA"
+    ns["_tb_round_bg_view"] = lambda db, u, ctx, co: {"tab": "2", "all_locked": False, "unit": None, "_marks": {}, "open_n": 1, "lock_by": ""}
+    return ns["_tb_round_steps"](None, {"id": 3})
+
+
+CLOSURE_ONLY = (
+    ('_tb_round_steps', 'if not sc or sc[0] != "bgceo":', 'if not sc:', ('st-tier',), _proof_st_tier),
 )
 
 # Tags that falsify no text of their own: the positive "it works" tags and the gates that live in a shim or an earlier slice.
@@ -71,6 +82,8 @@ DOCUMENTARY = {
     "rb-pop-incl", "rb-pop-none", "hid-open", "gate-all-open"}
 
 MUTANTS = (
+    *many(R1, "int(i) for i in (round_ids or [])", "i for i in (round_ids or [])", "r1-int"),
+    *many(UV, '_tb_round_day(on=x["due_on"]) if x["due_on"] else ""', '_tb_round_day(x["due_on"]) if x["due_on"] else ""', "uv-due"),
     *many(RB, "WHERE business_group=? AND role!='admin'", "WHERE business_group!=? AND role!='admin'", "rb-bg-none"),
     *many(RB, "all(m in locks for m in ms)", "any(m in locks for m in ms)", "rb-join-lock-all"),
     *many(RB, "\"bg_locked\": whole or all(m in locks for m in ms)", "\"bg_locked\": all(m in locks for m in ms)", "rb-whole"),
@@ -347,6 +360,16 @@ class Slice3b3b(unittest.TestCase):
         for name, old, new, guards in EQUIVALENT:
             self.assertEqual(self.src["app"][name][1].count(old), 1, "%s: %r must match once" % (name, old))
             self.assertEqual(Y.derive(self.src, CASES, (name, old, new)), EXPECTED, "equivalent mutant changed a case")
+            caught.update(guards)
+        case0 = next(c for c in CASES if c["id"] == "st-open")
+        for name, old, new, guards, proof in CLOSURE_ONLY:
+            self.assertEqual(self.src["app"][name][1].count(old), 1, "%s: %r must match once" % (name, old))
+            self.assertEqual(Y.derive(self.src, CASES, (name, old, new)), EXPECTED, "closure-only mutant changed a case")
+            direct = []
+            for mut in (None, (name, old, new)):
+                ns = Y.namespace(self.src, case0, Y.build_db(case0["world"]), [], mut)
+                direct.append(proof(ns))
+            self.assertNotEqual(direct[0], direct[1], "closure-only mutant equal on a direct call: %s" % guards[0])
             caught.update(guards)
         self.assertEqual(bad, [])
         self.assertEqual(set(tagged) - caught - DOCUMENTARY, set(), "guards with no mutant")

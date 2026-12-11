@@ -168,7 +168,7 @@ R1W = W([rd(1, "CoA", r1_taken_at="2026-12-09 20:00:00"), rd(2, "CoB")],
                          {"round_id": 1, "subject_id": 12, "perf_band": None, "pot_band": "High", "category": None},
                          {"round_id": 2, "subject_id": 13, "perf_band": "AE", "pot_band": "Low", "category": "Star"},
                          {"round_id": 9, "subject_id": 14, "perf_band": "AE", "pot_band": "Low", "category": "Star"}])
-for cid, g, ids in (("r1-one", ["r1-ids", "r1-marks"], [1]), ("r1-two", ["r1-ids"], [1, 2]), ("r1-string-ids", ["r1-int"], ["1", "2"]),
+for cid, g, ids in (("r1-one", ["r1-ids", "r1-marks"], [1]), ("r1-two", ["r1-ids"], [1, 2]), ("r1-string-ids", ["r1-int"], ["1", "2"]), ("r1-bad-id", ["r1-int"], ["x"]),
                     ("r1-empty", ["r1-empty"], []), ("r1-none", ["r1-empty"], None), ("r1-no-round", ["r1-orphan-marks"], [9]),
                     ("r1-unknown", ["r1-ids"], [77]), ("r1-mixed", ["r1-orphan-marks", "r1-ids"], [1, 9])):
     one(cid, g, "_tb_round1_view", DB, ids, world=R1W)
@@ -213,7 +213,7 @@ for cid, g, x in (("uv-open", ["uv-fields", "uv-due"], XV()), ("uv-keys-null", [
                   ("uv-keys-blank", ["uv-key-default"], XV(curve_before="", curve_after="")), ("uv-no-due", ["uv-due-empty"], XV(due_on="")),
                   ("uv-locked", ["uv-locked"], XV(state="locked", locked_at="2026-12-09 20:00:00")),
                   ("uv-locked-blank", ["uv-locked-empty"], XV(state="locked", locked_at="")),
-                  ("uv-due-bad", ["uv-due"], XV(due_on="2026-13-45")), ("uv-forecast-null", ["uv-fields"], XV(forecast_pct=None, forecast_text="not entered", actual_text=""))):
+                  ("uv-due-bad", ["uv-due"], XV(due_on="2026-13-45")), ("uv-due-with-time", ["uv-due"], XV(due_on="2026-12-09 20:00:00")), ("uv-forecast-null", ["uv-fields"], XV(forecast_pct=None, forecast_text="not entered", actual_text=""))):
     one(cid, g, "_tb_round_unit_view", x)
 
 # ---------------- _tb_round_bg_view / _tb_round_steps

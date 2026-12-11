@@ -9245,6 +9245,102 @@
    }
   },
   {
+   "id": "r1-bad-id",
+   "expected": {
+    "calls": [
+     {
+      "raised": "ValueError",
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": "2026-12-09 20:00:00",
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        },
+        {
+         "id": 2,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoB",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "tb_round1_marks": [
+        {
+         "round_id": 1,
+         "subject_id": 11,
+         "perf_band": "ME",
+         "pot_band": "Mid",
+         "category": "Solid Core"
+        },
+        {
+         "round_id": 1,
+         "subject_id": 12,
+         "perf_band": null,
+         "pot_band": "High",
+         "category": null
+        },
+        {
+         "round_id": 2,
+         "subject_id": 13,
+         "perf_band": "AE",
+         "pot_band": "Low",
+         "category": "Star"
+        },
+        {
+         "round_id": 9,
+         "subject_id": 14,
+         "perf_band": "AE",
+         "pot_band": "Low",
+         "category": "Star"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "r1-empty",
    "expected": {
     "calls": [
@@ -15445,6 +15541,145 @@
        "after_key": "negative",
        "due_on": "2026-13-45",
        "due": "",
+       "locked": "",
+       "round_ids": [
+        1,
+        2
+       ],
+       "people": 7
+      },
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        },
+        {
+         "id": 2,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoB",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 03:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        },
+        {
+         "id": 3,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoC",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": null
+        },
+        {
+         "id": 4,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoD",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "admin",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "uv-due-with-time",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "key": "CoA",
+       "label": "Alpha",
+       "members": [
+        "CoA",
+        "CoB"
+       ],
+       "state": "open",
+       "forecast": "85%",
+       "actual": "62%",
+       "forecast_pct": 85.0,
+       "before": "Normal",
+       "after": "Negatively skewed",
+       "before_key": "normal",
+       "after_key": "negative",
+       "due_on": "2026-12-09 20:00:00",
+       "due": "Wed 9 Dec",
        "locked": "",
        "round_ids": [
         1,
