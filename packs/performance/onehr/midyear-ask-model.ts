@@ -1,6 +1,6 @@
 // Mid-Year slice 7a: Ask OneHR, the dashboard guide (OneHR cc994df2 app.py 38040-38930, 39161-39192, 39347, 39681-39795).
-// Ask OneHR is a GUIDE, never a report: the typed FACTS lines below hold no result (`_ask_facts` SQL, 38228-38836, is not
-// ported; `factsLeak` refuses any fact line that reads like a band or a talent status). The model never submits: the model
+// Ask OneHR is a GUIDE, never a report: the typed FACTS lines below hold no result (`_ask_facts`, 38228-38836, is ported in
+// midyear-ask-facts.ts; `factsLeak` refuses any fact line that reads like a band or a talent status). The model never submits: the model
 // call is an injected hook. Patterns come from the generated midyear-ask-regex.ts (never hand-edited).
 import { AGENT_SCOPE_GUARD } from './midyear-agent-text';
 import { ASK_INTENTS, ASK_PATTERNS } from './midyear-ask-regex';
