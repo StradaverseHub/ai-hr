@@ -938,6 +938,1162 @@
     ]
    },
    "me": true
+  },
+  {
+   "id": "A_intkey_total",
+   "kind": "matches",
+   "w": {
+    "users": [
+     {
+      "id": 1,
+      "full_name": "Person A",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 2,
+      "full_name": "Person B",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 3,
+      "full_name": "Person C",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Two",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 4,
+      "full_name": "Person D",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Three",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 9,
+      "full_name": "Manager X",
+      "manager_id": null,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     }
+    ],
+    "orgUnits": [
+     {
+      "business_group": "BG1",
+      "company": "Unit One"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Two"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Three"
+     },
+     {
+      "business_group": "BG2",
+      "company": "Other Unit"
+     }
+    ],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "subject_name": "Person A",
+      "job": "Job",
+      "kpi_name": "PAT",
+      "base_name": "PAT",
+      "focus": "",
+      "description": "for Unit Two",
+      "business_group": "BG1",
+      "company": "Unit One",
+      "weightage": 20,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "approver_ids": [
+       9
+      ],
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 5,
+      "business_group": "BG1",
+      "company": "Unit Two",
+      "kpi_name": "PAT",
+      "carriers": "holders",
+      "weight_mode": "own",
+      "weight": 10.0,
+      "method": "more",
+      "unit": "%",
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 5,
+      "subject_id": 1,
+      "kpi_name": "Zed",
+      "bu_kpi_id": null,
+      "weightage": 0.2,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "description": "",
+      "focus": null,
+      "target": 100
+     },
+     {
+      "id": 2,
+      "cycle_id": 5,
+      "subject_id": 1,
+      "kpi_name": "Yak",
+      "bu_kpi_id": null,
+      "weightage": 0.3,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "description": "",
+      "focus": null,
+      "target": 100
+     },
+     {
+      "id": 3,
+      "cycle_id": 5,
+      "subject_id": 1,
+      "kpi_name": "7",
+      "bu_kpi_id": null,
+      "weightage": 0.1,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "description": "",
+      "focus": null,
+      "target": 100
+     }
+    ]
+   },
+   "me": true
+  },
+  {
+   "id": "A2_intkey_classify",
+   "kind": "classify",
+   "w": {
+    "users": [
+     {
+      "id": 1,
+      "full_name": "Person A",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 2,
+      "full_name": "Person B",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 3,
+      "full_name": "Person C",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Two",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 4,
+      "full_name": "Person D",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Three",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 9,
+      "full_name": "Manager X",
+      "manager_id": null,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     }
+    ],
+    "orgUnits": [
+     {
+      "business_group": "BG1",
+      "company": "Unit One"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Two"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Three"
+     },
+     {
+      "business_group": "BG2",
+      "company": "Other Unit"
+     }
+    ],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "subject_name": "Person A",
+      "job": "Job",
+      "kpi_name": "PAT",
+      "base_name": "PAT",
+      "focus": "",
+      "description": "for Unit Two",
+      "business_group": "BG1",
+      "company": "Unit One",
+      "weightage": 20,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "approver_ids": [
+       9
+      ],
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 5,
+      "business_group": "BG1",
+      "company": "Unit Two",
+      "kpi_name": "PAT",
+      "carriers": "holders",
+      "weight_mode": "own",
+      "weight": 10.0,
+      "method": "more",
+      "unit": "%",
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 5,
+      "subject_id": 1,
+      "kpi_name": "Zed",
+      "bu_kpi_id": null,
+      "weightage": 0.2,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "description": "",
+      "focus": null,
+      "target": 100
+     },
+     {
+      "id": 2,
+      "cycle_id": 5,
+      "subject_id": 1,
+      "kpi_name": "Yak",
+      "bu_kpi_id": null,
+      "weightage": 0.3,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "description": "",
+      "focus": null,
+      "target": 100
+     },
+     {
+      "id": 3,
+      "cycle_id": 5,
+      "subject_id": 1,
+      "kpi_name": "7",
+      "bu_kpi_id": null,
+      "weightage": 0.1,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "description": "",
+      "focus": null,
+      "target": 100
+     }
+    ]
+   }
+  },
+  {
+   "id": "A3_intkey_total_flips_100",
+   "kind": "matches",
+   "w": {
+    "users": [
+     {
+      "id": 1,
+      "full_name": "Person A",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 2,
+      "full_name": "Person B",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 3,
+      "full_name": "Person C",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Two",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 4,
+      "full_name": "Person D",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Three",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 9,
+      "full_name": "Manager X",
+      "manager_id": null,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     }
+    ],
+    "orgUnits": [
+     {
+      "business_group": "BG1",
+      "company": "Unit One"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Two"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Three"
+     },
+     {
+      "business_group": "BG2",
+      "company": "Other Unit"
+     }
+    ],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "subject_name": "Person A",
+      "job": "Job",
+      "kpi_name": "PAT",
+      "base_name": "PAT",
+      "focus": "",
+      "description": "for Unit Two",
+      "business_group": "BG1",
+      "company": "Unit One",
+      "weightage": 20,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "approver_ids": [
+       9
+      ],
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 5,
+      "business_group": "BG1",
+      "company": "Unit Two",
+      "kpi_name": "PAT",
+      "carriers": "holders",
+      "weight_mode": "own",
+      "weight": 10.0,
+      "method": "more",
+      "unit": "%",
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 5,
+      "subject_id": 1,
+      "kpi_name": "Zed",
+      "bu_kpi_id": null,
+      "weightage": 44.7,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "description": "",
+      "focus": null,
+      "target": 100
+     },
+     {
+      "id": 2,
+      "cycle_id": 5,
+      "subject_id": 1,
+      "kpi_name": "Yak",
+      "bu_kpi_id": null,
+      "weightage": 25.2,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "description": "",
+      "focus": null,
+      "target": 100
+     },
+     {
+      "id": 3,
+      "cycle_id": 5,
+      "subject_id": 1,
+      "kpi_name": "7",
+      "bu_kpi_id": null,
+      "weightage": 30.1,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "description": "",
+      "focus": null,
+      "target": 100
+     }
+    ]
+   },
+   "me": true
+  },
+  {
+   "id": "B_null_fullname",
+   "kind": "classify",
+   "w": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "subject_name": "Person A",
+      "job": "Job",
+      "kpi_name": "Sales",
+      "base_name": "Sales",
+      "focus": null,
+      "description": "",
+      "business_group": "BG1",
+      "company": "Unit One",
+      "weightage": 20,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "approver_ids": [
+       8
+      ],
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 5,
+      "subject_id": 1,
+      "kpi_name": "Sales",
+      "bu_kpi_id": null,
+      "weightage": 20,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "description": "",
+      "focus": null,
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "chain": [
+     {
+      "kpi_target_id": 1,
+      "approver_id": 9,
+      "seq": 1
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "full_name": "Person A",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 2,
+      "full_name": "Person B",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 3,
+      "full_name": "Person C",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 9,
+      "full_name": "Manager X",
+      "manager_id": null,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 8,
+      "full_name": null,
+      "manager_id": null,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     }
+    ]
+   }
+  },
+  {
+   "id": "C_tab_root_xgroup",
+   "kind": "matches",
+   "w": {
+    "users": [
+     {
+      "id": 1,
+      "full_name": "Person A",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 2,
+      "full_name": "Person B",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 3,
+      "full_name": "Person C",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Two",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 4,
+      "full_name": "Person D",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Three",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 9,
+      "full_name": "Manager X",
+      "manager_id": null,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     }
+    ],
+    "orgUnits": [
+     {
+      "business_group": "BG1",
+      "company": "Unit One"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Two"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Three"
+     },
+     {
+      "business_group": "BG2",
+      "company": "Other Unit"
+     }
+    ],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "subject_name": "Person A",
+      "job": "Job",
+      "kpi_name": "PAT: X",
+      "base_name": "PAT: X",
+      "focus": "",
+      "description": "for Other Unit",
+      "business_group": "BG1",
+      "company": "Unit One",
+      "weightage": 20,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "approver_ids": [
+       9
+      ],
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 5,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "kpi_name": "PAT:\tX",
+      "carriers": "holders",
+      "weight_mode": "own",
+      "weight": 10.0,
+      "method": "more",
+      "unit": "%",
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     },
+     {
+      "id": 2,
+      "cycle_id": 5,
+      "business_group": "BG2",
+      "company": "Other Unit",
+      "kpi_name": "Other",
+      "carriers": "holders",
+      "weight_mode": "own",
+      "weight": 10.0,
+      "method": "more",
+      "unit": "%",
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ]
+   },
+   "me": true
+  },
+  {
+   "id": "D_alias_empty_null_setup",
+   "kind": "matches",
+   "w": {
+    "users": [
+     {
+      "id": 1,
+      "full_name": "Person A",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 2,
+      "full_name": "Person B",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 3,
+      "full_name": "Person C",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Two",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 4,
+      "full_name": "Person D",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Three",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 9,
+      "full_name": "Manager X",
+      "manager_id": null,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     }
+    ],
+    "orgUnits": [
+     {
+      "business_group": "BG1",
+      "company": "Unit One"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Two"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Three"
+     },
+     {
+      "business_group": "BG2",
+      "company": "Other Unit"
+     }
+    ],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "subject_name": "Person A",
+      "job": "Job",
+      "kpi_name": "PAT",
+      "base_name": "PAT",
+      "focus": "",
+      "description": "",
+      "business_group": "BG1",
+      "company": "Unit One",
+      "weightage": 20,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "approver_ids": [
+       9
+      ],
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 5,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "kpi_name": null,
+      "carriers": "holders",
+      "weight_mode": "own",
+      "weight": 10.0,
+      "method": "more",
+      "unit": "%",
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "aliases": [
+     {
+      "business_group": "BG1",
+      "alias_key": "pat",
+      "into_name": ""
+     }
+    ]
+   },
+   "me": true
+  },
+  {
+   "id": "E_lib_two_rows",
+   "kind": "matches",
+   "w": {
+    "users": [
+     {
+      "id": 1,
+      "full_name": "Person A",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 2,
+      "full_name": "Person B",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 3,
+      "full_name": "Person C",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Two",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 4,
+      "full_name": "Person D",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Three",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 9,
+      "full_name": "Manager X",
+      "manager_id": null,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     }
+    ],
+    "orgUnits": [
+     {
+      "business_group": "BG1",
+      "company": "Unit One"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Two"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Three"
+     },
+     {
+      "business_group": "BG2",
+      "company": "Other Unit"
+     }
+    ],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "subject_name": "Person A",
+      "job": "Job",
+      "kpi_name": "PAT",
+      "base_name": "PAT",
+      "focus": null,
+      "description": "",
+      "business_group": "BG1",
+      "company": "Unit One",
+      "weightage": 20,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "approver_ids": [
+       9
+      ],
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "PAT",
+      "bu_level": 1,
+      "active": 1
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "pat",
+      "bu_level": 0,
+      "active": 1
+     }
+    ],
+    "buNames": {
+     "1": [
+      "pat"
+     ]
+    }
+   },
+   "me": true
+  },
+  {
+   "id": "E2_lib_two_rows_rev",
+   "kind": "matches",
+   "w": {
+    "users": [
+     {
+      "id": 1,
+      "full_name": "Person A",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 2,
+      "full_name": "Person B",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 3,
+      "full_name": "Person C",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Two",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 4,
+      "full_name": "Person D",
+      "manager_id": 9,
+      "business_group": "BG1",
+      "company": "Unit Three",
+      "left_at": null,
+      "role": "user"
+     },
+     {
+      "id": 9,
+      "full_name": "Manager X",
+      "manager_id": null,
+      "business_group": "BG1",
+      "company": "Unit One",
+      "left_at": null,
+      "role": "user"
+     }
+    ],
+    "orgUnits": [
+     {
+      "business_group": "BG1",
+      "company": "Unit One"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Two"
+     },
+     {
+      "business_group": "BG1",
+      "company": "Unit Three"
+     },
+     {
+      "business_group": "BG2",
+      "company": "Other Unit"
+     }
+    ],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "subject_name": "Person A",
+      "job": "Job",
+      "kpi_name": "PAT",
+      "base_name": "PAT",
+      "focus": null,
+      "description": "",
+      "business_group": "BG1",
+      "company": "Unit One",
+      "weightage": 20,
+      "method": "more",
+      "unit": "%",
+      "category": "",
+      "approver_ids": [
+       9
+      ],
+      "rate1": null,
+      "rate2": null,
+      "rate3": null,
+      "rate4": null,
+      "rate5": null,
+      "threshold": null,
+      "target": 100,
+      "multiple": null,
+      "excellence": null
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "pat",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "id": 2,
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "PAT",
+      "bu_level": 1,
+      "active": 1
+     }
+    ],
+    "buNames": {
+     "1": [
+      "pat"
+     ]
+    }
+   },
+   "me": true
   }
  ]
 }

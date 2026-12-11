@@ -100,6 +100,69 @@ def p_target_focus_ws(w):
 PERT = {"obg2": p_other_bg_named, "rev": p_reverse, "tfw": p_target_focus_ws, "obg": p_other_bg_setup, "dupl": p_dup_library, "qset": p_qualified_setups,
         "qali": p_qualified_alias, "focus": p_focus, "desc": p_blank_desc}
 
+def review_cases():
+    """Opus review of 13a TS: hand-built WORLDS (never hand-written expectations: the oracle answers them). Each kills one port guard."""
+    t0 = next(c for c in BASE if c["id"] == "m_own_focus")
+
+    def row(**k):
+        r = copy.deepcopy(t0["w"]["valid"][0])
+        r.update(k)
+        return r
+
+    def tgt(id_, sid, name, wt, **k):
+        d = {"id": id_, "cycle_id": 5, "subject_id": sid, "kpi_name": name, "bu_kpi_id": None, "weightage": wt, "method": "more", "unit": "%",
+             "category": "", "description": "", "focus": None, "target": 100}
+        d.update(k)
+        return d
+
+    def setup(id_, co, name, bg="BG1", **k):
+        s = copy.deepcopy(t0["w"]["bu"][0])
+        s.update(id=id_, company=co, kpi_name=name, business_group=bg)
+        s.update(k)
+        return s
+
+    out = []
+    # A: integer-like line names ("7") must keep insertion order in the guest total (Python dict), not JS's integer-first order.
+    w = copy.deepcopy(t0["w"])
+    w["targets"] = [tgt(1, 1, "Zed", 0.2), tgt(2, 1, "Yak", 0.3), tgt(3, 1, "7", 0.1)]
+    w["valid"] = [row(kpi_name="PAT", base_name="PAT", focus="", description="for Unit Two")]
+    w["bu"] = [setup(1, "Unit Two", "PAT")]
+    out.append({"id": "A_intkey_total", "kind": "matches", "w": w, "me": True})
+    out.append({"id": "A2_intkey_classify", "kind": "classify", "w": copy.deepcopy(w)})
+    # A3: the same order flips the 100% check: 44.7 + 25.2 + 30.1 is 100.0 in insertion order, 100.00000000000001 integer-first.
+    w3 = copy.deepcopy(w)
+    w3["targets"] = [tgt(1, 1, "Zed", 44.7), tgt(2, 1, "Yak", 25.2), tgt(3, 1, "7", 30.1)]
+    out.append({"id": "A3_intkey_total_flips_100", "kind": "matches", "w": w3, "me": True})
+    # B: a matrix moderator with a NULL full_name: the '?' fallback.
+    b = copy.deepcopy(next(c for c in BASE if c["id"] == "cl_mod_lm_to_matrix"))
+    b["id"] = "B_null_fullname"
+    for u in b["w"]["users"]:
+        if u["id"] == 8:
+            u["full_name"] = None
+    if not any(u["id"] == 8 for u in b["w"]["users"]):
+        b["w"]["users"].append({"id": 8, "full_name": None, "manager_id": None, "business_group": "BG1", "company": "Unit One", "left_at": None, "role": "user"})
+    out.append(b)
+    # C: a setup whose root holds ':\t' folds to "pat: x"; a row naming another group's unit reaches the xgroup branch only through c.roots.
+    w = copy.deepcopy(t0["w"])
+    w["bu"] = [setup(1, "Unit One", "PAT:\tX"), setup(2, "Other Unit", "Other", bg="BG2")]
+    w["valid"] = [row(kpi_name="PAT: X", base_name="PAT: X", focus="", description="for Other Unit")]
+    out.append({"id": "C_tab_root_xgroup", "kind": "matches", "w": w, "me": True})
+    # D: an alias into '' and a saved setup with a NULL name: `aliasOf || s.kpi_name`.
+    w = copy.deepcopy(t0["w"])
+    w["bu"] = [setup(1, "Unit One", None)]
+    w["aliases"] = [{"business_group": "BG1", "alias_key": "pat", "into_name": ""}]
+    w["valid"] = [row(kpi_name="PAT", base_name="PAT", focus="", description="")]
+    out.append({"id": "D_alias_empty_null_setup", "kind": "matches", "w": w, "me": True})
+    # E: two library rows of one key: the first wins (`??=`), in either order.
+    for cid, libs in (("E_lib_two_rows", [("PAT", 1), ("pat", 0)]), ("E2_lib_two_rows_rev", [("pat", 0), ("PAT", 1)])):
+        w = copy.deepcopy(t0["w"])
+        w.pop("bu", None)
+        w["valid"] = [row(kpi_name="PAT", base_name="PAT", focus=None, description="")]
+        w["library"] = [{"id": i + 1, "business_group": "BG1", "company": "*", "kpi_name": n, "bu_level": bl, "active": 1} for i, (n, bl) in enumerate(libs)]
+        w["buNames"] = {"1": ["pat"]}
+        out.append({"id": cid, "kind": "matches", "w": w, "me": True})
+    return out
+
 
 def build(all_):
     out = []
@@ -112,7 +175,7 @@ def build(all_):
             c2["w"] = c2.get("w") or {}
             if f(c2["w"]) and (all_ or c2["id"] in KEEP):
                 out.append(c2)
-    return out
+    return out + review_cases()
 
 
 def main():

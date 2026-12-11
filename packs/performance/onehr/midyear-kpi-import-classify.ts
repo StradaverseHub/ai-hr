@@ -68,8 +68,8 @@ export type ClassifyHooks = {
   nrPeople(cycleId: unknown, sids: unknown[]): unknown[];
 };
 
-/** {subject id: {line name: the line}}; a null-prototype object per person, so a line named "constructor" is only a line. */
-export type Current = Map<unknown, Rec>;
+/** {subject id: {line name: the line}}; a Map per person, in insertion order like Python's dict (a plain object lists integer-like names first, which reorders float sums). */
+export type Current = Map<unknown, Map<string, Rec>>;
 
 /** 47652: each valid row's fate, worked out once (the rows are updated in place); returns the people's current lines. */
 export function ktiClassify(period: Rec, chk: { valid: Rec[] }, h: ClassifyHooks, deps: Partial<Deps> = {}): { current: Current } {
@@ -80,11 +80,11 @@ export function ktiClassify(period: Rec, chk: { valid: Rec[] }, h: ClassifyHooks
   const current: Current = new Map();
   for (const t of ktiIn((p) => h.targets(cid, p), sids)) {
     let lines = current.get(t.subject_id);
-    if (!lines) current.set(t.subject_id, (lines = Object.create(null) as Rec));
-    lines[t.kpi_name] = t;
+    if (!lines) current.set(t.subject_id, (lines = new Map()));
+    lines.set(t.kpi_name as string, t);
   }
   const tids: unknown[] = [];
-  for (const lines of current.values()) for (const k of Object.keys(lines)) tids.push(lines[k].id);
+  for (const lines of current.values()) for (const t of lines.values()) tids.push(t.id);
   const acted = new Set(ktiIn((p) => h.actedTargets(p), tids));
   const chain = new Map<unknown, unknown[]>();
   for (const [tid, ap] of ktiIn((p) => h.chainRows(p), tids)) {
@@ -105,7 +105,7 @@ export function ktiClassify(period: Rec, chk: { valid: Rec[] }, h: ClassifyHooks
   };
   for (const r of valid) {
     const cur = current.get(r.subject_id);
-    const t: Rec | undefined = cur && Object.hasOwn(cur, r.kpi_name) ? cur[r.kpi_name] : undefined;
+    const t: Rec | undefined = cur ? cur.get(r.kpi_name) : undefined;
     r.existing_id = t ? t.id : null;
     r.skip = null;
     r.changes = [];
@@ -206,7 +206,7 @@ export function ktiCtx(period: Rec, chk: { valid: Rec[] }, cls: { current: Curre
   }
   for (const a of h.aliases()) c.aliases.set(pair(a.business_group, a.alias_key), a);
   for (const u of ktiIn((p) => h.people(p), new Set(rows.map((r) => r.subject_id)))) c.people.set(u.id, u);
-  for (const [sid, lines] of cls.current) for (const n of Object.keys(lines)) c.holds.add(`${pyStr(sid)}\u0001${kpiKey(n)}`);
+  for (const [sid, lines] of cls.current) for (const n of lines.keys()) c.holds.add(`${pyStr(sid)}\u0001${kpiKey(n)}`);
   for (const r of chk.valid) c.holds.add(`${pyStr(r.subject_id)}\u0001${kpiKey(r.kpi_name)}`);
   const groups = [...new Set(rows.map((r) => r.business_group))].sort((a, b) => cpCmp(String(a), String(b)));
   for (const lr of h.libraries(groups)) {
@@ -214,8 +214,7 @@ export function ktiCtx(period: Rec, chk: { valid: Rec[] }, cls: { current: Curre
     (c.libs[k] ??= []).push({ ...lr });
   }
   for (const [sid, lines] of cls.current) {
-    for (const n of Object.keys(lines)) {
-      const t = lines[n];
+    for (const [n, t] of lines) {
       let m = c.after.get(sid);
       if (!m) c.after.set(sid, (m = new Map()));
       m.set(n, [pyTruthy(t.weightage) ? t.weightage : 0, kpiKey(kpiLineBase(n, t.focus, deps))]);

@@ -931,6 +931,963 @@
      ]
     ]
    }
+  },
+  {
+   "id": "A_intkey_total",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {
+     "1": {
+      "Zed": {
+       "id": 1,
+       "cycle_id": 5,
+       "subject_id": 1,
+       "kpi_name": "Zed",
+       "bu_kpi_id": null,
+       "weightage": 0.2,
+       "method": "more",
+       "unit": "%",
+       "category": "",
+       "description": "",
+       "focus": null,
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": 100,
+       "multiple": null,
+       "excellence": null
+      },
+      "Yak": {
+       "id": 2,
+       "cycle_id": 5,
+       "subject_id": 1,
+       "kpi_name": "Yak",
+       "bu_kpi_id": null,
+       "weightage": 0.3,
+       "method": "more",
+       "unit": "%",
+       "category": "",
+       "description": "",
+       "focus": null,
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": 100,
+       "multiple": null,
+       "excellence": null
+      },
+      "7": {
+       "id": 3,
+       "cycle_id": 5,
+       "subject_id": 1,
+       "kpi_name": "7",
+       "bu_kpi_id": null,
+       "weightage": 0.1,
+       "method": "more",
+       "unit": "%",
+       "category": "",
+       "description": "",
+       "focus": null,
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": 100,
+       "multiple": null,
+       "excellence": null
+      }
+     }
+    },
+    "queries": [
+     1,
+     3,
+     3,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "for Unit Two",
+       "options": [
+        {
+         "kind": "saved",
+         "setup_id": 1,
+         "co": "Unit Two",
+         "unit": "Unit Two",
+         "setup_name": "PAT",
+         "own_unit": false,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 20,
+         "value": "bu"
+        }
+       ],
+       "rec": "bu",
+       "alias_of": null,
+       "existing_id": null,
+       "how": "Description names Unit Two",
+       "kind": "other",
+       "setup_id": 1,
+       "setup_name": "PAT",
+       "target_unit": "Unit Two",
+       "gkey": "s|1",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "theirs, from the file",
+       "unit_weight": 20,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ],
+     [
+      "guest",
+      1,
+      1,
+      1,
+      20,
+      [
+       "7",
+       "yak",
+       "zed"
+      ],
+      0.6
+     ]
+    ]
+   }
+  },
+  {
+   "id": "A2_intkey_classify",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {
+     "1": {
+      "Zed": {
+       "id": 1,
+       "cycle_id": 5,
+       "subject_id": 1,
+       "kpi_name": "Zed",
+       "bu_kpi_id": null,
+       "weightage": 0.2,
+       "method": "more",
+       "unit": "%",
+       "category": "",
+       "description": "",
+       "focus": null,
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": 100,
+       "multiple": null,
+       "excellence": null
+      },
+      "Yak": {
+       "id": 2,
+       "cycle_id": 5,
+       "subject_id": 1,
+       "kpi_name": "Yak",
+       "bu_kpi_id": null,
+       "weightage": 0.3,
+       "method": "more",
+       "unit": "%",
+       "category": "",
+       "description": "",
+       "focus": null,
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": 100,
+       "multiple": null,
+       "excellence": null
+      },
+      "7": {
+       "id": 3,
+       "cycle_id": 5,
+       "subject_id": 1,
+       "kpi_name": "7",
+       "bu_kpi_id": null,
+       "weightage": 0.1,
+       "method": "more",
+       "unit": "%",
+       "category": "",
+       "description": "",
+       "focus": null,
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": 100,
+       "multiple": null,
+       "excellence": null
+      }
+     }
+    },
+    "queries": [
+     1,
+     3,
+     3,
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "id": "A3_intkey_total_flips_100",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {
+     "1": {
+      "Zed": {
+       "id": 1,
+       "cycle_id": 5,
+       "subject_id": 1,
+       "kpi_name": "Zed",
+       "bu_kpi_id": null,
+       "weightage": 44.7,
+       "method": "more",
+       "unit": "%",
+       "category": "",
+       "description": "",
+       "focus": null,
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": 100,
+       "multiple": null,
+       "excellence": null
+      },
+      "Yak": {
+       "id": 2,
+       "cycle_id": 5,
+       "subject_id": 1,
+       "kpi_name": "Yak",
+       "bu_kpi_id": null,
+       "weightage": 25.2,
+       "method": "more",
+       "unit": "%",
+       "category": "",
+       "description": "",
+       "focus": null,
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": 100,
+       "multiple": null,
+       "excellence": null
+      },
+      "7": {
+       "id": 3,
+       "cycle_id": 5,
+       "subject_id": 1,
+       "kpi_name": "7",
+       "bu_kpi_id": null,
+       "weightage": 30.1,
+       "method": "more",
+       "unit": "%",
+       "category": "",
+       "description": "",
+       "focus": null,
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": 100,
+       "multiple": null,
+       "excellence": null
+      }
+     }
+    },
+    "queries": [
+     1,
+     3,
+     3,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "for Unit Two",
+       "options": [
+        {
+         "kind": "saved",
+         "setup_id": 1,
+         "co": "Unit Two",
+         "unit": "Unit Two",
+         "setup_name": "PAT",
+         "own_unit": false,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 20,
+         "value": "bu"
+        }
+       ],
+       "rec": "bu",
+       "alias_of": null,
+       "existing_id": null,
+       "how": "Description names Unit Two",
+       "kind": "other",
+       "setup_id": 1,
+       "setup_name": "PAT",
+       "target_unit": "Unit Two",
+       "gkey": "s|1",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "theirs, from the file",
+       "unit_weight": 20,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ],
+     [
+      "guest",
+      1,
+      1,
+      1,
+      20,
+      [
+       "7",
+       "yak",
+       "zed"
+      ],
+      100.0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "B_null_fullname",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "Sales",
+      "existing_id": 1,
+      "skip": null,
+      "changes": [
+       [
+        "Moderator",
+        "Line manager",
+        "None (matrix manager)"
+       ]
+      ]
+     }
+    ],
+    "current": {
+     "1": {
+      "Sales": {
+       "id": 1,
+       "cycle_id": 5,
+       "subject_id": 1,
+       "kpi_name": "Sales",
+       "bu_kpi_id": null,
+       "weightage": 20.0,
+       "method": "more",
+       "unit": "%",
+       "category": "",
+       "description": "",
+       "focus": null,
+       "rate1": null,
+       "rate2": null,
+       "rate3": null,
+       "rate4": null,
+       "rate5": null,
+       "threshold": null,
+       "target": 100,
+       "multiple": null,
+       "excellence": null
+      }
+     }
+    },
+    "queries": [
+     1,
+     1,
+     1,
+     2,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "id": "C_tab_root_xgroup",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT: X",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT: X",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT: X",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "",
+       "options": [],
+       "rec": null,
+       "alias_of": null,
+       "existing_id": null,
+       "kind": "info",
+       "status": "info",
+       "why": "xgroup",
+       "gkey": "info|pat: x",
+       "target_unit": "Other Unit",
+       "how": "Description names Other Unit",
+       "setup_id": null,
+       "setup_name": "PAT: X",
+       "unit_target": "",
+       "same": false,
+       "unit_weight": null,
+       "weight_rule": "",
+       "why_text": "Names Other Unit, another business group: it goes in as their own line."
+      }
+     ],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ]
+    ]
+   }
+  },
+  {
+   "id": "D_alias_empty_null_setup",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "",
+       "options": [
+        {
+         "kind": "saved",
+         "setup_id": 1,
+         "co": "Unit One",
+         "unit": "Unit One",
+         "setup_name": null,
+         "own_unit": true,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 10.0,
+         "value": "bu"
+        }
+       ],
+       "rec": "bu",
+       "alias_of": "",
+       "existing_id": null,
+       "how": "Library alias of None",
+       "kind": "own",
+       "setup_id": 1,
+       "setup_name": null,
+       "target_unit": "Unit One",
+       "gkey": "s|1",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "each person's own",
+       "unit_weight": 10.0,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ],
+     [
+      "weight",
+      1,
+      1,
+      {
+       "weightage": 20
+      }
+     ],
+     [
+      "covers",
+      1,
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E_lib_two_rows",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "",
+       "options": [
+        {
+         "kind": "new",
+         "setup_id": null,
+         "co": "Unit One",
+         "unit": "Unit One",
+         "setup_name": "PAT",
+         "lib_id": 1,
+         "bu_here": true,
+         "own_unit": true,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 20,
+         "gkey": "new|BG1|Unit One|pat",
+         "value": "new"
+        }
+       ],
+       "rec": "new",
+       "alias_of": null,
+       "existing_id": null,
+       "how": "BU-level in the library",
+       "kind": "new",
+       "setup_id": null,
+       "setup_name": "PAT",
+       "target_unit": "Unit One",
+       "gkey": "new|BG1|Unit One|pat",
+       "unit_target": "",
+       "same": false,
+       "weight_rule": "each person's own, from the file",
+       "unit_weight": null,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {
+      "new|BG1|Unit One|pat": {
+       "gkey": "new|BG1|Unit One|pat",
+       "bg": "BG1",
+       "co": "Unit One",
+       "unit": "Unit One",
+       "kpi": "PAT",
+       "lib_id": 1,
+       "bu_here": true,
+       "why": null,
+       "why_text": "",
+       "targets": [
+        {
+         "id": "5bc75526",
+         "n": 1,
+         "row": {
+          "row": 1,
+          "eid": "P0001",
+          "subject_id": 1,
+          "subject_name": "Person A",
+          "job": "Job",
+          "kpi_name": "PAT",
+          "base_name": "PAT",
+          "focus": null,
+          "description": "",
+          "business_group": "BG1",
+          "company": "Unit One",
+          "weightage": 20,
+          "method": "more",
+          "unit": "%",
+          "category": "",
+          "approver_ids": [
+           9
+          ],
+          "rate1": null,
+          "rate2": null,
+          "rate3": null,
+          "rate4": null,
+          "rate5": null,
+          "threshold": null,
+          "target": 100,
+          "multiple": null,
+          "excellence": null,
+          "existing_id": null,
+          "skip": null,
+          "changes": []
+         },
+         "scale": "Threshold \u2013 \u00b7 Target 100 %",
+         "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
+        }
+       ],
+       "default": "5bc75526"
+      }
+     },
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ],
+     [
+      "buNames",
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "E2_lib_two_rows_rev",
+   "expected": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "kpi_name": "PAT",
+      "existing_id": null,
+      "skip": null,
+      "changes": []
+     }
+    ],
+    "current": {},
+    "queries": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "m": {
+     "items": [
+      {
+       "key": "P0001|PAT",
+       "row": 1,
+       "eid": "P0001",
+       "name": "Person A",
+       "job": "Job",
+       "subject_id": 1,
+       "kpi_name": "PAT",
+       "unit": "Unit One",
+       "unit_co": "Unit One",
+       "file_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "weight": 20,
+       "snippet": "",
+       "options": [
+        {
+         "kind": "new",
+         "setup_id": null,
+         "co": "Unit One",
+         "unit": "Unit One",
+         "setup_name": "PAT",
+         "lib_id": 2,
+         "bu_here": true,
+         "own_unit": true,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 20,
+         "gkey": "new|BG1|Unit One|pat",
+         "value": "new"
+        }
+       ],
+       "rec": "new",
+       "alias_of": null,
+       "existing_id": null,
+       "how": "BU-level in the library",
+       "kind": "new",
+       "setup_id": null,
+       "setup_name": "PAT",
+       "target_unit": "Unit One",
+       "gkey": "new|BG1|Unit One|pat",
+       "unit_target": "",
+       "same": false,
+       "weight_rule": "each person's own, from the file",
+       "unit_weight": null,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {
+      "new|BG1|Unit One|pat": {
+       "gkey": "new|BG1|Unit One|pat",
+       "bg": "BG1",
+       "co": "Unit One",
+       "unit": "Unit One",
+       "kpi": "PAT",
+       "lib_id": 2,
+       "bu_here": true,
+       "why": null,
+       "why_text": "",
+       "targets": [
+        {
+         "id": "5bc75526",
+         "n": 1,
+         "row": {
+          "row": 1,
+          "eid": "P0001",
+          "subject_id": 1,
+          "subject_name": "Person A",
+          "job": "Job",
+          "kpi_name": "PAT",
+          "base_name": "PAT",
+          "focus": null,
+          "description": "",
+          "business_group": "BG1",
+          "company": "Unit One",
+          "weightage": 20,
+          "method": "more",
+          "unit": "%",
+          "category": "",
+          "approver_ids": [
+           9
+          ],
+          "rate1": null,
+          "rate2": null,
+          "rate3": null,
+          "rate4": null,
+          "rate5": null,
+          "threshold": null,
+          "target": 100,
+          "multiple": null,
+          "excellence": null,
+          "existing_id": null,
+          "skip": null,
+          "changes": []
+         },
+         "scale": "Threshold \u2013 \u00b7 Target 100 %",
+         "text": "Threshold \u2013 \u00b7 Target 100 % \u00b7 1 line"
+        }
+       ],
+       "default": "5bc75526"
+      }
+     },
+     "open": true,
+     "note": null
+    },
+    "calls": [
+     [
+      "cycleRefusal",
+      1,
+      {
+       "cycle_id": 5,
+       "carriers": "holders",
+       "weight_mode": "own"
+      },
+      5
+     ],
+     [
+      "buNames",
+      1
+     ]
+    ]
+   }
   }
  ]
 }

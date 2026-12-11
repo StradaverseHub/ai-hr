@@ -13,7 +13,7 @@ const cases = JSON.parse(readFileSync('scripts/onehr-parity/cases-midyear-13a.js
 type Row = Record<string, any>;
 const want = new Map<string, unknown>((fx.results as { id: string; expected: unknown }[]).map((r) => [r.id, r.expected]));
 const rows: Row[] = cases.cases;
-// Mutation round: perturbed copies of the base cases, answered by the same oracle (gen_cases_midyear_13a_extra.py).
+// Mutation round (the named hand-written mutants are in scripts/onehr-parity/mutants_midyear_13a.py; each names its killing case): perturbed copies of the base cases, answered by the same oracle (gen_cases_midyear_13a_extra.py).
 const fxExtra = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-13a-extra-cc994df2.json', 'utf8'));
 const extra: Row[] = JSON.parse(readFileSync('scripts/onehr-parity/cases-midyear-13a-extra.json', 'utf8')).cases;
 const wantExtra = new Map<string, unknown>((fxExtra.results as { id: string; expected: unknown }[]).map((r) => [r.id, r.expected]));
@@ -95,7 +95,7 @@ function run(c: Row): unknown {
   const hk = worldHooks(w, period.id, calls, sizes);
   const cls = ktiClassify(period, chk, hk.classify, deps(w));
   const current: Row = {};
-  for (const [sid, lines] of cls.current) current[String(sid)] = { ...lines };
+  for (const [sid, lines] of cls.current) current[String(sid)] = Object.fromEntries(lines);
   const out: Row = { valid: validOf(valid), current, queries: [...sizes] };
   if (c.kind === 'matches') {
     out.m = ktiBuMatches(period, chk, cls, me, hk.match, deps(w));
