@@ -415,3 +415,11 @@ no rows, `roundState` is none, so the open check refuses with the same words). T
 - Run: `python3 scripts/onehr-parity/yearend_3b3.py [--check]`; tests: `python3 -m unittest scripts/onehr-parity/tests/test_yearend_3b3.py` (about 165 s).
 - 217 cases. The unittest holds every guard tag to a Python mutant (all caught) and 3 EQUIVALENT entries (whole fixture unchanged). Five tags are documentary (`DOCUMENTARY`): positive tags and the unit gates that live in 3b-2's `_tb_round_actor`.
 - The read model is left for part 2.
+
+## Slice 3b-3 oracle (part 2a: the Round 2 read model)
+
+`yearend_3b3b.py` runs OneHR's real read-model defs at cc994df2 on synthetic sqlite worlds: `_tb_rounds_for_bg`, `_tb_round_open_pushed`, `_tb_round1_view`, `_tb_round_day`, `_tb_round_pushed`, `_tb_round_unit_view`, `_tb_round_bg_view`, `_tb_round_steps`, `_tb_round_perf_curve`, `_tb_round_pat_words`, `_tb_round_brief`, `_tb_round_say`, `_tb_r2_curve_dict`, `_tb_r2_as_round1`, with `_tb_initials`, `bgceo_box_sql` and the calibration gap helpers run as the real code. `cases_yearend_3b3b.py` writes `cases-yearend-3b3b.json`; the fixture `fixtures/yearend-3b3b-cc994df2.json` is derived by running, never hand-edited.
+
+- Run: `python3.11 scripts/onehr-parity/yearend_3b3b.py [--check]`; tests: `python3.11 -m unittest scripts/onehr-parity/tests/test_yearend_3b3b.py` (about 290 s).
+- 194 cases. 187 Python mutants (each must change a case carrying its guard tag), 20 EQUIVALENT entries each with its proof (whole fixture unchanged), 8 documentary tags (`DOCUMENTARY`: the line has no mutant that changes a result, or sits in Python itself).
+- Shims (every call recorded): `calibration_population_sql`, `calib_tolerance`, `calib_tol_size`, the journey scope helpers, `leader_ability_off`, `url_for`, `request`; see the file header. Not here (part 2b): `_tb_round_decorate`, `_tb_admin_round`.

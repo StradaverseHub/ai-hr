@@ -1,0 +1,352 @@
+"""Writes cases-yearend-3b3b.json: synthetic worlds for yearend_3b3b.py (Talent Box Round 2's read model: the unit list of a business
+group, the pushed units, the Round 1 record, the BG CEO's Round 2 view and steps, the curve block, the agent's words, the Round 1 card
+transform), each tagged with the guard it pins. Run once after an edit. Synthetic names only. Today is Thu 10 Dec 2026 12:00 MYT."""
+import json
+import os
+
+import cases_yearend_3b1 as b1
+from cases_yearend_3b1 import C, DB, FUT, LOCK, P, PAST, R, ST, U
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CASES = []
+CTX = {"$ctx": 0}
+LATE = "2026-12-10 17:00:00"          # UTC: 01:00 MYT on the 11th
+USERS = [{"id": 1, "role": "admin", "admin_bg": None, "bgceo_bg": None, "full_name": "Super One"},
+         {"id": 2, "role": "admin", "admin_bg": "BGA", "bgceo_bg": None, "full_name": "Admin Two"},
+         {"id": 3, "role": "user", "admin_bg": None, "bgceo_bg": "BGA", "full_name": "Ceo Mid", "company": "CoA", "business_group": "BGA"},
+         {"id": 4, "role": "user", "admin_bg": None, "bgceo_bg": "BGB", "full_name": "Ceo Other", "company": "CoE", "business_group": "BGB"},
+         {"id": 5, "role": "user", "admin_bg": None, "bgceo_bg": None, "full_name": "Plain Five"},
+         {"id": 6, "role": "admin", "admin_bg": None, "bgceo_bg": "BGA", "full_name": "Admin Ceo Six"},
+         {"id": 7, "role": "user", "admin_bg": None, "bgceo_bg": "", "full_name": "Blank Seven"}]
+
+
+def pop(*spec):
+    """(id, company, bg, extra) rows; an id may repeat the shape"""
+    out = []
+    for s in spec:
+        i, co, bg = s[:3]
+        out.append(dict({"id": i, "role": "user", "company": co, "business_group": bg, "full_name": "P%d" % i}, **(s[3] if len(s) > 3 else {})))
+    return out
+
+
+POPU = pop((11, "CoA", "BGA"), (12, "CoA", "BGA"), (13, "CoB", "BGA"), (14, "CoC", "BGA"), (15, "CoD", "BGA"), (16, "CoE", "BGB"),
+           (17, None, "BGA"), (18, "CoA", "BGA", {"role": "admin"}), (19, "CoA", "BGA", {"left_at": "2026-01-01"}),
+           (20, "CoB", "BGA", {"bgceo_bg": "BGB"}), (21, "", "BGA"))
+
+
+def rd(i, co, **kw):
+    return R(i, co, **dict(dict(actual=5.0, mode="bgceo", due_at=FUT, curve_before="normal", curve_after="positive"), **kw))
+
+
+def W(rounds=(), **t):
+    return dict({"users": USERS + POPU, "tb_rounds": list(rounds)}, **t)
+
+
+STATES = W([rd(1, "CoA"), rd(2, "CoB", due_at=PAST), rd(3, "CoC", locked_at=LOCK), rd(4, "CoD", mode="admin", due_at=None)])
+PUSH = W([rd(1, "CoA", r1_taken_at="2026-12-09 20:00:00"), rd(2, "CoB", due_at=PAST), rd(3, "CoC", locked_at="2026-12-09 20:00:00"),
+          rd(4, "CoD", mode="admin", due_at=None)],
+         tb_round1_marks=[{"round_id": 1, "subject_id": 11, "perf_band": "ME", "pot_band": "Mid", "category": "Solid Core"},
+                          {"round_id": 1, "subject_id": 12, "perf_band": "AE", "pot_band": "High", "category": None}])
+NOPUSH = W([rd(1, "CoA", mode="admin", due_at=None)])
+
+
+def case(cid, guards, calls, world=None, stubs=None, ctx=None):
+    CASES.append({"id": cid, "guards": guards, "world": world if world is not None else STATES, "stubs": dict(ST, **(stubs or {})),
+                  "ctx": ctx or b1.ctx(None, None), "calls": calls})
+
+
+def call(fn, *args, **kw):
+    return dict({"fn": fn, "args": list(args)}, **kw)
+
+
+def one(cid, guards, fn, *args, world=None, stubs=None, ctx=None, **kw):
+    case(cid, guards, [call(fn, *args, **kw)], world, stubs, ctx)
+
+
+# ---------------- _tb_rounds_for_bg
+RB = lambda bg="BGA", p=P: call("_tb_rounds_for_bg", DB, p, bg)   # noqa: E731
+one("rb-states", ["rb-states", "rb-hold", "rb-counts", "rb-order", "rb-people", "rb-pop-admin", "rb-pop-left", "rb-pop-bgceo-seat",
+                  "rb-pop-nocompany", "rb-label"], "_tb_rounds_for_bg", DB, P, "BGA")
+one("rb-waiting", ["rb-hold", "rb-shifted", "rb-curve-null"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=W([rd(1, "CoA", mode=None, due_at=None), rd(2, "CoB", mode=None, due_at=None, curve_after="normal"),
+             rd(4, "CoD", actual=None, mode="bgceo", curve_before=None, curve_after="positive")]))
+one("rb-shifted-null", ["rb-shifted", "rb-curve-null", "rb-shifted-null"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=W([rd(1, "CoA", curve_before=None, curve_after="normal"), rd(2, "CoB", curve_before="normal", curve_after=None),
+             rd(3, "CoC", curve_before=None, curve_after=None), rd(4, "CoD", curve_before="", curve_after="")]))
+one("rb-unknown-bg", ["rb-bg-none"], "_tb_rounds_for_bg", DB, P, "BGX")
+one("rb-other-bg", ["rb-bg-key", "rb-label"], "_tb_rounds_for_bg", DB, P, "BGB",
+    world=W([rd(1, "CoA"), rd(5, "CoE", bg="BGB")]))
+one("rb-other-period", ["rb-round-period"], "_tb_rounds_for_bg", DB, 55, "BGA")
+one("rb-round-other-period", ["rb-round-period"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=W([dict(rd(1, "CoA"), period_id=99, cycle_id=98)]))
+FIG = W([rd(1, "CoA", forecast_pct=0.125, actual_pct=2.5, remark="why", actual_remark="act", opened_at="2026-12-08 01:00:00",
+            emailed_at="2026-12-08 02:00:00", reminded_at="2026-12-09 02:00:00", cleared_bg_lock=2),
+         rd(2, "CoB", forecast_pct=100.0, actual_pct=33.333333), rd(3, "CoC", forecast_pct=None, actual_pct=0.0),
+         rd(4, "CoD", forecast_pct=12.345, actual_pct=None)],
+        pm_pbt_achievement=[{"cycle_id": P, "business_group": "BGA", "company": "CoA", "achievement_pct": 85.5},
+                            {"cycle_id": P, "business_group": "BGA", "company": "CoD", "achievement_pct": 0.125},
+                            {"cycle_id": 99, "business_group": "BGA", "company": "CoB", "achievement_pct": 70.0},
+                            {"cycle_id": P, "business_group": "BGB", "company": "CoC", "achievement_pct": 71.0}])
+one("rb-figures", ["rb-forecast-text", "rb-actual-text", "rb-pat", "rb-pat-scope", "rb-flags", "rb-cleared", "rb-actual-none"], "_tb_rounds_for_bg", DB, P, "BGA", world=FIG)
+one("rb-pat-only", ["rb-forecast-text", "rb-pat"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=W([], pm_pbt_achievement=[{"cycle_id": P, "business_group": "BGA", "company": "CoA", "achievement_pct": 0.125},
+                                    {"cycle_id": P, "business_group": "BGA", "company": "CoB", "achievement_pct": 12.345},
+                                    {"cycle_id": P, "business_group": "BGA", "company": "CoC", "achievement_pct": 100.0},
+                                    {"cycle_id": P, "business_group": "BGA", "company": "CoD", "achievement_pct": None}]))
+for cid, due, g in (("rb-due-utc", FUT, ["rb-due"]), ("rb-due-cross-day", LATE, ["rb-due", "rb-due-myt"]), ("rb-due-null", None, ["rb-due-empty"]),
+                    ("rb-due-blank", "", ["rb-due-empty"])):
+    one(cid, g, "_tb_rounds_for_bg", DB, P, "BGA", world=W([rd(1, "CoA", due_at=due)]))
+LOCKROWS = [{"period_id": P, "business_group": "BGA", "company": "CoB", "locked_at": LOCK, "locked_by": 3},
+            {"period_id": 99, "business_group": "BGA", "company": "CoC", "locked_at": LOCK, "locked_by": 3},
+            {"period_id": P, "business_group": "BGB", "company": "CoD", "locked_at": LOCK, "locked_by": 3}]
+ALLRD = [rd(1, "CoA"), rd(2, "CoB"), rd(3, "CoC"), rd(4, "CoD")]
+SES = lambda t, cyc, tier="bgceo", key="BGA", at=LOCK: {"cycle_id": cyc, "tier": tier, "scope_key": key, "business_group": "BGA", "locked_at": at}   # noqa: E731,E501
+one("rb-bu-locks", ["rb-bu-lock", "rb-bu-lock-scope"], "_tb_rounds_for_bg", DB, P, "BGA", world=W(ALLRD, talent_box_bu_locks=LOCKROWS))
+one("rb-whole-lock", ["rb-whole", "rb-whole-both"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=W(ALLRD, pm_calibration_sessions=[SES("pm", P)], calibration_sessions=[SES("c", C)]))
+for cid, pm, cs, g in (("rb-whole-pm-only", [SES("pm", P)], [], ["rb-whole-both"]), ("rb-whole-cal-only", [], [SES("c", C)], ["rb-whole-both"]),
+                       ("rb-whole-wrong-cycle", [SES("pm", C)], [SES("c", P)], ["rb-whole-cycle"]),
+                       ("rb-whole-wrong-tier", [SES("pm", P, tier="buceo")], [SES("c", C, tier="buceo")], ["rb-whole-tier"]),
+                       ("rb-whole-wrong-key", [SES("pm", P, key="BGB")], [SES("c", C, key="BGB")], ["rb-whole-key"]),
+                       ("rb-whole-unlocked", [SES("pm", P, at=None)], [SES("c", C, at=None)], ["rb-whole-locked"])):
+    one(cid, g, "_tb_rounds_for_bg", DB, P, "BGA", world=W(ALLRD, pm_calibration_sessions=pm, calibration_sessions=cs))
+RELW = lambda **t: W(ALLRD, **t)   # noqa: E731
+one("rb-release-three-tables", ["rb-rel-leader", "rb-rel-result", "rb-rel-talent", "rb-rel-cycles"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=RELW(leader_releases=[{"subject_id": 11, "cycle_id": P}], result_releases=[{"subject_id": 13, "cycle_id": C}],
+               talent_releases=[{"subject_id": 14, "cycle_id": 99}]))
+one("rb-release-talent", ["rb-rel-talent", "rb-rel-bg"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=RELW(talent_releases=[{"subject_id": 15, "cycle_id": C}, {"subject_id": 16, "cycle_id": C}]))
+one("rb-release-none", ["doc-rb-release-none"], "_tb_rounds_for_bg", DB, P, "BGA", world=RELW())
+one("rb-release-nocompany", ["rb-rel-nocompany"], "_tb_rounds_for_bg", DB, P, "BGA", world=RELW(leader_releases=[{"subject_id": 17, "cycle_id": P}]))
+JB = lambda cyc, lead="CoA", mem=("CoA", "CoB"), cof="CoA": [   # noqa: E731
+    {"cycle_id": cyc, "business_group": "BGA", "company": m, "lead": lead, "curve_of": cof if m == mem[0] else None} for m in mem]
+one("rb-join-cycle", ["rb-join-seen", "rb-join-people", "rb-join-lock-all", "rb-join-release", "rb-bu-lock"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=W([rd(1, "CoA"), rd(2, "CoB"), rd(3, "CoC")], calib_unit_joins=JB(C),
+            talent_box_bu_locks=[LOCKROWS[0]], pm_pbt_achievement=[{"cycle_id": P, "business_group": "BGA", "company": "CoA", "achievement_pct": 60.0}],
+            result_releases=[{"subject_id": 13, "cycle_id": C}]))
+one("rb-join-period-only", ["rb-join-cycle-id"], "_tb_rounds_for_bg", DB, P, "BGA", world=W([rd(1, "CoA"), rd(2, "CoB")], calib_unit_joins=JB(P)))
+one("rb-join-no-cycle", ["rb-join-cycle-id", "rb-cycle-fallback"], "_tb_rounds_for_bg", DB, P, "BGA", world=W([rd(1, "CoA"), rd(2, "CoB")], calib_unit_joins=JB(P)),
+    stubs={"active_cycle": None})
+one("rb-join-partial", ["rb-join-r0", "rb-join-people"], "_tb_rounds_for_bg", DB, P, "BGA", world=W([rd(1, "CoA")], calib_unit_joins=JB(C)))
+one("rb-join-both-locked", ["rb-join-lock-all"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=W([rd(1, "CoA"), rd(2, "CoB")], calib_unit_joins=JB(C), talent_box_bu_locks=LOCKROWS[:1] + [dict(LOCKROWS[0], company="CoA")]))
+one("rb-join-follow", ["rb-join-follow", "rb-pat"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=W([], calib_unit_joins=JB(C, cof="CoB"), pm_pbt_achievement=[{"cycle_id": P, "business_group": "BGA", "company": "CoA", "achievement_pct": 10.0},
+                                                                       {"cycle_id": P, "business_group": "BGA", "company": "CoB", "achievement_pct": 20.0}]))
+one("rb-join-lead-second", ["rb-join-seen", "rb-order"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=W([rd(3, "CoC"), rd(4, "CoD")], calib_unit_joins=JB(C, lead="CoD", mem=("CoC", "CoD"), cof="CoD")))
+
+# ---------------- _tb_round_open_pushed
+one("op-states", ["op-bgceo-open"], "_tb_round_open_pushed", DB, P, "BGA", world=W([rd(1, "CoA"), rd(2, "CoB", due_at=PAST), rd(3, "CoC", locked_at=LOCK),
+                                                                                    rd(4, "CoD", mode="admin", due_at=None)]))
+one("op-none", ["op-bgceo-open"], "_tb_round_open_pushed", DB, P, "BGA", world=NOPUSH)
+one("op-other-bg", ["op-bg"], "_tb_round_open_pushed", DB, P, "BGB", world=W([rd(1, "CoA")]))
+
+# ---------------- _tb_round1_view
+R1W = W([rd(1, "CoA", r1_taken_at="2026-12-09 20:00:00"), rd(2, "CoB")],
+        tb_round1_marks=[{"round_id": 1, "subject_id": 11, "perf_band": "ME", "pot_band": "Mid", "category": "Solid Core"},
+                         {"round_id": 1, "subject_id": 12, "perf_band": None, "pot_band": "High", "category": None},
+                         {"round_id": 2, "subject_id": 13, "perf_band": "AE", "pot_band": "Low", "category": "Star"},
+                         {"round_id": 9, "subject_id": 14, "perf_band": "AE", "pot_band": "Low", "category": "Star"}])
+for cid, g, ids in (("r1-one", ["r1-ids", "r1-marks"], [1]), ("r1-two", ["r1-ids"], [1, 2]), ("r1-string-ids", ["r1-int"], ["1", "2"]),
+                    ("r1-empty", ["r1-empty"], []), ("r1-none", ["r1-empty"], None), ("r1-no-round", ["r1-orphan-marks"], [9]),
+                    ("r1-unknown", ["r1-ids"], [77]), ("r1-mixed", ["r1-orphan-marks", "r1-ids"], [1, 9])):
+    one(cid, g, "_tb_round1_view", DB, ids, world=R1W)
+
+# ---------------- _tb_round_day
+for cid, g, a in (("day-on", ["day-on"], [None, "2026-12-09"]), ("day-on-slice", ["day-on-slice"], [None, "2026-12-09 23:00:00"]),
+                  ("day-on-first", ["day-on-first"], ["2026-12-01 01:00:00", "2026-12-09"]), ("day-on-bad", ["day-on-bad"], [None, "2026-02-30"]),
+                  ("day-on-garbage", ["day-on-bad"], [None, "garbage"]), ("day-on-space", ["day-on-bad"], [None, " "]),
+                  ("day-on-single-digit", ["day-on-nopad"], [None, "2026-12-01"]), ("day-on-year", ["doc-day-on-year"], [None, "2027-01-01"]),
+                  ("day-raw", ["day-raw"], ["2026-12-09 01:00:00"]), ("day-raw-cross", ["day-raw-8h"], ["2026-12-09 20:00:00"]), ("day-raw-noon", ["day-raw-8h"], ["2026-12-09 16:30:00"]),
+                  ("day-raw-month", ["day-raw-8h", "day-on-nopad"], ["2026-11-30 17:00:00"]), ("day-raw-t", ["day-raw-parse"], ["2026-12-09T20:00"]),
+                  ("day-raw-garbage", ["day-raw-parse"], ["not a time"]), ("day-none", ["day-empty"], []), ("day-none-both", ["day-empty"], [None, None]),
+                  ("day-on-empty-raw", ["day-on-first", "day-raw"], ["2026-12-09 20:00:00", ""]), ("day-raw-blank", ["day-empty"], [""])):
+    one(cid, g, "_tb_round_day", *a)
+
+# ---------------- _tb_round_pushed (+ the request cache)
+for cid, g, a in (("pu-no-pid", ["pu-guard"], (None, "BGA")), ("pu-zero-pid", ["pu-guard"], (0, "BGA")), ("pu-no-bg", ["pu-guard"], (P, "")),
+                  ("pu-none-bg", ["pu-guard"], (P, None))):
+    one(cid, g, "_tb_round_pushed", DB, *a, world=PUSH)
+one("pu-states", ["pu-mode", "pu-shown", "pu-units"], "_tb_round_pushed", DB, P, "BGA", world=W([rd(1, "CoA"), rd(2, "CoB", due_at=PAST), rd(3, "CoC", locked_at=LOCK),
+                                                                                                    rd(4, "CoD", mode="admin", due_at=None)]))
+one("pu-waiting-hidden", ["pu-shown", "pu-units"], "_tb_round_pushed", DB, P, "BGA", world=W([rd(1, "CoA", curve_before="negative", mode="bgceo", actual=None),
+                                                                                    rd(2, "CoB", mode=None, due_at=None)]))
+one("pu-admin-only", ["pu-mode", "pu-cheap-read"], "_tb_round_pushed", DB, P, "BGA", world=NOPUSH)
+one("pu-other-period", ["doc-pu-other-period"], "_tb_round_pushed", DB, 55, "BGA", world=PUSH)
+one("pu-unknown-bg", ["doc-pu-unknown-bg"], "_tb_round_pushed", DB, P, "BGX", world=PUSH)
+DEL = {"exec": "DELETE FROM tb_rounds", "sameRequest": True}
+INS = {"exec": "INSERT INTO tb_rounds(id, period_id, cycle_id, business_group, company, actual_pct, mode, due_at, curve_before, curve_after) "
+               "VALUES (9, %d, %d, 'BGA', 'CoA', 5.0, 'bgceo', '%s', 'normal', 'positive')" % (P, C, FUT), "sameRequest": True}
+PU = lambda **kw: call("_tb_round_pushed", DB, P, "BGA", **kw)   # noqa: E731
+case("pu-cache-hit", ["pu-cache"], [PU(), DEL, PU(sameRequest=True)], PUSH)
+case("pu-cache-new-request", ["pu-cache"], [PU(), DEL, PU()], PUSH)
+case("pu-cache-empty-kept", ["pu-cache", "pu-cache-empty"], [PU(), INS, PU(sameRequest=True), PU()], W())
+case("pu-no-request-no-cache", ["pu-cache-context"], [PU(noRequest=True), DEL, PU(noRequest=True, sameRequest=True)], PUSH)
+case("pu-cache-key", ["pu-cache-key"], [PU(), call("_tb_round_pushed", DB, P, "BGB", sameRequest=True), call("_tb_round_pushed", DB, 55, "BGA", sameRequest=True)], PUSH)
+
+# ---------------- _tb_round_unit_view
+XV = lambda **kw: dict({"key": "CoA", "label": "Alpha", "members": ["CoA", "CoB"], "state": "open", "forecast_text": "85%", "actual_text": "62%",   # noqa: E731
+                        "forecast_pct": 85.0, "curve_before_label": "Normal", "curve_after_label": "Negatively skewed", "curve_before": "normal",
+                        "curve_after": "negative", "due_on": "2026-12-09", "locked_at": None, "round_ids": [1, 2], "people": 7}, **kw)
+for cid, g, x in (("uv-open", ["uv-fields", "uv-due"], XV()), ("uv-keys-null", ["uv-key-default"], XV(curve_before=None, curve_after=None)),
+                  ("uv-keys-blank", ["uv-key-default"], XV(curve_before="", curve_after="")), ("uv-no-due", ["uv-due-empty"], XV(due_on="")),
+                  ("uv-locked", ["uv-locked"], XV(state="locked", locked_at="2026-12-09 20:00:00")),
+                  ("uv-locked-blank", ["uv-locked-empty"], XV(state="locked", locked_at="")),
+                  ("uv-due-bad", ["uv-due"], XV(due_on="2026-13-45")), ("uv-forecast-null", ["uv-fields"], XV(forecast_pct=None, forecast_text="not entered", actual_text=""))):
+    one(cid, g, "_tb_round_unit_view", x)
+
+# ---------------- _tb_round_bg_view / _tb_round_steps
+BV = lambda me, co, **kw: call("_tb_round_bg_view", DB, U(me), CTX, co, **kw)   # noqa: E731
+case("bv-open", ["bv-view", "bv-r1-day", "bv-can-suggest", "bv-urls", "bv-lock-by"], [BV(3, "CoA"), BV(3, "CoA", sameRequest=True)], PUSH)
+case("bv-member-match", ["bv-on-member"], [BV(3, "CoB")], W([rd(1, "CoA"), rd(2, "CoB")], calib_unit_joins=JB(C)))
+case("bv-key-match", ["bv-on-key"], [BV(3, "CoA")], W([rd(1, "CoA"), rd(2, "CoB")], calib_unit_joins=JB(C)))
+for cid, g, co in (("bv-no-unit-none", ["bv-on-empty"], None), ("bv-no-unit-blank", ["bv-on-empty"], ""), ("bv-not-pushed-unit", ["bv-on-miss"], "CoD"),
+                   ("bv-unknown-unit", ["bv-on-miss"], "CoZ")):
+    case(cid, g, [BV(3, co)], PUSH)
+for cid, g, v, co in (("bv-rtab-1", ["bv-tab1"], {"rtab": "1"}, "CoA"), ("bv-rtab-spaced", ["bv-tab-strip"], {"rtab": " 1 "}, "CoA"),
+                      ("bv-rtab-2", ["bv-tab1"], {"rtab": "2"}, "CoA"), ("bv-rtab-blank", ["bv-tab-strip"], {"rtab": ""}, "CoA"),
+                      ("bv-rtab-none", ["bv-tab-strip"], {}, "CoA"), ("bv-rtab-no-unit", ["bv-tab-needs-unit"], {"rtab": "1"}, "CoD"),
+                      ("bv-rtab-no-marks", ["bv-tab-needs-marks"], {"rtab": "1"}, "CoB")):
+    case(cid, g, [BV(3, co, values=v)], PUSH)
+case("bv-rtab-no-request", ["bv-tab-needs-request"], [BV(3, "CoA", values={"rtab": "1"}, noRequest=True)], PUSH)
+case("bv-states", ["bv-readonly", "bv-can-suggest", "bv-counts", "bv-all-locked"], [BV(3, "CoB"), BV(3, "CoC")], PUSH)
+case("bv-fit-off", ["bv-fit-off"], [BV(3, "CoA")], PUSH, {"ability_off": True})
+for cid, g, me in (("bv-plain", ["bv-seat"], 5), ("bv-other-seat", ["bv-seat"], 4), ("bv-super", ["bv-seat"], 1), ("bv-admin-ceo", ["bv-seat"], 6),
+                   ("bv-blank-seat", ["bv-seat"], 7), ("bv-admin-bg", ["bv-seat"], 2)):
+    case(cid, g, [BV(me, "CoA")], PUSH)
+case("bv-no-push", ["bv-none"], [BV(3, "CoA")], NOPUSH)
+case("bv-other-bg-ctx", ["doc-bv-other-bg-ctx"], [BV(3, "CoA")], PUSH, ctx=b1.ctx(None, None, bg="BGB"))
+case("bv-other-period-ctx", ["bv-period"], [BV(3, "CoA")], PUSH, ctx=dict(b1.ctx(None, None), period={"id": P - 1}))
+ALLOCK = W([rd(1, "CoA", locked_at=LOCK), rd(2, "CoB", locked_at=LOCK)])
+case("bv-all-locked", ["bv-all-locked", "bv-counts"], [BV(3, "CoA")], ALLOCK)
+case("bv-lock-by-min", ["bv-lock-by"], [BV(3, "CoA")], W([rd(1, "CoA", due_at="2026-12-12 05:00:00"), rd(2, "CoB", due_at="2026-12-11 05:00:00"),
+                                                           rd(3, "CoC", due_at=None), rd(4, "CoD", due_at=PAST)]))
+case("bv-lock-by-none", ["bv-lock-by"], [BV(3, "CoA")], W([rd(1, "CoA", due_at=None, locked_at=None)]))
+case("bv-due-n", ["bv-counts"], [BV(3, "CoA")], W([rd(1, "CoA", due_at=PAST), rd(2, "CoB", due_at=PAST), rd(3, "CoC")]))
+MJ = W([rd(1, "CoA", r1_taken_at=None), rd(2, "CoB", r1_taken_at="2026-12-08 20:00:00"), rd(3, "CoC", r1_taken_at="2026-12-09 20:00:00")], calib_unit_joins=JB(C, mem=("CoA", "CoB", "CoC")),
+       tb_round1_marks=[{"round_id": 1, "subject_id": 11, "perf_band": "ME", "pot_band": "Mid", "category": "A"},
+                        {"round_id": 1, "subject_id": 12, "perf_band": "BE", "pot_band": "Low", "category": "D"},
+                        {"round_id": 2, "subject_id": 11, "perf_band": "AE", "pot_band": "High", "category": "B"},
+                        {"round_id": 2, "subject_id": 13, "perf_band": "UA", "pot_band": "Low", "category": "C"}])
+case("bv-joined-marks", ["bv-marks-merge", "bv-r1-day-first"], [BV(3, "CoA")], MJ)
+case("bv-r1-day-none", ["doc-bv-r1-day-none"], [BV(3, "CoA")], W([rd(1, "CoA", r1_taken_at=None)], tb_round1_marks=[{"round_id": 1, "subject_id": 11, "perf_band": "ME", "pot_band": "Mid", "category": "X"}]))
+for cid, g, tier, co, vals, w in (("st-open", ["st-steps", "st-lock-by", "st-has-r1"], "bgceo", "CoA", {}, PUSH),
+                                  ("st-tab1", ["st-tab"], "bgceo", "CoA", {"rtab": "1"}, PUSH),
+                                  ("st-no-marks", ["st-has-r1"], "bgceo", "CoB", {}, PUSH),
+                                  ("st-no-unit", ["st-has-r1"], "bgceo", None, {}, PUSH),
+                                  ("st-wrong-tier", ["st-tier"], "buceo", "CoA", {}, PUSH),
+                                  ("st-no-scope", ["st-scope"], None, "CoA", {}, PUSH),
+                                  ("st-no-push", ["st-none"], "bgceo", "CoA", {}, NOPUSH),
+                                  ("st-all-locked", ["st-r2-done"], "bgceo", "CoA", {}, ALLOCK),
+                                  ("st-no-lock-by", ["st-lock-by-empty"], "bgceo", "CoA", {}, W([rd(1, "CoA", due_at=None)]))):
+    case(cid, g, [call("_tb_round_steps", DB, U(3), values=vals)], w, {"scope_tier": tier, "journey_company": co})
+case("st-not-seat", ["st-tier"], [call("_tb_round_steps", DB, U(5))], PUSH, {"scope_tier": "bgceo", "journey_company": "CoA"})
+
+# ---------------- _tb_round_perf_curve
+PD = lambda *v: dict(zip(["UA", "BE", "ME", "AE", "OU"], v))   # noqa: E731
+for cid, g, pd, key, pct, st in (
+        ("pc-normal", ["pc-fields", "pc-gaps"], PD(1, 2, 14, 2, 1), "normal", 85.0, {}),
+        ("pc-positive", ["pc-curve-key"], PD(0, 1, 12, 5, 2), "positive", 130.0, {}),
+        ("pc-negative", ["pc-curve-key"], PD(2, 5, 12, 1, 0), "negative", 40.5, {}),
+        ("pc-half-even", ["pc-gaps"], PD(0, 0, 8, 1, 1), "normal", 70.0, {}),
+        ("pc-half-even-2", ["pc-gaps"], PD(0, 1, 5, 2, 2), "positive", None, {}),
+        ("pc-pct-null", ["pc-entered"], PD(1, 1, 6, 1, 1), "normal", None, {}),
+        ("pc-pct-zero", ["pc-entered"], PD(1, 1, 6, 1, 1), "normal", 0, {}),
+        ("pc-empty", ["pc-empty", "pc-total"], PD(0, 0, 0, 0, 0), "normal", 50.0, {}),
+        ("pc-tol-zero", ["pc-breaches", "pc-tol"], PD(5, 0, 5, 0, 0), "normal", 50.0, {"tol": 0}),
+        ("pc-tol-wide", ["pc-breaches"], PD(5, 0, 5, 0, 0), "normal", 50.0, {"tol": 9}),
+        ("pc-tol-size", ["pc-tol-size"], PD(1, 1, 6, 1, 1), "normal", 50.0, {"tol_size": 2}),
+        ("pc-unknown-key", ["pc-key-label"], PD(1, 1, 6, 1, 1), "weird", 50.0, {}),
+        ("pc-missing-band", ["pc-gaps"], {"UA": 1, "BE": 1, "ME": 6}, "normal", 50.0, {})):
+    one(cid, g, "_tb_round_perf_curve", pd, key, pct, stubs=st)
+
+# ---------------- words
+V = lambda **kw: dict({"label": "Alpha", "state": "open", "forecast": "85%", "actual": "62%", "before": "Normal", "after": "Negatively skewed",   # noqa: E731
+                       "due": "Wed 9 Dec", "locked": "Tue 8 Dec"}, **kw)
+for cid, g, v in (("pw-full", ["pw-words"], V()), ("pw-forecast-blank", ["pw-forecast-default"], V(forecast="")), ("pw-forecast-none", ["pw-forecast-default"], V(forecast=None)),
+                  ("pw-actual-blank", ["pw-actual-default"], V(actual="")), ("pw-before-blank", ["pw-before-default"], V(before="")),
+                  ("pw-after-none", ["pw-after-default"], V(after=None))):
+    one(cid, g, "_tb_round_pat_words", v)
+R2 = lambda units, unit=None, **kw: {"round2": dict({"units": units, "unit": unit}, **kw)}   # noqa: E731
+OPENV, DUEV, LOCKV = V(), V(state="due"), V(state="locked")
+BR = [("br-none", ["br-empty"], None), ("br-empty-dict", ["br-empty"], {}), ("br-round2-none", ["br-empty"], {"round2": None}),
+      ("br-no-unit", ["br-off-unit"], R2([OPENV])), ("br-open", ["br-open", "br-units-count", "br-tab1"], R2([OPENV, DUEV, LOCKV], OPENV, tab="2")),
+      ("br-due", ["br-due"], R2([DUEV], DUEV, tab="2")), ("br-locked", ["br-locked"], R2([LOCKV], LOCKV, tab="2")),
+      ("br-locked-blank", ["br-locked-default"], R2([V(state="locked", locked="")], V(state="locked", locked=""), tab="2")),
+      ("br-tab1", ["br-tab1", "br-r1-day"], R2([OPENV], OPENV, tab="1", r1_day="Tue 8 Dec")),
+      ("br-tab1-noday", ["br-tab1", "br-r1-day"], R2([OPENV], OPENV, tab="1", r1_day="")),
+      ("br-tab1-before-blank", ["br-tab1-normal"], R2([V(before="")], V(before=""), tab="1")),
+      ("br-no-tab", ["br-tab-default"], R2([OPENV], OPENV))]
+for cid, g, ov in BR:
+    one(cid, g, "_tb_round_brief", ov)
+for cid, g, ov in (("sy-none", ["sy-empty"], None), ("sy-empty", ["sy-empty"], {}), ("sy-one", ["sy-one"], R2([OPENV])),
+                   ("sy-many", ["sy-many"], R2([OPENV, DUEV, LOCKV])), ("sy-open", ["sy-open"], R2([OPENV], OPENV)),
+                   ("sy-open-blanks", ["sy-open-default"], R2([V(forecast="", actual="", before="", after="")], V(forecast="", actual="", before="", after=""))),
+                   ("sy-due", ["sy-due"], R2([DUEV], DUEV)), ("sy-locked", ["sy-locked"], R2([LOCKV], LOCKV))):
+    one(cid, g, "_tb_round_say", ov)
+
+# ---------------- _tb_r2_curve_dict / _tb_initials
+TG = {"UA": 1, "BE": 0, "ME": -1, "AE": 0, "OU": 0}
+for cid, g, a, st in (("cd-n", ["cd-fields", "cd-total"], [PD(1, 2, 14, 2, 1), {"UA": 5}, ["UA", "BE"], {"UA": "U"}, "lab", TG], {}),
+                      ("cd-empty", ["cd-breach-empty"], [PD(0, 0, 0, 0, 0), {}, [], {}, "lab", TG], {}),
+                      ("cd-tol0", ["cd-breach"], [PD(1, 2, 14, 2, 1), {}, ["UA"], {}, "lab", TG], {"tol": 0}),
+                      ("cd-tol-size", ["cd-tol-size"], [PD(1, 2, 14, 2, 1), {}, ("UA",), {}, "lab", TG], {"tol_size": 3})):
+    one(cid, g, "_tb_r2_curve_dict", *a, stubs=st)
+for cid, name in (("in-two", "Aa Bb"), ("in-three", "Aa Mid Cc"), ("in-one", "Aa"), ("in-none", None), ("in-blank", "  "), ("in-digit", "1st Aa"),
+                  ("in-nonascii", "Élan Bb"), ("in-lower", "aa bb"), ("in-only-nonalpha", "123 456"), ("in-int", 12), ("in-spaces", "  Aa   Bb  ")):
+    one(cid, ["in-initials"], "_tb_initials", name)
+
+# ---------------- _tb_r2_as_round1
+CELLS = [(g, p) for g in ("low", "mid", "high") for p in ("Low", "Mid", "High")]
+
+
+def payload(people=None, **kw):
+    cells = []
+    for g, p in CELLS:
+        k = "%s|%s" % (g, p)
+        cells.append({"key": k, "pot": p, "col": g, "n": 0, "moved": 9, "faces": ["x"],
+                      "people": (people or {}).get(k, [])})
+    out = {"cells": cells, "rows": [{"key": p, "n": 0} for p in ("Low", "Mid", "High")], "cols": [{"key": g, "n": 0} for g in ("low", "mid", "high")],
+           "moved_n": 5, "perf_curve": {"curve": {"scope": "company", "label": "live"}}}
+    out.update(kw)
+    return out
+
+
+def pe(i, perf, pot, cat="Solid Core", name=None, **kw):
+    return dict({"id": i, "name": name if name is not None else "Pn%d Xx" % i, "perf": perf, "pot": pot, "category": cat, "moved": True, "up": True,
+                 "from_cat": "old", "from_key": "k"}, **kw)
+
+
+MK = lambda perf, pot, cat: {"perf": perf, "pot": pot, "category": cat}   # noqa: E731
+RU = {"curve_before": "positive", "forecast_pct": 84.0}
+A1 = lambda payload_, marks, ru=RU: call("_tb_r2_as_round1", payload_, {"$marks": marks}, ru, pin=[0])   # noqa: E731
+PEOPLE = {"mid|Mid": [pe(11, "ME", "Mid"), pe(12, "ME", "Mid", cat=None), pe(13, "ME", "Mid")], "high|High": [pe(14, "AE", "High")], "low|Low": [pe(15, "UA", "Low")]}
+for cid, g, pl, marks, ru in (
+        ("a1-moves-back", ["a1-key-int", "a1-place", "a1-reset-moved", "a1-counts", "a1-faces"], payload(PEOPLE),
+         {"11": MK("AE", "High", "Star"), "13": MK("BE", "Low", "Core")}, RU),
+        ("a1-category-fallback", ["a1-category-fallback"], payload(PEOPLE), {"11": MK("AE", "High", None)}, RU),
+        ("a1-no-mark", ["a1-no-mark"], payload(PEOPLE), {}, RU),
+        ("a1-mark-no-perf", ["a1-mark-complete"], payload(PEOPLE), {"11": MK(None, "High", "Star"), "13": MK("AE", None, "Star"), "12": MK("", "High", "S")}, RU),
+        ("a1-mark-unknown-cell", ["a1-cell-known"], payload(PEOPLE), {"11": MK("ZZ", "High", "Star"), "13": MK("AE", "Top", "Star")}, RU),
+        ("a1-mark-other-person", ["a1-key-int"], payload(PEOPLE), {"99": MK("AE", "High", "Star")}, RU),
+        ("a1-faces-four", ["a1-faces"], payload({"mid|Mid": [pe(i, "ME", "Mid", name=n) for i, n in ((21, "Aa Bb"), (22, "Cc"), (23, "1x Dd Ee"), (24, "Ff Gg"), (25, "Hh Ii"), (26, "Jj Kk"))]}), {}, RU),
+        ("a1-face-noname", ["a1-faces"], payload({"mid|Mid": [pe(21, "ME", "Mid", name="")]}), {}, RU),
+        ("a1-bands-count", ["a1-bands", "a1-perf-curve", "a1-pot-curve", "a1-pat"], payload({"low|Low": [pe(1, "UA", "Low"), pe(2, "BE", "Low")], "mid|Mid": [pe(3, "ME", "Mid")],
+                                                                                          "high|High": [pe(4, "AE", "High"), pe(5, "OU", "High"), pe(6, "XX", "Zz")]}), {}, RU),
+        ("a1-curve-none", ["a1-key-default", "a1-entered"], payload(PEOPLE), {}, {"curve_before": None, "forecast_pct": None}),
+        ("a1-curve-blank", ["a1-key-default", "a1-entered"], payload(PEOPLE), {}, {"curve_before": "", "forecast_pct": 0}),
+        ("a1-no-live-curve", ["a1-scope"], payload(PEOPLE, perf_curve=None), {}, RU),
+        ("a1-live-no-curve", ["a1-scope"], payload(PEOPLE, perf_curve={}), {}, RU),
+        ("a1-empty", ["a1-empty", "a1-counts"], payload(), {}, RU),
+        ("a1-rows-cols", ["a1-rows", "a1-cols"], payload(PEOPLE), {"11": MK("AE", "High", "Star")}, RU)):
+    one(cid, g, "_tb_r2_as_round1", pl, {"$marks": marks}, ru, pin=[0])
+
+if __name__ == "__main__":
+    ids = [c["id"] for c in CASES]
+    assert len(ids) == len(set(ids)), "duplicate case ids"
+    assert all(c["guards"] for c in CASES), "a case with no guard"
+    with open(os.path.join(HERE, "cases-yearend-3b3b.json"), "w") as f:
+        json.dump({"comment": "Generated by cases_yearend_3b3b.py; edit that, not this.", "cases": CASES}, f, indent=1)
+        f.write("\n")
+    print("wrote %d cases" % len(CASES))
