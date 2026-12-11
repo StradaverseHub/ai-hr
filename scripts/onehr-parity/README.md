@@ -384,3 +384,18 @@ stubs) and matches the fixture; one fix was needed (`tbR2CellKey` prints a missi
 Part B (TS mutants for the 180 guard tags, in the block marked MUTANTS in the test) is still to do. The move service's slice-1 hooks
 (`roundMoveGate`, `r1GpTake`, `roundOpenNote`, and `roundRemark` through `round2RemarkReader`) are bound by `round2Hooks` in
 `yearend-talent-move-service.ts`; slice 1's tests still inject their own stubs.
+
+## Slice 3b-2 (Talent Box Round 2 writers): oracle part
+
+`yearend_3b2.py` runs the real OneHR writers (cc994df2) `_tb_round_actual_save`, `_tb_round_open`, `_tb_round_remind`, `_tb_round_lock` and the
+seat read `_tb_round_seated`, over the 3b-1 defs and worlds, plus the real `_super_band_remark`, `_pat_figure`, `pm_curve_key_for_pct`, `_late_utc`,
+`_late_reason_error`, `_leader_log` and `_with_super_remark`. `cases-yearend-3b2.json` holds 195 cases (200 guard tags);
+`fixtures/yearend-3b2-cc994df2.json` the derived output (`--check`). Each call's result is `{ret, hooks, tables}`: the return, every hook call in order
+(args recorded), and the tables after the call (so a rollback shows as nothing written; `datetime('now')` columns print "set").
+Hooks (stubbed, recorded): `patSave`, `tbRows`, `notify`, `writeSkips` (records whether the transaction was already committed), `windowState`,
+`lateHeldRows`, `lateCheck`, `lateInsert`, `limitRefusal`, `lockUnitCore`. `leaderLog` is the real writer into `activity_log`.
+`tests/test_yearend_3b2.py` runs 243 Python MUTANTS (each must change a case tagged with its guard) plus 11 EQUIVALENT ones, each with its proof.
+Quirks kept as-is: `_tb_round_open`'s `.get(st, default)` is unreachable; a reminder writes nothing before `notify`, so its rollback cannot be seen; a label over
+464 characters makes the late-pass reason too long and the open fails; a reminder with `queued=0` still stamps `reminded_at` but returns False;
+open calls `writeSkips` after the commit; the whole-group path inserts lock rows for the other units and for "" when someone has no unit; a held
+pass is only ever extended. The TS part is slice 3b-2 TS.
