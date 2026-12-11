@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { GradehRefusal, PyError, buAddCycleRefusal, buKpiCovers, buKpiGuests, buTouch, ktiApply, ktiBuJoin, ktiMakeSetup, type ApplyDb, type ApplyHooks, type RedoBucket, type Touched } from '../packs/performance/onehr/midyear-kpi-import-apply';
-import { ktiNewPlan } from '../packs/performance/onehr/midyear-kpi-import-model';
+import { ktiNewPlan, ktiNum } from '../packs/performance/onehr/midyear-kpi-import-model';
 
 const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-13c-cc994df2.json', 'utf8'));
 const cases = JSON.parse(readFileSync('scripts/onehr-parity/cases-midyear-13c.json', 'utf8'));
@@ -80,6 +80,8 @@ function world(c: Row) {
       wrote = true;
       return sq.prepare(sql).run(...bind(p));
     },
+    begin: () => sq.exec('BEGIN'),
+    inTransaction: () => sq.isTransaction,
   };
   return { sq, db, wrote: () => wrote };
 }
@@ -248,5 +250,20 @@ describe('Mid-Year 13c-i: helper edges, each against the Python source', () => {
     const linked = w.sq.prepare("SELECT kpi_name, bu_kpi_id FROM pm_kpi_targets WHERE subject_id=11 ORDER BY id").all() as Row[];
     expect(linked.map((r) => [r.kpi_name, r.bu_kpi_id !== null])).toEqual([['KPI A', true], ['KPI B', false]]);
     w.sq.close();
+  });
+});
+
+describe('ktiNum reads a text figure as Python 3.11 float() does', () => {
+  // values taken from python3.11: round(float(x), 6), None on ValueError
+  it.each([
+    ['﻿5', null],
+    ['٥', 5],
+    ['\x855', 5],
+    [' 5 ', 5],
+    ['\x1c5', null],
+    ['5_0', 50],
+    ['1.23456789', 1.234568],
+  ])('%j', (x, want) => {
+    expect(ktiNum(x)).toBe(want);
   });
 });

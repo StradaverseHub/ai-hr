@@ -3,7 +3,12 @@
  * `str.isdecimal()` / `int()` digits, `str.isdigit()` (decimals plus superscripts, circled digits and the like, which `int()` then refuses),
  * and Python `ja_eid` / `grade_num` helpers built on them.
  */
-import { pyStrip } from './midyear-kpi-import-model';
+
+/** Python's `str.isspace()` set (Unicode 14), as a regex class body. */
+export const PY_WS = '[\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+const WS_ENDS = new RegExp(`^${PY_WS}+|${PY_WS}+$`, 'gu');
+/** Python `str.strip()`. */
+export const pyStrip = (s: string): string => s.replace(WS_ENDS, '');
 
 const DECIMAL: [number, number][] = [
   [0x30, 0x39], [0x660, 0x669], [0x6f0, 0x6f9], [0x7c0, 0x7c9], [0x966, 0x96f], [0x9e6, 0x9ef],

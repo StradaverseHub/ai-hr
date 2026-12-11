@@ -11,7 +11,7 @@
  */
 import { BU_SCALE_COLS, PyFloat, fmtG, pyStr, pyStrip, type Rec } from './midyear-kpi-import-model';
 import { cpCmp } from './midyear-kpi-import-classify';
-import { GradehRefusal, buKpiGuests, buTouch, gradeNum, jaEid, type ApplyDb, type ApplyHooks, type Touched } from './midyear-kpi-import-apply';
+import { GradehRefusal, buKpiGuests, col, dbRun, buTouch, gradeNum, jaEid, type ApplyDb, type ApplyHooks, type Touched } from './midyear-kpi-import-apply';
 import { PyError, getJ, numJ, pyIter, pyJsonDumps, pyJsonLoads, truthyJ } from './midyear-py-json';
 import { pyFloatParse, pyIntOfDigits, pyIsDigit } from './midyear-py-text';
 import { pyTruthy } from './source-rules';
@@ -51,12 +51,6 @@ export const RR_CAPTURE_BATCH = 300;
 
 const keyErr = (k: string): PyError => new PyError('KeyError', k);
 const typeErr = (m: string): PyError => new PyError('TypeError', m);
-/** `row["name"]`: a missing key is a KeyError, a None row a TypeError. */
-const col = (r: any, k: string): any => {
-  if (r === null || r === undefined) throw typeErr("'NoneType' object is not subscriptable");
-  if (!Object.hasOwn(r, k)) throw keyErr(k);
-  return r[k];
-};
 const ownGet = (r: any, k: string): any => (r !== null && r !== undefined && Object.hasOwn(r, k) ? r[k] : null);
 
 /** `bool(x)` for a Row or dict a case or the database hands over (an empty dict is falsy). */
@@ -296,7 +290,7 @@ export function withSuperRemark(h: BuHooks, detail: string | null | undefined): 
 
 /** 128193: one audit row; the super admin's remark is added to its detail. */
 export function leaderLog(db: BuDb, h: BuHooks, actorId: unknown, action: string, detail: string, target: unknown = null): void {
-  db.run('INSERT INTO activity_log(user_id, action, detail, target_user_id) VALUES (?,?,?,?)', [actorId, action, withSuperRemark(h, detail), target]);
+  dbRun(db, 'INSERT INTO activity_log(user_id, action, detail, target_user_id) VALUES (?,?,?,?)', [actorId, action, withSuperRemark(h, detail), target]);
 }
 
 // ---- 54397 --------------------------------------------------------------------------------------------------------------
@@ -305,7 +299,7 @@ export function leaderLog(db: BuDb, h: BuHooks, actorId: unknown, action: string
 export function buKpiUnitRow(db: BuDb, me: Rec, lib: Rec, co: unknown): [number, string] {
   const libCo = col(lib, 'company');
   if ((pyTruthy(libCo) ? libCo : '*') === co) {
-    db.run("UPDATE pm_kpi_library SET bu_level=1, updated_at=datetime('now'), updated_by=? WHERE id=?", [col(me, 'id'), col(lib, 'id')]);
+    dbRun(db, "UPDATE pm_kpi_library SET bu_level=1, updated_at=datetime('now'), updated_by=? WHERE id=?", [col(me, 'id'), col(lib, 'id')]);
     return [col(lib, 'id'), 'flag'];
   }
   const skip = new Set<string>(['id', 'created_at', 'created_by', 'updated_at', 'updated_by', ...LIB_NUMBER_COLS]);
@@ -316,11 +310,11 @@ export function buKpiUnitRow(db: BuDb, me: Rec, lib: Rec, co: unknown): [number,
   const same = db.get('SELECT id FROM pm_kpi_library WHERE business_group=? AND company=? AND department=? AND tier_n=? AND job_grade=? AND kpi_name=?',
     [col(lib, 'business_group'), co, col(lib, 'department'), col(lib, 'tier_n'), col(lib, 'job_grade'), col(lib, 'kpi_name')]);
   if (same !== undefined) {
-    db.run(`UPDATE pm_kpi_library SET ${cols.map((c) => `${c}=?`).join(', ')}, updated_at=datetime('now'), updated_by=? WHERE id=?`,
+    dbRun(db, `UPDATE pm_kpi_library SET ${cols.map((c) => `${c}=?`).join(', ')}, updated_at=datetime('now'), updated_by=? WHERE id=?`,
       [...cols.map((c) => vals[c]), col(me, 'id'), same.id]);
     return [same.id, 'copy'];
   }
-  const r = db.run(`INSERT INTO pm_kpi_library(${cols.join(', ')}, created_by) VALUES (${[...cols.map(() => '?'), '?'].join(', ')})`,
+  const r = dbRun(db, `INSERT INTO pm_kpi_library(${cols.join(', ')}, created_by) VALUES (${[...cols.map(() => '?'), '?'].join(', ')})`,
     [...cols.map((c) => vals[c]), col(me, 'id')]);
   return [Number(r.lastInsertRowid), 'copy'];
 }
@@ -350,11 +344,11 @@ export function buKpiSaveOne(db: BuDb, h: BuHooks, me: Rec, act: Rec, bg: unknow
   for (const c of BU_MID_COLS) if (!Object.hasOwn(st, c)) st[c] = row !== undefined ? col(row, c) : null;
   let sid: number;
   if (row !== undefined) {
-    db.run(`UPDATE pm_bu_kpis SET ${cols.map((c) => `${c}=?`).join(', ')}, updated_by=?, updated_at=datetime('now') WHERE id=?`,
+    dbRun(db, `UPDATE pm_bu_kpis SET ${cols.map((c) => `${c}=?`).join(', ')}, updated_by=?, updated_at=datetime('now') WHERE id=?`,
       [...cols.map((c) => col(st, c)), col(me, 'id'), row.id]);
     sid = row.id;
   } else {
-    sid = Number(db.run(`INSERT INTO pm_bu_kpis(cycle_id, business_group, company, kpi_name, ${cols.join(', ')}, updated_by) VALUES (?,?,?,?,${cols.map(() => '?').join(',')},?)`,
+    sid = Number(dbRun(db, `INSERT INTO pm_bu_kpis(cycle_id, business_group, company, kpi_name, ${cols.join(', ')}, updated_by) VALUES (?,?,?,?,${cols.map(() => '?').join(',')},?)`,
       [col(act, 'id'), bg, co, col(st, 'kpi_name'), ...cols.map((c) => col(st, c)), col(me, 'id')]).lastInsertRowid);
   }
   let srow = db.get('SELECT * FROM pm_bu_kpis WHERE id=?', [sid]) as Rec;
@@ -364,7 +358,7 @@ export function buKpiSaveOne(db: BuDb, h: BuHooks, me: Rec, act: Rec, bg: unknow
   if (truthyJ(addedW)) {
     const clean = new Map<string, unknown>([...(data as Map<string, unknown>)].filter(([a]) => a !== 'added_w'));
     if (truthyJ(made)) clean.set('made', made);
-    db.run('UPDATE pm_bu_kpis SET carriers_json=? WHERE id=?', [pyJsonDumps(clean), sid]);
+    dbRun(db, 'UPDATE pm_bu_kpis SET carriers_json=? WHERE id=?', [pyJsonDumps(clean), sid]);
     srow = db.get('SELECT * FROM pm_bu_kpis WHERE id=?', [sid]) as Rec;
   }
   if (ghRefresh) {
@@ -395,7 +389,7 @@ const NOT_PLANNED = 'That did not come out as planned, so nothing was changed.';
 /** 55496: add one guest from another unit to a saved BU KPI setup; `[n, null]` when joined, else `[null, why]`. The caller commits. */
 export function buKpiAddGuest(db: BuDb, h: BuHooks, me: Rec, act: Rec, srow: Rec, person: Rec | null, weight: unknown,
   adopt: number | null = null, touched: Touched | null = null): [Rec | null, string | null] {
-  const pid = person ? col(person, 'id') : null;
+  const pid = truthyRec(person) ? col(person, 'id') : null;
   let p: Rec | null = null;
   if (pyTruthy(pid)) {
     const r = db.get('SELECT id, employee_id, full_name, department, job_grade, manager_id, business_group, company, role, is_demo FROM users WHERE id=?', [pid]);
@@ -417,9 +411,9 @@ export function buKpiAddGuest(db: BuDb, h: BuHooks, me: Rec, act: Rec, srow: Rec
   } else guests = new Map();
   guests.set(eid, new PyFloat(w));
   data.set('guests', guests);
-  db.run("UPDATE pm_bu_kpis SET carriers_json=?, updated_by=?, updated_at=datetime('now') WHERE id=?", [pyJsonDumps(data), col(me, 'id'), col(srow, 'id')]);
+  dbRun(db, "UPDATE pm_bu_kpis SET carriers_json=?, updated_by=?, updated_at=datetime('now') WHERE id=?", [pyJsonDumps(data), col(me, 'id'), col(srow, 'id')]);
   const row = db.get('SELECT * FROM pm_bu_kpis WHERE id=?', [srow.id]) as Rec;
-  if (pyTruthy(adopt)) db.run('UPDATE pm_kpi_targets SET bu_kpi_id=?, bu_keep_own=0 WHERE id=?', [srow.id, adopt]);
+  if (pyTruthy(adopt)) dbRun(db, 'UPDATE pm_kpi_targets SET bu_kpi_id=?, bu_keep_own=0 WHERE id=?', [srow.id, adopt]);
   const n = h.buKpiApply(db, me, act, row, [p as Rec], { only: (p as Rec).id, touched });
   const ok = pyTruthy(adopt)
     ? isZero(col(n, 'held')) && isZero(col(n, 'added')) && db.get('SELECT 1 FROM pm_kpi_targets WHERE id=? AND bu_kpi_id=?', [adopt, srow.id]) !== undefined

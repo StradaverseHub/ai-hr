@@ -440,6 +440,6 @@ No new route, ability or role: classify is the read-only half of step 2 of slice
   `buKpiSaveOne` and `buKpiAddGuest`, ported from OneHR `app.py` at cc994df2. The rest of slice 13c-ii (apply, fill-carry and
   the page routes) stays as typed hooks (`BuHooks`) until 13c-ii-b.
 - Small fixes in the shared 13c-i files, found by the oracle: `buTouch` reads Python truthiness, `buKpiGuests` skips a
-  non-string guest block, `pyFloatParse` takes Python's whitespace and digit forms.
-- Parity: `test/onehr-midyear-13c2.test.ts` replays all 410 oracle cases (15 EQUIVALENT claims, 3 closure only) plus own checks.
-- Mutants: `scripts/onehr-parity/mutants_midyear_13c2.py`, each killed by its named case; proofs for the equivalent ones are in the file.
+  non-string guest block, `pyFloatParse` takes Python's whitespace and digit forms and is now the one float grammar (`source-rules` `pyFloat` and `ktiNum` use it); `pyStrip` lives in `midyear-py-text`.
+- Parity: `test/onehr-midyear-13c2.test.ts` replays all 421 oracle cases plus own checks. The writers open their own transaction when the caller has none (`ApplyDb.begin` / `inTransaction`), so a Grade H refusal rolls back.
+- Mutants: `scripts/onehr-parity/mutants_midyear_13c2.py`: 244 killed by their named case, 22 EQUIVALENT claims with a written proof (19 plus 3 "closure only", which hold only because the one caller passes such inputs); not run.

@@ -266,6 +266,8 @@ def _call(ns, m, c, ctx):
         act = _row(m, "cycles", c["act"])
         srow = _row(m, "pm_bu_kpis", c["setup"])
         person = None if c.get("person") is None else {"id": c["person"]}
+        if "person_obj" in c:
+            person = c["person_obj"]   # a record that is falsy as a dict ({}) but is not None
         t = _touched(c.get("touched"))
         try:
             n, why = ns["_bu_kpi_add_guest"](m, me, act, srow, person, c.get("weight"), adopt=c.get("adopt"), touched=t)

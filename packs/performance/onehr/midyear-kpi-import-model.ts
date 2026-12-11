@@ -25,7 +25,8 @@ import { createHash } from 'node:crypto';
 import { kpiUnitNormalise } from './kpi-unit-model';
 import { KPI_TARGETS_IMPORT_COLUMNS } from './midyear-kpi-import-columns';
 import { pyRe, storedTextRefusal } from './source-screen';
-import { pyFloat, pyRound2, pyTruthy } from './source-rules';
+import { pyRound2, pyTruthy } from './source-rules';
+import { PY_WS, pyFloatParse, pyStrip } from './midyear-py-text';
 
 export type Rec = Record<string, any>;
 
@@ -39,11 +40,9 @@ export class PyFloat {
 
 // ---- Python text and number helpers -----------------------------------------------------------------------------------
 
-const WS = '[\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
-const WS_ENDS = new RegExp(`^${WS}+|${WS}+$`, 'gu');
-const WS_RUN = new RegExp(`${WS}+`, 'u');
-/** Python `str.strip()`. */
-export const pyStrip = (s: string): string => s.replace(WS_ENDS, '');
+/** Python `str.strip()` (defined in midyear-py-text, which the import model's callers share without this heavy module). */
+export { pyStrip };
+const WS_RUN = new RegExp(`${PY_WS}+`, 'u');
 /** Python `str.split()`. */
 export const pySplit = (s: string): string[] => s.split(WS_RUN).filter((x) => x !== '');
 const tidy = (s: unknown): string => pySplit(String(s ?? '')).join(' ');
@@ -443,7 +442,7 @@ export function ktiNum(x: unknown): number | null {
   else if (typeof x === 'boolean') f = x ? 1 : 0;
   else if (typeof x === 'string') {
     try {
-      f = pyFloat(x);
+      f = pyFloatParse(x);
     } catch {
       return null;
     }

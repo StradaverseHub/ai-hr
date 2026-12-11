@@ -16,7 +16,7 @@ import { PyFloat, pyFloatRepr, pyJson } from './midyear-kpi-import-model';
 /** Python exceptions the port must raise by name (the oracle compares the class name). */
 export class PyError extends Error {
   constructor(name: string, msg = '') {
-    super(msg || name);
+    super(msg);
     this.name = name;
   }
 }

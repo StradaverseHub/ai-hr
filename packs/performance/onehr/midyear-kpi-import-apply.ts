@@ -42,6 +42,15 @@ export class GradehRefusal extends PyError {
 export type ApplyDb = {
   get(sql: string, params?: unknown[]): Rec | undefined;
   run(sql: string, params?: unknown[]): { lastInsertRowid: number | bigint };
+  /** Opens a transaction (sqlite3's implicit BEGIN, which Python gets before the first DML). */
+  begin(): void;
+  /** `conn.in_transaction`. */
+  inTransaction(): boolean;
+};
+/** `db.execute` of a write: Python's sqlite3 opens a transaction before the first DML when none is open, so a later refusal can roll it back. */
+export const dbRun = (db: ApplyDb, sql: string, params?: unknown[]): { lastInsertRowid: number | bigint } => {
+  if (!db.inTransaction()) db.begin();
+  return db.run(sql, params);
 };
 /** `{person id: True when a line with a result took a new target}`. */
 export type Touched = Map<number, boolean>;
@@ -64,9 +73,10 @@ export type ApplyHooks = {
 };
 
 const keyErr = (k: string): PyError => new PyError('KeyError', k);
-/** `row["name"]`: a missing key is a KeyError, never undefined. */
-const col = (r: Rec, k: string): any => {
-  if (r === null || r === undefined || !Object.hasOwn(r, k)) throw keyErr(k);
+/** `row["name"]`: a missing key is a KeyError, a None row a TypeError. */
+export const col = (r: any, k: string): any => {
+  if (r === null || r === undefined) throw new PyError('TypeError', "'NoneType' object is not subscriptable");
+  if (!Object.hasOwn(r, k)) throw keyErr(k);
   return r[k];
 };
 /** 59597: an Employee ID as the architecture and the roster hold it: trimmed, upper case, an Excel ".0" dropped. */
@@ -170,10 +180,10 @@ export function redoCollect(h: ApplyHooks, act: Rec, p: Rec, change: Rec): void 
 
 /** 46992: replace a KPI line's chain with this one (one step, or none). */
 export function pmSetModerator(db: ApplyDb, kpiTargetId: number, approverIds: Iterable<number>): void {
-  db.run('DELETE FROM pm_kpi_target_approvers WHERE kpi_target_id=?', [kpiTargetId]);
+  dbRun(db, 'DELETE FROM pm_kpi_target_approvers WHERE kpi_target_id=?', [kpiTargetId]);
   let seq = 1;
   for (const aid of approverIds) {
-    db.run('INSERT INTO pm_kpi_target_approvers(kpi_target_id, seq, approver_id) VALUES (?,?,?)', [kpiTargetId, seq, aid]);
+    dbRun(db, 'INSERT INTO pm_kpi_target_approvers(kpi_target_id, seq, approver_id) VALUES (?,?,?)', [kpiTargetId, seq, aid]);
     seq += 1;
   }
 }
@@ -233,13 +243,13 @@ export function ktiBuJoin(db: ApplyDb, h: ApplyHooks, me: Rec, act: Rec, it: Rec
     const e = jaEid(person.employee_id);
     if (!ppl.includes(e)) ppl.push(e);
     data.set('people', ppl);
-    db.run("UPDATE pm_bu_kpis SET carriers_json=?, updated_by=?, updated_at=datetime('now') WHERE id=?", [pyJsonDumps(data), me.id, s.id]);
+    dbRun(db, "UPDATE pm_bu_kpis SET carriers_json=?, updated_by=?, updated_at=datetime('now') WHERE id=?", [pyJsonDumps(data), me.id, s.id]);
     s = db.get('SELECT * FROM pm_bu_kpis WHERE id=?', [s.id])!;
   }
-  db.run('UPDATE pm_kpi_targets SET bu_kpi_id=?, bu_keep_own=0 WHERE id=?', [s.id, tid]);
+  dbRun(db, 'UPDATE pm_kpi_targets SET bu_kpi_id=?, bu_keep_own=0 WHERE id=?', [s.id, tid]);
   const res = h.buKpiApply(me, act, s, [person], person.id, touched);
   if (pyTruthy(res.held)) {
-    db.run('UPDATE pm_kpi_targets SET bu_kpi_id=NULL WHERE id=? AND bu_prev_json IS NULL', [tid]);
+    dbRun(db, 'UPDATE pm_kpi_targets SET bu_kpi_id=NULL WHERE id=? AND bu_prev_json IS NULL', [tid]);
     return false;
   }
   h.buFillCarry(me, act, s, [tid]);
@@ -286,15 +296,13 @@ function apply(db: ApplyDb, h: ApplyHooks, me: Rec, period: Rec, chk: Rec, m: Re
     let tid: number;
     if (pyTruthy(col(r, 'existing_id'))) {
       tid = r.existing_id;
-      db.run(
-        `UPDATE pm_kpi_targets SET ${UPDATE_COLS.map((c) => `${c}=?`).join(', ')}, updated_at=datetime('now'), updated_by=? WHERE id=?`,
+      dbRun(db, `UPDATE pm_kpi_targets SET ${UPDATE_COLS.map((c) => `${c}=?`).join(', ')}, updated_at=datetime('now'), updated_by=? WHERE id=?`,
         [...UPDATE_COLS.map((c) => col(r, c)), me.id, tid],
       );
       updated += 1;
     } else {
       tid = Number(
-        db.run(
-          `INSERT INTO pm_kpi_targets(cycle_id, ${INSERT_COLS.join(', ')}, created_by, focus) VALUES (${'?,'.repeat(INSERT_COLS.length + 3).slice(0, -1)})`,
+        dbRun(db, `INSERT INTO pm_kpi_targets(cycle_id, ${INSERT_COLS.join(', ')}, created_by, focus) VALUES (${'?,'.repeat(INSERT_COLS.length + 3).slice(0, -1)})`,
           [period.id, ...INSERT_COLS.map((c) => col(r, c)), me.id, col(r, 'focus')],
         ).lastInsertRowid,
       );
@@ -314,7 +322,7 @@ function apply(db: ApplyDb, h: ApplyHooks, me: Rec, period: Rec, chk: Rec, m: Re
     const ch = ktiChoice(it, Object.hasOwn(dec, col(it, 'key')) ? dec[it.key] : null);
     if (!pyTruthy(tid) || ch === null) continue;
     if (ch.kind === 'own') {
-      db.run('UPDATE pm_kpi_targets SET bu_keep_own=1 WHERE id=?', [tid]);
+      dbRun(db, 'UPDATE pm_kpi_targets SET bu_keep_own=1 WHERE id=?', [tid]);
       kept += 1;
       continue;
     }

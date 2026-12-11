@@ -97,6 +97,8 @@ function world(c: Row) {
       wrote = true;
       return sq.prepare(sql).run(...bind(p));
     },
+    begin: () => sq.exec('BEGIN'),
+    inTransaction: () => sq.isTransaction,
   };
   return { sq, db, wrote: () => wrote };
 }
@@ -191,7 +193,7 @@ function call(w: ReturnType<typeof world>, h: BuHooks, c: Row, ctx: Row): unknow
   switch (c.kind) {
     case 'save_one': {
       const act = getRow('cycles', c.act) as Row;
-      const st = JSON.parse(JSON.stringify(c.st)) as Row;
+      const st = { ...(JSON.parse(JSON.stringify(c.st)) as Row), ...((c.st as Row).n instanceof PyFloat ? { n: (c.st as Row).n } : {}) };
       const people = peopleOf();
       const t = touchedOf(c.touched);
       const lib = typeof c.lib === 'number' ? { ...(getRow('pm_kpi_library', c.lib) as Row) } : c.lib;
@@ -206,7 +208,7 @@ function call(w: ReturnType<typeof world>, h: BuHooks, c: Row, ctx: Row): unknow
     case 'add_guest': {
       const act = getRow('cycles', c.act) as Row;
       const srow = getRow('pm_bu_kpis', c.setup) as Row;
-      const person = c.person === null || c.person === undefined ? null : { id: c.person };
+      const person = 'person_obj' in c ? (c.person_obj as Rec) : c.person === null || c.person === undefined ? null : { id: c.person };
       const t = touchedOf(c.touched);
       try {
         const [n, why] = buKpiAddGuest(db, h, me, act, srow, person, c.weight ?? null, c.adopt ?? null, t);
@@ -272,10 +274,12 @@ function call(w: ReturnType<typeof world>, h: BuHooks, c: Row, ctx: Row): unknow
 function floatFix(c: Row): Row {
   if (c.id === 'flow27-dict-float-2030') return { ...c, steps: [{ dict: { year: new PyFloat(2030) } }] };
   if (c.id === 'flow27-float-raw') return { ...c, steps: [{ raw: new PyFloat(3) }] };
+  if (c.id === 'so-log-n-float-one') return { ...c, st: { ...c.st, n: new PyFloat(1) } };
   return c;
 }
 
-function run(c0: Row): Row {
+/** `callerBegins` false: the caller opens no transaction, as the Python tests' sqlite3 connection does, so the writers' own BEGIN is what a refusal rolls back. */
+function run(c0: Row, callerBegins = true): Row {
   const c = floatFix(c0);
   const w = world(c);
   // the apply shim writes straight to the world's store
@@ -284,24 +288,25 @@ function run(c0: Row): Row {
   const ctx: Row = {};
   const h = hooksOf(c, calls, new Map(), w.db);
   const out: Row = {};
-  w.sq.exec('BEGIN');
+  if (callerBegins) w.sq.exec('BEGIN');
+  const end = (what: 'COMMIT' | 'ROLLBACK') => { if (w.sq.isTransaction) w.sq.exec(what); };
   try {
     out.result = plain(call(w, h, c, ctx));
     out.in_transaction = w.wrote();
     if (c.rollback_on_why && out.result !== null && typeof out.result === 'object' && (out.result as Row).why) {
       out.caught = 'rollback';
-      w.sq.exec('ROLLBACK');
-    } else w.sq.exec('COMMIT');
+      end('ROLLBACK');
+    } else end('COMMIT');
   } catch (e) {
     out.error = errName(e);
     if (e instanceof GradehRefusal) out.error_message = e.message;
     out.in_transaction = w.wrote();
     if (e instanceof GradehRefusal && c.catch === 'commit') {
       out.caught = 'commit';
-      w.sq.exec('COMMIT');
+      end('COMMIT');
     } else {
       if (e instanceof GradehRefusal && c.catch === 'rollback') out.caught = 'rollback';
-      w.sq.exec('ROLLBACK');
+      end('ROLLBACK');
     }
   }
   for (const a of ['final_st', 'final_touched']) if (a in ctx) out[a] = ctx[a];
@@ -313,12 +318,21 @@ function run(c0: Row): Row {
 
 describe('Mid-Year 13c-ii-a: the BU KPI writers, replayed against OneHR\'s own answers', () => {
   it('has every case answered', () => {
-    expect(rows.length).toBe(410);
-    expect(want.size).toBe(410);
+    expect(rows.length).toBe(421);
+    expect(want.size).toBe(421);
   });
   for (const c of rows) {
     it(`${c.id}${c.direct ? ' (direct)' : ''}`, () => {
-      expect(JSON.parse(JSON.stringify(run(c)))).toEqual(want.get(c.id));
+      expect(JSON.parse(JSON.stringify(plain(run(c))))).toEqual(want.get(c.id));
+    });
+  }
+});
+
+describe('Mid-Year 13c-ii-a: the writers open their own transaction when the caller has none', () => {
+  for (const id of ['so-gh-refusal-insert-catch-rollback', 'so-gh-refusal-insert-added-w-catch-rollback', 'so-gh-refusal-update-catch-rollback']) {
+    const c = rows.find((r) => r.id === id)!;
+    it(`rolls back a refused write with no caller transaction ${id}`, () => {
+      expect(JSON.parse(JSON.stringify(run(c, false)))).toEqual(want.get(c.id));
     });
   }
 });
