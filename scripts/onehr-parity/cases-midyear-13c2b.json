@@ -25553,7 +25553,7 @@
    ]
   },
   {
-   "id": "ap-grade-range-letter-null-and-text-grades",
+   "id": "ap-grade-range-letter-null-and-padded-number",
    "kind": "apply",
    "seed": {
     "cycles": [
@@ -48610,19 +48610,8 @@
     "manager_chat": [],
     "linked_ids": [
      {
-      "user_id": 3,
-      "employee_id": "LNK3",
-      "linked_at": "2000-01-01 00:00:00"
-     },
-     {
-      "user_id": 3,
-      "employee_id": "OLD3",
-      "linked_at": "2000-01-01 00:00:00",
-      "removed_at": "2000-01-01 00:00:00"
-     },
-     {
       "user_id": 2,
-      "employee_id": "LNK2",
+      "employee_id": "ZZ3",
       "linked_at": "2000-01-01 00:00:00"
      }
     ]

@@ -14105,7 +14105,7 @@
    }
   },
   {
-   "id": "ap-grade-range-letter-null-and-text-grades",
+   "id": "ap-grade-range-letter-null-and-padded-number",
    "expected": {
     "result": {
      "added": 2,

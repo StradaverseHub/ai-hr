@@ -302,7 +302,7 @@ For the TypeScript port:
   `business_group`, the route the code really takes.
 
 Mutants that cannot be caught here, and why (named so no port tries to add them): `users.job_grade` has INTEGER affinity,
-so a text grade such as " 16 " is stored as a number and `grade_num`'s text path is not reachable through the database;
+so a digit text such as " 16 " is stored as the number 16 and never reaches `grade_num`'s text path ("H" and "GM" stay text and do reach it);
 `_bu_kpi_back_to_moderation` calls `_reopen_pm_seed(db, tids)` with default arguments, so `_pm_nr_unlock`'s `approver_id`
 and `lines_only` branches are dead in this closure; `_eid_resolve_many` uses `setdefault` over unique IDs, so "the main ID
 wins" and "first row wins" change nothing.

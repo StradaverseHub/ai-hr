@@ -187,7 +187,7 @@ ap("ap-carry-draft-fill-ignored", world(bu=[bs(1, "KPI A")], targets=_F, results
 ap("ap-carry-person-result-ignored", world(bu=[bs(1, "KPI A")], targets=_F, results=[res(1, 1, admin_filled=0)]), people=(11,))
 ap("ap-carry-latest-fill-wins", world(bu=[bs(1, "KPI A")], targets=_F + [tg(3, 13, "KPI A", 25.0, bu_kpi_id=1, bu_prev_json='{"added": 1}')], results=[res(1, 1, admin_filled=1, actual_value=1.5, submitted_at="2026-05-01 00:00:00"), res(2, 3, admin_filled=1, actual_value=2.5, submitted_at="2026-06-01 00:00:00")]), people=(11,))
 # ---- rollback: a raise leaves the caller's transaction to roll back ------------------------------------------------------------------------
-# a guest with no business group reaches the NOT NULL business_group of the new line: a state the live schema allows (users.business_group is nullable)
+# a guest with no business group reaches the NOT NULL business_group of the new line: users.business_group is nullable in the schema, but no OneHR writer sets it NULL, so this is a constructed state
 _GUEST36 = json.dumps({"people": ["ZZ11"], "guests": {"ZZ36": 10}})
 ap("ap-rollback-null-business-group-guest", world(bu=[bs(1, "KPI A", carriers_json=_GUEST36)]), people=(11, 36))
 ap("ap-rollback-bad-carriers-json-midway", world(bu=[bs(1, "KPI A", carriers_json="{bad")]), people=(11, 12), direct=True)
@@ -199,7 +199,7 @@ ap("ap-departments-strip-and-case-exact", world(bu=[_DEPT], users=_UD((11, 12, 1
 ap("ap-departments-null-department", world(bu=[_DEPT], users=_UD((11, 12)) + [user(11, dept=None), user(12, dept="")]), people=(11, 12))
 _GR = lambda **k: bs(1, "KPI A", carriers="grade", carriers_json=json.dumps(k))
 _GU = _UD((2, 3, 11, 12, 13, 14)) + [user(2, jg=" 16 "), user(3, jg=19), user(11, jg=15), user(12, jg="H"), user(13, jg="GM"), user(14, jg=None)]
-ap("ap-grade-range-letter-null-and-text-grades", world(bu=[_GR(min=12, max=18)], users=_GU), people=(2, 3, 11, 12, 13, 14))
+ap("ap-grade-range-letter-null-and-padded-number", world(bu=[_GR(min=12, max=18)], users=_GU), people=(2, 3, 11, 12, 13, 14))
 ap("ap-grade-open-min", world(bu=[_GR(max=15)], users=_GU), people=(2, 3, 11, 12, 13, 14))
 ap("ap-grade-open-max", world(bu=[_GR(min=16)], users=_GU), people=(2, 3, 11, 12, 13, 14))
 ap("ap-grade-no-bounds-needs-a-number", world(bu=[_GR()], users=_GU), people=(2, 3, 11, 12, 13, 14))
@@ -305,12 +305,12 @@ mo("matrix-linked-id-is-the-person", 11, "LNK3", w=_LNK())
 mo("matrix-linked-id-of-the-line-manager", 11, "LNK2", w=_LNK())
 mo("matrix-removed-link-not-resolved", 11, "OLD3", w=_LNK())
 mo("matrix-linked-id-whitespace", 11, " LNK3 ", w=_LNK())
-mo("matrix-main-id-wins-over-link", 11, "ZZ3", w=world(linked_ids=[{"user_id": 2, "employee_id": "ZZ3", "linked_at": S}]) if False else _LNK())
+mo("matrix-main-id-wins-over-link", 11, "ZZ3", w=world(linked_ids=[{"user_id": 2, "employee_id": "ZZ3", "linked_at": S}]))
 # ---- meaning / num / released_many / set_aside / notice / mchat -----------------------------------------------------------------------------
 add("me-pairs", "meaning", world(), pairs=[["More", "%"], [" LESS ", " % "], [None, None], ["", ""], ["m\x1cx", "%\x1d"], ["É", "Éuro"], ["MORE ", "RM (mil)"],
                                         ["more", "RM"], ["more", "rm"], ["more", "Rm"], ["\x1fmore\x1e", "mil"], ["more", "  "]])
 add("nu-values", "num", world(), vals=[None, 5, "5", " 5 ", "x", "", True, False, [1], "1e400", "1_0", "5\x1c", 0.1 + 0.2, "nan", "inf", {},
-                                      "\u0661\u0665", "1e3", "-inf", -0.0, "1_000", "\x1c5", "-0", "+7", " \n9.5\t", "1e-400", 1e400 if False else 2 ** 70, 5.0, "0x10", "\u00bd"])
+                                      "\u0661\u0665", "1e3", "-inf", -0.0, "1_000", "\x1c5", "-0", "+7", " \n9.5\t", "1e-400", 2 ** 70, 5.0, "0x10", "\u00bd"])
 add("rm-basic", "released_many", world(result_releases=[{"cycle_id": 1, "subject_id": 11, "kind": "pm", "released_at": S}, {"cycle_id": 1, "subject_id": 12, "kind": "pm", "released_at": ""},
                                          {"cycle_id": 1, "subject_id": 13, "kind": "pot", "released_at": S}],
                        leader_releases=[{"cycle_id": 1, "subject_id": 14, "kind": "pm", "released_at": S}, {"cycle_id": 1, "subject_id": 2, "kind": "talent", "released_at": S}, {"cycle_id": 2, "subject_id": 3, "kind": "pm", "released_at": S}]),
@@ -381,5 +381,5 @@ add("bm-two-moderators-lifted-in-order", "back_to_mod", world(targets=[tg(1, 11,
 mo("matrix-is-chair-not-lm", 11, "ZZ3", CH(chair=3))
 
 json.dump({"comment": "Synthetic worlds for the 13c-ii-b oracle; inputs only. `direct: true` = a shape the real callers never produce.", "cases": cases},
-          open(os.path.join(HERE, "cases-midyear-13c2b.json"), "w"), indent=1)
+          open(os.path.join(HERE, "cases-midyear-13c2b.json"), "w"), indent=1, allow_nan=False)
 print(len(cases), "cases")
