@@ -379,3 +379,18 @@ No new route, tool, ability, role or `UROLE_MODULES` row: the prompts are pure f
 - The model never submits, locks or moves a band unasked: lock / approve stay "only on an explicit ask", as OneHR.
 - `AGENT_SCOPE_GUARD` and `LIST_REPLY_RULE` end every chat prompt; the journey variants of the leader prompts omit them, as OneHR.
 - The KPI targets template now reads OneHR's 18 columns (Focus third) from one list, `midyear-kpi-import-columns.ts`.
+
+## Slice 13a part 2: KPI targets import, classify step (TypeScript port)
+No new route, ability or role: classify is the read-only half of step 2 of slice 8's import, so the rights stay slice 8's
+(super admin only). The model never writes; every database read or write is a typed hook the caller supplies.
+- `midyear-kpi-import-classify.ts` ports OneHR's classify (`_kti_classify` and its helpers) as pure functions of typed
+  hooks: `ktiIn` (chunks of 500), `ktiClassify`, `ktiCtx`, `ktiUnits`, `ktiInfo`, `ktiRowOptions`, `ktiBuMatches`,
+  `cpCmp` (code-point sort), `kpiLineBase`, `buRoot`. It uses OneHR's `kpiKey` order and the real `kpiUnitNormalise`.
+  Writer hooks are recorded in `calls`; the classify step writes nothing itself.
+- Parity: `test/onehr-midyear-13a.test.ts` replays the 192 Python-oracle cases (fixture `cc994df2`) plus 6 extra cases
+  made by perturbing base cases (`gen_cases_midyear_13a_extra.py`; the same Python oracle answers them) and a KeyError
+  unit test: 201 tests.
+- Mutants: 84 hand-written TS mutants. 76 killed (69 by the 192 cases, 6 more by the extras, 1 by the KeyError test);
+  8 EQUIVALENT (2, 9, 26, 27, 30, 31, 45, 81; #9 and #30 because `pm_kpi_targets.weightage` is NOT NULL, so a null weight
+  cannot exist), proofs in the commit message. Carried over from the Python round, still equivalent: blank-company
+  filters, cross-company ORDER BY, empty qualifier, alias_of-or, s0, term dedup. #19 was a no-op (a == b), skipped.
