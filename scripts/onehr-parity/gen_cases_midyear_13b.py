@@ -30,8 +30,8 @@ def lib(kpi, bg="BG1", active=1, co="*"):
     return {"business_group": bg, "company": co, "kpi_name": kpi, "bu_level": 0, "active": active}
 
 
-def add(cid, why, c, current=(), library=(), aliases=()):
-    cases.append({"id": cid, "why": why, "chk": c, "current": [list(x) for x in current],
+def add(cid, why, c, current=(), library=(), aliases=(), direct=False):
+    cases.append({"id": cid, "why": why, "direct": direct, "chk": c, "current": [list(x) for x in current],
                   "w": {"library": list(library), "aliases": [{"business_group": b, "alias_key": a, "into_name": "X"} for b, a in aliases]}})
 
 
@@ -183,6 +183,24 @@ add("fp-differs-fix", "same look as fix-with-valid, a different fix: another fin
     chk(full(sid=1, w=10), errors=[err(30, "unit")]), library=LIBALL)
 add("fp-detail-text", "the fingerprint reads the eid and the detail, not the rows",
     chk(full(sid=1, w=10, start=50)), library=LIBALL)
+
+# ---- review round (Opus, 13b part 1)
+add("w-total-half-even", "100.125 rounds half-even to 100.12 (a half-up port prints 100.13)", chk([v(1, 1, "A", 100.125)]), library=LIBALL)
+add("w-g-5-digits", "12345.67 prints as 12345.7 (%g keeps 6 significant digits)", chk([v(1, 1, "A", 12345.67)]), library=LIBALL)
+add("w-g-exponent", "1234567.5 prints in exponent form (%g)", chk([v(1, 1, "A", 1234567.5)]), library=LIBALL)
+add("key-fold-fs-nel", "x1c and x85 are whitespace to Python's split(): they fold to a space",
+    chk([v(1, 1, "Zed\x1cTwo", 50, base_name="Zed\x1cTwo"), v(2, 1, "Zed\x85Two", 50, base_name="Zed\x85Two")]), library=[lib("zed two")])
+add("key-no-fold-feff", "U+FEFF is not whitespace to split(): the key does not fold and the KPI is missing",
+    chk([v(1, 1, "Zed\ufeffTwo", 100, base_name="Zed\ufeffTwo")]), library=[lib("zed two")])
+add("fix-case-order", "kinds sort by code point: B before a before b",
+    chk(errors=[err(1, "b"), err(2, "a"), err(3, "B")]))
+add("fix-case-order-counts", "equal-count kinds by code point under a bigger group",
+    chk(errors=[err(1, "b"), err(2, "a"), err(3, "B"), err(4, "z"), err(5, "z")]))
+
+DIRECT = ['w-eid-first-row', 'lib-eid-first-row', 'fix-group-sort', 'fix-n-fix-unique', 'np-not-flagged', 'clean-count-mixed', 'w-zero', 'unit-typed-none', 'lib-active-null', 'lib-null-name-row', 'w-null-current', 'w-null-current-flag']
+for c in cases:
+    if c["id"] in DIRECT:
+        c["direct"] = True
 
 if __name__ == "__main__":
     with open(os.path.join(HERE, "cases-midyear-13b.json"), "w") as f:

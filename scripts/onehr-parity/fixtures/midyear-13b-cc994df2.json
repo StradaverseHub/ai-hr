@@ -2312,6 +2312,210 @@
     "clean": 0,
     "fingerprint": "2f2aee69df035918"
    }
+  },
+  {
+   "id": "w-total-half-even",
+   "expected": {
+    "fix": [],
+    "look": [
+     {
+      "key": "weights",
+      "what": "person's KPI weights don't add up to 100%",
+      "why": "Each person's KPIs should total 100%, or their score is off. The import doesn't stop them.",
+      "n": 1,
+      "found": [
+       {
+        "row": 1,
+        "eid": "P0001",
+        "rows": [
+         1
+        ],
+        "detail": "P0001 totals 100.12% after the import"
+       }
+      ]
+     }
+    ],
+    "rows": 1,
+    "n_fix": 0,
+    "n_look": 1,
+    "clean": 0,
+    "fingerprint": "b1cf9e0a498d430e"
+   }
+  },
+  {
+   "id": "w-g-5-digits",
+   "expected": {
+    "fix": [],
+    "look": [
+     {
+      "key": "weights",
+      "what": "person's KPI weights don't add up to 100%",
+      "why": "Each person's KPIs should total 100%, or their score is off. The import doesn't stop them.",
+      "n": 1,
+      "found": [
+       {
+        "row": 1,
+        "eid": "P0001",
+        "rows": [
+         1
+        ],
+        "detail": "P0001 totals 12345.7% after the import"
+       }
+      ]
+     }
+    ],
+    "rows": 1,
+    "n_fix": 0,
+    "n_look": 1,
+    "clean": 0,
+    "fingerprint": "546f878f977aae41"
+   }
+  },
+  {
+   "id": "w-g-exponent",
+   "expected": {
+    "fix": [],
+    "look": [
+     {
+      "key": "weights",
+      "what": "person's KPI weights don't add up to 100%",
+      "why": "Each person's KPIs should total 100%, or their score is off. The import doesn't stop them.",
+      "n": 1,
+      "found": [
+       {
+        "row": 1,
+        "eid": "P0001",
+        "rows": [
+         1
+        ],
+        "detail": "P0001 totals 1.23457e+06% after the import"
+       }
+      ]
+     }
+    ],
+    "rows": 1,
+    "n_fix": 0,
+    "n_look": 1,
+    "clean": 0,
+    "fingerprint": "135e88ac640a43a0"
+   }
+  },
+  {
+   "id": "key-fold-fs-nel",
+   "expected": {
+    "fix": [],
+    "look": [],
+    "rows": 2,
+    "n_fix": 0,
+    "n_look": 0,
+    "clean": 2,
+    "fingerprint": "66673287205e5083"
+   }
+  },
+  {
+   "id": "key-no-fold-feff",
+   "expected": {
+    "fix": [],
+    "look": [
+     {
+      "key": "library",
+      "what": "KPI isn't in the library",
+      "why": "They go in as typed. Propose them for the library afterwards.",
+      "n": 1,
+      "found": [
+       {
+        "row": 1,
+        "eid": "P0001",
+        "rows": [
+         1
+        ],
+        "detail": "\"Zed\ufeffTwo\""
+       }
+      ]
+     }
+    ],
+    "rows": 1,
+    "n_fix": 0,
+    "n_look": 1,
+    "clean": 0,
+    "fingerprint": "e2cc1bf127ac9430"
+   }
+  },
+  {
+   "id": "fix-case-order",
+   "expected": {
+    "fix": [
+     {
+      "kind": "B",
+      "n": 1,
+      "rows": [
+       3
+      ]
+     },
+     {
+      "kind": "a",
+      "n": 1,
+      "rows": [
+       2
+      ]
+     },
+     {
+      "kind": "b",
+      "n": 1,
+      "rows": [
+       1
+      ]
+     }
+    ],
+    "look": [],
+    "rows": 3,
+    "n_fix": 3,
+    "n_look": 0,
+    "clean": 0,
+    "fingerprint": "7965b9a9901e2ce2"
+   }
+  },
+  {
+   "id": "fix-case-order-counts",
+   "expected": {
+    "fix": [
+     {
+      "kind": "z",
+      "n": 2,
+      "rows": [
+       4,
+       5
+      ]
+     },
+     {
+      "kind": "B",
+      "n": 1,
+      "rows": [
+       3
+      ]
+     },
+     {
+      "kind": "a",
+      "n": 1,
+      "rows": [
+       2
+      ]
+     },
+     {
+      "kind": "b",
+      "n": 1,
+      "rows": [
+       1
+      ]
+     }
+    ],
+    "look": [],
+    "rows": 5,
+    "n_fix": 5,
+    "n_look": 0,
+    "clean": 0,
+    "fingerprint": "f4ba3ecfc4a11d18"
+   }
   }
  ]
 }

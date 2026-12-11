@@ -4,6 +4,7 @@
   {
    "id": "empty",
    "why": "nothing in, nothing out",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [],
@@ -69,6 +70,7 @@
   {
    "id": "clean-person",
    "why": "five lines of 20 are clean",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -195,6 +197,7 @@
   {
    "id": "no-linked-key",
    "why": "chk without a linked key reads as none",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -321,6 +324,7 @@
   {
    "id": "rows-passthrough",
    "why": "rows is chk's count, not len(valid)",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -447,6 +451,7 @@
   {
    "id": "fix-one",
    "why": "one refused row",
+   "direct": false,
    "chk": {
     "errors": [
      {
@@ -467,6 +472,7 @@
   {
    "id": "fix-group-sort",
    "why": "count desc, ties by kind, rows sorted and deduped, n counts duplicates",
+   "direct": true,
    "chk": {
     "errors": [
      {
@@ -519,6 +525,7 @@
   {
    "id": "fix-tie-kinds",
    "why": "equal counts order by kind name",
+   "direct": false,
    "chk": {
     "errors": [
      {
@@ -547,6 +554,7 @@
   {
    "id": "fix-n-fix-unique",
    "why": "n_fix counts distinct rows across kinds",
+   "direct": true,
    "chk": {
     "errors": [
      {
@@ -579,6 +587,7 @@
   {
    "id": "fix-with-valid",
    "why": "fix and look together",
+   "direct": false,
    "chk": {
     "errors": [
      {
@@ -710,6 +719,7 @@
   {
    "id": "w-100-tol-low",
    "why": "99.996 is inside the tolerance",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -788,6 +798,7 @@
   {
    "id": "w-100-tol-high",
    "why": "100.004 is inside the tolerance",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -866,6 +877,7 @@
   {
    "id": "w-over-tol-high",
    "why": "100.006 is outside",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -944,6 +956,7 @@
   {
    "id": "w-over-tol-low",
    "why": "99.994 is outside",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1022,6 +1035,7 @@
   {
    "id": "w-over-tol-mid",
    "why": "100.0055 is outside (between 0.005 and 0.006)",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1100,6 +1114,7 @@
   {
    "id": "w-under",
    "why": "99 is flagged (the abs matters)",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1178,6 +1193,7 @@
   {
    "id": "w-over",
    "why": "101 is flagged",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1256,6 +1272,7 @@
   {
    "id": "w-zero",
    "why": "no weight at all totals 0",
+   "direct": true,
    "chk": {
     "errors": [],
     "valid": [
@@ -1334,6 +1351,7 @@
   {
    "id": "w-round-detail",
    "why": "33.333333 prints as 33.33 (round before %g)",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1412,6 +1430,7 @@
   {
    "id": "w-g-format",
    "why": "%g: 100.5, a large total in exponent form",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1502,6 +1521,7 @@
   {
    "id": "w-current-only-kept",
    "why": "current lines not in the file still count",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1591,6 +1611,7 @@
   {
    "id": "w-current-ok",
    "why": "the file overriding one current line keeps 100",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1680,6 +1701,7 @@
   {
    "id": "w-skip-no-override",
    "why": "a skipped row never overrides a current line",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1764,6 +1786,7 @@
   {
    "id": "w-skip-no-add",
    "why": "a skipped row never adds its own weight",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1854,6 +1877,7 @@
   {
    "id": "w-all-skipped-no-current",
    "why": "all rows skipped and no current lines totals 0, listing every row",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -1944,6 +1968,7 @@
   {
    "id": "w-null-current",
    "why": "a current line with no weight counts as 0",
+   "direct": true,
    "chk": {
     "errors": [],
     "valid": [
@@ -2033,6 +2058,7 @@
   {
    "id": "w-null-current-flag",
    "why": "a current None line beside a short total",
+   "direct": true,
    "chk": {
     "errors": [],
     "valid": [
@@ -2122,6 +2148,7 @@
   {
    "id": "w-later-wins",
    "why": "the same KPI twice in the file: the later row's weight stands",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -2212,6 +2239,7 @@
   {
    "id": "w-later-wins-skip",
    "why": "a later skipped duplicate leaves the earlier file weight",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -2302,6 +2330,7 @@
   {
    "id": "w-order-people",
    "why": "people in order of first row; rows interleaved; row/eid from the first row",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -2428,6 +2457,7 @@
   {
    "id": "w-current-other-person",
    "why": "current lines of a person with no rows are not evaluated",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -2512,6 +2542,7 @@
   {
    "id": "w-current-sid-isolated",
    "why": "another person's current lines never leak in",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -2608,6 +2639,7 @@
   {
    "id": "w-three-people",
    "why": "one balanced, one over, one under",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -2818,6 +2850,7 @@
   {
    "id": "w-key-is-kpi-name",
    "why": "weights are keyed by the full KPI name, not the base name",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -2866,6 +2899,7 @@
   {
    "id": "w-eid-first-row",
    "why": "eid comes from the person's first row (a linked ID may differ later)",
+   "direct": true,
    "chk": {
     "errors": [],
     "valid": [
@@ -2956,6 +2990,7 @@
   {
    "id": "lib-detail-base-name",
    "why": "the finding quotes the base name",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -2984,6 +3019,7 @@
   {
    "id": "lib-eid-first-row",
    "why": "a repeated missing KPI keeps the first row's eid",
+   "direct": true,
    "chk": {
     "errors": [],
     "valid": [
@@ -3024,6 +3060,7 @@
   {
    "id": "linked-one",
    "why": "a linked ID's detail",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -3158,6 +3195,7 @@
   {
    "id": "linked-many",
    "why": "several linked, plural wording, order kept",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -3298,6 +3336,7 @@
   {
    "id": "linked-not-flagged",
    "why": "a linked row stays clean",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -3432,6 +3471,7 @@
   {
    "id": "linked-empty-list",
    "why": "linked present but empty",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -3559,6 +3599,7 @@
   {
    "id": "np-one-row",
    "why": "one row skipped: singular",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -3690,6 +3731,7 @@
   {
    "id": "np-many-rows",
    "why": "several rows of one person: plural, rows in file order",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -3829,6 +3871,7 @@
   {
    "id": "np-groups",
    "why": "grouped by ID in first-seen order, interleaved",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -3976,6 +4019,7 @@
   {
    "id": "np-not-flagged",
    "why": "a not-taking-part row number overlapping a valid row does not flag it",
+   "direct": true,
    "chk": {
     "errors": [],
     "valid": [
@@ -4107,6 +4151,7 @@
   {
    "id": "unit-differs",
    "why": "typed unit stored another way",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -4185,6 +4230,7 @@
   {
    "id": "unit-none",
    "why": "stored with no unit",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -4263,6 +4309,7 @@
   {
    "id": "unit-empty",
    "why": "stored with an empty unit",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -4341,6 +4388,7 @@
   {
    "id": "unit-same",
    "why": "typed equals stored: nothing",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -4419,6 +4467,7 @@
   {
    "id": "unit-typed-empty",
    "why": "nothing typed: nothing",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -4497,6 +4546,7 @@
   {
    "id": "unit-typed-none",
    "why": "typed None: nothing",
+   "direct": true,
    "chk": {
     "errors": [],
     "valid": [
@@ -4575,6 +4625,7 @@
   {
    "id": "unit-both-empty",
    "why": "typed and stored both empty",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -4653,6 +4704,7 @@
   {
    "id": "unit-skipped-row-counts",
    "why": "a skipped valid row still gets its unit finding",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -4731,6 +4783,7 @@
   {
    "id": "unit-many",
    "why": "several, plural wording",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -4821,6 +4874,7 @@
   {
    "id": "lib-absent",
    "why": "a KPI not in the library",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -4899,6 +4953,7 @@
   {
    "id": "lib-inactive",
    "why": "an inactive library row does not count",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -4935,6 +4990,7 @@
   {
    "id": "lib-active-null",
    "why": "active NULL does not count",
+   "direct": true,
    "chk": {
     "errors": [],
     "valid": [
@@ -4971,6 +5027,7 @@
   {
    "id": "lib-active-2",
    "why": "active 2 is not 1",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5007,6 +5064,7 @@
   {
    "id": "lib-other-bg",
    "why": "another group's library row does not count",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5043,6 +5101,7 @@
   {
    "id": "lib-unit-company",
    "why": "a unit-specific library row counts (no company filter)",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5079,6 +5138,7 @@
   {
    "id": "lib-fold-lib-name",
    "why": "the library name is folded: case and spacing",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5115,6 +5175,7 @@
   {
    "id": "lib-fold-base-name",
    "why": "the row's base name is folded too",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5151,6 +5212,7 @@
   {
    "id": "lib-uses-base-name",
    "why": "the lookup uses base_name, not kpi_name",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5187,6 +5249,7 @@
   {
    "id": "lib-kpi-name-not-base",
    "why": "kpi_name in the library is irrelevant when base_name is absent",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5223,6 +5286,7 @@
   {
    "id": "lib-alias",
    "why": "an alias key counts as present",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5257,6 +5321,7 @@
   {
    "id": "lib-alias-not-folded",
    "why": "an alias key is used as stored, not folded",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5291,6 +5356,7 @@
   {
    "id": "lib-alias-other-bg",
    "why": "another group's alias does not count",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5325,6 +5391,7 @@
   {
    "id": "lib-twice-appends",
    "why": "the same missing KPI on several rows: one finding, rows appended in order",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5377,6 +5444,7 @@
   {
    "id": "lib-twice-fold",
    "why": "same folded key under another spelling joins the first finding",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5417,6 +5485,7 @@
   {
    "id": "lib-per-bg",
    "why": "the same missing KPI in two groups is two findings",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5457,6 +5526,7 @@
   {
    "id": "lib-two-kpis-order",
    "why": "findings in first-seen order",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5509,6 +5579,7 @@
   {
    "id": "lib-null-name-row",
    "why": "a library row with no name folds to empty",
+   "direct": true,
    "chk": {
     "errors": [],
     "valid": [
@@ -5545,6 +5616,7 @@
   {
    "id": "lib-skipped-row-counts",
    "why": "a skipped valid row is still looked up",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5573,6 +5645,7 @@
   {
    "id": "lib-non-ascii",
    "why": "non-ASCII names print as they are and reach the fingerprint",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5601,6 +5674,7 @@
   {
    "id": "clean-count-mixed",
    "why": "clean = valid rows not flagged by weights, units or library",
+   "direct": true,
    "chk": {
     "errors": [],
     "valid": [
@@ -5744,6 +5818,7 @@
   {
    "id": "clean-weights-flags-all-rows",
    "why": "a weights finding flags every row of the person, skipped ones too",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5846,6 +5921,7 @@
   {
    "id": "clean-library-flags-appended",
    "why": "a library finding flags each appended row",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -5948,6 +6024,7 @@
   {
    "id": "look-order",
    "why": "groups come out in the fixed order whatever was found first",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -6039,6 +6116,7 @@
   {
    "id": "n-look-sum",
    "why": "n_look sums every finding",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -6242,6 +6320,7 @@
   {
    "id": "fp-differs-fix",
    "why": "same look as fix-with-valid, a different fix: another fingerprint",
+   "direct": false,
    "chk": {
     "errors": [
      {
@@ -6373,6 +6452,7 @@
   {
    "id": "fp-detail-text",
    "why": "the fingerprint reads the eid and the detail, not the rows",
+   "direct": false,
    "chk": {
     "errors": [],
     "valid": [
@@ -6493,6 +6573,395 @@
       "active": 1
      }
     ],
+    "aliases": []
+   }
+  },
+  {
+   "id": "w-total-half-even",
+   "why": "100.125 rounds half-even to 100.12 (a half-up port prints 100.13)",
+   "direct": false,
+   "chk": {
+    "errors": [],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "kpi_name": "A",
+      "base_name": "A",
+      "business_group": "BG1",
+      "weightage": 100.125,
+      "unit": "%",
+      "unit_typed": "%",
+      "skip": null
+     }
+    ],
+    "not_part": [],
+    "rows": 1
+   },
+   "current": [],
+   "w": {
+    "library": [
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "A",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "B",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "C",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "D",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "E",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "Sales",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "Sales Growth",
+      "bu_level": 0,
+      "active": 1
+     }
+    ],
+    "aliases": []
+   }
+  },
+  {
+   "id": "w-g-5-digits",
+   "why": "12345.67 prints as 12345.7 (%g keeps 6 significant digits)",
+   "direct": false,
+   "chk": {
+    "errors": [],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "kpi_name": "A",
+      "base_name": "A",
+      "business_group": "BG1",
+      "weightage": 12345.67,
+      "unit": "%",
+      "unit_typed": "%",
+      "skip": null
+     }
+    ],
+    "not_part": [],
+    "rows": 1
+   },
+   "current": [],
+   "w": {
+    "library": [
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "A",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "B",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "C",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "D",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "E",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "Sales",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "Sales Growth",
+      "bu_level": 0,
+      "active": 1
+     }
+    ],
+    "aliases": []
+   }
+  },
+  {
+   "id": "w-g-exponent",
+   "why": "1234567.5 prints in exponent form (%g)",
+   "direct": false,
+   "chk": {
+    "errors": [],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "kpi_name": "A",
+      "base_name": "A",
+      "business_group": "BG1",
+      "weightage": 1234567.5,
+      "unit": "%",
+      "unit_typed": "%",
+      "skip": null
+     }
+    ],
+    "not_part": [],
+    "rows": 1
+   },
+   "current": [],
+   "w": {
+    "library": [
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "A",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "B",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "C",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "D",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "E",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "Sales",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "Sales Growth",
+      "bu_level": 0,
+      "active": 1
+     }
+    ],
+    "aliases": []
+   }
+  },
+  {
+   "id": "key-fold-fs-nel",
+   "why": "x1c and x85 are whitespace to Python's split(): they fold to a space",
+   "direct": false,
+   "chk": {
+    "errors": [],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "kpi_name": "Zed\u001cTwo",
+      "base_name": "Zed\u001cTwo",
+      "business_group": "BG1",
+      "weightage": 50,
+      "unit": "%",
+      "unit_typed": "%",
+      "skip": null
+     },
+     {
+      "row": 2,
+      "eid": "P0001",
+      "subject_id": 1,
+      "kpi_name": "Zed\u0085Two",
+      "base_name": "Zed\u0085Two",
+      "business_group": "BG1",
+      "weightage": 50,
+      "unit": "%",
+      "unit_typed": "%",
+      "skip": null
+     }
+    ],
+    "not_part": [],
+    "rows": 2
+   },
+   "current": [],
+   "w": {
+    "library": [
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "zed two",
+      "bu_level": 0,
+      "active": 1
+     }
+    ],
+    "aliases": []
+   }
+  },
+  {
+   "id": "key-no-fold-feff",
+   "why": "U+FEFF is not whitespace to split(): the key does not fold and the KPI is missing",
+   "direct": false,
+   "chk": {
+    "errors": [],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "kpi_name": "Zed\ufeffTwo",
+      "base_name": "Zed\ufeffTwo",
+      "business_group": "BG1",
+      "weightage": 100,
+      "unit": "%",
+      "unit_typed": "%",
+      "skip": null
+     }
+    ],
+    "not_part": [],
+    "rows": 1
+   },
+   "current": [],
+   "w": {
+    "library": [
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "zed two",
+      "bu_level": 0,
+      "active": 1
+     }
+    ],
+    "aliases": []
+   }
+  },
+  {
+   "id": "fix-case-order",
+   "why": "kinds sort by code point: B before a before b",
+   "direct": false,
+   "chk": {
+    "errors": [
+     {
+      "row": 1,
+      "kind": "b"
+     },
+     {
+      "row": 2,
+      "kind": "a"
+     },
+     {
+      "row": 3,
+      "kind": "B"
+     }
+    ],
+    "valid": [],
+    "not_part": [],
+    "rows": 3
+   },
+   "current": [],
+   "w": {
+    "library": [],
+    "aliases": []
+   }
+  },
+  {
+   "id": "fix-case-order-counts",
+   "why": "equal-count kinds by code point under a bigger group",
+   "direct": false,
+   "chk": {
+    "errors": [
+     {
+      "row": 1,
+      "kind": "b"
+     },
+     {
+      "row": 2,
+      "kind": "a"
+     },
+     {
+      "row": 3,
+      "kind": "B"
+     },
+     {
+      "row": 4,
+      "kind": "z"
+     },
+     {
+      "row": 5,
+      "kind": "z"
+     }
+    ],
+    "valid": [],
+    "not_part": [],
+    "rows": 5
+   },
+   "current": [],
+   "w": {
+    "library": [],
     "aliases": []
    }
   }

@@ -2,7 +2,11 @@
 """Mid-Year slice 13b oracle: the KPI targets import's quality step, run from OneHR's own code (cc994df2), never hand-written.
 
 Real definitions exec'd: `_kti_quality`, `_imp_fp`, `_kpi_key` and the constant `_KTI_LOOK`. The two SQL reads (pm_kpi_library
-WHERE active=1, pm_kpi_aliases) run on an in-memory SQLite built from each case's rows, with OneHR's own schema constraints.
+WHERE active=1, pm_kpi_aliases) run on an in-memory SQLite built from each case's rows. The tables carry OneHR's NOT NULLs on the columns the case rows set
+(pm_kpi_library business_group / company / kpi_name / active; pm_kpi_aliases every column, the unset ones filled with fixed values), so a case
+that stores a row the real table refuses cannot be built. A case marked `direct: true` is a direct-call case: an input shape the real tables or
+`_kti_check` never produce (NULL active / name / weight, a first row whose eid differs, a zero weight...), run on a loose copy of the schema
+that skips those constraints; it proves the function's own guard, not real data.
 
 A case gives `chk` (errors, valid, linked, not_part, rows: the shapes `_kti_check` returns, synthetic) and `current`
 (the classification's per-person current lines, a list of [subject id, KPI name, weightage]); the output is the whole
@@ -27,10 +31,17 @@ APP_DEFS = ("_kti_quality", "_imp_fp", "_kpi_key")
 APP_CONSTANTS = ("_KTI_LOOK",)
 
 SCHEMA = """
-CREATE TABLE pm_kpi_aliases (id INTEGER PRIMARY KEY, business_group TEXT, alias_key TEXT, into_name TEXT);
-CREATE TABLE pm_kpi_library (id INTEGER PRIMARY KEY, business_group TEXT, company TEXT NOT NULL DEFAULT '*', kpi_name TEXT, bu_level INTEGER, active INTEGER);
+CREATE TABLE pm_kpi_aliases (id INTEGER PRIMARY KEY, business_group TEXT NOT NULL, alias_key TEXT NOT NULL, alias_name TEXT NOT NULL,
+  into_key TEXT NOT NULL, into_name TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('scope','variant','dupe')), qualifier TEXT);
+CREATE TABLE pm_kpi_library (id INTEGER PRIMARY KEY, business_group TEXT NOT NULL, company TEXT NOT NULL DEFAULT '*', kpi_name TEXT NOT NULL,
+  bu_level INTEGER, active INTEGER NOT NULL DEFAULT 1);
 """
-COLS = {"pm_kpi_aliases": ("id", "business_group", "alias_key", "into_name"),
+LOOSE_SCHEMA = """
+CREATE TABLE pm_kpi_aliases (id INTEGER PRIMARY KEY, business_group TEXT, alias_key TEXT, alias_name TEXT, into_key TEXT, into_name TEXT, kind TEXT);
+CREATE TABLE pm_kpi_library (id INTEGER PRIMARY KEY, business_group TEXT, company TEXT, kpi_name TEXT, bu_level INTEGER, active INTEGER);
+"""
+ALIAS_FILL = {"alias_name": "x", "into_key": "x", "kind": "scope"}
+COLS = {"pm_kpi_aliases": ("id", "business_group", "alias_key", "alias_name", "into_key", "into_name", "kind"),
         "pm_kpi_library": ("id", "business_group", "company", "kpi_name", "bu_level", "active")}
 TABLES = (("aliases", "pm_kpi_aliases"), ("library", "pm_kpi_library"))
 
@@ -42,15 +53,18 @@ def load(repo):
 
 
 class Db:
-    def __init__(self, w):
+    def __init__(self, w, direct=False):
         self.m = sqlite3.connect(":memory:")
         self.m.row_factory = sqlite3.Row
-        self.m.executescript(SCHEMA)
+        self.m.executescript(LOOSE_SCHEMA if direct else SCHEMA)
         for key, table in TABLES:
             cols = COLS[table]
             for i, r in enumerate(w.get(key, [])):
                 row = dict(r)
                 row.setdefault("id", i + 1)
+                if table == "pm_kpi_aliases":
+                    for k2, v2 in ALIAS_FILL.items():
+                        row.setdefault(k2, v2)
                 ks = [k for k in cols if k in row]
                 self.m.execute("INSERT INTO %s (%s) VALUES (%s)" % (table, ",".join(ks), ",".join("?" * len(ks))), [row[k] for k in ks])
 
@@ -80,7 +94,7 @@ def run(ns, c):
     for sid, name, wt in c.get("current", []):
         cls["current"].setdefault(sid, {})[name] = {"weightage": wt}
     try:
-        out = ns["_kti_quality"](Db(c.get("w") or {}), {"id": 5}, chk, cls)
+        out = ns["_kti_quality"](Db(c.get("w") or {}, bool(c.get("direct"))), {"id": 5}, chk, cls)
     except Exception as e:  # a crash is a result too: the port must refuse the same inputs
         return {"error": type(e).__name__}
     return _norm(out)

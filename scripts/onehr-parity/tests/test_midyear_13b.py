@@ -134,6 +134,14 @@ MUTANTS = (
     ("_kpi_key", '" ".join((name or "").lower().split())', '" ".join((name or "").split())', "key-lower"),
     ("_kpi_key", '" ".join((name or "").lower().split())', '(name or "").lower()', "key-whitespace"),
     ("_kpi_key", '" ".join((name or "").lower().split())', '" ".join((name or "").lower().split(" "))', "key-collapse"),
+    # review round: the Python behaviours a port must copy
+    (Q, 'round(total, 2)', 'int(total * 100 + 0.5) / 100', "weights-round-half-up"),
+    (Q, '%g%% after the import', '%.8g%% after the import', "weights-g-digits"),
+    (Q, 'key=lambda x: (-x["n"], x["kind"])', 'key=lambda x: (-x["n"], x["kind"].lower())', "fix-sort-code-point"),
+    ("_kpi_key", '" ".join((name or "").lower().split())', '" ".join(__import__("re").split(r"[ \\t\\n\\r\\f\\v]+", (name or "").lower().strip()))',
+     "key-ascii-whitespace-only"),
+    ("_kpi_key", '" ".join((name or "").lower().split())', '" ".join((name or "").lower().replace("\\ufeff", " ").split())', "key-feff-as-space"),
+    ("_kpi_key", '" ".join((name or "").lower().split())', '" ".join((name or "").lower().replace("\\x85", "").split())', "key-nel-dropped"),
     ("_KTI_LOOK", '("units", "unit written another way", "units written another way"', '("units", "unit written another way", "units written another way."',
      "look-words-units"),
 )
@@ -167,7 +175,13 @@ class MidYear13b(unittest.TestCase):
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 80)
+        self.assertEqual(len(CASES), 87)
+
+    def test_direct_cases_are_labelled(self):
+        direct = sorted(c["id"] for c in CASES if c.get("direct"))
+        self.assertEqual(direct, sorted(["w-eid-first-row", "lib-eid-first-row", "fix-group-sort", "fix-n-fix-unique", "np-not-flagged",
+                                         "clean-count-mixed", "w-zero", "unit-typed-none", "lib-active-null", "lib-null-name-row",
+                                         "w-null-current", "w-null-current-flag"]))
 
     def test_no_case_crashes(self):
         self.assertEqual([i for i, e in EXPECTED.items() if "error" in e], [])
