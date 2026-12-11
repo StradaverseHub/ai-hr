@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 import yearend_3b3  # noqa: E402
 
+yearend_3b3.slice_a.require_python_pin("test yearend 3b3")
 REPO = os.environ.get("ONEHR_REPO", yearend_3b3.slice_a.DEFAULT_REPO)
 HAVE = os.path.exists(os.path.join(REPO, ".git"))
 CASES = json.load(open(yearend_3b3.CASES_PATH))["cases"]
@@ -34,8 +35,9 @@ AJAXQ = 'request.headers.get("X-Requested-With") == "XMLHttpRequest" or request.
 
 # Equivalent mutants: the edit must change NOTHING (proved in the test over every case), each for its own reason.
 EQUIVALENT = (
-    # `or ""` on a company already filtered non-blank by the caller's actor check: members never hold a blank, so (c or "") in members
-    # and c in members differ only for None, and None is never a member, so both are False
+    # `or ""`: NOT equivalent on a direct call. A joined group holding a blank member plus a person whose company is None would make
+    # (None or "") in members True. It holds over every case here only because the one calib_unit_joins writer strips blanks, so no
+    # member is ever blank. The TS port must KEEP the `or ""` (same behaviour on any data the oracle cannot reach).
     (FIT, 'if (p["company"] or "") in members]', 'if p["company"] in members]', ()),
     # `[:3]` on a list the case never lets reach a 4th distinct reason is covered by ap-why-capped-at-three; slicing at 4 differs, so not
     # equivalent. Equivalent: the `or 9` tail of the sort is reached only by an unknown band, and `9` vs `99` order the same there
@@ -45,6 +47,7 @@ EQUIVALENT = (
 )
 
 # Tags that falsify no 3b-3 text: the positive "it works" tags, and the unit gates that live in 3b-2's _tb_round_actor (falsified in 3b-2's test).
+# fit-unknown-bg and fit-scope are killed by 3b-1's _tb_round_actor mutants (ac-bg, ac-bgceo-of, ac-bgceo); only rt-unknown-bg is killed in 3b-2.
 DOCUMENTARY = {"ap-ok", "n-ok", "fit-unknown-bg", "fit-scope", "rt-unknown-bg"}
 
 MUTANTS = (
@@ -106,6 +109,11 @@ MUTANTS = (
     *many(CORE, "(TypeError, ValueError, AttributeError)", "(TypeError, ValueError)", "ap-core-malformed"),
     *many(CORE, 'str(m.get("axis") or "perf")', 'str(m.get("axis") or "pot")', "ap-core-axis"),
     *many(CORE, 'int(m.get("id"))', 'str(m.get("id"))', "ap-core-int"),
+    *many(CORE, 'int(m.get("id"))', 'int(str(m.get("id")))', "ap-core-int"),          # int(11.7) is 11 and int(True) is 1, but int("11.7") raises
+    *many(CORE, 'int(m.get("id"))', 'int(m.get("id") or 0)', "ap-core-int"),          # a missing id (None) is skipped, not person 0
+    *many(CORE, 'ok, msg = _talent_box_apply(db, u, "bgceo", ctx, sid, mv.get("perf") or "", mv.get("pot") or "", "", fit=True)',
+          'try:\n            ok, msg = _talent_box_apply(db, u, "bgceo", ctx, sid, mv.get("perf") or "", mv.get("pot") or "", "", fit=True)\n'
+          '        except RuntimeError:\n            ok, msg = False, "x"', "ap-core-commit"),
     *many(CORE, 'if key not in now or ax in per.get(key[0], {}):', 'if key not in now:', "ap-core-dup"),
     *many(CORE, 'if key not in now or ax in per.get(key[0], {}):', 'if ax in per.get(key[0], {}):', "ap-core-stale"),
     *many(CORE, "if key[0] not in per:\n            order.append(key[0])", "order.append(key[0])", "ap-core-pot"),
@@ -132,6 +140,8 @@ MUTANTS = (
     *many(REPLY, '("bg", bg), ("company", company)', '("company", company)', "rt-redirect"),
     *many(REPLY, "if v}", "}", "rt-redirect"),
     *many(FORM, 'f.get("bg") or f.get("business_group") or ""', 'f.get("bg") or ""', "rt-form"),
+    *many(FORM, '(f.get("bg") or f.get("business_group") or "").strip()',
+          '(f.get("bg") or "").strip() or (f.get("business_group") or "").strip()', "rt-form"),   # strip BEFORE the or: "  " then falls through
     *many(FORM, '(f.get("company") or "").strip()', '(f.get("company") or "")', "rt-form"),
     *many(FORM, '(f.get("bg") or f.get("business_group") or "").strip()', '(f.get("bg") or f.get("business_group") or "")', "rt-form"),
     # the four admin routes
@@ -156,6 +166,7 @@ MUTANTS = (
     *many(SUG, "if not is_super(u)", "if True", "sg-super"),
     *many(SUG, 'request.values.get("business_group")', '""', "sg-bg"),
     *many(SUG, 'request.values.get("bg") or', 'request.form.get("bg") or', "sg-bg"),
+    *many(SUG, '(request.values.get("company") or "").strip()', '(request.form.get("company") or "").strip()', "sg-bg"),
     *many(SUG, 'or "").strip()\n    out', 'or "")\n    out', "sg-strip"),
     *many(SUG, '(request.values.get("company") or "").strip()', '(request.values.get("company") or "")', "sg-strip"),
     *many(SUG, '(200 if out["ok"] else 400)', '200', "sg-status"),

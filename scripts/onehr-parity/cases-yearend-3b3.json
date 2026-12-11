@@ -132,17 +132,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -355,17 +350,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -577,17 +567,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -800,17 +785,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -1022,17 +1002,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -1244,17 +1219,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -1466,17 +1436,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -1689,17 +1654,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -1912,17 +1872,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -2135,17 +2090,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -2357,17 +2307,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -2579,17 +2524,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -2801,17 +2741,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -3023,17 +2958,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -3245,17 +3175,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -3468,17 +3393,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -3670,17 +3590,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -3880,17 +3795,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -4102,17 +4012,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -4378,7 +4283,9 @@
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -4643,7 +4550,9 @@
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -4843,7 +4752,9 @@
     "fit": {
      "moves": [],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -5043,7 +4954,9 @@
     "fit": {
      "moves": [],
      "within_after": false,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -5255,17 +5168,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": false,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -5477,17 +5385,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -5775,17 +5678,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -6035,17 +5933,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -6295,17 +6188,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -6533,17 +6421,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -6771,17 +6654,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -7017,17 +6895,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -7286,17 +7159,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -7540,17 +7408,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -7789,17 +7652,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -8021,17 +7879,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -8117,6 +7970,470 @@
        "UA": 1,
        "ME": 1,
        "AE": 1
+      },
+      {
+       "moves": [],
+       "within_after": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "words-expected-half-even-low-and-mid",
+   "guards": [
+    "w-head"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_words",
+     "args": [
+      "Alpha unit",
+      {
+       "label": "Positive",
+       "key": "positive",
+       "pct": 84.0,
+       "dist": {
+        "UA": 10,
+        "BE": 15,
+        "ME": 15,
+        "AE": 30,
+        "OU": 30
+       }
+      },
+      {
+       "UA": 3,
+       "BE": 3,
+       "ME": 2,
+       "AE": 2
+      },
+      {
+       "moves": [],
+       "within_after": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "words-expected-half-even-zero",
+   "guards": [
+    "w-head"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_words",
+     "args": [
+      "Alpha unit",
+      {
+       "label": "Positive",
+       "key": "positive",
+       "pct": 84.0,
+       "dist": {
+        "UA": 2,
+        "BE": 3,
+        "ME": 35,
+        "AE": 30,
+        "OU": 30
+       }
+      },
+      {
+       "UA": 3,
+       "BE": 3,
+       "ME": 2,
+       "AE": 2
       },
       {
        "moves": [],
@@ -8257,17 +8574,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -8491,17 +8803,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -8746,17 +9053,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -8981,17 +9283,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -9215,17 +9512,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -9449,17 +9741,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -9683,17 +9970,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -9917,17 +10199,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -10151,17 +10428,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -10385,17 +10657,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -10599,17 +10866,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -10833,17 +11095,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -11067,17 +11324,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -11296,17 +11548,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -11525,17 +11772,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -11615,6 +11857,2114 @@
       [
        {
         "id": "11",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-float-truncates",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": 11.7,
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-spaces-trimmed",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": " 11 ",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-plus-sign",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "+11",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-underscore",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "1_1",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-float-string-refused",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "11.0",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-true-is-one",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": true,
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-false-is-zero",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": false,
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-list-refused",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": [
+         11
+        ],
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-none-refused",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": null,
         "from": "ME",
         "to": "AE"
        }
@@ -11754,17 +14104,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -11992,17 +14337,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -12224,17 +14564,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -12454,17 +14789,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -12684,17 +15014,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -12914,17 +15239,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -13153,17 +15473,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -13386,17 +15701,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -13475,19 +15785,14 @@
       "CoA",
       [
        {
-        "id": 13,
-        "from": "ME",
-        "to": "AE"
+        "id": 12,
+        "from": "BE",
+        "to": "ME"
        },
        {
         "id": 11,
         "from": "ME",
         "to": "AE"
-       },
-       {
-        "id": 12,
-        "from": "BE",
-        "to": "ME"
        }
       ]
      ]
@@ -13625,17 +15930,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -13804,6 +16104,49 @@
       "due_at": "2026-12-10 05:00:00",
       "curve_before": "normal",
       "curve_after": "positive"
+     },
+     {
+      "id": 2,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoB",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ],
+    "calib_unit_joins": [
+     {
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "lead": "CoA",
+      "curve_of": "CoA"
+     },
+     {
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoB",
+      "lead": "CoA",
+      "curve_of": null
+     },
+     {
+      "cycle_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "lead": "CoA",
+      "curve_of": "CoA"
+     },
+     {
+      "cycle_id": 7,
+      "business_group": "BGA",
+      "company": "CoB",
+      "lead": "CoA",
+      "curve_of": null
      }
     ]
    },
@@ -13875,7 +16218,9 @@
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -14057,6 +16402,49 @@
       "due_at": "2026-12-10 05:00:00",
       "curve_before": "normal",
       "curve_after": "positive"
+     },
+     {
+      "id": 2,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoB",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ],
+    "calib_unit_joins": [
+     {
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "lead": "CoA",
+      "curve_of": "CoA"
+     },
+     {
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoB",
+      "lead": "CoA",
+      "curve_of": null
+     },
+     {
+      "cycle_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "lead": "CoA",
+      "curve_of": "CoA"
+     },
+     {
+      "cycle_id": 7,
+      "business_group": "BGA",
+      "company": "CoB",
+      "lead": "CoA",
+      "curve_of": null
      }
     ]
    },
@@ -14132,7 +16520,9 @@
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -14393,17 +16783,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -14628,17 +17013,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -14666,6 +17046,525 @@
      "13": null
     },
     "resolve_abort_at": 2
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": 11,
+        "from": "ME",
+        "to": "AE"
+       },
+       {
+        "id": 12,
+        "from": "BE",
+        "to": "ME"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-uncaught-error-keeps-earlier-commits",
+   "guards": [
+    "ap-core-commit"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     },
+     {
+      "id": 2,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoB",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ],
+    "calib_unit_joins": [
+     {
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "lead": "CoA",
+      "curve_of": "CoA"
+     },
+     {
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoB",
+      "lead": "CoA",
+      "curve_of": null
+     },
+     {
+      "cycle_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "lead": "CoA",
+      "curve_of": "CoA"
+     },
+     {
+      "cycle_id": 7,
+      "business_group": "BGA",
+      "company": "CoB",
+      "lead": "CoA",
+      "curve_of": null
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 13,
+       "name": "Cc",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    },
+    "apply_raise": [
+     12
+    ]
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": 11,
+        "from": "ME",
+        "to": "AE"
+       },
+       {
+        "id": 12,
+        "from": "BE",
+        "to": "ME"
+       },
+       {
+        "id": 13,
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-uncaught-error-first-person",
+   "guards": [
+    "ap-core-commit"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    },
+    "apply_raise": [
+     11
+    ]
    },
    "ctx": {
     "business_group": "BGA",
@@ -14863,17 +17762,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -15107,17 +18001,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -15336,17 +18225,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -15561,17 +18445,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -15784,17 +18663,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -16007,17 +18881,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -17736,17 +20605,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -19513,7 +22377,9 @@
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -19600,6 +22466,11 @@
         "id": 12,
         "from": "BE",
         "to": "ME"
+       },
+       {
+        "id": 13,
+        "from": "ME",
+        "to": "AE"
        }
       ]
      ]
@@ -19738,17 +22609,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -19995,17 +22861,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -20233,17 +23094,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -20484,17 +23340,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -20776,17 +23627,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -21040,17 +23886,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -21298,17 +24139,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -21559,17 +24395,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -21781,17 +24612,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -22003,17 +24829,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -22226,17 +25047,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -22448,17 +25264,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -22672,17 +25483,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -22896,17 +25702,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -23120,17 +25921,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -23343,17 +26139,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -23566,17 +26357,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -23647,6 +26433,226 @@
      "me": 1,
      "method": "POST",
      "form": {
+      "company": "CoA",
+      "actual_pct": "84",
+      "remark": "Why",
+      "business_group": "BGA"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rt-actual-blank-bg-beats-alias",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_actual",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "  ",
       "company": "CoA",
       "actual_pct": "84",
       "remark": "Why",
@@ -23790,17 +26796,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -24014,17 +27015,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -24239,17 +27235,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -24461,17 +27452,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -24685,17 +27671,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -24907,17 +27888,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -25130,17 +28106,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -25353,17 +28324,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -25577,17 +28543,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -25800,17 +28761,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -26025,17 +28981,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -26250,17 +29201,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -26475,17 +29421,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -26699,17 +29640,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -26923,17 +29859,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -27004,6 +29935,227 @@
      "me": 1,
      "method": "POST",
      "form": {
+      "company": "CoA",
+      "mode": "bgceo",
+      "due_on": "2026-12-17",
+      "remark": "Why",
+      "business_group": "BGA"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rt-open-blank-bg-beats-alias",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_open",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "  ",
       "company": "CoA",
       "mode": "bgceo",
       "due_on": "2026-12-17",
@@ -27148,17 +30300,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -27373,17 +30520,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -27599,17 +30741,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -27822,17 +30959,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -28047,17 +31179,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -28270,17 +31397,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -28491,17 +31613,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -28712,17 +31829,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -28934,17 +32046,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -29155,17 +32262,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -29378,17 +32480,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -29601,17 +32698,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -29824,17 +32916,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -30046,17 +33133,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -30268,17 +33350,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -30349,6 +33426,225 @@
      "me": 1,
      "method": "POST",
      "form": {
+      "company": "CoA",
+      "remark": "Why",
+      "business_group": "BGA"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rt-remind-blank-bg-beats-alias",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_remind",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "  ",
       "company": "CoA",
       "remark": "Why",
       "business_group": "BGA"
@@ -30491,17 +33787,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -30714,17 +34005,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -30938,17 +34224,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -31159,17 +34440,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -31382,17 +34658,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -31603,17 +34874,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -31824,17 +35090,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -32045,17 +35306,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -32267,17 +35523,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -32488,17 +35739,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -32711,17 +35957,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -32934,17 +36175,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -33157,17 +36393,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -33379,17 +36610,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -33601,17 +36827,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -33682,6 +36903,225 @@
      "me": 1,
      "method": "POST",
      "form": {
+      "company": "CoA",
+      "remark": "Why",
+      "business_group": "BGA"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rt-lock-blank-bg-beats-alias",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_lock",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "  ",
       "company": "CoA",
       "remark": "Why",
       "business_group": "BGA"
@@ -33824,17 +37264,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -34047,17 +37482,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -34271,17 +37701,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -34492,17 +37917,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -34715,17 +38135,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -34936,17 +38351,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -34973,231 +38383,6 @@
      "12": 2.0,
      "13": null
     }
-   },
-   "ctx": {
-    "business_group": "BGA",
-    "cycle_id": 8,
-    "period": {
-     "id": 7
-    },
-    "scope_key": "bg",
-    "population": [
-     {
-      "id": 11,
-      "company": "CoA",
-      "business_group": "BGA"
-     },
-     {
-      "id": 12,
-      "company": "CoB",
-      "business_group": "BGA"
-     },
-     {
-      "id": 13,
-      "company": "CoC",
-      "business_group": "BGA"
-     },
-     {
-      "id": 14,
-      "company": "CoD",
-      "business_group": "BGA"
-     },
-     {
-      "id": 16,
-      "company": null,
-      "business_group": "BGA"
-     }
-    ],
-    "pm_session": null,
-    "pot_session": null
-   },
-   "calls": [
-    {
-     "route": "admin_tb_round_actual",
-     "me": 1,
-     "method": "POST",
-     "form": {
-      "bg": "BGA",
-      "company": "CoA",
-      "actual_pct": "84",
-      "remark": "formed"
-     },
-     "args": {},
-     "headers": {
-      "X-Requested-With": "XMLHttpRequest"
-     }
-    }
-   ]
-  },
-  {
-   "id": "rt-actual-super-remark-now-wins",
-   "guards": [
-    "rt-remark"
-   ],
-   "world": {
-    "users": [
-     {
-      "id": 1,
-      "role": "admin",
-      "admin_bg": null,
-      "bgceo_bg": null,
-      "full_name": "Super One"
-     },
-     {
-      "id": 2,
-      "role": "admin",
-      "admin_bg": "BGA",
-      "bgceo_bg": null,
-      "full_name": "Admin Two"
-     },
-     {
-      "id": 3,
-      "role": "user",
-      "admin_bg": null,
-      "bgceo_bg": "BGA",
-      "full_name": "Ceo Mid"
-     },
-     {
-      "id": 4,
-      "role": "user",
-      "admin_bg": null,
-      "bgceo_bg": "BGB",
-      "full_name": "Ceo Other"
-     },
-     {
-      "id": 5,
-      "role": "user",
-      "admin_bg": null,
-      "bgceo_bg": null,
-      "full_name": "Plain Five"
-     },
-     {
-      "id": 6,
-      "role": "admin",
-      "admin_bg": null,
-      "bgceo_bg": "BGA",
-      "full_name": "Admin Ceo Six"
-     },
-     {
-      "id": 7,
-      "role": "user",
-      "admin_bg": null,
-      "bgceo_bg": "",
-      "full_name": "Blank Seven"
-     }
-    ],
-    "tb_rounds": [
-     {
-      "id": 1,
-      "period_id": 7,
-      "cycle_id": 8,
-      "business_group": "BGA",
-      "company": "CoA",
-      "forecast_pct": 4.0,
-      "actual_pct": 5.0,
-      "mode": null,
-      "due_at": null,
-      "curve_before": "normal",
-      "curve_after": "positive"
-     }
-    ]
-   },
-   "stubs": {
-    "company_short": {
-     "CoA": "Alpha",
-     "CoB": "Beta",
-     "CoC": "Gamma",
-     "CoD": "Delta"
-    },
-    "bg_names": {
-     "BGA": "Group Alpha"
-    },
-    "org_map": {
-     "BGA": [
-      "CoA",
-      "CoB",
-      "CoC",
-      "CoD"
-     ],
-     "BGB": [
-      "CoE"
-     ]
-    },
-    "fitpop": [
-     {
-      "id": 11,
-      "company": "CoA"
-     },
-     {
-      "id": 12,
-      "company": "CoA"
-     },
-     {
-      "id": 13,
-      "company": "CoB"
-     },
-     {
-      "id": 14,
-      "company": null
-     },
-     {
-      "id": 15,
-      "company": "CoE"
-     }
-    ],
-    "fit": {
-     "moves": [
-      {
-       "id": 11,
-       "name": "Aa",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
-      },
-      {
-       "id": 12,
-       "name": "Bb",
-       "from": "BE",
-       "to": "ME",
-       "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
-      }
-     ],
-     "within_after": true,
-     "unscored": 1,
-     "message": "msg"
-    },
-    "curve": {
-     "label": "Positive",
-     "key": "positive",
-     "pct": 84.0,
-     "dist": {
-      "UA": 5,
-      "BE": 15,
-      "ME": 40,
-      "AE": 30,
-      "OU": 10
-     }
-    },
-    "counts": {
-     "UA": 1,
-     "BE": 2,
-     "ME": 3,
-     "AE": 4,
-     "OU": 0
-    },
-    "overalls": {
-     "11": 3.1,
-     "12": 2.0,
-     "13": null
-    },
-    "super_remark": "From box"
    },
    "ctx": {
     "business_group": "BGA",
@@ -35385,17 +38570,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -35608,17 +38788,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -35832,17 +39007,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -36056,17 +39226,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -36281,17 +39446,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -36505,17 +39665,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -36728,17 +39883,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -36960,17 +40110,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -37192,17 +40337,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -37428,17 +40568,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -37662,17 +40797,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -37888,17 +41018,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -38109,17 +41234,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -38332,17 +41452,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -38554,17 +41669,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -38777,17 +41887,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -39000,17 +42105,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -39225,17 +42325,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -39452,17 +42547,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -39535,6 +42625,222 @@
      "form": {
       "bg": " BGA ",
       "company": " CoA "
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "lock-for-blank-bg-beats-alias",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_lock_for_bgceo",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "  ",
+      "business_group": "BGA",
+      "company": "CoA"
      },
      "args": {},
      "headers": {}
@@ -39672,17 +42978,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -39892,17 +43193,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -40112,17 +43408,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -40332,17 +43623,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -40551,17 +43837,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -40771,17 +44052,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -40991,17 +44267,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -41211,17 +44482,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -41430,17 +44696,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -41650,17 +44911,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -41869,17 +45125,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -42089,17 +45340,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -42309,17 +45555,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -42529,17 +45770,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -42750,17 +45986,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -42971,17 +46202,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -43190,17 +46416,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -43410,17 +46631,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -43496,6 +46712,439 @@
       "company": "CoA"
      },
      "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "suggest-get-ignores-form",
+   "guards": [
+    "sg-bg"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_suggest",
+     "me": 3,
+     "method": "GET",
+     "form": {
+      "bg": "BGB",
+      "company": "CoB"
+     },
+     "args": {
+      "company": "CoA"
+     },
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "suggest-post-form-and-args-merge",
+   "guards": [
+    "sg-bg"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_suggest",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "company": "CoA"
+     },
+     "args": {
+      "bg": "BGA"
+     },
      "headers": {}
     }
    ]
@@ -43631,17 +47280,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -43853,17 +47497,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -44074,17 +47713,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -44295,17 +47929,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -44516,17 +48145,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -44736,17 +48360,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -44957,17 +48576,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -45178,17 +48792,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -45398,17 +49007,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -45618,17 +49222,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -45839,17 +49438,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -46060,17 +49654,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -46281,17 +49870,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -46502,17 +50086,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -46719,17 +50298,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -46935,17 +50509,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -47152,17 +50721,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -47369,17 +50933,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -47585,17 +51144,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -47801,17 +51355,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -48019,17 +51568,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -48236,17 +51780,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -48453,17 +51992,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -48671,17 +52205,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -48906,17 +52435,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -49132,17 +52656,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -49349,17 +52868,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -49568,17 +53082,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -49787,17 +53296,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -50006,17 +53510,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -50215,17 +53714,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -50435,17 +53929,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -50654,17 +54143,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -50873,17 +54357,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -51092,17 +54571,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -51312,17 +54786,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -51531,17 +55000,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -51807,17 +55271,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -52083,17 +55542,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {
@@ -52302,17 +55756,12 @@
        "from": "BE",
        "to": "ME",
        "reasons": []
-      },
-      {
-       "id": 13,
-       "name": "Cc",
-       "from": "ME",
-       "to": "AE",
-       "reasons": []
       }
      ],
      "within_after": true,
-     "unscored": 1,
+     "unscored": [
+      "Dd"
+     ],
      "message": "msg"
     },
     "curve": {

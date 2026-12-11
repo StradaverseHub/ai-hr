@@ -9,7 +9,7 @@ super_required / login_required gates). The fixture for the Round 2 fit / apply 
 Shims (the only invented behaviour; each outside this slice; "not the real rule"; every call is RECORDED in the call's hooks):
   resolveBgceo     _pm_calib_resolve(db, u, "bgceo", bg=): stubs.fitctx "abort" (raises HTTPException) or None -> the ctx
                    {population: stubs.fitpop, period, business_group}
-  fitMoves         _pm_calib_fit_moves(db, u, c2, "bgceo") (NOT ported to ai-hr): stubs.fit {moves, within_after, unscored, message};
+  fitMoves         _pm_calib_fit_moves(db, u, c2, "bgceo") (NOT ported to ai-hr): stubs.fit {moves, within_after, unscored: [names], message};
                    the hook shows the population ids, overalls and join lead it was handed
   curveFor         pm_curve_for_scope(db, c2): stubs.curve {label, key, pct, dist}
   bandDistribution / assistRows / finalOveralls   the fit's counts (stubs.counts), its rows marker and the asked ids
@@ -17,7 +17,9 @@ Shims (the only invented behaviour; each outside this slice; "not the real rule"
                    formatter ("bg.fit"), not the real map
   talentBoxResolve _talent_box_resolve, recorded; stubs.resolve_abort_at = the nth call (1-based) that raises HTTPException
   talentBoxApply   _talent_box_apply(db, u, "bgceo", ctx, sid, perf, pot, note, fit=): stubs.apply {str(sid): [ok, msg]}; an ok move
-                   writes apply_log AND COMMITS (the real writer's own commit per person), a refusal writes nothing
+                   writes apply_log AND COMMITS (the real writer's own commit per person), a refusal writes nothing;
+                   stubs.apply_raise [sid] raises after the record. apply_log is ORACLE-ONLY (it stands in for the real writer's
+                   rows): the port builds no such table, it asserts the per-person commits and the hook calls
   lockForBgceo     _tb_lock_for_bgceo (L108901, not ported): stubs.lock_for [ok, msg]
   outboxKick       _outbox_kick
   request/jsonify/flash/redirect/url_for/abort/current_user   Flask objects as 2c-3 does: jsonify -> {"json": ...}; redirect ->
@@ -152,6 +154,8 @@ def namespace(src, case, db, hooks, mutate=None):
 
     def apply(_db, u, tier, ctx, sid, perf, pot, note, fit=False, **kw):
         rec("talentBoxApply", u["id"], tier, sid, perf, pot, note, fit)
+        if sid in st.get("apply_raise", []):
+            raise RuntimeError("boom")   # an uncaught error in the writer: earlier people's commits survive, nothing after runs
         ok, msg = st.get("apply", {}).get(str(sid), [True, ""])
         if ok:
             db.execute("INSERT INTO apply_log(subject_id, perf, pot, fit) VALUES (?,?,?,?)", (sid, perf, pot, 1 if fit else 0))
@@ -218,7 +222,7 @@ def _calls(ns, db, hooks, case, src):
                 form = dict(c.get("form", {}))
                 q = dict(c.get("args", {}))
                 ns["request"] = types.SimpleNamespace(method=c.get("method", "POST"), form=yearend_2.Form(form),
-                                                      values=yearend_2.Form(dict(form, **q)), headers=Headers(c.get("headers", {})))
+                                                      values=yearend_2.Form(dict(form, **q) if c.get("method", "POST") != "GET" else q), headers=Headers(c.get("headers", {})))
                 fn = ns[c["route"]]
                 for gate in reversed(src["gates"][c["route"]]):   # the decorators, innermost last
                     fn = ns[gate](fn)
@@ -259,7 +263,10 @@ def derive(src, cases, mutate=None):
     return out
 
 
-provenance = yearend_2.provenance
+def provenance(src):
+    p = yearend_2.provenance(src)
+    p["python"] = "%d.%d" % slice_a.PIN_PYTHON
+    return p
 
 
 def main(argv=None):
@@ -267,6 +274,7 @@ def main(argv=None):
     ap.add_argument("--repo", default=os.environ.get("ONEHR_REPO", slice_a.DEFAULT_REPO))
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
+    slice_a.require_python_pin("yearend 3b-3")
     src = load(a.repo)
     cases = json.load(open(CASES_PATH))["cases"]
     res = derive(src, cases)

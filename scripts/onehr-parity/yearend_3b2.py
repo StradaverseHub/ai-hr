@@ -282,7 +282,10 @@ def derive(src, cases, mutate=None):
     return out
 
 
-provenance = yearend_2.provenance
+def provenance(src):
+    p = yearend_2.provenance(src)
+    p["python"] = "%d.%d" % slice_a.PIN_PYTHON
+    return p
 
 
 def main(argv=None):
@@ -290,6 +293,7 @@ def main(argv=None):
     ap.add_argument("--repo", default=os.environ.get("ONEHR_REPO", slice_a.DEFAULT_REPO))
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
+    slice_a.require_python_pin("yearend 3b-2")
     src = load(a.repo)
     cases = json.load(open(CASES_PATH))["cases"]
     res = derive(src, cases)

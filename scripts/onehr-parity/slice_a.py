@@ -31,6 +31,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHA = "cc994df2"
 CASES_PATH = os.path.join(HERE, "cases-slice-a.json")
 FIXTURE_PATH = os.path.join(HERE, "fixtures", "slice-a-%s.json" % SHA)
+# Oracles are pinned to OneHR production's interpreter, Python 3.11 (float sum() is compensated from 3.12; round/int rules stay the same).
+PIN_PYTHON = (3, 11)
+
+
+def require_python_pin(what):
+    """Refuse (SystemExit with a clear message) on any interpreter but OneHR production's Python 3.11."""
+    if sys.version_info[:2] != PIN_PYTHON:
+        raise SystemExit("%s: oracles run on OneHR production's Python %d.%d (found %d.%d), e.g. /opt/homebrew/bin/python3.11."
+                         % ((what,) + PIN_PYTHON + tuple(sys.version_info[:2])))
 DEFAULT_REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", "leadership-360-staging"))
 
 # OneHR definitions this oracle runs, by file. Every one is recorded with its line and source SHA256.

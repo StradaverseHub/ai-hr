@@ -426,7 +426,8 @@
     "line": 110462,
     "sourceSha256": "a08c733a63338d50b92c26f7a4eb1cb7edb3b6fa0756fccb137a6966c8bdffda"
    }
-  }
+  },
+  "python": "3.11"
  },
  "results": [
   {
@@ -451,26 +452,21 @@
          "from": "BE",
          "to": "ME",
          "reasons": []
-        },
-        {
-         "id": 13,
-         "name": "Cc",
-         "from": "ME",
-         "to": "AE",
-         "reasons": []
         }
        ],
        "within_after": true,
-       "unscored": 1,
+       "unscored": [
+        "Dd"
+       ],
        "message": "msg",
-       "fp": "8df9d13dae8e2477",
+       "fp": "08d1b29036c1d4b5",
        "unit": "Alpha",
        "company": "CoA",
        "curve": "Positive",
        "curve_key": "positive",
        "curve_pct": 84.0,
-       "count": 3,
-       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+       "count": 2,
+       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
        "round_ids": [
         1
        ]
@@ -587,26 +583,21 @@
          "from": "BE",
          "to": "ME",
          "reasons": []
-        },
-        {
-         "id": 13,
-         "name": "Cc",
-         "from": "ME",
-         "to": "AE",
-         "reasons": []
         }
        ],
        "within_after": true,
-       "unscored": 1,
+       "unscored": [
+        "Dd"
+       ],
        "message": "msg",
-       "fp": "8df9d13dae8e2477",
+       "fp": "08d1b29036c1d4b5",
        "unit": "Alpha",
        "company": "CoA",
        "curve": "Positive",
        "curve_key": "positive",
        "curve_pct": 84.0,
-       "count": 3,
-       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+       "count": 2,
+       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
        "round_ids": [
         1
        ]
@@ -1119,26 +1110,21 @@
          "from": "BE",
          "to": "ME",
          "reasons": []
-        },
-        {
-         "id": 13,
-         "name": "Cc",
-         "from": "ME",
-         "to": "AE",
-         "reasons": []
         }
        ],
        "within_after": true,
-       "unscored": 1,
+       "unscored": [
+        "Dd"
+       ],
        "message": "msg",
-       "fp": "8df9d13dae8e2477",
+       "fp": "08d1b29036c1d4b5",
        "unit": "Alpha",
        "company": "CoA",
        "curve": "Positive",
        "curve_key": "positive",
        "curve_pct": 84.0,
-       "count": 3,
-       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+       "count": 2,
+       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
        "round_ids": [
         1
        ]
@@ -1255,26 +1241,21 @@
          "from": "BE",
          "to": "ME",
          "reasons": []
-        },
-        {
-         "id": 13,
-         "name": "Cc",
-         "from": "ME",
-         "to": "AE",
-         "reasons": []
         }
        ],
        "within_after": true,
-       "unscored": 1,
+       "unscored": [
+        "Dd"
+       ],
        "message": "msg",
-       "fp": "8df9d13dae8e2477",
+       "fp": "08d1b29036c1d4b5",
        "unit": "Alpha",
        "company": "CoA",
        "curve": "Positive",
        "curve_key": "positive",
        "curve_pct": 84.0,
-       "count": 3,
-       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+       "count": 2,
+       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
        "round_ids": [
         1
        ]
@@ -1653,26 +1634,21 @@
          "from": "BE",
          "to": "ME",
          "reasons": []
-        },
-        {
-         "id": 13,
-         "name": "Cc",
-         "from": "ME",
-         "to": "AE",
-         "reasons": []
         }
        ],
        "within_after": true,
-       "unscored": 1,
+       "unscored": [
+        "Dd"
+       ],
        "message": "msg",
-       "fp": "8df9d13dae8e2477",
+       "fp": "08d1b29036c1d4b5",
        "unit": "Alpha",
        "company": "CoA",
        "curve": "Positive",
        "curve_key": "positive",
        "curve_pct": 84.0,
-       "count": 3,
-       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+       "count": 2,
+       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
        "round_ids": [
         1
        ]
@@ -1799,7 +1775,9 @@
         }
        ],
        "within_after": true,
-       "unscored": 1,
+       "unscored": [
+        "Dd"
+       ],
        "message": "msg",
        "fp": "8df9d13dae8e2477",
        "unit": "Alpha and Beta",
@@ -1965,7 +1943,9 @@
         }
        ],
        "within_after": true,
-       "unscored": 1,
+       "unscored": [
+        "Dd"
+       ],
        "message": "msg",
        "fp": "8df9d13dae8e2477",
        "unit": "Alpha and Beta",
@@ -2109,7 +2089,9 @@
        "error": null,
        "moves": [],
        "within_after": true,
-       "unscored": 1,
+       "unscored": [
+        "Dd"
+       ],
        "message": "msg",
        "fp": "4f53cda18c2baa0c",
        "unit": "Alpha",
@@ -2223,7 +2205,9 @@
        "error": null,
        "moves": [],
        "within_after": false,
-       "unscored": 1,
+       "unscored": [
+        "Dd"
+       ],
        "message": "msg",
        "fp": "4f53cda18c2baa0c",
        "unit": "Alpha",
@@ -2349,26 +2333,21 @@
          "from": "BE",
          "to": "ME",
          "reasons": []
-        },
-        {
-         "id": 13,
-         "name": "Cc",
-         "from": "ME",
-         "to": "AE",
-         "reasons": []
         }
        ],
        "within_after": false,
-       "unscored": 1,
+       "unscored": [
+        "Dd"
+       ],
        "message": "msg",
-       "fp": "8df9d13dae8e2477",
+       "fp": "08d1b29036c1d4b5",
        "unit": "Alpha",
        "company": "CoA",
        "curve": "Positive",
        "curve_key": "positive",
        "curve_pct": 84.0,
-       "count": 3,
-       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself. These bring it closer; the rest needs your judgement.",
+       "count": 2,
+       "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself. These bring it closer; the rest needs your judgement.",
        "round_ids": [
         1
        ]
@@ -3083,6 +3062,88 @@
     "calls": [
      {
       "ret": "On the Positive curve Alpha unit expects about 1 Low, 1 Mid and 1 High performers; you have 1, 1 and 1. That is already within the curve, so I have no moves to suggest.",
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "words-expected-half-even-low-and-mid",
+   "expected": {
+    "calls": [
+     {
+      "ret": "On the Positive curve Alpha unit expects about 2 Low, 2 Mid and 6 High performers; you have 6, 2 and 2. That is already within the curve, so I have no moves to suggest.",
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "words-expected-half-even-zero",
+   "expected": {
+    "calls": [
+     {
+      "ret": "On the Positive curve Alpha unit expects about 0 Low, 4 Mid and 6 High performers; you have 6, 2 and 2. That is already within the curve, so I have no moves to suggest.",
       "hooks": [],
       "txOpen": false,
       "tables": {
@@ -4448,6 +4509,1128 @@
    }
   },
   {
+   "id": "ap-move-id-float-truncates",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 1,
+       "skipped": 0,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 1 move, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 11,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-spaces-trimmed",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 1,
+       "skipped": 0,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 1 move, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 11,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-plus-sign",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 1,
+       "skipped": 0,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 1 move, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 11,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-underscore",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 1,
+       "skipped": 0,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 1 move, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 11,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-float-string-refused",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 0,
+       "skipped": 1,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-true-is-one",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 1,
+       "skipped": 0,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        1,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 1 move, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 1,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-false-is-zero",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 1,
+       "skipped": 0,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        0,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 1 move, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 0,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-list-refused",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 0,
+       "skipped": 1,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-none-refused",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 0,
+       "skipped": 1,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "ap-bad-id-skipped",
    "expected": {
     "calls": [
@@ -5362,7 +6545,7 @@
       "ret": {
        "ok": true,
        "error": null,
-       "applied": 3,
+       "applied": 2,
        "skipped": 0,
        "skipped_why": []
       },
@@ -5431,8 +6614,8 @@
         "talentBoxApply",
         3,
         "bgceo",
-        13,
-        "AE",
+        12,
+        "ME",
         "",
         "",
         true
@@ -5449,22 +6632,6 @@
         "bgceo",
         11,
         "AE",
-        "",
-        "",
-        true
-       ],
-       [
-        "talentBoxResolve",
-        "bgceo",
-        false,
-        "BGA"
-       ],
-       [
-        "talentBoxApply",
-        3,
-        "bgceo",
-        12,
-        "ME",
         "",
         "",
         true
@@ -5504,15 +6671,15 @@
          "id": 1,
          "user_id": 3,
          "action": "tb_round_fit_apply",
-         "detail": "Alpha: Suggest with AI applied 3 moves, 0 skipped",
+         "detail": "Alpha: Suggest with AI applied 2 moves, 0 skipped",
          "target_user_id": null
         }
        ],
        "apply_log": [
         {
          "id": 1,
-         "subject_id": 13,
-         "perf": "AE",
+         "subject_id": 12,
+         "perf": "ME",
          "pot": "",
          "fit": 1
         },
@@ -5520,13 +6687,6 @@
          "id": 2,
          "subject_id": 11,
          "perf": "AE",
-         "pot": "",
-         "fit": 1
-        },
-        {
-         "id": 3,
-         "subject_id": 12,
-         "perf": "ME",
          "pot": "",
          "fit": 1
         }
@@ -5722,7 +6882,8 @@
         7,
         [
          11,
-         12
+         12,
+         13
         ]
        ],
        [
@@ -5731,19 +6892,21 @@
         "bgceo",
         [
          11,
-         12
+         12,
+         13
         ],
         {
          "11": 3.1,
          "12": 2.0
         },
-        null
+        "CoA"
        ],
        [
         "curveFor",
         [
          11,
-         12
+         12,
+         13
         ]
        ],
        [
@@ -5751,7 +6914,8 @@
         "bgceo",
         [
          11,
-         12
+         12,
+         13
         ]
        ],
        [
@@ -5836,6 +7000,31 @@
          "reminded_at": null,
          "locked_at": null,
          "locked_by": null
+        },
+        {
+         "id": 2,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoB",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
         }
        ]
       }
@@ -5876,7 +7065,8 @@
         7,
         [
          11,
-         12
+         12,
+         13
         ]
        ],
        [
@@ -5885,19 +7075,21 @@
         "bgceo",
         [
          11,
-         12
+         12,
+         13
         ],
         {
          "11": 3.1,
          "12": 2.0
         },
-        null
+        "CoA"
        ],
        [
         "curveFor",
         [
          11,
-         12
+         12,
+         13
         ]
        ],
        [
@@ -5905,7 +7097,8 @@
         "bgceo",
         [
          11,
-         12
+         12,
+         13
         ]
        ],
        [
@@ -6004,6 +7197,31 @@
          "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        },
+        {
+         "id": 2,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoB",
          "forecast_pct": 4.0,
          "actual_pct": 5.0,
          "curve_before": "normal",
@@ -6306,6 +7524,288 @@
          "perf": "AE",
          "pot": "",
          "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-uncaught-error-keeps-earlier-commits",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "raised": "RuntimeError"
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12,
+         13
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12,
+         13
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        "CoA"
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12,
+         13
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12,
+         13
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        12,
+        "ME",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        },
+        {
+         "id": 2,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoB",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 11,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-uncaught-error-first-person",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "raised": "RuntimeError"
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
         }
        ]
       }
@@ -7138,7 +8638,7 @@
       "ret": {
        "ok": true,
        "error": null,
-       "applied": 2,
+       "applied": 3,
        "skipped": 0,
        "skipped_why": []
       },
@@ -7232,6 +8732,22 @@
         "",
         "",
         true
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        13,
+        "AE",
+        "",
+        "",
+        true
        ]
       ],
       "txOpen": false,
@@ -7293,7 +8809,7 @@
          "id": 1,
          "user_id": 3,
          "action": "tb_round_fit_apply",
-         "detail": "Alpha and Beta: Suggest with AI applied 2 moves, 0 skipped",
+         "detail": "Alpha and Beta: Suggest with AI applied 3 moves, 0 skipped",
          "target_user_id": null
         }
        ],
@@ -7309,6 +8825,13 @@
          "id": 2,
          "subject_id": 12,
          "perf": "ME",
+         "pot": "",
+         "fit": 1
+        },
+        {
+         "id": 3,
+         "subject_id": 13,
+         "perf": "AE",
          "pot": "",
          "fit": 1
         }
@@ -8383,6 +9906,56 @@
    }
   },
   {
+   "id": "rt-actual-blank-bg-beats-alias",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "rt-actual-fields-stripped",
    "expected": {
     "calls": [
@@ -9160,6 +10733,56 @@
    }
   },
   {
+   "id": "rt-open-blank-bg-beats-alias",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "rt-open-fields-stripped",
    "expected": {
     "calls": [
@@ -9850,6 +11473,56 @@
         "json": {
          "ok": false,
          "error": "Alpha has no Round 2 waiting on the BG CEO: there is nobody to remind.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rt-remind-blank-bg-beats-alias",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle.",
          "message": null
         }
        },
@@ -10615,6 +12288,56 @@
    }
   },
   {
+   "id": "rt-lock-blank-bg-beats-alias",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "rt-lock-fields-stripped",
    "expected": {
     "calls": [
@@ -10864,63 +12587,6 @@
   },
   {
    "id": "rt-actual-form-remark",
-   "expected": {
-    "calls": [
-     {
-      "ret": [
-       {
-        "json": {
-         "ok": false,
-         "error": "The BG CEO hasn't locked Alpha on the Talent Box yet, so its PAT is still the forecast: change it on PAT Ref.",
-         "message": null
-        }
-       },
-       400
-      ],
-      "hooks": [
-       [
-        "talentBoxResolve",
-        "bgceo",
-        true,
-        "BGA"
-       ]
-      ],
-      "txOpen": false,
-      "tables": {
-       "tb_rounds": [
-        {
-         "id": 1,
-         "period_id": 7,
-         "cycle_id": 8,
-         "business_group": "BGA",
-         "company": "CoA",
-         "forecast_pct": 4.0,
-         "actual_pct": 5.0,
-         "curve_before": "normal",
-         "curve_after": "positive",
-         "r1_taken_at": null,
-         "actual_set_at": null,
-         "actual_set_by": null,
-         "actual_remark": null,
-         "mode": null,
-         "opened_at": null,
-         "opened_by": null,
-         "remark": null,
-         "due_at": null,
-         "cleared_bg_lock": 0,
-         "emailed_at": null,
-         "reminded_at": null,
-         "locked_at": null,
-         "locked_by": null
-        }
-       ]
-      }
-     }
-    ]
-   }
-  },
-  {
-   "id": "rt-actual-super-remark-now-wins",
    "expected": {
     "calls": [
      {
@@ -12237,6 +13903,62 @@
    }
   },
   {
+   "id": "lock-for-blank-bg-beats-alias",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "redirect": "/admin_talent_box?company=CoA"
+      },
+      "hooks": [
+       [
+        "lockForBgceo",
+        1,
+        "",
+        "CoA",
+        null
+       ],
+       [
+        "flash",
+        "Locked.",
+        "ok"
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "lock-for-business_group-alias",
    "expected": {
     "calls": [
@@ -12402,26 +14124,21 @@
            "from": "BE",
            "to": "ME",
            "reasons": []
-          },
-          {
-           "id": 13,
-           "name": "Cc",
-           "from": "ME",
-           "to": "AE",
-           "reasons": []
           }
          ],
          "within_after": true,
-         "unscored": 1,
+         "unscored": [
+          "Dd"
+         ],
          "message": "msg",
-         "fp": "8df9d13dae8e2477",
+         "fp": "08d1b29036c1d4b5",
          "unit": "Alpha",
          "company": "CoA",
          "curve": "Positive",
          "curve_key": "positive",
          "curve_pct": 84.0,
-         "count": 3,
-         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+         "count": 2,
+         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
          "round_ids": [
           1
          ]
@@ -12543,26 +14260,21 @@
            "from": "BE",
            "to": "ME",
            "reasons": []
-          },
-          {
-           "id": 13,
-           "name": "Cc",
-           "from": "ME",
-           "to": "AE",
-           "reasons": []
           }
          ],
          "within_after": true,
-         "unscored": 1,
+         "unscored": [
+          "Dd"
+         ],
          "message": "msg",
-         "fp": "8df9d13dae8e2477",
+         "fp": "08d1b29036c1d4b5",
          "unit": "Alpha",
          "company": "CoA",
          "curve": "Positive",
          "curve_key": "positive",
          "curve_pct": 84.0,
-         "count": 3,
-         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+         "count": 2,
+         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
          "round_ids": [
           1
          ]
@@ -12684,26 +14396,21 @@
            "from": "BE",
            "to": "ME",
            "reasons": []
-          },
-          {
-           "id": 13,
-           "name": "Cc",
-           "from": "ME",
-           "to": "AE",
-           "reasons": []
           }
          ],
          "within_after": true,
-         "unscored": 1,
+         "unscored": [
+          "Dd"
+         ],
          "message": "msg",
-         "fp": "8df9d13dae8e2477",
+         "fp": "08d1b29036c1d4b5",
          "unit": "Alpha",
          "company": "CoA",
          "curve": "Positive",
          "curve_key": "positive",
          "curve_pct": 84.0,
-         "count": 3,
-         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+         "count": 2,
+         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
          "round_ids": [
           1
          ]
@@ -12825,26 +14532,21 @@
            "from": "BE",
            "to": "ME",
            "reasons": []
-          },
-          {
-           "id": 13,
-           "name": "Cc",
-           "from": "ME",
-           "to": "AE",
-           "reasons": []
           }
          ],
          "within_after": true,
-         "unscored": 1,
+         "unscored": [
+          "Dd"
+         ],
          "message": "msg",
-         "fp": "8df9d13dae8e2477",
+         "fp": "08d1b29036c1d4b5",
          "unit": "Alpha",
          "company": "CoA",
          "curve": "Positive",
          "curve_key": "positive",
          "curve_pct": 84.0,
-         "count": 3,
-         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+         "count": 2,
+         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
          "round_ids": [
           1
          ]
@@ -13015,26 +14717,21 @@
            "from": "BE",
            "to": "ME",
            "reasons": []
-          },
-          {
-           "id": 13,
-           "name": "Cc",
-           "from": "ME",
-           "to": "AE",
-           "reasons": []
           }
          ],
          "within_after": true,
-         "unscored": 1,
+         "unscored": [
+          "Dd"
+         ],
          "message": "msg",
-         "fp": "8df9d13dae8e2477",
+         "fp": "08d1b29036c1d4b5",
          "unit": "Alpha",
          "company": "CoA",
          "curve": "Positive",
          "curve_key": "positive",
          "curve_pct": 84.0,
-         "count": 3,
-         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+         "count": 2,
+         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
          "round_ids": [
           1
          ]
@@ -13618,26 +15315,21 @@
            "from": "BE",
            "to": "ME",
            "reasons": []
-          },
-          {
-           "id": 13,
-           "name": "Cc",
-           "from": "ME",
-           "to": "AE",
-           "reasons": []
           }
          ],
          "within_after": true,
-         "unscored": 1,
+         "unscored": [
+          "Dd"
+         ],
          "message": "msg",
-         "fp": "8df9d13dae8e2477",
+         "fp": "08d1b29036c1d4b5",
          "unit": "Alpha",
          "company": "CoA",
          "curve": "Positive",
          "curve_key": "positive",
          "curve_pct": 84.0,
-         "count": 3,
-         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+         "count": 2,
+         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
          "round_ids": [
           1
          ]
@@ -13791,6 +15483,278 @@
    }
   },
   {
+   "id": "suggest-get-ignores-form",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": true,
+         "error": null,
+         "moves": [
+          {
+           "id": 11,
+           "name": "Aa",
+           "from": "ME",
+           "to": "AE",
+           "reasons": []
+          },
+          {
+           "id": 12,
+           "name": "Bb",
+           "from": "BE",
+           "to": "ME",
+           "reasons": []
+          }
+         ],
+         "within_after": true,
+         "unscored": [
+          "Dd"
+         ],
+         "message": "msg",
+         "fp": "08d1b29036c1d4b5",
+         "unit": "Alpha",
+         "company": "CoA",
+         "curve": "Positive",
+         "curve_key": "positive",
+         "curve_pct": 84.0,
+         "count": 2,
+         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+         "round_ids": [
+          1
+         ]
+        }
+       },
+       200
+      ],
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "suggest-post-form-and-args-merge",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": true,
+         "error": null,
+         "moves": [
+          {
+           "id": 11,
+           "name": "Aa",
+           "from": "ME",
+           "to": "AE",
+           "reasons": []
+          },
+          {
+           "id": 12,
+           "name": "Bb",
+           "from": "BE",
+           "to": "ME",
+           "reasons": []
+          }
+         ],
+         "within_after": true,
+         "unscored": [
+          "Dd"
+         ],
+         "message": "msg",
+         "fp": "08d1b29036c1d4b5",
+         "unit": "Alpha",
+         "company": "CoA",
+         "curve": "Positive",
+         "curve_key": "positive",
+         "curve_pct": 84.0,
+         "count": 2,
+         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+         "round_ids": [
+          1
+         ]
+        }
+       },
+       200
+      ],
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "suggest-args-win-over-form",
    "expected": {
     "calls": [
@@ -13814,26 +15778,21 @@
            "from": "BE",
            "to": "ME",
            "reasons": []
-          },
-          {
-           "id": 13,
-           "name": "Cc",
-           "from": "ME",
-           "to": "AE",
-           "reasons": []
           }
          ],
          "within_after": true,
-         "unscored": 1,
+         "unscored": [
+          "Dd"
+         ],
          "message": "msg",
-         "fp": "8df9d13dae8e2477",
+         "fp": "08d1b29036c1d4b5",
          "unit": "Alpha",
          "company": "CoA",
          "curve": "Positive",
          "curve_key": "positive",
          "curve_pct": 84.0,
-         "count": 3,
-         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 2 people from Meet Expectation to Above Expectation and 1 person from Below Expectation to Meet Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+         "count": 2,
+         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
          "round_ids": [
           1
          ]

@@ -36,7 +36,8 @@ CURVE = {"label": "Positive", "key": "positive", "pct": 84.0, "dist": {"UA": 5, 
 COUNTS = {"UA": 1, "BE": 2, "ME": 3, "AE": 4, "OU": 0}
 MV = [{"id": 11, "name": "Aa", "from": "ME", "to": "AE", "reasons": []}, {"id": 12, "name": "Bb", "from": "BE", "to": "ME", "reasons": []},
       {"id": 13, "name": "Cc", "from": "ME", "to": "AE", "reasons": []}]
-FIT = {"moves": MV, "within_after": True, "unscored": 1, "message": "msg"}
+# the real _pm_calib_fit_moves returns unscored as a LIST OF NAMES; its moves cover only the asked population (CoA: 11, 12)
+FIT = {"moves": MV[:2], "within_after": True, "unscored": ["Dd"], "message": "msg"}
 BASE = dict(ST, fitpop=POPA, fit=FIT, curve=CURVE, counts=COUNTS, overalls={"11": 3.1, "12": 2.0, "13": None})
 
 
@@ -81,8 +82,8 @@ fit("fit-resolve-abort", ["fit-resolve"], stubs={"fitctx": "abort"})
 fit("fit-empty-population", ["fit-pop"], stubs={"fitpop": []})
 fit("fit-population-other-company-only", ["fit-pop"], stubs={"fitpop": [{"id": 15, "company": "CoE"}, {"id": 14, "company": None}]})
 fit("fit-population-filtered-by-members", ["fit-pop"])
-fit("fit-joined-lead-and-members", ["fit-join", "fit-pop"], world=JOINW)
-fit("fit-joined-from-member", ["fit-join"], world=JOINW, co="CoB")
+fit("fit-joined-lead-and-members", ["fit-join", "fit-pop"], world=JOINW, stubs={"fit": dict(FIT, moves=MV)})
+fit("fit-joined-from-member", ["fit-join"], world=JOINW, co="CoB", stubs={"fit": dict(FIT, moves=MV)})
 fit("fit-no-moves-within", ["fit-ok"], stubs={"fit": dict(FIT, moves=[])})
 fit("fit-no-moves-not-within", ["fit-ok"], stubs={"fit": dict(FIT, moves=[], within_after=False)})
 fit("fit-moves-not-within", ["fit-ok"], stubs={"fit": dict(FIT, within_after=False)})
@@ -111,6 +112,9 @@ words("words-group-sort-band-tiebreak", ["w-sort"], COUNTS, [w(1, "AE", "OU"), w
 words("words-unknown-band-sorts-last", ["w-sort"], COUNTS, [w(1, "XX", "ME"), w(2, "UA", "BE")])
 words("words-empty-counts", ["w-head"], {}, [])
 words("words-expected-rounds", ["w-head"], {"UA": 1, "ME": 1, "AE": 1}, [], dist={"UA": 10, "BE": 15, "ME": 30, "AE": 20, "OU": 25})
+HALF = {"UA": 3, "BE": 3, "ME": 2, "AE": 2}          # n = 10
+words("words-expected-half-even-low-and-mid", ["w-head"], HALF, [], dist={"UA": 10, "BE": 15, "ME": 15, "AE": 30, "OU": 30})   # 2.5 -> 2, 1.5 -> 2 (JS Math.round: 3, 2)
+words("words-expected-half-even-zero", ["w-head"], HALF, [], dist={"UA": 2, "BE": 3, "ME": 35, "AE": 30, "OU": 30})            # 0.5 -> 0, 3.5 -> 4 (JS: 1, 4)
 words("words-missing-dist-bands", ["w-head"], COUNTS, [], dist={"ME": 100})
 words("words-three-groups-and", ["w-join"], COUNTS, [w(1, "ME", "AE"), w(2, "BE", "ME"), w(3, "UA", "BE")])
 
@@ -129,6 +133,10 @@ ap("ap-stale-move-skipped", ["ap-core-stale"], [w(11, "ME", "OU"), w(12, "BE", "
 ap("ap-wrong-from-skipped", ["ap-core-stale"], [w(11, "BE", "AE")])
 ap("ap-id-not-in-fit-skipped", ["ap-core-stale"], [w(99, "ME", "AE")])
 ap("ap-string-id-matches", ["ap-core-int"], [{"id": "11", "from": "ME", "to": "AE"}])
+for cid_, mid_ in (("float-truncates", 11.7), ("spaces-trimmed", " 11 "), ("plus-sign", "+11"), ("underscore", "1_1"), ("float-string-refused", "11.0"),
+                   ("true-is-one", True), ("false-is-zero", False), ("list-refused", [11]), ("none-refused", None)):
+    ap("ap-move-id-%s" % cid_, ["ap-core-int"], [{"id": mid_, "from": "ME", "to": "AE"}],
+       stubs={"fit": dict(FIT, moves=FIT["moves"] + [w(1, "ME", "AE"), w(0, "ME", "AE")])})
 ap("ap-bad-id-skipped", ["ap-core-malformed"], [{"id": "x", "from": "ME", "to": "AE"}, {"from": "ME", "to": "AE"}, w(12, "BE", "ME")])
 ap("ap-non-dict-move-skipped", ["ap-core-malformed"], ["junk", 5, None, w(12, "BE", "ME")])
 ap("ap-axis-none-is-perf", ["ap-core-axis"], [{"id": 11, "axis": None, "from": "ME", "to": "AE"}])
@@ -136,15 +144,18 @@ ap("ap-axis-empty-is-perf", ["ap-core-axis"], [{"id": 11, "axis": "", "from": "M
 ap("ap-axis-pot-not-in-fit-skipped", ["ap-core-axis"], [{"id": 11, "axis": "pot", "from": "ME", "to": "AE"}])
 ap("ap-duplicate-move-skipped", ["ap-core-dup"], [w(11, "ME", "AE"), w(11, "ME", "AE"), w(12, "BE", "ME")])
 ap("ap-from-to-none-skip", ["ap-core-strip"], [{"id": 11, "from": None, "to": None}, {"id": 11, "from": "ME"}])
-ap("ap-order-first-appearance", ["ap-core-order"], [w(13, "ME", "AE"), w(11, "ME", "AE"), w(12, "BE", "ME")])
+ap("ap-order-first-appearance", ["ap-core-order"], [w(12, "BE", "ME"), w(11, "ME", "AE")])
 ap("ap-refused-person-others-go-on", ["ap-core-refuse"], GOOD, stubs={"apply": {"11": [False, "Locked."]}})
-ap("ap-refused-reasons-dedupe", ["ap-core-why"], [w(11, "ME", "AE"), w(12, "BE", "ME"), w(13, "ME", "AE")],
-   stubs={"apply": {"11": [False, "Why A"], "12": [False, "Why A"], "13": [False, "Why B"]}})
-ap("ap-why-capped-at-three", ["ap-core-why"], [w(i, "ME", "AE") for i in (11, 12, 13, 16, 17)],
+ap("ap-refused-reasons-dedupe", ["ap-core-why"], [w(11, "ME", "AE"), w(12, "BE", "ME"), w(13, "ME", "AE")], world=JOINW,
+   stubs={"fit": dict(FIT, moves=MV), "apply": {"11": [False, "Why A"], "12": [False, "Why A"], "13": [False, "Why B"]}})
+ap("ap-why-capped-at-three", ["ap-core-why"], [w(i, "ME", "AE") for i in (11, 12, 13, 16, 17)], world=JOINW,
    stubs={"fit": dict(FIT, moves=[dict(w(i, "ME", "AE")) for i in (11, 12, 13, 16, 17)]),
           "apply": {"11": [False, "A"], "12": [False, "B"], "13": [False, "C"], "16": [False, "D"], "17": [False, "E"]}})
 ap("ap-resolve-abort-first-person", ["ap-core-resolve"], GOOD, stubs={"resolve_abort_at": 1})
 ap("ap-resolve-abort-second-person", ["ap-core-resolve"], GOOD, stubs={"resolve_abort_at": 2})
+ap("ap-uncaught-error-keeps-earlier-commits", ["ap-core-commit"], GOOD + [w(13, "ME", "AE")], world=JOINW,
+   stubs={"fit": dict(FIT, moves=MV), "apply_raise": [12]})
+ap("ap-uncaught-error-first-person", ["ap-core-commit"], GOOD, stubs={"apply_raise": [11]})
 ap("ap-all-refused-no-audit", ["ap-audit"], GOOD, stubs={"apply": {"11": [False, "X"], "12": [False, "Y"]}})
 ap("ap-single-applied-audit-singular", ["ap-audit"], [w(11, "ME", "AE")])
 ap("ap-wanted-not-a-list", ["ap-core-list"], {"id": 11})
@@ -152,7 +163,7 @@ ap("ap-wanted-none", ["ap-core-list"], None)
 ap("ap-wanted-empty", ["ap-core-list"], [])
 ap("ap-300-cap", ["ap-core-cap"], [w(999, "ME", "AE")] * 300 + [w(11, "ME", "AE")])
 ap("ap-299-before-cap-ok", ["ap-core-cap"], [w(999, "ME", "AE")] * 299 + [w(11, "ME", "AE")])
-ap("ap-joined-unit", ["ap-ok"], GOOD, world=JOINW)
+ap("ap-joined-unit", ["ap-ok"], GOOD + [w(13, "ME", "AE")], world=JOINW, stubs={"fit": dict(FIT, moves=MV)})
 # core directly: the 'now' set, both axes of one person, admin_view
 NOW = {"$set": [(11, "perf", "ME", "AE"), (11, "pot", "Low", "Mid"), (12, "perf", "BE", "ME")]}
 case("core-both-axes-one-person", ["ap-core-axis", "ap-core-pot"], [call("_tb_fit_apply_core", DB, U(3), "BGA", NOW,
@@ -195,6 +206,7 @@ for r_, form in (("admin_tb_round_actual", {"bg": "BGA", "company": "CoA", "actu
     rt("rt-%s-ajax-field-not-1" % short, ["rt-reply"], r_, form=dict(form, ajax="0"), world=WAITW)
     rt("rt-%s-business_group-alias" % short, ["rt-form"], r_, form={k: v for k, v in dict(form, business_group="BGA").items() if k != "bg"},
        headers=AJ, world=WAITW)
+    rt("rt-%s-blank-bg-beats-alias" % short, ["rt-form"], r_, form=dict(form, bg="  ", business_group="BGA"), headers=AJ, world=WAITW)
     rt("rt-%s-fields-stripped" % short, ["rt-form"], r_, form=dict(form, bg=" BGA ", company=" CoA "), headers=AJ, world=WAITW)
     rt("rt-%s-refusal-400-json" % short, ["rt-reply"], r_, form=dict(form, company=""), headers=AJ, world=WAITW)
     rt("rt-%s-refusal-flash-redirect-keeps-bg" % short, ["rt-reply", "rt-redirect"], r_, form=dict(form, company=""), world=WAITW)
@@ -202,8 +214,6 @@ for r_, form in (("admin_tb_round_actual", {"bg": "BGA", "company": "CoA", "actu
     rt("rt-%s-empty-bg-redirect" % short, ["rt-redirect"], r_, form=dict(form, bg="", company=""), world=WAITW)
 rt("rt-actual-form-remark", ["rt-remark"], "admin_tb_round_actual", form={"bg": "BGA", "company": "CoA", "actual_pct": "84", "remark": "formed"},
    headers=AJ, world=WAITW)
-rt("rt-actual-super-remark-now-wins", ["rt-remark"], "admin_tb_round_actual",
-   form={"bg": "BGA", "company": "CoA", "actual_pct": "84", "remark": "formed"}, headers=AJ, world=WAITW, stubs={"super_remark": "From box"})
 rt("rt-actual-pct-missing", ["rt-actual"], "admin_tb_round_actual", form={"bg": "BGA", "company": "CoA", "remark": "Why"}, headers=AJ, world=WAITW)
 rt("rt-open-mode-stripped", ["rt-open"], "admin_tb_round_open", form={"bg": "BGA", "company": "CoA", "mode": " admin ", "remark": "Why"},
    headers=AJ, world=WAITW)
@@ -236,6 +246,7 @@ rt("lock-for-ajax-field", ["lf-reply"], "admin_tb_lock_for_bgceo", form=dict(LF,
 rt("lock-for-refused-form", ["lf-reply", "lf-redirect"], "admin_tb_lock_for_bgceo", form=LF, stubs={"lock_for": [False, "Not yet."]})
 rt("lock-for-refused-ajax", ["lf-reply"], "admin_tb_lock_for_bgceo", form=LF, headers=AJ, stubs={"lock_for": [False, "Not yet."]})
 rt("lock-for-ack-absent-and-stripped", ["lf-ack"], "admin_tb_lock_for_bgceo", form={"bg": " BGA ", "company": " CoA "})
+rt("lock-for-blank-bg-beats-alias", ["rt-form"], "admin_tb_lock_for_bgceo", form={"bg": "  ", "business_group": "BGA", "company": "CoA"})
 rt("lock-for-business_group-alias", ["rt-form"], "admin_tb_lock_for_bgceo", form={"business_group": "BGA", "company": "CoA"})
 
 SG = {"bg": "BGA", "company": "CoA"}
@@ -257,6 +268,8 @@ rt("apply-bg-company-stripped", ["ap-route"], "tb_round_apply", me=3, form={"bg"
 rt("suggest-plain-user-no-bg", ["sg-bg"], "tb_round_suggest", me=5, form={"company": "CoA"})
 rt("suggest-bg-stripped", ["sg-strip"], "tb_round_suggest", me=3, form={"bg": " BGA ", "company": " CoA "})
 rt("suggest-refused-400", ["sg-status"], "tb_round_suggest", me=3, form=SG, stubs={"ability_off": "Off."})
+rt("suggest-get-ignores-form", ["sg-bg"], "tb_round_suggest", me=3, method="GET", form={"bg": "BGB", "company": "CoB"}, args={"company": "CoA"})
+rt("suggest-post-form-and-args-merge", ["sg-bg"], "tb_round_suggest", me=3, form={"company": "CoA"}, args={"bg": "BGA"})
 rt("suggest-args-win-over-form", ["sg-bg"], "tb_round_suggest", me=3, form={"bg": "BGB", "company": "CoA"}, args={"bg": "BGA"})
 rt("apply-ok", ["ap-route"], "tb_round_apply", me=3, form=dict(SG, moves=MJ))
 rt("apply-bad-json", ["ap-bad-json"], "tb_round_apply", me=3, form=dict(SG, moves="{not json"))

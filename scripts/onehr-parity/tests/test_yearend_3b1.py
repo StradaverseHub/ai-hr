@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 import yearend_3b1  # noqa: E402
 
+yearend_3b1.slice_a.require_python_pin("test yearend 3b1")
 REPO = os.environ.get("ONEHR_REPO", yearend_3b1.slice_a.DEFAULT_REPO)
 HAVE = os.path.exists(os.path.join(REPO, ".git"))
 CASES = json.load(open(yearend_3b1.CASES_PATH))["cases"]
