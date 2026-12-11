@@ -175,9 +175,14 @@ function tmStage(rname: string, d: TmData): string {
     jsonDumps(comps as Json);
 }
 
+/** The plan part's first name (app.py 86485): `(rname or "").split()[0].title()`, else "them". Slice 12b-i's fit fallback reads it too. */
+export function teamFirstName(rawName: string | null | undefined): string {
+  const words = (rawName ?? '').trim().split(/\s+/).filter(Boolean);
+  return words.length ? pyTitle(words[0]) : T.them;
+}
+
 function planStage(rname: string, rawName: string, d: PlanData, fit: FitFallback | null | undefined): string {
-  const words = rawName.trim().split(/\s+/).filter(Boolean);
-  const first = words.length ? pyTitle(words[0]) : T.them;
+  const first = teamFirstName(rawName);
   const goals = d.goals.map((g) => ({
     area: g.area, by: g.target_date, on_the_job: g.experience, from_others: g.exposure, formal: g.education,
   }));
