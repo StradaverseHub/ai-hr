@@ -357,7 +357,6 @@ export async function round2Lock(d: Round2WriteDeps, me: R2User, bg: string, com
   const period = d.env.activePeriod();
   if (!period || !inUnit(d, bg, company)) return [false, NOT_UNIT];
   const pid = period.id;
-  const [ctx, cwhy] = roundCtx(await snap(d, { periods: [pid] }), me, bg);
   const p = await snap(d, { periods: [pid] });
   const grp = roundGroup(p, pid, bg, company);
   const { members, lead } = grp;
@@ -367,6 +366,8 @@ export async function round2Lock(d: Round2WriteDeps, me: R2User, bg: string, com
   if (st === 'locked') return [false, `Round 2 is already locked for ${label}.`];
   if (st !== 'open' && st !== 'due') return [false, `${label} has no open Round 2 to lock.`];
   if (rows[0].mode === 'bgceo' && st === 'open') return [false, `${label} is with the BG CEO until ${lateDisp(rows[0].due_at).split(',')[0]}: they lock it, or you finish it after that day.`];
+  // _tb_round_ctx is asked only now (app.py 109741): the resolve is a read, but a refused lock never makes it
+  const [ctx, cwhy] = roundCtx(await snap(d, { periods: [pid] }), me, bg);
   if (!ctx) return [false, cwhy as string];
   // asked as the one locking: the super admin's tier is exempt, so an off-curve unit locks with only the confirm box's warning
   const lim = await d.hooks.limitRefusal(isSuper(me) ? 'super' : 'bgceo', ctx, [lead]);

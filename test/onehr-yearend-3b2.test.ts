@@ -316,7 +316,7 @@ const O_CATCH = '  } catch (e) {\n    await d.store.rollback();\n    if (e insta
 const O_SKIPS = '  await d.hooks.writeSkips(cyc.id, skips, d.store.inTx());\n  if (mode === ';
 const R_NU = NU + '\n  const pid = period.id;\n  const p = await';
 const R_REMOVE_SKIPS = '  await d.hooks.writeSkips(cyc.id, skips, d.store.inTx());\n  if (sent.queued) return [true,';
-const L_NU = 'if (!period || !inUnit(d, bg, company)) return [false, NOT_UNIT];\n  const pid = period.id;\n  const [ctx, cwhy] = roundCtx(await snap(d, { periods: [pid] }), me, bg);\n  const p = await snap(d, { periods: [pid] });';
+const L_NU = 'if (!period || !inUnit(d, bg, company)) return [false, NOT_UNIT];\n  const pid = period.id;\n  const p = await snap(d, { periods: [pid] });\n  const grp = roundGroup(p, pid, bg, company);\n  const { members, lead } = grp;\n  const label = roundLabel(p, bg, lead);\n  const rows = roundRowsOf(p, pid, bg, members);';
 const L_CTX = '  if (!ctx) return [false, cwhy as string];\n  // asked as the one locking';
 const L_LIM = "const lim = await d.hooks.limitRefusal(isSuper(me) ? 'super' : 'bgceo', ctx, [lead]);\n  if (lim) return [false, lim];";
 const L_BGCEO = "if (rows[0].mode === 'bgceo' && st === 'open') return [false, `${label} is with the BG CEO until ${lateDisp(rows[0].due_at).split(',')[0]}: they lock it, or you finish it after that day.`];";

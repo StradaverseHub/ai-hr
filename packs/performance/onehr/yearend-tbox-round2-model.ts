@@ -405,7 +405,7 @@ export function dueOn(p: Pick<R2Ports, 'nowMyt'>, rawIn: unknown, todayIn?: stri
 }
 
 /** is_bgceo_of (L13356): the person is the BG CEO of this business group. */
-const isBgceoOf = (u: R2User | null, bg: string): boolean => !!u && u.bgceo_bg === bg;
+export const isBgceoOf = (u: R2User | null, bg: string): boolean => !!u && u.bgceo_bg === bg;
 
 /**
  * _tb_round_actor (L109755): [rows, members, lead, why] for a BG CEO or the super admin acting on one unit's open Round 2.

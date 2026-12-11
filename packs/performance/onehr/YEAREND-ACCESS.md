@@ -141,3 +141,18 @@ Quirks ported as-is (see the parity README, 3b-2): a reminder with nobody queued
 `writeSkips` after the commit; a label over 464 characters makes the late-pass reason too long.
 `test/onehr-yearend-3b2.test.ts` holds the TS to `fixtures/yearend-3b2-cc994df2.json` (209 cases) and proves 202 of 204 guard tags with TS mutants;
 `rm-rows` and `op-notify-fresh` are EQUIVALENT with written proofs.
+
+## Slice 3b-3 part 1: Round 2 fit, Apply all and the Round 2 routes
+
+`yearend-tbox-round2-fit-service.ts` ports OneHR (app.py @ cc994df2) `_tb_round_fit`, `_pat_fit_fingerprint`, `_tb_round_fit_words`,
+`_tb_round_fit_apply`, `_tb_fit_apply_core`, `_tb_r1_note` and the `tb_r1_fit_done` writers, with `MemoryRound2FitStore`.
+`yearend-tbox-round2-routes-service.ts` ports the eight routes (`admin_tb_round_actual|open|remind|lock`, `admin_tb_lock_for_bgceo`,
+`tb_round_suggest`, `tb_round_apply`, `tb_r1_note_dismiss`) as handlers over a request shape; the HTTP binding is not here.
+No new ability and no grant. Access as ported: the four `admin_tb_round_*` routes and Lock for the BG CEO need the super admin (signed out
+redirects to login, anyone else is a 403); Suggest and Apply need a login only, then the actor check in the service decides (the BG CEO of that
+group, or the super admin as an admin view), and the BG CEO's `fit` ability must be on (`leaderTierAbility('bgceo','fit')`, asked through the
+`abilityOff` hook). Apply all is one `talentBoxApply` per move, each its own commit, so a refused move never undoes the rest.
+`_pm_calib_fit_moves` is a typed hook only: Suggest with AI cannot ship until it is ported. The in-memory `apply_log` exists only in the oracle.
+Slice B fix forced by the port: `round2Lock` now asks the Round 2 context after the round-state checks (as `_tb_round_lock` does), so a refused
+lock makes no resolve call; `isBgceoOf` in the model is now exported.
+`test/onehr-yearend-3b3.test.ts` holds the TS to `fixtures/yearend-3b3-cc994df2.json` (236 cases). TS mutants for the guard tags are part B.
