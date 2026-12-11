@@ -414,3 +414,19 @@ No new route, ability or role: classify is the read-only half of step 2 of slice
   produce), plus 16 `fmtG` values printed by CPython and a numeric row-sort check.
 - Mutants: `scripts/onehr-parity/mutants_midyear_13b.py`, 91 named TS mutants, each killed by its named case; 7
   EQUIVALENT with written proofs in that file (not run).
+
+## Slice 13c-i: KPI targets import, apply step (TypeScript port)
+
+- No new route, ability or role. The apply step is what the import's last step runs once the super admin has confirmed;
+  the import stays super admin only, as slice 8 set it.
+- `packs/performance/onehr/midyear-kpi-import-apply.ts`: `ktiApply` is OneHR's `_kti_apply` (cc994df2) with its own helpers
+  (`ktiMakeSetup`, `ktiBuJoin`, `ktiBuGuest`, `buTouch`, `buKpiGuests`, `buKpiCovers`, `buAddCycleRefusal`, `jaEid`,
+  `redoCollect`, `pmSetModerator`). It reuses 13a's and 13b's helpers and the model's `ktiChoice` / `ktiNewPlan`.
+- Everything is written in ONE transaction that the caller commits or rolls back. The writers of slice 13c-ii (`_bu_kpi_save_one`,
+  `_bu_kpi_apply`, `_bu_fill_carry`, `_bu_kpi_add_guest`, `_bu_follow_flush`, the person and cycle refusals, the redo bucket)
+  are typed hooks (`ApplyHooks`) here. After any raise the redo bucket is emptied.
+- Parity: `test/onehr-midyear-13c.test.ts` replays all 138 oracle cases (32 `direct: true`) including the plan, plus 7 own checks
+  of helper edges no case reaches through `ktiApply`.
+- Mutants: `scripts/onehr-parity/mutants_midyear_13c.py`, 100 named TS mutants, each killed by its named case or own check;
+  1 EQUIVALENT with its proof in that file (a missing decision key reads undefined instead of null, and `ktiChoice` finds no
+  option for either).
