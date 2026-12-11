@@ -79,7 +79,7 @@ export function ktiQuality(chk: Rec, cls: QualityCls, h: QualityHooks): Rec {
   }
   // units written another way, and KPIs the library does not hold (by business group and folded name)
   const lib = new Set<string>();
-  for (const r of h.libraryRows()) if (r.active === 1) lib.add(pair(r.business_group, kpiKey(r.kpi_name as string | null)));
+  for (const r of h.libraryRows()) if (Number(r.active) === 1) lib.add(pair(r.business_group, kpiKey(r.kpi_name as string | null)));
   for (const r of h.aliasRows()) lib.add(pair(r.business_group, r.alias_key));
   const seenLib = new Map<string, Rec>();
   for (const r of valid) {

@@ -12078,6 +12078,76 @@
     "added": 2,
     "records_left": 1
    }
+  },
+  {
+   "id": "after-float-sum-py311",
+   "kind": "after",
+   "guards": [
+    "after"
+   ],
+   "args": {
+    "chk": {
+     "valid": [
+      {
+       "eid": "P9",
+       "subject_id": 9,
+       "subject_name": "Person P9",
+       "kpi_name": "K1",
+       "skip": "",
+       "route": "lm",
+       "moderator_name": "MM",
+       "existing_id": null,
+       "changes": [],
+       "weightage": 6.35,
+       "approver_ids": [
+        1
+       ],
+       "base_name": "K1"
+      },
+      {
+       "eid": "P9",
+       "subject_id": 9,
+       "subject_name": "Person P9",
+       "kpi_name": "K2",
+       "skip": "",
+       "route": "lm",
+       "moderator_name": "MM",
+       "existing_id": null,
+       "changes": [],
+       "weightage": 4.488,
+       "approver_ids": [
+        1
+       ],
+       "base_name": "K2"
+      },
+      {
+       "eid": "P9",
+       "subject_id": 9,
+       "subject_name": "Person P9",
+       "kpi_name": "K3",
+       "skip": "",
+       "route": "lm",
+       "moderator_name": "MM",
+       "existing_id": null,
+       "changes": [],
+       "weightage": 89.157,
+       "approver_ids": [
+        1
+       ],
+       "base_name": "K3"
+      }
+     ]
+    },
+    "cls": {
+     "current": {}
+    },
+    "m": {
+     "items": [],
+     "new_groups": {}
+    },
+    "decisions": {}
+   },
+   "why": "6.35 + 4.488 + 89.157: 99.995 on Python 3.11 (weight_off true), 99.99499999999999 on 3.12+ (compensated sum); the oracle is pinned to 3.11"
   }
  ]
 }

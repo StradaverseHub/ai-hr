@@ -65,6 +65,8 @@ add("w-over-tol-low", "99.994 is outside", chk([v(1, 1, "A", 99.994)]), library=
 add("w-over-tol-mid", "100.0055 is outside (between 0.005 and 0.006)", chk([v(1, 1, "A", 100.0055)]), library=LIBALL)
 add("w-under", "99 is flagged (the abs matters)", chk([v(1, 1, "A", 99)]), library=LIBALL)
 add("w-over", "101 is flagged", chk([v(1, 1, "A", 101)]), library=LIBALL)
+add("w-float-sum-py311", "6.35 + 4.488 + 89.157 sums to 99.995 on Python 3.11 (flagged, rounds to 100) and to 99.99499999999999 on 3.12+ (compensated sum): the oracle is pinned to 3.11, OneHR production's",
+    chk([v(1, 1, "A", 6.35), v(2, 1, "B", 4.488), v(3, 1, "C", 89.157)]), library=LIBALL)
 add("w-zero", "no weight at all totals 0", chk([v(1, 1, "A", 0)]), library=LIBALL)
 add("w-round-detail", "33.333333 prints as 33.33 (round before %g)", chk([v(1, 1, "A", 33.333333)]), library=LIBALL)
 add("w-g-format", "%g: 100.5, a large total in exponent form", chk([v(1, 1, "A", 100.5), v(2, 2, "A", 1000000)]), library=LIBALL)

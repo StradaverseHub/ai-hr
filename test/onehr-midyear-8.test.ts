@@ -168,7 +168,7 @@ function run(c0: Case, mod: typeof m = m): unknown {
 
 describe('Mid-Year slice 8: KPI targets import parity with OneHR cc994df2', () => {
   it('has one fixture result per case', () => {
-    expect(cases.length).toBe(212);
+    expect(cases.length).toBe(213);
     expect(expected.size).toBe(cases.length);
   });
   for (const c of cases) {

@@ -33,8 +33,8 @@ function hooksOf(c: Row, calls: string[]): QualityHooks {
 
 describe('Mid-Year 13b: the KPI import quality, replayed against OneHR\'s own answers', () => {
   it('has every case answered, 12 of them direct', () => {
-    expect(rows.length).toBe(87);
-    expect(want.size).toBe(87);
+    expect(rows.length).toBe(88);
+    expect(want.size).toBe(88);
     expect(rows.filter((r) => r.direct).length).toBe(12);
   });
   for (const c of rows) {

@@ -1270,6 +1270,109 @@
    }
   },
   {
+   "id": "w-float-sum-py311",
+   "why": "6.35 + 4.488 + 89.157 sums to 99.995 on Python 3.11 (flagged, rounds to 100) and to 99.99499999999999 on 3.12+ (compensated sum): the oracle is pinned to 3.11, OneHR production's",
+   "direct": false,
+   "chk": {
+    "errors": [],
+    "valid": [
+     {
+      "row": 1,
+      "eid": "P0001",
+      "subject_id": 1,
+      "kpi_name": "A",
+      "base_name": "A",
+      "business_group": "BG1",
+      "weightage": 6.35,
+      "unit": "%",
+      "unit_typed": "%",
+      "skip": null
+     },
+     {
+      "row": 2,
+      "eid": "P0001",
+      "subject_id": 1,
+      "kpi_name": "B",
+      "base_name": "B",
+      "business_group": "BG1",
+      "weightage": 4.488,
+      "unit": "%",
+      "unit_typed": "%",
+      "skip": null
+     },
+     {
+      "row": 3,
+      "eid": "P0001",
+      "subject_id": 1,
+      "kpi_name": "C",
+      "base_name": "C",
+      "business_group": "BG1",
+      "weightage": 89.157,
+      "unit": "%",
+      "unit_typed": "%",
+      "skip": null
+     }
+    ],
+    "not_part": [],
+    "rows": 3
+   },
+   "current": [],
+   "w": {
+    "library": [
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "A",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "B",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "C",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "D",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "E",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "Sales",
+      "bu_level": 0,
+      "active": 1
+     },
+     {
+      "business_group": "BG1",
+      "company": "*",
+      "kpi_name": "Sales Growth",
+      "bu_level": 0,
+      "active": 1
+     }
+    ],
+    "aliases": []
+   }
+  },
+  {
    "id": "w-zero",
    "why": "no weight at all totals 0",
    "direct": true,

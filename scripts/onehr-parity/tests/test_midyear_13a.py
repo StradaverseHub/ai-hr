@@ -21,6 +21,10 @@ CASES = DOC["cases"]
 FIXTURE = json.load(open(mod.FIXTURE_PATH))
 EXPECTED = {r["id"]: r["expected"] for r in FIXTURE["results"]}
 
+
+def setUpModule():
+    mod.slice_a.require_python_pin("test_midyear_13a")
+
 # (definition, old, new, guard): each removes or weakens one rule; at least one case result must change.
 MUTANTS = (
     # _kti_in
@@ -250,7 +254,7 @@ class MidYear13a(unittest.TestCase):
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 192)
+        self.assertEqual(len(CASES), 193)
 
     def test_equivalent_mutants_move_nothing(self):
         for name, old, new, guard in EQUIVALENT:

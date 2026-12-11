@@ -265,7 +265,7 @@ def derive(src, cases, mutate=None):
 
 def provenance(src):
     defs = {n: {"file": "app.py", "line": ln, "sourceSha256": slice_a.sha256(seg)} for n, (ln, seg) in sorted(src["app"].items())}
-    return {"onehrCommit": SHA, "fileSha256": src["fileSha256"], "definitions": defs}
+    return {"onehrCommit": SHA, "python": "%d.%d" % slice_a.PIN_PYTHON, "fileSha256": src["fileSha256"], "definitions": defs}
 
 
 def main(argv=None):
@@ -273,6 +273,7 @@ def main(argv=None):
     ap.add_argument("--repo", default=os.environ.get("ONEHR_REPO", slice_a.DEFAULT_REPO))
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args(argv)
+    slice_a.require_python_pin("slice midyear 8")
     src = load(args.repo)
     with open(CASES_PATH) as f:
         cases = json.load(f)

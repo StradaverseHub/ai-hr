@@ -179,6 +179,7 @@ def build(all_):
 
 
 def main():
+    S.slice_a.require_python_pin("gen_cases_midyear_13a_extra")
     all_ = "--all" in sys.argv
     src = S.load(S.slice_a.DEFAULT_REPO)
     cases = {"cases": build(all_)}

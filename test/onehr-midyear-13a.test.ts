@@ -109,7 +109,7 @@ describe('slice 13a part 2: KPI targets import classify', () => {
   it('replays every case of the fixture', () => {
     const missing = rows.filter((r) => !want.has(r.id));
     expect(missing).toEqual([]);
-    expect(rows.length).toBe(192);
+    expect(rows.length).toBe(193);
   });
   for (const c of rows) {
     it(`${c.kind} ${c.id}`, () => {

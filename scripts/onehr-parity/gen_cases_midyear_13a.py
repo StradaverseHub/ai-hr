@@ -325,6 +325,10 @@ m("m_variant_names_display", mw(valid=[frow(kpi="PAT", base_name="PAT", descript
                                 bu=[PAT1, PAT2, setup(5, "PAT", co="Unit Three"), setup(6, "PAT: Alpha Two & Unit Three", co="Unit Two")], display={"BG1|Unit Two": "Alpha Two"}))
 m("m_lib_row_uses_root_key", mw(valid=[frow(kpi="PAT: Retail", base_name="PAT: Retail", description="Unit Two")], bu=[PAT1], library=[lib(1, "PAT")]))
 
+# ---- Python 3.11 pin (float sum): the other lines' weights total 99.995 on 3.11, 99.99499999999999 on 3.12+ (guest's `total`)
+m("m_float_sum_py311_other_weights", mw(valid=[frow(1, 1, kpi="PAT: Unit Two", base_name="PAT: Unit Two"), frow(2, 1, kpi="X1", base_name="X1", weightage=6.35),
+                                             frow(3, 1, kpi="X2", base_name="X2", weightage=4.488), frow(4, 1, kpi="X3", base_name="X3", weightage=89.157)], **XU))
+
 json.dump({"comment": "Mid-Year slice 13a cases: synthetic worlds only. The fixture is derived by slice_midyear_13a.py.", "cases": cases},
           open(os.path.join(HERE, "cases-midyear-13a.json"), "w"), indent=1)
 print(len(cases), "cases")

@@ -21,6 +21,10 @@ CASES = DOC["cases"]
 FIXTURE = json.load(open(mod.FIXTURE_PATH))
 EXPECTED = {r["id"]: r["expected"] for r in FIXTURE["results"]}
 
+
+def setUpModule():
+    mod.slice_a.require_python_pin("test_midyear_8")
+
 # (definition, old text, new text, guard): each removes or weakens one rule; a case tagged with the guard must change.
 MUTANTS = (
     # the quality step
