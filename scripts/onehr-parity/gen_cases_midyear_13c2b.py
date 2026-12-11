@@ -2,8 +2,9 @@
 """Writes cases-midyear-13c2b.json: synthetic worlds only (Person ZZ.., KPI names invented). Inputs, never expectations.
 
 World: cycles 1 (year NULL), 2 (2026), 3 (2027: the Mid-Year flow); users 1 (admin, the `me`), 2-3 and 11-14 of unit CoA (11 and 12 report to 2), 21 of CoB,
-31-33 of CoC (33 an admin), 34 left, 35 reports to 999 (no such user); setups of unit CoA. `direct: true` = a shape the real callers never produce
-(labelled, and run with foreign keys OFF). Hooks follow OneHR (chair, redo bucket, eid map): see the oracle's shims.
+31-33 of CoC (33 an admin), 34 left, 35 plain, 36 of CoC with NO business group (the live schema allows it); setups of unit CoA. `direct: true` = a shape the real callers never produce
+(labelled, and run with foreign keys OFF). Hooks follow OneHR (chair, redo bucket): see the oracle's shims. Employee IDs resolve through OneHR's REAL `_eid_resolve` over the seeded
+`users.employee_id` and `user_employee_ids` (a case seed may carry `linked_ids`).
 """
 import copy
 import json
@@ -23,7 +24,7 @@ def user(i, eid="auto", co="CoA", dept="Sales", jg=15, bg="BG1", **kw):
 
 
 USERS = ([user(1, "ADM"), user(2), user(3)] + [user(i, manager_id=2) if i in (11, 12) else user(i) for i in (11, 12, 13, 14)] + [user(21, co="CoB")]
-         + [user(31, co="CoC"), user(32, co="CoC"), user(33, co="CoC"), user(34, co="CoC", left_at="2026-01-01"), user(35, co="CoC", manager_id=999)])
+         + [user(31, co="CoC"), user(32, co="CoC"), user(33, co="CoC"), user(34, co="CoC", left_at="2026-01-01"), user(35, co="CoC"), user(36, co="CoC", bg=None)])
 CYCLES = [{"id": 1, "code": "C1", "name": "Cycle One", "created_at": S, "year": None}, {"id": 2, "code": "C2", "name": "Cycle Two", "created_at": S, "year": 2026},
           {"id": 3, "code": "C3", "name": "Cycle Three", "created_at": S, "year": 2027}]
 FIG = {"rate1": 1.0, "rate2": 2.0, "rate3": 3.0, "rate4": 4.0, "rate5": 5.0, "threshold": 0.5, "target": 10.0, "multiple": 2, "excellence": 12.0}
@@ -186,11 +187,34 @@ ap("ap-carry-draft-fill-ignored", world(bu=[bs(1, "KPI A")], targets=_F, results
 ap("ap-carry-person-result-ignored", world(bu=[bs(1, "KPI A")], targets=_F, results=[res(1, 1, admin_filled=0)]), people=(11,))
 ap("ap-carry-latest-fill-wins", world(bu=[bs(1, "KPI A")], targets=_F + [tg(3, 13, "KPI A", 25.0, bu_kpi_id=1, bu_prev_json='{"added": 1}')], results=[res(1, 1, admin_filled=1, actual_value=1.5, submitted_at="2026-05-01 00:00:00"), res(2, 3, admin_filled=1, actual_value=2.5, submitted_at="2026-06-01 00:00:00")]), people=(11,))
 # ---- rollback: a raise leaves the caller's transaction to roll back ------------------------------------------------------------------------
-ap("ap-rollback-fk-missing-line-manager", world(bu=[bs(1, "KPI A", co="CoC", people=("ZZ11", "ZZ35"))]), people=(11, 35))
+# a guest with no business group reaches the NOT NULL business_group of the new line: a state the live schema allows (users.business_group is nullable)
+_GUEST36 = json.dumps({"people": ["ZZ11"], "guests": {"ZZ36": 10}})
+ap("ap-rollback-null-business-group-guest", world(bu=[bs(1, "KPI A", carriers_json=_GUEST36)]), people=(11, 36))
 ap("ap-rollback-bad-carriers-json-midway", world(bu=[bs(1, "KPI A", carriers_json="{bad")]), people=(11, 12), direct=True)
-ap("ap-rollback-fk-missing-line-manager-first", world(bu=[bs(1, "KPI A", co="CoC", people=("ZZ35", "ZZ11"))]), people=(35, 11))
+ap("ap-rollback-null-business-group-guest-first", world(bu=[bs(1, "KPI A", carriers_json=_GUEST36)]), people=(36, 11))
 ap("ap-plain-digit-and-case-eids", world(bu=[bs(1, "KPI A", carriers_json=json.dumps({"people": ["12345", "zz12", "ZZ13"]}))], users=[u for u in USERS if u["id"] not in (11, 12, 13)] + [user(11, "12345"), user(12, "ZZ12"), user(13, "ZZ13")]), people=(11, 12, 13))
-ap("ap-ascii-only-trim-upper-department", world(bu=[bs(1, "KPI A", carriers="everyone", carriers_json=None)], users=[u for u in USERS if u["id"] not in (11, 12)] + [user(11, dept="école"), user(12, dept=" Sales ")]), people=(11, 12))
+_UD = lambda i, **k: [u for u in USERS if u["id"] not in i]
+_DEPT = bs(1, "KPI A", carriers="departments", carriers_json=json.dumps({"departments": ["\u00e9cole", "Sales"]}))
+ap("ap-departments-strip-and-case-exact", world(bu=[_DEPT], users=_UD((11, 12, 13, 14)) + [user(11, dept="\u00e9cole"), user(12, dept=" Sales "), user(13, dept="\u00c9COLE"), user(14, dept="Sales\x1c")]), people=(11, 12, 13, 14))
+ap("ap-departments-null-department", world(bu=[_DEPT], users=_UD((11, 12)) + [user(11, dept=None), user(12, dept="")]), people=(11, 12))
+_GR = lambda **k: bs(1, "KPI A", carriers="grade", carriers_json=json.dumps(k))
+_GU = _UD((2, 3, 11, 12, 13, 14)) + [user(2, jg=" 16 "), user(3, jg=19), user(11, jg=15), user(12, jg="H"), user(13, jg="GM"), user(14, jg=None)]
+ap("ap-grade-range-letter-null-and-text-grades", world(bu=[_GR(min=12, max=18)], users=_GU), people=(2, 3, 11, 12, 13, 14))
+ap("ap-grade-open-min", world(bu=[_GR(max=15)], users=_GU), people=(2, 3, 11, 12, 13, 14))
+ap("ap-grade-open-max", world(bu=[_GR(min=16)], users=_GU), people=(2, 3, 11, 12, 13, 14))
+ap("ap-grade-no-bounds-needs-a-number", world(bu=[_GR()], users=_GU), people=(2, 3, 11, 12, 13, 14))
+ap("ap-grade-weight-bands-letter-grade-no-weight", world(bu=[bs(1, "KPI A", carriers="grade", carriers_json=json.dumps({"min": 12}), weight_mode="grade", weight=None,
+                                                              bands_json=json.dumps([{"min": 12, "max": 16, "w": 10}, {"min": 17, "max": None, "w": 30}]))], users=_GU), people=(2, 3, 11, 12, 13, 14))
+_PK = bs(1, "KPI A", carriers="pick", carriers_json=json.dumps({"people": ["12345", "zz12", "ZZ13", "ZZ14 "]}))
+ap("ap-pick-eid-normalised-on-the-person-only", world(bu=[_PK], users=_UD((11, 12, 13, 14)) + [user(11, "12345.0"), user(12, "ZZ12"), user(13, "\x1czz13\x1c"), user(14, "ZZ14")]), people=(11, 12, 13, 14))
+ap("ap-everyone-skips-same-company-other-business-group", world(bu=[bs(1, "KPI A", carriers="everyone")], users=_UD((15,)) + [user(15, bg="BG2")]), people=(11, 15))
+ap("ap-pick-dot-zero-only-after-digits", world(bu=[bs(1, "KPI A", carriers="pick", carriers_json=json.dumps({"people": ["AB", "12"]}))],
+                                               users=_UD((11, 12)) + [user(11, "AB.0"), user(12, "12.0")]), people=(11, 12))
+ap("ap-pick-no-people-key", world(bu=[bs(1, "KPI A", carriers="pick", carriers_json="{}")]), people=(11, 12))
+ap("ap-pick-null-carriers-json", world(bu=[bs(1, "KPI A", carriers="pick", carriers_json=None)]), people=(11, 12))
+ap("ap-adopt-name-non-ascii-case-not-adopted", world(bu=[bs(1, "\u00c9COLE")], targets=[tg(1, 11, "\u00e9cole", 5.0)]), people=(11,))
+ap("ap-adopt-name-ascii-part-of-case-adopted", world(bu=[bs(1, "\u00c9COLE")], targets=[tg(1, 11, "\u00c9cole", 5.0)]), people=(11,))
+ap("ap-adopt-name-ascii-case-adopted", world(bu=[bs(1, "KPI A")], targets=[tg(1, 11, "kpi a", 5.0)]), people=(11,))
 ap("ap-same-name-case-sensitive-order", world(bu=[bs(1, "kpi a"), bs(2, "KPI A", cyc=1)], targets=[tg(1, 11, "Kpi A", 5.0)]), people=(11,), setup=2)
 
 # ---- fill_carry -----------------------------------------------------------------------------------------------------------------------------
@@ -240,7 +264,7 @@ for nm, kw in (("lm-with-log-redo", {}), ("no-log", {"log": False}), ("no-redo",
                ("none-route", {"mod": {"approver_ids": [], "route": "none", "moderator_name": None}}),
                ("two-approvers", {"mod": {"approver_ids": [2, 3], "route": "lm", "moderator_name": None}}),
                ("weight-g-format", {"vals": dict(VALS, weightage=0.1 + 0.2)}), ("weight-big-g", {"vals": dict(VALS, weightage=1e-05)}),
-               ("weight-round-half-even-tie", {"vals": dict(VALS, weightage=2.5)}), ("weight-1e16", {"vals": dict(VALS, weightage=1e16)}),
+               ("weight-round-half-even-tie", {"vals": dict(VALS, weightage=1234565)}), ("weight-1e16", {"vals": dict(VALS, weightage=1e16)}),
                ("not-notified-keeps-other-changes", {"notify": False, "pre_redo": True})):
     sc = {"withhold_true": True} if "withhold-true" in nm else {}
     pre = nm.startswith("not-notified-keeps")
@@ -252,9 +276,8 @@ add("ai-missing-val-key-rolls-back", "admin_insert", world(), act=1, person=11, 
 add("ai-no-focus-key", "admin_insert", world(), act=1, person=11, name="New KPI", vals={k: v for k, v in VALS.items() if k != "focus"}, mod=LMOD)
 # ---- moderator ------------------------------------------------------------------------------------------------------------------------------
 CH = lambda **k: dict({"on": True, "chair": 2, "moderate": False, "delegate": 3, "raises": False}, **k)
-EIDS = {"ZZ2": 2, "ZZ3": 3, "ADM": 1, "ZZ34": 34, "ZZ11": 11, "ZZ12": 12}
-def mo(cid, subject, mm, ch=None, **kw):
-    add("mo-" + cid, "moderator", world(), subject=subject, mm_eid=mm, name="KPI A", script={"eids": EIDS}, **({"world": {"chair": ch}} if ch else {}), **kw)
+def mo(cid, subject, mm, ch=None, w=None, **kw):
+    add("mo-" + cid, "moderator", w or world(), subject=subject, mm_eid=mm, name="KPI A", **({"world": {"chair": ch}} if ch else {}), **kw)
 mo("no-manager", 3, "")
 mo("lm-route", 11, "")
 mo("lm-route-none-mm", 11, None)
@@ -273,11 +296,21 @@ mo("matrix-admin", 11, "ADM")
 mo("matrix-left", 11, "ZZ34")
 mo("matrix-self", 11, "ZZ11")
 mo("matrix-subject-no-manager", 3, "ZZ2")
-mo("matrix-lm-id-with-spaces-not-trimmed", 11, " ZZ2")
+mo("matrix-lm-id-with-spaces-is-trimmed", 11, " ZZ2")   # the real _eid_resolve strips: it IS the line manager
+mo("matrix-other-id-with-spaces-is-trimmed", 11, "\tZZ3 ")
+mo("matrix-id-case-sensitive", 11, "zz3")
+_LNK = lambda: world(linked_ids=[{"user_id": 3, "employee_id": "LNK3", "linked_at": S}, {"user_id": 3, "employee_id": "OLD3", "linked_at": S, "removed_at": S},
+                                 {"user_id": 2, "employee_id": "LNK2", "linked_at": S}])
+mo("matrix-linked-id-is-the-person", 11, "LNK3", w=_LNK())
+mo("matrix-linked-id-of-the-line-manager", 11, "LNK2", w=_LNK())
+mo("matrix-removed-link-not-resolved", 11, "OLD3", w=_LNK())
+mo("matrix-linked-id-whitespace", 11, " LNK3 ", w=_LNK())
+mo("matrix-main-id-wins-over-link", 11, "ZZ3", w=world(linked_ids=[{"user_id": 2, "employee_id": "ZZ3", "linked_at": S}]) if False else _LNK())
 # ---- meaning / num / released_many / set_aside / notice / mchat -----------------------------------------------------------------------------
 add("me-pairs", "meaning", world(), pairs=[["More", "%"], [" LESS ", " % "], [None, None], ["", ""], ["m\x1cx", "%\x1d"], ["É", "Éuro"], ["MORE ", "RM (mil)"],
                                         ["more", "RM"], ["more", "rm"], ["more", "Rm"], ["\x1fmore\x1e", "mil"], ["more", "  "]])
-add("nu-values", "num", world(), vals=[None, 5, "5", " 5 ", "x", "", True, False, [1], "1e400", "1_0", "5\x1c", 0.1 + 0.2, "nan", float("inf") if False else "inf", {}])
+add("nu-values", "num", world(), vals=[None, 5, "5", " 5 ", "x", "", True, False, [1], "1e400", "1_0", "5\x1c", 0.1 + 0.2, "nan", "inf", {},
+                                      "\u0661\u0665", "1e3", "-inf", -0.0, "1_000", "\x1c5", "-0", "+7", " \n9.5\t", "1e-400", 1e400 if False else 2 ** 70, 5.0, "0x10", "\u00bd"])
 add("rm-basic", "released_many", world(result_releases=[{"cycle_id": 1, "subject_id": 11, "kind": "pm", "released_at": S}, {"cycle_id": 1, "subject_id": 12, "kind": "pm", "released_at": ""},
                                          {"cycle_id": 1, "subject_id": 13, "kind": "pot", "released_at": S}],
                        leader_releases=[{"cycle_id": 1, "subject_id": 14, "kind": "pm", "released_at": S}, {"cycle_id": 1, "subject_id": 2, "kind": "talent", "released_at": S}, {"cycle_id": 2, "subject_id": 3, "kind": "pm", "released_at": S}]),
@@ -300,6 +333,16 @@ add("sa-no-ids", "set_aside", world(), cycle=1, ids=[])
 add("sa-falsy-cycle", "set_aside", world(targets=[tg(1, 11, "Rating", 100.0, rating_line=1)], set_aside=[_SAX(1)]), cycle=0, ids=[11])
 add("sa-901-ids-batches", "set_aside", world(bulk_users=[{"n": 901, "from": 3000, "pre": "BW", "bg": "BG1", "co": "CoA"}], bulk_set_aside=[{"n": 901, "cycle": 1, "from": 3000, "source": "confirmations"}],
                                               targets=[tg(5000 + j, 3000 + j, "Rating", 100.0, rating_line=1) for j in (0, 899, 900, 450)]), cycle=1, ids=list(range(3000, 3901)))
+_NR = lambda i, tid, sid=11, **k: dict({"id": i, "cycle_id": 1, "subject_id": sid, "kpi_target_id": tid, "set_by": 2, "set_at": S, "reason": "r", "mode": "equal",
+                                        "before_json": "{}", "after_json": "{}", "locked_at": S, "locked_by": 2}, **k)
+_NRS = [_NR(1, 1), _NR(2, 2), _NR(3, 2, undone_at=S, undone_by=2, undone_why="w"), _NR(4, 3, sid=12), _NR(5, 1, locked_at=None, locked_by=None), _NR(6, 1, cycle_id=2)]
+add("bm-nr-events-unlocked-for-the-lifted-person", "back_to_mod", world(nr=_NRS, **_B), act=1, changed=[[11, 1], [11, 2], [12, 3]], touched={})
+add("bm-nr-events-already-unlocked-row-untouched", "back_to_mod", world(nr=_NRS + [_NR(7, 1, locked_at=None, locked_by=2)], **_B), act=1, changed=[[11, 1]], touched={})
+add("bm-nr-events-keep-late-lifts-nothing", "back_to_mod", world(nr=_NRS, **_B), act=1, changed=[[11, 1]], keep=True, touched={})
+add("bm-nr-events-one-person-only", "back_to_mod", world(nr=_NRS, **_B), act=1, changed=[[12, 3]], touched={})
+_SAO = dict(targets=[tg(1, 11, "Rating", 100.0, cyc=2, rating_line=1), tg(2, 12, "Rating", 100.0, rating_line=1)], set_aside=[_SAX(1), _SAX(2, subject_id=12)])
+add("sa-rating-line-only-in-another-cycle", "set_aside", world(**_SAO), cycle=1, ids=[11, 12])
+ap("ap-aside-rating-line-only-in-another-cycle", world(bu=[SET], **dict(_SAO, set_aside=[_SAX(1)])), people=(11, 12))
 add("no-singular-and-plural", "notice", world(manager_chat=[]), act=1, person=11, names=["A"], lifted=["A"], approvers=[2, 3])
 add("no-plural", "notice", world(), act=1, person=11, names=["A", "B"], lifted=["A", "B"], approvers=[2])
 add("no-none-lifted", "notice", world(), act=1, person=11, names=["A", "B"], lifted=[], approvers=[2])

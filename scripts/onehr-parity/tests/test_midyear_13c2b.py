@@ -1,7 +1,8 @@
 """Mid-Year slice 13c-ii part 2 (oracle): OneHR's `_bu_kpi_apply` and the helpers it calls (`_bu_fill_carry`, `_bu_line_locked`, `_bu_line_unit_fill`,
 `_bu_line_release`, `_bu_kpi_back_to_moderation`, `_admin_kpi_insert`, `_pm_kpi_moderator`, `_bu_meaning`, `_bu_num`, `setup_released_many`,
 `_confirmation_set_aside_ids`) run for real; the fixture re-derives exactly from OneHR's own code and every guard is falsified by a mutation of that
-code. The typed hooks (chair state, redo bucket, eid resolve, rating refresh, pre-run, participant_sql, ...) are shims, each marked "not the real rule".
+code, and so do `_eid_resolve` / `_eid_resolve_many`, `_bu_kpi_covers`, `_pm_nr_unlock`, `grade_num` and `ja_eid`. The typed hooks (chair state, redo bucket
+(`_redo_withhold`: NOT THE REAL RULE), rating refresh, pre-run, ...) are shims, each marked "not the real rule".
 
 Run: python3.11 -m unittest scripts/onehr-parity/tests/test_midyear_13c2b.py -v
 Needs the OneHR checkout (ONEHR_REPO, default the sibling leadership-360-staging); skipped when it is absent.
@@ -44,6 +45,12 @@ ME = "_bu_meaning"
 NU = "_bu_num"
 RM = "setup_released_many"
 SA = "_confirmation_set_aside_ids"
+ER = "_eid_resolve"
+ERM = "_eid_resolve_many"
+BC = "_bu_kpi_covers"
+GN = "grade_num"
+JE = "ja_eid"
+NRU = "_pm_nr_unlock"
 # (definition, old, new, guard): each removes or weakens one rule; at least one case result must change.
 MUTANTS = (
     # _bu_kpi_apply
@@ -177,6 +184,33 @@ MUTANTS = (
     (MO, '"moderator_name": mm["full_name"]}, None', '"moderator_name": None}, None', "mod-name"),
     (MO, 'if subject["manager_id"]:\n        if _pm_chair_unmoderated', 'if True:\n        if _pm_chair_unmoderated', "mod-no-manager"),
     (MO, 'if mm_eid:\n', 'if mm_eid and False:\n', "mod-matrix-off"),
+    # real _eid_resolve / _eid_resolve_many
+    (ER, 'eid = (eid or "").strip()', 'eid = (eid or "")', "eid-resolve-trim"),
+    (ERM, 'WHERE l.removed_at IS NULL AND l.employee_id', 'WHERE l.employee_id', "eid-link-removed"),
+    # _bu_kpi_covers
+    (BC, 'if ja_eid(person["employee_id"]) in _bu_kpi_guests(s):\n        return True', 'if False:\n        return True', "covers-guest"),
+    (BC, 'if (person["business_group"], person["company"]) != (s["business_group"], s["company"]):', 'if person["company"] != s["company"]:', "covers-unit-bg"),
+    (BC, 'if (person["business_group"], person["company"]) != (s["business_group"], s["company"]):', 'if False:', "covers-unit"),
+    (BC, '(person["department"] or "").strip() in set(data.get("departments") or [])', '(person["department"] or "") in set(data.get("departments") or [])', "covers-dept-strip"),
+    (BC, '(person["department"] or "").strip() in set(data.get("departments") or [])', '(person["department"] or "").strip().lower() in set(d.lower() for d in (data.get("departments") or []))', "covers-dept-case"),
+    (BC, 'return g is not None and (data.get("min")', 'return (data.get("min")', "covers-grade-none"),
+    (BC, 'data.get("min") is None or g >= data["min"]', 'data.get("min") is None or g > data["min"]', "covers-grade-min"),
+    (BC, 'data.get("max") is None or g <= data["max"]', 'data.get("max") is None or g < data["max"]', "covers-grade-max"),
+    (BC, 'data.get("min") is None or g >= data["min"]', 'g >= data["min"]', "covers-grade-open-min"),
+    (BC, 'data.get("max") is None or g <= data["max"]', 'g <= data["max"]', "covers-grade-open-max"),
+    (BC, 'return ja_eid(person["employee_id"]) in set(data.get("people") or [])', 'return person["employee_id"] in set(data.get("people") or [])', "covers-pick-raw"),
+    (BC, 'return ja_eid(person["employee_id"]) in set(data.get("people") or [])', 'return ja_eid(person["employee_id"]) in set(ja_eid(x) for x in (data.get("people") or []))', "covers-pick-list-normalised"),
+    (BC, 'if mode in ("pick", "holders"):', 'if mode == "pick":', "covers-holders"),
+    (JE, 'return t[:-2] if t.endswith(".0") and t[:-2].isdigit() else t', 'return t', "ja-eid-dot-zero"),
+    (JE, 'return t[:-2] if t.endswith(".0") and t[:-2].isdigit() else t', 'return t[:-2] if t.endswith(".0") else t', "ja-eid-dot-zero-digits"),
+    (JE, '.strip().upper()', '.strip()', "ja-eid-upper"),
+    (JE, '.strip().upper()', '.upper()', "ja-eid-strip"),
+    # _pm_nr_unlock
+    (NRU, 'AND undone_at IS NULL "', '"', "nr-undone"),
+    (NRU, '"AND locked_at IS NOT NULL"', '""', "nr-locked-only"),
+    (NRU, 'AND subject_id=? AND undone_at', 'AND undone_at', "nr-subject"),
+    # adopt by name
+    (AP, '"lower(kpi_name)=lower(?)) ORDER BY', '"kpi_name=?) ORDER BY', "apply-adopt-lower"),
 )
 
 # (definition, old, new, why it moves nothing): each must leave every result unchanged AND hold on a direct call.
@@ -201,13 +235,24 @@ class MidYear13c2b(unittest.TestCase):
         self.assertEqual(mod.derive(self.src, DOC), EXPECTED)
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
+    def test_no_bare_non_finite_numbers_in_the_files(self):
+        """Node's JSON.parse rejects NaN / Infinity: both files are strict JSON and carry the tagged {"$float": ...} form."""
+        def boom(c):
+            raise AssertionError("bare " + c)
+        for path in (mod.CASES_PATH, mod.FIXTURE_PATH):
+            text = open(path).read()
+            json.loads(text, parse_constant=boom)
+        text = open(mod.FIXTURE_PATH).read()
+        for tag in ("NaN", "Infinity", "-Infinity", "-0"):
+            self.assertIn('"$float": "%s"' % tag, text)
+
     def test_case_count(self):
-        self.assertEqual(len(CASES), 194)
+        self.assertEqual(len(CASES), 221)
 
     def test_must_have_cases_exist(self):
         ids = {c["id"] for c in CASES}
-        for want in ("ap-rollback-fk-missing-line-manager", "ai-bad-approver-fk-rolls-back", "ap-plain-digit-and-case-eids", "ap-update-float-tie",
-                     "ai-weight-round-half-even-tie", "ap-ascii-only-trim-upper-department", "ap-same-name-case-sensitive-order", "rm-801-ids-three-batches"):
+        for want in ("ap-rollback-null-business-group-guest", "ai-bad-approver-fk-rolls-back", "ap-plain-digit-and-case-eids", "ap-update-float-tie",
+                     "ai-weight-round-half-even-tie", "ap-departments-strip-and-case-exact", "ap-same-name-case-sensitive-order", "rm-801-ids-three-batches"):
             self.assertIn(want, ids)
 
     def test_direct_cases_are_labelled(self):
@@ -216,12 +261,12 @@ class MidYear13c2b(unittest.TestCase):
 
     def test_only_the_intended_cases_raise(self):
         got = {i: e["error"] for i, e in EXPECTED.items() if "error" in e}
-        self.assertEqual(got, {"ap-rollback-fk-missing-line-manager": "IntegrityError", "ap-rollback-fk-missing-line-manager-first": "IntegrityError",
+        self.assertEqual(got, {"ap-rollback-null-business-group-guest": "IntegrityError", "ap-rollback-null-business-group-guest-first": "IntegrityError",
                                "ai-bad-approver-fk-rolls-back": "IntegrityError", "ai-missing-val-key-rolls-back": "KeyError",
                                "ap-rollback-bad-carriers-json-midway": "JSONDecodeError"})
 
     def test_rollbacks_leave_nothing_behind(self):
-        for i in ("ap-rollback-fk-missing-line-manager", "ap-rollback-fk-missing-line-manager-first", "ai-bad-approver-fk-rolls-back"):
+        for i in ("ap-rollback-null-business-group-guest", "ap-rollback-null-business-group-guest-first", "ai-bad-approver-fk-rolls-back"):
             e = EXPECTED[i]
             self.assertEqual((e["db"]["targets"], e["db"]["approvers"]), ([], []), i)
 
@@ -273,7 +318,7 @@ class MidYear13c2b(unittest.TestCase):
                         for ch in (None, {"on": True, "chair": 2, "moderate": False, "delegate": 3, "raises": False},
                                    {"on": True, "chair": 2, "moderate": True, "delegate": 3, "raises": False}):
                             for mm in ("", None):
-                                c = {"id": "x", "kind": "moderator", "seed": mod_seed(), "subject": subject, "mm_eid": mm, "name": "K", "script": {"eids": {}},
+                                c = {"id": "x", "kind": "moderator", "seed": mod_seed(), "subject": subject, "mm_eid": mm, "name": "K",
                                      "direct": True}
                                 if ch:
                                     c["world"] = {"chair": ch}

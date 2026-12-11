@@ -283,3 +283,26 @@ Service: `core-read-service.ts` (My KPIs, My team, Leader, admin KPI list, three
 port; `core-read-store.ts` is its Postgres side (one `inArray` query a table; the people resolver comes with the HR
 master at the merge). `test/onehr-core-slice-c-service.test.ts` holds the call count fixed from 2 to 300 people and
 fails a per-person mutant.
+
+## Mid-Year slice 13c-ii-b (people lists, the pick, back to moderation)
+`slice_midyear_13c2b.py` execs OneHR's real function source at cc994df2 against an in-memory SQLite built from the live
+`SCHEMA` text; `gen_cases_midyear_13c2b.py` writes 221 cases to `cases-midyear-13c2b.json` and
+`fixtures/midyear-13c2b-cc994df2.json`. `tests/test_midyear_13c2b.py` holds 148 mutants (each must be caught by at least
+one case) and 4 EQUIVALENT claims, each proven on a direct call with foreign keys off.
+
+For the TypeScript port:
+- **Non-finite numbers are tagged.** Python's `json` writes bare `NaN` / `Infinity`, which Node `JSON.parse` refuses. The
+  files are strict JSON (`allow_nan=False`) and carry `{"$float": "NaN" | "Infinity" | "-Infinity" | "-0"}` wherever a
+  value is one of those. Decode the tag before comparing; `test_no_bare_non_finite_numbers_in_the_files` fails a bare one.
+- **The oracle uses the real `_eid_resolve`**, which strips its argument before `_eid_resolve_many` looks it up. A padded
+  Employee ID resolves; a stand-in without the strip would not.
+- **`_redo_withhold` is a shim, labelled "NOT THE REAL RULE"** in the oracle: the cases pin the closure's calls to it
+  (`redo` in each expected block), never the withholding rule itself.
+- A manager's `manager_id` is a real foreign key. The rollback cases are reached through a guest with a NULL
+  `business_group`, the route the code really takes.
+
+Mutants that cannot be caught here, and why (named so no port tries to add them): `users.job_grade` has INTEGER affinity,
+so a text grade such as " 16 " is stored as a number and `grade_num`'s text path is not reachable through the database;
+`_bu_kpi_back_to_moderation` calls `_reopen_pm_seed(db, tids)` with default arguments, so `_pm_nr_unlock`'s `approver_id`
+and `lines_only` branches are dead in this closure; `_eid_resolve_many` uses `setdefault` over unique IDs, so "the main ID
+wins" and "first row wins" change nothing.

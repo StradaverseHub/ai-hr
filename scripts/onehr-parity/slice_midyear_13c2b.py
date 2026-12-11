@@ -9,8 +9,12 @@ Real dependencies run too, not ported twice (13c-i / 13c-ii-a reuse): `_bu_kpi_n
 `_leader_log`, `_row_get`, `ja_eid`, `grade_num`, `cycle_flow27`, `_flow27_year`, and the constants (`REOPEN_PARTS`, `_BU_PREV_COLS`, `_ADMIN_KPI_COLS`, ...).
 
 SHIMS, "not the real rule", typed hooks that record their calls: `chair_on` / `_chair_state` (the case's `chair` world, as slice 2), `_redo_bucket` (a plain dict,
-cleared per call, so the REAL `_redo_collect` runs), `_redo_withhold` (scripted; the real one reads the email switch), `_eid_resolve` (scripted map eid -> user id;
-the real one reads linked IDs), `_rating_record_refresh`, `_prerun_on_event` (record only), `_req_cache`, `participant_sql`, `display_company`, `_super_remark_now`.
+cleared per call, so the REAL `_redo_collect` runs), `_redo_withhold` (NOT THE REAL RULE: it pops the bucket as the real one does and returns the scripted `withhold_true` when changes were there; the real one also
+returns False when the email switch is off, the person is an admin or a leaver or no change applies (`_redo_applies`), and writes a "skipped" notifications row: the
+TS port must model those, this oracle does not pin them), `_rating_record_refresh`, `_prerun_on_event` (record only), `_req_cache`, `display_company`, `_super_remark_now`.
+`_eid_resolve` / `_eid_resolve_many` are the REAL functions (they strip the ID, read users.employee_id then active linked IDs in `user_employee_ids`).
+NON-FINITE FLOATS: the fixture is strict JSON (`allow_nan=False`); a float that is NaN, +-Infinity or -0.0 is written as {"$float": "NaN" | "Infinity" | "-Infinity" |
+"-0"} (see `_tag`), which the TS reader must decode before comparing; no bare NaN / Infinity token is ever written.
 `dl_picks` is left undefined: `log_activity` reads it only for the action "export", which no target reaches (a direct call with "export" would raise NameError).
 `_mchat_scope`'s free names (`_journey_view_tier`, ...) are undefined: the BU stages "pm_review" / "account" return None before reaching them.
 
@@ -41,19 +45,23 @@ APP_DEFS = ("_bu_kpi_apply", "_bu_fill_carry", "_bu_line_locked", "_bu_line_unit
             "_mchat_scope", "_reopen_pm_seed", "_pm_nr_unlock", "log_activity", "_with_super_remark", "_pm_chair_unmod_id", "_pm_chair_unmoderated",
             "_pm_chair_delegate_barred", "_person_route_word", "_bu_touch", "_bu_kpi_covers", "_bu_kpi_weight", "_bu_band_of", "_bu_kpi_guests", "_bu_cols",
             "kpi_unit_normalise", "_kpi_unit_key", "_pm_set_moderator", "_redo_collect", "_leader_log", "_row_get", "ja_eid", "grade_num", "cycle_flow27",
-            "_flow27_year")
+            "_flow27_year", "_eid_resolve_many", "_eid_resolve")
 APP_CONSTANTS = ("_BU_SCALE_COLS", "_FLOW27_MID_COLS", "_BU_MID_COLS", "_BU_PREV_COLS", "FLOW27_FROM_YEAR", "KPI_UNIT_MAX", "KPI_UNIT_SCALES",
                  "KPI_UNIT_GROUPS", "KPI_UNITS", "KPI_UNIT_ALIASES", "_KPI_UNIT_RULES", "BU_TBOX_STAGE", "_MCHAT_SCOPED_STAGES", "REOPEN_PARTS",
                  "_ADMIN_KPI_COLS", "REDO_NOT_EMAILED")
 SENTINEL = "2000-01-01 00:00:00"
 
-# slice 13c's tables (OneHR DDL) plus cycles.year (ALTER at 3230), users.manager_id / is_demo, a taking_part stand-in and activity_log (9893).
+# slice 13c's tables (OneHR DDL) plus cycles.year (ALTER at 3230), users.manager_id / is_demo, user_employee_ids and activity_log (9893).
 SCHEMA = """
 CREATE TABLE cycles (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL, ends_on TEXT,
   is_active INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')), closed_at TEXT, archived_at TEXT, year INTEGER);
 CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, full_name TEXT NOT NULL, password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK(role IN ('user','admin')), employee_id TEXT UNIQUE, business_group TEXT, company TEXT, department TEXT, job_grade INTEGER,
-  manager_id INTEGER, is_demo INTEGER NOT NULL DEFAULT 0, taking_part INTEGER NOT NULL DEFAULT 1, left_at TEXT);
+  manager_id INTEGER REFERENCES users(id), is_demo INTEGER NOT NULL DEFAULT 0, left_at TEXT);
+CREATE TABLE user_employee_ids (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id), employee_id TEXT NOT NULL,
+  linked_at TEXT NOT NULL, linked_by INTEGER REFERENCES users(id), removed_at TEXT, removed_by INTEGER REFERENCES users(id));
+CREATE UNIQUE INDEX idx_user_eids_active ON user_employee_ids(employee_id) WHERE removed_at IS NULL;
+CREATE INDEX idx_user_eids_user ON user_employee_ids(user_id);
 CREATE TABLE activity_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, action TEXT NOT NULL,
   detail TEXT, target_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE pm_kpi_library (id INTEGER PRIMARY KEY AUTOINCREMENT, business_group TEXT NOT NULL, company TEXT NOT NULL DEFAULT '*',
@@ -155,19 +163,13 @@ def _hooks(ns, ctx, world):
     def _redo_bucket():   # shim: a plain dict (the real one is request- or thread-local); `_redo_collect` is the real one
         return ctx.bucket
 
-    def _redo_withhold(db, act, p, actor_id):   # shim: scripted; pops the person's changes as the real one does
+    def _redo_withhold(db, act, p, actor_id):   # shim, NOT THE REAL RULE (see the header): pops the person's changes; the answer is scripted
         mine = ctx.bucket.get(act["id"], {})
         changes = mine.pop(p["id"], [])
         if not mine:
             ctx.bucket.pop(act["id"], None)
         ctx.log("_redo_withhold", person=p["id"], actor=actor_id, n=len(changes))
         return bool(ctx.script.get("withhold_true")) and bool(changes)
-
-    def _eid_resolve(db, eid):   # shim: scripted map eid -> users.id (the real one also reads linked IDs); (row or None, via_linked)
-        ctx.log("_eid_resolve", eid=eid)
-        uid = (ctx.script.get("eids") or {}).get(eid)
-        r = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone() if uid is not None else None
-        return (r, False)
 
     def _rating_record_refresh(db, cycle_id, subject_ids, event, actor_id=None, commit=False, repin_axes=None):   # shim: records only
         ctx.log("_rating_record_refresh", cycle=cycle_id, sids=list(subject_ids), event=event, actor=actor_id, commit=commit)
@@ -178,18 +180,14 @@ def _hooks(ns, ctx, world):
     def _req_cache():
         return ctx.cache
 
-    def participant_sql(prefix="", module=None):   # shim: the stand-in column
-        ctx.log("participant_sql", prefix=prefix, module=module)
-        return "taking_part=1"
-
     def display_company(bg, company):   # shim
         return "D:%s" % company
 
     def _super_remark_now():   # shim: scripted
         return ctx.script.get("remark")
 
-    for f in (chair_on, _chair_state, _redo_bucket, _redo_withhold, _eid_resolve, _rating_record_refresh, _prerun_on_event, _req_cache,
-              participant_sql, display_company, _super_remark_now):
+    for f in (chair_on, _chair_state, _redo_bucket, _redo_withhold, _rating_record_refresh, _prerun_on_event, _req_cache,
+              display_company, _super_remark_now):
         ns[f.__name__] = f
 
 
@@ -211,7 +209,7 @@ def _insert(m, table, row):
     m.execute("INSERT INTO %s (%s) VALUES (%s)" % (table, ",".join(ks), ",".join("?" * len(ks))), [row[k] for k in ks])
 
 
-SEED_TABLES = (("cycles", "cycles"), ("users", "users"), ("pm_kpi_library", "library"), ("pm_bu_kpis", "bu"), ("pm_kpi_targets", "targets"),
+SEED_TABLES = (("cycles", "cycles"), ("users", "users"), ("user_employee_ids", "linked_ids"), ("pm_kpi_library", "library"), ("pm_bu_kpis", "bu"), ("pm_kpi_targets", "targets"),
                ("pm_kpi_target_approvers", "approvers"), ("pm_kpi_approvals", "approvals"), ("pm_kpi_results", "results"), ("pm_checkins", "checkins"),
                ("pm_kpi_set_aside", "set_aside"), ("result_releases", "result_releases"), ("leader_releases", "leader_releases"),
                ("pm_kpi_moderation_drafts", "drafts"), ("pm_kpi_nr", "nr"), ("pm_review_chat", "review_chat"), ("pm_manager_chat", "manager_chat"))
@@ -261,6 +259,23 @@ def dump(m):
 
 def _norm(x):
     return json.loads(json.dumps(x))
+
+
+def _tag(x):
+    """Strict-JSON form of a result: NaN / +-Infinity / -0.0 become {"$float": "NaN" | "Infinity" | "-Infinity" | "-0"} (a real dict never has that key)."""
+    if isinstance(x, float):
+        if x != x:
+            return {"$float": "NaN"}
+        if x in (math.inf, -math.inf):
+            return {"$float": "Infinity" if x > 0 else "-Infinity"}
+        if x == 0 and math.copysign(1.0, x) < 0:
+            return {"$float": "-0"}
+        return x
+    if isinstance(x, dict):
+        return {k: _tag(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_tag(v) for v in x]
+    return x
 
 
 def _row(m, table, i):
@@ -355,7 +370,7 @@ def run(src, c, mutate=None):
     out["db"] = dump(m)
     out["calls"] = _norm(ctx.calls)
     out["redo"] = _norm({str(a): {str(b): v for b, v in d.items()} for a, d in ctx.bucket.items()})
-    return out
+    return _tag(out)   # strict-JSON form: also makes NaN comparable (nan != nan)
 
 
 def derive(src, cases, mutate=None):
@@ -377,8 +392,8 @@ def main():
     src = load(a.repo)
     cases = json.load(open(CASES_PATH))
     res = derive(src, cases)
-    doc = {"comment": "Generated by slice_midyear_13c2b.py from OneHR's own code; never hand-edited.",
-           "provenance": provenance(src), "results": [{"id": c["id"], "expected": res[c["id"]]} for c in cases["cases"]]}
+    doc = {"comment": "Generated by slice_midyear_13c2b.py from OneHR's own code; never hand-edited. Strict JSON: non-finite floats are {\"$float\": ...} (see the oracle header).",
+           "provenance": provenance(src), "results": [{"id": c["id"], "expected": _tag(res[c["id"]])} for c in cases["cases"]]}
     if a.check:
         old = json.load(open(FIXTURE_PATH))
         if old["results"] == doc["results"] and old["provenance"] == doc["provenance"]:
@@ -388,7 +403,7 @@ def main():
         return 1
     os.makedirs(os.path.dirname(FIXTURE_PATH), exist_ok=True)
     with open(FIXTURE_PATH, "w") as f:
-        json.dump(doc, f, indent=1)
+        json.dump(doc, f, indent=1, allow_nan=False)
         f.write("\n")
     print("wrote %s (%d cases)" % (FIXTURE_PATH, len(cases["cases"])))
     return 0
