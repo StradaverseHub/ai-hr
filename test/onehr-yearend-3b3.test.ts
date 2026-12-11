@@ -342,9 +342,11 @@ async function routeOf(call: Call, userOf: (id: number) => Row | null, rd: tsvc.
 // The oracle's ai_draft.stored_text_refusal: truthy iff the text holds "ignore previous".
 const STUB_SCREEN = { ...sscreen, storedTextRefusal: (t: string) => (/ignore previous/i.test(t ?? '') ? 'injection' : null) };
 function build3(edits: Record<string, [string, string][]> = {}): { w: W; f: F; r: R } {
-  const w = loadAny(WRITE, edits[WRITE] ?? [], { './source-screen': STUB_SCREEN }) as unknown as W;
-  const f = loadAny(FIT, edits[FIT] ?? [], { './yearend-tbox-round2-write-service': w }) as unknown as F;
-  const r = loadAny(ROUTES, edits[ROUTES] ?? [], { './yearend-tbox-round2-write-service': w, './yearend-tbox-round2-fit-service': f }) as unknown as R;
+  const m = loadAny(MODEL, edits[MODEL] ?? []);
+  const sv = loadAny(SERVICE, edits[SERVICE] ?? [], { './yearend-tbox-round2-model': m });
+  const w = loadAny(WRITE, edits[WRITE] ?? [], { './source-screen': STUB_SCREEN, './yearend-tbox-round2-model': m, './yearend-tbox-round2-service': sv }) as unknown as W;
+  const f = loadAny(FIT, edits[FIT] ?? [], { './yearend-tbox-round2-write-service': w, './yearend-tbox-round2-model': m, './yearend-tbox-round2-service': sv }) as unknown as F;
+  const r = loadAny(ROUTES, edits[ROUTES] ?? [], { './yearend-tbox-round2-write-service': w, './yearend-tbox-round2-fit-service': f, './yearend-tbox-round2-model': m, './yearend-tbox-round2-service': sv }) as unknown as R;
   return { w, f, r };
 }
 const base = build3();
@@ -360,4 +362,203 @@ describe('Year-End slice 3b-3 part 1: Round 2 fit, Apply all and routes, TS vs O
       expect(await run(c, base.w, base.f, base.r)).toEqual(EXPECTED.get(c.id));
     });
   }
+});
+
+// ------------------------------------------------------------------------------------------------------------------------
+// Part B: a hand TS mutant per guard tag (each must make a case carrying the tag differ from the oracle), or a proved EQUIVALENT.
+type Pair = [string, string];
+interface Mut { tags: string[]; file: string; m: Pair[] }
+interface Equiv extends Mut { why: string }
+const mm = (file: string, tags: string[], ...m: Pair[]): Mut => ({ tags, file, m });
+
+const F_SERVICE = FIT;
+const R_SERVICE = ROUTES;
+const ROUND_REPLY_TAIL = "ok ? 200 : 400];\n  await d.routes.flash(msg, ok ? 'ok' : 'error');\n  return { redirect: boxUrl([['bg', bg], ['company', company], ['round', '2']]) };";
+const LOCKFOR_TAIL = "ok ? 200 : 400];\n  await d.routes.flash(msg, ok ? 'ok' : 'error');\n  return { redirect: boxUrl([['bg', bg], ['company', company]]) };";
+const DISMISS_LINE = 'if (r.period_id === periodId && r.business_group === bg && r.company === company && r.auto === 1 && r.reverted_at === null) r.note_dismissed_at = this.clock();';
+const APPLY_CALL = "const [ok, msg] = await d.hooks.talentBoxApply(me, 'bgceo', ctx, sid, mv.get('perf') || '', mv.get('pot') || '', '', true);";
+const SG_BG = "get(values, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')).trim();";
+const AP_BG = "get(f, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')).trim();";
+
+const HAND: Mut[] = [
+  // fingerprint
+  mm(F_SERVICE, ['fp'], ['.slice(0, 16)', '.slice(0, 15)']),
+  // words
+  mm(F_SERVICE, ['w-head'], ["[['UA', 'BE'], ['ME'], ['AE', 'OU']]", "[['UA'], ['ME'], ['AE', 'OU']]"]),
+  mm(F_SERVICE, ['w-head'], ['return pyRound((s * n) / 100.0);', 'return Math.round((s * n) / 100.0);']),
+  mm(F_SERVICE, ['w-head'], ['for (const b of bs) s += num(counts, b); return s; });', 'for (const b of bs) s += num(counts, b); return s + 0.5; });']),
+  mm(F_SERVICE, ['w-none'], ['return head + (pyTruthy(fit.within_after as never) ?', 'return head + (!pyTruthy(fit.within_after as never) ?']),
+  mm(F_SERVICE, ['w-sing'], ["g.c === 1 ? 'person' : 'people'", "g.c === 1 ? 'people' : 'person'"]),
+  mm(F_SERVICE, ['w-sort'], ['a.c !== b.c ? b.c - a.c : order(a.f) - order(b.f)', 'a.c !== b.c ? a.c - b.c : order(a.f) - order(b.f)']),
+  mm(F_SERVICE, ['w-sort'], ['a.c !== b.c ? b.c - a.c : order(a.f) - order(b.f)', 'a.c !== b.c ? b.c - a.c : order(b.f) - order(a.f)']),
+  mm(F_SERVICE, ['w-sort'], ['return i >= 0 ? i : 9;', 'return i >= 0 ? i : -1;']),
+  mm(F_SERVICE, ['w-join'], ["[bits.slice(0, -1).join(', '), bits[bits.length - 1]].join(' and ')", "bits.join(', ')"]),
+  mm(F_SERVICE, ['w-tail'], ["${within ? '' : ' These bring it closer; the rest needs your judgement.'}", "${!within ? '' : ' These bring it closer; the rest needs your judgement.'}"]),
+  // fit
+  mm(MODEL, ['fit-unknown-bg'], ["if (!bg || !(p.orgMap()[bg] ?? []).includes(company))", "if (!bg)"]),
+  mm(WRITE, ['rt-unknown-bg'], ['return Object.hasOwn(m, bg) && (m[bg] ?? []).includes(company);', 'return true;']),
+  mm(F_SERVICE, ['fit-actor'], ['if (why) return { ok: false, error: why };', 'if (why && 0) return { ok: false, error: why };']),
+  mm(F_SERVICE, ['fit-ability'], ['if (off) return { ok: false, error: off };', 'if (off && 0) return { ok: false, error: off };']),
+  mm(F_SERVICE, ['fit-resolve'], ['"That business group\'s Talent Box isn\'t yours."', '"That business group isn\'t yours."']),
+  mm(F_SERVICE, ['fit-scope'], ["d.hooks.resolveBgceo(me, 'bgceo', bg)", "d.hooks.resolveBgceo(me, 'bgceo', '')"]),
+  mm(F_SERVICE, ['fit-pop'], ['if (!pop.length) return {', 'if (pop.length < 0) return {']),
+  mm(F_SERVICE, ['fit-pop'], ["(p) => mem.includes(p.company || '')", '(p) => true']),
+  mm(F_SERVICE, ['fit-join'], ['calibJoin(await snap(d), periodId, bg, lead as string)', 'null as never']),
+  mm(F_SERVICE, ['fit-ok'], ['count: fit.moves.length,', 'count: fit.moves.length + 1,']),
+  mm(F_SERVICE, ['fit-join'], ['company: lead as string, curve: curve.label', 'company, curve: curve.label']),
+  mm(F_SERVICE, ['fit-ok'], ['round_ids: (rows ?? []).map((r) => r.id),', 'round_ids: [],']),
+  mm(F_SERVICE, ['fit-ok'], ['curve_pct: curve.pct,', 'curve_pct: null,']),
+  // apply core
+  mm(F_SERVICE, ['ap-core-cap'], ['wanted.slice(0, 300)', 'wanted.slice(0, 301)']),
+  mm(F_SERVICE, ['ap-core-list'], ['Array.isArray(wanted) ? wanted.slice(0, 300) : []', 'true ? (wanted as unknown[]).slice(0, 300) : []']),
+  mm(F_SERVICE, ['ap-core-malformed'], ['} catch { skipped += 1; continue; }', '} catch { continue; }']),
+  mm(F_SERVICE, ['ap-core-int'], ['return Math.trunc(v); }', 'return Math.round(v); }']),
+  mm(F_SERVICE, ['ap-core-int'], ['const s = v.trim();', 'const s = v;']),
+  mm(F_SERVICE, ['ap-core-int'], ['/^[+-]?\\d(?:_?\\d)*$/', '/^\\d(?:_?\\d)*$/']),
+  mm(F_SERVICE, ['ap-core-int'], ["s.replace(/_/g, '')", 's']),
+  mm(F_SERVICE, ['ap-core-strip'], ["pyStrOr(o.from, '')", "pyStrOr(o.from, 'x')"]),
+  mm(F_SERVICE, ['ap-core-strip'], ["pyStrOr(o.to, '')", "pyStrOr(o.to, 'x')"]),
+  mm(F_SERVICE, ['ap-core-axis'], ["pyStrOr(o.axis, 'perf')", "pyStrOr(o.axis, 'pot')"]),
+  mm(F_SERVICE, ['ap-core-dup'], ['(got !== undefined && got.has(key[1]))', 'false']),
+  mm(F_SERVICE, ['ap-core-stale'], ['!held.has(JSON.stringify(key)) ||', 'false ||']),
+  mm(F_SERVICE, ['ap-core-order'], ['order.push(key[0]);', 'order.unshift(key[0]);']),
+  mm(F_SERVICE, ['ap-core-pot'], ["mv.get('pot') || ''", "''"]),
+  mm(F_SERVICE, ['ap-core-group'], ['else { skipped += mv.size; if', 'else { skipped += 1; if']),
+  mm(F_SERVICE, ['ap-core-resolve'], ['{ skipped += mv.size; continue; }', '{ continue; }']),
+  mm(F_SERVICE, ['ap-core-refuse'], ['whys.push(msg); }', 'whys.push(msg); break; }']),
+  mm(F_SERVICE, ['ap-core-why'], ['if (!whys.includes(msg)) whys.push(msg);', 'whys.push(msg);']),
+  mm(F_SERVICE, ['ap-core-why'], ['skipped_why: whys.slice(0, 3)', 'skipped_why: whys.slice(0, 4)']),
+  mm(F_SERVICE, ['ap-core-commit'], [APPLY_CALL, "let ok = false; let msg = ''; try { [ok, msg] = await d.hooks.talentBoxApply(me, 'bgceo', ctx, sid, mv.get('perf') || '', mv.get('pot') || '', '', true); } catch { skipped += 0; }"]),
+  // apply
+  mm(F_SERVICE, ['ap-actor'], ['if (why) return { ok: false, error: why, applied: 0, skipped: 0 };', 'if (why && 0) return { ok: false, error: why, applied: 0, skipped: 0 };']),
+  mm(F_SERVICE, ['ap-actor'], ['round2Actor(d.store, d.env, u, bg, company, true)', 'round2Actor(d.store, d.env, u, bg, company, false)']),
+  mm(F_SERVICE, ['ap-fit'], ['if (!fit.ok) return { ok: false, error: fit.error, applied: 0, skipped: 0 };', 'if (false) return { ok: false, error: fit.error, applied: 0, skipped: 0 };']),
+  mm(F_SERVICE, ['ap-audit'], ['if (applied) {', 'if (applied >= 0) {']),
+  mm(F_SERVICE, ['ap-audit'], ["applied === 1 ? '' : 's'", "applied === 1 ? 's' : ''"]),
+  mm(F_SERVICE, ['ap-admin-view'], ['fitApplyCore(d, u, bg, now, wanted, isSuper(u))', 'fitApplyCore(d, u, bg, now, wanted, false)']),
+  mm(F_SERVICE, ['ap-ok'], ['ok: true, error: null, applied, skipped,', 'ok: true, error: null, applied: skipped, skipped: applied,']),
+  // note
+  mm(F_SERVICE, ['n-unit'], ['if (!unit) return null;', 'if (false) return null;']),
+  mm(F_SERVICE, ['n-row'], ['if (!r || r.note_dismissed_at ||', 'if (r!.note_dismissed_at ||']),
+  mm(F_SERVICE, ['n-dismissed'], ['r.note_dismissed_at || !((r.applied || 0) > 0)', '!((r.applied || 0) > 0)']),
+  mm(F_SERVICE, ['n-applied'], ['!((r.applied || 0) > 0)', 'false']),
+  mm(F_SERVICE, ['n-key'], ['const r = await d.store.fitDoneAuto(ctx.period!.id, bg, key);', 'const r = await d.store.fitDoneAuto(ctx.period!.id, bg, unit);']),
+  mm(F_SERVICE, ['n-key'], ['unit: key, label: buLabel(p, bg, key)', 'unit, label: buLabel(p, bg, key)']),
+  mm(F_SERVICE, ['n-bg'], ['x.period_id === periodId && x.business_group === bg &&', 'x.period_id === periodId &&']),
+  mm(F_SERVICE, ['n-auto'], ['x.company === company && x.auto === 1 && x.reverted_at === null);', 'x.company === company && x.reverted_at === null);']),
+  mm(F_SERVICE, ['n-reverted'], ['x.company === company && x.auto === 1 && x.reverted_at === null);', 'x.company === company && x.auto === 1);']),
+  mm(F_SERVICE, ['n-sing'], ["n === 1 ? '' : 's'", "n === 1 ? 's' : ''"]),
+  mm(F_SERVICE, ['n-ok'], ['n_moves: n,', 'n_moves: n + 1,']),
+  mm(F_SERVICE, ['n-ok'], ["dismiss_url: '/tb_r1_note_dismiss'", "dismiss_url: '/dismiss'"]),
+  // routes: Suggest
+  mm(R_SERVICE, ['rt-login'], ["(r.me ? null : { redirect: '/login' });\n\n/** admin_tb_round_actual", "(r.me ? null : { redirect: '/signin' });\n\n/** admin_tb_round_actual"]),
+  mm(R_SERVICE, ['sg-bg'], ["(r.method ?? 'POST') === 'GET'", "'POST' === 'GET'"]),
+  mm(R_SERVICE, ['sg-bg'], ['{ ...form(r), ...(r.args ?? {}) }', '{ ...(r.args ?? {}), ...form(r) }']),
+  mm(R_SERVICE, ['sg-bg'], ["or(get(values, 'bg'), get(values, 'business_group'), isSuper", "or(get(values, 'bg'), isSuper"]),
+  mm(R_SERVICE, ['sg-super'], ["get(values, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')", "get(values, 'business_group'), (me.bgceo_bg ?? '')"]),
+  mm(R_SERVICE, ['sg-strip'], [SG_BG, SG_BG.replace(').trim();', '));')]),
+  mm(R_SERVICE, ['sg-strip'], ["or(get(values, 'company')).trim()", "or(get(values, 'company'))"]),
+  mm(R_SERVICE, ['sg-status'], ['const out = await roundFit(fitDeps(d), me, bg, or(get(values, \'company\')).trim());\n  return [{ json: out }, out.ok ? 200 : 400];', 'const out = await roundFit(fitDeps(d), me, bg, or(get(values, \'company\')).trim());\n  return [{ json: out }, 200];']),
+  // routes: Apply
+  mm(R_SERVICE, ['ap-bad-json'], ["error: 'Which moves?'", "error: 'Which moves'"]),
+  mm(R_SERVICE, ['ap-blank'], ["JSON.parse(or(get(f, 'moves')) || '[]')", "JSON.parse(or(get(f, 'moves')))"]),
+  mm(R_SERVICE, ['ap-bg'], [AP_BG, AP_BG.replace("isSuper(me) ? '' : (me.bgceo_bg ?? '')", "''")]),
+  mm(R_SERVICE, ['ap-bg'], ["or(get(f, 'bg'), get(f, 'business_group'), isSuper(me) ?", "or(get(f, 'bg'), isSuper(me) ?"]),
+  mm(R_SERVICE, ['ap-route'], [AP_BG + "\n  const company = or(get(f, 'company')).trim();", AP_BG + "\n  const company = or(get(f, 'company'));"]),
+  mm(R_SERVICE, ['ap-route'], [AP_BG, AP_BG.replace(').trim();', '));')]),
+  mm(R_SERVICE, ['ap-status'], ['const out = await roundFitApply(fitDeps(d), me, bg, company, wanted);\n  return [{ json: out }, out.ok ? 200 : 400];', 'const out = await roundFitApply(fitDeps(d), me, bg, company, wanted);\n  return [{ json: out }, 200];']),
+  // routes: lock-for
+  mm(R_SERVICE, ['lf-gate'], ['routeLockForBgceo(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {\n  const g = superGate(r); if (g) return g;', 'routeLockForBgceo(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {\n  const g = null as Gate; if (g) return g;']),
+  mm(R_SERVICE, ['lf-ack'], ["get(form(r), 'offratio_ack')", "or(get(form(r), 'offratio_ack'))"]),
+  mm(R_SERVICE, ['lf-ack'], ["(r.me as R2Actor).id, bg, company", "(r.me as R2Actor).id, '', company"]),
+  mm(R_SERVICE, ['lf-reply'], [LOCKFOR_TAIL, LOCKFOR_TAIL.replace('200 : 400', '200 : 500')]),
+  mm(R_SERVICE, ['lf-reply'], [LOCKFOR_TAIL, LOCKFOR_TAIL.replace("ok ? 'ok' : 'error'", "ok ? 'error' : 'ok'")]),
+  mm(R_SERVICE, ['lf-redirect'], [LOCKFOR_TAIL, LOCKFOR_TAIL.replace("['company', company]]", "['company', company], ['round', '2']]")]),
+  // routes: Round 2 handlers
+  mm(R_SERVICE, ['rt-gate'], ['routeActual(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {\n  const g = superGate(r); if (g) return g;', 'routeActual(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {\n  const g = null as Gate; if (g) return g;']),
+  mm(R_SERVICE, ['rt-gate'], ['routeOpen(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {\n  const g = superGate(r); if (g) return g;', 'routeOpen(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {\n  const g = loginGate(r); if (g) return g;']),
+  mm(R_SERVICE, ['rt-gate'], ["isSuper(r.me as R2User) ? null : { aborted: 403 }", "isSuper(r.me as R2User) ? null : { aborted: 401 }"]),
+  mm(R_SERVICE, ['rt-gate'], ["(!r.me ? { redirect: '/login' } : isSuper", "(!r.me ? { redirect: '/signin' } : isSuper"]),
+  mm(R_SERVICE, ['rt-actual'], ["get(form(r), 'actual_pct') as string", "(get(form(r), 'actual_pct') ?? '5') as string"]),
+  mm(R_SERVICE, ['rt-remark'], ["get(form(r), 'actual_pct') as string, (pyTruthy(remark as never) ? remark : get(form(r), 'remark')) as string", "get(form(r), 'actual_pct') as string, get(form(r), 'remark') as string"]),
+  mm(R_SERVICE, ['rt-remark'], [".trim(), (pyTruthy(remark as never) ? remark : get(form(r), 'remark')) as string, get(form(r), 'due_on'))", ".trim(), get(form(r), 'remark') as string, get(form(r), 'due_on'))"]),
+  mm(R_SERVICE, ['rt-remark'], ["get(form(r), 'actual_pct') as string, (pyTruthy(remark as never) ? remark : get(form(r), 'remark')) as string", "get(form(r), 'actual_pct') as string, remark as string"]),
+  mm(R_SERVICE, ['rt-open'], ["or(get(form(r), 'mode')).trim()", "or(get(form(r), 'mode'))"]),
+  mm(R_SERVICE, ['rt-kick'], ["get(form(r), 'due_on'));\n  if (ok) await d.routes.outboxKick();", "get(form(r), 'due_on'));\n  if (!ok) await d.routes.outboxKick();"]),
+  mm(R_SERVICE, ['rt-kick'], ["round2Remind(writeDeps(d), r.me as R2User, bg, company);\n  if (ok) await d.routes.outboxKick();", "round2Remind(writeDeps(d), r.me as R2User, bg, company);\n  if (!ok) await d.routes.outboxKick();"]),
+  mm(R_SERVICE, ['rt-form'], ["or(get(form(r), 'bg'), get(form(r), 'business_group')).trim()", "or(get(form(r), 'bg'), get(form(r), 'business_group'))"]),
+  mm(R_SERVICE, ['rt-form'], ["or(get(form(r), 'bg'), get(form(r), 'business_group')).trim()", "or(get(form(r), 'bg')).trim()"]),
+  mm(R_SERVICE, ['rt-form'], ["or(get(form(r), 'company')).trim()];", "or(get(form(r), 'company'))];"]),
+  mm(R_SERVICE, ['rt-reply'], [ROUND_REPLY_TAIL, ROUND_REPLY_TAIL.replace('200 : 400', '200 : 500')]),
+  mm(R_SERVICE, ['rt-reply'], [ROUND_REPLY_TAIL, ROUND_REPLY_TAIL.replace("ok ? 'ok' : 'error'", "ok ? 'error' : 'ok'")]),
+  mm(R_SERVICE, ['rt-reply'], ["get(form(r), 'ajax') === '1'", "get(form(r), 'ajax') !== null"]),
+  mm(R_SERVICE, ['rt-reply'], ['error: ok ? null : msg, message: ok ? msg : null } }, ok ? 200 : 400];\n  await d.routes.flash(msg, ok ? \'ok\' : \'error\');\n  return { redirect: boxUrl([[\'bg\', bg], [\'company\', company], [\'round\'', 'error: msg, message: ok ? msg : null } }, ok ? 200 : 400];\n  await d.routes.flash(msg, ok ? \'ok\' : \'error\');\n  return { redirect: boxUrl([[\'bg\', bg], [\'company\', company], [\'round\'']),
+  mm(R_SERVICE, ['rt-redirect'], [ROUND_REPLY_TAIL, ROUND_REPLY_TAIL.replace(", ['round', '2']", '')]),
+  mm(R_SERVICE, ['rt-redirect'], ['const kept = pairs.filter(([, v]) => v);', 'const kept = pairs;']),
+  mm(R_SERVICE, ['rt-reply-header'], ["header(r, 'X-Requested-With') === 'XMLHttpRequest'", "header(r, 'X-Requested-With') !== null"]),
+  mm(R_SERVICE, ['rt-reply-header'], ['k.toLowerCase() === want', 'k === name']),
+  // routes: note dismiss
+  mm(R_SERVICE, ['nd-login'], ['routeNoteDismiss(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {\n  const g = loginGate(r); if (g) return g;', 'routeNoteDismiss(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {\n  const g = null as Gate; if (g) return g;']),
+  mm(R_SERVICE, ['nd-403'], ['if (!bg || !isBgceoOf(me, bg))', 'if (!bg)']),
+  mm(R_SERVICE, ['nd-403'], ['if (!bg || !isBgceoOf(me, bg))', 'if (!isBgceoOf(me, bg))']),
+  mm(R_SERVICE, ['nd-403'], ["Only the BG CEO of this business group can dismiss this.' } }, 403]", "Only the BG CEO of this business group can dismiss this.' } }, 400]"]),
+  mm(R_SERVICE, ['nd-400'], ['if (!pid || !company)', 'if (!pid)']),
+  mm(R_SERVICE, ['nd-400'], ['if (!pid || !company)', 'if (!company)']),
+  mm(R_SERVICE, ['nd-form'], ["or(get(f, 'bg'), get(f, 'business_group')).trim();\n  const company = or(get(f, 'company')).trim();\n  if (!bg ||", "or(get(f, 'bg'), get(f, 'business_group'));\n  const company = or(get(f, 'company')).trim();\n  if (!bg ||"]),
+  mm(R_SERVICE, ['nd-form'], ["or(get(f, 'bg'), get(f, 'business_group')).trim();\n  const company = or(get(f, 'company')).trim();\n  if (!bg ||", "or(get(f, 'bg')).trim();\n  const company = or(get(f, 'company')).trim();\n  if (!bg ||"]),
+  mm(R_SERVICE, ['nd-form'], ["const company = or(get(f, 'company')).trim();\n  if (!bg ||", "const company = or(get(f, 'company'));\n  if (!bg ||"]),
+  mm(R_SERVICE, ['nd-ok'], ['return { json: { ok: true } };', 'return { json: { ok: false } };']),
+  mm(F_SERVICE, ['nd-where'], [DISMISS_LINE, DISMISS_LINE.replace('r.period_id === periodId && ', '')]),
+  mm(F_SERVICE, ['nd-where'], [DISMISS_LINE, DISMISS_LINE.replace('r.business_group === bg && ', '')]),
+  mm(F_SERVICE, ['nd-where'], [DISMISS_LINE, DISMISS_LINE.replace('r.company === company && ', '')]),
+  mm(F_SERVICE, ['nd-where'], [DISMISS_LINE, DISMISS_LINE.replace('r.auto === 1 && ', '')]),
+  mm(F_SERVICE, ['nd-where'], [DISMISS_LINE, DISMISS_LINE.replace(' && r.reverted_at === null', '')]),
+];
+
+const EQUIVALENT: Equiv[] = [];
+const EQUIVALENT_ARMS: Equiv[] = [
+  { tags: ['fit-join'], file: FIT, m: [['calibJoin(await snap(d), periodId, bg, lead as string)', 'calibJoin(await snap(d), periodId, bg, company)']],
+    why: 'calibJoin finds the join from any member of the group, so the lead and the asked unit give the same join; the null join is killed above' },
+  { tags: ['rt-open'], file: ROUTES, m: [["get(form(r), 'due_on'));", "or(get(form(r), 'due_on')));"]],
+    why: 'round2Open reads a missing due date and an empty one alike (both mean no date), so wrapping it in or() changes nothing; the stripped mode is killed above' },
+  { tags: ['nd-ok'], file: ROUTES, m: [['await d.store.dismissFitNote(pid.id, bg, company);\n  await d.store.commit();', 'await d.store.dismissFitNote(pid.id, bg, company);']],
+    why: 'in the memory store the dismissal is applied at once and commit only drops the rollback snapshot, which the case state never shows; on the database store the commit is the write, which the ok flag mutant covers' },
+  { tags: ['ap-core-malformed'], file: FIT, m: [["if (m === null || typeof m !== 'object' || Array.isArray(m)) throw new TypeError('get');", 'void 0;']],
+    why: 'the guard only mimics Python\'s AttributeError on .get; without it a null move throws in o.axis, and a string, number or array has no own id so pyIntLoose(null) throws: all land in the same catch and count one skip' },
+];
+
+const TAGS = [...new Set(CASES.flatMap((c) => c.guards))].sort();
+const FLAT = HAND.flatMap((h, i) => h.tags.map((tag) => [`${tag} #${i}`, tag, h] as const));
+
+function buildM(h: Mut): { w: W; f: F; r: R } { return build3({ [h.file]: h.m }); }
+async function differs(b: { w: W; f: F; r: R }, tag: string): Promise<boolean> {
+  for (const c of CASES.filter((x) => x.guards.includes(tag))) {
+    let got: unknown;
+    try { got = await run(c, b.w, b.f, b.r); } catch { return true; }
+    if (JSON.stringify(got) !== JSON.stringify(EXPECTED.get(c.id))) return true;
+  }
+  return false;
+}
+
+describe('Year-End slice 3b-3 part B: every guard tag is falsified in TypeScript', () => {
+  it('there are 75 guard tags', () => { expect(TAGS).toHaveLength(75); });
+  it('every tag has a killed mutant or an equivalent, never both, and nothing else is named', () => {
+    const hand = new Set(HAND.flatMap((h) => h.tags));
+    const eq = new Set(EQUIVALENT.flatMap((e) => e.tags));
+    expect(TAGS.filter((t) => !hand.has(t) && !eq.has(t))).toEqual([]);
+    expect([...hand].filter((t) => eq.has(t))).toEqual([]);
+    expect([...hand, ...eq].filter((t) => !TAGS.includes(t))).toEqual([]);
+    for (const a of EQUIVALENT_ARMS) for (const t of a.tags) expect(hand.has(t), `${t} arm needs a killed mutant`).toBe(true);
+  });
+  it('the unmutated source passes through the same loader', async () => {
+    const b = build3({});
+    for (const c of CASES) expect(await run(c, b.w, b.f, b.r)).toEqual(EXPECTED.get(c.id));
+  });
+  it.each(FLAT)('without %s a case tagged with it fails', async (_n, tag, h) => {
+    expect(await differs(buildM(h), tag)).toBe(true);
+  }, 30000);
+  it.each([...EQUIVALENT, ...EQUIVALENT_ARMS].map((e) => [`${e.tags.join(',')}: ${e.why.slice(0, 60)}`, e] as const))('equivalent: %s', async (_n, e) => {
+    const b = buildM(e);
+    for (const c of CASES) expect(await run(c, b.w, b.f, b.r), c.id).toEqual(EXPECTED.get(c.id));
+  }, 60000);
 });
