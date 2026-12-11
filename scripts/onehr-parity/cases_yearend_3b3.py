@@ -134,7 +134,10 @@ ap("ap-wrong-from-skipped", ["ap-core-stale"], [w(11, "BE", "AE")])
 ap("ap-id-not-in-fit-skipped", ["ap-core-stale"], [w(99, "ME", "AE")])
 ap("ap-string-id-matches", ["ap-core-int"], [{"id": "11", "from": "ME", "to": "AE"}])
 for cid_, mid_ in (("float-truncates", 11.7), ("spaces-trimmed", " 11 "), ("plus-sign", "+11"), ("underscore", "1_1"), ("float-string-refused", "11.0"),
-                   ("true-is-one", True), ("false-is-zero", False), ("list-refused", [11]), ("none-refused", None)):
+                   ("true-is-one", True), ("false-is-zero", False), ("list-refused", [11]), ("none-refused", None),
+                   ("c1-separator-refused", "\x1c11"), ("c1-separator-trailing-refused", "11\x1f"), ("nel-ws-accepted", "\x85 11 \x85"), ("bom-leading-refused", "\ufeff11"),
+                   ("bom-trailing-refused", "11\ufeff"), ("arabic-indic-digits", "\u0661\u0661"), ("fullwidth-and-arabic-digits", "\uff11\u0661"),
+                   ("unicode-digits-underscore", "\u0661_\u0661"), ("unicode-digit-sign", "-\u0661\u0661")):
     ap("ap-move-id-%s" % cid_, ["ap-core-int"], [{"id": mid_, "from": "ME", "to": "AE"}],
        stubs={"fit": dict(FIT, moves=FIT["moves"] + [w(1, "ME", "AE"), w(0, "ME", "AE")])})
 ap("ap-bad-id-skipped", ["ap-core-malformed"], [{"id": "x", "from": "ME", "to": "AE"}, {"from": "ME", "to": "AE"}, w(12, "BE", "ME")])
@@ -208,6 +211,8 @@ for r_, form in (("admin_tb_round_actual", {"bg": "BGA", "company": "CoA", "actu
        headers=AJ, world=WAITW)
     rt("rt-%s-blank-bg-beats-alias" % short, ["rt-form"], r_, form=dict(form, bg="  ", business_group="BGA"), headers=AJ, world=WAITW)
     rt("rt-%s-fields-stripped" % short, ["rt-form"], r_, form=dict(form, bg=" BGA ", company=" CoA "), headers=AJ, world=WAITW)
+    rt("rt-%s-fields-py-strip-c1-nel" % short, ["rt-form"], r_, form=dict(form, bg="\x1c BGA\x85", company="\x85CoA\x1f"), headers=AJ, world=WAITW)
+    rt("rt-%s-bom-not-stripped" % short, ["rt-form"], r_, form=dict(form, bg="\ufeffBGA", company="CoA"), headers=AJ, world=WAITW)
     rt("rt-%s-refusal-400-json" % short, ["rt-reply"], r_, form=dict(form, company=""), headers=AJ, world=WAITW)
     rt("rt-%s-refusal-flash-redirect-keeps-bg" % short, ["rt-reply", "rt-redirect"], r_, form=dict(form, company=""), world=WAITW)
     rt("rt-%s-unknown-bg" % short, ["rt-unknown-bg"], r_, form=dict(form, bg="BGZ"), headers=AJ, world=WAITW)
@@ -257,6 +262,8 @@ rt("suggest-get-bgceo-own-bg", ["sg-bg"], "tb_round_suggest", me=3, method="GET"
 rt("suggest-post-bgceo-form-bg", ["sg-bg"], "tb_round_suggest", me=3, form=SG)
 rt("suggest-get-args-bg", ["sg-bg"], "tb_round_suggest", me=3, method="GET", args={"bg": "BGA", "company": "CoA"})
 rt("suggest-business_group-alias", ["sg-bg"], "tb_round_suggest", me=3, form={"business_group": "BGA", "company": "CoA"})
+rt("suggest-strips-c1-nel", ["sg-strip"], "tb_round_suggest", me=3, form={"bg": "\x1c BGA\x85", "company": "\x85CoA\x1f"})
+rt("suggest-bom-not-stripped", ["sg-strip"], "tb_round_suggest", me=3, form={"bg": "BGA", "company": "\ufeffCoA"})
 rt("suggest-super-no-bg", ["sg-super"], "tb_round_suggest", me=1, form={"company": "CoA"})
 rt("suggest-super-bg", ["sg-super"], "tb_round_suggest", me=1, form=SG)
 rt("suggest-admin-bgceo-no-bg", ["sg-super"], "tb_round_suggest", me=6, form={"company": "CoA"})
@@ -272,6 +279,16 @@ rt("suggest-get-ignores-form", ["sg-bg"], "tb_round_suggest", me=3, method="GET"
 rt("suggest-post-form-and-args-merge", ["sg-bg"], "tb_round_suggest", me=3, form={"company": "CoA"}, args={"bg": "BGA"})
 rt("suggest-args-win-over-form", ["sg-bg"], "tb_round_suggest", me=3, form={"bg": "BGB", "company": "CoA"}, args={"bg": "BGA"})
 rt("apply-ok", ["ap-route"], "tb_round_apply", me=3, form=dict(SG, moves=MJ))
+rt("apply-bg-company-py-strip-c1-nel", ["ap-route"], "tb_round_apply", me=3, form={"bg": "\x1c BGA\x85", "company": "\x85CoA\x1f", "moves": MJ})
+rt("apply-bg-bom-not-stripped", ["ap-route"], "tb_round_apply", me=3, form={"bg": "\ufeffBGA", "company": "CoA", "moves": MJ})
+rt("apply-company-bom-not-stripped", ["ap-route"], "tb_round_apply", me=3, form={"bg": "BGA", "company": "CoA\ufeff", "moves": MJ})
+rt("apply-moves-nan-id-skipped", ["ap-json-nan"], "tb_round_apply", me=3, form=dict(SG, moves='[{"id": NaN, "from": "ME", "to": "AE"}]'))
+rt("apply-moves-infinity-id-overflow", ["ap-json-nan"], "tb_round_apply", me=3, form=dict(SG, moves='[{"id": Infinity, "from": "ME", "to": "AE"}]'))
+rt("apply-moves-neg-infinity-id-overflow", ["ap-json-nan"], "tb_round_apply", me=3, form=dict(SG, moves='[{"id": -Infinity, "from": "ME", "to": "AE"}]'))
+rt("apply-moves-1e400-id-overflow", ["ap-json-nan"], "tb_round_apply", me=3, form=dict(SG, moves='[{"id": 1e400, "from": "ME", "to": "AE"}]'))
+rt("apply-moves-nan-key-refused", ["ap-bad-json"], "tb_round_apply", me=3, form=dict(SG, moves='{NaN: 1}'))
+rt("apply-moves-nan-in-string-untouched", ["ap-json-nan"], "tb_round_apply", me=3, form=dict(SG, moves='[{"id": 11, "from": "NaN", "to": "AE"}]'))
+rt("apply-moves-bare-nan-top-level", ["ap-json-nan"], "tb_round_apply", me=3, form=dict(SG, moves='NaN'))
 rt("apply-bad-json", ["ap-bad-json"], "tb_round_apply", me=3, form=dict(SG, moves="{not json"))
 rt("apply-blank-moves", ["ap-blank"], "tb_round_apply", me=3, form=dict(SG, moves=""))
 rt("apply-no-moves-field", ["ap-blank"], "tb_round_apply", me=3, form=SG)
@@ -299,6 +316,8 @@ rt("dismiss-no-bg-403", ["nd-403"], "tb_r1_note_dismiss", me=3, form={"company":
 rt("dismiss-no-company-400", ["nd-400"], "tb_r1_note_dismiss", me=3, form={"bg": "BGA"}, world=FW(FD()))
 rt("dismiss-no-period-400", ["nd-400"], "tb_r1_note_dismiss", me=3, form=DM, world=FW(FD()), stubs={"no_period": True})
 rt("dismiss-ok", ["nd-ok"], "tb_r1_note_dismiss", me=3, form=DM, world=FW(FD()))
+rt("dismiss-strips-c1-nel", ["nd-form"], "tb_r1_note_dismiss", me=3, form={"bg": "\x1c BGA\x85", "company": "\x85CoA\x1f"}, world=FW(FD()))
+rt("dismiss-bom-not-stripped", ["nd-form"], "tb_r1_note_dismiss", me=3, form={"bg": "BGA", "company": "\ufeffCoA"}, world=FW(FD()))
 rt("dismiss-business_group-alias-stripped", ["nd-form"], "tb_r1_note_dismiss", me=3, form={"business_group": " BGA ", "company": " CoA "},
    world=FW(FD()))
 rt("dismiss-skips-manual-row", ["nd-where"], "tb_r1_note_dismiss", me=3, form=DM, world=FW(FD(auto=0)))

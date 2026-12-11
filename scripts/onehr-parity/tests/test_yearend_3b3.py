@@ -107,6 +107,7 @@ MUTANTS = (
     *many(CORE, "(TypeError, ValueError, AttributeError)", "(TypeError, AttributeError)", "ap-core-malformed"),
     *many(CORE, "(TypeError, ValueError, AttributeError)", "(ValueError, AttributeError)", "ap-core-malformed"),
     *many(CORE, "(TypeError, ValueError, AttributeError)", "(TypeError, ValueError)", "ap-core-malformed"),
+    *many(CORE, "(TypeError, ValueError, AttributeError)", "(TypeError, ValueError, AttributeError, OverflowError)", "ap-json-nan"),
     *many(CORE, 'str(m.get("axis") or "perf")', 'str(m.get("axis") or "pot")', "ap-core-axis"),
     *many(CORE, 'int(m.get("id"))', 'str(m.get("id"))', "ap-core-int"),
     *many(CORE, 'int(m.get("id"))', 'int(str(m.get("id")))', "ap-core-int"),          # int(11.7) is 11 and int(True) is 1, but int("11.7") raises

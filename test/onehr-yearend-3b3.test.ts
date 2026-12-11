@@ -15,7 +15,7 @@ import * as sscreen from '../packs/performance/onehr/source-screen';
 import * as tmove from '../packs/performance/onehr/yearend-talent-move-model';
 
 // Year-End slice 3b-3 part 1: Talent Box Round 2 fit (Suggest with AI), Apply all and the Round 2 routes (OneHR app.py @ cc994df2), held to
-// OneHR's own Python (scripts/onehr-parity/yearend_3b3.py derives the fixture; synthetic rows only). Part A: all 236 cases through a
+// OneHR's own Python (scripts/onehr-parity/yearend_3b3.py derives the fixture; synthetic rows only). Part A: all 267 cases through a
 // case -> world adapter, the Flask objects and the model hooks stubbed exactly as the oracle stubs them. Part B (the MUTANTS block at the end):
 // a TS mutant per guard tag, or a proved EQUIVALENT.
 interface Call { fn?: string; args?: unknown[]; route?: string; me?: number | null; method?: string; form?: Record<string, string>; headers?: Record<string, string> }
@@ -353,8 +353,8 @@ const base = build3();
 
 describe('Year-End slice 3b-3 part 1: Round 2 fit, Apply all and routes, TS vs OneHR (cc994df2)', () => {
   it('the fixture covers every case once', () => {
-    expect(CASES).toHaveLength(236);
-    expect(new Set(CASES.map((c) => c.id)).size).toBe(236);
+    expect(CASES).toHaveLength(267);
+    expect(new Set(CASES.map((c) => c.id)).size).toBe(267);
     for (const c of CASES) expect(EXPECTED.has(c.id), c.id).toBe(true);
   });
   for (const c of CASES) {
@@ -377,8 +377,10 @@ const ROUND_REPLY_TAIL = "ok ? 200 : 400];\n  await d.routes.flash(msg, ok ? 'ok
 const LOCKFOR_TAIL = "ok ? 200 : 400];\n  await d.routes.flash(msg, ok ? 'ok' : 'error');\n  return { redirect: boxUrl([['bg', bg], ['company', company]]) };";
 const DISMISS_LINE = 'if (r.period_id === periodId && r.business_group === bg && r.company === company && r.auto === 1 && r.reverted_at === null) r.note_dismissed_at = this.clock();';
 const APPLY_CALL = "const [ok, msg] = await d.hooks.talentBoxApply(me, 'bgceo', ctx, sid, mv.get('perf') || '', mv.get('pot') || '', '', true);";
-const SG_BG = "get(values, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')).trim();";
-const AP_BG = "get(f, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')).trim();";
+const SG_BG = "pyStrip(or(get(values, 'bg'), get(values, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')));";
+const AP_BG = "pyStrip(or(get(f, 'bg'), get(f, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')));";
+/** the same line with its strip taken off: pyStrip(X) -> X */
+const unstrip = (l: string): string => l.replace('pyStrip(', '').replace(/\)(;?)$/, '$1');
 
 const HAND: Mut[] = [
   // fingerprint
@@ -411,11 +413,11 @@ const HAND: Mut[] = [
   // apply core
   mm(F_SERVICE, ['ap-core-cap'], ['wanted.slice(0, 300)', 'wanted.slice(0, 301)']),
   mm(F_SERVICE, ['ap-core-list'], ['Array.isArray(wanted) ? wanted.slice(0, 300) : []', 'true ? (wanted as unknown[]).slice(0, 300) : []']),
-  mm(F_SERVICE, ['ap-core-malformed'], ['} catch { skipped += 1; continue; }', '} catch { continue; }']),
-  mm(F_SERVICE, ['ap-core-int'], ['return Math.trunc(v); }', 'return Math.round(v); }']),
-  mm(F_SERVICE, ['ap-core-int'], ['const s = v.trim();', 'const s = v;']),
-  mm(F_SERVICE, ['ap-core-int'], ['/^[+-]?\\d(?:_?\\d)*$/', '/^\\d(?:_?\\d)*$/']),
-  mm(F_SERVICE, ['ap-core-int'], ["s.replace(/_/g, '')", 's']),
+  mm(F_SERVICE, ['ap-core-malformed'], ['} catch (e) { if (e instanceof OverflowError) throw e; skipped += 1; continue; }', '} catch (e) { if (e instanceof OverflowError) throw e; continue; }']),
+  mm(F_SERVICE, ['ap-core-int'], ['return Math.trunc(v);', 'return Math.round(v);']),
+  mm(F_SERVICE, ['ap-core-int'], ['const s = pyIntStrip(v);', 'const s = v;']),
+  mm(F_SERVICE, ['ap-core-int'], ['/^[+-]?\\p{Nd}(?:_?\\p{Nd})*$/u', '/^\\p{Nd}(?:_?\\p{Nd})*$/u']),
+  mm(F_SERVICE, ['ap-core-int'], ["(?:_?\\p{Nd})*", "(?:\\p{Nd})*"]),
   mm(F_SERVICE, ['ap-core-strip'], ["pyStrOr(o.from, '')", "pyStrOr(o.from, 'x')"]),
   mm(F_SERVICE, ['ap-core-strip'], ["pyStrOr(o.to, '')", "pyStrOr(o.to, 'x')"]),
   mm(F_SERVICE, ['ap-core-axis'], ["pyStrOr(o.axis, 'perf')", "pyStrOr(o.axis, 'pot')"]),
@@ -456,16 +458,17 @@ const HAND: Mut[] = [
   mm(R_SERVICE, ['sg-bg'], ['{ ...form(r), ...(r.args ?? {}) }', '{ ...(r.args ?? {}), ...form(r) }']),
   mm(R_SERVICE, ['sg-bg'], ["or(get(values, 'bg'), get(values, 'business_group'), isSuper", "or(get(values, 'bg'), isSuper"]),
   mm(R_SERVICE, ['sg-super'], ["get(values, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')", "get(values, 'business_group'), (me.bgceo_bg ?? '')"]),
-  mm(R_SERVICE, ['sg-strip'], [SG_BG, SG_BG.replace(').trim();', '));')]),
-  mm(R_SERVICE, ['sg-strip'], ["or(get(values, 'company')).trim()", "or(get(values, 'company'))"]),
-  mm(R_SERVICE, ['sg-status'], ['const out = await roundFit(fitDeps(d), me, bg, or(get(values, \'company\')).trim());\n  return [{ json: out }, out.ok ? 200 : 400];', 'const out = await roundFit(fitDeps(d), me, bg, or(get(values, \'company\')).trim());\n  return [{ json: out }, 200];']),
+  mm(R_SERVICE, ['sg-strip'], [SG_BG, unstrip(SG_BG)]),
+  mm(R_SERVICE, ['sg-strip'], ["pyStrip(or(get(values, 'company')))", "or(get(values, 'company'))"]),
+  mm(R_SERVICE, ['sg-status'], ["const out = await roundFit(fitDeps(d), me, bg, pyStrip(or(get(values, 'company'))));\n  return [{ json: out }, out.ok ? 200 : 400];", "const out = await roundFit(fitDeps(d), me, bg, pyStrip(or(get(values, 'company'))));\n  return [{ json: out }, 200];"]),
   // routes: Apply
   mm(R_SERVICE, ['ap-bad-json'], ["error: 'Which moves?'", "error: 'Which moves'"]),
-  mm(R_SERVICE, ['ap-blank'], ["JSON.parse(or(get(f, 'moves')) || '[]')", "JSON.parse(or(get(f, 'moves')))"]),
+  mm(R_SERVICE, ['ap-blank'], ["pyJsonLoads(or(get(f, 'moves')) || '[]')", "pyJsonLoads(or(get(f, 'moves')))"]),
+  mm(R_SERVICE, ['ap-json-nan'], ["pyJsonLoads(or(get(f, 'moves')) || '[]')", "JSON.parse(or(get(f, 'moves')) || '[]')"]),
   mm(R_SERVICE, ['ap-bg'], [AP_BG, AP_BG.replace("isSuper(me) ? '' : (me.bgceo_bg ?? '')", "''")]),
   mm(R_SERVICE, ['ap-bg'], ["or(get(f, 'bg'), get(f, 'business_group'), isSuper(me) ?", "or(get(f, 'bg'), isSuper(me) ?"]),
-  mm(R_SERVICE, ['ap-route'], [AP_BG + "\n  const company = or(get(f, 'company')).trim();", AP_BG + "\n  const company = or(get(f, 'company'));"]),
-  mm(R_SERVICE, ['ap-route'], [AP_BG, AP_BG.replace(').trim();', '));')]),
+  mm(R_SERVICE, ['ap-route'], [AP_BG + "\n  const company = pyStrip(or(get(f, 'company')));", AP_BG + "\n  const company = or(get(f, 'company'));"]),
+  mm(R_SERVICE, ['ap-route'], [AP_BG, unstrip(AP_BG)]),
   mm(R_SERVICE, ['ap-status'], ['const out = await roundFitApply(fitDeps(d), me, bg, company, wanted);\n  return [{ json: out }, out.ok ? 200 : 400];', 'const out = await roundFitApply(fitDeps(d), me, bg, company, wanted);\n  return [{ json: out }, 200];']),
   // routes: lock-for
   mm(R_SERVICE, ['lf-gate'], ['routeLockForBgceo(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {\n  const g = superGate(r); if (g) return g;', 'routeLockForBgceo(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {\n  const g = null as Gate; if (g) return g;']),
@@ -481,14 +484,14 @@ const HAND: Mut[] = [
   mm(R_SERVICE, ['rt-gate'], ["(!r.me ? { redirect: '/login' } : isSuper", "(!r.me ? { redirect: '/signin' } : isSuper"]),
   mm(R_SERVICE, ['rt-actual'], ["get(form(r), 'actual_pct') as string", "(get(form(r), 'actual_pct') ?? '5') as string"]),
   mm(R_SERVICE, ['rt-remark'], ["get(form(r), 'actual_pct') as string, (pyTruthy(remark as never) ? remark : get(form(r), 'remark')) as string", "get(form(r), 'actual_pct') as string, get(form(r), 'remark') as string"]),
-  mm(R_SERVICE, ['rt-remark'], [".trim(), (pyTruthy(remark as never) ? remark : get(form(r), 'remark')) as string, get(form(r), 'due_on'))", ".trim(), get(form(r), 'remark') as string, get(form(r), 'due_on'))"]),
+  mm(R_SERVICE, ['rt-remark'], ["))), (pyTruthy(remark as never) ? remark : get(form(r), 'remark')) as string, get(form(r), 'due_on'))", "))), get(form(r), 'remark') as string, get(form(r), 'due_on'))"]),
   mm(R_SERVICE, ['rt-remark'], ["get(form(r), 'actual_pct') as string, (pyTruthy(remark as never) ? remark : get(form(r), 'remark')) as string", "get(form(r), 'actual_pct') as string, remark as string"]),
-  mm(R_SERVICE, ['rt-open'], ["or(get(form(r), 'mode')).trim()", "or(get(form(r), 'mode'))"]),
+  mm(R_SERVICE, ['rt-open'], ["pyStrip(or(get(form(r), 'mode')))", "or(get(form(r), 'mode'))"]),
   mm(R_SERVICE, ['rt-kick'], ["get(form(r), 'due_on'));\n  if (ok) await d.routes.outboxKick();", "get(form(r), 'due_on'));\n  if (!ok) await d.routes.outboxKick();"]),
   mm(R_SERVICE, ['rt-kick'], ["round2Remind(writeDeps(d), r.me as R2User, bg, company);\n  if (ok) await d.routes.outboxKick();", "round2Remind(writeDeps(d), r.me as R2User, bg, company);\n  if (!ok) await d.routes.outboxKick();"]),
-  mm(R_SERVICE, ['rt-form'], ["or(get(form(r), 'bg'), get(form(r), 'business_group')).trim()", "or(get(form(r), 'bg'), get(form(r), 'business_group'))"]),
-  mm(R_SERVICE, ['rt-form'], ["or(get(form(r), 'bg'), get(form(r), 'business_group')).trim()", "or(get(form(r), 'bg')).trim()"]),
-  mm(R_SERVICE, ['rt-form'], ["or(get(form(r), 'company')).trim()];", "or(get(form(r), 'company'))];"]),
+  mm(R_SERVICE, ['rt-form'], ["pyStrip(or(get(form(r), 'bg'), get(form(r), 'business_group')))", "or(get(form(r), 'bg'), get(form(r), 'business_group'))"]),
+  mm(R_SERVICE, ['rt-form'], ["pyStrip(or(get(form(r), 'bg'), get(form(r), 'business_group')))", "pyStrip(or(get(form(r), 'bg')))"]),
+  mm(R_SERVICE, ['rt-form'], ["pyStrip(or(get(form(r), 'company')))];", "or(get(form(r), 'company'))];"]),
   mm(R_SERVICE, ['rt-reply'], [ROUND_REPLY_TAIL, ROUND_REPLY_TAIL.replace('200 : 400', '200 : 500')]),
   mm(R_SERVICE, ['rt-reply'], [ROUND_REPLY_TAIL, ROUND_REPLY_TAIL.replace("ok ? 'ok' : 'error'", "ok ? 'error' : 'ok'")]),
   mm(R_SERVICE, ['rt-reply'], ["get(form(r), 'ajax') === '1'", "get(form(r), 'ajax') !== null"]),
@@ -504,15 +507,17 @@ const HAND: Mut[] = [
   mm(R_SERVICE, ['nd-403'], ["Only the BG CEO of this business group can dismiss this.' } }, 403]", "Only the BG CEO of this business group can dismiss this.' } }, 400]"]),
   mm(R_SERVICE, ['nd-400'], ['if (!pid || !company)', 'if (!pid)']),
   mm(R_SERVICE, ['nd-400'], ['if (!pid || !company)', 'if (!company)']),
-  mm(R_SERVICE, ['nd-form'], ["or(get(f, 'bg'), get(f, 'business_group')).trim();\n  const company = or(get(f, 'company')).trim();\n  if (!bg ||", "or(get(f, 'bg'), get(f, 'business_group'));\n  const company = or(get(f, 'company')).trim();\n  if (!bg ||"]),
-  mm(R_SERVICE, ['nd-form'], ["or(get(f, 'bg'), get(f, 'business_group')).trim();\n  const company = or(get(f, 'company')).trim();\n  if (!bg ||", "or(get(f, 'bg')).trim();\n  const company = or(get(f, 'company')).trim();\n  if (!bg ||"]),
-  mm(R_SERVICE, ['nd-form'], ["const company = or(get(f, 'company')).trim();\n  if (!bg ||", "const company = or(get(f, 'company'));\n  if (!bg ||"]),
+  mm(R_SERVICE, ['nd-form'], ["pyStrip(or(get(f, 'bg'), get(f, 'business_group')));\n  const company = pyStrip(or(get(f, 'company')));\n  if (!bg ||", "or(get(f, 'bg'), get(f, 'business_group'));\n  const company = pyStrip(or(get(f, 'company')));\n  if (!bg ||"]),
+  mm(R_SERVICE, ['nd-form'], ["pyStrip(or(get(f, 'bg'), get(f, 'business_group')));\n  const company = pyStrip(or(get(f, 'company')));\n  if (!bg ||", "pyStrip(or(get(f, 'bg')));\n  const company = pyStrip(or(get(f, 'company')));\n  if (!bg ||"]),
+  mm(R_SERVICE, ['nd-form'], ["const company = pyStrip(or(get(f, 'company')));\n  if (!bg ||", "const company = or(get(f, 'company'));\n  if (!bg ||"]),
   mm(R_SERVICE, ['nd-ok'], ['return { json: { ok: true } };', 'return { json: { ok: false } };']),
   mm(F_SERVICE, ['nd-where'], [DISMISS_LINE, DISMISS_LINE.replace('r.period_id === periodId && ', '')]),
   mm(F_SERVICE, ['nd-where'], [DISMISS_LINE, DISMISS_LINE.replace('r.business_group === bg && ', '')]),
   mm(F_SERVICE, ['nd-where'], [DISMISS_LINE, DISMISS_LINE.replace('r.company === company && ', '')]),
   mm(F_SERVICE, ['nd-where'], [DISMISS_LINE, DISMISS_LINE.replace('r.auto === 1 && ', '')]),
   mm(F_SERVICE, ['nd-where'], [DISMISS_LINE, DISMISS_LINE.replace(' && r.reverted_at === null', '')]),
+  mm(R_SERVICE, ['nd-ok'], ['await d.store.dismissFitNote(pid.id, bg, company);\n  await d.store.commit();', 'await d.store.dismissFitNote(pid.id, bg, company);']),
+  mm(F_SERVICE, ['ap-audit'], ['d.env.superRemark()));\n    await d.store.commit();', 'd.env.superRemark()));']),
 ];
 
 const EQUIVALENT: Equiv[] = [];
@@ -521,8 +526,6 @@ const EQUIVALENT_ARMS: Equiv[] = [
     why: 'calibJoin finds the join from any member of the group, so the lead and the asked unit give the same join; the null join is killed above' },
   { tags: ['rt-open'], file: ROUTES, m: [["get(form(r), 'due_on'));", "or(get(form(r), 'due_on')));"]],
     why: 'round2Open reads a missing due date and an empty one alike (both mean no date), so wrapping it in or() changes nothing; the stripped mode is killed above' },
-  { tags: ['nd-ok'], file: ROUTES, m: [['await d.store.dismissFitNote(pid.id, bg, company);\n  await d.store.commit();', 'await d.store.dismissFitNote(pid.id, bg, company);']],
-    why: 'in the memory store the dismissal is applied at once and commit only drops the rollback snapshot, which the case state never shows; on the database store the commit is the write, which the ok flag mutant covers' },
   { tags: ['ap-core-malformed'], file: FIT, m: [["if (m === null || typeof m !== 'object' || Array.isArray(m)) throw new TypeError('get');", 'void 0;']],
     why: 'the guard only mimics Python\'s AttributeError on .get; without it a null move throws in o.axis, and a string, number or array has no own id so pyIntLoose(null) throws: all land in the same catch and count one skip' },
 ];
@@ -541,7 +544,7 @@ async function differs(b: { w: W; f: F; r: R }, tag: string): Promise<boolean> {
 }
 
 describe('Year-End slice 3b-3 part B: every guard tag is falsified in TypeScript', () => {
-  it('there are 75 guard tags', () => { expect(TAGS).toHaveLength(75); });
+  it('there are 76 guard tags', () => { expect(TAGS).toHaveLength(76); });
   it('every tag has a killed mutant or an equivalent, never both, and nothing else is named', () => {
     const hand = new Set(HAND.flatMap((h) => h.tags));
     const eq = new Set(EQUIVALENT.flatMap((e) => e.tags));

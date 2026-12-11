@@ -437,6 +437,7 @@ export class MemoryRound2WriteStore extends MemoryRound2Store implements Round2W
     return this.t.pm_pbt_achievement.find((r) => r.cycle_id === periodId && r.business_group === bg && r.company === company)?.achievement_pct;
   }
   async insertRound(r: { period_id: number; cycle_id: number; business_group: string; company: string; forecast_pct: number | null; curve_before: string; r1_taken_at: string }): Promise<number> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     if (this.t.tb_rounds.some((x) => x.period_id === r.period_id && x.business_group === r.business_group && x.company === r.company)) throw new Error('UNIQUE constraint failed: tb_rounds');
     const id = this.nextId('tb_rounds');
     this.t.tb_rounds.push({
@@ -447,15 +448,18 @@ export class MemoryRound2WriteStore extends MemoryRound2Store implements Round2W
     return id;
   }
   async insertMarkIgnore(m: { round_id: number; subject_id: number | string; perf_band: unknown; pot_band: unknown; category: unknown }): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     if (!this.t.tb_round1_marks.some((x) => x.round_id === m.round_id && x.subject_id === m.subject_id)) this.t.tb_round1_marks.push({ ...m });
   }
   private unitRows(periodId: number, bg: string, members: readonly string[]): R2Row[] {
     return this.t.tb_rounds.filter((r) => r.period_id === periodId && r.business_group === bg && members.includes(r.company));
   }
   async setActual(periodId: number, bg: string, members: readonly string[], v: { actual_pct: number; curve_after: string; actual_set_at: string; actual_set_by: number | string; actual_remark: string }): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     for (const r of this.unitRows(periodId, bg, members)) Object.assign(r, v);
   }
   async insertLockIgnore(periodId: number, cycleId: number, bg: string, company: string, by: number | string): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     if (this.t.talent_box_bu_locks.some((l) => l.period_id === periodId && l.business_group === bg && l.company === company)) {
       this.nextId('talent_box_bu_locks'); // SQLite AUTOINCREMENT: an ignored INSERT OR IGNORE still burns its id
       return;
@@ -463,28 +467,36 @@ export class MemoryRound2WriteStore extends MemoryRound2Store implements Round2W
     this.t.talent_box_bu_locks.push({ id: this.nextId('talent_box_bu_locks'), period_id: periodId, cycle_id: cycleId, business_group: bg, company, locked_at: this.now(), locked_by: by });
   }
   async deleteLocks(periodId: number, bg: string, members: readonly string[]): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     this.t.talent_box_bu_locks = this.t.talent_box_bu_locks.filter((l) => !((l.period_id === periodId || l.cycle_id === periodId) && l.business_group === bg && members.includes(l.company)));
   }
   async unlockSessions(periodId: number, cycleId: number, bg: string): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     for (const s of this.t.pm_calibration_sessions) if (s.cycle_id === periodId && s.tier === 'bgceo' && s.scope_key === bg) { s.locked_at = null; s.locked_by = null; }
     for (const s of this.t.calibration_sessions) if (s.cycle_id === cycleId && s.tier === 'bgceo' && s.scope_key === bg) { s.locked_at = null; s.locked_by = null; }
   }
   async setCleared(periodId: number, bg: string, members: readonly string[], cleared: number): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     for (const r of this.unitRows(periodId, bg, members)) r.cleared_bg_lock = cleared;
   }
   async extendPass(id: number | string, to: string): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     for (const r of this.t.late_passes) if (r.id === id && r.until_at < to) r.until_at = to;
   }
   async setOpened(periodId: number, bg: string, members: readonly string[], v: { mode: string; opened_at: string; opened_by: number | string; remark: string; due_at: string | null }): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     for (const r of this.unitRows(periodId, bg, members)) Object.assign(r, v);
   }
   async setEmailed(periodId: number, bg: string, members: readonly string[], at: string): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     for (const r of this.unitRows(periodId, bg, members)) r.emailed_at = at;
   }
   async setReminded(periodId: number, bg: string, members: readonly string[], at: string): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     for (const r of this.unitRows(periodId, bg, members)) r.reminded_at = at;
   }
   async logActivity(userId: number | string, action: string, detail: string | null): Promise<void> {
+    await this.begin(); // a write opens the implicit transaction, as SQLite does
     this.t.activity_log.push({ id: this.nextId('activity_log'), user_id: userId, action, detail, target_user_id: null });
   }
 }

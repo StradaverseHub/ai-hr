@@ -1,4 +1,5 @@
 import { pyTruthy } from './source-rules';
+import { pyStrip } from './source-screen';
 import { isSuper } from './yearend-talent-move-model';
 import { isBgceoOf } from './yearend-tbox-round2-model';
 import type { R2User } from './yearend-tbox-round2-model';
@@ -25,6 +26,11 @@ export interface RouteReq {
   args?: Readonly<Record<string, string>>;
   headers?: Readonly<Record<string, string>>;
 }
+/**
+ * HTTP BINDING NOTE: `{ json }` stands for Flask's `jsonify`, which SORTS KEYS (and never trims, 200 unless a status is
+ * paired). Whatever binds these handlers to HTTP must serialise `json` with keys sorted; the replay compares parsed values,
+ * so an unsorted body would pass here and still differ on the wire.
+ */
 export type RouteRet = { json: unknown } | [{ json: unknown }, number] | { redirect: string } | { aborted: number };
 
 export interface RouteHooks {
@@ -58,7 +64,7 @@ const boxUrl = (pairs: readonly (readonly [string, string])[]): string => {
 };
 
 /** _tb_round_form (L110393). */
-const roundForm = (r: RouteReq): [string, string] => [or(get(form(r), 'bg'), get(form(r), 'business_group')).trim(), or(get(form(r), 'company')).trim()];
+const roundForm = (r: RouteReq): [string, string] => [pyStrip(or(get(form(r), 'bg'), get(form(r), 'business_group'))), pyStrip(or(get(form(r), 'company')))];
 
 /** _tb_round_reply (L110384): JSON for a fetch, else a flash and back to the Round 2 view. */
 async function roundReply(d: RoutesDeps, r: RouteReq, ok: boolean, msg: string, bg: string, company: string): Promise<RouteRet> {
@@ -87,7 +93,7 @@ export async function routeOpen(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {
   const g = superGate(r); if (g) return g;
   const [bg, company] = roundForm(r);
   const remark = d.env.superRemark();
-  const [ok, msg] = await round2Open(writeDeps(d), r.me as R2User, bg, company, or(get(form(r), 'mode')).trim(), (pyTruthy(remark as never) ? remark : get(form(r), 'remark')) as string, get(form(r), 'due_on'));
+  const [ok, msg] = await round2Open(writeDeps(d), r.me as R2User, bg, company, pyStrip(or(get(form(r), 'mode'))), (pyTruthy(remark as never) ? remark : get(form(r), 'remark')) as string, get(form(r), 'due_on'));
   if (ok) await d.routes.outboxKick();
   return roundReply(d, r, ok, msg, bg, company);
 }
@@ -124,9 +130,31 @@ export async function routeSuggest(d: RoutesDeps, r: RouteReq): Promise<RouteRet
   const g = loginGate(r); if (g) return g;
   const me = r.me as R2Actor;
   const values: Readonly<Record<string, string>> = (r.method ?? 'POST') === 'GET' ? { ...(r.args ?? {}) } : { ...form(r), ...(r.args ?? {}) };
-  const bg = or(get(values, 'bg'), get(values, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')).trim();
-  const out = await roundFit(fitDeps(d), me, bg, or(get(values, 'company')).trim());
+  const bg = pyStrip(or(get(values, 'bg'), get(values, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')));
+  const out = await roundFit(fitDeps(d), me, bg, pyStrip(or(get(values, 'company'))));
   return [{ json: out }, out.ok ? 200 : 400];
+}
+
+/** Python `json.loads` on str: JavaScript's parser plus the bare `NaN`, `Infinity` and `-Infinity` Python also accepts (outside strings, never as a key). */
+export function pyJsonLoads(text: string): unknown {
+  try { return JSON.parse(text); } catch { /* maybe a Python-only constant: retry below */ }
+  const MARK = '\u0000py:';
+  let out = '';
+  for (let i = 0; i < text.length;) {
+    const c = text[i] as string;
+    if (c === '"') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+      out += text.slice(i, j + 1); i = j + 1; continue;
+    }
+    const tok = ['-Infinity', 'Infinity', 'NaN'].find((t) => text.startsWith(t, i));
+    if (tok) {
+      if (/^\s*:/.test(text.slice(i + tok.length))) throw new SyntaxError('key');
+      out += `"\\u0000py:${tok}"`; i += tok.length; continue;
+    }
+    out += c; i += 1;
+  }
+  return JSON.parse(out, (_k, v) => (typeof v === 'string' && v.startsWith(MARK) ? { NaN, Infinity, '-Infinity': -Infinity }[v.slice(MARK.length) as 'NaN'] : v));
 }
 
 /** tb_round_apply (POST): the moves are a JSON list in the form. */
@@ -134,10 +162,10 @@ export async function routeApply(d: RoutesDeps, r: RouteReq): Promise<RouteRet> 
   const g = loginGate(r); if (g) return g;
   const me = r.me as R2Actor;
   const f = form(r);
-  const bg = or(get(f, 'bg'), get(f, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')).trim();
-  const company = or(get(f, 'company')).trim();
+  const bg = pyStrip(or(get(f, 'bg'), get(f, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')));
+  const company = pyStrip(or(get(f, 'company')));
   let wanted: unknown;
-  try { wanted = JSON.parse(or(get(f, 'moves')) || '[]'); } catch {
+  try { wanted = pyJsonLoads(or(get(f, 'moves')) || '[]'); } catch {
     return [{ json: { ok: false, error: 'Which moves?', applied: 0, skipped: 0 } }, 400];
   }
   const out = await roundFitApply(fitDeps(d), me, bg, company, wanted);
@@ -149,8 +177,8 @@ export async function routeNoteDismiss(d: RoutesDeps, r: RouteReq): Promise<Rout
   const g = loginGate(r); if (g) return g;
   const me = r.me as R2User;
   const f = form(r);
-  const bg = or(get(f, 'bg'), get(f, 'business_group')).trim();
-  const company = or(get(f, 'company')).trim();
+  const bg = pyStrip(or(get(f, 'bg'), get(f, 'business_group')));
+  const company = pyStrip(or(get(f, 'company')));
   if (!bg || !isBgceoOf(me, bg)) return [{ json: { ok: false, error: 'Only the BG CEO of this business group can dismiss this.' } }, 403];
   const pid = d.env.activePeriod();
   if (!pid || !company) return [{ json: { ok: false, error: 'Which business unit?' } }, 400];

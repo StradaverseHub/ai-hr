@@ -231,7 +231,7 @@ def _calls(ns, db, hooks, case, src):
                 res = {"ret": plain(ns[c["fn"]](*[arg(a) for a in c.get("args", [])]))}
         except yearend_2.Abort as exc:
             res = {"ret": {"aborted": exc.args[0]}}
-        except (RuntimeError, KeyError, TypeError, ValueError, AttributeError) as exc:
+        except (RuntimeError, KeyError, TypeError, ValueError, AttributeError, OverflowError) as exc:
             res = {"ret": {"raised": type(exc).__name__}}
         res["hooks"] = plain(hooks)
         res["txOpen"] = db.in_transaction

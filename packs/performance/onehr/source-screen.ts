@@ -90,7 +90,11 @@ const wsEnds = new RegExp(`^[${WS}]+|[${WS}]+$`, 'gu');
 /** Python `" ".join(s.split())`. */
 const pyJoinSplit = (s: string) => s.split(wsRun).filter(Boolean).join(' ');
 /** Python `s.strip()`. */
-const pyStrip = (s: string) => s.replace(wsEnds, '');
+export const pyStrip = (s: string) => s.replace(wsEnds, '');
+/** int()'s own edge strip: Python maps only NON-ASCII whitespace to a space before parsing, so \x1c-\x1f (whitespace to str.strip) are
+ *  refused by int(); the ASCII set is \t\n\v\f\r and space. */
+const intWsEnds = new RegExp(`^[${WS.replace('\\x1c-\\x1f', '')}]+|[${WS.replace('\\x1c-\\x1f', '')}]+$`, 'gu');
+export const pyIntStrip = (s: string) => s.replace(intWsEnds, '');
 /** Python `s[:n]`: code points, not UTF-16 units. */
 const pyHead = (s: string, n: number) => Array.from(s).slice(0, n).join('');
 

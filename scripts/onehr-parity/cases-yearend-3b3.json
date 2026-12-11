@@ -13974,6 +13974,2112 @@
    ]
   },
   {
+   "id": "ap-move-id-c1-separator-refused",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "\u001c11",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-c1-separator-trailing-refused",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "11\u001f",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-nel-ws-accepted",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "\u0085 11 \u0085",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-bom-leading-refused",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "\ufeff11",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-bom-trailing-refused",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "11\ufeff",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-arabic-indic-digits",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "\u0661\u0661",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-fullwidth-and-arabic-digits",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "\uff11\u0661",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-unicode-digits-underscore",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "\u0661_\u0661",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ap-move-id-unicode-digit-sign",
+   "guards": [
+    "ap-core-int"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      },
+      {
+       "id": 1,
+       "from": "ME",
+       "to": "AE"
+      },
+      {
+       "id": 0,
+       "from": "ME",
+       "to": "AE"
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_fit_apply",
+     "args": [
+      {
+       "$db": 0
+      },
+      {
+       "$user": 3
+      },
+      "BGA",
+      "CoA",
+      [
+       {
+        "id": "-\u0661\u0661",
+        "from": "ME",
+        "to": "AE"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
    "id": "ap-bad-id-skipped",
    "guards": [
     "ap-core-malformed"
@@ -26885,6 +28991,444 @@
    ]
   },
   {
+   "id": "rt-actual-fields-py-strip-c1-nel",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_actual",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "\u001c BGA\u0085",
+      "company": "\u0085CoA\u001f",
+      "actual_pct": "84",
+      "remark": "Why"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rt-actual-bom-not-stripped",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_actual",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "\ufeffBGA",
+      "company": "CoA",
+      "actual_pct": "84",
+      "remark": "Why"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
    "id": "rt-actual-refusal-400-json",
    "guards": [
     "rt-reply"
@@ -30390,6 +32934,446 @@
    ]
   },
   {
+   "id": "rt-open-fields-py-strip-c1-nel",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_open",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "\u001c BGA\u0085",
+      "company": "\u0085CoA\u001f",
+      "mode": "bgceo",
+      "due_on": "2026-12-17",
+      "remark": "Why"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rt-open-bom-not-stripped",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_open",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "\ufeffBGA",
+      "company": "CoA",
+      "mode": "bgceo",
+      "due_on": "2026-12-17",
+      "remark": "Why"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
    "id": "rt-open-refusal-400-json",
    "guards": [
     "rt-reply"
@@ -33875,6 +36859,442 @@
    ]
   },
   {
+   "id": "rt-remind-fields-py-strip-c1-nel",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_remind",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "\u001c BGA\u0085",
+      "company": "\u0085CoA\u001f",
+      "remark": "Why"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rt-remind-bom-not-stripped",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_remind",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "\ufeffBGA",
+      "company": "CoA",
+      "remark": "Why"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
    "id": "rt-remind-refusal-400-json",
    "guards": [
     "rt-reply"
@@ -37342,6 +40762,442 @@
      "form": {
       "bg": " BGA ",
       "company": " CoA ",
+      "remark": "Why"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rt-lock-fields-py-strip-c1-nel",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_lock",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "\u001c BGA\u0085",
+      "company": "\u0085CoA\u001f",
+      "remark": "Why"
+     },
+     "args": {},
+     "headers": {
+      "X-Requested-With": "XMLHttpRequest"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rt-lock-bom-not-stripped",
+   "guards": [
+    "rt-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": null,
+      "due_at": null,
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "admin_tb_round_lock",
+     "me": 1,
+     "method": "POST",
+     "form": {
+      "bg": "\ufeffBGA",
+      "company": "CoA",
       "remark": "Why"
      },
      "args": {},
@@ -44352,6 +48208,436 @@
    ]
   },
   {
+   "id": "suggest-strips-c1-nel",
+   "guards": [
+    "sg-strip"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_suggest",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "\u001c BGA\u0085",
+      "company": "\u0085CoA\u001f"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "suggest-bom-not-stripped",
+   "guards": [
+    "sg-strip"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_suggest",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "BGA",
+      "company": "\ufeffCoA"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
    "id": "suggest-super-no-bg",
    "guards": [
     "sg-super"
@@ -47576,6 +51862,2166 @@
       "bg": "BGA",
       "company": "CoA",
       "moves": "[{\"id\": 11, \"from\": \"ME\", \"to\": \"AE\"}, {\"id\": 12, \"from\": \"BE\", \"to\": \"ME\"}]"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "apply-bg-company-py-strip-c1-nel",
+   "guards": [
+    "ap-route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_apply",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "\u001c BGA\u0085",
+      "company": "\u0085CoA\u001f",
+      "moves": "[{\"id\": 11, \"from\": \"ME\", \"to\": \"AE\"}, {\"id\": 12, \"from\": \"BE\", \"to\": \"ME\"}]"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "apply-bg-bom-not-stripped",
+   "guards": [
+    "ap-route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_apply",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "\ufeffBGA",
+      "company": "CoA",
+      "moves": "[{\"id\": 11, \"from\": \"ME\", \"to\": \"AE\"}, {\"id\": 12, \"from\": \"BE\", \"to\": \"ME\"}]"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "apply-company-bom-not-stripped",
+   "guards": [
+    "ap-route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_apply",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "BGA",
+      "company": "CoA\ufeff",
+      "moves": "[{\"id\": 11, \"from\": \"ME\", \"to\": \"AE\"}, {\"id\": 12, \"from\": \"BE\", \"to\": \"ME\"}]"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "apply-moves-nan-id-skipped",
+   "guards": [
+    "ap-json-nan"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_apply",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "BGA",
+      "company": "CoA",
+      "moves": "[{\"id\": NaN, \"from\": \"ME\", \"to\": \"AE\"}]"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "apply-moves-infinity-id-overflow",
+   "guards": [
+    "ap-json-nan"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_apply",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "BGA",
+      "company": "CoA",
+      "moves": "[{\"id\": Infinity, \"from\": \"ME\", \"to\": \"AE\"}]"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "apply-moves-neg-infinity-id-overflow",
+   "guards": [
+    "ap-json-nan"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_apply",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "BGA",
+      "company": "CoA",
+      "moves": "[{\"id\": -Infinity, \"from\": \"ME\", \"to\": \"AE\"}]"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "apply-moves-1e400-id-overflow",
+   "guards": [
+    "ap-json-nan"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_apply",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "BGA",
+      "company": "CoA",
+      "moves": "[{\"id\": 1e400, \"from\": \"ME\", \"to\": \"AE\"}]"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "apply-moves-nan-key-refused",
+   "guards": [
+    "ap-bad-json"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_apply",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "BGA",
+      "company": "CoA",
+      "moves": "{NaN: 1}"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "apply-moves-nan-in-string-untouched",
+   "guards": [
+    "ap-json-nan"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_apply",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "BGA",
+      "company": "CoA",
+      "moves": "[{\"id\": 11, \"from\": \"NaN\", \"to\": \"AE\"}]"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "apply-moves-bare-nan-top-level",
+   "guards": [
+    "ap-json-nan"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [
+     {
+      "id": 1,
+      "period_id": 7,
+      "cycle_id": 8,
+      "business_group": "BGA",
+      "company": "CoA",
+      "forecast_pct": 4.0,
+      "actual_pct": 5.0,
+      "mode": "bgceo",
+      "due_at": "2026-12-10 05:00:00",
+      "curve_before": "normal",
+      "curve_after": "positive"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_round_apply",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "BGA",
+      "company": "CoA",
+      "moves": "NaN"
      },
      "args": {},
      "headers": {}
@@ -51646,6 +58092,430 @@
      "form": {
       "bg": "BGA",
       "company": "CoA"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "dismiss-strips-c1-nel",
+   "guards": [
+    "nd-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [],
+    "tb_r1_fit_done": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "done_by": 3,
+      "applied": 3,
+      "skipped": 0,
+      "auto": 1
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_r1_note_dismiss",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "\u001c BGA\u0085",
+      "company": "\u0085CoA\u001f"
+     },
+     "args": {},
+     "headers": {}
+    }
+   ]
+  },
+  {
+   "id": "dismiss-bom-not-stripped",
+   "guards": [
+    "nd-form"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     }
+    ],
+    "tb_rounds": [],
+    "tb_r1_fit_done": [
+     {
+      "period_id": 7,
+      "business_group": "BGA",
+      "company": "CoA",
+      "done_by": 3,
+      "applied": 3,
+      "skipped": 0,
+      "auto": 1
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    },
+    "fitpop": [
+     {
+      "id": 11,
+      "company": "CoA"
+     },
+     {
+      "id": 12,
+      "company": "CoA"
+     },
+     {
+      "id": 13,
+      "company": "CoB"
+     },
+     {
+      "id": 14,
+      "company": null
+     },
+     {
+      "id": 15,
+      "company": "CoE"
+     }
+    ],
+    "fit": {
+     "moves": [
+      {
+       "id": 11,
+       "name": "Aa",
+       "from": "ME",
+       "to": "AE",
+       "reasons": []
+      },
+      {
+       "id": 12,
+       "name": "Bb",
+       "from": "BE",
+       "to": "ME",
+       "reasons": []
+      }
+     ],
+     "within_after": true,
+     "unscored": [
+      "Dd"
+     ],
+     "message": "msg"
+    },
+    "curve": {
+     "label": "Positive",
+     "key": "positive",
+     "pct": 84.0,
+     "dist": {
+      "UA": 5,
+      "BE": 15,
+      "ME": 40,
+      "AE": 30,
+      "OU": 10
+     }
+    },
+    "counts": {
+     "UA": 1,
+     "BE": 2,
+     "ME": 3,
+     "AE": 4,
+     "OU": 0
+    },
+    "overalls": {
+     "11": 3.1,
+     "12": 2.0,
+     "13": null
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "route": "tb_r1_note_dismiss",
+     "me": 3,
+     "method": "POST",
+     "form": {
+      "bg": "BGA",
+      "company": "\ufeffCoA"
      },
      "args": {},
      "headers": {}

@@ -5631,6 +5631,1060 @@
    }
   },
   {
+   "id": "ap-move-id-c1-separator-refused",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 0,
+       "skipped": 1,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-c1-separator-trailing-refused",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 0,
+       "skipped": 1,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-nel-ws-accepted",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 1,
+       "skipped": 0,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 1 move, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 11,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-bom-leading-refused",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 0,
+       "skipped": 1,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-bom-trailing-refused",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 0,
+       "skipped": 1,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-arabic-indic-digits",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 1,
+       "skipped": 0,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 1 move, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 11,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-fullwidth-and-arabic-digits",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 1,
+       "skipped": 0,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 1 move, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 11,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-unicode-digits-underscore",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 1,
+       "skipped": 0,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 1 move, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 11,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "ap-move-id-unicode-digit-sign",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "ok": true,
+       "error": null,
+       "applied": 0,
+       "skipped": 1,
+       "skipped_why": []
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "ap-bad-id-skipped",
    "expected": {
     "calls": [
@@ -10013,6 +11067,113 @@
    }
   },
   {
+   "id": "rt-actual-fields-py-strip-c1-nel",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "The BG CEO hasn't locked Alpha on the Talent Box yet, so its PAT is still the forecast: change it on PAT Ref.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [
+       [
+        "talentBoxResolve",
+        "bgceo",
+        true,
+        "BGA"
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rt-actual-bom-not-stripped",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "rt-actual-refusal-400-json",
    "expected": {
     "calls": [
@@ -10840,6 +12001,113 @@
    }
   },
   {
+   "id": "rt-open-fields-py-strip-c1-nel",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "Alpha isn't locked on the Talent Box now (it was unlocked since the actual PAT was saved): nothing to open.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [
+       [
+        "talentBoxResolve",
+        "bgceo",
+        true,
+        "BGA"
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rt-open-bom-not-stripped",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "rt-open-refusal-400-json",
    "expected": {
     "calls": [
@@ -11614,6 +12882,106 @@
    }
   },
   {
+   "id": "rt-remind-fields-py-strip-c1-nel",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "Alpha has no Round 2 waiting on the BG CEO: there is nobody to remind.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rt-remind-bom-not-stripped",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "rt-remind-refusal-400-json",
    "expected": {
     "calls": [
@@ -12347,6 +13715,106 @@
         "json": {
          "ok": false,
          "error": "Alpha has no open Round 2 to lock.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rt-lock-fields-py-strip-c1-nel",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "Alpha has no open Round 2 to lock.",
+         "message": null
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": null,
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": null,
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rt-lock-bom-not-stripped",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle.",
          "message": null
         }
        },
@@ -14645,6 +16113,191 @@
    }
   },
   {
+   "id": "suggest-strips-c1-nel",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": true,
+         "error": null,
+         "moves": [
+          {
+           "id": 11,
+           "name": "Aa",
+           "from": "ME",
+           "to": "AE",
+           "reasons": []
+          },
+          {
+           "id": 12,
+           "name": "Bb",
+           "from": "BE",
+           "to": "ME",
+           "reasons": []
+          }
+         ],
+         "within_after": true,
+         "unscored": [
+          "Dd"
+         ],
+         "message": "msg",
+         "fp": "08d1b29036c1d4b5",
+         "unit": "Alpha",
+         "company": "CoA",
+         "curve": "Positive",
+         "curve_key": "positive",
+         "curve_pct": 84.0,
+         "count": 2,
+         "chat": "On the Positive curve Alpha expects about 2 Low, 4 Mid and 4 High performers; you have 3, 3 and 4. I'd move 1 person from Below Expectation to Meet Expectation and 1 person from Meet Expectation to Above Expectation, those nearest the line first. They're marked on the box: Apply all, or move anyone yourself.",
+         "round_ids": [
+          1
+         ]
+        }
+       },
+       200
+      ],
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "suggest-bom-not-stripped",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle."
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "suggest-super-no-bg",
    "expected": {
     "calls": [
@@ -16055,6 +17708,938 @@
    }
   },
   {
+   "id": "apply-bg-company-py-strip-c1-nel",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": true,
+         "error": null,
+         "applied": 2,
+         "skipped": 0,
+         "skipped_why": []
+        }
+       },
+       200
+      ],
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        11,
+        "AE",
+        "",
+        "",
+        true
+       ],
+       [
+        "talentBoxResolve",
+        "bgceo",
+        false,
+        "BGA"
+       ],
+       [
+        "talentBoxApply",
+        3,
+        "bgceo",
+        12,
+        "ME",
+        "",
+        "",
+        true
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 3,
+         "action": "tb_round_fit_apply",
+         "detail": "Alpha: Suggest with AI applied 2 moves, 0 skipped",
+         "target_user_id": null
+        }
+       ],
+       "apply_log": [
+        {
+         "id": 1,
+         "subject_id": 11,
+         "perf": "AE",
+         "pot": "",
+         "fit": 1
+        },
+        {
+         "id": 2,
+         "subject_id": 12,
+         "perf": "ME",
+         "pot": "",
+         "fit": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "apply-bg-bom-not-stripped",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle.",
+         "applied": 0,
+         "skipped": 0
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "apply-company-bom-not-stripped",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "That isn't a business unit of this cycle.",
+         "applied": 0,
+         "skipped": 0
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "apply-moves-nan-id-skipped",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": true,
+         "error": null,
+         "applied": 0,
+         "skipped": 1,
+         "skipped_why": []
+        }
+       },
+       200
+      ],
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "apply-moves-infinity-id-overflow",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "raised": "OverflowError"
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "apply-moves-neg-infinity-id-overflow",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "raised": "OverflowError"
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "apply-moves-1e400-id-overflow",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "raised": "OverflowError"
+      },
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "apply-moves-nan-key-refused",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": false,
+         "error": "Which moves?",
+         "applied": 0,
+         "skipped": 0
+        }
+       },
+       400
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "apply-moves-nan-in-string-untouched",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": true,
+         "error": null,
+         "applied": 0,
+         "skipped": 1,
+         "skipped_why": []
+        }
+       },
+       200
+      ],
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "apply-moves-bare-nan-top-level",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       {
+        "json": {
+         "ok": true,
+         "error": null,
+         "applied": 0,
+         "skipped": 0,
+         "skipped_why": []
+        }
+       },
+       200
+      ],
+      "hooks": [
+       [
+        "abilityOff",
+        3,
+        "bg.fit"
+       ],
+       [
+        "resolveBgceo",
+        3,
+        "bgceo",
+        "BGA"
+       ],
+       [
+        "finalOveralls",
+        7,
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "fitMoves",
+        3,
+        "bgceo",
+        [
+         11,
+         12
+        ],
+        {
+         "11": 3.1,
+         "12": 2.0
+        },
+        null
+       ],
+       [
+        "curveFor",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "assistRows",
+        "bgceo",
+        [
+         11,
+         12
+        ]
+       ],
+       [
+        "bandDistribution",
+        [
+         "rows"
+        ]
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "apply-bad-json",
    "expected": {
     "calls": [
@@ -17420,6 +20005,74 @@
          "reverted_by": null,
          "revert_reason": null,
          "note_dismissed_at": "set"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "dismiss-strips-c1-nel",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "json": {
+        "ok": true
+       }
+      },
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_r1_fit_done": [
+        {
+         "period_id": 7,
+         "business_group": "BGA",
+         "company": "CoA",
+         "done_by": 3,
+         "done_at": "set",
+         "applied": 3,
+         "skipped": 0,
+         "auto": 1,
+         "reverted_at": null,
+         "reverted_by": null,
+         "revert_reason": null,
+         "note_dismissed_at": "set"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "dismiss-bom-not-stripped",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "json": {
+        "ok": true
+       }
+      },
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_r1_fit_done": [
+        {
+         "period_id": 7,
+         "business_group": "BGA",
+         "company": "CoA",
+         "done_by": 3,
+         "done_at": "set",
+         "applied": 3,
+         "skipped": 0,
+         "auto": 1,
+         "reverted_at": null,
+         "reverted_by": null,
+         "revert_reason": null,
+         "note_dismissed_at": null
         }
        ]
       }

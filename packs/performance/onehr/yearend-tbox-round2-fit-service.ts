@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { pyTruthy } from './source-rules';
+import { pyIntStrip } from './source-screen';
 import { PM_BAND_ORDER, isSuper, withSuperRemark } from './yearend-talent-move-model';
 import { calibJoin, roundLabel, buLabel, type R2Ctx, type R2Join, type R2User } from './yearend-tbox-round2-model';
 import { round2Actor, snapshot, type Round2Env } from './yearend-tbox-round2-service';
@@ -183,14 +184,28 @@ export async function roundFit(d: Round2FitDeps, u: R2User, bg: string, company:
 
 // ------------------------------------------------------------------------------------------------------------------ apply
 
-/** int(x) as Python does it on a JSON value: bool 0/1, float truncated, str with sign / underscores / whitespace; anything else throws. */
+/** Python's OverflowError (int(float('inf'))): not one of the errors the Apply all loop catches, so it ends the request. */
+export class OverflowError extends Error { override name = 'OverflowError'; }
+/** The value of a Unicode decimal digit (category Nd): its place in the run of ten the script starts with. */
+const digitValue = (ch: string): number => {
+  let cp = ch.codePointAt(0) as number;
+  let n = 0;
+  while (/^\p{Nd}$/u.test(String.fromCodePoint(cp - 1))) { cp -= 1; n += 1; }
+  return n % 10;
+};
+/** int(x) as Python does it on a JSON value: bool 0/1, float truncated, str with sign / underscores / Unicode digits / str.strip() whitespace; anything else throws. */
 export function pyIntLoose(v: unknown): number {
   if (typeof v === 'boolean') return v ? 1 : 0;
-  if (typeof v === 'number') { if (!Number.isFinite(v)) throw new TypeError('int'); return Math.trunc(v); }
+  if (typeof v === 'number') {
+    if (Number.isNaN(v)) throw new TypeError('int'); // ValueError
+    if (!Number.isFinite(v)) throw new OverflowError('int');
+    return Math.trunc(v);
+  }
   if (typeof v === 'string') {
-    const s = v.trim();
-    if (!/^[+-]?\d(?:_?\d)*$/.test(s)) throw new TypeError('int');
-    return Number(s.replace(/_/g, ''));
+    const s = pyIntStrip(v);
+    if (!/^[+-]?\p{Nd}(?:_?\p{Nd})*$/u.test(s)) throw new TypeError('int');
+    const digits = [...s.replace(/[+\-_]/g, '')].map((c) => (/^[0-9]$/.test(c) ? c : String(digitValue(c)))).join('');
+    return (s.startsWith('-') ? -1 : 1) * Number(digits);
   }
   throw new TypeError('int');
 }
@@ -219,7 +234,7 @@ export async function fitApplyCore(d: Round2FitDeps, u: R2User, bg: string, now:
       const o = m as Record<string, unknown>;
       const ax = pyStrOr(o.axis, 'perf');
       key = [pyIntLoose(Object.hasOwn(o, 'id') ? o.id : null), ax, pyStrOr(o.from, ''), pyStrOr(o.to, '')];
-    } catch { skipped += 1; continue; }
+    } catch (e) { if (e instanceof OverflowError) throw e; skipped += 1; continue; }
     const got = per.get(key[0]);
     if (!held.has(JSON.stringify(key)) || (got !== undefined && got.has(key[1]))) { skipped += 1; continue; }
     if (!per.has(key[0])) order.push(key[0]);
@@ -289,6 +304,7 @@ export class MemoryRound2FitStore extends MemoryRound2WriteStore implements Roun
     return r ? { applied: r.applied, note_dismissed_at: r.note_dismissed_at } : null;
   }
   async dismissFitNote(periodId: number, bg: string, company: string): Promise<void> {
+    await this.begin(); // the UPDATE opens the implicit transaction
     for (const r of this.ft.tb_r1_fit_done) {
       if (r.period_id === periodId && r.business_group === bg && r.company === company && r.auto === 1 && r.reverted_at === null) r.note_dismissed_at = this.clock();
     }
