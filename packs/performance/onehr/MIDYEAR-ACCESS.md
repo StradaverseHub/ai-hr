@@ -443,3 +443,34 @@ No new route, ability or role: classify is the read-only half of step 2 of slice
   non-string guest block, `pyFloatParse` takes Python's whitespace and digit forms and is now the one float grammar (`source-rules` `pyFloat` and `ktiNum` use it); `pyStrip` lives in `midyear-py-text`.
 - Parity: `test/onehr-midyear-13c2.test.ts` replays all 421 oracle cases plus own checks. The writers open their own transaction when the caller has none (`ApplyDb.begin` / `inTransaction`), so a Grade H refusal rolls back.
 - Mutants: `scripts/onehr-parity/mutants_midyear_13c2.py`: 244 killed by their named case, 22 EQUIVALENT claims with a written proof (19 plus 3 "closure only", which hold only because the one caller passes such inputs); not run.
+
+## Slice 13c-ii-b: the BU KPI apply (TypeScript port)
+
+- No new route, ability or role. These are the writers behind the BU KPI page's Save and the KPI targets import; who may use
+  them stays as slices 8, 13c-i and 13c-ii-a set it (the BU KPI page's own gate; the import super admin only). Nothing here
+  is reachable on its own.
+- `packs/performance/onehr/midyear-bu-kpi-apply.ts`: `buKpiApply` (`_bu_kpi_apply`) and `buFillCarry`, with `buLineLocked`,
+  `buLineUnitFill`, `buLineRelease`, `buKpiBackToModeration`, `buKpiNotice`, `adminKpiInsert`, `pmKpiModerator` (with the Chairman's
+  two tests), `buMeaning`, `buNum`, `setupReleasedMany` (batches of 400), `confirmationSetAsideIds` (900), `reopenPmSeed`,
+  `pmNrUnlock`, `kpiNotePerson`, `mchatScope`, `eidResolve` / `eidResolveMany`, from OneHR `app.py` at cc994df2. It reuses 13c-i's
+  and 13c-ii-a's `dbRun`, `buTouch`, `buKpiCovers`, `redoCollect`, `pmSetModerator`, `buCols`, `buKpiWeight`, `leaderLog`.
+- Who is told what (kept as OneHR has it): the person whose line took a new target gets one in-app note in their own AI+
+  check-in, with no email; a moderator gets a note in their Team review only for a moderation that was lifted, and a moderator
+  told twice is told once, in id order. A line that has a result, an approval or a check-in is locked and held unless the caller
+  allows locked lines; only a line HR filled for the unit and nobody moderated is replaced in place. A released person (the
+  result release for their part) is counted and skipped. The Executive Chairman's direct reports have no KPI moderator while his
+  Moderate tick is off; the Chairman himself is never one of them.
+- Typed hooks, NOT the real rule here (`BuApplyHooks`): the Chairman's state (`chairOn` / `chairState`), the redo bucket and its
+  withhold rule (`redoBucket` / `redoWithhold`: the real one also checks the email switch, admins, leavers and writes a
+  "skipped" row), the rating-record refresh and the pre-run event. `mchatScope` raises `Unsupported` for the leader-tier stages
+  (`calibration`, `calibration_pot`, `talent_box`, `group_calib`, `bu_tbox`): their request context is a later slice; the BU stages
+  (`pm_review`, `account`) return none.
+- Every write goes through `dbRun`: a transaction opens when the caller has none, and the caller commits or rolls back (a raise
+  leaves nothing behind).
+- Parity: `test/onehr-midyear-13c2b.test.ts` replays all 242 oracle cases (21 `direct: true`) against the fixture OneHR's own
+  Python produced, plus 2 own checks (the leader-tier scopes raise; the bound apply passes `only`). The oracle also has direct
+  calls of `_reopen_pm_seed` with an approver and `lines_only`, and of `_eid_resolve_many`, which the BU stages never reach.
+- Mutants: `scripts/onehr-parity/mutants_midyear_13c2b.py`, 139 named TS mutants, each killed by its named case (0 bad), and 5
+  EQUIVALENT with a written proof in that file (`pm_kpi_results.kpi_target_id` and `users.employee_id` are UNIQUE; an ID that
+  already resolved is dropped by the linked read's own guard; the 900 batch size is invisible below 32766 variables; an empty
+  pool changes nothing after the early return).

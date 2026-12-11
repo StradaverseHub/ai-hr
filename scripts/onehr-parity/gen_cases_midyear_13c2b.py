@@ -380,6 +380,41 @@ add("bm-two-moderators-lifted-in-order", "back_to_mod", world(targets=[tg(1, 11,
                                                               approvers=[appr(1, 1, 2), appr(2, 1, 3, seq=2)]), act=1, changed=[[11, 1]], touched={})
 mo("matrix-is-chair-not-lm", 11, "ZZ3", CH(chair=3))
 
+# ---- guard cases added after the first TS mutant run (13c-ii-b) ----
+_ONLY = dict(bu=[bs(1, "KPI A")])
+_SAME = lambda **k: tg(1, 11, "KPI A", 25.0, bu_kpi_id=1, bu_prev_json=_ADD, **k)   # a linked line equal to the setup in every compared field, but the ones given
+ap("ap-only-name-case-differs", world(bu=[bs(1, "kpi a")], targets=[_SAME(kpi_name="KPI A")]), people=(11,))
+ap("ap-only-link-differs", world(targets=[tg(1, 11, "KPI A", 25.0)], **_ONLY), people=(11,))
+ap("ap-only-unit-differs", world(targets=[_SAME(unit="RM")], **_ONLY), people=(11,))
+ap("ap-only-library-differs", world(bu=[bs(1, "KPI A", library_id=1)], library=[{"id": 1, "business_group": "BG1", "company": "CoA", "department": "D", "tier_n": 1, "kpi_name": "L", "category": "C", "unit": "%", "method": "more", "created_at": S}],
+                                    targets=[_SAME()]), people=(11,))
+ap("ap-only-focus-differs", world(targets=[_SAME(focus="F")], **_ONLY), people=(11,))
+ap("ap-only-description-differs", world(targets=[_SAME(description="D")], **_ONLY), people=(11,))
+add("fc-tid-of-another-cycle-direct", "fill_carry", world(bu=[bs(1, "KPI A")], targets=[tg(1, 12, "KPI A", 25.0, bu_kpi_id=1), tg(2, 11, "KPI A", 25.0, bu_kpi_id=1, cyc=2)], results=[res(1, 1, admin_filled=1)]),
+    act=1, setup=1, tids=[2], direct=True)
+add("fc-tid-of-another-setup-direct", "fill_carry", world(bu=[bs(1, "KPI A"), bs(2, "KPI Z")], targets=[tg(1, 12, "KPI A", 25.0, bu_kpi_id=1), tg(2, 11, "KPI Z", 25.0, bu_kpi_id=2)], results=[res(1, 1, admin_filled=1)]),
+    act=1, setup=1, tids=[2], direct=True)
+# the moderators of one person's lines are told in id order, not in the order their lines come
+add("bm-moderators-descending-told-in-id-order", "back_to_mod", world(targets=[tg(1, 11, "K1"), tg(2, 11, "K2")], results=[res(1, 1), res(2, 2)], approvals=[apr(1, 1, acted_by=3), apr(2, 2, acted_by=2)],
+                                                                      approvers=[appr(1, 1, 3), appr(2, 2, 2)]), act=1, changed=[[11, 1], [11, 2]], touched={})
+add("bm-confirm-keeps-no-figure", "back_to_mod", world(targets=[tg(1, 11, "K1")], results=[res(1, 1)], approvals=[apr(1, 1, action="confirm", adjusted_value=7.0)], approvers=[appr(1, 1, 2)]),
+    act=1, changed=[[11, 1]], touched={})
+# _reopen_pm_seed with the approver / lines_only arguments (other callers of OneHR pass them; the BU stages do not)
+_RS = dict(targets=[tg(1, 11, "K1"), tg(2, 11, "K2")], approvals=[apr(1, 1, acted_by=2), apr(2, 1, seq=2, acted_by=3), apr(3, 2, acted_by=3, action="confirm", adjusted_value=7.0)],
+           approvers=[appr(1, 1, 2), appr(2, 1, 3, seq=2), appr(3, 2, 3)], nr=[_NR(1, 1), _NR(2, 2)])
+add("rs-no-approver-lifts-everything", "reopen_seed", world(**_RS), tids=[1, 2])
+add("rs-approver-2-only-their-step", "reopen_seed", world(**_RS), tids=[1, 2], approver=2)
+add("rs-approver-3-step-and-after-earlier-kept-nr-of-other-lm-kept", "reopen_seed", world(**_RS), tids=[1, 2], approver=3)
+add("rs-approver-2-lines-only-nr", "reopen_seed", world(**_RS), tids=[1, 2], approver=2, lines_only=True)
+add("rs-approver-none-lines-only-nr", "reopen_seed", world(**_RS), tids=[1], lines_only=True)
+add("rs-no-tids", "reopen_seed", world(**_RS), tids=[])
+# _eid_resolve_many on its own
+add("em-padded-and-repeated-ids-key-by-the-stripped-id", "eid_many", world(), eids=[" ZZ11 ", "\tZZ12", "ZZ11", "", None, "NOPE"])
+add("em-linked-ids-flag-and-removed-link", "eid_many", _LNK(), eids=["LNK3", "OLD3", "ZZ2", "LNK2"])
+add("em-main-id-wins-over-a-link", "eid_many", world(linked_ids=[{"user_id": 2, "employee_id": "ZZ3", "linked_at": S}]), eids=["ZZ3"])
+mo("lm-chair-raises-other-error-propagates", 11, "", CH(raises="value"), direct=True)
+mo("lm-chair-manages-themself", 2, "", CH(), w=world(users=[dict(u, manager_id=2) if u["id"] == 2 else u for u in USERS]), direct=True)
+
 json.dump({"comment": "Synthetic worlds for the 13c-ii-b oracle; inputs only. `direct: true` = a shape the real callers never produce.", "cases": cases},
           open(os.path.join(HERE, "cases-midyear-13c2b.json"), "w"), indent=1, allow_nan=False)
 print(len(cases), "cases")

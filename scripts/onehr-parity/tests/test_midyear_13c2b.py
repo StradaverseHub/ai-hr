@@ -247,7 +247,7 @@ class MidYear13c2b(unittest.TestCase):
             self.assertIn('"$float": "%s"' % tag, text)
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 221)
+        self.assertEqual(len(CASES), 242)
 
     def test_must_have_cases_exist(self):
         ids = {c["id"] for c in CASES}
@@ -257,13 +257,13 @@ class MidYear13c2b(unittest.TestCase):
 
     def test_direct_cases_are_labelled(self):
         direct = sorted(c["id"] for c in CASES if c.get("direct"))
-        self.assertEqual(direct, ["ai-missing-val-key-rolls-back", "ap-int-beyond-float-library-id-direct", "ap-int-beyond-float-multiple-direct", "ap-only-zero-direct", "ap-rollback-bad-carriers-json-midway", "bm-drafts-already-there", "fc-line-id-zero-direct", "fc-missing-line-direct", "mo-lm-chair-raises", "rm-cycle-zero-direct"])
+        self.assertEqual(direct, ["ai-missing-val-key-rolls-back", "ap-int-beyond-float-library-id-direct", "ap-int-beyond-float-multiple-direct", "ap-only-zero-direct", "ap-rollback-bad-carriers-json-midway", "bm-drafts-already-there", "fc-line-id-zero-direct", "fc-missing-line-direct", "fc-tid-of-another-cycle-direct", "fc-tid-of-another-setup-direct", "mo-lm-chair-manages-themself", "mo-lm-chair-raises", "mo-lm-chair-raises-other-error-propagates", "rm-cycle-zero-direct"])
 
     def test_only_the_intended_cases_raise(self):
         got = {i: e["error"] for i, e in EXPECTED.items() if "error" in e}
         self.assertEqual(got, {"ap-rollback-null-business-group-guest": "IntegrityError", "ap-rollback-null-business-group-guest-first": "IntegrityError",
                                "ai-bad-approver-fk-rolls-back": "IntegrityError", "ai-missing-val-key-rolls-back": "KeyError",
-                               "ap-rollback-bad-carriers-json-midway": "JSONDecodeError"})
+                               "ap-rollback-bad-carriers-json-midway": "JSONDecodeError", "mo-lm-chair-raises-other-error-propagates": "ValueError"})
 
     def test_rollbacks_leave_nothing_behind(self):
         for i in ("ap-rollback-null-business-group-guest", "ap-rollback-null-business-group-guest-first", "ai-bad-approver-fk-rolls-back"):

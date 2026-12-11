@@ -20,7 +20,7 @@ NON-FINITE FLOATS: the fixture is strict JSON (`allow_nan=False`); a float that 
 
 Committed state only: `db.in_transaction` is recorded after the call; success commits, a raise rolls back. Dump: pm_bu_kpis, pm_kpi_targets, pm_kpi_library,
 activity_log, the approvals / results / checkins / drafts / chat / set-aside / nr tables, hook call logs and the redo bucket. Case kinds: apply, fill_carry,
-locked, unit_fill, release, back_to_mod, admin_insert, moderator, meaning, num, released_many, set_aside, notice, mchat_scope.
+locked, unit_fill, release, back_to_mod, admin_insert, moderator, meaning, num, released_many, set_aside, notice, mchat_scope, reopen_seed, eid_many.
 """
 import argparse
 import ast
@@ -156,6 +156,8 @@ def _hooks(ns, ctx, world):
         return ch["on"]
 
     def _chair_state(db=None):   # shim: the case's chair world; `raises` plays "no app context"
+        if ch.get("raises") == "value":   # any other error is NOT swallowed by `_pm_chair_unmod_id` (only RuntimeError is)
+            raise ValueError("not an app-context error")
         if ch.get("raises"):
             raise RuntimeError("no app context")
         return {"chair": ch["chair"], "ticks": {"moderate": ch["moderate"]}, "delegate": ch["delegate"]}
@@ -348,6 +350,12 @@ def _call(ns, m, c, ctx):
         return None
     if k == "mchat_scope":
         return ns["_mchat_scope"](c["stage"])
+    if k == "reopen_seed":   # a direct call with the approver / lines_only arguments the BU stages never pass (others of OneHR's callers do)
+        r = ns["_reopen_pm_seed"](m, c["tids"], c.get("approver"), lines_only=c.get("lines_only", False))
+        return {str(a): b for a, b in sorted(r.items())}
+    if k == "eid_many":   # {ID as written (stripped): [user id, via a linked ID, the linked ID or None]}
+        r = ns["_eid_resolve_many"](m, c["eids"])
+        return {e: [row["id"], via, row["linked_eid"] if via else None] for e, (row, via) in r.items()}
     raise SystemExit("unknown kind %s" % k)
 
 

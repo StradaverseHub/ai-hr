@@ -62415,6 +62415,6144 @@
      "raises": false
     }
    }
+  },
+  {
+   "id": "ap-only-name-case-differs",
+   "kind": "apply",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "weightage": 25.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "bu_kpi_id": 1,
+      "bu_prev_json": "{\"added\": 1}"
+     }
+    ],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "kpi a",
+      "category": "Cat",
+      "unit": "%",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "{\"people\": [\"ZZ11\", \"ZZ12\"]}",
+      "weight_mode": "one",
+      "weight": 25.0,
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "act": 1,
+   "setup": 1,
+   "people": [
+    11
+   ]
+  },
+  {
+   "id": "ap-only-link-differs",
+   "kind": "apply",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "weightage": 25.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "unit": "%",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "{\"people\": [\"ZZ11\", \"ZZ12\"]}",
+      "weight_mode": "one",
+      "weight": 25.0,
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "act": 1,
+   "setup": 1,
+   "people": [
+    11
+   ]
+  },
+  {
+   "id": "ap-only-unit-differs",
+   "kind": "apply",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "weightage": 25.0,
+      "method": "more",
+      "unit": "RM",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "bu_kpi_id": 1,
+      "bu_prev_json": "{\"added\": 1}"
+     }
+    ],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "unit": "%",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "{\"people\": [\"ZZ11\", \"ZZ12\"]}",
+      "weight_mode": "one",
+      "weight": 25.0,
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "act": 1,
+   "setup": 1,
+   "people": [
+    11
+   ]
+  },
+  {
+   "id": "ap-only-library-differs",
+   "kind": "apply",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [
+     {
+      "id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "D",
+      "tier_n": 1,
+      "kpi_name": "L",
+      "category": "C",
+      "unit": "%",
+      "method": "more",
+      "created_at": "2000-01-01 00:00:00"
+     }
+    ],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "weightage": 25.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "bu_kpi_id": 1,
+      "bu_prev_json": "{\"added\": 1}"
+     }
+    ],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "unit": "%",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "{\"people\": [\"ZZ11\", \"ZZ12\"]}",
+      "weight_mode": "one",
+      "weight": 25.0,
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "library_id": 1
+     }
+    ],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "act": 1,
+   "setup": 1,
+   "people": [
+    11
+   ]
+  },
+  {
+   "id": "ap-only-focus-differs",
+   "kind": "apply",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "weightage": 25.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "bu_kpi_id": 1,
+      "bu_prev_json": "{\"added\": 1}",
+      "focus": "F"
+     }
+    ],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "unit": "%",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "{\"people\": [\"ZZ11\", \"ZZ12\"]}",
+      "weight_mode": "one",
+      "weight": 25.0,
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "act": 1,
+   "setup": 1,
+   "people": [
+    11
+   ]
+  },
+  {
+   "id": "ap-only-description-differs",
+   "kind": "apply",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "weightage": 25.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "bu_kpi_id": 1,
+      "bu_prev_json": "{\"added\": 1}",
+      "description": "D"
+     }
+    ],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "unit": "%",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "{\"people\": [\"ZZ11\", \"ZZ12\"]}",
+      "weight_mode": "one",
+      "weight": 25.0,
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "act": 1,
+   "setup": 1,
+   "people": [
+    11
+   ]
+  },
+  {
+   "id": "fc-tid-of-another-cycle-direct",
+   "kind": "fill_carry",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 12,
+      "kpi_name": "KPI A",
+      "weightage": 25.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "bu_kpi_id": 1
+     },
+     {
+      "id": 2,
+      "cycle_id": 2,
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "weightage": 25.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "bu_kpi_id": 1
+     }
+    ],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "unit": "%",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "{\"people\": [\"ZZ11\", \"ZZ12\"]}",
+      "weight_mode": "one",
+      "weight": 25.0,
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvals": [],
+    "results": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "actual_value": 7.5,
+      "note": "n",
+      "submitted_at": "2000-01-01 00:00:00",
+      "submitted_by": 11,
+      "admin_filled": 1,
+      "draft": 0
+     }
+    ],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "act": 1,
+   "setup": 1,
+   "tids": [
+    2
+   ],
+   "direct": true
+  },
+  {
+   "id": "fc-tid-of-another-setup-direct",
+   "kind": "fill_carry",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 12,
+      "kpi_name": "KPI A",
+      "weightage": 25.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "bu_kpi_id": 1
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "KPI Z",
+      "weightage": 25.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0,
+      "bu_kpi_id": 2
+     }
+    ],
+    "approvers": [],
+    "bu": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "KPI A",
+      "category": "Cat",
+      "unit": "%",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "{\"people\": [\"ZZ11\", \"ZZ12\"]}",
+      "weight_mode": "one",
+      "weight": 25.0,
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "business_group": "BG1",
+      "company": "CoA",
+      "kpi_name": "KPI Z",
+      "category": "Cat",
+      "unit": "%",
+      "method": "more",
+      "carriers": "holders",
+      "carriers_json": "{\"people\": [\"ZZ11\", \"ZZ12\"]}",
+      "weight_mode": "one",
+      "weight": 25.0,
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvals": [],
+    "results": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "actual_value": 7.5,
+      "note": "n",
+      "submitted_at": "2000-01-01 00:00:00",
+      "submitted_by": 11,
+      "admin_filled": 1,
+      "draft": 0
+     }
+    ],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "act": 1,
+   "setup": 1,
+   "tids": [
+    2
+   ],
+   "direct": true
+  },
+  {
+   "id": "bm-moderators-descending-told-in-id-order",
+   "kind": "back_to_mod",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K1",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K2",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvers": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "seq": 1,
+      "approver_id": 3
+     },
+     {
+      "id": 2,
+      "kpi_target_id": 2,
+      "seq": 1,
+      "approver_id": 2
+     }
+    ],
+    "bu": [],
+    "approvals": [
+     {
+      "kpi_target_id": 1,
+      "seq": 1,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 1
+     },
+     {
+      "kpi_target_id": 2,
+      "seq": 1,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 2,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 2
+     }
+    ],
+    "results": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "actual_value": 7.5,
+      "note": "n",
+      "submitted_at": "2000-01-01 00:00:00",
+      "submitted_by": 11,
+      "admin_filled": 0,
+      "draft": 0
+     },
+     {
+      "id": 2,
+      "kpi_target_id": 2,
+      "actual_value": 7.5,
+      "note": "n",
+      "submitted_at": "2000-01-01 00:00:00",
+      "submitted_by": 11,
+      "admin_filled": 0,
+      "draft": 0
+     }
+    ],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "act": 1,
+   "changed": [
+    [
+     11,
+     1
+    ],
+    [
+     11,
+     2
+    ]
+   ],
+   "touched": {}
+  },
+  {
+   "id": "bm-confirm-keeps-no-figure",
+   "kind": "back_to_mod",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K1",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvers": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "seq": 1,
+      "approver_id": 2
+     }
+    ],
+    "bu": [],
+    "approvals": [
+     {
+      "kpi_target_id": 1,
+      "seq": 1,
+      "action": "confirm",
+      "original_value": 1.0,
+      "adjusted_value": 7.0,
+      "justification": "j",
+      "acted_by": 2,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 1
+     }
+    ],
+    "results": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "actual_value": 7.5,
+      "note": "n",
+      "submitted_at": "2000-01-01 00:00:00",
+      "submitted_by": 11,
+      "admin_filled": 0,
+      "draft": 0
+     }
+    ],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "act": 1,
+   "changed": [
+    [
+     11,
+     1
+    ]
+   ],
+   "touched": {}
+  },
+  {
+   "id": "rs-no-approver-lifts-everything",
+   "kind": "reopen_seed",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K1",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K2",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvers": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "seq": 1,
+      "approver_id": 2
+     },
+     {
+      "id": 2,
+      "kpi_target_id": 1,
+      "seq": 2,
+      "approver_id": 3
+     },
+     {
+      "id": 3,
+      "kpi_target_id": 2,
+      "seq": 1,
+      "approver_id": 3
+     }
+    ],
+    "bu": [],
+    "approvals": [
+     {
+      "kpi_target_id": 1,
+      "seq": 1,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 2,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 1
+     },
+     {
+      "kpi_target_id": 1,
+      "seq": 2,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 2
+     },
+     {
+      "kpi_target_id": 2,
+      "seq": 1,
+      "action": "confirm",
+      "original_value": 1.0,
+      "adjusted_value": 7.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 3
+     }
+    ],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 1,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 2,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     }
+    ],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "tids": [
+    1,
+    2
+   ]
+  },
+  {
+   "id": "rs-approver-2-only-their-step",
+   "kind": "reopen_seed",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K1",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K2",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvers": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "seq": 1,
+      "approver_id": 2
+     },
+     {
+      "id": 2,
+      "kpi_target_id": 1,
+      "seq": 2,
+      "approver_id": 3
+     },
+     {
+      "id": 3,
+      "kpi_target_id": 2,
+      "seq": 1,
+      "approver_id": 3
+     }
+    ],
+    "bu": [],
+    "approvals": [
+     {
+      "kpi_target_id": 1,
+      "seq": 1,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 2,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 1
+     },
+     {
+      "kpi_target_id": 1,
+      "seq": 2,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 2
+     },
+     {
+      "kpi_target_id": 2,
+      "seq": 1,
+      "action": "confirm",
+      "original_value": 1.0,
+      "adjusted_value": 7.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 3
+     }
+    ],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 1,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 2,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     }
+    ],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "tids": [
+    1,
+    2
+   ],
+   "approver": 2
+  },
+  {
+   "id": "rs-approver-3-step-and-after-earlier-kept-nr-of-other-lm-kept",
+   "kind": "reopen_seed",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K1",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K2",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvers": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "seq": 1,
+      "approver_id": 2
+     },
+     {
+      "id": 2,
+      "kpi_target_id": 1,
+      "seq": 2,
+      "approver_id": 3
+     },
+     {
+      "id": 3,
+      "kpi_target_id": 2,
+      "seq": 1,
+      "approver_id": 3
+     }
+    ],
+    "bu": [],
+    "approvals": [
+     {
+      "kpi_target_id": 1,
+      "seq": 1,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 2,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 1
+     },
+     {
+      "kpi_target_id": 1,
+      "seq": 2,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 2
+     },
+     {
+      "kpi_target_id": 2,
+      "seq": 1,
+      "action": "confirm",
+      "original_value": 1.0,
+      "adjusted_value": 7.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 3
+     }
+    ],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 1,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 2,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     }
+    ],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "tids": [
+    1,
+    2
+   ],
+   "approver": 3
+  },
+  {
+   "id": "rs-approver-2-lines-only-nr",
+   "kind": "reopen_seed",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K1",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K2",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvers": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "seq": 1,
+      "approver_id": 2
+     },
+     {
+      "id": 2,
+      "kpi_target_id": 1,
+      "seq": 2,
+      "approver_id": 3
+     },
+     {
+      "id": 3,
+      "kpi_target_id": 2,
+      "seq": 1,
+      "approver_id": 3
+     }
+    ],
+    "bu": [],
+    "approvals": [
+     {
+      "kpi_target_id": 1,
+      "seq": 1,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 2,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 1
+     },
+     {
+      "kpi_target_id": 1,
+      "seq": 2,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 2
+     },
+     {
+      "kpi_target_id": 2,
+      "seq": 1,
+      "action": "confirm",
+      "original_value": 1.0,
+      "adjusted_value": 7.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 3
+     }
+    ],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 1,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 2,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     }
+    ],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "tids": [
+    1,
+    2
+   ],
+   "approver": 2,
+   "lines_only": true
+  },
+  {
+   "id": "rs-approver-none-lines-only-nr",
+   "kind": "reopen_seed",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K1",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K2",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvers": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "seq": 1,
+      "approver_id": 2
+     },
+     {
+      "id": 2,
+      "kpi_target_id": 1,
+      "seq": 2,
+      "approver_id": 3
+     },
+     {
+      "id": 3,
+      "kpi_target_id": 2,
+      "seq": 1,
+      "approver_id": 3
+     }
+    ],
+    "bu": [],
+    "approvals": [
+     {
+      "kpi_target_id": 1,
+      "seq": 1,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 2,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 1
+     },
+     {
+      "kpi_target_id": 1,
+      "seq": 2,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 2
+     },
+     {
+      "kpi_target_id": 2,
+      "seq": 1,
+      "action": "confirm",
+      "original_value": 1.0,
+      "adjusted_value": 7.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 3
+     }
+    ],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 1,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 2,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     }
+    ],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "tids": [
+    1
+   ],
+   "lines_only": true
+  },
+  {
+   "id": "rs-no-tids",
+   "kind": "reopen_seed",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K1",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_name": "K2",
+      "weightage": 20.0,
+      "method": "more",
+      "unit": "%",
+      "category": "Cat",
+      "business_group": "BG1",
+      "company": "CoA",
+      "created_at": "2000-01-01 00:00:00",
+      "updated_at": "2000-01-01 00:00:00",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": 0.5,
+      "target": 10.0,
+      "multiple": 2,
+      "excellence": 12.0
+     }
+    ],
+    "approvers": [
+     {
+      "id": 1,
+      "kpi_target_id": 1,
+      "seq": 1,
+      "approver_id": 2
+     },
+     {
+      "id": 2,
+      "kpi_target_id": 1,
+      "seq": 2,
+      "approver_id": 3
+     },
+     {
+      "id": 3,
+      "kpi_target_id": 2,
+      "seq": 1,
+      "approver_id": 3
+     }
+    ],
+    "bu": [],
+    "approvals": [
+     {
+      "kpi_target_id": 1,
+      "seq": 1,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 2,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 1
+     },
+     {
+      "kpi_target_id": 1,
+      "seq": 2,
+      "action": "adjust",
+      "original_value": 1.0,
+      "adjusted_value": 2.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 2
+     },
+     {
+      "kpi_target_id": 2,
+      "seq": 1,
+      "action": "confirm",
+      "original_value": 1.0,
+      "adjusted_value": 7.0,
+      "justification": "j",
+      "acted_by": 3,
+      "acted_at": "2000-01-01 00:00:00",
+      "id": 3
+     }
+    ],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [
+     {
+      "id": 1,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 1,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     },
+     {
+      "id": 2,
+      "cycle_id": 1,
+      "subject_id": 11,
+      "kpi_target_id": 2,
+      "set_by": 2,
+      "set_at": "2000-01-01 00:00:00",
+      "reason": "r",
+      "mode": "equal",
+      "before_json": "{}",
+      "after_json": "{}",
+      "locked_at": "2000-01-01 00:00:00",
+      "locked_by": 2
+     }
+    ],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "tids": []
+  },
+  {
+   "id": "em-padded-and-repeated-ids-key-by-the-stripped-id",
+   "kind": "eid_many",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [],
+    "approvers": [],
+    "bu": [],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "eids": [
+    " ZZ11 ",
+    "\tZZ12",
+    "ZZ11",
+    "",
+    null,
+    "NOPE"
+   ]
+  },
+  {
+   "id": "em-linked-ids-flag-and-removed-link",
+   "kind": "eid_many",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [],
+    "approvers": [],
+    "bu": [],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": [],
+    "linked_ids": [
+     {
+      "user_id": 3,
+      "employee_id": "LNK3",
+      "linked_at": "2000-01-01 00:00:00"
+     },
+     {
+      "user_id": 3,
+      "employee_id": "OLD3",
+      "linked_at": "2000-01-01 00:00:00",
+      "removed_at": "2000-01-01 00:00:00"
+     },
+     {
+      "user_id": 2,
+      "employee_id": "LNK2",
+      "linked_at": "2000-01-01 00:00:00"
+     }
+    ]
+   },
+   "eids": [
+    "LNK3",
+    "OLD3",
+    "ZZ2",
+    "LNK2"
+   ]
+  },
+  {
+   "id": "em-main-id-wins-over-a-link",
+   "kind": "eid_many",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [],
+    "approvers": [],
+    "bu": [],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": [],
+    "linked_ids": [
+     {
+      "user_id": 2,
+      "employee_id": "ZZ3",
+      "linked_at": "2000-01-01 00:00:00"
+     }
+    ]
+   },
+   "eids": [
+    "ZZ3"
+   ]
+  },
+  {
+   "id": "mo-lm-chair-raises-other-error-propagates",
+   "kind": "moderator",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [],
+    "approvers": [],
+    "bu": [],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "subject": 11,
+   "mm_eid": "",
+   "name": "KPI A",
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": 2,
+     "moderate": false,
+     "delegate": 3,
+     "raises": "value"
+    }
+   },
+   "direct": true
+  },
+  {
+   "id": "mo-lm-chair-manages-themself",
+   "kind": "moderator",
+   "seed": {
+    "cycles": [
+     {
+      "id": 1,
+      "code": "C1",
+      "name": "Cycle One",
+      "created_at": "2000-01-01 00:00:00",
+      "year": null
+     },
+     {
+      "id": 2,
+      "code": "C2",
+      "name": "Cycle Two",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2026
+     },
+     {
+      "id": 3,
+      "code": "C3",
+      "name": "Cycle Three",
+      "created_at": "2000-01-01 00:00:00",
+      "year": 2027
+     }
+    ],
+    "users": [
+     {
+      "id": 1,
+      "username": "u1",
+      "full_name": "Person 1",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ADM",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 2,
+      "username": "u2",
+      "full_name": "Person 2",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ2",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 3,
+      "username": "u3",
+      "full_name": "Person 3",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ3",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 11,
+      "username": "u11",
+      "full_name": "Person 11",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ11",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 12,
+      "username": "u12",
+      "full_name": "Person 12",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ12",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15,
+      "manager_id": 2
+     },
+     {
+      "id": 13,
+      "username": "u13",
+      "full_name": "Person 13",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ13",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 14,
+      "username": "u14",
+      "full_name": "Person 14",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ14",
+      "business_group": "BG1",
+      "company": "CoA",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 21,
+      "username": "u21",
+      "full_name": "Person 21",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ21",
+      "business_group": "BG1",
+      "company": "CoB",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 31,
+      "username": "u31",
+      "full_name": "Person 31",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ31",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 32,
+      "username": "u32",
+      "full_name": "Person 32",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ32",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 33,
+      "username": "u33",
+      "full_name": "Person 33",
+      "password_hash": "x",
+      "role": "admin",
+      "employee_id": "ZZ33",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 34,
+      "username": "u34",
+      "full_name": "Person 34",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ34",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15,
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 35,
+      "username": "u35",
+      "full_name": "Person 35",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ35",
+      "business_group": "BG1",
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     },
+     {
+      "id": 36,
+      "username": "u36",
+      "full_name": "Person 36",
+      "password_hash": "x",
+      "role": "user",
+      "employee_id": "ZZ36",
+      "business_group": null,
+      "company": "CoC",
+      "department": "Sales",
+      "job_grade": 15
+     }
+    ],
+    "library": [],
+    "targets": [],
+    "approvers": [],
+    "bu": [],
+    "approvals": [],
+    "results": [],
+    "checkins": [],
+    "set_aside": [],
+    "result_releases": [],
+    "leader_releases": [],
+    "drafts": [],
+    "nr": [],
+    "review_chat": [],
+    "manager_chat": []
+   },
+   "subject": 2,
+   "mm_eid": "",
+   "name": "KPI A",
+   "world": {
+    "chair": {
+     "on": true,
+     "chair": 2,
+     "moderate": false,
+     "delegate": 3,
+     "raises": false
+    }
+   },
+   "direct": true
   }
  ]
 }

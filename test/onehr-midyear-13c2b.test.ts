@@ -11,7 +11,7 @@ import { PyError } from '../packs/performance/onehr/midyear-py-json';
 import type { BuDb } from '../packs/performance/onehr/midyear-bu-kpi-writers';
 import {
   adminKpiInsert, bindBuApply, buFillCarry, buKpiApply, buKpiApplyHook, buKpiBackToModeration, buKpiNotice, buLineLocked, buLineRelease, buLineUnitFill,
-  buMeaning, buNum, confirmationSetAsideIds, mchatScope, pmKpiModerator, setupReleasedMany, type BuApplyHooks,
+  buMeaning, buNum, confirmationSetAsideIds, eidResolveMany, mchatScope, pmKpiModerator, reopenPmSeed, setupReleasedMany, type BuApplyHooks,
 } from '../packs/performance/onehr/midyear-bu-kpi-apply';
 import type { Touched } from '../packs/performance/onehr/midyear-kpi-import-apply';
 import { PyFloat } from '../packs/performance/onehr/midyear-kpi-import-model';
@@ -240,6 +240,7 @@ function hooksOf(c: Row, ctx: Ctx): BuApplyHooks {
     },
     chairOn: () => ch.on,
     chairState: () => {
+      if (ch.raises === 'value') throw new PyError('ValueError', 'not an app-context error');
       if (ch.raises) throw new PyError('RuntimeError', 'no app context');
       return { chair: ch.chair, ticks: { moderate: ch.moderate }, delegate: ch.delegate };
     },
@@ -317,6 +318,10 @@ function call(w: ReturnType<typeof world>, h: BuApplyHooks, c: Row, ctx: Ctx): u
       return null;
     case 'mchat_scope':
       return mchatScope(c.stage);
+    case 'reopen_seed':
+      return Object.fromEntries([...reopenPmSeed(db, c.tids, c.approver ?? null, c.lines_only ?? false)].sort((a, b) => a[0] - b[0]).map(([a, b]) => [String(a), b]));
+    case 'eid_many':
+      return Object.fromEntries([...eidResolveMany(db, c.eids)].map(([e, [r, via]]) => [e, [r.id, via, via ? r.linked_eid : null]]));
     default:
       throw new Error(`unknown kind ${k}`);
   }
@@ -347,8 +352,8 @@ function run(c: Row): Row {
 
 describe('Mid-Year 13c-ii-b: _bu_kpi_apply and its helpers, replayed against OneHR\'s own answers', () => {
   it('has every case answered', () => {
-    expect(rows.length).toBe(221);
-    expect(want.size).toBe(221);
+    expect(rows.length).toBe(242);
+    expect(want.size).toBe(242);
   });
   for (const c of rows) {
     it(`${c.id}${c.direct ? ' (direct)' : ''}`, () => {
@@ -365,6 +370,29 @@ describe('Mid-Year 13c-ii-b: edges beyond the replayed cases', () => {
     expect(d.a[2]).toBe(-Infinity);
     expect(Object.is(d.a[3], -0)).toBe(true);
     expect(tag(d)).toEqual({ a: [{ $float: 'NaN' }, { $float: 'Infinity' }, { $float: '-Infinity' }, { $float: '-0' }], b: 1 });
+  });
+  it('the leader-tier scopes of the manager chat raise (the request context is not in this port)', () => {
+    for (const st of ['calibration', 'calibration_pot', 'talent_box', 'group_calib', 'bu_tbox']) {
+      expect(() => mchatScope(st), st).toThrow(PyError);
+      try {
+        mchatScope(st);
+      } catch (e) {
+        expect((e as PyError).name).toBe('Unsupported');
+      }
+    }
+    expect(mchatScope('pm_review')).toBeNull();
+  });
+  it('the bound apply passes `only` through', () => {
+    const c = rows.find((r) => r.id === 'ap-add-weight-one')!;
+    const w = world(c);
+    const ctx: Ctx = { script: {}, calls: [], bucket: new Map(), cache: new Map() };
+    const h = hooksOf(c, ctx);
+    const act = w.db.get('SELECT * FROM cycles WHERE id=?', [c.act]) as Row;
+    const s = w.db.get('SELECT * FROM pm_bu_kpis WHERE id=?', [c.setup]) as Row;
+    const people = (c.people as number[]).map((u) => ({ ...(w.db.get('SELECT * FROM users WHERE id=?', [u]) as Row) }));
+    const out = bindBuApply(w.db, h).buKpiApply({ id: 1 }, act, s, people, people[0]!.id as number, null as never) as Row;
+    expect(out.added).toBe(1);
+    w.sq.close();
   });
   it('wires bindBuApply onto the hooks and the apply runs through them', () => {
     const c = rows.find((r) => r.kind === 'apply')!;
