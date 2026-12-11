@@ -389,6 +389,39 @@ for cid, g, pl, marks, ru in (
         ("a1-rows-cols", ["a1-rows", "a1-cols"], payload(PEOPLE), {"11": MK("AE", "High", "Star")}, RU)):
     one(cid, g, "_tb_r2_as_round1", pl, {"$marks": marks}, ru, pin=[0])
 
+# ---------------- the company pick (_tb_pick_company / _journey_talent_box_company), the empty-population scope, window_state (Opus re-review 12 Dec, finding 2)
+COCALL = lambda **kw: call("_journey_talent_box_company", **dict({"me": 3}, **kw))   # noqa: E731
+LK = lambda co: dict(LOCKROWS[0], company=co)   # noqa: E731
+PKW = lambda *locked: W(ALLRD, talent_box_bu_locks=[LK(c) for c in locked])   # noqa: E731
+case("pk-first-unlocked", ["pk-next-unlocked"], [COCALL()], PKW("CoA"), {"scope_tier": "bgceo"})            # no company asked, the first unit is BU-locked: the next one still to lock
+case("pk-none-locked", ["pk-next-unlocked"], [COCALL()], PKW(), {"scope_tier": "bgceo"})
+case("pk-all-locked", ["pk-all-locked"], [COCALL()], PKW("CoA", "CoB", "CoC", "CoD"), {"scope_tier": "bgceo"})   # every unit locked: back to the first
+case("pk-whole-locked", ["pk-whole"], [COCALL()], PKW("CoA"), {"scope_tier": "bgceo"}, b1.LOCKED)            # the whole BG locked: the first unit, whatever the BU locks
+case("pk-no-units", ["pk-no-units"], [COCALL()], PKW(), {"scope_tier": "bgceo"}, dict(b1.ctx(None, None), population=[{"id": 16, "company": None, "business_group": "BGA"}]))
+case("pk-no-scope", ["pk-no-scope"], [COCALL(values={"company": "CoQ"})], PKW(), {"scope_tier": None})      # no BG CEO scope: what was asked comes back untouched
+case("pk-strip", ["jc-strip"], [COCALL(values={"company": " CoC "})], PKW(), {"scope_tier": "bgceo"})
+case("pk-cache-company", ["jc-cache-set"], [COCALL(values={"company": "CoA"}, cache={"_tb_company": "CoC"})], PKW(), {"scope_tier": "bgceo"})
+case("pk-cache-blank", ["jc-cache-empty"], [COCALL(values={"company": "CoC"}, cache={"_tb_company": ""})], PKW("CoA"), {"scope_tier": "bgceo"})   # a blank switch is still a switch: the default pick, not the form's company
+case("pk-no-request", ["jc-no-request"], [COCALL(values={"company": "CoC"}, noRequest=True)], PKW(), {"scope_tier": "bgceo"})
+# the scope with a population of no one is no scope; a refused resolve is no scope
+case("gate-pop-empty", ["gate-pop-empty"], [call("_journey_talent_box_scope", DB, U(3))], PUSH, {"scope_tier": "bgceo"}, dict(b1.ctx(None, None), population=[]))
+case("gate-resolve-abort", ["gate-resolve-abort"], [call("_journey_talent_box_scope", DB, U(3))], PUSH, {"scope_tier": "bgceo", "resolve_abort_at": 1})
+# window_state over cycle_windows rows (cycle 8 = the active cycle); an undated part of an open-by-date cycle is not open yet
+CYO = [dict(c_, open_by_date=1) if c_["id"] == C else c_ for c_ in CYCLES]
+WS = lambda cid, g, rows, obd: case(cid, g, [call("window_state", DB, "tb_bgceo")], W([rd(1, "CoA")], cycles=CYO if obd else CYCLES,   # noqa: E731
+                                                                                       cycle_windows=[dict({"cycle_id": C, "cell": "tb_bgceo"}, **r) for r in rows]))
+WS("ws-undated-obd", ["ws-undated-obd"], [], True)
+WS("ws-undated-obd-row", ["ws-undated-obd"], [{"opens_at": None, "closes_at": None}], True)
+WS("ws-dated-obd", ["ws-dated-obd"], [{"opens_at": "2020-01-01 00:00:00"}], True)
+WS("ws-undated-plain", ["ws-undated-plain"], [], False)
+WS("ws-not-open", ["ws-not-open"], [{"opens_at": "2099-01-01 00:00:00"}], False)
+WS("ws-closed", ["ws-closed"], [{"opens_at": "2020-01-01 00:00:00", "closes_at": "2020-02-01 00:00:00"}], False)
+WS("ws-open-window", ["ws-closed"], [{"opens_at": "2020-01-01 00:00:00", "closes_at": "2099-01-01 00:00:00"}], False)
+# a joined unit whose lead's row and follower's row differ: the lead's row wins
+one("rb-join-rows-differ", ["rb-join-lead-row"], "_tb_rounds_for_bg", DB, P, "BGA",
+    world=W([rd(1, "CoA", actual=5.0, forecast_pct=4.0, curve_after="positive"), rd(2, "CoB", actual=9.0, forecast_pct=7.5, curve_after="normal", due_at=PAST)],
+            calib_unit_joins=JB(C)))
+
 if __name__ == "__main__":
     ids = [c["id"] for c in CASES]
     assert len(ids) == len(set(ids)), "duplicate case ids"

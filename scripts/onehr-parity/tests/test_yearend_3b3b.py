@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import yearend_3b3b as Y  # noqa: E402
+import yearend_2  # noqa: E402
 
 Y.slice_a.require_python_pin("test yearend 3b3b")
 REPO = os.environ.get("ONEHR_REPO", Y.slice_a.DEFAULT_REPO)
@@ -30,13 +31,14 @@ def many(name, old, new, *guards):
 RB, OP, R1, DAY, PU, UV = ("_tb_rounds_for_bg", "_tb_round_open_pushed", "_tb_round1_view", "_tb_round_day", "_tb_round_pushed", "_tb_round_unit_view")
 BV, ST, PC, PW, BR, SY = ("_tb_round_bg_view", "_tb_round_steps", "_tb_round_perf_curve", "_tb_round_pat_words", "_tb_round_brief", "_tb_round_say")
 CD, A1, INI = "_tb_r2_curve_dict", "_tb_r2_as_round1", "_tb_initials"
+WS, OB = "window_state", "cycle_opens_by_date"
 CP, PS, NO, OF, UA, UC = "calibration_population_sql", "participant_sql", "no360_sql", "offline_part_sql", "urole_allows_sql", "urole_confirmed_sql"
 GR, CT, CS, JS, JR, HM, JC, PK = ("get_calib_rule", "calib_tolerance", "calib_tol_size", "_journey_talent_box_scope", "_jtb_scope_raw",
                                   "_tb_hidden_msg", "_journey_talent_box_company", "_tb_pick_company")
 
 EQUIVALENT = (
     ('_tb_rounds_for_bg', 'GROUP BY company ORDER BY company', 'GROUP BY company ORDER BY company DESC', ('rb-order',)),   # rows come back per company into a dict (counts_of) and the loop runs over sorted(counts_of): the SQL order never reaches the result
-    ('_tb_rounds_for_bg', 'rel_cos.add(r[0] or "")', 'rel_cos.add(r[0])', ('rb-rel-nocompany',)),   # a released person's blank company (None vs ''): members are non-empty companies, so neither value ever matches one
+    ('_tb_rounds_for_bg', 'rel_cos.add(r[0] or "")', 'rel_cos.add(r[0])', ('rb-rel-nocompany',)),   # a released person's blank company (None vs ''): members are non-empty companies, so neither value ever matches one (holds while no calib_unit_joins.company is '': the DDL allows it, but the join writers take a company from the unit list, which holds non-empty companies only)
     ('_tb_rounds_for_bg', '(_myt(due) or "")[:10] if due else ""', '(_myt(due) or "")[:10]', ('rb-due-empty',)),   # _myt of a falsy lock-by time is falsy, so (x or '')[:10] is '' either way
     ('_tb_round1_view', 'if not ids:\n        return {}', 'if False:\n        return {}', ('r1-empty',)),   # an empty IN () list matches no row in SQLite, so the result is {} either way
     ('_tb_round_day', 'if raw_utc else None', 'if raw_utc is not None else None', ('day-empty',)),   # '' and None both give a falsy parse and the day is ''; no caller passes a non-empty value that is falsy
@@ -49,7 +51,6 @@ EQUIVALENT = (
     ('_tb_round_bg_view', 'if unit_co and (', 'if (', ('bv-on-empty',)),   # a blank or None unit never equals a key and is never in a member list (members are non-empty companies)
     ('_tb_round_bg_view', '(want1 and on and marks)', '(want1 and marks)', ('bv-tab-needs-unit',)),   # marks are read only from the unit on screen: with no unit, marks is empty and the tab is 2 either way
     ('_tb_round_steps', '_tb_round_day(on=r2["lock_by"]) if r2["lock_by"] else ""', '_tb_round_day(on=r2["lock_by"])', ('st-lock-by-empty',)),   # on='' is falsy so _tb_round_day falls through to a None time and gives ''
-    ('_tb_round_brief', 'elif on["state"] == "due":', 'elif on["state"] != "locked":', ('br-due',)),   # the states are open, due or locked and open is taken first, so 'not locked' there means due
     ('_tb_r2_curve_dict', '"band_order": list(order)', '"band_order": order', ('cd-fields',)),   # list(order) is a copy of a list that is only read: equal in the result
     ('_tb_r2_as_round1', 'if mk and mk["perf"] and mk["pot"] and', 'if mk and mk["perf"] and', ('a1-mark-complete',)),   # a mark with no performance or no potential builds a cell key that is no cell of the box (cells hold real band pairs only), so the next test stops it
     ('_tb_r2_as_round1', 'if mk and mk["perf"] and mk["pot"] and', 'if mk and mk["pot"] and', ('a1-mark-complete',)),
@@ -66,8 +67,49 @@ def _proof_st_tier(ns):
     return ns["_tb_round_steps"](None, {"id": 3})
 
 
+def _proof_br_due(ns):   # a unit in 'waiting' never reaches the brief (_tb_round_pushed shows open / due / locked only): handed one directly, the mutant calls it closed
+    v = {"label": "Alpha", "state": "waiting", "forecast": "85%", "actual": "62%", "before": "Normal", "after": "Positive", "due": "Wed 9 Dec", "locked": "Tue 8 Dec"}
+    return ns["_tb_round_brief"]({"round2": {"units": [v], "unit": v, "tab": "2"}})
+
+
+def _proof_pk_group(ns):   # the Group Chief's scope ('group') is unreachable while _tb_group_mode is pinned False
+    ns["_journey_talent_box_scope"] = lambda db, u, **kw: ("group", {"group_id": 1}, {"population": [], "period": {"id": 7}, "business_group": "BGA",
+                                                                                      "pm_session": None, "pot_session": None})
+    ns["_tb_companies"] = lambda ctx: ["CoA"]
+    ns["_tb_bu_locks"] = lambda db, pid, bg: set()
+    return ns["_tb_pick_company"]("CoZ")
+
+
+def _two_tiers(ns, abort_first):
+    from yearend_3b1 import FakeHTTPException
+    ns["calibration_tier_of"] = lambda db, u: [("bgceo", "BGA"), ("bgceo", "BGB")]
+    seen = []
+
+    def resolve(db, u, tier, admin_view=False, **kw):
+        seen.append(kw.get("bg"))
+        if abort_first and len(seen) == 1:
+            raise FakeHTTPException()
+        return {"population": [{"id": 1, "company": "CoA"}], "period": {"id": 7}, "business_group": kw.get("bg")}
+    ns["_talent_box_resolve"] = resolve
+    ns["_req"]["cache"] = {}
+    db = ns["get_db"]()
+    return ns["_jtb_scope_raw"](db, yearend_2.user(db, 3)), seen
+
+
+def _proof_jr_break(ns):   # one BG CEO seat per person here (calibration_tier_of is a seam): with two, the first resolvable seat wins and the loop stops
+    return _two_tiers(ns, False)
+
+
+def _proof_jr_continue(ns):   # a refused first seat moves on to the next
+    return _two_tiers(ns, True)
+
+
 CLOSURE_ONLY = (
     ('_tb_round_steps', 'if not sc or sc[0] != "bgceo":', 'if not sc:', ('st-tier',), _proof_st_tier),
+    ('_tb_round_brief', 'elif on["state"] == "due":', 'elif on["state"] != "locked":', ('br-due',), _proof_br_due),
+    ('_tb_pick_company', 'if sc[0] == "group":', 'if False:', ('pk-group',), _proof_pk_group),
+    ('_jtb_scope_raw', 'out = ("bgceo", {"bg": key}, ctx)\n                break', 'out = ("bgceo", {"bg": key}, ctx)', ('jr-break',), _proof_jr_break),
+    ('_jtb_scope_raw', 'except HTTPException:\n                continue', 'except HTTPException:\n                break', ('jr-continue',), _proof_jr_continue),
 )
 
 # Tags that falsify no text of their own: the positive "it works" tags and the gates that live in a shim or an earlier slice.
@@ -319,6 +361,25 @@ MUTANTS = (
     *many(JR, 'if _calib_assist_on(u) and cycle_module_on("tm", db) and active_pm_period(db):\n        for tier', 'if _calib_assist_on(u) and cycle_module_on("tm", db):\n        for tier', "gate-period"),
     *many(JC, "return _tb_pick_company(ov if", "return (ov if", "st-unit-pick"),
     *many(PK, "if want in cos:\n        return want", "if False:\n        return want", "st-unit-pick"),
+    # the company pick, the scope gates, window_state (Opus re-review 12 Dec)
+    *many(PK, "if not sc:\n        return want", "if False:\n        return want", "pk-no-scope"),
+    *many(PK, "(None if whole else next((c for c in cos if c not in bul), None))", "next((c for c in cos if c not in bul), None)", "pk-whole"),
+    *many(PK, "else next((c for c in cos if c not in bul), None)", "else next((c for c in cos), None)", "pk-next-unlocked"),
+    *many(PK, 'or (cos[0] if cos else ""))', 'or "")', "pk-all-locked"),
+    *many(PK, '(cos[0] if cos else "")', "cos[0]", "pk-no-units"),
+    *many(JC, 'if not has_request_context():\n        return ""', 'if False:\n        return ""', "jc-no-request"),
+    *many(JC, "ov if ov is not None else", "ov if ov else", "jc-cache-empty"),
+    *many(JC, '_req_cache().get("_tb_company")', "None", "jc-cache-set"),
+    *many(JC, '(request.values.get("company") or "").strip()', '(request.values.get("company") or "")', "jc-strip"),
+    *many(JR, 'if ctx and ctx.get("population"):\n                out = ("bgceo"', 'if ctx:\n                out = ("bgceo"', "gate-pop-empty"),
+    *many(JR, 'except HTTPException:\n                continue', 'except ValueError:\n                continue', "gate-resolve-abort"),
+    *many(WS, "if not o and cycle_opens_by_date(db, cycle_id):", "if False:", "ws-undated-obd"),
+    *many(WS, "if not o and cycle_opens_by_date(db, cycle_id):", "if cycle_opens_by_date(db, cycle_id):", "ws-dated-obd"),
+    *many(WS, "if not o and cycle_opens_by_date(db, cycle_id):", "if not o:", "ws-undated-plain"),
+    *many(WS, "if o and now < o:", "if False:", "ws-not-open"),
+    *many(WS, 'if c and now > c:\n        return "closed"', 'if False:\n        return "closed"', "ws-closed"),
+    *many(OB, 'v = bool(r and _row_get(r, "open_by_date"))', "v = False", "ws-undated-obd"),
+    *many(RB, "r0 = rs[0] if rs and len(rs) == len(ms) else None", "r0 = rs[-1] if rs and len(rs) == len(ms) else None", "rb-join-lead-row"),
 )
 
 
@@ -367,8 +428,11 @@ class Slice3b3b(unittest.TestCase):
             self.assertEqual(Y.derive(self.src, CASES, (name, old, new)), EXPECTED, "closure-only mutant changed a case")
             direct = []
             for mut in (None, (name, old, new)):
-                ns = Y.namespace(self.src, case0, Y.build_db(case0["world"]), [], mut)
-                direct.append(proof(ns))
+                db = Y.build_db(case0["world"])
+                try:
+                    direct.append(proof(Y.namespace(self.src, case0, db, [], mut)))
+                finally:
+                    db.close()
             self.assertNotEqual(direct[0], direct[1], "closure-only mutant equal on a direct call: %s" % guards[0])
             caught.update(guards)
         self.assertEqual(bad, [])

@@ -14,7 +14,12 @@ Shims (the only invented behaviour; each outside this slice; "seam: not the real
   _calib_assist_on (stubs.assist, default on), cycle_module_on (stubs.tm_on, default on), quick_start_pass (stubs.quick_start),
                    window_closed (stubs.window_msg), calib_scope_units (stubs.units), calibration_tier_of (stubs.scope_tier),
                    _chairlead_req / is_chair / _tb_group_mode / _tb_bu_mode (all False: the BG CEO's view only), _talent_box_resolve and
-                   active_pm_period (earlier layers: the case ctx; stubs.no_period).
+                   active_pm_period (earlier layers: the case ctx; stubs.no_period), active_cycle_id (the 3b-1 stub: cycle 8, stubs.active_cycle).
+  _setting is the real def without its per-request memo and its sqlite3.Error fallback (neither reachable here); the only hand-written def.
+TWO ACTIVE CYCLES in one world, on purpose: the real participant rule reads `cycles WHERE is_active=1` (the live seed's cycle 1: cycle_exclusions,
+offline_results, cycle_participants rows use cycle_id 1), while active_cycle_id() is the stub (cycle 8) and window_dates / window_state, the joins,
+the releases, the sessions and cycle_opens_by_date all read that one. OneHR has one active cycle; the split is a harness artefact (a TS port
+feeds the population rule cycle 1's facts and every other reader the "active cycle" port).
   leader_ability_off / leader_tier_ability / url_for  as 3b-3 part 1 (stubs.ability_off; "bg.fit"; "/name?k=v").
   request / has_request_context / _req_cache  per call: {"values": {...}} fills request.values, {"noRequest": true} is no request
                    context, a fresh cache each call unless {"sameRequest": true} keeps the previous call's (the cache proof).
@@ -167,6 +172,7 @@ def _calls(ns, db, hooks, case):
         if not c.get("sameRequest"):
             req["cache"] = {}
         req["on"] = not c.get("noRequest")
+        req["cache"].update(json.loads(json.dumps(c.get("cache", {}))))   # a value the page's own code put in the request cache earlier (the company the agent switched to)
         if not c.get("sameRequest"):
             ns["g"] = types.SimpleNamespace()   # flask.g: the window / open-by-date caches live for one request
         who = c.get("me") or next((a["$user"] for a in c.get("args", []) if isinstance(a, dict) and len(a) == 1 and "$user" in a), None)
