@@ -40,7 +40,7 @@ export interface Round2Env {
 }
 
 /** What one entry point needs from the store. */
-interface Need {
+export interface Need {
   periods?: readonly number[];
   roundIds?: readonly number[];
   cycles?: readonly number[];
@@ -50,7 +50,7 @@ interface Need {
 
 const rank = (a: R2Row, b: R2Row): number => (a.business_group < b.business_group ? -1 : a.business_group > b.business_group ? 1 : a.company < b.company ? -1 : a.company > b.company ? 1 : 0);
 
-async function snapshot(store: Round2Store, env: Round2Env, need: Need): Promise<R2Ports> {
+export async function snapshot(store: Round2Store, env: Round2Env, need: Need): Promise<R2Ports> {
   const joins = await store.joinRows();
   const byPeriod = new Map<number, readonly R2Row[]>();
   for (const id of new Set(need.periods ?? [])) byPeriod.set(id, [...(await store.roundsOfPeriod(id))].sort(rank));
