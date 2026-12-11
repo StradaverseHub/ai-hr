@@ -33,6 +33,7 @@ from datetime import date
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+import live_ddl  # noqa: E402
 import slice_a  # noqa: E402
 import yearend_2  # noqa: E402
 import yearend_3b1  # noqa: E402
@@ -58,11 +59,28 @@ SHOWN = (("tb_rounds", "id"), ("tb_round1_marks", "round_id, subject_id"), ("tal
 def load(repo):
     app = slice_a.git_show(repo, SHA, "app.py")
     a, order = slice_a.pick(app, APP_DEFS, APP_CONSTANTS)
+    live_ddl.set_source(app)
     return {"app": a, "app_order": order, "fileSha256": {"app.py": slice_a.sha256(app)}}
 
 
+WORLD_TABLES = (yearend_2.TABLES + yearend_3b1.EXTRA_TABLES + yearend_3b2.EXTRA_TABLES + yearend_3b3.EXTRA_TABLES)
+
+
 def build_db(world):
-    return yearend_3b3.build_db(world)
+    """OneHR's own live schema (SCHEMA + _ensure_runtime_schema, foreign keys ON), not the hand-written subset: a row the live
+    database would refuse fails the case here. Rows go in the order of WORLD_TABLES; a table outside it is an error."""
+    unknown = set(world) - set(WORLD_TABLES)
+    if unknown:
+        raise KeyError("world table(s) not loaded: %s" % sorted(unknown))
+    db = live_ddl.connect()
+    for t in WORLD_TABLES:
+        for row in world.get(t, []):
+            if t == "users":   # the live account row's identity columns, which no function here reads; a placeholder, never a credential
+                row = dict({"username": "syn%s" % row["id"], "password_hash": "x"}, **row)
+            cols = sorted(row)
+            db.execute("INSERT INTO %s(%s) VALUES (%s)" % (t, ",".join(cols), ",".join("?" * len(cols))), [row[c] for c in cols])
+    db.commit()
+    return db
 
 
 def namespace(src, case, db, hooks, mutate=None):

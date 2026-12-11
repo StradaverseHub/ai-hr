@@ -3428,7 +3428,7 @@
         {
          "id": 1,
          "period_id": 7,
-         "cycle_id": null,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
@@ -3437,7 +3437,7 @@
         {
          "id": 2,
          "period_id": 99,
-         "cycle_id": null,
+         "cycle_id": 99,
          "business_group": "BGA",
          "company": "CoC",
          "locked_at": "2026-12-01 01:00:00",
@@ -3446,7 +3446,7 @@
         {
          "id": 3,
          "period_id": 7,
-         "cycle_id": null,
+         "cycle_id": 8,
          "business_group": "BGB",
          "company": "CoD",
          "locked_at": "2026-12-01 01:00:00",
@@ -6659,7 +6659,7 @@
         {
          "id": 1,
          "period_id": 7,
-         "cycle_id": null,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
@@ -7404,7 +7404,7 @@
         {
          "id": 1,
          "period_id": 7,
-         "cycle_id": null,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoB",
          "locked_at": "2026-12-01 01:00:00",
@@ -7413,7 +7413,7 @@
         {
          "id": 2,
          "period_id": 7,
-         "cycle_id": null,
+         "cycle_id": 8,
          "business_group": "BGA",
          "company": "CoA",
          "locked_at": "2026-12-01 01:00:00",

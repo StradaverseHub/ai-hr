@@ -38,8 +38,11 @@ def rd(i, co, **kw):
     return R(i, co, **dict(dict(actual=5.0, mode="bgceo", due_at=FUT, curve_before="normal", curve_after="positive"), **kw))
 
 
+CYCLES = [{"id": i, "code": "SYN-%d" % i, "name": "Synthetic cycle %d" % i} for i in (P, C, 98, 99)]   # live FKs: a release, a figure or a session names a cycle
+
+
 def W(rounds=(), **t):
-    return dict({"users": USERS + POPU, "tb_rounds": list(rounds)}, **t)
+    return dict({"users": USERS + POPU, "tb_rounds": list(rounds), "cycles": CYCLES}, **t)
 
 
 STATES = W([rd(1, "CoA"), rd(2, "CoB", due_at=PAST), rd(3, "CoC", locked_at=LOCK), rd(4, "CoD", mode="admin", due_at=None)])
@@ -91,16 +94,15 @@ one("rb-figures", ["rb-forecast-text", "rb-actual-text", "rb-pat", "rb-pat-scope
 one("rb-pat-only", ["rb-forecast-text", "rb-pat"], "_tb_rounds_for_bg", DB, P, "BGA",
     world=W([], pm_pbt_achievement=[{"cycle_id": P, "business_group": "BGA", "company": "CoA", "achievement_pct": 0.125},
                                     {"cycle_id": P, "business_group": "BGA", "company": "CoB", "achievement_pct": 12.345},
-                                    {"cycle_id": P, "business_group": "BGA", "company": "CoC", "achievement_pct": 100.0},
-                                    {"cycle_id": P, "business_group": "BGA", "company": "CoD", "achievement_pct": None}]))
+                                    {"cycle_id": P, "business_group": "BGA", "company": "CoC", "achievement_pct": 100.0}]))   # CoD: no row (live: NOT NULL)
 for cid, due, g in (("rb-due-utc", FUT, ["rb-due"]), ("rb-due-cross-day", LATE, ["rb-due", "rb-due-myt"]), ("rb-due-null", None, ["rb-due-empty"]),
                     ("rb-due-blank", "", ["rb-due-empty"])):
     one(cid, g, "_tb_rounds_for_bg", DB, P, "BGA", world=W([rd(1, "CoA", due_at=due)]))
-LOCKROWS = [{"period_id": P, "business_group": "BGA", "company": "CoB", "locked_at": LOCK, "locked_by": 3},
-            {"period_id": 99, "business_group": "BGA", "company": "CoC", "locked_at": LOCK, "locked_by": 3},
-            {"period_id": P, "business_group": "BGB", "company": "CoD", "locked_at": LOCK, "locked_by": 3}]
+LOCKROWS = [{"period_id": P, "cycle_id": C, "business_group": "BGA", "company": "CoB", "locked_at": LOCK, "locked_by": 3},
+            {"period_id": 99, "cycle_id": 99, "business_group": "BGA", "company": "CoC", "locked_at": LOCK, "locked_by": 3},
+            {"period_id": P, "cycle_id": C, "business_group": "BGB", "company": "CoD", "locked_at": LOCK, "locked_by": 3}]
 ALLRD = [rd(1, "CoA"), rd(2, "CoB"), rd(3, "CoC"), rd(4, "CoD")]
-SES = lambda t, cyc, tier="bgceo", key="BGA", at=LOCK: {"cycle_id": cyc, "tier": tier, "scope_key": key, "business_group": "BGA", "locked_at": at}   # noqa: E731,E501
+SES = lambda t, cyc, tier="bgceo", key="BGA", at=LOCK: {"cycle_id": cyc, "tier": tier, "scope_key": key, "business_group": "BGA", "scope_label": "Synthetic scope", "locked_at": at}   # noqa: E731,E501
 one("rb-bu-locks", ["rb-bu-lock", "rb-bu-lock-scope"], "_tb_rounds_for_bg", DB, P, "BGA", world=W(ALLRD, talent_box_bu_locks=LOCKROWS))
 one("rb-whole-lock", ["rb-whole", "rb-whole-both"], "_tb_rounds_for_bg", DB, P, "BGA",
     world=W(ALLRD, pm_calibration_sessions=[SES("pm", P)], calibration_sessions=[SES("c", C)]))
@@ -112,18 +114,18 @@ for cid, pm, cs, g in (("rb-whole-pm-only", [SES("pm", P)], [], ["rb-whole-both"
     one(cid, g, "_tb_rounds_for_bg", DB, P, "BGA", world=W(ALLRD, pm_calibration_sessions=pm, calibration_sessions=cs))
 RELW = lambda **t: W(ALLRD, **t)   # noqa: E731
 one("rb-release-three-tables", ["rb-rel-leader", "rb-rel-result", "rb-rel-talent", "rb-rel-cycles"], "_tb_rounds_for_bg", DB, P, "BGA",
-    world=RELW(leader_releases=[{"subject_id": 11, "cycle_id": P}], result_releases=[{"subject_id": 13, "cycle_id": C}],
+    world=RELW(leader_releases=[{"subject_id": 11, "kind": "pm", "cycle_id": P}], result_releases=[{"subject_id": 13, "kind": "pm", "cycle_id": C}],
                talent_releases=[{"subject_id": 14, "cycle_id": 99}]))
 one("rb-release-talent", ["rb-rel-talent", "rb-rel-bg"], "_tb_rounds_for_bg", DB, P, "BGA",
     world=RELW(talent_releases=[{"subject_id": 15, "cycle_id": C}, {"subject_id": 16, "cycle_id": C}]))
 one("rb-release-none", ["doc-rb-release-none"], "_tb_rounds_for_bg", DB, P, "BGA", world=RELW())
-one("rb-release-nocompany", ["rb-rel-nocompany"], "_tb_rounds_for_bg", DB, P, "BGA", world=RELW(leader_releases=[{"subject_id": 17, "cycle_id": P}]))
+one("rb-release-nocompany", ["rb-rel-nocompany"], "_tb_rounds_for_bg", DB, P, "BGA", world=RELW(leader_releases=[{"subject_id": 17, "kind": "pm", "cycle_id": P}]))
 JB = lambda cyc, lead="CoA", mem=("CoA", "CoB"), cof="CoA": [   # noqa: E731
     {"cycle_id": cyc, "business_group": "BGA", "company": m, "lead": lead, "curve_of": cof if m == mem[0] else None} for m in mem]
 one("rb-join-cycle", ["rb-join-seen", "rb-join-people", "rb-join-lock-all", "rb-join-release", "rb-bu-lock"], "_tb_rounds_for_bg", DB, P, "BGA",
     world=W([rd(1, "CoA"), rd(2, "CoB"), rd(3, "CoC")], calib_unit_joins=JB(C),
             talent_box_bu_locks=[LOCKROWS[0]], pm_pbt_achievement=[{"cycle_id": P, "business_group": "BGA", "company": "CoA", "achievement_pct": 60.0}],
-            result_releases=[{"subject_id": 13, "cycle_id": C}]))
+            result_releases=[{"subject_id": 13, "kind": "pm", "cycle_id": C}]))
 one("rb-join-period-only", ["rb-join-cycle-id"], "_tb_rounds_for_bg", DB, P, "BGA", world=W([rd(1, "CoA"), rd(2, "CoB")], calib_unit_joins=JB(P)))
 one("rb-join-no-cycle", ["rb-join-cycle-id", "rb-cycle-fallback"], "_tb_rounds_for_bg", DB, P, "BGA", world=W([rd(1, "CoA"), rd(2, "CoB")], calib_unit_joins=JB(P)),
     stubs={"active_cycle": None})
