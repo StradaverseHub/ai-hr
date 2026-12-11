@@ -147,6 +147,7 @@ export function readPm(h: PmReadHooks, userId: number, reportId: number): PmData
   }
   const { mine, minePrev, selfPrev } = h.memberPreviews(reportId, period.id, userId);
   const lines: PmLine[] = mine.map((t) => {
+    // (`t.result ?` would be equivalent here: an empty result has no actual_value either; pyObj kept to read as OneHR.)
     const rv = pyObj(t.result) ? (t.result as { actual_value?: number | null }).actual_value ?? null : null;
     const keyed = rv !== null;   // a rating shows only once a real result is keyed
     const ob = Boolean(t.on_behalf);
@@ -221,6 +222,7 @@ export function readTm(h: TmReadHooks, userId: number, reportId: number): TmData
   const unsub = status !== 'submitted' && status !== 'reviewed';
   const behalfWhy = unsub ? h.behalfState(userId, cid, reportId, status) : null;
   const behalfOpen = unsub && behalfWhy === null;
+  // Text fields below use `x || ''` as Python's `x or ""`; on a string | null field `??` would be equivalent (mutation sweep).
   const actionable = status === 'submitted' || behalfOpen;
   // The employee's answers reach the manager only once SHARED (submitted, not on their behalf), or as saved-on-behalf.
   const shared = (status === 'submitted' || status === 'reviewed') && !ob;

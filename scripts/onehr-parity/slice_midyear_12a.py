@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import re
+import sqlite3
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,9 +55,13 @@ class _Db:
             mr = w.get("managerRemark")
             return _Rows([{"remark": mr}] if mr is not None else [])
         if "FROM pm_overall_remarks" in sql:
-            # the real SQL: draft=0 AND TRIM(COALESCE(remark,''))<>'' (SQLite TRIM removes spaces only), first row
-            return _Rows([r for r in w.get("remarkRows", [])
-                          if r.get("draft") is not None and r["draft"] == 0 and (r.get("remark") or "").strip(" ") != ""])
+            # OneHR's own SQL, run on an in-memory SQLite of the case's rows (its TRIM removes spaces only)
+            m = sqlite3.connect(":memory:")
+            m.row_factory = sqlite3.Row
+            m.execute("CREATE TABLE pm_overall_remarks (cycle_id INTEGER, subject_id INTEGER, draft INTEGER, remark TEXT)")
+            for r in w.get("remarkRows", []):
+                m.execute("INSERT INTO pm_overall_remarks VALUES (?,?,?,?)", (params[0], params[1], r.get("draft"), r.get("remark")))
+            return _Rows([dict(x) for x in m.execute(sql, params).fetchall()])
         if "FROM tc_assessments WHERE subject_id" in sql:
             a = w.get("assessment")
             return _Rows([dict({"on_behalf": 0}, **a)] if a else [])
@@ -217,7 +222,7 @@ def derive(src, cases, mutate=None):
         elif k == "profiles":
             out[c["id"]] = _profiles(ns, c)
         elif k == "constants":
-            out[c["id"]] = {"PM_BAND_ORDER": ns["PM_BAND_ORDER"], "PM_CAREER_MOBILITY": ns["PM_CAREER_MOBILITY"],
+            out[c["id"]] = {"PM_BAND_ORDER": ns["PM_BAND_ORDER"], "PM_CAREER_MOBILITY": list(ns["PM_CAREER_MOBILITY"]),
                             "TC_ANSWER_LABELS": ns["TC_ANSWER_LABELS"], "TEAM_DIRECT_STAGES": list(ns["_TEAM_DIRECT_STAGES"])}
         elif k == "helper":   # the small pure helpers, called with the case's own arguments
             a = c["args"]
