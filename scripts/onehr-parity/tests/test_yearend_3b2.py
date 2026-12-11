@@ -61,6 +61,10 @@ MUTANTS = (
     *many(LRE, "if not reason:", "if False:", "lr-direct"),
     # a business group that is not in org_map is "no units" (a refusal), never a KeyError
     *many(SAVE, "company not in org_map(db).get(bg, []):", "company not in org_map(db)[bg]:", "as-unit"),
+    # review fixes 2026-12-11: a bg that is no key of the map ("__proto__", "constructor") is no unit of it; and the lock rows of the other units go in sorted order
+    *many(SAVE, "company not in org_map(db).get(bg, []):", "company not in org_map(db)[bg]:", "as-unit-proto"),
+    *many(OPEN, 'for c in sorted({(p["company"] or "") for p in ctx["population"] if p["company"]}) if c not in members]',
+          'for c in sorted({(p["company"] or "") for p in ctx["population"] if p["company"]}, reverse=True) if c not in members]', "op-whole-others-sorted"),
     *many(OPEN, "company not in org_map(db).get(bg, []):", "company not in org_map(db)[bg]:", "op-unit"),
     *many(REM, "company not in org_map(db).get(bg, []):", "company not in org_map(db)[bg]:", "rm-unit"),
     *many(LCK, "company not in org_map(db).get(bg, []):", "company not in org_map(db)[bg]:", "lk-unit"),

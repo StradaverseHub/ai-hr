@@ -893,6 +893,62 @@
    }
   },
   {
+   "id": "as-unit-proto-bg",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       false,
+       "That isn't a business unit of this cycle."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "talent_box_bu_locks": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": null,
+         "business_group": "BGA",
+         "company": "CoA",
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "as-unit-constructor-bg",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       false,
+       "That isn't a business unit of this cycle."
+      ],
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "talent_box_bu_locks": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": null,
+         "business_group": "BGA",
+         "company": "CoA",
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "as-ctx-abort",
    "expected": {
     "calls": [
@@ -9535,6 +9591,186 @@
   },
   {
    "id": "op-whole-no-unitless",
+   "expected": {
+    "calls": [
+     {
+      "ret": [
+       true,
+       "Round 2 is open for Alpha: sent to the BG CEO to lock by 17 Dec 2026. Emailed the BG CEO."
+      ],
+      "hooks": [
+       [
+        "windowState",
+        "tb_bgceo",
+        8
+       ],
+       [
+        "notify",
+        1,
+        "BGA",
+        [
+         [
+          "CoA",
+          "bgceo",
+          "2026-12-17 15:59:59"
+         ]
+        ],
+        8,
+        false
+       ],
+       [
+        "writeSkips",
+        8,
+        [],
+        false
+       ]
+      ],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": "set",
+         "opened_by": 1,
+         "remark": "Reason",
+         "due_at": "2026-12-17 15:59:59",
+         "cleared_bg_lock": 1,
+         "emailed_at": "set",
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ],
+       "talent_box_bu_locks": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoB",
+         "locked_at": "set",
+         "locked_by": 3
+        },
+        {
+         "id": 2,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoC",
+         "locked_at": "set",
+         "locked_by": 3
+        },
+        {
+         "id": 3,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoD",
+         "locked_at": "set",
+         "locked_by": 3
+        }
+       ],
+       "pm_calibration_sessions": [
+        {
+         "id": 1,
+         "cycle_id": 7,
+         "tier": "bgceo",
+         "scope_key": "BGA",
+         "business_group": null,
+         "scope_label": null,
+         "locked_at": null,
+         "locked_by": null
+        },
+        {
+         "id": 2,
+         "cycle_id": 7,
+         "tier": "bgceo",
+         "scope_key": "BGB",
+         "business_group": null,
+         "scope_label": null,
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        },
+        {
+         "id": 3,
+         "cycle_id": 7,
+         "tier": "buceo",
+         "scope_key": "BGA",
+         "business_group": null,
+         "scope_label": null,
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        }
+       ],
+       "calibration_sessions": [
+        {
+         "id": 1,
+         "cycle_id": 8,
+         "tier": "bgceo",
+         "scope_key": "BGA",
+         "business_group": null,
+         "scope_label": null,
+         "locked_at": null,
+         "locked_by": null
+        },
+        {
+         "id": 2,
+         "cycle_id": 7,
+         "tier": "bgceo",
+         "scope_key": "BGA",
+         "business_group": null,
+         "scope_label": null,
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        },
+        {
+         "id": 3,
+         "cycle_id": 8,
+         "tier": "buceo",
+         "scope_key": "BGA",
+         "business_group": null,
+         "scope_label": null,
+         "locked_at": "2026-12-01 01:00:00",
+         "locked_by": 3
+        }
+       ],
+       "outbox": [
+        {
+         "id": 1,
+         "kind": "tb_round",
+         "business_group": "BGA",
+         "reminder": 0
+        }
+       ],
+       "activity_log": [
+        {
+         "id": 1,
+         "user_id": 1,
+         "action": "tb_round_open",
+         "detail": "Alpha: Round 2 opened, pushed to the BG CEO to lock by 2026-12-17; the whole group's lock was lifted for it; email to the BG CEO: 1 queued, 0 skipped. Remark: Reason",
+         "target_user_id": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "op-whole-others-unsorted",
    "expected": {
     "calls": [
      {

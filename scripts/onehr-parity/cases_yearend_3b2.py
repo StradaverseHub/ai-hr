@@ -97,6 +97,8 @@ sv("as-figure-before-period", ["as-fig-first"], pct="abc", stubs={"no_period": T
 sv("as-no-period", ["as-period"], stubs={"no_period": True}, world=LOCKED_W)
 sv("as-not-a-unit", ["as-unit"], co="CoZ", world=LOCKED_W)
 sv("as-unit-other-bg", ["as-unit"], co="CoE", world=LOCKED_W)
+sv("as-unit-proto-bg", ["as-unit-proto"], bg="__proto__", world=LOCKED_W)
+sv("as-unit-constructor-bg", ["as-unit-proto"], bg="constructor", world=LOCKED_W)
 sv("as-ctx-abort", ["as-ctx"], stubs={"resolve": "abort"}, world=LOCKED_W)
 sv("as-follow-unit", ["as-follow"], co="CoA", world=W(talent_box_bu_locks=LK("CoA", "CoB"), calib_unit_joins=JN("CoA", ["CoA", "CoB"], "CoB")))
 sv("as-follow-member-ok", ["as-follow"], co="CoB",
@@ -246,6 +248,7 @@ op("op-whole-lock-pm-no-locker-pot-missing", ["op-whole-by-me"], world=dict(WH_W
 op("op-whole-lock-pm-unlocked-pot-null-by", ["op-whole-by-me"], world=dict(WH_W, talent_box_bu_locks=LK("CoA")), ctx=mkctx(None, {"locked_at": LOCK, "locked_by": None}))
 op("op-whole-lock-existing-unit-lock-kept", ["op-whole-ignore"], world=dict(WH_W, talent_box_bu_locks=[dict(LK("CoB", by=9)[0])]), ctx=WHOLE)
 op("op-whole-no-unitless", ["op-whole-unitless"], world=WH_W, ctx=mkctx(PM_S, PM_S, pop=b1.POP[:4]))
+op("op-whole-others-unsorted", ["op-whole-others-sorted"], world=WH_W, ctx=mkctx(PM_S, PM_S, pop=[{"id": 14, "company": "CoD", "business_group": "BGA"}, {"id": 12, "company": "CoB", "business_group": "BGA"}, {"id": 13, "company": "CoC", "business_group": "BGA"}, {"id": 11, "company": "CoA", "business_group": "BGA"}]))
 op("op-whole-joined", ["op-whole-others"], world=dict(WH_W, calib_unit_joins=GRP, tb_rounds=[waiting("CoA"), waiting("CoB", id=2)]), ctx=WHOLE)
 op("op-whole-population-null-company-only", ["op-whole-unitless"], world=WH_W, ctx=mkctx(PM_S, PM_S, pop=[{"id": 11, "company": "CoA", "business_group": "BGA"}, {"id": 16, "company": "", "business_group": "BGA"}]))
 op("op-whole-unlock-sessions-bgceo-only", ["op-whole-tier"], world=WH_W, ctx=WHOLE)

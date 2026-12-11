@@ -141,7 +141,7 @@ const NOT_UNIT = "That isn't a business unit of this cycle.";
 const snap = (d: Round2WriteDeps, need: Need) => snapshot(d.store, d.env, need);
 const relNeed = (ctx: R2Ctx): Need['released'] => ({ ids: ctx.population.map((x) => x.id), cycleIds: [ctx.period!.id, ctx.cycle_id as number] });
 const nowUtc = (d: Round2WriteDeps): string => fmt(utcNow({ nowMyt: () => d.env.nowMyt() }), true);
-const inUnit = (d: Round2WriteDeps, bg: string, company: string): boolean => (d.env.orgMap()[bg] ?? []).includes(company);
+const inUnit = (d: Round2WriteDeps, bg: string, company: string): boolean => { const m = d.env.orgMap(); return Object.hasOwn(m, bg) && (m[bg] ?? []).includes(company); };
 const adminOf = (me: R2User): R2Actor => me as R2Actor;
 
 /** _leader_log: the detail carries the super admin's round remark (_with_super_remark). */
@@ -403,7 +403,8 @@ export class MemoryRound2WriteStore extends MemoryRound2Store implements Round2W
   /** sqlite_sequence for the AUTOINCREMENT tables (the world's own ids count). */
   seq: Record<Autoinc, number>;
   private saved: { t: string; seq: Record<Autoinc, number> } | null = null;
-  constructor(t: WriteTables) {
+  /** @param now the clock a lock row's locked_at default (datetime('now')) reads: the env's, in UTC. */
+  constructor(t: WriteTables, private readonly now: () => string) {
     super(t);
     this.t = t;
     this.seq = { talent_box_bu_locks: 0, outbox: 0, late_passes: 0, pm_pbt_achievement: 0 };
@@ -458,7 +459,7 @@ export class MemoryRound2WriteStore extends MemoryRound2Store implements Round2W
       this.nextId('talent_box_bu_locks'); // SQLite AUTOINCREMENT: an ignored INSERT OR IGNORE still burns its id
       return;
     }
-    this.t.talent_box_bu_locks.push({ id: this.nextId('talent_box_bu_locks'), period_id: periodId, cycle_id: cycleId, business_group: bg, company, locked_at: nowStamp(this), locked_by: by });
+    this.t.talent_box_bu_locks.push({ id: this.nextId('talent_box_bu_locks'), period_id: periodId, cycle_id: cycleId, business_group: bg, company, locked_at: this.now(), locked_by: by });
   }
   async deleteLocks(periodId: number, bg: string, members: readonly string[]): Promise<void> {
     this.t.talent_box_bu_locks = this.t.talent_box_bu_locks.filter((l) => !((l.period_id === periodId || l.cycle_id === periodId) && l.business_group === bg && members.includes(l.company)));
@@ -486,5 +487,3 @@ export class MemoryRound2WriteStore extends MemoryRound2Store implements Round2W
     this.t.activity_log.push({ id: this.nextId('activity_log'), user_id: userId, action, detail, target_user_id: null });
   }
 }
-/** A lock row's locked_at default: datetime('now'); the store has no clock of its own, the dump masks it. */
-const nowStamp = (_s: MemoryRound2WriteStore): string => '2000-01-01 00:00:00';

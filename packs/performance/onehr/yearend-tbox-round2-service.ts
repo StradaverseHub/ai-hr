@@ -188,15 +188,16 @@ export class MemoryRound2Store implements Round2Store {
   async joinRows(): Promise<readonly JoinRow[]> { this.reads.joinRows += 1; return this.w.calib_unit_joins ?? []; }
   async roundById(id: number): Promise<R2Row | null> {
     this.reads.roundById += 1;
-    return (this.w.tb_rounds ?? []).find((r) => r.id === id) ?? null;
+    const r = (this.w.tb_rounds ?? []).find((x) => x.id === id);
+    return r ? { ...r } : null;
   }
   async roundsOfPeriod(periodId: number): Promise<readonly R2Row[]> {
     this.reads.roundsOfPeriod += 1;
-    return (this.w.tb_rounds ?? []).filter((r) => r.period_id === periodId);
+    return (this.w.tb_rounds ?? []).filter((r) => r.period_id === periodId).map((r) => ({ ...r }));
   }
   async roundsOfCycle(id: number): Promise<readonly R2Row[]> {
     this.reads.roundsOfCycle += 1;
-    return (this.w.tb_rounds ?? []).filter((r) => r.period_id === id || r.cycle_id === id);
+    return (this.w.tb_rounds ?? []).filter((r) => r.period_id === id || r.cycle_id === id).map((r) => ({ ...r }));
   }
   async buLockCompanies(periodId: number, bg: string): Promise<readonly string[]> {
     this.reads.buLockCompanies += 1;

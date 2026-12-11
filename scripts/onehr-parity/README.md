@@ -389,12 +389,12 @@ Part B (TS mutants for the 180 guard tags, in the block marked MUTANTS in the te
 
 `yearend_3b2.py` runs the real OneHR writers (cc994df2) `_tb_round_actual_save`, `_tb_round_open`, `_tb_round_remind`, `_tb_round_lock` and the
 seat read `_tb_round_seated`, over the 3b-1 defs and worlds, plus the real `_super_band_remark`, `_pat_figure`, `pm_curve_key_for_pct`, `_late_utc`,
-`_late_reason_error`, `_leader_log` and `_with_super_remark`. `cases-yearend-3b2.json` holds 195 cases (200 guard tags);
+`_late_reason_error`, `_leader_log` and `_with_super_remark`. `cases-yearend-3b2.json` holds 212 cases (206 guard tags);
 `fixtures/yearend-3b2-cc994df2.json` the derived output (`--check`). Each call's result is `{ret, hooks, tables}`: the return, every hook call in order
 (args recorded), and the tables after the call (so a rollback shows as nothing written; `datetime('now')` columns print "set").
 Hooks (stubbed, recorded): `patSave`, `tbRows`, `notify`, `writeSkips` (records whether the transaction was already committed), `windowState`,
 `lateHeldRows`, `lateCheck`, `lateInsert`, `limitRefusal`, `lockUnitCore`. `leaderLog` is the real writer into `activity_log`.
-`tests/test_yearend_3b2.py` runs 243 Python MUTANTS (each must change a case tagged with its guard) plus 11 EQUIVALENT ones, each with its proof.
+`tests/test_yearend_3b2.py` runs 258 Python MUTANTS (each must change a case tagged with its guard) plus 11 EQUIVALENT ones, each with its proof.
 Quirks kept as-is: `_tb_round_open`'s `.get(st, default)` is unreachable; a reminder writes nothing before `notify`, so its rollback cannot be seen; a label over
 464 characters makes the late-pass reason too long and the open fails; a reminder with `queued=0` still stamps `reminded_at` but returns False;
 open calls `writeSkips` after the commit; the whole-group path inserts lock rows for the other units and for "" when someone has no unit; a held
@@ -403,7 +403,7 @@ pass is only ever extended. The TS part is slice 3b-2 TS.
 ## Slice 3b-2 TS (Talent Box Round 2 writers)
 
 `packs/performance/onehr/yearend-tbox-round2-write-service.ts` (+ `MemoryRound2WriteStore`) is held to `fixtures/yearend-3b2-cc994df2.json` by
-`test/onehr-yearend-3b2.test.ts`: 209 of 209 cases match (part A, `a1787173e`). Part B: about 230 hand-written TS source mutants (`loadAny` edits,
-each `from` must match exactly once; helper-module tags via `over`) kill 202 of the 204 guard tags; 2 are EQUIVALENT with proofs: `rm-rows` (with
-no rows, `roundState` is none, so the open check refuses with the same words) and `op-notify-fresh` (the memory store's rows are shared objects that
-`setOpened` mutates in place, so the re-read equals the pre-open rows; a copying store such as SQL must keep the re-read). 417 tests.
+`test/onehr-yearend-3b2.test.ts`: 212 of 212 cases match (part A, `a1787173e`; the Opus review fixes added 3 cases). Part B: about 230 hand-written TS source mutants (`loadAny` edits,
+each `from` must match exactly once; helper-module tags via `over`) kill 205 of the 206 guard tags; 1 is EQUIVALENT with its proof: `rm-rows` (with
+no rows, `roundState` is none, so the open check refuses with the same words). The memory store now returns row copies, as Python's does, so
+`op-notify-fresh` is a killed mutant. 422 tests.

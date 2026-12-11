@@ -11,7 +11,7 @@ import * as sscreen from '../packs/performance/onehr/source-screen';
 import * as tmove from '../packs/performance/onehr/yearend-talent-move-model';
 
 // Year-End slice 3b-2: Talent Box Round 2 writers (OneHR app.py @ cc994df2), held to OneHR's own Python
-// (scripts/onehr-parity/yearend_3b2.py derives the fixture; synthetic rows only). Part A: all 209 cases through a case -> world adapter,
+// (scripts/onehr-parity/yearend_3b2.py derives the fixture; synthetic rows only). Part A: all 212 cases through a case -> world adapter,
 // the hooks stubbed exactly as the oracle stubs them. Part B (the MUTANTS block at the end): a TS mutant per guard tag, or a proved EQUIVALENT.
 interface Call { fn: string; args?: unknown[]; kw?: Record<string, unknown> }
 interface Stubs {
@@ -117,7 +117,7 @@ async function run(c: Case, w: W): Promise<unknown> {
     for (const r of t[name]) if (r.id === null) r.id = ++top;
   }
   for (const name of ['calib_unit_joins', 'leader_releases', 'result_releases', 'talent_releases']) t[name] = (wd[name] ?? []).map((r) => ({ ...r }));
-  const store = new w.MemoryRound2WriteStore(t as never);
+  const store = new w.MemoryRound2WriteStore(t as never, () => nowUtc());
   const env: rsvc.Round2Env = {
     nowMyt: () => st.now ?? DEFAULT_NOW,
     activeCycleId: () => CYCLE_ID,
@@ -268,8 +268,8 @@ const wsvcStub = loadAny(WRITE, [], { './source-screen': STUB_SCREEN }) as unkno
 
 describe('Year-End slice 3b-2: Round 2 writers, TS vs OneHR (cc994df2)', () => {
   it('the fixture covers every case once', () => {
-    expect(CASES).toHaveLength(209);
-    expect(new Set(CASES.map((c) => c.id)).size).toBe(209);
+    expect(CASES).toHaveLength(212);
+    expect(new Set(CASES.map((c) => c.id)).size).toBe(212);
     for (const c of CASES) expect(EXPECTED.has(c.id), c.id).toBe(true);
   });
   for (const c of CASES) {
@@ -321,7 +321,7 @@ const L_CTX = '  if (!ctx) return [false, cwhy as string];\n  // asked as the on
 const L_LIM = "const lim = await d.hooks.limitRefusal(isSuper(me) ? 'super' : 'bgceo', ctx, [lead]);\n  if (lim) return [false, lim];";
 const L_BGCEO = "if (rows[0].mode === 'bgceo' && st === 'open') return [false, `${label} is with the BG CEO until ${lateDisp(rows[0].due_at).split(',')[0]}: they lock it, or you finish it after that day.`];";
 const L_LOCKEDST = "if (st === 'locked') return [false, `Round 2 is already locked for ${label}.`];";
-const INUNIT: Pair = ['(d.env.orgMap()[bg] ?? []).includes(company)', '(d.env.orgMap()[bg]).includes(company)'];
+const INUNIT: Pair = ['Object.hasOwn(m, bg) && (m[bg] ?? []).includes(company)', 'Object.hasOwn(m, bg) && true'];
 const LOGP: Pair = ['withSuperRemark(detail, d.env.superRemark())', 'detail'];
 const SWAP_PAIR = (a: string, b: string): Pair => [`${a}\n  ${b}`, `${b}\n  ${a}`];
 
@@ -437,6 +437,9 @@ const HAND: Mut[] = [
   mm(['op-whole-pot'], ['if ((pm && pm.locked_at) || (pot && pot.locked_at)) {', 'if (pm && pm.locked_at) {']),
   mm(['op-whole-by-pm-null'], ['(pm && pm.locked_by ? pm.locked_by : pot ? pot.locked_by : null)', '(pm ? pm.locked_by : pot ? pot.locked_by : null)']),
   mm(['op-whole-by-me'], ['|| me_.id;\n        for', '|| null;\n        for']),
+  mm(['as-unit-proto'], ['Object.hasOwn(m, bg) && (m[bg] ?? []).includes(company)', '(m[bg] ?? []).includes(company)']),
+  mm(['op-whole-others-sorted'], ["x.company as string))].sort().filter((c) => !members", "x.company as string))].filter((c) => !members"]),
+  mm(['op-notify-fresh'], ['fresh = roundRowsOf(await snap(d, { periods: [pid] }), pid, bg, members);', 'fresh = rows;']),
   mm(['op-whole-others'], ['.filter((c) => !members.includes(c))', '.filter((c) => members.includes(c))']),
   mm(['op-whole-unitless'], ["(ctx.population.some((x) => !x.company) ? [''] : [])", '[]']),
   mm(['op-whole-ignore'], ['if (this.t.talent_box_bu_locks.some((l) => l.period_id === periodId && l.business_group === bg && l.company === company)) {', 'if (false) {']),
@@ -527,8 +530,6 @@ const HAND: Mut[] = [
 ];
 
 const EQUIVALENT: Equiv[] = [
-  { tags: ['op-notify-fresh'], m: [['fresh = roundRowsOf(await snap(d, { periods: [pid] }), pid, bg, members);', 'fresh = rows;']],
-    why: 'MemoryRound2WriteStore hands out its own row objects and setOpened mutates them in place with Object.assign, so the pre-open rows and the re-read are the same references with the same content; the Python store returned copies, which is why Python killed it. A store that returns copies (the SQL one) must re-read, so the re-read stays in the source' },
   { tags: ['rm-rows'], m: [['if (!rows.length || rows.some', 'if (rows.some']],
     why: 'with no rows, roundState(p, undefined) is none, never open, so the open check refuses with the same words; Python needed the guard only because rows[0] raised there' },
 ];
@@ -553,7 +554,7 @@ async function differs(b: W, tag: string): Promise<boolean> {
 }
 
 describe('Year-End slice 3b-2 part B: every guard tag is falsified in TypeScript', () => {
-  it('there are 204 guard tags', () => { expect(TAGS).toHaveLength(204); });
+  it('there are 206 guard tags', () => { expect(TAGS).toHaveLength(206); });
   it('every tag has a killed mutant or an equivalent, never both, and nothing else is named', () => {
     const hand = new Set(HAND.flatMap((h) => h.tags));
     const eq = new Set(EQUIVALENT.flatMap((e) => e.tags));
