@@ -501,8 +501,9 @@
   },
   {
    "id": "load-empty-staged-meta",
-   "why": "an empty meta dict is falsy only inside the tuple, so it is read as cycle None: None",
+   "why": "an empty meta dict is falsy only inside the tuple, so it is read as cycle None: None (direct: the real `_imp_staged` returns None for an empty meta, so this never reaches `_kti_load`)",
    "kind": "load",
+   "direct": true,
    "period": {
     "id": 5
    },
@@ -8873,6 +8874,100 @@
    }
   },
   {
+   "id": "after-join-unit-spelled",
+   "why": "a line joining the unit's own BU KPI: the note names the ITEM's unit even when the option spells it differently but matches it (own_unit True)",
+   "kind": "after",
+   "chk": {
+    "valid": [
+     {
+      "row": 1,
+      "eid": "ZZ11",
+      "kpi_name": "KPI A",
+      "existing_id": null,
+      "skip": null,
+      "changes": [],
+      "subject_id": 11,
+      "subject_name": "Person ZZ11",
+      "route": "lm",
+      "moderator_name": "Mod One",
+      "weightage": 40.0,
+      "method": "more",
+      "unit": "%",
+      "rate1": 1.0,
+      "rate2": 2.0,
+      "rate3": 3.0,
+      "rate4": 4.0,
+      "rate5": 5.0,
+      "threshold": null,
+      "target": null,
+      "multiple": null,
+      "excellence": null,
+      "business_group": "BG1",
+      "company": "CoA"
+     }
+    ],
+    "errors": [],
+    "not_part": [],
+    "blank_rows": 0,
+    "rows": 1,
+    "linked": []
+   },
+   "cls": {
+    "current": {}
+   },
+   "m": {
+    "items": [
+     {
+      "key": "ZZ11|KPI A",
+      "row": 1,
+      "eid": "ZZ11",
+      "name": "Person ZZ11",
+      "subject_id": 11,
+      "kpi_name": "KPI A",
+      "unit": "Unit A",
+      "unit_co": "CoA",
+      "file_target": "t",
+      "weight": 20,
+      "options": [
+       {
+        "kind": "saved",
+        "setup_id": 1,
+        "co": "CoA",
+        "unit": "unit a",
+        "own_unit": true,
+        "disabled": false,
+        "why": null,
+        "why_text": "",
+        "weight": 10.0,
+        "value": "bu"
+       }
+      ],
+      "rec": null,
+      "existing_id": null,
+      "kind": "own",
+      "setup_id": 1,
+      "setup_name": "BU One",
+      "target_unit": "Unit A",
+      "gkey": "s|1",
+      "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+      "same": true,
+      "weight_rule": "each person's own",
+      "unit_weight": 10.0,
+      "status": "decide",
+      "why": null,
+      "why_text": ""
+     }
+    ],
+    "library_only": [],
+    "new_groups": {},
+    "open": true,
+    "note": ""
+   },
+   "decisions": {
+    "ZZ11|KPI A": "bu"
+   }
+  },
+  {
    "id": "after-guest-unit-from-option",
    "why": "the guest note names the OPTION's unit, not the item's",
    "kind": "after",
@@ -9999,41 +10094,14 @@
   },
   {
    "id": "after-nothing-to-say",
-   "why": "no counts and no notes: empty text",
+   "why": "an empty file (no lines at all): no people, an empty list",
    "kind": "after",
    "chk": {
-    "valid": [
-     {
-      "row": 1,
-      "eid": "ZZ11",
-      "kpi_name": "A",
-      "existing_id": null,
-      "skip": "bu",
-      "changes": [],
-      "subject_id": 11,
-      "subject_name": "Person ZZ11",
-      "route": "lm",
-      "moderator_name": "Mod One",
-      "weightage": 20.0,
-      "method": "more",
-      "unit": "%",
-      "rate1": 1.0,
-      "rate2": 2.0,
-      "rate3": 3.0,
-      "rate4": 4.0,
-      "rate5": 5.0,
-      "threshold": null,
-      "target": null,
-      "multiple": null,
-      "excellence": null,
-      "business_group": "BG1",
-      "company": "CoA"
-     }
-    ],
+    "valid": [],
     "errors": [],
     "not_part": [],
     "blank_rows": 0,
-    "rows": 1,
+    "rows": 0,
     "linked": []
    },
    "cls": {
@@ -22249,6 +22317,548 @@
        "status": "decide",
        "why": null,
        "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {},
+     "open": true,
+     "note": ""
+    }
+   }
+  },
+  {
+   "id": "view-new-why-xcycle",
+   "why": "a new group whose option is closed (why xcycle) keeps its why in the view's group head",
+   "kind": "view",
+   "period": {
+    "id": 5
+   },
+   "token": "tok",
+   "step": "changes",
+   "staged": {
+    "meta": {
+     "filename": "f.xlsx",
+     "cycle_id": 5,
+     "decisions": {
+      "ZZ13|KPI A": "n1"
+     },
+     "quality": "fpq"
+    }
+   },
+   "script": {
+    "staged": {
+     "meta": {
+      "filename": "f.xlsx",
+      "cycle_id": 5,
+      "decisions": {
+       "ZZ13|KPI A": "n1"
+      },
+      "quality": "fpq"
+     }
+    },
+    "chk": {
+     "valid": [
+      {
+       "row": 1,
+       "eid": "ZZ11",
+       "kpi_name": "KPI A",
+       "existing_id": null,
+       "skip": null,
+       "changes": [],
+       "subject_id": 11,
+       "subject_name": "Person ZZ11",
+       "route": "lm",
+       "moderator_name": "Mod One",
+       "weightage": 20.0,
+       "method": "more",
+       "unit": "%",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": null,
+       "target": 10.0,
+       "multiple": null,
+       "excellence": null,
+       "business_group": "BG1",
+       "company": "CoA"
+      },
+      {
+       "row": 1,
+       "eid": "ZZ12",
+       "kpi_name": "KPI A",
+       "existing_id": null,
+       "skip": null,
+       "changes": [],
+       "subject_id": 12,
+       "subject_name": "Person ZZ12",
+       "route": "lm",
+       "moderator_name": "Mod One",
+       "weightage": 20.0,
+       "method": "more",
+       "unit": "%",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": null,
+       "target": 10.0,
+       "multiple": null,
+       "excellence": null,
+       "business_group": "BG1",
+       "company": "CoA"
+      },
+      {
+       "row": 1,
+       "eid": "ZZ13",
+       "kpi_name": "KPI A",
+       "existing_id": null,
+       "skip": null,
+       "changes": [],
+       "subject_id": 13,
+       "subject_name": "Person ZZ13",
+       "route": "lm",
+       "moderator_name": "Mod One",
+       "weightage": 20.0,
+       "method": "more",
+       "unit": "%",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": null,
+       "target": 10.0,
+       "multiple": null,
+       "excellence": null,
+       "business_group": "BG1",
+       "company": "CoA"
+      }
+     ],
+     "errors": [],
+     "not_part": [],
+     "blank_rows": 0,
+     "rows": 3,
+     "linked": []
+    },
+    "cls": {
+     "current": {}
+    },
+    "q": {
+     "fix": [],
+     "look": [],
+     "rows": 1,
+     "clean": true,
+     "n_fix": 0,
+     "n_look": 0,
+     "fingerprint": "fpq"
+    },
+    "m": {
+     "items": [
+      {
+       "key": "ZZ13|KPI A",
+       "row": 1,
+       "eid": "ZZ13",
+       "name": "Person ZZ13",
+       "subject_id": 13,
+       "kpi_name": "KPI A",
+       "unit": "Unit A",
+       "unit_co": "CoA",
+       "file_target": "t",
+       "weight": 20,
+       "options": [
+        {
+         "kind": "new",
+         "setup_id": 1,
+         "co": "CoA",
+         "unit": "Unit A",
+         "own_unit": true,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 10.0,
+         "value": "n1",
+         "gkey": "n|1",
+         "setup_name": "Library One",
+         "lib_id": 1,
+         "bu_here": false
+        }
+       ],
+       "rec": "n1",
+       "existing_id": null,
+       "kind": "new",
+       "setup_id": 1,
+       "setup_name": "Library One",
+       "target_unit": "Unit A",
+       "gkey": "n|1",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "each person's own",
+       "unit_weight": 10.0,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      }
+     ],
+     "library_only": [],
+     "new_groups": {
+      "n|1": {
+       "gkey": "n|1",
+       "bg": "BG1",
+       "co": "CoA",
+       "unit": "Unit A",
+       "kpi": "Library One",
+       "lib_id": 1,
+       "bu_here": false,
+       "why": "xcycle",
+       "why_text": "closed for this cycle",
+       "targets": [
+        {
+         "id": "f4f4c307",
+         "n": 2,
+         "row": {
+          "row": 1,
+          "eid": "ZZ13",
+          "kpi_name": "KPI A",
+          "existing_id": null,
+          "skip": null,
+          "changes": [],
+          "subject_id": 13,
+          "subject_name": "Person ZZ13",
+          "route": "lm",
+          "moderator_name": "Mod One",
+          "weightage": 20.0,
+          "method": "more",
+          "unit": "%",
+          "rate1": 1.0,
+          "rate2": 2.0,
+          "rate3": 3.0,
+          "rate4": 4.0,
+          "rate5": 5.0,
+          "threshold": null,
+          "target": 10.0,
+          "multiple": null,
+          "excellence": null,
+          "business_group": "BG1",
+          "company": "CoA"
+         },
+         "scale": "scale 2",
+         "text": "scale 2 \u00b7 2 line"
+        }
+       ],
+       "default": "f4f4c307"
+      }
+     },
+     "open": true,
+     "note": ""
+    }
+   }
+  },
+  {
+   "id": "view-groups-sort-non-ascii",
+   "why": "groups sort by Unicode-lower-cased unit, compared by code point: '\u00e9a' (from '\u00c9b' vs '\u00e9a') before '\u00e9b'; an astral unit sorts after a full-width one",
+   "kind": "view",
+   "period": {
+    "id": 5
+   },
+   "token": "tok",
+   "step": "changes",
+   "staged": {
+    "meta": {
+     "filename": "f.xlsx",
+     "cycle_id": 5,
+     "decisions": {},
+     "quality": "fpq"
+    }
+   },
+   "script": {
+    "staged": {
+     "meta": {
+      "filename": "f.xlsx",
+      "cycle_id": 5,
+      "decisions": {},
+      "quality": "fpq"
+     }
+    },
+    "chk": {
+     "valid": [
+      {
+       "row": 1,
+       "eid": "ZZ11",
+       "kpi_name": "KPI A",
+       "existing_id": null,
+       "skip": null,
+       "changes": [],
+       "subject_id": 11,
+       "subject_name": "Person ZZ11",
+       "route": "lm",
+       "moderator_name": "Mod One",
+       "weightage": 20.0,
+       "method": "more",
+       "unit": "%",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": null,
+       "target": 10.0,
+       "multiple": null,
+       "excellence": null,
+       "business_group": "BG1",
+       "company": "CoA"
+      },
+      {
+       "row": 1,
+       "eid": "ZZ12",
+       "kpi_name": "KPI A",
+       "existing_id": null,
+       "skip": null,
+       "changes": [],
+       "subject_id": 12,
+       "subject_name": "Person ZZ12",
+       "route": "lm",
+       "moderator_name": "Mod One",
+       "weightage": 20.0,
+       "method": "more",
+       "unit": "%",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": null,
+       "target": 10.0,
+       "multiple": null,
+       "excellence": null,
+       "business_group": "BG1",
+       "company": "CoA"
+      },
+      {
+       "row": 1,
+       "eid": "ZZ13",
+       "kpi_name": "KPI A",
+       "existing_id": null,
+       "skip": null,
+       "changes": [],
+       "subject_id": 13,
+       "subject_name": "Person ZZ13",
+       "route": "lm",
+       "moderator_name": "Mod One",
+       "weightage": 20.0,
+       "method": "more",
+       "unit": "%",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": null,
+       "target": 10.0,
+       "multiple": null,
+       "excellence": null,
+       "business_group": "BG1",
+       "company": "CoA"
+      },
+      {
+       "row": 1,
+       "eid": "ZZ14",
+       "kpi_name": "KPI A",
+       "existing_id": null,
+       "skip": null,
+       "changes": [],
+       "subject_id": 14,
+       "subject_name": "Person ZZ14",
+       "route": "lm",
+       "moderator_name": "Mod One",
+       "weightage": 20.0,
+       "method": "more",
+       "unit": "%",
+       "rate1": 1.0,
+       "rate2": 2.0,
+       "rate3": 3.0,
+       "rate4": 4.0,
+       "rate5": 5.0,
+       "threshold": null,
+       "target": 99.0,
+       "multiple": null,
+       "excellence": null,
+       "business_group": "BG1",
+       "company": "CoA"
+      }
+     ],
+     "errors": [],
+     "not_part": [],
+     "blank_rows": 0,
+     "rows": 4,
+     "linked": []
+    },
+    "cls": {
+     "current": {}
+    },
+    "q": {
+     "fix": [],
+     "look": [],
+     "rows": 1,
+     "clean": true,
+     "n_fix": 0,
+     "n_look": 0,
+     "fingerprint": "fpq"
+    },
+    "m": {
+     "items": [
+      {
+       "key": "ZZ11|KPI A",
+       "row": 1,
+       "eid": "ZZ11",
+       "name": "Person ZZ11",
+       "subject_id": 11,
+       "kpi_name": "KPI A",
+       "unit": "Unit A",
+       "unit_co": "CoA",
+       "file_target": "t",
+       "weight": 20,
+       "options": [
+        {
+         "kind": "saved",
+         "setup_id": 1,
+         "co": "CoA",
+         "unit": "Unit A",
+         "own_unit": true,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 12.0,
+         "value": "bu"
+        }
+       ],
+       "rec": "bu",
+       "existing_id": null,
+       "kind": "own",
+       "setup_id": 1,
+       "setup_name": "BU One",
+       "target_unit": "\u00c9b",
+       "gkey": "s|1",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "each person's own",
+       "unit_weight": 10.0,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      },
+      {
+       "key": "ZZ12|KPI A",
+       "row": 1,
+       "eid": "ZZ12",
+       "name": "Person ZZ12",
+       "subject_id": 12,
+       "kpi_name": "KPI A",
+       "unit": "Unit A",
+       "unit_co": "CoA",
+       "file_target": "t",
+       "weight": 20,
+       "options": [
+        {
+         "kind": "saved",
+         "setup_id": 2,
+         "co": "CoB",
+         "unit": "Unit B",
+         "own_unit": false,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 10.0,
+         "value": "x"
+        }
+       ],
+       "rec": null,
+       "existing_id": null,
+       "kind": "own",
+       "setup_id": 1,
+       "setup_name": "Bu Two",
+       "target_unit": "\u00e9a",
+       "gkey": "s|2",
+       "unit_target": "t2",
+       "same": true,
+       "weight_rule": "each person's own",
+       "unit_weight": 10.0,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      },
+      {
+       "key": "ZZ13|KPI A",
+       "row": 1,
+       "eid": "ZZ13",
+       "name": "Person ZZ13",
+       "subject_id": 13,
+       "kpi_name": "KPI A",
+       "unit": "Unit A",
+       "unit_co": "CoA",
+       "file_target": "t",
+       "weight": 20,
+       "options": [
+        {
+         "kind": "new",
+         "setup_id": 1,
+         "co": "CoA",
+         "unit": "Unit A",
+         "own_unit": true,
+         "disabled": false,
+         "why": null,
+         "why_text": "",
+         "weight": 10.0,
+         "value": "n1",
+         "gkey": "n|1",
+         "setup_name": "Library One",
+         "lib_id": 1,
+         "bu_here": false
+        }
+       ],
+       "rec": "n1",
+       "existing_id": null,
+       "kind": "own",
+       "setup_id": 1,
+       "setup_name": "Library One",
+       "target_unit": "\ud83d\ude00 Unit",
+       "gkey": "s|3",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "each person's own",
+       "unit_weight": 10.0,
+       "status": "decide",
+       "why": null,
+       "why_text": ""
+      },
+      {
+       "key": "ZZ14|KPI A",
+       "row": 1,
+       "eid": "ZZ14",
+       "name": "Person ZZ14",
+       "subject_id": 14,
+       "kpi_name": "KPI A",
+       "unit": "Unit A",
+       "unit_co": "CoA",
+       "file_target": "t",
+       "weight": 20,
+       "options": [],
+       "rec": null,
+       "existing_id": null,
+       "kind": "own",
+       "setup_id": 1,
+       "setup_name": null,
+       "target_unit": "\uff21 Unit",
+       "gkey": "s|4",
+       "unit_target": "Threshold \u2013 \u00b7 Target 100 %",
+       "same": true,
+       "weight_rule": "each person's own",
+       "unit_weight": 10.0,
+       "status": "decide",
+       "why": "no",
+       "why_text": "no match"
       }
      ],
      "library_only": [],

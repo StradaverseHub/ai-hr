@@ -116,7 +116,7 @@ load("load-other-cycle", "a file checked in another cycle is None", meta={"filen
 load("load-cycle-missing", "a meta with no cycle_id is None (None != the cycle id)", meta={"filename": "f.xlsx"})
 load("load-unreadable", "the file no longer reads: None, nothing after it runs", read_raises=True)
 load("load-no-filename", "a meta with no filename is None (the KeyError is caught with the read)", meta={"cycle_id": 5})
-load("load-empty-staged-meta", "an empty meta dict is falsy only inside the tuple, so it is read as cycle None: None", meta={})
+load("load-empty-staged-meta", "an empty meta dict is falsy only inside the tuple, so it is read as cycle None: None (direct: the real `_imp_staged` returns None for an empty meta, so this never reaches `_kti_load`)", meta={}, direct=True)
 load("load-period-id-zero", "period {id:0} is truthy and meta cycle_id 0 matches", period={"id": 0}, meta={"filename": "f.xlsx", "cycle_id": 0})
 load("load-period-empty", "an empty period dict is falsy: None", period={})
 
@@ -269,6 +269,8 @@ add("after-join-own-unit-no-weight", "a unit weight of None keeps the file's wei
     decisions={D1: "bu", "ZZ12|KPI A": "bu"})
 add("after-join-unit-from-item", "the join note names the ITEM's unit (an option's own unit may be spelled differently)", "after", direct=True,
     chk=CHK([row("ZZ11", "KPI A", weightage=40.0)]), cls=CLS(), m=M([item("ZZ11", "KPI A", [opt("bu", own=True, unit="Unit Spelled Else")], unit="Unit A")]), decisions={D1: "bu"})
+add("after-join-unit-spelled", "a line joining the unit's own BU KPI: the note names the ITEM's unit even when the option spells it differently but matches it (own_unit True)", "after",
+    chk=CHK([row("ZZ11", "KPI A", weightage=40.0)]), cls=CLS(), m=M([item("ZZ11", "KPI A", [opt("bu", own=True, unit="unit a")], unit="Unit A")]), decisions={D1: "bu"})
 add("after-guest-unit-from-option", "the guest note names the OPTION's unit, not the item's", "after",
     chk=CHK([row("ZZ11", "KPI A", weightage=40.0)]), cls=CLS(), m=M([item("ZZ11", "KPI A", [opt("x", own=False, unit="Unit B")], unit="Unit A")]), decisions={D1: "x"})
 add("after-new-unit-from-option", "the new-BU-KPI note names the OPTION's unit, not the item's", "after",
@@ -290,7 +292,7 @@ add("after-notes-order", "notes come in line order after the counts; counts are 
     chk=CHK([row("ZZ11", "A", existing_id=1, route="matrix", moderator_name="Mod X"), row("ZZ11", "B"), row("ZZ11", "C", existing_id=2), row("ZZ11", "D", skip="bu")]),
     cls=CLS(), m=M())
 add("after-no-counts-notes-only", "no adds or updates: the says text is the notes alone", "after", chk=CHK([row("ZZ11", "A", skip="bu")]), cls=CLS(), m=M())
-add("after-nothing-to-say", "no counts and no notes: empty text", "after", chk=CHK([row("ZZ11", "A", skip="bu")]), cls=CLS(), m=M())
+add("after-nothing-to-say", "an empty file (no lines at all): no people, an empty list", "after", chk=CHK([]), cls=CLS(), m=M())
 add("after-sorted-eid", "people sorted by Employee ID as text", "after", chk=CHK([row("ZZ9", "A", sid=9), row("ZZ10", "A", sid=10), row("ZZ2", "A", sid=2)]), cls=CLS(), m=M())
 add("after-sid-first-row-wins", "a person is made by their first row: name and Employee ID", "after",
     chk=CHK([row("ZZ11", "A", sid=11, subject_name="First"), row("ZZ98", "B", sid=11, subject_name="Second")]), cls=CLS(), m=M())
@@ -376,6 +378,11 @@ view("view-groups-two-lines", "two lines of one BU KPI share a group, in item or
      M([iX, dict(item("ZZ12", "KPI A", [opt("bu", own=True)], rec="bu"), gkey="s|1")]), step="changes", seen="q")
 view("view-groups-fid", "the line's field id is d_ and the first 10 hex of the SHA-1 of its key (UTF-8)", CHK([row("ZZ11", "KPI Ü", target=1.0)]),
      M([item("ZZ11", "KPI Ü", [opt("bu")], rec="bu")]), step="changes", seen="q")
+view("view-new-why-xcycle", "a new group whose option is closed (why xcycle) keeps its why in the view's group head", CHK(rows_g[:3]),
+     M([iZ], {"n|1": dict(ngroup("n|1", [Tn]), why="xcycle", why_text="closed for this cycle")}), step="changes", seen="q", decisions={iZ["key"]: "n1"})
+view("view-groups-sort-non-ascii", "groups sort by Unicode-lower-cased unit, compared by code point: 'éa' (from 'Éb' vs 'éa') before 'éb'; an astral unit sorts after a full-width one", CHK(rows_g),
+     M([dict(iX, gkey="s|1", target_unit="Éb"), dict(iY, kind="own", gkey="s|2", target_unit="éa"),
+        dict(iZ, kind="own", gkey="s|3", target_unit="\U0001F600 Unit"), dict(iI, kind="own", gkey="s|4", target_unit="\uff21 Unit", status="decide")]), step="changes", seen="q")
 view("view-groups-line-missing-row", "a new-group head reads each line's file row: a line with no row is a KeyError", CHK(rows_g[:1]),
      M([iZ], {"n|1": ngroup("n|1", [Tn])}), step="changes", seen="q", direct=True)
 view("view-groups-bad-kind", "an item kind outside own/other/new/info is a KeyError in the sort", CHK(rows_g[:1]), M([dict(iX, kind="weird")]), step="changes", seen="q", direct=True)

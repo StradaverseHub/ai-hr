@@ -311,9 +311,10 @@ wins" and "first row wins" change nothing.
 `slice_midyear_13d.py` execs OneHR's real function source at cc994df2: `_kti_view`, `_kti_load`, `_kti_changes_fp`, `_kti_choice`,
 `_kti_choice_label`, `_kti_new_plan`, `_kti_undecided`, `_kti_routing`, `_kti_after`, plus `_imp_fp`, `_kti_target_sig`, `_kti_sig_id`,
 `_kti_num` and the unit normaliser they read. The closure holds no SQL: the view is pure over (meta, check, classification, quality, matches).
-`gen_cases_midyear_13d.py` writes 155 cases to `cases-midyear-13d.json` and `fixtures/midyear-13d-cc994df2.json`. `tests/test_midyear_13d.py`
-holds 194 mutants (each caught by at least one case) and 5 EQUIVALENT claims, each with its proof in a comment. Not covered (route / writer
-side, left for a later piece): `_kti_post_step` (48569), `_kti_log_and_flash` (48504), `_kti_old_approver_cols` (48562), the template.
+`gen_cases_midyear_13d.py` writes 158 cases to `cases-midyear-13d.json` and `fixtures/midyear-13d-cc994df2.json`. `tests/test_midyear_13d.py`
+holds 195 mutants, each killed by its NAMED case (4 of them only by a `direct: true` case: `DIRECT_ONLY`, each with its reason, equivalent on every real input)
+and 4 EQUIVALENT claims, each with its proof in a comment. Not covered: `_kti_log_and_flash` (48504, a recorded shim in slice 8), the template, and the 2027 path
+(`_kti27_view` and the `_kti27_*` family, 48696 onward; its own later slice). `_kti_post_step` and `_kti_old_approver_cols` are slice 8's.
 
 Shims, labelled "not the real rule": `_imp_staged`, `_read_records`, `_kti_check`, `_kti_classify`, `_kti_quality`, `_kti_bu_matches`. They record
 their arguments (`calls`, with `is`-identity booleans that prove each step gets the previous step's result) and return what the case scripts.
@@ -324,7 +325,7 @@ For the TypeScript port:
 - **`cls.current` is keyed by the subject's INTEGER id** (JSON writes the key as text; the oracle turns it back). Use a Map keyed by number.
 - **The "seen" fingerprints are literals** the generator computed with OneHR's own `_kti_changes_fp` (SHA-1 of `json.dumps(sort_keys, ensure_ascii=False,
   default=str)`, first 16 hex, as 13b's `_imp_fp`). A view case only matches if the port hashes identically, tuples as lists.
-- **`weights_off` and `total` use Python `round(x, 2)` (half-even)**, then `abs(total - 100) > 0.005`; sums run in after-map order (current lines first).
+- **`weights_off` and `total` use Python `round(x, 2)`: the double's exact value rounded correctly (exact ties to even; not a decimal half-even)**, then `abs(total - 100) > 0.005`; sums run in after-map order (current lines first).
 - **Python quirks:** `by_field` sorts by count descending, stable (ties keep first-seen order); group and plan sorts lower-case unit and KPI, `None` is
   empty text; `fid` and `tid` are `d_` / `t_` + the first 10 hex of SHA-1 over the key's UTF-8; `split` sorts Employee IDs as text (code point order);
   `(x or "").lower()` on a non-ASCII name is Python's Unicode lower; `dict(it, ...)` copies, so the matches dict handed back as `bu` is never mutated.
