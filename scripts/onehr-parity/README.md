@@ -370,3 +370,12 @@ Equivalent TS mutants: `rn-row-len`, `rn-row-type`, `rs-scopes-read`, `sn-shape`
 ## Slice 3a-ii (Talent Box limits enforcement)
 
 `yearend_3a2.py` runs the real OneHR defs (cc994df2) on synthetic stubs; `cases-yearend-3a2.json` holds 206 cases, `fixtures/yearend-3a2-cc994df2.json` the derived expected output (`--check`). `tests/test_yearend_3a2.py` mutates the Python defs; a mutant must change at least one case. Guards with no catching mutant are listed in `EQUIVALENT` / `PY_UNMUTATED` there, and as parity-only in `test/onehr-yearend-3a2.test.ts`.
+
+## Slice 3b-1 (Talent Box Round 2 state and gates): oracle part
+
+`yearend_3b1.py` runs 39 real OneHR defs (cc994df2: the round row's state, the unit group, labels, open-round reads, release hold,
+move gate, BG CEO lock refusals, lock-by day, actor, Round 1 Group People move rules, the `_tb_r2_*` helpers) over sqlite worlds.
+`cases-yearend-3b1.json` holds 336 cases (180 guard tags); `fixtures/yearend-3b1-cc994df2.json` the derived expected output (`--check`).
+`tests/test_yearend_3b1.py` runs 219 Python MUTANTS (each must change a tagged case) plus 8 EQUIVALENT ones, each with its own proof.
+Not run: `_tb_r2_curve_dict` / `_tb_r2_as_round1` (card builders, slice 3b-3), `_tb_round_seated`, the writers (3b-2).
+The TS model, service and test (`yearend-tbox-round2-*.ts`, `test/onehr-yearend-3b1.test.ts`) are the remaining part of 3b-1.
