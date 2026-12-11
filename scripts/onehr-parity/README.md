@@ -399,3 +399,11 @@ Quirks kept as-is: `_tb_round_open`'s `.get(st, default)` is unreachable; a remi
 464 characters makes the late-pass reason too long and the open fails; a reminder with `queued=0` still stamps `reminded_at` but returns False;
 open calls `writeSkips` after the commit; the whole-group path inserts lock rows for the other units and for "" when someone has no unit; a held
 pass is only ever extended. The TS part is slice 3b-2 TS.
+
+## Slice 3b-2 TS (Talent Box Round 2 writers)
+
+`packs/performance/onehr/yearend-tbox-round2-write-service.ts` (+ `MemoryRound2WriteStore`) is held to `fixtures/yearend-3b2-cc994df2.json` by
+`test/onehr-yearend-3b2.test.ts`: 209 of 209 cases match (part A, `a1787173e`). Part B: about 230 hand-written TS source mutants (`loadAny` edits,
+each `from` must match exactly once; helper-module tags via `over`) kill 202 of the 204 guard tags; 2 are EQUIVALENT with proofs: `rm-rows` (with
+no rows, `roundState` is none, so the open check refuses with the same words) and `op-notify-fresh` (the memory store's rows are shared objects that
+`setOpened` mutates in place, so the re-read equals the pre-open rows; a copying store such as SQL must keep the re-read). 417 tests.

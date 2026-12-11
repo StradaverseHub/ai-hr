@@ -129,3 +129,15 @@ passes a round gate only through its remark; a BG CEO's move is refused while th
 Quirks ported as-is: `_talent_box_bu_label` joins two units with " and "; `_tb_round_rows_of` fails on an empty member list; `_tb_round_release_hold`
 and `_tb_round_actor` pass the PERIOD id as the cycle id to the calibration join; `_tb_r2_cell_key` prints a missing side as "None".
 `test/onehr-yearend-3b1.test.ts` holds the TS to `fixtures/yearend-3b1-cc994df2.json` (336 cases). TS mutants for the guard tags are part B.
+
+## Slice 3b-2: Talent Box Round 2 writers
+
+`yearend-tbox-round2-write-service.ts` ports OneHR (app.py @ cc994df2) `_tb_round_seated`, `_tb_round_actual_save`, `_tb_round_open`,
+`_tb_round_remind`, `_tb_round_lock` and the helpers `_pat_figure`, `_tb_round_pct_words`, `_late_reason_error`, with `MemoryRound2WriteStore`.
+No new ability and no new grant: every writer is for the super admin only (`isSuper`; anyone else is refused with the ported words, nothing
+written). There is no route yet; the screens are 3b-3. Seat reads for the BG CEO path go through `round2Seated`. Opening in `bgceo` mode needs a
+seated BG CEO and a due day; a saved actual PAT never moves a band (it only sets the curve after and opens the waiting state).
+Quirks ported as-is (see the parity README, 3b-2): a reminder with nobody queued still stamps `reminded_at` but returns false; open calls
+`writeSkips` after the commit; a label over 464 characters makes the late-pass reason too long.
+`test/onehr-yearend-3b2.test.ts` holds the TS to `fixtures/yearend-3b2-cc994df2.json` (209 cases) and proves 202 of 204 guard tags with TS mutants;
+`rm-rows` and `op-notify-fresh` are EQUIVALENT with written proofs.
