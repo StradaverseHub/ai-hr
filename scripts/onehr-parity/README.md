@@ -407,3 +407,11 @@ pass is only ever extended. The TS part is slice 3b-2 TS.
 each `from` must match exactly once; helper-module tags via `over`) kill 205 of the 206 guard tags; 1 is EQUIVALENT with its proof: `rm-rows` (with
 no rows, `roundState` is none, so the open check refuses with the same words). The memory store now returns row copies, as Python's does, so
 `op-notify-fresh` is a killed mutant. 422 tests.
+
+## Slice 3b-3 oracle (part 1 of 2)
+
+`yearend_3b3.py` runs OneHR's real Talent Box Round 2 fit rule (`_tb_round_fit`, `_tb_round_fit_words`, the `_pm_calib_fit_moves` shim, which is not the real rule), Apply all (`_tb_round_fit_apply`, `_tb_fit_apply_core`), the Round 2 routes and `_tb_round_reply`, `_tb_round_form`, `_tb_r1_note` on synthetic sqlite worlds at cc994df2. `cases_yearend_3b3.py` writes `cases-yearend-3b3.json`; the fixture `fixtures/yearend-3b3-cc994df2.json` is derived by running, never hand-edited.
+
+- Run: `python3 scripts/onehr-parity/yearend_3b3.py [--check]`; tests: `python3 -m unittest scripts/onehr-parity/tests/test_yearend_3b3.py` (about 165 s).
+- 217 cases. The unittest holds every guard tag to a Python mutant (all caught) and 3 EQUIVALENT entries (whole fixture unchanged). Five tags are documentary (`DOCUMENTARY`): positive tags and the unit gates that live in 3b-2's `_tb_round_actor`.
+- The read model is left for part 2.
