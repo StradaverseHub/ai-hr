@@ -23,8 +23,8 @@ EXPECTED = {r["id"]: r["expected"] for r in FIXTURE["results"]}
 
 # (definition, old, new): each negates or weakens one branch of a PORTED key or of the gate (every `if` / `elif` line, plus
 # `and`/`or`, bound and tuple changes); at least one case result must change.
-# Equivalent or out of scope, so not listed (93 of 183 candidates): every mutant inside a key 11c ports (kpis27, setting, report,
-# targets/comps, gradeh, learning, card, plan, history, records, team, dept/calib, led: the case for each is an `unported` one);
+# Equivalent or out of scope, so not listed (93 of 183 candidates): every mutant inside a key slice 11c ports (kpis27, setting, report,
+# targets/comps, gradeh, learning, card, plan, history, records, team, dept/calib, led): test_midyear_11c.py sweeps those;
 # `and`/`or` flips in comments and in 11c strings; the CSF `csf_on()` comment.
 MUTANTS = (
     ('_ask_intent', '    if csf_on():   # a question about signing the Budget / CSF plan (22 Nov 2026): fixed words for a signer, one plain line for anyone else; before every other intent', '    if not (csf_on()):   # a question about signing the Budget / CSF plan (22 Nov 2026): fixed words for a signer, one plain line for anyone else; before every other intent'),
@@ -131,9 +131,9 @@ class MidYear11b(unittest.TestCase):
         self.assertEqual(mod.provenance(self.src), FIXTURE["provenance"])
 
     def test_case_count(self):
-        self.assertEqual(len(CASES), 203)
-        self.assertEqual(len(EXPECTED), 203)
-        self.assertEqual(sum(1 for r in EXPECTED.values() if isinstance(r, dict) and "error" in r), 45)
+        self.assertEqual(len(CASES), 185)
+        self.assertEqual(len(EXPECTED), 185)
+        self.assertEqual(sum(1 for r in EXPECTED.values() if isinstance(r, dict) and "error" in r), 27)
 
     def test_every_guard_is_falsified(self):
         self.assertEqual(len(MUTANTS), 90)

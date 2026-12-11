@@ -404,34 +404,6 @@
    }
   },
   {
-   "id": "gate-learning-on-unported",
-   "msg": "show me my training",
-   "ctx": {},
-   "w": {
-    "lmsOn": true
-   },
-   "unported": true,
-   "key": "learning"
-  },
-  {
-   "id": "gate-history-off-unported",
-   "msg": "open my history drawer",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "history"
-  },
-  {
-   "id": "gate-history-on-unported",
-   "msg": "open my history drawer",
-   "ctx": {
-    "history_on": true
-   },
-   "w": {},
-   "unported": true,
-   "key": "history"
-  },
-  {
    "id": "gate-twostep-closed",
    "msg": "how do I set up two-step",
    "ctx": {},
@@ -460,28 +432,6 @@
    "msg": "my appraisal",
    "ctx": {},
    "w": {}
-  },
-  {
-   "id": "gate-gradeh-aud",
-   "msg": "my appraisal",
-   "ctx": {},
-   "w": {
-    "gradehAud": [
-     1
-    ]
-   },
-   "unported": true,
-   "key": "gradeh"
-  },
-  {
-   "id": "gate-gradeh-held",
-   "msg": "my appraisal",
-   "ctx": {},
-   "w": {
-    "gradehHeld": "held words"
-   },
-   "unported": true,
-   "key": "gradeh"
   },
   {
    "id": "gate-nomatch",
@@ -2636,16 +2586,6 @@
    }
   },
   {
-   "id": "gate-heldsay-gradeh-long",
-   "msg": "I would like to see my appraisal for this year please",
-   "ctx": {},
-   "w": {
-    "gradehHeld": "held words"
-   },
-   "unported": true,
-   "key": "gradeh"
-  },
-  {
    "id": "gate-words-4",
    "msg": "please approve team kpis",
    "ctx": {
@@ -2721,102 +2661,6 @@
     }
    },
    "w": {}
-  },
-  {
-   "id": "un-kpis27",
-   "msg": "my 2027 kpis",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "kpis27"
-  },
-  {
-   "id": "un-setting",
-   "msg": "kpi setting",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "setting"
-  },
-  {
-   "id": "un-targets",
-   "msg": "my kpis",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "targets"
-  },
-  {
-   "id": "un-comps",
-   "msg": "my competencies",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "comps"
-  },
-  {
-   "id": "un-report",
-   "msg": "360 report",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "report"
-  },
-  {
-   "id": "un-plan",
-   "msg": "my plan",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "plan"
-  },
-  {
-   "id": "un-card",
-   "msg": "report card",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "card"
-  },
-  {
-   "id": "un-records",
-   "msg": "my record",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "records"
-  },
-  {
-   "id": "un-team",
-   "msg": "team review",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "team"
-  },
-  {
-   "id": "un-dept",
-   "msg": "my department review",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "dept"
-  },
-  {
-   "id": "un-calib",
-   "msg": "my calibration",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "calib"
-  },
-  {
-   "id": "un-led",
-   "msg": "my people",
-   "ctx": {},
-   "w": {},
-   "unported": true,
-   "key": "led"
   }
  ]
 }

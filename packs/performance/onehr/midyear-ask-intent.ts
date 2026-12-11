@@ -2,11 +2,13 @@
 // Mid-Year slice 11b: Ask OneHR's direct answers, part 1 (OneHR cc994df2 app.py `_ask_intent` 39328-39500): the head (CSF answers, the
 // chair, how-2027, the intent key, the CSF jump, the go-gate) and the keys subs, own, help, missed, notice, textsize, whatsnew, theme,
 // twostep, settings, pending and approve; with the release-notice helpers (`NOTICE_KIND`, `notice_times`, `_notice_hm`,
-// `notice_when_word`, `_parse_when`: 164672-164890, 18488). The other keys (kpis27 on: 11c) throw a named Error until ported.
+// `notice_when_word`, `_parse_when`: 164672-164890, 18488). Slice 11c ports the other 15 keys (kpis27 on), so no key throws "key not ported" any more.
 //
 // ASK ONEHR IS A GUIDE, NEVER A REPORT: every `say` is OneHR's fixed words; only a count of what waits (pending, approve) varies.
 // Every database read and flag is a typed hook on `AskIntentWorld`, never a call.
-import { AskIntentPartsWorld, askChairIntent, askHow27, at, G, K, or, pf, py } from './midyear-ask-intent-parts';
+import { AskIntentPartsWorld, askChairIntent, askHow27, askQuickStartLeaderRow, at, G, K, or, pf, py, s27CardTitle, s27WaitWords } from './midyear-ask-intent-parts';
+import { GH_OFFLINE_WHAT0 } from './midyear-ask-facts';
+import { pyRe } from './source-screen';
 import { goGateOpen, intentKey } from './midyear-ask-model';
 
 type Obj = Record<string, any>;
@@ -26,10 +28,45 @@ export interface AskIntentWorld extends AskIntentPartsWorld {
   nowMyt(): string; // _now_myt() as 'YYYY-MM-DD HH:MM'
   releaseRules(): Obj; // release_rules()
   s27FlowActive(cycleId: unknown): boolean; // _s27_flow_active(db, cid)
+  currentUser(): unknown; // current_user(): the signed-in person (truthy), or null
+  journeyLeaderViews(): string[]; // _journey_leader_views(db, current_user()): the leader views they hold
 }
 
-/** The keys this slice answers; 11c adds the rest. */
-export const PORTED_KEYS: readonly string[] = ['subs', 'own', 'help', 'missed', 'notice', 'textsize', 'whatsnew', 'theme', 'twostep', 'settings', 'pending', 'approve'];
+/** The keys this port answers: every key `intentKey` can return (11b, then 11c). */
+export const PORTED_KEYS: readonly string[] = ['subs', 'own', 'help', 'missed', 'notice', 'textsize', 'whatsnew', 'theme', 'twostep', 'settings', 'pending', 'approve',
+  'kpis27', 'setting', 'report', 'targets', 'comps', 'gradeh', 'learning', 'card', 'plan', 'history', 'records', 'team', 'dept', 'calib', 'led'];
+
+// Where in AI+ Learning a question goes (app.py 39190-39200): the source strings are OneHR's, copied exactly.
+const LEARN_TEAM_RE = pyRe(String.raw`\b(approv\w*|nominat\w*|my (team|people|reports|department|dept)'?s?|requests? (waiting|to approve))\b`, { i: true });
+const LEARN_CAL_RE = pyRe(String.raw`\b(calendar|schedule|this month|next month|upcoming|january|february|march|april|june|july|august|september|october|november|december)\b`, { i: true });
+const LEARN_CHECK_RE = pyRe(String.raw`\b(check-?ins?|(1|one|3|three)[- ]month|what i (applied|used)|clock(ed|ing)? (in|out)|rate (the|my|a) (course|training|session))\b`, { i: true });
+const LEARN_CERT_RE = pyRe(String.raw`\b(certificates?|cert|badges?)\b`, { i: true });
+const LEARN_REG_RE = pyRe(String.raw`\b(register\w*|sign ?up|enrol\w*|book|join|apply for|withdraw\w*)\b`, { i: true });
+const ABOUT_H_RE = pyRe(String.raw`\b(grade h|appraise|appraising)\b`, { i: true });
+const TALENT_BOX_RE = pyRe(String.raw`\btalent box\b|\boff (the )?curve\b|\bsuggest with ai\b`, { i: true });
+const P70_RE = pyRe(String.raw`70[- ]?20[- ]?10`);
+
+/** Python's `x in aud` for the audiences gradeh_audiences() returns (a list, set or string; None raises). */
+function inAud(aud: any, x: string): boolean {
+  if (Array.isArray(aud)) return aud.includes(x);
+  if (typeof aud === 'string') return aud.includes(x);
+  if (aud != null && typeof aud === 'object') return x in aud;
+  throw new Error('TypeError: aud');
+}
+
+/** `{t_["key"] for t_ in tabs} & {"team", "dept"}`: a tab that is no dict, or whose key cannot be a set member, raises TypeError. */
+function leadTabs(tabs: any): string[] {
+  if (!py(tabs)) return [];
+  if (!Array.isArray(tabs)) throw new Error('TypeError: tabs'); // iterating a dict yields strings, a number is not iterable
+  const out: string[] = [];
+  for (const t of tabs) {
+    if (t == null || typeof t !== 'object' || Array.isArray(t)) throw new Error('TypeError: tab');
+    const k = K(t, 'key');
+    if (k != null && typeof k === 'object') throw new Error('TypeError: unhashable');
+    if ((k === 'team' || k === 'dept') && !out.includes(k)) out.push(k);
+  }
+  return out;
+}
 
 const NOTICE_KINDS: readonly (readonly string[])[] = [
   ['upgrade', 'Upgrade', 'an upgrade', 'upgrade', 'a planned upgrade', "it's being upgraded"],
@@ -132,8 +169,6 @@ export function askIntent(world: AskIntentWorld, msg: string, ctx: Obj): Obj | n
     tools[K(t, 'key')] = t;
   } // {t["key"]: t ...}: a card with no key raises, as in OneHR
   const rec: Obj = or(ctx['rec'], {});
-  void tools; // read by the keys of slice 11c
-  void rec;
 
   const go = (label: any, source: any, o: { href?: any; panel?: any; arg?: any; mark?: any; title?: any; sub?: any; ai?: any; help_?: any; history?: any } = {}): Obj => ({
     type: 'link', label: norm(label), source: norm(source), href: norm(o.href), panel: norm(o.panel), arg: norm(o.arg), mark: norm(o.mark),
@@ -253,8 +288,224 @@ export function askIntent(world: AskIntentWorld, msg: string, ctx: Obj): Obj | n
     }
     return { say: 'No KPIs are waiting on your approval in this cycle.', cards: [], mark: null };
   }
-  key = key as string;
-  throw new Error('key not ported: ' + key);
+  if (key === 'kpis27' && !py(G(pnl, 'flow27'))) key = 'targets'; // outside the one-way Early Year, "my 2026 KPIs" is this cycle's targets
+  if (key === 'kpis27') {
+    const yr = or(G(pnl, 'year27'), '');
+    if (py(G(pnl, 'complete')) && py(G(pnl, 'record27'))) {
+      return {
+        say: pf('Your %s KPIs are final. They\'re in your %s report card, which opens beside the dashboard.', yr, s27CardTitle(pnl)),
+        cards: [go(or(G(pnl, 'record27_label'), 'View your KPIs'), 'Your next step', { href: world.urlFor('dashboard', { record: K(pnl, 'record27') }), title: pf('Your %s report card', s27CardTitle(pnl)), sub: 'Opens beside the dashboard' })],
+        mark: 'here',
+      };
+    }
+    return { say: pf('Your line manager is setting your %s KPIs. %s Nothing needs you until then.', yr, s27WaitWords(world)), cards: [], mark: 'here' };
+  }
+  if (key === 'setting') {
+    if (py(G(pnl, 'early_year')) && py(G(pnl, 'button'))) {
+      return {
+        say: "Your KPI setting is open. It's an AI chat: you build your scorecard, then submit it.",
+        cards: [go(pnl['button'], 'Your KPI setting', { href: G(pnl, 'url'), sub: 'Build your scorecard, then submit it', ai: true })], mark: 'here',
+      };
+    }
+    if (py(G(pnl, 'early_year'))) return { say: or(G(pnl, 'title'), 'Your KPI setting is done.'), cards: [], mark: 'here' };
+    return { say: "KPI setting isn't open in this cycle: it runs in the Early Year cycle, after the Year-End closes.", cards: [], mark: null };
+  }
+  if (key === 'report') {
+    const t = G(tools, 'report');
+    if (py(t)) {
+      return {
+        say: pf("It's on your dashboard, among your tools, and I've marked it. %s.", or(G(t, 'line1'), '')),
+        cards: [go('Open my 360 report', 'Your dashboard', { panel: 'report', mark: 'report', title: 'My 360 report', sub: 'Opens beside the dashboard' })], mark: 'report',
+      };
+    }
+    return { say: 'You have no 360 report yet. It shows on your dashboard once Group People releases one.', cards: [], mark: null };
+  }
+  if (key === 'targets' || key === 'comps') {
+    const aw = or(G(ctx, 'awaiting'), {});
+    const [tab, what] = key === 'targets' ? ['kpi', 'KPI targets'] : ['comp', 'competencies'];
+    if (py(G(aw, 'details')) || (G(ctx, 'mode') === 'running' && py(G(ctx, 'standing')))) {
+      return {
+        say: pf('Your %s for this cycle are in Where you stand, under Details.', what),
+        cards: [go('Open my ' + what, 'Where you stand', { panel: 'current', arg: tab, title: 'Your ' + what, sub: key === 'targets' ? 'The lines Group People set for this cycle' : 'The 5 for your job, now and next level' })],
+        mark: null,
+      };
+    }
+    return { say: pf('You have no %s for the cycle on your dashboard yet.', what), cards: [], mark: null };
+  }
+  if (key === 'gradeh') {
+    // where Grade H Appraisal is, for the seat that has it; anyone else goes on to the model
+    const aud = world.gradehAudiences();
+    const aboutH = ABOUT_H_RE.test(msg);
+    if (inAud(aud, 'staff')) {
+      return {
+        say: 'Your Grade H appraisal is on My Appraisal, a page of its own. You choose English or Bahasa Melayu there, and it shows what to do next.',
+        cards: [go('Open My Appraisal', 'My Appraisal', { href: world.urlFor('my_appraisal'), title: 'My Appraisal', sub: 'Your Grade H appraisal' })], mark: null,
+      };
+    }
+    if (inAud(aud, 'offline')) {
+      return {
+        say: 'Your Grade H appraisal shows on My Appraisal as Offline rating. ' + GH_OFFLINE_WHAT0,
+        cards: [go('Open My Appraisal', 'My Appraisal', { href: world.urlFor('my_appraisal'), title: 'My Appraisal', sub: 'Offline rating' })], mark: null,
+      };
+    }
+    if (inAud(aud, 'lm') && aboutH) {
+      return {
+        say: 'Your Grade H staff are in Grade H Appraisal, under Your team. The card on your dashboard shows how many are ready for you; it opens the list.',
+        cards: [go('Open Grade H Appraisal', 'Your team', { href: world.urlFor('review_gradeh'), title: 'Grade H Appraisal', sub: 'Your Grade H staff to appraise', mark: 'gradeh' })], mark: 'gradeh',
+      };
+    }
+    if (inAud(aud, 'hod') && aboutH) {
+      const dept = py(world.currentUser()) && world.journeyLeaderViews().includes('dept'); // worded per case (23 Nov 2026)
+      return {
+        say: dept
+          ? 'Grade H calibration is the Grade H tab at the top of your Department Review: potential first, then performance. Your dashboard shows it just before Department review, with a row under Your next step while it is open.'
+          : 'Grade H calibration opens from Your next step on your dashboard (a Move to H calibration row while it is open): potential first, then performance.',
+        cards: [go('Open Grade H calibration', 'Grade H tab', { href: world.urlFor('calib_gradeh_hod'), title: 'Grade H calibration', sub: "Your department's Grade H people" })], mark: null,
+      };
+    }
+    if (inAud(aud, 'buceo') && aboutH) {
+      return {
+        say: "Grade H calibration is the Grade H tab at the top of your Calibration: your unit's Grade H people in a Talent Box. Your dashboard shows it just before Calibration, with a row for each unit open to you under Your next step: Move to H calibration opens it.",
+        cards: [go('Open Grade H calibration', 'Grade H tab', { href: world.urlFor('calib_gradeh_unit'), title: 'Grade H calibration', sub: "Your unit's Grade H people" })], mark: null,
+      };
+    }
+    if (py(heldSay)) return { say: heldSay, cards: [], mark: null }; // held out by the confirmation cut-off: no page to open, no card, no result; just why
+    return null;
+  }
+  if (key === 'learning') {
+    const lrn: Obj = or(ctx['learn'], {});
+    const lead = leadTabs(or(G(or(G(lrn, 'card'), {}), 'tabs'), []));
+    const sp = 'AI+ Learning';
+    if (py(lrn) && lead.length && LEARN_TEAM_RE.test(msg)) {
+      const v = lead.includes('team') ? 'team' : 'dept';
+      if (v === 'team' && /\bnominat/i.test(msg)) {
+        return {
+          say: 'You nominate from AI+ Learning, under Team › Their learning: pick the person and the run, and your own approval is given.',
+          cards: [go('Nominate someone', sp, { href: world.urlFor('learning_home', { view: 'team', tab: 'plans' }) + '#nominate', sub: 'Team › Their learning' })], mark: null,
+        };
+      }
+      return {
+        say: v === 'team'
+          ? "Your team's learning is in AI+ Learning, under Team: requests waiting on you, what they've applied, and who didn't come."
+          : "Your department's learning is in AI+ Learning, under Dept: requests passed to you and the nomination rounds.",
+        cards: [go(v === 'team' ? "Open your team's learning" : "Open your department's learning", sp, { href: world.urlFor('learning_home', { view: v, tab: v }), sub: v === 'team' ? 'Team' : 'Dept' })],
+        mark: null,
+      };
+    }
+    if (py(lrn) && LEARN_CAL_RE.test(msg)) {
+      return {
+        say: 'The learning calendar shows the runs open to you, month by month, with the seats left. Runs that build your Career Plan come first.',
+        cards: [go('Open the learning calendar', sp, { href: world.urlFor('learning_home', { view: 'calendar' }), sub: 'Runs open to you, with seats' })], mark: null,
+      };
+    }
+    if (py(lrn) && LEARN_CERT_RE.test(msg)) {
+      return {
+        say: 'Your course badges and CHART certificates are in AI+ Learning, under Progress. A course you came to every day gets both once Group People L&D closes it, and the certificate comes by email too.',
+        cards: [go('Open Progress', sp, { href: world.urlFor('learning_home', { tab: 'progress' }) + '#certificates', sub: 'Course badges and certificates' })], mark: null,
+      };
+    }
+    if (py(lrn) && LEARN_CHECK_RE.test(msg)) {
+      return {
+        say: "Your check-ins are in AI+ Learning, under Apply it: a few lines on what you've used, and at 3 months your line manager confirms it.",
+        cards: [go('Open Apply it', sp, { href: world.urlFor('learning_home', { tab: 'apply' }), sub: 'Check-ins, rating a course, learning on the job' })], mark: null,
+      };
+    }
+    if (py(lrn) && LEARN_REG_RE.test(msg)) {
+      return {
+        say: 'You register in AI+ Learning, under Find and register: pick a run with seats and send your request. It goes to your line manager first.',
+        cards: [go('Find a course', sp, { href: world.urlFor('learning_home', { tab: 'find' }), sub: 'Runs for your plan first' })], mark: null,
+      };
+    }
+    if (py(G(tools, 'learning'))) {
+      return {
+        say: "Learning is on your dashboard, and I've marked it: programmes for your Career Plan, and any competency you'd like to explore. AI+ Learning has the rest.",
+        cards: [go('Open my learning', 'Your dashboard', { panel: 'learning', mark: 'learning', title: 'My learning', sub: 'Opens beside the dashboard' })].concat(
+          py(lrn) ? [go('Open AI+ Learning', sp, { href: world.urlFor('learning_home'), sub: 'Find, register, check in' })] : []),
+        mark: 'learning',
+      };
+    }
+    return null;
+  }
+  if (key === 'card') {
+    const rc = G(rec, 'card');
+    if (py(rc) && py(G(ctx, 'record_all'))) {
+      return {
+        say: pf("Your %s is in Your history: open that year and it opens beside the dashboard, with Open full page at its foot. I've marked the card.", K(rc, 'title')),
+        cards: [go('Open my full record', 'Your record', { panel: 'records', mark: 'hist', title: 'My full record', sub: 'Opens beside the dashboard' })], mark: 'hist',
+      };
+    }
+    if (py(G(ctx, 'record_all'))) {
+      return {
+        say: "Each year in Your history opens its report card once there is one. I've marked the card.",
+        cards: [go('Open my full record', 'Your record', { panel: 'records', mark: 'hist', title: 'My full record', sub: 'Opens beside the dashboard' })], mark: 'hist',
+      };
+    }
+    return { say: 'You have no past year on record yet. Your history fills in once one closes.', cards: [], mark: 'hist' };
+  }
+  if (key === 'plan') {
+    const t = G(tools, 'plan');
+    if (py(t) && G(t, 'name') === 'Your IDP check-in') {
+      // a person whose line manager set a 70-20-10 (R7, 18 Nov 2026): the row's own words
+      return {
+        say: "Your IDP check-in is on your dashboard, and I've marked it: your 70-20-10 as your line manager set it, and your quarterly check-ins.",
+        cards: [go('Open my IDP check-in', 'Your tools', { panel: 'plan', mark: 'plan', title: 'My IDP check-in', sub: 'Opens beside the dashboard' })], mark: 'plan',
+      };
+    }
+    if (P70_RE.test(msg)) return null; // not theirs to open (they have no IDP check-in): the guide answers what it is
+    if (py(t)) {
+      return {
+        say: "Your Career Plan is on your dashboard, and I've marked it.",
+        cards: [go('Open my Career Plan', 'Your dashboard', { panel: 'plan', mark: 'plan', title: 'My Career Plan', sub: 'Opens beside the dashboard' })], mark: 'plan',
+      };
+    }
+    return { say: "Your Career Plan isn't open on your dashboard right now.", cards: [], mark: null };
+  }
+  if (key === 'history') {
+    // the closed-cycle History drawer (2026-12-03): fixed words, no figure, no model
+    return {
+      say: 'Your history opens on the right: each cycle that has closed, read only. It shows your own record and, if you led people then and have a Full user role, the people you led (Basic sees their own result only). Only results already released to the person or to their leaders show.',
+      cards: [go('Open my history', 'Your history', { history: true, title: 'My history', sub: 'Opens beside the dashboard' })], mark: null,
+    };
+  }
+  if (key === 'records') {
+    if (py(G(ctx, 'record_all'))) {
+      return {
+        say: "Your full record opens beside the dashboard; your history is the card below, and I've marked it.",
+        cards: [go('Open my full record', 'Your record', { panel: 'records', mark: 'hist', title: 'My full record', sub: 'Opens beside the dashboard' })], mark: 'hist',
+      };
+    }
+    return { say: 'You have no past cycle on record yet. Your history fills in once one closes.', cards: [], mark: 'hist' };
+  }
+  if (key === 'team') {
+    if (py(G(ctx, 'team'))) {
+      return {
+        say: 'Your Team review is in your AI check-in.',
+        cards: [go('Take me to my Team review', 'Your team', { href: G(ctx['team'], 'url'), title: 'Team review', sub: 'In your AI check-in', ai: true })], mark: null,
+      };
+    }
+    return { say: 'You have no Team review open in this cycle.', cards: [], mark: null };
+  }
+  if (key === 'dept' || key === 'calib') {
+    // a leader's part, as Quick start's chip names it; only the row they hold, else the model answers
+    const want = key === 'dept' ? 'hod' : TALENT_BOX_RE.test(msg) ? 'bg' : 'bu';
+    const row = askQuickStartLeaderRow(ctx, want);
+    if (!py(row)) return null;
+    const nm = { hod: 'Department Review', bu: 'Calibration', bg: 'Talent Box' }[want];
+    return {
+      say: pf('Your %s is in your AI check-in.', nm),
+      cards: [go('Take me to my ' + nm, "Your leaders' part", { href: K(row, 'url'), title: nm, sub: 'In your AI check-in', ai: true })], mark: null,
+    };
+  }
+  if (key === 'led') {
+    if (py(G(rec, 'led'))) {
+      return {
+        say: "What you led opens beside the dashboard, and I've marked its card.",
+        cards: [go('Open What you led', 'Your record', { panel: 'led', mark: 'led', title: 'What you led', sub: 'Opens beside the dashboard' })], mark: 'led',
+      };
+    }
+    return { say: "There's nothing you led to show yet: it appears once a cycle you led closes.", cards: [], mark: null };
+  }
+  return null;
 }
 
 /** `_row_get` (19065): row[key], or None when the column is missing. */

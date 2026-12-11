@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- case data is JSON */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PORTED_KEYS, askIntent, parseWhen, type AskIntentWorld } from '../packs/performance/onehr/midyear-ask-intent';
+import { askIntent, parseWhen, type AskIntentWorld } from '../packs/performance/onehr/midyear-ask-intent';
 import { leakHit } from '../packs/performance/onehr/midyear-ask-model';
 
 const fx = JSON.parse(readFileSync('scripts/onehr-parity/fixtures/midyear-11b-cc994df2.json', 'utf8'));
@@ -54,8 +54,8 @@ function run(c: any): any {
 
 describe('cases equal the fixture', () => {
   it('has the cases', () => {
-    expect(rows.length).toBe(203);
-    expect(want.size).toBe(203);
+    expect(rows.length).toBe(185);
+    expect(want.size).toBe(185);
   });
   for (const c of rows) {
     it(c.id, () => {
@@ -66,17 +66,9 @@ describe('cases equal the fixture', () => {
 
 describe('guards', () => {
   it('the error cases raise the same named error, never a silent default', () => {
-    const errs = rows.filter((c) => isErr(want.get(c.id)) && !c.unported);
+    const errs = rows.filter((c) => isErr(want.get(c.id)));
     expect(errs.length).toBe(27);
     for (const c of errs) expect(run(c)).toEqual(want.get(c.id));
-  });
-  it('a key of 11c is refused by name, not answered', () => {
-    const un = rows.filter((c) => c.unported);
-    expect(un.length).toBe(18);
-    for (const c of un) {
-      expect(PORTED_KEYS).not.toContain(c.key);
-      expect(() => askIntent(worldOf(c.w), c.msg, clone(c.ctx))).toThrow('key not ported');
-    }
   });
   it('Ask OneHR is a guide, never a report: no direct say leaks a result', () => {
     const says: { id: string; say: string }[] = [];

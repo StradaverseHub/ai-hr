@@ -443,24 +443,6 @@
    "expected": null
   },
   {
-   "id": "gate-learning-on-unported",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "gate-history-off-unported",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "gate-history-on-unported",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
    "id": "gate-twostep-closed",
    "expected": null
   },
@@ -513,18 +495,6 @@
   {
    "id": "gate-gradeh-none",
    "expected": null
-  },
-  {
-   "id": "gate-gradeh-aud",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "gate-gradeh-held",
-   "expected": {
-    "error": "Error"
-   }
   },
   {
    "id": "gate-nomatch",
@@ -2763,12 +2733,6 @@
    "expected": null
   },
   {
-   "id": "gate-heldsay-gradeh-long",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
    "id": "gate-words-4",
    "expected": {
     "say": "1 person's KPIs wait on you. They open on the KPI approval page.",
@@ -2836,78 +2800,6 @@
    "id": "approve-waiting-1str",
    "expected": {
     "error": "TypeError"
-   }
-  },
-  {
-   "id": "un-kpis27",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-setting",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-targets",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-comps",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-report",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-plan",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-card",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-records",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-team",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-dept",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-calib",
-   "expected": {
-    "error": "Error"
-   }
-  },
-  {
-   "id": "un-led",
-   "expected": {
-    "error": "Error"
    }
   }
  ]
