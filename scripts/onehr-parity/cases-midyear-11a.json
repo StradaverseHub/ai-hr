@@ -1,0 +1,2470 @@
+{
+ "comment": "Hand-written cases for slice 11a.",
+ "cases": [
+  {
+   "id": "suggest-chair-full",
+   "kind": "suggest",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "suggest-chair-none-released",
+   "kind": "suggest",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": false
+      },
+      {
+       "key": "",
+       "name": "X",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {}
+     ],
+     "ratings": {},
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "suggest-chair-steps-missing",
+   "kind": "suggest",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": null,
+     "ratings": null,
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "suggest-chair-steps-short",
+   "kind": "suggest",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {}
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "suggest-chair-steps-nullrow",
+   "kind": "suggest",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      null
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "suggest-chair-cards-missing",
+   "kind": "suggest",
+   "ctx": {
+    "chair": {
+     "steps": [
+      {},
+      {}
+     ]
+    }
+   }
+  },
+  {
+   "id": "suggest-chair-card-noname",
+   "kind": "suggest",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "k",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "suggest-chair-with-qs",
+   "kind": "suggest",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    },
+    "qs_early_tiers": [
+     "lm"
+    ],
+    "team": {
+     "url": "/t"
+    }
+   }
+  },
+  {
+   "id": "suggest-t27",
+   "kind": "suggest",
+   "ctx": {
+    "team": {
+     "flow27": true
+    },
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ],
+    "record_all": true
+   }
+  },
+  {
+   "id": "suggest-t27-year",
+   "kind": "suggest",
+   "ctx": {
+    "team": {
+     "flow27": true
+    },
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ],
+    "record_all": true,
+    "panel": {
+     "year27": "2028"
+    }
+   }
+  },
+  {
+   "id": "suggest-t27-idp",
+   "kind": "suggest",
+   "ctx": {
+    "team": {
+     "flow27": true
+    },
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "plan"
+     },
+     {
+      "key": "plan_idp",
+      "name": "Your IDP check-in"
+     },
+     {
+      "key": "plan",
+      "name": "Your IDP check-in"
+     }
+    ],
+    "record_all": true
+   }
+  },
+  {
+   "id": "suggest-t27-noplan",
+   "kind": "suggest",
+   "ctx": {
+    "team": {
+     "flow27": true
+    },
+    "tool_cards": []
+   }
+  },
+  {
+   "id": "suggest-t27-qs",
+   "kind": "suggest",
+   "ctx": {
+    "team": {
+     "flow27": true
+    },
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ],
+    "record_all": true,
+    "qs_early_tiers": [
+     "lm",
+     "hod"
+    ],
+    "leaders": [
+     {
+      "key": "dept_review",
+      "url": "/dr"
+     }
+    ]
+   }
+  },
+  {
+   "id": "suggest-t27-badtool",
+   "kind": "suggest",
+   "ctx": {
+    "team": {
+     "flow27": true
+    },
+    "tool_cards": [
+     {
+      "name": "x"
+     }
+    ]
+   }
+  },
+  {
+   "id": "suggest-p27-complete-record",
+   "kind": "suggest",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "complete": true,
+     "record27": true
+    },
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ],
+    "record_all": true
+   }
+  },
+  {
+   "id": "suggest-p27-complete-norecord",
+   "kind": "suggest",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "complete": true
+    },
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ],
+    "record_all": true
+   }
+  },
+  {
+   "id": "suggest-p27-record-notcomplete",
+   "kind": "suggest",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "record27": true
+    },
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ],
+    "record_all": true
+   }
+  },
+  {
+   "id": "suggest-p27-incomplete",
+   "kind": "suggest",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "2027"
+    },
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ],
+    "record_all": true
+   }
+  },
+  {
+   "id": "suggest-p27-incomplete-nofull",
+   "kind": "suggest",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "2028"
+    },
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ]
+   }
+  },
+  {
+   "id": "suggest-p27-complete-short",
+   "kind": "suggest",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "complete": true,
+     "record27": true
+    },
+    "tool_cards": []
+   }
+  },
+  {
+   "id": "suggest-gen-full",
+   "kind": "suggest",
+   "ctx": {
+    "awaiting": {
+     "kpis": 1,
+     "comps": 1,
+     "taking_part": 1
+    },
+    "here": {
+     "acts": 1
+    },
+    "subs": 2,
+    "panel": {
+     "early_year": 1,
+     "approvals": {
+      "url": "/a"
+     }
+    },
+    "team": {
+     "url": "/t"
+    },
+    "learn": 1,
+    "rec": {
+     "led": 1
+    },
+    "tool_cards": [
+     {
+      "key": "report",
+      "name": "report"
+     },
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ],
+    "record_all": 1
+   }
+  },
+  {
+   "id": "suggest-gen-full-hist",
+   "kind": "suggest",
+   "ctx": {
+    "awaiting": {
+     "kpis": 1,
+     "comps": 1,
+     "taking_part": 1
+    },
+    "here": {
+     "acts": 1
+    },
+    "subs": 2,
+    "panel": {
+     "early_year": 1,
+     "approvals": {
+      "url": "/a"
+     }
+    },
+    "team": {
+     "url": "/t"
+    },
+    "learn": 1,
+    "rec": {
+     "led": 1
+    },
+    "tool_cards": [
+     {
+      "key": "report",
+      "name": "report"
+     },
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ],
+    "record_all": 1,
+    "history_on": true
+   }
+  },
+  {
+   "id": "suggest-gen-empty",
+   "kind": "suggest",
+   "ctx": {}
+  },
+  {
+   "id": "suggest-gen-empty-hist",
+   "kind": "suggest",
+   "ctx": {
+    "history_on": true
+   }
+  },
+  {
+   "id": "suggest-gen-kpis-notaking",
+   "kind": "suggest",
+   "ctx": {
+    "awaiting": {
+     "kpis": 1,
+     "comps": 1
+    }
+   }
+  },
+  {
+   "id": "suggest-gen-comps-only",
+   "kind": "suggest",
+   "ctx": {
+    "awaiting": {
+     "comps": 1,
+     "taking_part": 1
+    }
+   }
+  },
+  {
+   "id": "suggest-gen-waits",
+   "kind": "suggest",
+   "ctx": {
+    "here": {
+     "waits": 1
+    }
+   }
+  },
+  {
+   "id": "suggest-gen-acts-no",
+   "kind": "suggest",
+   "ctx": {
+    "here": {
+     "acts": 0,
+     "waits": 0
+    }
+   }
+  },
+  {
+   "id": "suggest-gen-subs",
+   "kind": "suggest",
+   "ctx": {
+    "subs": 3
+   }
+  },
+  {
+   "id": "suggest-gen-early-noappr",
+   "kind": "suggest",
+   "ctx": {
+    "panel": {
+     "early_year": 1
+    }
+   }
+  },
+  {
+   "id": "suggest-gen-appr-noearly",
+   "kind": "suggest",
+   "ctx": {
+    "panel": {
+     "approvals": {
+      "url": "/a"
+     }
+    }
+   }
+  },
+  {
+   "id": "suggest-gen-team",
+   "kind": "suggest",
+   "ctx": {
+    "team": {
+     "url": "/t"
+    }
+   }
+  },
+  {
+   "id": "suggest-gen-team-list",
+   "kind": "suggest",
+   "ctx": {
+    "team": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "suggest-gen-here-str",
+   "kind": "suggest",
+   "ctx": {
+    "here": "x"
+   }
+  },
+  {
+   "id": "suggest-gen-rec-list",
+   "kind": "suggest",
+   "ctx": {
+    "rec": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "suggest-gen-learn",
+   "kind": "suggest",
+   "ctx": {
+    "learn": 1
+   }
+  },
+  {
+   "id": "suggest-gen-led",
+   "kind": "suggest",
+   "ctx": {
+    "rec": {
+     "led": 1
+    }
+   }
+  },
+  {
+   "id": "suggest-gen-report",
+   "kind": "suggest",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "report",
+      "name": "report"
+     }
+    ]
+   }
+  },
+  {
+   "id": "suggest-gen-plan",
+   "kind": "suggest",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "plan"
+     }
+    ]
+   }
+  },
+  {
+   "id": "suggest-gen-plan-idp",
+   "kind": "suggest",
+   "ctx": {
+    "tool_cards": [
+     {
+      "key": "plan",
+      "name": "Your IDP check-in"
+     }
+    ]
+   }
+  },
+  {
+   "id": "suggest-gen-record",
+   "kind": "suggest",
+   "ctx": {
+    "record_all": 1
+   }
+  },
+  {
+   "id": "suggest-gen-record-hist",
+   "kind": "suggest",
+   "ctx": {
+    "record_all": 1,
+    "history_on": 1
+   }
+  },
+  {
+   "id": "suggest-gen-dedupe",
+   "kind": "suggest",
+   "ctx": {
+    "qs_early_tiers": [
+     "lm"
+    ],
+    "team": {
+     "url": "/t"
+    },
+    "subs": 1
+   }
+  },
+  {
+   "id": "suggest-gen-dedupe-appr",
+   "kind": "suggest",
+   "ctx": {
+    "qs_early_tiers": [
+     "lm"
+    ],
+    "panel": {
+     "early_year": 1,
+     "approvals": {
+      "url": "/a"
+     }
+    }
+   }
+  },
+  {
+   "id": "suggest-gen-hist-cut",
+   "kind": "suggest",
+   "ctx": {
+    "awaiting": {
+     "kpis": 1,
+     "comps": 1,
+     "taking_part": 1
+    },
+    "here": {
+     "acts": 1
+    },
+    "subs": 1,
+    "record_all": 1,
+    "history_on": 1
+   }
+  },
+  {
+   "id": "suggest-gen-qs-mixed",
+   "kind": "suggest",
+   "ctx": {
+    "qs_early_tiers": [
+     "hod",
+     "bu",
+     "bg"
+    ],
+    "leaders": [
+     {
+      "key": "dept_review",
+      "url": "/d"
+     },
+     {
+      "key": "calibration",
+      "url": "/c?stage=talent_box"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chips-lm-team",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "lm"
+    ],
+    "team": {
+     "url": "/t"
+    }
+   }
+  },
+  {
+   "id": "chips-lm-appr",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "lm"
+    ],
+    "panel": {
+     "approvals": {
+      "url": "/a"
+     },
+     "early_year": 1
+    }
+   }
+  },
+  {
+   "id": "chips-lm-appr-noearly",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "lm"
+    ],
+    "panel": {
+     "approvals": {
+      "url": "/a"
+     }
+    }
+   }
+  },
+  {
+   "id": "chips-lm-appr-nourl",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "lm"
+    ],
+    "panel": {
+     "approvals": {},
+     "early_year": 1
+    }
+   }
+  },
+  {
+   "id": "chips-lm-none",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "chips-hod-yes",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "hod"
+    ],
+    "leaders": [
+     {
+      "key": "dept_review",
+      "url": "/dr"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chips-hod-no",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "hod"
+    ],
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/cal"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chips-hod-nourl",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "hod"
+    ],
+    "leaders": [
+     {
+      "key": "dept_review",
+      "url": ""
+     }
+    ]
+   }
+  },
+  {
+   "id": "chips-bu-yes",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "bu"
+    ],
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/cal"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chips-bu-onlytalentbox",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "bu"
+    ],
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/cal?stage=talent_box"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chips-bg-yes",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "bg"
+    ],
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/cal"
+     },
+     {
+      "key": "calibration",
+      "url": "/cal?stage=talent_box"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chips-bg-onlybu",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "bg"
+    ],
+    "leaders": [
+     {
+      "key": "calibration",
+      "url": "/cal"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chips-unknown-tier",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "zz"
+    ],
+    "leaders": [
+     {
+      "key": "dept_review",
+      "url": "/dr"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chips-order-drop",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "bg",
+     "hod",
+     "lm",
+     "bu"
+    ],
+    "leaders": [
+     {
+      "key": "dept_review",
+      "url": "/dr"
+     }
+    ],
+    "team": {
+     "url": "/t"
+    }
+   }
+  },
+  {
+   "id": "chips-no-tiers",
+   "kind": "chips",
+   "ctx": {}
+  },
+  {
+   "id": "chips-leader-nokey",
+   "kind": "chips",
+   "ctx": {
+    "qs_early_tiers": [
+     "hod"
+    ],
+    "leaders": [
+     {
+      "url": "/x"
+     },
+     {
+      "key": "dept_review",
+      "url": "/dr"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chair-none",
+   "kind": "chair",
+   "msg": "where is my talent box",
+   "ctx": {}
+  },
+  {
+   "id": "chair-empty-chair",
+   "kind": "chair",
+   "msg": "leaders talent box",
+   "ctx": {
+    "chair": {}
+   }
+  },
+  {
+   "id": "chair-leaders-open",
+   "kind": "chair",
+   "msg": "Where is my leaders' Talent Box?",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-leaders-notopen",
+   "kind": "chair",
+   "msg": "take me to my leaders talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "not_open": "Opens 1 Dec."
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-leaders-nourl",
+   "kind": "chair",
+   "msg": "my leaders talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {}
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-leaders-nullstep",
+   "kind": "chair",
+   "msg": "my leaders talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      null
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-leaders-nosteps",
+   "kind": "chair",
+   "msg": "my leaders talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {}
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-leaders-nostepskey",
+   "kind": "chair",
+   "msg": "my leaders talent box",
+   "ctx": {
+    "chair": {
+     "cards": []
+    }
+   }
+  },
+  {
+   "id": "chair-r360-yes",
+   "kind": "chair",
+   "msg": "Take me to my 360 ratings",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-r360-no",
+   "kind": "chair",
+   "msg": "who is waiting on my 360 rating",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {},
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-r360-null",
+   "kind": "chair",
+   "msg": "my 360 ratings",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": null,
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-insight-yes",
+   "kind": "chair",
+   "msg": "Where is the AI insight?",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-insight-no",
+   "kind": "chair",
+   "msg": "show me the insight",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": false,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-insight-nobox",
+   "kind": "chair",
+   "msg": "show me the insight",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": null
+    }
+   }
+  },
+  {
+   "id": "chair-most-none",
+   "kind": "chair",
+   "msg": "Which group has the most Stars?",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "a",
+       "name": "A",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-most-yes",
+   "kind": "chair",
+   "msg": "Which group has the most Stars?",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-most-nobox",
+   "kind": "chair",
+   "msg": "Which group has the most Stars?",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": null
+    }
+   }
+  },
+  {
+   "id": "chair-group-none",
+   "kind": "chair",
+   "msg": "show me the Group Talent Box",
+   "ctx": {
+    "chair": {
+     "cards": [],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-all",
+   "kind": "chair",
+   "msg": "open the Group Talent Box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-short",
+   "kind": "chair",
+   "msg": "group talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-narrow",
+   "kind": "chair",
+   "msg": "Show the Super Stars in Alpha Group",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-hit",
+   "kind": "chair",
+   "msg": "Show Alpha Group talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-hit-stars",
+   "kind": "chair",
+   "msg": "Show the stars in alpha group",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-key",
+   "kind": "chair",
+   "msg": "show bg1 talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-narrow-all",
+   "kind": "chair",
+   "msg": "show the stars in the group talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-unreleased",
+   "kind": "chair",
+   "msg": "show Beta Works talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-longmsg",
+   "kind": "chair",
+   "msg": "I would really like to see how the group talent box looks right now please",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-longmsg-go",
+   "kind": "chair",
+   "msg": "please take me to the group talent box now",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-esc",
+   "kind": "chair",
+   "msg": "show a.b talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "a.b",
+       "name": "A (b)+",
+       "released": true
+      },
+      {
+       "key": "x",
+       "name": "Other",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-esc2",
+   "kind": "chair",
+   "msg": "show a (b)+ talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "a.b",
+       "name": "A (b)+",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-ws",
+   "kind": "chair",
+   "msg": "group\u00a0talent\u2003box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-nocards",
+   "kind": "chair",
+   "msg": "group talent box",
+   "ctx": {
+    "chair": {}
+   }
+  },
+  {
+   "id": "chair-group-badcard",
+   "kind": "chair",
+   "msg": "group talent box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "k",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-upper",
+   "kind": "chair",
+   "msg": "show the Super Stars",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "z",
+       "name": "Zed",
+       "released": true
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-five-words",
+   "kind": "chair",
+   "msg": "stars in the group box",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-group-six-words",
+   "kind": "chair",
+   "msg": "all the stars in the group",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-none-other",
+   "kind": "chair",
+   "msg": "what time is it",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "chair-none-short-nogroup",
+   "kind": "chair",
+   "msg": "hello",
+   "ctx": {
+    "chair": {
+     "cards": [
+      {
+       "key": "bg1",
+       "name": "Alpha Group",
+       "released": true
+      },
+      {
+       "key": "bg2",
+       "name": "Beta Works",
+       "released": false
+      }
+     ],
+     "steps": [
+      {},
+      {
+       "url": "/lead"
+      }
+     ],
+     "ratings": {
+      "url": "/r360"
+     },
+     "insight": true,
+     "box_url": "/box"
+    }
+   }
+  },
+  {
+   "id": "how27-t27-mail-on",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "how27-t27-mail-off",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-t27-nourl",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "team": {
+     "flow27": true
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "how27-t27-p27",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    },
+    "panel": {
+     "flow27": true,
+     "year27": "2028"
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-t27-year",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    },
+    "panel": {
+     "year27": "2029"
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "how27-t27-both-complete",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    },
+    "panel": {
+     "flow27": true,
+     "complete": true
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "how27-p27-complete-record",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "complete": true,
+     "record27": true,
+     "year27": "2027"
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-p27-complete-record-badyear",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "complete": true,
+     "record27": true,
+     "year27": "27"
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-p27-complete-record-noyear",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "complete": true,
+     "record27": true
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-p27-complete-norecord",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "complete": true
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-p27-incomplete-on",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "panel": {
+     "flow27": true
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "how27-p27-incomplete-off",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "panel": {
+     "flow27": true,
+     "year27": "2028"
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-noflow",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {
+    "panel": {}
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-noflow-empty",
+   "kind": "how27",
+   "msg": "How does 2027 KPI setting work?",
+   "ctx": {},
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-nomatch",
+   "kind": "how27",
+   "msg": "what is the weather",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-empty-msg",
+   "kind": "how27",
+   "msg": "",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-none-msg",
+   "kind": "how27",
+   "msg": null,
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-not-re",
+   "kind": "how27",
+   "msg": "How do I submit my 2027 KPIs?",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-alt-phrase",
+   "kind": "how27",
+   "msg": "how do 2027 kpis get set",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "how27-alt-phrase2",
+   "kind": "how27",
+   "msg": "who sets my 2027 KPIs",
+   "ctx": {
+    "panel": {
+     "flow27": true
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "how27-alt-phrase3",
+   "kind": "how27",
+   "msg": "explain how setting 2027 KPIs works",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    }
+   },
+   "w": {
+    "mailOn": false
+   }
+  },
+  {
+   "id": "how27-not-how-many",
+   "kind": "how27",
+   "msg": "How many 2027 KPI setting steps are there?",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "how27-lower",
+   "kind": "how27",
+   "msg": "how does 2027 kpi setting work",
+   "ctx": {
+    "team": {
+     "flow27": true,
+     "url": "/team"
+    }
+   },
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "title-t0",
+   "kind": "title",
+   "panel": {
+    "year27": "2027"
+   }
+  },
+  {
+   "id": "title-t1",
+   "kind": "title",
+   "panel": {
+    "year27": "2028"
+   }
+  },
+  {
+   "id": "title-t2",
+   "kind": "title",
+   "panel": {
+    "year27": "27"
+   }
+  },
+  {
+   "id": "title-t3",
+   "kind": "title",
+   "panel": {
+    "year27": "20277"
+   }
+  },
+  {
+   "id": "title-t4",
+   "kind": "title",
+   "panel": {
+    "year27": 2027
+   }
+  },
+  {
+   "id": "title-t5",
+   "kind": "title",
+   "panel": {
+    "year27": "abcd"
+   }
+  },
+  {
+   "id": "title-t6",
+   "kind": "title",
+   "panel": {
+    "year27": ""
+   }
+  },
+  {
+   "id": "title-t7",
+   "kind": "title",
+   "panel": {
+    "year27": null
+   }
+  },
+  {
+   "id": "title-t8",
+   "kind": "title",
+   "panel": {}
+  },
+  {
+   "id": "title-t9",
+   "kind": "title",
+   "panel": null
+  },
+  {
+   "id": "title-t10",
+   "kind": "title",
+   "panel": {
+    "year27": "0999"
+   }
+  },
+  {
+   "id": "wait-on",
+   "kind": "wait",
+   "w": {
+    "mailOn": true
+   }
+  },
+  {
+   "id": "wait-off",
+   "kind": "wait",
+   "w": {
+    "mailOn": false
+   }
+  }
+ ]
+}
