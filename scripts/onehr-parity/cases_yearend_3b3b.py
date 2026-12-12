@@ -93,6 +93,41 @@ XW2 = W([rd(1, "CoA")], users=USERS + POPU + pop((41, "CoY1", "BGA", {"confirmat
         offline_results=[{"scope": "pmtm", "cycle_id": 1, "subject_id": 44, "perf_band": "ME", "pot_band": "Mid", "status": "taken back"},
                          {"scope": "other", "cycle_id": 1, "subject_id": 46, "perf_band": "ME", "pot_band": "Mid", "status": "current"}])
 one("rb-pop-roles", ["rb-pop-add", "rb-pop-role", "rb-pop-role-given", "rb-pop-offline-status"], "_tb_rounds_for_bg", DB, P, "BGA", world=XW2)
+# Fix round 4 (Opus review 12 Dec, finding 1): the cycle minimum grade, the unit exclusions, the service switch, the Grade H trim and a blank
+# confirmation date, each person alone in a unit of their own (a rule that lets one in makes the unit appear). Cycle 1 is the live seed's active cycle.
+PW = lambda rows, **t: W([rd(1, "CoA")], users=USERS + pop(*rows), **t)   # noqa: E731
+RBA = call("_tb_rounds_for_bg", DB, P, "BGA")
+case("rb-pop-min-grade", ["rb-pop-min-grade"], [{"exec": "UPDATE cycles SET min_job_grade=13 WHERE id=1"}, RBA],
+     PW([(51, "CoG12", "BGA", {"job_grade": "12"}), (52, "CoG13", "BGA", {"job_grade": "13"}), (53, "CoG14", "BGA", {"job_grade": 14}),
+         (54, "CoGGM", "BGA", {"job_grade": "GM"}), (55, "CoGBlank", "BGA", {"job_grade": ""}), (56, "CoGSpace", "BGA", {"job_grade": " 13"}),
+         (57, "CoGNull", "BGA", {"job_grade": None}), (58, "CoG9", "BGA", {"job_grade": 9.0}), (59, "CoG15", "BGA", {"job_grade": 15.0}), (60, "CoG135", "BGA", {"job_grade": 13.5}),
+         (49, "CoG14G", "BGA", {"job_grade": "14G"})]))
+case("rb-pop-no-min-grade", ["rb-pop-min-grade-none"], [RBA],
+     PW([(51, "CoG12", "BGA", {"job_grade": "12"}), (54, "CoGGM", "BGA", {"job_grade": "GM"}), (57, "CoGNull", "BGA", {"job_grade": None})]))
+case("rb-pop-unit-out", ["rb-pop-unit-out"], [RBA],
+     PW([(61, "CoU1", "BGA", {"department": "Eng"}), (62, "CoU2", "BGA", {"department": " Sales "}), (63, "CoU3", "BGA", {"department": "Sales"}), (64, "CoU4", "BGA", {"department": None}),
+         (65, "CoU5", "BGA"), (66, "CoU6", "BGA", {"department": "Ops"}), (67, "CoU7", "BGA", {"department": "Sales"}), (68, "CoU1", "BGB")],
+        cycle_exclusions=[{"cycle_id": 1, "business_group": "BGA", "company": "CoU1", "department": ""},
+                          {"cycle_id": 1, "business_group": "BGA", "company": "CoU2", "department": "Sales"},
+                          {"cycle_id": 1, "business_group": "BGA", "company": "CoU3", "department": "Ops"},
+                          {"cycle_id": 1, "business_group": "BGA", "company": "CoU4", "department": "Sales"},
+                          {"cycle_id": C, "business_group": "BGA", "company": "CoU5", "department": ""},
+                          {"cycle_id": 1, "business_group": "BGB", "company": "CoU6", "department": "Ops"},
+                          {"cycle_id": 1, "business_group": "BGA", "company": "CoU6", "department": "Sales"},
+                          {"cycle_id": 1, "business_group": "BGA", "company": "CoU7", "department": "Ops"}]))
+SVC = lambda v: [{"key": "urole_service_counts", "value": v}]   # noqa: E731
+SVCU = [(71, "CoS3", "BGA", {"confirmation_date": None, "years_of_service": 3}), (72, "CoS1", "BGA", {"confirmation_date": None, "years_of_service": 1}),
+        (73, "CoS0", "BGA", {"confirmation_date": None, "years_of_service": None}), (74, "CoS5", "BGA", {"confirmation_date": None, "years_of_service": 5})]
+case("rb-pop-service", ["rb-pop-service"], [RBA], PW(SVCU, app_settings=SVC("1")))
+case("rb-pop-service-off", ["rb-pop-service"], [RBA], PW(SVCU, app_settings=SVC("0")))
+case("rb-pop-service-unset", ["rb-pop-service"], [RBA], PW(SVCU))
+case("rb-pop-service-yes", ["rb-pop-service"], [RBA], PW(SVCU, app_settings=SVC("yes")))
+case("rb-pop-grade-h-trim", ["rb-pop-grade-h-trim"], [RBA],
+     PW([(81, "CoH1", "BGA", {"job_grade": " h"}), (82, "CoH2", "BGA", {"job_grade": "h"}), (83, "CoH3", "BGA", {"job_grade": "H "}), (84, "CoH4", "BGA", {"job_grade": "HH"}),
+         (85, "CoH5", "BGA", {"job_grade": None}), (86, "CoH6", "BGA", {"job_grade": ""})]))
+case("rb-pop-confirm-blank", ["rb-pop-confirm-blank"], [RBA],
+     PW([(91, "CoB1", "BGA", {"confirmation_date": "   "}), (92, "CoB2", "BGA", {"confirmation_date": ""}), (93, "CoB3", "BGA", {"confirmation_date": "2020-01-01 09:30:00"}),
+         (94, "CoB4", "BGA", {"confirmation_date": "2099-01-01"}), (95, "CoB5", "BGA", {"confirmation_date": "   ", "years_of_service": 4})], app_settings=SVC("1")))
 one("rb-pop-empty", ["rb-pop-none"], "_tb_rounds_for_bg", DB, P, "BGA", world=W([rd(1, "CoA")], users=USERS))
 one("rb-unknown-bg", ["rb-bg-none"], "_tb_rounds_for_bg", DB, P, "BGX")
 one("rb-other-bg", ["rb-bg-key", "rb-label"], "_tb_rounds_for_bg", DB, P, "BGB",
@@ -303,6 +338,16 @@ for cid, g, pd, key, pct, st in (
         ("pc-tol-people-mode", ["pc-tol-size-mode"], PD(1, 1, 6, 1, 1), "normal", 50.0, SET(calib_tol_mode="people")),
         ("pc-tol-percent", ["pc-tol-percent"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_mode="percent", calib_dev_pct="30")),   # 30% of 10 people: 3 a band (people would say 1)
         ("pc-tol-bogus-mode", ["pc-tol-mode-fallback"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_mode="bogus", calib_tol_people="2", calib_dev_pct="30")),   # an unknown mode falls back to people (2), not the percent figure
+        ("pc-tol-pct-default", ["pc-tol-pct-default"], PD(5, 5, 10, 5, 5), "normal", 50.0, SET(calib_tol_mode="percent")),   # no calib_dev_pct: the default 10% of 30 people = 3
+        ("pc-tol-pct-blank", ["pc-tol-pct-default"], PD(5, 5, 10, 5, 5), "normal", 50.0, SET(calib_tol_mode="percent", calib_dev_pct="")),
+        ("pc-tol-pct-junk", ["pc-tol-pct-junk"], PD(5, 5, 10, 5, 5), "normal", 50.0, SET(calib_tol_mode="percent", calib_dev_pct="abc")),   # junk = the default, not an error
+        ("pc-tol-people-float", ["pc-tol-people-float"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_people="2.7")),   # int(float("2.7")) = 2, not 3
+        ("pc-tol-people-blank", ["pc-tol-people-blank"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_people="")),   # blank = the default (1), not 0
+        ("pc-tol-mode-strip", ["pc-tol-mode-strip"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_mode=" percent ", calib_dev_pct="30")),
+        ("pc-tol-size-bad-table", ["pc-tol-size-bad-table"], PD(10, 10, 20, 5, 5), "normal", 50.0,
+         SET(calib_tol_mode="size", calib_tol_people="2", calib_tol_rules="[[1,29,1],[20,null,3]]")),   # overlapping rules: the table is refused, so the fixed rule (2) applies
+        ("pc-tol-size-bad-table-gap", ["pc-tol-size-bad-table"], PD(10, 10, 20, 5, 5), "normal", 50.0,
+         SET(calib_tol_mode="size", calib_tol_people="2", calib_tol_rules="[[1,29,1],[40,null,3]]")),
         ("pc-tol-size-no-table", ["pc-tol-size-mode"], PD(1, 1, 6, 1, 1), "normal", 50.0, SET(calib_tol_mode="size")),
         ("pc-tol-size-big", ["pc-tol-size"], PD(10, 10, 20, 5, 5), "normal", 50.0, SIZE),
         ("pc-tol-size", ["pc-tol-size"], PD(1, 1, 6, 1, 1), "normal", 50.0, SIZE),

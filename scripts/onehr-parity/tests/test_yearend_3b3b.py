@@ -32,6 +32,8 @@ RB, OP, R1, DAY, PU, UV = ("_tb_rounds_for_bg", "_tb_round_open_pushed", "_tb_ro
 BV, ST, PC, PW, BR, SY = ("_tb_round_bg_view", "_tb_round_steps", "_tb_round_perf_curve", "_tb_round_pat_words", "_tb_round_brief", "_tb_round_say")
 CD, A1, INI = "_tb_r2_curve_dict", "_tb_r2_as_round1", "_tb_initials"
 WS, OB = "window_state", "cycle_opens_by_date"
+MG, GN, UO, CY = "min_grade_sql", "_grade_num_sql", "unit_out_sql", "cycle_scope_sql"
+DP, RS = "get_calib_dev_pct", "_calib_tol_rules_stored"
 CP, PS, NO, OF, UA, UC = "calibration_population_sql", "participant_sql", "no360_sql", "offline_part_sql", "urole_allows_sql", "urole_confirmed_sql"
 GR, CT, CS, JS, JR, HM, JC, PK = ("get_calib_rule", "calib_tolerance", "calib_tol_size", "_journey_talent_box_scope", "_jtb_scope_raw",
                                   "_tb_hidden_msg", "_journey_talent_box_company", "_tb_pick_company")
@@ -54,6 +56,10 @@ EQUIVALENT = (
     ('_tb_r2_curve_dict', '"band_order": list(order)', '"band_order": order', ('cd-fields',)),   # list(order) is a copy of a list that is only read: equal in the result
     ('_tb_r2_as_round1', 'if mk and mk["perf"] and mk["pot"] and', 'if mk and mk["perf"] and', ('a1-mark-complete',)),   # a mark with no performance or no potential builds a cell key that is no cell of the box (cells hold real band pairs only), so the next test stops it
     ('_tb_r2_as_round1', 'if mk and mk["perf"] and mk["pot"] and', 'if mk and mk["pot"] and', ('a1-mark-complete',)),
+    ('get_calib_dev_pct', 'if v not in (None, "") else', 'if v is not None else', ('pc-tol-pct-default',)),   # a blank string fails float() and the except returns the same default
+    ('unit_out_sql', "ux.department=TRIM(COALESCE({p}department,''))", "ux.department=TRIM({p}department)", ('rb-pop-unit-out',)),   # a NULL department: TRIM(NULL) is NULL and = NULL is not true, as ux.department='' (the whole-unit arm) is separate
+    ('get_calib_rule', '_setting("calib_tol_people", None) or DEFAULT_CALIB_TOL_PEOPLE', '_setting("calib_tol_people", None) or 0', ('pc-tol-people-blank',)),   # a blank value read as 0 gives max(1, 0) = 1, and the default is 1
+    ('get_calib_rule', '_setting("calib_tol_people", None) or DEFAULT_CALIB_TOL_PEOPLE', '_setting("calib_tol_people", None)', ('pc-tol-people-blank',)),   # a blank value: float('') raises ValueError and the except returns the same default
     ('_tb_round_perf_curve', '_calib_over_framework(gaps, n) if n else {}', '_calib_over_framework(gaps, n)', ('pc-empty',)),   # with no people every gap is 0 (direct call: the target of 0 people is 0 in every band), and |0| never exceeds a tolerance of 0 or more, so the breach map is {} either way
 )
 
@@ -350,6 +356,36 @@ MUTANTS = (
     *many(GR, '"mode": mode if mode in CALIB_TOL_MODES else "people"', '"mode": mode', "pc-tol-mode-fallback"),
     *many(GR, 'if mode == "size" and rules is None:', "if False:", "pc-tol-size-mode"),
     *many(CS, 'if n and get_calib_rule()["mode"] == "size" else None', "if n else None", "pc-tol-size-mode"),
+    # fix round 4 (Opus review 12 Dec): the cycle's minimum grade, its unit exclusions, the service switch, Grade H and a blank confirmation date
+    *many(MG, "{mg} IS NULL OR COALESCE(", "1=1 OR COALESCE(", "rb-pop-min-grade"),
+    *many(MG, ">= {mg}, 0))", "> {mg}, 0))", "rb-pop-min-grade"),
+    *many(MG, ">= {mg}, 0))", ">= {mg}, 1))", "rb-pop-min-grade"),
+    *many(MG, "{mg} IS NULL OR COALESCE(", "{mg} IS NULL AND COALESCE(", "rb-pop-min-grade-none"),
+    *many(CY, "{min_grade_sql(prefix)} AND NOT", "1 AND NOT", "rb-pop-min-grade"),
+    *many(GN, "IN ('integer','real')", "IN ('integer')", "rb-pop-min-grade"),
+    *many(GN, "NOT GLOB '*[^0-9]*'", "NOT GLOB 'zz'", "rb-pop-min-grade"),
+    *many(CY, "AND NOT {unit_out_sql(prefix)}", "AND 1", "rb-pop-unit-out"),
+    *many(UO, "ux.cycle_id=(SELECT id FROM cycles WHERE is_active=1)", "1=1", "rb-pop-unit-out"),
+    *many(UO, "ux.business_group={p}business_group", "1=1", "rb-pop-unit-out"),
+    *many(UO, "ux.company={p}company", "1=1", "rb-pop-unit-out"),
+    *many(UO, "(ux.department=''", "(0", "rb-pop-unit-out"),
+    *many(UO, "ux.department=TRIM(COALESCE({p}department,''))", "ux.department={p}department", "rb-pop-unit-out"),
+    *many(UO, "ux.department=TRIM(COALESCE({p}department,''))", "ux.department=COALESCE({p}department,'')", "rb-pop-unit-out"),
+    *many(UC, "years_of_service, 0) > 1 AND", "years_of_service, 0) > 3 AND", "rb-pop-service"),
+    *many(UC, "years_of_service, 0) > 1 AND", "years_of_service, 0) > 0 AND", "rb-pop-service"),
+    *many(UC, "AND EXISTS (SELECT 1 FROM app_settings", "AND NOT EXISTS (SELECT 1 FROM app_settings", "rb-pop-service"),
+    *many(UC, "AND EXISTS (SELECT 1 FROM app_settings", "AND 1 OR EXISTS (SELECT 1 FROM app_settings", "rb-pop-service"),
+    *many(UC, "AND value='1')))", "AND value!='0')))", "rb-pop-service"),
+    *many(UC, "AND trim({p}confirmation_date)!='' ", "", "rb-pop-confirm-blank"),
+    *many(NO, "UPPER(TRIM(COALESCE(CAST({p}job_grade AS TEXT), '')))", "UPPER(COALESCE(CAST({p}job_grade AS TEXT), ''))", "rb-pop-grade-h-trim"),
+    *many(NO, "UPPER(TRIM(COALESCE(CAST({p}job_grade AS TEXT), '')))", "TRIM(COALESCE(CAST({p}job_grade AS TEXT), ''))", "rb-pop-grade-h-trim"),
+    # the tolerance settings' parsing
+    *many(DP, 'else DEFAULT_CALIB_DEV_PCT\n    except', 'else 20.0\n    except', "pc-tol-pct-default"),
+    *many(DP, 'except (TypeError, ValueError):\n        return DEFAULT_CALIB_DEV_PCT', 'except (TypeError, ValueError):\n        return 20.0', "pc-tol-pct-junk"),
+    *many(GR, 'people = int(float(_setting("calib_tol_people", None) or DEFAULT_CALIB_TOL_PEOPLE))', 'people = round(float(_setting("calib_tol_people", None) or DEFAULT_CALIB_TOL_PEOPLE))', "pc-tol-people-float"),
+    *many(GR, '(_setting("calib_tol_mode", None) or "people").strip()', '(_setting("calib_tol_mode", None) or "people")', "pc-tol-mode-strip"),
+    *many(RS, "rules if rules is not None and not _tb_rules_problem(rules) else None", "rules", "pc-tol-size-bad-table"),
+    *many(RS, "rules if rules is not None and not _tb_rules_problem(rules) else None", "rules if rules is not None else None", "pc-tol-size-bad-table"),
     # the real scope: hidden until the box opens, the gates, the unit pick
     *many(JS, "and not exists and", "and", "hid-exists"),
     *many(JS, 'sc[0] in ("bgceo", "group")', 'sc[0] in ("zzz",)', "hid-not-open"),

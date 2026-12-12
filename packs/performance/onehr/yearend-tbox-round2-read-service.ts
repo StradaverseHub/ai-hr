@@ -19,6 +19,26 @@ import { pyFloat, pyTruthy } from './source-rules';
 // Two active cycles on purpose: the population rule reads the live `is_active=1` cycle (`ReadStore.populationCounts`), every other reader the
 // `active_cycle_id` port (`ReadEnv.activeCycleId`); OneHR has one active cycle, the test feeds both from one world.
 
+// ROW TYPES `inPopulation` / `populationFacts` EXPECT (SQLite's, as OneHR stores them; a Postgres ReadStore maps to these, never the reverse):
+//   users: id number; business_group, company, department text or null; role text ('admin' is out); is_demo the INTEGER 0 / 1 (NOT a boolean:
+//   `is_demo === 0` is the test, so a Postgres `false` would leave everyone out: map it to 0 / 1); left_at text or null; job_grade a NUMBER
+//   when it reads as one (the column has INTEGER affinity: ' 13', '12.0' and 12 are all stored as the number; a letter grade, '' and '14G'
+//   stay text); years_of_service a number or null; confirmation_date text 'YYYY-MM-DD[ ...]' or null (text compare: the first 10 characters
+//   against today in MYT); user_role_id number or null; bgceo_bg text or null.
+//   cycles (id, is_active 1 / 0, min_job_grade, open_by_date), cycle_exclusions, offline_results (scope, status text), cycle_participants
+//   (cycle_id, subject_id, mode 'add' | 'remove'), user_roles (id, builtin 'full' | 'basic'), user_role_modules, app_settings (key, value text).
+// MERGE CHECKLIST (what must happen before this port is wired to a database; the same list is in OneHR/HANDOFF.md, Year-End bullet):
+//   1. A Postgres `ReadStore` and a DB replay of the same oracle cases (256 at fix round 4) over the fixture's `seed` + each world.
+//   2. is_demo / boolean mapping to the INTEGER 0 / 1 above (and job_grade, left_at, confirmation_date as above).
+//   3. `participationWith` alignment: OneHR's own Python `grade_num` (app.py:14869) and the confirmed check (:13596) STRIP, the SQL does not; this
+//      port follows the SQL. Decide at the merge whether the platform follows the SQL or the Python.
+//   4. The per-request `g` caches (window / open_by_date) are not ported: they only save reads here (no write between reads).
+//   5. The per-unit widening of `calibTolerance` (`units > 1` / `cg_cap`) is ported behind `calibScopeUnits` with NO oracle claim: no case passes a scope_key.
+//   6. Re-sweep `st-tier`, `pk-group` and the `hid-not-open` 'group' arm (EQUIVALENT or not ported today only because the Scope type is 'bgceo'
+//      alone) when the BU, group and chair scopes are ported.
+//   7. Junk settings: OneHR raises OverflowError (uncaught) on `calib_tol_people='inf'` and on `calib_dev_pct='inf'` (the percent figure);
+//      this port returns the default for the first and a figure for the second. Refuse inf in the settings writer, or match OneHR.
+
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 // ------------------------------------------------------------------------------------------------------------------ constants
@@ -336,6 +356,37 @@ export function inPopulation(u: Obj, f: PopulationFacts): boolean {
     if (!opens) return false;
   }
   return !(u.bgceo_bg !== null && u.bgceo_bg !== undefined && u.bgceo_bg !== '' && u.bgceo_bg === u.business_group); // bgceo_box_sql
+}
+
+type TableRows = readonly Obj[];
+/** The raw tables `populationFacts` reads (a store supplies rows only; the rules are here). */
+export interface PopulationTables {
+  cycles: TableRows; cycle_exclusions: TableRows; offline_results: TableRows; cycle_participants: TableRows;
+  user_roles: TableRows; user_role_modules: TableRows; app_settings: TableRows;
+}
+/** The facts of the live (is_active=1, lowest id) cycle, the roles and the switches, from raw rows. `nowMs` is the clock (today in MYT). */
+export function populationFacts(t: PopulationTables, nowMs: number = Date.now()): PopulationFacts {
+  const act = [...t.cycles].filter((c) => c.is_active === 1).sort((a, b) => a.id - b.id)[0];
+  const roleModules = new Map<number, Set<string>>();
+  for (const m of t.user_role_modules) { if (!roleModules.has(m.role_id)) roleModules.set(m.role_id, new Set()); roleModules.get(m.role_id)!.add(m.module); }
+  const opens = new Set<number>([...roleModules].filter(([, ms]) => UROLE_REVIEW_MODULES.some((x) => ms.has(x))).map(([id]) => id));
+  const firstOf = (b: string): number | null => [...t.user_roles].filter((r) => r.builtin === b).sort((x, y) => x.id - y.id)[0]?.id ?? null;
+  const cp = (mode: string): Set<number | string> => new Set(t.cycle_participants.filter((r) => act && r.cycle_id === act.id && r.mode === mode).map((r) => r.subject_id));
+  return {
+    minJobGrade: act ? act.min_job_grade ?? null : null, hasCycle: !!act, exclusions: act ? t.cycle_exclusions.filter((x) => x.cycle_id === act.id) as never : [],
+    offline: new Set(t.offline_results.filter((r) => act && r.cycle_id === act.id && r.scope === 'pmtm' && r.status === 'current').map((r) => r.subject_id)),
+    added: cp('add'), removed: cp('remove'), roleOpens: opens, fullRole: firstOf('full'), basicRole: firstOf('basic'),
+    serviceSwitchOn: t.app_settings.some((s) => s.key === UROLE_SERVICE_KEY && s.value === '1'), todayMyt: new Date(nowMs + 8 * 3600_000).toISOString().slice(0, 10),
+  };
+}
+/** The outer filter of `_tb_rounds_for_bg`'s count read (`business_group=? AND role!='admin' AND company!=''`) over the users, per company. */
+export function populationCountsFrom(users: readonly Obj[], f: PopulationFacts, bg: string): Map<string, number> {
+  const n = new Map<string, number>();
+  for (const u of users) {
+    if (u.business_group !== bg || u.role === 'admin' || !(u.company ?? '') || !inPopulation(u, f)) continue;
+    n.set(u.company, (n.get(u.company) ?? 0) + 1);
+  }
+  return n;
 }
 
 // ----------------------------------------------------------------------------------------------------------- the rounds view

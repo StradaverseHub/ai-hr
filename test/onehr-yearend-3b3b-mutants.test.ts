@@ -17,7 +17,7 @@ import type { Case } from './support/yearend-3b3b-world';
 // mirroring scripts/onehr-parity/tests/test_yearend_3b3b.py's MUTANTS / EQUIVALENT / CLOSURE_ONLY (OneHR's guard tags, one cases file).
 // Each mutant swaps ONE exact text (it must match once) in the port ('S') or in the world -> store adapter that carries the SQL rules
 // ('W': test/support/yearend-3b3b-world.ts: the population rule's tests, the round / lock / release / pat reads), transpiles it, replays ALL
-// 241 cases and must change a case that carries its NAMED guard tag, and must not crash a case outside that tag.
+// 258 cases and must change a case that carries its NAMED guard tag, and must not crash a case outside that tag.
 // EQUIVALENT rows must change no case (the reason says why); CLOSURE_ONLY rows change no case either but differ on a direct call.
 // A guard tag with no killed mutant, no EQUIVALENT and no CLOSURE_ONLY row (and not DOCUMENTARY) fails the last test.
 // Run: pnpm exec vitest run -c vitest.nodb.config.ts test/onehr-yearend-3b3b-mutants.test.ts   (~1 s a mutant)
@@ -28,7 +28,9 @@ const FIX = JSON.parse(readFileSync(join(PAR, 'fixtures', 'yearend-3b3b-cc994df2
 const EXPECTED = new Map<string, unknown>(FIX.results.map((r: { id: string; expected: unknown }) => [r.id, JSON.parse(JSON.stringify(r.expected))]));
 const ROOT = join(__dirname, '..', 'packs', 'performance', 'onehr');
 const SERVICE_FILE = join(ROOT, 'yearend-tbox-round2-read-service.ts');
+const MEM_FILE = join(ROOT, 'yearend-tbox-round2-read-memory.ts');
 const WORLD_FILE = join(__dirname, 'support', 'yearend-3b3b-world.ts');
+const MEM_SRC = readFileSync(MEM_FILE, 'utf8');
 const SERVICE_SRC = readFileSync(SERVICE_FILE, 'utf8');
 const WORLD_SRC = readFileSync(WORLD_FILE, 'utf8');
 
@@ -51,9 +53,12 @@ function loadSrc(src: string, edits: [string, string][], over: Record<string, un
   return mod.exports;
 }
 const WORLD_PATH = '../../packs/performance/onehr/yearend-tbox-round2-read-service';
+const MEM_PATH = '../../packs/performance/onehr/yearend-tbox-round2-read-memory';
+/** 'S' edits the shipped service; 'W' edits the in-memory store (packs/.../yearend-tbox-round2-read-memory.ts: the SQL twins of the reads). */
 function build(eds: Edit[]): { svc: Mod; world: Mod } {
   const svc = loadSrc(SERVICE_SRC, eds.filter((e) => e[0] === 'S').map((e) => [e[1], e[2]]), SERVICE_MODS);
-  const world = loadSrc(WORLD_SRC, eds.filter((e) => e[0] === 'W').map((e) => [e[1], e[2]]), { [WORLD_PATH]: svc });
+  const mem = loadSrc(MEM_SRC, eds.filter((e) => e[0] === 'W').map((e) => [e[1], e[2]]), { './yearend-tbox-round2-read-service': svc });
+  const world = loadSrc(WORLD_SRC, [], { [WORLD_PATH]: svc, [MEM_PATH]: mem });
   return { svc, world };
 }
 
@@ -103,18 +108,18 @@ S('uv-key-default', "after_key: x.curve_after || 'normal'", "after_key: x.curve_
 S('uv-locked', "x.locked_at ? tbRoundDay(x.locked_at) : ''", "x.locked_at ? tbRoundDay(null, x.locked_at) : ''");
 S('uv-fields', 'round_ids: [...x.round_ids]', 'round_ids: []');
 // _tb_rounds_for_bg: the population (the adapter's SQL tests and inPopulation)
-W('rb-bg-none', "u.business_group !== bg || u.role === 'admin'", "u.business_group === bg || u.role === 'admin'");
-W('rb-bg-key', "u.business_group !== bg || u.role === 'admin'", "(u.business_group ?? bg) === bg || u.role === 'admin'");
-W('rb-pop-admin', "u.role === 'admin'", "u.role === 'zzz'");
-W('rb-pop-nocompany', '!(u.company ?? \'\') ||', 'false ||');
+S('rb-bg-none', "u.business_group !== bg || u.role === 'admin'", "u.business_group === bg || u.role === 'admin'");
+S('rb-bg-key', "u.business_group !== bg || u.role === 'admin'", "(u.business_group ?? bg) === bg || u.role === 'admin'");
+S('rb-pop-admin', "u.role === 'admin' || !(u.company", "u.role === 'zzz' || !(u.company");
+S('rb-pop-nocompany', '!(u.company ?? \'\') ||', 'false ||');
 S('rb-pop-bgceo-seat', "return !(u.bgceo_bg !== null && u.bgceo_bg !== undefined && u.bgceo_bg !== '' && u.bgceo_bg === u.business_group);", 'return true;');
 S('rb-pop-left', 'if (u.left_at !== null && u.left_at !== undefined) return false;', 'if (false) return false;');
 X('rb-pop-demo', ['S', 'if (u.is_demo !== 0 && u.is_demo !== undefined && u.is_demo !== null) { if (u.is_demo !== 0) return false; }', 'if (false) { return false; }'],
   ['S', "if (u.is_demo === null) return false; // NULL = 0 is NULL, not true", 'if (false) return false;']);
 S('rb-pop-grade-h', ".toUpperCase() === 'H') return false;", ".toUpperCase() === 'ZZ') return false;");
 S('rb-pop-offline', 'if (f.offline.has(u.id)) return false;', 'if (false) return false;');
-W('rb-pop-offline-status', "r.scope === 'pmtm' && r.status === 'current'", "r.status === 'current'");
-W('rb-pop-offline-status', "r.scope === 'pmtm' && r.status === 'current'", "r.scope === 'pmtm'");
+S('rb-pop-offline-status', "r.scope === 'pmtm' && r.status === 'current'", "r.status === 'current'");
+S('rb-pop-offline-status', "r.scope === 'pmtm' && r.status === 'current'", "r.scope === 'pmtm'");
 S('rb-pop-removed', 'if (f.removed.has(u.id)) return false;', 'if (false) return false;');
 S('rb-pop-add', 'if (!f.added.has(u.id)) {', 'if (true) {');
 S('rb-pop-role-given', 'if (u.user_role_id !== null && u.user_role_id !== undefined) opens', 'if (false) opens');
@@ -122,6 +127,38 @@ S('rb-pop-role', 'const role = confirmed ? f.fullRole : f.basicRole;', 'const ro
 S('rb-pop-role', 'opens = role !== null && f.roleOpens.has(role);', 'opens = true;');
 S('rb-pop-role', 'String(cd).slice(0, 10) <= f.todayMyt', "String(cd).slice(0, 10) <= '9999'");
 // _tb_rounds_for_bg: rounds, pat, whole-BG lock, BU locks, releases
+// fix round 4 (Opus review 12 Dec): the cycle minimum grade, the unit exclusions, the service switch, Grade H trim, blank confirmation date
+S('rb-pop-min-grade', 'if (f.hasCycle && f.minJobGrade !== null) {', 'if (false) {');
+S('rb-pop-min-grade', 'if (!(g !== null && g >= f.minJobGrade)) return false;', 'if (!(g === null || g >= f.minJobGrade)) return false;');
+S('rb-pop-min-grade', 'if (!(g !== null && g >= f.minJobGrade)) return false;', 'if (!(g !== null && g > f.minJobGrade)) return false;');
+S('rb-pop-min-grade', "typeof g === 'string' && g !== '' && /^[0-9]+$/.test(g)", "typeof g === 'string' && g !== '' && /^[0-9]/.test(g)");
+S('rb-pop-min-grade', "(typeof g === 'number' ? g :", "(typeof g === 'number' && Number.isInteger(g) ? g :");
+S('rb-pop-min-grade-none', 'if (f.hasCycle && f.minJobGrade !== null) {', 'if (f.hasCycle) {');
+S('rb-pop-unit-out', 'f.exclusions.some((x) => sqlEq(x.business_group, u.business_group) && sqlEq(x.company, u.company) && (x.department === \'\' || x.department === dept))) return false;', 'false) return false;');
+S('rb-pop-unit-out', 'sqlEq(x.business_group, u.business_group) && sqlEq(x.company, u.company)', 'sqlEq(x.company, u.company)');
+S('rb-pop-unit-out', 'sqlEq(x.business_group, u.business_group) && sqlEq(x.company, u.company)', 'sqlEq(x.business_group, u.business_group)');
+S('rb-pop-unit-out', "(x.department === '' || x.department === dept)", "(x.department === dept)");
+S('rb-pop-unit-out', "(x.department === '' || x.department === dept)", "(x.department === '' || x.department === String(u.department ?? ''))");
+S('rb-pop-unit-out', "const dept = spaceTrim(String(u.department ?? ''));", "const dept = String(u.department ?? '');");
+S('rb-pop-unit-out', 'act ? t.cycle_exclusions.filter((x) => x.cycle_id === act.id)', 'act ? t.cycle_exclusions.filter((x) => true)');
+S('rb-pop-service', "(u.years_of_service ?? 0) > 1 && f.serviceSwitchOn", "(u.years_of_service ?? 0) > 3 && f.serviceSwitchOn");
+S('rb-pop-service', "(u.years_of_service ?? 0) > 1 && f.serviceSwitchOn", "(u.years_of_service ?? 0) > 0 && f.serviceSwitchOn");
+S('rb-pop-service', "(u.years_of_service ?? 0) > 1 && f.serviceSwitchOn", "(u.years_of_service ?? 0) > 1");
+S('rb-pop-service', "(u.years_of_service ?? 0) > 1 && f.serviceSwitchOn", "(u.years_of_service ?? 0) > 1 && !f.serviceSwitchOn");
+S('rb-pop-service', "s.key === UROLE_SERVICE_KEY && s.value === '1'", "s.key === UROLE_SERVICE_KEY && s.value !== '0'");
+S('rb-pop-service', "s.key === UROLE_SERVICE_KEY && s.value === '1'", "s.key === UROLE_SERVICE_KEY");
+S('rb-pop-service', "serviceSwitchOn: t.app_settings.some(", "serviceSwitchOn: false && t.app_settings.some(");
+S('rb-pop-confirm-blank', "cd !== null && cd !== undefined && spaceTrim(String(cd)) !== '' && ", "cd !== null && cd !== undefined && ");
+S('rb-pop-confirm-blank', "cd !== null && cd !== undefined && spaceTrim(String(cd)) !== '' && ", "cd !== null && cd !== undefined && String(cd) !== '' && ");
+S('rb-pop-grade-h-trim', "if (spaceTrim(String(u.job_grade ?? '')).toUpperCase() === 'H') return false;", "if (String(u.job_grade ?? '').toUpperCase() === 'H') return false;");
+S('rb-pop-grade-h-trim', "if (spaceTrim(String(u.job_grade ?? '')).toUpperCase() === 'H') return false;", "if (spaceTrim(String(u.job_grade ?? '')) === 'H') return false;");
+// the tolerance settings' parsing
+S('pc-tol-pct-default', 'DEFAULT_CALIB_DEV_PCT = 10.0', 'DEFAULT_CALIB_DEV_PCT = 20.0');
+S('pc-tol-pct-junk', "} catch { return DEFAULT_CALIB_DEV_PCT; }", "} catch { return 20; }");
+S('pc-tol-people-float', 'return Math.trunc(f); }', 'return Math.round(f); }');
+S('pc-tol-mode-strip', "let mode = strip(setting('calib_tol_mode') || 'people');", "let mode = String(setting('calib_tol_mode') || 'people');");
+S('pc-tol-size-bad-table', 'const rules = stored !== null && !tbRulesProblem(stored) ? stored : null;', 'const rules = stored;');
+S('pc-tol-size-bad-table', 'const rules = stored !== null && !tbRulesProblem(stored) ? stored : null;', 'const rules = stored !== null ? stored : null;');
 W('rb-round-period', '.filter((r) => r.period_id === pid && r.business_group === bg).sort(byCompany)', '.filter((r) => r.business_group === bg).sort(byCompany)');
 W('rb-pat-scope', 'r.cycle_id === pid && r.business_group === bg && (r.company ?? \'\') !== \'\'', "r.business_group === bg && (r.company ?? '') !== ''");
 S('rb-pat', 'store.patByCompany(periodId, bg)', 'store.patByCompany(cid, bg)');
@@ -342,7 +379,10 @@ S('ws-undated-obd', 'return cid ? store.cycleOpenByDate(cid) : false;', 'return 
 // ------------------------------------------------------------------------------------------------------------------------ equivalents
 interface Equiv { guards: string[]; eds: Edit[]; why: string }
 const EQUIVALENT: Equiv[] = [
-  { guards: ['rb-order'], eds: [['W', 'return n;\n  }\n  async patByCompany', 'return new Map([...n].reverse());\n  }\n  async patByCompany']], why: 'rows come back per company into a map and the loop runs over the SORTED keys: the read order never reaches the result (the TS twin of the SQL ORDER BY)' },
+  { guards: ['rb-order'], eds: [['W', 'return read.populationCountsFrom(this.t.users, read.populationFacts(this.t as unknown as read.PopulationTables), bg);', 'return new Map([...read.populationCountsFrom(this.t.users, read.populationFacts(this.t as unknown as read.PopulationTables), bg)].reverse());']], why: 'rows come back per company into a map and the loop runs over the SORTED keys: the read order never reaches the result (the TS twin of the SQL ORDER BY)' },
+  { guards: ['pc-tol-people-blank'], eds: [['S', 'pyFloat(raw || String(dflt))', 'pyFloat(raw ?? String(dflt))']], why: "a blank value: float('') raises and the catch returns the default, as the default string does" },
+  { guards: ['pc-tol-people-blank'], eds: [['S', 'pyFloat(raw || String(dflt))', "pyFloat(raw || '0')"]], why: 'a blank value read as 0 gives max(1, 0) = 1, and the default is 1' },
+  { guards: ['pc-tol-pct-default'], eds: [['S', "return v !== null && v !== '' ? pyFloat(v)", 'return v !== null ? pyFloat(v)']], why: "a blank string fails pyFloat and the catch returns the same default" },
   { guards: ['rb-rel-nocompany'], eds: [['W', "u.company || ''", 'u.company']], why: "a released person's blank company (null vs ''): members are non-empty companies, so neither value ever matches one" },
   { guards: ['rb-due-empty'], eds: [['S', "due_on: due ? String(myt(due) || '').slice(0, 10) : ''", "due_on: String(myt(due) || '').slice(0, 10)"]], why: "myt of a falsy lock-by time is falsy, so String('').slice is '' either way" },
   { guards: ['r1-empty'], eds: [['S', 'if (!ids.length) return {};', 'if (false) return {};']], why: 'an empty id list matches no round and no mark (filter over []), so the result is {} either way' },
