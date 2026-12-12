@@ -363,6 +363,11 @@ describe('Mid-Year 13c-ii-b: _bu_kpi_apply and its helpers, replayed against One
 });
 
 describe('Mid-Year 13c-ii-b: edges beyond the replayed cases', () => {
+  it('buLineRelease: a >4300-digit int in bu_prev_json is Python\'s ValueError, read as no previous values like bad JSON (merge review F2)', () => {
+    const c = rows.find((r) => r.id === 'rel-bad-prev-json')!;
+    const big = { ...c, seed: { ...c.seed, targets: c.seed.targets.map((t: Row) => ({ ...t, bu_prev_json: '{"weight": ' + '1'.repeat(4301) + '}' })) } };
+    expect(run(big)).toEqual(want.get('rel-bad-prev-json'));
+  });
   it('adminKpiInsert: an explicit null option is falsy, like Python None', () => {
     for (const [id, opt] of [['ai-no-log', 'log'], ['ai-no-redo', 'redo'], ['ai-not-notified', 'notify']] as const) {
       const c = rows.find((r) => r.id === id)!;

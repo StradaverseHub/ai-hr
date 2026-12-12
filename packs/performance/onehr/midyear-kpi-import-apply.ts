@@ -105,7 +105,7 @@ export function buKpiGuests(s: Rec): Map<string, number | null> {
     try {
       data = pyJsonLoads(text);
     } catch (e) {
-      if (e instanceof PyError && e.name === 'JSONDecodeError') return new Map();
+      if (e instanceof PyError && (e.name === 'JSONDecodeError' || e.name === 'ValueError')) return new Map(); // OneHR's `except ValueError` (a >4300-digit int is one)
       throw e;
     }
   }

@@ -50,7 +50,7 @@ const ownGet = (r: any, k: string): any => (r !== null && r !== undefined && Obj
 /** A value Python's sqlite3 would bind: a float is its number, a bool its int. */
 const bv = (v: unknown): unknown => (v instanceof PyFloat ? v.v : typeof v === 'boolean' ? Number(v) : v === undefined ? null : v);
 const bvs = (xs: unknown[]): unknown[] => xs.map(bv);
-const isJsonLoadError = (e: unknown): boolean => e instanceof PyError && e.name === 'JSONDecodeError';
+const isJsonLoadError = (e: unknown): boolean => e instanceof PyError && (e.name === 'JSONDecodeError' || e.name === 'ValueError'); // JSONDecodeError is a ValueError; so is a >4300-digit int
 
 // ---- _bu_line_locked / _bu_line_unit_fill / _bu_num / _bu_meaning ---------------------------------------------------------
 

@@ -1,6 +1,6 @@
 // Python 3.11 int(str) / json.loads rules shared by Mid-Year and Year-End ports (midyear-py-text.ts, midyear-py-json.ts).
 import { describe, expect, it } from 'vitest';
-import { PyBigInt, PyError, pyJsonLoads } from '../packs/performance/onehr/midyear-py-json';
+import { PyBigInt, PyError, pyJsonDumps, pyJsonLoads } from '../packs/performance/onehr/midyear-py-json';
 import { pyIntDecimal, pyIntStrip, pySplitWs, pyStrip } from '../packs/performance/onehr/midyear-py-text';
 import { PyFloat } from '../packs/performance/onehr/midyear-kpi-import-model';
 import { OverflowError, pyIntLoose } from '../packs/performance/onehr/yearend-tbox-round2-fit-service';
@@ -70,5 +70,14 @@ describe('json.loads edge cases of the port', () => {
     expect(() => pyJsonLoads('['.repeat(100) + ']'.repeat(100))).not.toThrow();
     expect(() => pyJsonLoads('['.repeat(5000) + ']'.repeat(5000))).toThrow(/recursion/);
     try { pyJsonLoads('1'.repeat(4301)); expect.unreachable(); } catch (e) { expect((e as PyError).name).toBe('ValueError'); }
+  });
+});
+
+describe('json.dumps of a parsed big int', () => {
+  it('writes a 309+-digit int back as its digits, not as an object', () => {
+    const digits = '1' + '0'.repeat(399);
+    expect(pyJsonLoads('{"v": ' + digits + '}')).toEqual(new Map([['v', new PyBigInt(BigInt(digits))]]));
+    expect(pyJsonDumps(pyJsonLoads('{"v": ' + digits + '}'))).toBe('{"v": ' + digits + '}');
+    expect(pyJsonDumps(pyJsonLoads('[-' + digits + ']'))).toBe('[-' + digits + ']');
   });
 });

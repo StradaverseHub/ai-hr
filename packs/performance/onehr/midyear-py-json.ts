@@ -148,6 +148,7 @@ export function pyJsonDumps(v: unknown): string {
   if (Array.isArray(v)) return v.length ? `[${v.map(pyJsonDumps).join(', ')}]` : '[]';
   if (v instanceof Map) return v.size ? `{${[...v].map(([k, x]) => `${pyJson(String(k), true)}: ${pyJsonDumps(x)}`).join(', ')}}` : '{}';
   if (v instanceof PyFloat) return pyFloatRepr(v.v);
+  if (v instanceof PyBigInt) return v.v.toString();
   if (typeof v === 'object' && v !== null) return pyJsonDumps(new Map(Object.entries(v)));
   return pyJson(v, true);
 }

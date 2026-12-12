@@ -201,6 +201,8 @@ describe('Mid-Year 13c-i: helper edges, each against the Python source', () => {
   };
   it('buKpiGuests reads bad JSON as no guests (54181)', () => {
     expect(buKpiGuests({ carriers_json: '{bad' }).size).toBe(0);
+    // a >4300-digit int is Python's ValueError, which OneHR's `except ValueError` swallows too (merge review F2)
+    expect(buKpiGuests({ carriers_json: '{"weight": ' + '1'.repeat(4301) + '}' }).size).toBe(0);
     expect(buKpiGuests({ carriers_json: '{"guests": {"zz1": 2}}' }).get('ZZ1')).toBe(2);
   });
   it('buKpiCovers: an empty department matches an empty list entry; an unknown mode covers nobody (54243)', () => {
