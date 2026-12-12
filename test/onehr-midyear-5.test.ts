@@ -197,3 +197,18 @@ describe('Mid-Year slice 5: who takes part and who acts', () => {
     expect(rows.length).toBe(5);
   });
 });
+
+describe('Mid-Year slice 5: strip and int() as Python 3.11 does them (merge review F3)', () => {
+  const base = doc.cases.find((c) => c.id === 'set-ok')!;
+  const set = (args: Obj) => (run({ ...base, args }) as { out: Obj }).out;
+  it('a 400-digit assignment_id is an int that matches no competency, not a missing id', () => {
+    expect(m.pyInt('1'.repeat(400))).toBe(Infinity); // int() succeeds in Python
+    expect(set({ assignment_id: '1'.repeat(400), answer: 'yes' })).toEqual({ ok: false, error: 'that competency is not on your list' });
+    expect(set({ assignment_id: 'x', answer: 'yes' })).toEqual({ ok: false, error: 'need an assignment_id' });
+  });
+  it('the answer is stripped with str.strip: a trailing \\x1c is whitespace there', () => {
+    expect(set({ assignment_id: 11, answer: 'yes\x1c' })).toMatchObject({ ok: true, answer: 'Demonstrate' });
+    expect(set({ assignment_id: 11, answer: '\x1c Developing \x1f' })).toMatchObject({ ok: true, answer: 'Developing' });
+    expect(set({ assignment_id: 11, answer: 'yes​' })).toMatchObject({ ok: false }); // U+200B is not whitespace in Python
+  });
+});

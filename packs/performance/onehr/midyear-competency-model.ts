@@ -84,7 +84,7 @@ export function pyInt(x: unknown): number | null {
   if (typeof x === 'boolean') return x ? 1 : 0;
   if (typeof x === 'string') {
     const n = pyIntDecimal(pyIntStrip(x));
-    return n !== null && Number.isFinite(n) ? n : null;
+    return n; // an int too big for a double is kept (Infinity), like `int()` that succeeds; the lookup then finds no such id
   }
   return null;
 }
@@ -238,7 +238,7 @@ export function tcSetCompetency(w: TcWorld, hooks: TcHooks, u: TcUser, cid: Id, 
   const row = assignmentsOf(w, cid, u.id).find((a) => same(a.id, aid));
   const skill = row && skillOf(w, row);
   if (!row || !skill) return { ok: false, error: 'that competency is not on your list' };
-  const ans = TC_ANSWER_MAP[(typeof args.answer === 'string' ? args.answer : '').trim().toLowerCase()];
+  const ans = TC_ANSWER_MAP[pyStrip(typeof args.answer === 'string' ? args.answer : '').toLowerCase()];
   if (ans !== 'yes' && ans !== 'no') return { ok: false, error: 'answer must be Demonstrate (yes) or Developing (no)' };
   let note: string | null = pyStrip(typeof args.note === 'string' ? args.note : '') || null;
   if (note && replyIsStub(note, COMPETENCY_NOTE_STUBS)) note = null;
