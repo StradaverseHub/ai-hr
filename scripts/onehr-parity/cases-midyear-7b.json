@@ -1,0 +1,1435 @@
+{
+ "defaults": {
+  "world": {
+   "released": false,
+   "cyc": 1,
+   "awaiting": false,
+   "firstOpens": null,
+   "notice": null,
+   "err": [],
+   "s27Flow": false,
+   "s27Done": false,
+   "starTool": false,
+   "manages": false,
+   "planEnded": false,
+   "planYears": [],
+   "participates": true,
+   "mailOff": false,
+   "readyOn": true,
+   "views": [
+    "mine"
+   ],
+   "viewNotOpen": {},
+   "viewIsCg": {},
+   "viewCgLabel": {},
+   "window": {},
+   "buGroupsAll": false,
+   "unitHasGroups": false,
+   "tiers": [],
+   "tboxNamed": false,
+   "tboxScopes": false,
+   "splitIds": [],
+   "kpisBuOnly": false,
+   "nrOk": false,
+   "career27ye": false,
+   "uroleAllowsPm": true,
+   "subsScope": false,
+   "leaderCan": {},
+   "learnLeaderOff": false,
+   "mfaShown": false,
+   "history": false,
+   "chatHistoryOn": false,
+   "coaOn": false,
+   "ghOn": false,
+   "lmsOn": false,
+   "paOn": false,
+   "ghAud": [],
+   "ghStaffPerson": null,
+   "ghOfflinePerson": null,
+   "ghDeemedOn": false,
+   "csfShown": false,
+   "csfKeys": [],
+   "csfVisible": false,
+   "pmPeriod": null,
+   "roundPushed": false,
+   "quickHeld": false,
+   "addedKpi": false,
+   "addedTc": false
+  },
+  "user": {
+   "admin": false,
+   "super": false,
+   "chair": false,
+   "id": "P0001",
+   "bgceo_bg": null
+  }
+ },
+ "cases": [
+  {
+   "id": "admin_plain",
+   "ep": "admin_home",
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_kpi_new_super",
+   "ep": "admin_kpi_new_kpis",
+   "user": {
+    "admin": true,
+    "super": true
+   },
+   "world": {
+    "coaOn": true
+   }
+  },
+  {
+   "id": "admin_kpi_new_notsuper",
+   "ep": "admin_kpi_new_kpis",
+   "user": {
+    "admin": true
+   },
+   "world": {
+    "coaOn": true
+   }
+  },
+  {
+   "id": "admin_kpi_new_coa_off",
+   "ep": "admin_kpi_new_kpis",
+   "user": {
+    "admin": true,
+    "super": true
+   }
+  },
+  {
+   "id": "admin_gh",
+   "ep": "admin_gradeh_x",
+   "user": {
+    "admin": true
+   },
+   "world": {
+    "ghOn": true
+   }
+  },
+  {
+   "id": "admin_gh_off",
+   "ep": "admin_gradeh_x",
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_gh_email",
+   "ep": "admin_emails",
+   "user": {
+    "admin": true
+   },
+   "world": {
+    "ghOn": true
+   }
+  },
+  {
+   "id": "admin_csf_docs",
+   "ep": "admin_csf_docs",
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "admin_person_super",
+   "ep": "admin_person",
+   "user": {
+    "admin": true,
+    "super": true
+   }
+  },
+  {
+   "id": "admin_person_other",
+   "ep": "admin_person",
+   "user": {
+    "admin": true
+   }
+  },
+  {
+   "id": "gh_lm",
+   "ep": "review_gradeh",
+   "world": {
+    "ghAud": [
+     "lm"
+    ]
+   }
+  },
+  {
+   "id": "gh_hod",
+   "ep": "calib_gradeh_hod",
+   "world": {
+    "ghAud": [
+     "hod"
+    ]
+   }
+  },
+  {
+   "id": "gh_bu",
+   "ep": "calib_gradeh_unit",
+   "world": {
+    "ghAud": [
+     "buceo"
+    ]
+   }
+  },
+  {
+   "id": "gh_staff_en_deemed_off",
+   "ep": "dashboard",
+   "world": {
+    "ghAud": [
+     "staff"
+    ],
+    "ghStaffPerson": {
+     "language": "en",
+     "cycle_id": 1
+    }
+   }
+  },
+  {
+   "id": "gh_staff_en_deemed_on",
+   "ep": "home",
+   "world": {
+    "ghAud": [
+     "staff"
+    ],
+    "ghStaffPerson": {
+     "language": "en",
+     "cycle_id": 1
+    },
+    "ghDeemedOn": true
+   }
+  },
+  {
+   "id": "gh_staff_bm",
+   "ep": "dashboard",
+   "world": {
+    "ghAud": [
+     "staff"
+    ],
+    "ghStaffPerson": {
+     "language": "bm",
+     "cycle_id": 1
+    },
+    "ghDeemedOn": true
+   }
+  },
+  {
+   "id": "gh_staff_noperson",
+   "ep": "dashboard",
+   "world": {
+    "ghAud": [
+     "staff"
+    ]
+   }
+  },
+  {
+   "id": "gh_offline_en",
+   "ep": "dashboard",
+   "world": {
+    "ghAud": [
+     "offline"
+    ],
+    "ghOfflinePerson": {
+     "language": "en"
+    }
+   }
+  },
+  {
+   "id": "gh_offline_bm",
+   "ep": "dashboard",
+   "world": {
+    "ghAud": [
+     "offline"
+    ],
+    "ghOfflinePerson": {
+     "language": "bm"
+    }
+   }
+  },
+  {
+   "id": "gh_offline_noperson",
+   "ep": "dashboard",
+   "world": {
+    "ghAud": [
+     "offline"
+    ]
+   }
+  },
+  {
+   "id": "rj_mine_kpi",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "account"
+  },
+  {
+   "id": "rj_mine_kpi_nr",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "account",
+   "world": {
+    "nrOk": true
+   }
+  },
+  {
+   "id": "rj_mine_kpi_bu_only",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "account",
+   "world": {
+    "kpisBuOnly": true
+   }
+  },
+  {
+   "id": "rj_mine_kpi_transferred",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "account",
+   "world": {
+    "splitIds": [
+     "P0001"
+    ]
+   }
+  },
+  {
+   "id": "rj_mine_released",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "account",
+   "world": {
+    "released": true,
+    "splitIds": [
+     "P0001"
+    ]
+   }
+  },
+  {
+   "id": "rj_mine_tm",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "competency"
+  },
+  {
+   "id": "rj_mine_idp",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "idp"
+  },
+  {
+   "id": "rj_mine_idp27",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "idp",
+   "world": {
+    "career27ye": true
+   }
+  },
+  {
+   "id": "rj_mine_feedback",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "feedback",
+   "world": {
+    "window": {
+     "f360": [
+      "closed",
+      true
+     ]
+    }
+   }
+  },
+  {
+   "id": "rj_mine_closed",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "account",
+   "world": {
+    "window": {
+     "pm_results": [
+      "closed",
+      true
+     ]
+    }
+   }
+  },
+  {
+   "id": "rj_mine_closed_state_only",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "account",
+   "world": {
+    "window": {
+     "pm_results": [
+      "closed",
+      false
+     ]
+    }
+   }
+  },
+  {
+   "id": "rj_kpi_added",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "account",
+   "world": {
+    "addedKpi": true
+   }
+  },
+  {
+   "id": "rj_tc_added",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "competency",
+   "world": {
+    "addedTc": true
+   }
+  },
+  {
+   "id": "rj_kpi_added_wrong_stage",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "competency",
+   "world": {
+    "addedKpi": true
+   }
+  },
+  {
+   "id": "rj_added_err",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "account",
+   "world": {
+    "addedKpi": true,
+    "err": [
+     "added"
+    ]
+   }
+  },
+  {
+   "id": "rj_team_kpi",
+   "ep": "review_journey",
+   "view": "team",
+   "stage": "account",
+   "world": {
+    "views": [
+     "mine",
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "rj_team_s27_kpi",
+   "ep": "review_journey",
+   "view": "team",
+   "stage": "agree_review",
+   "world": {
+    "views": [
+     "mine",
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "rj_team_s27_plan",
+   "ep": "review_journey",
+   "view": "team",
+   "stage": "plan_review27",
+   "world": {
+    "views": [
+     "mine",
+     "team"
+    ],
+    "window": {
+     "pm_setting_approve": [
+      "closed",
+      true
+     ]
+    }
+   }
+  },
+  {
+   "id": "rj_team_quick",
+   "ep": "review_journey",
+   "view": "team",
+   "stage": "account",
+   "world": {
+    "views": [
+     "mine",
+     "team"
+    ],
+    "quickHeld": true
+   }
+  },
+  {
+   "id": "rj_team_quick_err",
+   "ep": "review_journey",
+   "view": "team",
+   "stage": "account",
+   "world": {
+    "views": [
+     "mine",
+     "team"
+    ],
+    "quickHeld": true,
+    "err": [
+     "quick"
+    ]
+   }
+  },
+  {
+   "id": "rj_dept_pot",
+   "ep": "review_journey",
+   "view": "dept",
+   "stage": "potential",
+   "world": {
+    "views": [
+     "mine",
+     "dept"
+    ]
+   }
+  },
+  {
+   "id": "rj_dept_perf",
+   "ep": "review_journey",
+   "view": "dept",
+   "world": {
+    "views": [
+     "mine",
+     "dept"
+    ]
+   }
+  },
+  {
+   "id": "rj_bu_perf_grp",
+   "ep": "review_journey",
+   "view": "bu",
+   "world": {
+    "views": [
+     "mine",
+     "bu"
+    ],
+    "buGroupsAll": true,
+    "tiers": [
+     [
+      "buceo",
+      [
+       "BG1",
+       "U1"
+      ]
+     ]
+    ],
+    "unitHasGroups": true
+   }
+  },
+  {
+   "id": "rj_bu_grp_cal",
+   "ep": "review_journey",
+   "view": "bu",
+   "world": {
+    "views": [
+     "bu"
+    ],
+    "buGroupsAll": true,
+    "tiers": [
+     [
+      "bugrp",
+      [
+       "g"
+      ]
+     ]
+    ],
+    "viewIsCg": {
+     "bu": true
+    },
+    "viewCgLabel": {
+     "bu": "CG"
+    }
+   }
+  },
+  {
+   "id": "rj_bu_tbox",
+   "ep": "review_journey",
+   "view": "bu",
+   "world": {
+    "views": [
+     "bu"
+    ],
+    "tboxNamed": true,
+    "tboxScopes": true
+   }
+  },
+  {
+   "id": "rj_bu_tbox_noscope",
+   "ep": "review_journey",
+   "view": "bu",
+   "world": {
+    "views": [
+     "bu"
+    ],
+    "tboxNamed": true
+   }
+  },
+  {
+   "id": "rj_bg_cal",
+   "ep": "review_journey",
+   "view": "bg",
+   "world": {
+    "views": [
+     "bg"
+    ],
+    "buGroupsAll": true
+   }
+  },
+  {
+   "id": "rj_bg_offcurve",
+   "ep": "review_journey",
+   "view": "bg",
+   "user": {
+    "bgceo_bg": "BG1"
+   },
+   "world": {
+    "views": [
+     "bg"
+    ]
+   }
+  },
+  {
+   "id": "rj_bg_round2",
+   "ep": "review_journey",
+   "view": "bg",
+   "user": {
+    "bgceo_bg": "BG1"
+   },
+   "world": {
+    "views": [
+     "bg"
+    ],
+    "pmPeriod": {
+     "id": 3
+    },
+    "roundPushed": true
+   }
+  },
+  {
+   "id": "rj_bg_round2_err",
+   "ep": "review_journey",
+   "view": "bg",
+   "user": {
+    "bgceo_bg": "BG1"
+   },
+   "world": {
+    "views": [
+     "bg"
+    ],
+    "pmPeriod": {
+     "id": 3
+    },
+    "roundPushed": true,
+    "err": [
+     "round2"
+    ]
+   }
+  },
+  {
+   "id": "rj_group",
+   "ep": "review_journey",
+   "view": "group",
+   "world": {
+    "views": [
+     "group"
+    ]
+   }
+  },
+  {
+   "id": "rj_chair_group",
+   "ep": "review_journey",
+   "view": "chairgrp",
+   "world": {
+    "views": [
+     "chairgrp"
+    ]
+   }
+  },
+  {
+   "id": "rj_chair_lead_notopen",
+   "ep": "review_journey",
+   "view": "chairlead",
+   "world": {
+    "views": [
+     "mine",
+     "chairlead"
+    ],
+    "viewNotOpen": {
+     "chairlead": true
+    }
+   }
+  },
+  {
+   "id": "rj_chair_lead",
+   "ep": "review_journey",
+   "view": "chairlead",
+   "world": {
+    "views": [
+     "chairlead"
+    ]
+   }
+  },
+  {
+   "id": "rj_unknown_view",
+   "ep": "review_journey",
+   "view": "nowhere",
+   "world": {
+    "views": []
+   }
+  },
+  {
+   "id": "rj_cg_label",
+   "ep": "review_journey",
+   "view": "bu",
+   "world": {
+    "views": [
+     "bu"
+    ],
+    "viewCgLabel": {
+     "bu": "BGCFO"
+    }
+   }
+  },
+  {
+   "id": "rj_no_cycle",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "account",
+   "world": {
+    "cyc": null
+   }
+  },
+  {
+   "id": "dash_plain",
+   "ep": "dashboard"
+  },
+  {
+   "id": "dash_awaiting_date",
+   "ep": "dashboard",
+   "world": {
+    "awaiting": true,
+    "firstOpens": "2026-11-02"
+   }
+  },
+  {
+   "id": "dash_awaiting_nodate",
+   "ep": "dashboard",
+   "world": {
+    "awaiting": true
+   }
+  },
+  {
+   "id": "dash_released",
+   "ep": "dashboard",
+   "world": {
+    "released": true
+   }
+  },
+  {
+   "id": "dash_basic",
+   "ep": "home",
+   "world": {
+    "uroleAllowsPm": false,
+    "views": [
+     "mine",
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "dash_seat_team",
+   "ep": "dashboard",
+   "world": {
+    "views": [
+     "mine",
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "dash_seat_bu_cg",
+   "ep": "dashboard",
+   "world": {
+    "views": [
+     "bu"
+    ],
+    "viewIsCg": {
+     "bu": true
+    },
+    "viewCgLabel": {
+     "bu": "CG"
+    }
+   }
+  },
+  {
+   "id": "dash_seat_bgcfo",
+   "ep": "dashboard",
+   "world": {
+    "views": [
+     "bu"
+    ],
+    "viewIsCg": {
+     "bu": true
+    },
+    "viewCgLabel": {
+     "bu": "BGCFO"
+    }
+   }
+  },
+  {
+   "id": "dash_seat_group",
+   "ep": "dashboard",
+   "world": {
+    "views": [
+     "group"
+    ]
+   }
+  },
+  {
+   "id": "dash_transferred_subs",
+   "ep": "dashboard",
+   "world": {
+    "splitIds": [
+     "P0001"
+    ],
+    "subsScope": true,
+    "views": [
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "dash_s27",
+   "ep": "dashboard",
+   "world": {
+    "s27Flow": true,
+    "manages": true,
+    "starTool": true,
+    "planEnded": true,
+    "planYears": [
+     "open"
+    ],
+    "views": [
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "dash_s27_done",
+   "ep": "dashboard",
+   "world": {
+    "s27Flow": true,
+    "s27Done": true,
+    "planEnded": true,
+    "planYears": [
+     ""
+    ]
+   }
+  },
+  {
+   "id": "dash_s27_notpart",
+   "ep": "dashboard",
+   "world": {
+    "s27Flow": true,
+    "participates": false
+   }
+  },
+  {
+   "id": "dash_s27_mailoff",
+   "ep": "dashboard",
+   "world": {
+    "s27Flow": true,
+    "mailOff": true
+   }
+  },
+  {
+   "id": "dash_s27_err",
+   "ep": "dashboard",
+   "world": {
+    "s27Flow": true,
+    "err": [
+     "oneway"
+    ],
+    "starTool": true
+   }
+  },
+  {
+   "id": "dash_s27_nocycle",
+   "ep": "dashboard",
+   "world": {
+    "cyc": null,
+    "starTool": true
+   }
+  },
+  {
+   "id": "dash_buceo_own",
+   "ep": "dashboard",
+   "world": {
+    "tiers": [
+     [
+      "buceo",
+      [
+       "B",
+       "U"
+      ]
+     ]
+    ],
+    "leaderCan": {
+     "bu.view": true
+    },
+    "views": [
+     "bu"
+    ]
+   }
+  },
+  {
+   "id": "dash_cg_card",
+   "ep": "dashboard",
+   "world": {
+    "tiers": [
+     [
+      "bugrp",
+      [
+       "g"
+      ]
+     ]
+    ],
+    "leaderCan": {
+     "cg.view": true
+    },
+    "views": [
+     "bu"
+    ],
+    "viewCgLabel": {
+     "bu": "BGCFO"
+    }
+   }
+  },
+  {
+   "id": "dash_gh_lm_tail",
+   "ep": "dashboard",
+   "world": {
+    "ghAud": [
+     "lm"
+    ],
+    "views": [
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "dash_gh_cal_tail",
+   "ep": "dashboard",
+   "world": {
+    "ghAud": [
+     "hod"
+    ],
+    "views": [
+     "dept"
+    ]
+   }
+  },
+  {
+   "id": "dash_chat_history",
+   "ep": "dashboard",
+   "world": {
+    "chatHistoryOn": true,
+    "views": [
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "dash_chat_history_full",
+   "ep": "dashboard",
+   "world": {
+    "chatHistoryOn": true,
+    "history": true,
+    "views": [
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "dash_history_drawer",
+   "ep": "dashboard",
+   "world": {
+    "history": true
+   }
+  },
+  {
+   "id": "dash_history_drawer_admin_off",
+   "ep": "dashboard",
+   "user": {
+    "admin": true
+   },
+   "world": {
+    "history": true
+   }
+  },
+  {
+   "id": "dash_notice_closes",
+   "ep": "dashboard",
+   "world": {
+    "notice": {
+     "kind": "fix",
+     "what": "a fix",
+     "when": "Tonight",
+     "start": "19:30",
+     "end": "21:00",
+     "closes": true
+    }
+   }
+  },
+  {
+   "id": "dash_notice_open",
+   "ep": "dashboard",
+   "world": {
+    "notice": {
+     "kind": "slow",
+     "what": "upkeep",
+     "when": "Today",
+     "start": "19:30",
+     "end": "21:00",
+     "closes": false
+    }
+   }
+  },
+  {
+   "id": "dash_notice_err",
+   "ep": "dashboard",
+   "world": {
+    "notice": {
+     "kind": "fix",
+     "what": "a fix",
+     "when": "Tonight",
+     "start": "19:30",
+     "end": "21:00",
+     "closes": true
+    },
+    "err": [
+     "notice"
+    ]
+   }
+  },
+  {
+   "id": "dash_ready_off",
+   "ep": "dashboard",
+   "world": {
+    "readyOn": false
+   }
+  },
+  {
+   "id": "dash_csf_visible",
+   "ep": "dashboard",
+   "world": {
+    "csfVisible": true
+   }
+  },
+  {
+   "id": "dash_csf_visible_basic",
+   "ep": "dashboard",
+   "world": {
+    "csfVisible": true,
+    "uroleAllowsPm": false
+   }
+  },
+  {
+   "id": "dash_csf_view",
+   "ep": "dashboard",
+   "view": "csf",
+   "world": {
+    "csfShown": true,
+    "csfKeys": [
+     "csf_what"
+    ]
+   }
+  },
+  {
+   "id": "csf_page",
+   "ep": "csf_plan",
+   "world": {
+    "csfShown": true,
+    "csfKeys": [
+     "csf_what"
+    ]
+   }
+  },
+  {
+   "id": "csf_page_hidden",
+   "ep": "csf_plan"
+  },
+  {
+   "id": "chair_dash",
+   "ep": "dashboard",
+   "user": {
+    "chair": true
+   },
+   "world": {
+    "views": [
+     "chairgrp",
+     "chairlead"
+    ]
+   }
+  },
+  {
+   "id": "chair_dash_pa",
+   "ep": "dashboard",
+   "user": {
+    "chair": true
+   },
+   "world": {
+    "paOn": true,
+    "views": [
+     "chairlead"
+    ]
+   }
+  },
+  {
+   "id": "chair_dash_noseat",
+   "ep": "dashboard",
+   "user": {
+    "chair": true
+   },
+   "world": {
+    "views": [
+     "mine"
+    ]
+   }
+  },
+  {
+   "id": "chair_dash_subs",
+   "ep": "dashboard",
+   "user": {
+    "chair": true
+   },
+   "world": {
+    "subsScope": true,
+    "csfVisible": true
+   }
+  },
+  {
+   "id": "learn_0",
+   "ep": "learning_programme",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_1",
+   "ep": "learning_checkin",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_2",
+   "ep": "learning_checkout",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_3",
+   "ep": "learning_home",
+   "view": "team",
+   "stage": "plans",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_4",
+   "ep": "learning_home",
+   "view": "team",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_5",
+   "ep": "learning_home",
+   "view": "dept",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_6",
+   "ep": "learning_home",
+   "view": "mine",
+   "stage": "apply",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_7",
+   "ep": "learning_home",
+   "view": "mine",
+   "stage": "progress",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_8",
+   "ep": "learning_home",
+   "view": "mine",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_9",
+   "ep": "learning_home",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_10",
+   "ep": "learning_other",
+   "world": {
+    "lmsOn": true
+   }
+  },
+  {
+   "id": "learn_off",
+   "ep": "learning_home",
+   "view": "team"
+  },
+  {
+   "id": "learn_team_off_kept",
+   "ep": "learning_home",
+   "view": "team",
+   "world": {
+    "lmsOn": true,
+    "learnLeaderOff": true
+   }
+  },
+  {
+   "id": "two_step_shown",
+   "ep": "account_two_step",
+   "world": {
+    "mfaShown": true
+   }
+  },
+  {
+   "id": "two_step_hidden",
+   "ep": "account_two_step"
+  },
+  {
+   "id": "profile",
+   "ep": "my_settings"
+  },
+  {
+   "id": "profile_two_step",
+   "ep": "my_settings",
+   "world": {
+    "mfaShown": true
+   }
+  },
+  {
+   "id": "other",
+   "ep": "somewhere"
+  },
+  {
+   "id": "other_blank",
+   "ep": ""
+  },
+  {
+   "id": "oneway_none",
+   "ep": "x",
+   "kind": "oneway"
+  },
+  {
+   "id": "oneway_all",
+   "ep": "x",
+   "world": {
+    "s27Flow": true,
+    "manages": true,
+    "starTool": true,
+    "planEnded": true,
+    "planYears": [
+     "y"
+    ]
+   },
+   "kind": "oneway"
+  },
+  {
+   "id": "oneway_done_first",
+   "ep": "x",
+   "world": {
+    "s27Flow": true,
+    "s27Done": true,
+    "planEnded": true,
+    "planYears": [
+     "y"
+    ]
+   },
+   "kind": "oneway"
+  },
+  {
+   "id": "oneway_err_after_keys",
+   "ep": "x",
+   "world": {
+    "s27Flow": true,
+    "err": [
+     "oneway"
+    ],
+    "manages": true
+   },
+   "kind": "oneway"
+  },
+  {
+   "id": "rj_mine_career_plan",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "career_plan"
+  },
+  {
+   "id": "rj_mine_career_plan27",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "career_plan",
+   "world": {
+    "career27ye": true
+   }
+  },
+  {
+   "id": "rj_team_tm",
+   "ep": "review_journey",
+   "view": "team",
+   "stage": "tm_review",
+   "world": {
+    "views": [
+     "mine",
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "rj_team_idp",
+   "ep": "review_journey",
+   "view": "team",
+   "stage": "plan_review",
+   "world": {
+    "views": [
+     "mine",
+     "team"
+    ]
+   }
+  },
+  {
+   "id": "rj_dept_pot2",
+   "ep": "review_journey",
+   "view": "dept",
+   "stage": "calibration_pot",
+   "world": {
+    "views": [
+     "dept"
+    ]
+   }
+  },
+  {
+   "id": "rj_bu_pot",
+   "ep": "review_journey",
+   "view": "bu",
+   "stage": "calibration_pot",
+   "world": {
+    "views": [
+     "bu"
+    ],
+    "tboxNamed": true,
+    "tboxScopes": true
+   }
+  },
+  {
+   "id": "rj_dept_ready_off",
+   "ep": "review_journey",
+   "view": "dept",
+   "world": {
+    "views": [
+     "mine",
+     "dept"
+    ],
+    "readyOn": false
+   }
+  },
+  {
+   "id": "dash_notice_fix",
+   "ep": "dashboard",
+   "world": {
+    "notice": {
+     "kind": "fix",
+     "what": "a fix",
+     "when": "Today",
+     "start": "19:30",
+     "end": "21:00",
+     "closes": false
+    }
+   }
+  },
+  {
+   "id": "rj_dept_quick",
+   "ep": "review_journey",
+   "view": "dept",
+   "stage": "calibration",
+   "world": {
+    "views": [
+     "mine",
+     "dept"
+    ],
+    "quickHeld": true
+   }
+  },
+  {
+   "id": "rj_kpi_added_checkin",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "checkin",
+   "world": {
+    "addedKpi": true
+   }
+  },
+  {
+   "id": "rj_tc_added_feedback",
+   "ep": "review_journey",
+   "view": "mine",
+   "stage": "feedback",
+   "world": {
+    "addedTc": true
+   }
+  },
+  {
+   "id": "oneway_plan_ended_noyears",
+   "ep": "x",
+   "world": {
+    "planEnded": true,
+    "planYears": []
+   },
+   "kind": "oneway"
+  },
+  {
+   "id": "oneway_plan_years_not_ended",
+   "ep": "x",
+   "world": {
+    "planEnded": false,
+    "planYears": [
+     "y"
+    ]
+   },
+   "kind": "oneway"
+  }
+ ]
+}

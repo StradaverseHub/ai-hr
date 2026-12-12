@@ -1,0 +1,5878 @@
+{
+ "cases": [
+  {
+   "id": "dept-pm-chat-base",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pm",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": false,
+   "sessionLocked": false,
+   "rows": [
+    {
+     "name": "Person A",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "finalised": true,
+     "nWhy": 0
+    },
+    {
+     "name": "Person B",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 2,
+     "cameIn": "ME"
+    },
+    {
+     "name": "Person C",
+     "currentBand": "BE",
+     "incomingBand": "BE",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 1,
+     "cameIn": "BE"
+    },
+    {
+     "name": "Person D",
+     "currentBand": null,
+     "incomingBand": null,
+     "adjusted": false,
+     "finalised": false,
+     "nWhy": 0
+    },
+    {
+     "name": "Person E",
+     "currentBand": "OU",
+     "incomingBand": "AE",
+     "adjusted": true,
+     "finalised": false,
+     "nWhy": 3,
+     "lateNow": "OU"
+    }
+   ]
+  },
+  {
+   "id": "dept-pm-journey-base",
+   "kind": "dept",
+   "journey": true,
+   "axis": "pm",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": false,
+   "sessionLocked": false,
+   "rows": [
+    {
+     "name": "Person A",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "finalised": true,
+     "nWhy": 0
+    },
+    {
+     "name": "Person B",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 2,
+     "cameIn": "ME"
+    },
+    {
+     "name": "Person C",
+     "currentBand": "BE",
+     "incomingBand": "BE",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 1,
+     "cameIn": "BE"
+    },
+    {
+     "name": "Person D",
+     "currentBand": null,
+     "incomingBand": null,
+     "adjusted": false,
+     "finalised": false,
+     "nWhy": 0
+    },
+    {
+     "name": "Person E",
+     "currentBand": "OU",
+     "incomingBand": "AE",
+     "adjusted": true,
+     "finalised": false,
+     "nWhy": 3,
+     "lateNow": "OU"
+    }
+   ]
+  },
+  {
+   "id": "dept-pm-midyear-late",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pm",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": true,
+   "lateUntil": "2026-12-31",
+   "reedit": false,
+   "sessionLocked": false,
+   "rows": [
+    {
+     "name": "Person A",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "finalised": true,
+     "nWhy": 0
+    },
+    {
+     "name": "Person B",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 2,
+     "cameIn": "ME"
+    },
+    {
+     "name": "Person C",
+     "currentBand": "BE",
+     "incomingBand": "BE",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 1,
+     "cameIn": "BE"
+    },
+    {
+     "name": "Person D",
+     "currentBand": null,
+     "incomingBand": null,
+     "adjusted": false,
+     "finalised": false,
+     "nWhy": 0
+    },
+    {
+     "name": "Person E",
+     "currentBand": "OU",
+     "incomingBand": "AE",
+     "adjusted": true,
+     "finalised": false,
+     "nWhy": 3,
+     "lateNow": "OU"
+    }
+   ]
+  },
+  {
+   "id": "dept-pm-closed",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pm",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": "the window closed on 1 Dec",
+   "cycleIsMidYear": false,
+   "lateUntil": "2026-12-31",
+   "reedit": false,
+   "sessionLocked": false,
+   "rows": [
+    {
+     "name": "Person A",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "finalised": true,
+     "nWhy": 0
+    },
+    {
+     "name": "Person B",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 2,
+     "cameIn": "ME"
+    },
+    {
+     "name": "Person C",
+     "currentBand": "BE",
+     "incomingBand": "BE",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 1,
+     "cameIn": "BE"
+    },
+    {
+     "name": "Person D",
+     "currentBand": null,
+     "incomingBand": null,
+     "adjusted": false,
+     "finalised": false,
+     "nWhy": 0
+    },
+    {
+     "name": "Person E",
+     "currentBand": "OU",
+     "incomingBand": "AE",
+     "adjusted": true,
+     "finalised": false,
+     "nWhy": 3,
+     "lateNow": "OU"
+    }
+   ]
+  },
+  {
+   "id": "dept-pm-reedit",
+   "kind": "dept",
+   "journey": true,
+   "axis": "pm",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": true,
+   "sessionLocked": false,
+   "rows": [
+    {
+     "name": "Person A",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "finalised": true,
+     "nWhy": 0
+    },
+    {
+     "name": "Person B",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 2,
+     "cameIn": "ME"
+    },
+    {
+     "name": "Person C",
+     "currentBand": "BE",
+     "incomingBand": "BE",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 1,
+     "cameIn": "BE"
+    },
+    {
+     "name": "Person D",
+     "currentBand": null,
+     "incomingBand": null,
+     "adjusted": false,
+     "finalised": false,
+     "nWhy": 0
+    },
+    {
+     "name": "Person E",
+     "currentBand": "OU",
+     "incomingBand": "AE",
+     "adjusted": true,
+     "finalised": false,
+     "nWhy": 3,
+     "lateNow": "OU"
+    }
+   ]
+  },
+  {
+   "id": "dept-pm-locked",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pm",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": false,
+   "sessionLocked": true,
+   "rows": [
+    {
+     "name": "Person A",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "finalised": true,
+     "nWhy": 0
+    },
+    {
+     "name": "Person B",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 2,
+     "cameIn": "ME"
+    },
+    {
+     "name": "Person C",
+     "currentBand": "BE",
+     "incomingBand": "BE",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 1,
+     "cameIn": "BE"
+    },
+    {
+     "name": "Person D",
+     "currentBand": null,
+     "incomingBand": null,
+     "adjusted": false,
+     "finalised": false,
+     "nWhy": 0
+    },
+    {
+     "name": "Person E",
+     "currentBand": "OU",
+     "incomingBand": "AE",
+     "adjusted": true,
+     "finalised": false,
+     "nWhy": 3,
+     "lateNow": "OU"
+    }
+   ]
+  },
+  {
+   "id": "dept-pm-locked-reedit-closed",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pm",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": "closed",
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": true,
+   "sessionLocked": true,
+   "rows": [
+    {
+     "name": "Person A",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "finalised": true,
+     "nWhy": 0
+    },
+    {
+     "name": "Person B",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 2,
+     "cameIn": "ME"
+    },
+    {
+     "name": "Person C",
+     "currentBand": "BE",
+     "incomingBand": "BE",
+     "adjusted": true,
+     "finalised": true,
+     "nWhy": 1,
+     "cameIn": "BE"
+    },
+    {
+     "name": "Person D",
+     "currentBand": null,
+     "incomingBand": null,
+     "adjusted": false,
+     "finalised": false,
+     "nWhy": 0
+    },
+    {
+     "name": "Person E",
+     "currentBand": "OU",
+     "incomingBand": "AE",
+     "adjusted": true,
+     "finalised": false,
+     "nWhy": 3,
+     "lateNow": "OU"
+    }
+   ]
+  },
+  {
+   "id": "dept-pm-empty",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pm",
+   "firstName": null,
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": false,
+   "sessionLocked": false,
+   "rows": []
+  },
+  {
+   "id": "dept-pot-chat-base",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pot",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": false,
+   "sessionLocked": false,
+   "rows": [
+    {
+     "name": "Person A",
+     "bandDefault": false,
+     "currentBand": "Mid",
+     "incomingBand": "Mid",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true
+    },
+    {
+     "name": "Person B",
+     "bandDefault": false,
+     "currentBand": "High",
+     "incomingBand": "Mid",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "newly": true,
+     "defaultBand": "Mid"
+    },
+    {
+     "name": "Person C",
+     "bandDefault": true,
+     "currentBand": null,
+     "incomingBand": "Low",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": false,
+     "potFinal": false
+    },
+    {
+     "name": "Person D",
+     "bandDefault": false,
+     "currentBand": "Low",
+     "incomingBand": "Low",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "compStatus": "reviewed",
+     "basis": "combined",
+     "lateNow": "Mid"
+    }
+   ]
+  },
+  {
+   "id": "dept-pot-journey-base",
+   "kind": "dept",
+   "journey": true,
+   "axis": "pot",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": false,
+   "sessionLocked": false,
+   "rows": [
+    {
+     "name": "Person A",
+     "bandDefault": false,
+     "currentBand": "Mid",
+     "incomingBand": "Mid",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true
+    },
+    {
+     "name": "Person B",
+     "bandDefault": false,
+     "currentBand": "High",
+     "incomingBand": "Mid",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "newly": true,
+     "defaultBand": "Mid"
+    },
+    {
+     "name": "Person C",
+     "bandDefault": true,
+     "currentBand": null,
+     "incomingBand": "Low",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": false,
+     "potFinal": false
+    },
+    {
+     "name": "Person D",
+     "bandDefault": false,
+     "currentBand": "Low",
+     "incomingBand": "Low",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "compStatus": "reviewed",
+     "basis": "combined",
+     "lateNow": "Mid"
+    }
+   ]
+  },
+  {
+   "id": "dept-pot-midyear-late",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pot",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": true,
+   "lateUntil": "2026-12-31",
+   "reedit": false,
+   "sessionLocked": false,
+   "rows": [
+    {
+     "name": "Person A",
+     "bandDefault": false,
+     "currentBand": "Mid",
+     "incomingBand": "Mid",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true
+    },
+    {
+     "name": "Person B",
+     "bandDefault": false,
+     "currentBand": "High",
+     "incomingBand": "Mid",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "newly": true,
+     "defaultBand": "Mid"
+    },
+    {
+     "name": "Person C",
+     "bandDefault": true,
+     "currentBand": null,
+     "incomingBand": "Low",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": false,
+     "potFinal": false
+    },
+    {
+     "name": "Person D",
+     "bandDefault": false,
+     "currentBand": "Low",
+     "incomingBand": "Low",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "compStatus": "reviewed",
+     "basis": "combined",
+     "lateNow": "Mid"
+    }
+   ]
+  },
+  {
+   "id": "dept-pot-closed",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pot",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": "the window closed on 1 Dec",
+   "cycleIsMidYear": false,
+   "lateUntil": "2026-12-31",
+   "reedit": false,
+   "sessionLocked": false,
+   "rows": [
+    {
+     "name": "Person A",
+     "bandDefault": false,
+     "currentBand": "Mid",
+     "incomingBand": "Mid",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true
+    },
+    {
+     "name": "Person B",
+     "bandDefault": false,
+     "currentBand": "High",
+     "incomingBand": "Mid",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "newly": true,
+     "defaultBand": "Mid"
+    },
+    {
+     "name": "Person C",
+     "bandDefault": true,
+     "currentBand": null,
+     "incomingBand": "Low",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": false,
+     "potFinal": false
+    },
+    {
+     "name": "Person D",
+     "bandDefault": false,
+     "currentBand": "Low",
+     "incomingBand": "Low",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "compStatus": "reviewed",
+     "basis": "combined",
+     "lateNow": "Mid"
+    }
+   ]
+  },
+  {
+   "id": "dept-pot-reedit",
+   "kind": "dept",
+   "journey": true,
+   "axis": "pot",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": true,
+   "sessionLocked": false,
+   "rows": [
+    {
+     "name": "Person A",
+     "bandDefault": false,
+     "currentBand": "Mid",
+     "incomingBand": "Mid",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true
+    },
+    {
+     "name": "Person B",
+     "bandDefault": false,
+     "currentBand": "High",
+     "incomingBand": "Mid",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "newly": true,
+     "defaultBand": "Mid"
+    },
+    {
+     "name": "Person C",
+     "bandDefault": true,
+     "currentBand": null,
+     "incomingBand": "Low",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": false,
+     "potFinal": false
+    },
+    {
+     "name": "Person D",
+     "bandDefault": false,
+     "currentBand": "Low",
+     "incomingBand": "Low",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "compStatus": "reviewed",
+     "basis": "combined",
+     "lateNow": "Mid"
+    }
+   ]
+  },
+  {
+   "id": "dept-pot-locked",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pot",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": false,
+   "sessionLocked": true,
+   "rows": [
+    {
+     "name": "Person A",
+     "bandDefault": false,
+     "currentBand": "Mid",
+     "incomingBand": "Mid",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true
+    },
+    {
+     "name": "Person B",
+     "bandDefault": false,
+     "currentBand": "High",
+     "incomingBand": "Mid",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "newly": true,
+     "defaultBand": "Mid"
+    },
+    {
+     "name": "Person C",
+     "bandDefault": true,
+     "currentBand": null,
+     "incomingBand": "Low",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": false,
+     "potFinal": false
+    },
+    {
+     "name": "Person D",
+     "bandDefault": false,
+     "currentBand": "Low",
+     "incomingBand": "Low",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "compStatus": "reviewed",
+     "basis": "combined",
+     "lateNow": "Mid"
+    }
+   ]
+  },
+  {
+   "id": "dept-pot-locked-reedit-closed",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pot",
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "closed": "closed",
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": true,
+   "sessionLocked": true,
+   "rows": [
+    {
+     "name": "Person A",
+     "bandDefault": false,
+     "currentBand": "Mid",
+     "incomingBand": "Mid",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true
+    },
+    {
+     "name": "Person B",
+     "bandDefault": false,
+     "currentBand": "High",
+     "incomingBand": "Mid",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "newly": true,
+     "defaultBand": "Mid"
+    },
+    {
+     "name": "Person C",
+     "bandDefault": true,
+     "currentBand": null,
+     "incomingBand": "Low",
+     "adjusted": false,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": false,
+     "potFinal": false
+    },
+    {
+     "name": "Person D",
+     "bandDefault": false,
+     "currentBand": "Low",
+     "incomingBand": "Low",
+     "adjusted": true,
+     "score": 3.5,
+     "scoreMax": 5,
+     "valid": true,
+     "cameIn": "Mid",
+     "compStatus": "reviewed",
+     "basis": "combined",
+     "lateNow": "Mid"
+    }
+   ]
+  },
+  {
+   "id": "dept-pot-empty",
+   "kind": "dept",
+   "journey": false,
+   "axis": "pot",
+   "firstName": null,
+   "scopeLabel": "Dept X",
+   "closed": null,
+   "cycleIsMidYear": false,
+   "lateUntil": null,
+   "reedit": false,
+   "sessionLocked": false,
+   "rows": []
+  },
+  {
+   "id": "calib-buceo-fits",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-off-tol1",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-off-tol3-chat",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 3,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-off-journey",
+   "kind": "calib",
+   "journey": true,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-empty",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-half-even",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Half curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-locked-group",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": true,
+   "groupNote": " GROUP NOTE: Group Y calibrates together.",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-multi-size",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 3,
+   "multiMode": "size",
+   "cgCap": 2,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-multi-other",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 2,
+   "multiMode": "unit",
+   "cgCap": 3,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-tbox-late",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": true,
+   "lateUntil": "2026-12-20"
+  },
+  {
+   "id": "calib-bgceo-fits",
+   "kind": "calib",
+   "journey": false,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-bgceo-off-tol1",
+   "kind": "calib",
+   "journey": false,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-bgceo-off-tol3-chat",
+   "kind": "calib",
+   "journey": false,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 3,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-bgceo-off-journey",
+   "kind": "calib",
+   "journey": true,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-bgceo-empty",
+   "kind": "calib",
+   "journey": false,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-bgceo-half-even",
+   "kind": "calib",
+   "journey": false,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Half curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-bgceo-locked-group",
+   "kind": "calib",
+   "journey": false,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": true,
+   "groupNote": " GROUP NOTE: Group Y calibrates together.",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-bgceo-multi-size",
+   "kind": "calib",
+   "journey": false,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 3,
+   "multiMode": "size",
+   "cgCap": 2,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-bgceo-multi-other",
+   "kind": "calib",
+   "journey": false,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 2,
+   "multiMode": "unit",
+   "cgCap": 3,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-bgceo-tbox-late",
+   "kind": "calib",
+   "journey": false,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": true,
+   "lateUntil": "2026-12-20"
+  },
+  {
+   "id": "calib-buceo-special-pass",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": true,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-bgceo-special-pass-ignored",
+   "kind": "calib",
+   "journey": false,
+   "tier": "bgceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": true,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-special-fits",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": true,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-fraction-target",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": "Sam",
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Fraction curve",
+    "dist": {
+     "UA": 2.5,
+     "BE": 17.5,
+     "ME": 57.5,
+     "AE": 17.5,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-buceo-no-name",
+   "kind": "calib",
+   "journey": false,
+   "tier": "buceo",
+   "firstName": null,
+   "scopeLabel": "Unit Y",
+   "rows": [
+    {
+     "name": "Person 1",
+     "currentBand": "UA",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 2",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 3",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 4",
+     "currentBand": "BE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 5",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 6",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 7",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 8",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 9",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 10",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 11",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 12",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 13",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 14",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 15",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 16",
+     "currentBand": "ME",
+     "incomingBand": "ME",
+     "adjusted": false,
+     "nWhy": 0,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 17",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 18",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 19",
+     "currentBand": "AE",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": false,
+     "finalised": true
+    },
+    {
+     "name": "Person 20",
+     "currentBand": "OU",
+     "incomingBand": "ME",
+     "adjusted": true,
+     "nWhy": 1,
+     "whyFlag": true,
+     "finalised": true
+    }
+   ],
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "curvePass": false,
+   "multiUnits": 1,
+   "multiMode": "size",
+   "cgCap": 1,
+   "sessionLocked": false,
+   "groupNote": "",
+   "tboxClassic": false,
+   "lateUntil": null
+  },
+  {
+   "id": "calib-hod-chat",
+   "kind": "calib",
+   "tier": "hod",
+   "journey": false,
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "dept": {
+    "axis": "pm",
+    "firstName": "Alex",
+    "scopeLabel": "Dept X",
+    "closed": null,
+    "cycleIsMidYear": false,
+    "lateUntil": null,
+    "reedit": false,
+    "sessionLocked": false,
+    "rows": [
+     {
+      "name": "Person A",
+      "currentBand": "ME",
+      "incomingBand": "ME",
+      "adjusted": false,
+      "finalised": true,
+      "nWhy": 0
+     },
+     {
+      "name": "Person B",
+      "currentBand": "AE",
+      "incomingBand": "ME",
+      "adjusted": true,
+      "finalised": true,
+      "nWhy": 2,
+      "cameIn": "ME"
+     },
+     {
+      "name": "Person C",
+      "currentBand": "BE",
+      "incomingBand": "BE",
+      "adjusted": true,
+      "finalised": true,
+      "nWhy": 1,
+      "cameIn": "BE"
+     },
+     {
+      "name": "Person D",
+      "currentBand": null,
+      "incomingBand": null,
+      "adjusted": false,
+      "finalised": false,
+      "nWhy": 0
+     },
+     {
+      "name": "Person E",
+      "currentBand": "OU",
+      "incomingBand": "AE",
+      "adjusted": true,
+      "finalised": false,
+      "nWhy": 3,
+      "lateNow": "OU"
+     }
+    ]
+   },
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "rows": []
+  },
+  {
+   "id": "calib-hod-journey",
+   "kind": "calib",
+   "tier": "hod",
+   "journey": true,
+   "firstName": "Alex",
+   "scopeLabel": "Dept X",
+   "dept": {
+    "axis": "pm",
+    "firstName": "Alex",
+    "scopeLabel": "Dept X",
+    "closed": null,
+    "cycleIsMidYear": false,
+    "lateUntil": null,
+    "reedit": false,
+    "sessionLocked": false,
+    "rows": [
+     {
+      "name": "Person A",
+      "currentBand": "ME",
+      "incomingBand": "ME",
+      "adjusted": false,
+      "finalised": true,
+      "nWhy": 0
+     },
+     {
+      "name": "Person B",
+      "currentBand": "AE",
+      "incomingBand": "ME",
+      "adjusted": true,
+      "finalised": true,
+      "nWhy": 2,
+      "cameIn": "ME"
+     },
+     {
+      "name": "Person C",
+      "currentBand": "BE",
+      "incomingBand": "BE",
+      "adjusted": true,
+      "finalised": true,
+      "nWhy": 1,
+      "cameIn": "BE"
+     },
+     {
+      "name": "Person D",
+      "currentBand": null,
+      "incomingBand": null,
+      "adjusted": false,
+      "finalised": false,
+      "nWhy": 0
+     },
+     {
+      "name": "Person E",
+      "currentBand": "OU",
+      "incomingBand": "AE",
+      "adjusted": true,
+      "finalised": false,
+      "nWhy": 3,
+      "lateNow": "OU"
+     }
+    ]
+   },
+   "curve": {
+    "label": "Standard curve",
+    "dist": {
+     "UA": 5,
+     "BE": 15,
+     "ME": 60,
+     "AE": 15,
+     "OU": 5
+    }
+   },
+   "tol": 1,
+   "rows": []
+  },
+  {
+   "id": "gh-hod-pot-fits",
+   "kind": "gh",
+   "ghKind": "hod",
+   "v": {
+    "axis": "pot",
+    "unitName": "Unit Y",
+    "nSub": 12,
+    "cur": {
+     "reviewed": 4,
+     "n": 12,
+     "signed": false
+    },
+    "nNeed": 2,
+    "offCurve": false,
+    "curveWords": "the curve fits"
+   }
+  },
+  {
+   "id": "gh-hod-pot-off-open",
+   "kind": "gh",
+   "ghKind": "hod",
+   "v": {
+    "axis": "pot",
+    "unitName": "Unit Y",
+    "nSub": 12,
+    "cur": {
+     "reviewed": 4,
+     "n": 12,
+     "signed": false
+    },
+    "nNeed": 2,
+    "offCurve": true,
+    "curveWords": "2 over, 1 short"
+   }
+  },
+  {
+   "id": "gh-hod-pot-off-signed",
+   "kind": "gh",
+   "ghKind": "hod",
+   "v": {
+    "axis": "pot",
+    "unitName": "Unit Y",
+    "nSub": 12,
+    "cur": {
+     "reviewed": 12,
+     "n": 12,
+     "signed": true
+    },
+    "nNeed": 2,
+    "offCurve": true,
+    "curveWords": "2 over, 1 short"
+   }
+  },
+  {
+   "id": "gh-hod-perf-fits",
+   "kind": "gh",
+   "ghKind": "hod",
+   "v": {
+    "axis": "perf",
+    "unitName": "Unit Y",
+    "nSub": 12,
+    "cur": {
+     "reviewed": 4,
+     "n": 12,
+     "signed": false
+    },
+    "nNeed": 2,
+    "offCurve": false,
+    "curveWords": "the curve fits"
+   }
+  },
+  {
+   "id": "gh-hod-perf-off-open",
+   "kind": "gh",
+   "ghKind": "hod",
+   "v": {
+    "axis": "perf",
+    "unitName": "Unit Y",
+    "nSub": 12,
+    "cur": {
+     "reviewed": 4,
+     "n": 12,
+     "signed": false
+    },
+    "nNeed": 2,
+    "offCurve": true,
+    "curveWords": "2 over, 1 short"
+   }
+  },
+  {
+   "id": "gh-hod-perf-off-signed",
+   "kind": "gh",
+   "ghKind": "hod",
+   "v": {
+    "axis": "perf",
+    "unitName": "Unit Y",
+    "nSub": 12,
+    "cur": {
+     "reviewed": 12,
+     "n": 12,
+     "signed": true
+    },
+    "nNeed": 2,
+    "offCurve": true,
+    "curveWords": "2 over, 1 short"
+   }
+  },
+  {
+   "id": "gh-buceo-open-no-onp",
+   "kind": "gh",
+   "ghKind": "buceo",
+   "v": {
+    "unitName": "Unit Y",
+    "total": 30,
+    "state": {
+     "signed": false
+    }
+   },
+   "onp": null
+  },
+  {
+   "id": "gh-buceo-open-onp",
+   "kind": "gh",
+   "ghKind": "buceo",
+   "v": {
+    "unitName": "Unit Y",
+    "total": 30,
+    "state": {
+     "signed": false
+    }
+   },
+   "onp": {
+    "name": "Person Z",
+    "id": 101
+   }
+  },
+  {
+   "id": "gh-buceo-signed-no-onp",
+   "kind": "gh",
+   "ghKind": "buceo",
+   "v": {
+    "unitName": "Unit Y",
+    "total": 30,
+    "state": {
+     "signed": true
+    }
+   },
+   "onp": null
+  },
+  {
+   "id": "gh-buceo-signed-onp",
+   "kind": "gh",
+   "ghKind": "buceo",
+   "v": {
+    "unitName": "Unit Y",
+    "total": 30,
+    "state": {
+     "signed": true
+    }
+   },
+   "onp": {
+    "name": "Person Z",
+    "id": 101
+   }
+  }
+ ]
+}

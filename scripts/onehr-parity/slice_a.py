@@ -31,6 +31,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHA = "cc994df2"
 CASES_PATH = os.path.join(HERE, "cases-slice-a.json")
 FIXTURE_PATH = os.path.join(HERE, "fixtures", "slice-a-%s.json" % SHA)
+# Oracles whose cases sum floats with sum() are pinned to OneHR production's interpreter: since Python 3.12 float sum() is
+# compensated, so the same weights can total differently (6.35 + 4.488 + 89.157 is 99.995 on 3.11, 99.99499999999999 on 3.12+).
+PIN_PYTHON = (3, 11)
+
+
+def require_python_pin(what):
+    """Refuse (SystemExit with a clear message) on any interpreter but OneHR production's Python 3.11."""
+    if sys.version_info[:2] != PIN_PYTHON:
+        raise SystemExit("%s: its cases sum float weights with sum(), which differs from Python 3.12 on; OneHR production runs "
+                         "Python %d.%d. Run it on Python %d.%d (found %d.%d), e.g. /opt/homebrew/bin/python3.11."
+                         % ((what,) + PIN_PYTHON * 2 + tuple(sys.version_info[:2])))
+
+
 DEFAULT_REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", "leadership-360-staging"))
 
 # OneHR definitions this oracle runs, by file. Every one is recorded with its line and source SHA256.

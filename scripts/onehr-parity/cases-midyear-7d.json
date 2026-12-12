@@ -1,0 +1,7374 @@
+{
+ "comment": "Synthetic cases for slice 7d: names are Person A..G; no real data.",
+ "cases": [
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "base"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": true,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "opener_my"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": true,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": true,
+   "career27Ye": true,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "opener_ye"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": true,
+   "period": {
+    "name": "(staging)"
+   },
+   "yearEnd": true,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "opener_ye_period_paren_only"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": true,
+   "period": null,
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "opener_no_period"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": true,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [
+    "dept",
+    "cg",
+    "zz"
+   ],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": true,
+   "managesTeam": true,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "opener_manages_team_views"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": true,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [
+    "zz"
+   ],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": true,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "opener_manages_not_team"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": true,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [
+    "dept"
+   ],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "opener_not_manager_with_views"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "open"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "locked_idp"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "open"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "locked_idp_not_participant",
+   "participant": false
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "waiting"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": true,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "locked_opener"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": true,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "career27_on"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": true,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "mfa_on"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": true,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "history_on"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": null,
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "no_active_stage"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "zzz",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "unknown_stage"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "weird"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "unknown_state_word"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "empty_movable"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "done"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "open"
+    },
+    {
+     "key": "other",
+     "short": "Other",
+     "state": "open"
+    },
+    {
+     "key": "late",
+     "short": "Later part",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "open"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "done_remaining"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "done"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "done"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "later"
+    },
+    {
+     "key": "other",
+     "short": "Other",
+     "state": "open"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "done_remaining_filtered"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "done"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "done"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "done_none"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "done"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": true,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "done_none_manager"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "done"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "open"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "checkin",
+     "state": "open"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "done_career_plan_locked_hidden"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": "31 Dec",
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "late_note"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": null,
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": "31 Dec",
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "late_note_no_stage"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [
+    "lm"
+   ],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "gradeh_lm"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [
+    "hod"
+   ],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "gradeh_hod"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [
+    "buceo"
+   ],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "gradeh_buceo"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [
+    "staff"
+   ],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "gradeh_staff"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [
+    "offline"
+   ],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "gradeh_offline"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [
+    "lm",
+    "hod",
+    "buceo",
+    "staff",
+    "offline"
+   ],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "gradeh_lm_hod_buceo_staff_offline"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [
+    "hod"
+   ],
+   "leaderViews": [
+    "dept"
+   ],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "gradeh_hod_dept"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [
+    "lm"
+   ],
+   "leaderViews": [
+    "dept"
+   ],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "gradeh_dept_no_hod"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": "MEMORY: carried forward words.",
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "memory"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": "CSF line words.",
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "csf"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": true,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "chair"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": "M",
+   "csfLine": "C",
+   "isChair": true,
+   "justSaved": {
+    "kind": "reflection",
+    "name": "Person B",
+    "id": 3
+   },
+   "justSubmitted": {
+    "label": "your KPI check-in"
+   },
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "everything_after"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": {
+    "kind": "reflection",
+    "name": "Person B",
+    "id": 3
+   },
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "saved_reflection"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": {
+    "kind": "other",
+    "name": "Person B",
+    "id": 3
+   },
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "saved_other_kind"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": {
+    "kind": "feedback",
+    "name": "Person C",
+    "id": 7
+   },
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "saved_feedback_evaluate"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": {
+    "kind": "feedback",
+    "name": "Person C",
+    "id": 8
+   },
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "saved_feedback_submit"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": {
+    "kind": "feedback",
+    "name": "Person C",
+    "id": 9
+   },
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "saved_feedback_remark_all"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": {
+    "kind": "feedback",
+    "name": "Person C",
+    "id": 10
+   },
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "saved_feedback_remark_high"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": {
+    "kind": "feedback",
+    "name": "Person C",
+    "id": 11
+   },
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "saved_feedback_fallback"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": {
+    "label": "your KPI check-in"
+   },
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "submitted_plain"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": {
+    "type": null,
+    "label": "your KPI check-in"
+   },
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "submitted_no_type"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": {
+    "type": "feedback_confirm",
+    "label": "your 360 feedback"
+   },
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [
+    {
+     "assignmentId": 7,
+     "name": "Person D",
+     "status": "submitted"
+    }
+   ],
+   "id": "sub_fb_none"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": {
+    "type": "feedback_confirm",
+    "label": "your 360 feedback"
+   },
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "sub_fb_empty"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": {
+    "type": "feedback_confirm",
+    "label": "your 360 feedback"
+   },
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [
+    {
+     "assignmentId": 7,
+     "name": "Person D",
+     "status": "submitted"
+    },
+    {
+     "assignmentId": 8,
+     "name": "Person E",
+     "status": "draft"
+    },
+    {
+     "assignmentId": 10,
+     "name": "Person F",
+     "status": "draft"
+    }
+   ],
+   "id": "sub_fb_first_other"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": {
+    "type": "feedback_confirm",
+    "label": "your 360 feedback"
+   },
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [
+    {
+     "assignmentId": 10,
+     "name": "Person E",
+     "status": "draft"
+    },
+    {
+     "assignmentId": 7,
+     "name": "Person F",
+     "status": "draft"
+    }
+   ],
+   "id": "sub_fb_focus_evaluate",
+   "focusSubject": 7
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": {
+    "type": "feedback_confirm",
+    "label": "your 360 feedback"
+   },
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [
+    {
+     "assignmentId": 7,
+     "name": "Person D",
+     "status": "submitted"
+    },
+    {
+     "assignmentId": 8,
+     "name": "Person E",
+     "status": "draft"
+    },
+    {
+     "assignmentId": 10,
+     "name": "Person F",
+     "status": "draft"
+    }
+   ],
+   "id": "sub_fb_focus_submitted_falls_back",
+   "focusSubject": 7
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": {
+    "type": "feedback_confirm",
+    "label": "your 360 feedback"
+   },
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [
+    {
+     "assignmentId": 7,
+     "name": "Person D",
+     "status": "submitted"
+    },
+    {
+     "assignmentId": 8,
+     "name": "Person E",
+     "status": "draft"
+    },
+    {
+     "assignmentId": 10,
+     "name": "Person F",
+     "status": "draft"
+    }
+   ],
+   "id": "sub_fb_focus_other",
+   "focusSubject": 10
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": true,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "oneway_none_mail_on"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "oneway_none_mail_off"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": true,
+   "flowActive": true,
+   "mailOn": true,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "oneway_cycle_flow1_mail1"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": true,
+   "flowActive": true,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "oneway_cycle_flow1_mail0"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": true,
+   "flowActive": false,
+   "mailOn": true,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "oneway_cycle_flow0_mail1"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": true,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "oneway_cycle_flow0_mail0"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": true,
+   "flowActive": true,
+   "mailOn": true,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "oneway_cycle_no_cid",
+   "hasCid": false
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": null,
+    "fullName": "  ",
+    "jobTitle": " ",
+    "jobGrade": null,
+    "department": null,
+    "businessGroup": ""
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "user_blank"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": null,
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "user_none_name"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 0,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "user_grade_zero"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": "H",
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "user_grade_text"
+  },
+  {
+   "kind": "prompt",
+   "user": {
+    "firstName": "Ana",
+    "fullName": "Person \"Q\" \u00e9\\x",
+    "jobTitle": "Head, R&D",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [
+    {
+     "key": "account",
+     "short": "KPI check-in",
+     "state": "open"
+    },
+    {
+     "key": "competency",
+     "short": "Competencies",
+     "state": "open"
+    },
+    {
+     "key": "feedback",
+     "short": "360 feedback",
+     "state": "waiting"
+    },
+    {
+     "key": "career_plan",
+     "short": "Career plan",
+     "state": "later"
+    }
+   ],
+   "chatKeys": [
+    "account",
+    "competency",
+    "feedback",
+    "career_plan"
+   ],
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    },
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "done"
+    }
+   ],
+   "activeStage": "account",
+   "isOpener": false,
+   "period": {
+    "name": "2026 Mid-Year (staging)"
+   },
+   "yearEnd": false,
+   "career27Ye": false,
+   "mfaShown": false,
+   "history": false,
+   "s27CycleExists": false,
+   "flowActive": false,
+   "mailOn": false,
+   "stageTask": "--- stage task for tests ---",
+   "gradehAud": [],
+   "leaderViews": [],
+   "viewShort": {
+    "dept": "BU",
+    "cg": "CG"
+   },
+   "manages": false,
+   "managesTeam": false,
+   "lateUntil": null,
+   "memory": null,
+   "csfLine": null,
+   "isChair": false,
+   "justSaved": null,
+   "justSubmitted": null,
+   "fb": {
+    "7": {
+     "step": "evaluate"
+    },
+    "8": {
+     "step": "submit"
+    },
+    "9": {
+     "step": "remark",
+     "remark_reason": "all_developing"
+    },
+    "10": {
+     "step": "remark",
+     "remark_reason": "high"
+    },
+    "11": {
+     "step": "weird"
+    }
+   },
+   "feedbackAssignments": [],
+   "id": "user_quotes_unicode"
+  },
+  {
+   "id": "gh_empty_True",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [],
+   "dept": true
+  },
+  {
+   "id": "gh_empty_False",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [],
+   "dept": false
+  },
+  {
+   "id": "gh_lm_True",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "lm"
+   ],
+   "dept": true
+  },
+  {
+   "id": "gh_lm_False",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "lm"
+   ],
+   "dept": false
+  },
+  {
+   "id": "gh_hod_True",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "hod"
+   ],
+   "dept": true
+  },
+  {
+   "id": "gh_hod_False",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "hod"
+   ],
+   "dept": false
+  },
+  {
+   "id": "gh_buceo_True",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "buceo"
+   ],
+   "dept": true
+  },
+  {
+   "id": "gh_buceo_False",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "buceo"
+   ],
+   "dept": false
+  },
+  {
+   "id": "gh_staff_True",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "staff"
+   ],
+   "dept": true
+  },
+  {
+   "id": "gh_staff_False",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "staff"
+   ],
+   "dept": false
+  },
+  {
+   "id": "gh_offline_True",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "offline"
+   ],
+   "dept": true
+  },
+  {
+   "id": "gh_offline_False",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "offline"
+   ],
+   "dept": false
+  },
+  {
+   "id": "gh_hod_buceo_True",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "hod",
+    "buceo"
+   ],
+   "dept": true
+  },
+  {
+   "id": "gh_hod_buceo_False",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "hod",
+    "buceo"
+   ],
+   "dept": false
+  },
+  {
+   "id": "gh_lm_offline_True",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "lm",
+    "offline"
+   ],
+   "dept": true
+  },
+  {
+   "id": "gh_lm_offline_False",
+   "kind": "gradeh",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "aud": [
+    "lm",
+    "offline"
+   ],
+   "dept": false
+  },
+  {
+   "id": "mail_pair_0_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x and you get an email when they are final y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_0_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x and you get an email when they are final y and you get an email when they are final",
+   "mailOn": false
+  },
+  {
+   "id": "mail_pair_1_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x and you get an email when they're final y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_1_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x and you get an email when they're final y and you get an email when they're final",
+   "mailOn": false
+  },
+  {
+   "id": "mail_pair_2_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x You'll get an email when they're final y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_2_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x You'll get an email when they're final y You'll get an email when they're final",
+   "mailOn": false
+  },
+  {
+   "id": "mail_pair_3_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x you'll get an email when they're final y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_3_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x you'll get an email when they're final y you'll get an email when they're final",
+   "mailOn": false
+  },
+  {
+   "id": "mail_pair_4_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x  and emails the person with a copy to you y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_4_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x  and emails the person with a copy to you y  and emails the person with a copy to you",
+   "mailOn": false
+  },
+  {
+   "id": "mail_pair_5_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x the person is emailed once it is final and View y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_5_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x the person is emailed once it is final and View y the person is emailed once it is final and View",
+   "mailOn": false
+  },
+  {
+   "id": "mail_pair_6_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x Done makes both final and emails the person, with a copy to you. y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_6_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x Done makes both final and emails the person, with a copy to you. y Done makes both final and emails the person, with a copy to you.",
+   "mailOn": false
+  },
+  {
+   "id": "mail_pair_7_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x **Done** makes it final and emails the person, with a copy to you. y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_7_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x **Done** makes it final and emails the person, with a copy to you. y **Done** makes it final and emails the person, with a copy to you.",
+   "mailOn": false
+  },
+  {
+   "id": "mail_pair_8_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x they get an email when you finish y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_8_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x they get an email when you finish y they get an email when you finish",
+   "mailOn": false
+  },
+  {
+   "id": "mail_pair_9_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x their KPIs become final and you both get an email y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_9_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x their KPIs become final and you both get an email y their KPIs become final and you both get an email",
+   "mailOn": false
+  },
+  {
+   "id": "mail_pair_10_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x , and one email goes to the person with a copy to the line manager y",
+   "mailOn": true
+  },
+  {
+   "id": "mail_pair_10_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "x , and one email goes to the person with a copy to the line manager y , and one email goes to the person with a copy to the line manager",
+   "mailOn": false
+  },
+  {
+   "id": "mail_empty_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "",
+   "mailOn": false
+  },
+  {
+   "id": "mail_all_off",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "and you get an email when they are final | and you get an email when they're final | You'll get an email when they're final | you'll get an email when they're final |  and emails the person with a copy to you | the person is emailed once it is final and View | Done makes both final and emails the person, with a copy to you. | **Done** makes it final and emails the person, with a copy to you. | they get an email when you finish | their KPIs become final and you both get an email | , and one email goes to the person with a copy to the line manager",
+   "mailOn": false
+  },
+  {
+   "id": "mail_all_on",
+   "kind": "mail",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "text": "and you get an email when they are final | and you get an email when they're final | You'll get an email when they're final | you'll get an email when they're final |  and emails the person with a copy to you | the person is emailed once it is final and View | Done makes both final and emails the person, with a copy to you. | **Done** makes it final and emails the person, with a copy to you. | they get an email when you finish | their KPIs become final and you both get an email | , and one email goes to the person with a copy to the line manager",
+   "mailOn": true
+  },
+  {
+   "id": "idp_0",
+   "kind": "idp",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "participant": true,
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "open"
+    }
+   ]
+  },
+  {
+   "id": "idp_1",
+   "kind": "idp",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "participant": true,
+   "stages": [
+    {
+     "group": "self",
+     "key": "checkin",
+     "state": "waiting"
+    }
+   ]
+  },
+  {
+   "id": "idp_2",
+   "kind": "idp",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "participant": true,
+   "stages": [
+    {
+     "group": "self",
+     "key": "competency",
+     "state": "open"
+    }
+   ]
+  },
+  {
+   "id": "idp_3",
+   "kind": "idp",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "participant": true,
+   "stages": [
+    {
+     "group": "self",
+     "key": "feedback",
+     "state": "open"
+    }
+   ]
+  },
+  {
+   "id": "idp_4",
+   "kind": "idp",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "participant": true,
+   "stages": [
+    {
+     "group": "other",
+     "key": "account",
+     "state": "open"
+    }
+   ]
+  },
+  {
+   "id": "idp_5",
+   "kind": "idp",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "participant": true,
+   "stages": [
+    {
+     "key": "account",
+     "state": "open"
+    }
+   ]
+  },
+  {
+   "id": "idp_6",
+   "kind": "idp",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "participant": true,
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "done"
+    }
+   ]
+  },
+  {
+   "id": "idp_7",
+   "kind": "idp",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "participant": true,
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "later"
+    }
+   ]
+  },
+  {
+   "id": "idp_8",
+   "kind": "idp",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "participant": false,
+   "stages": [
+    {
+     "group": "self",
+     "key": "account",
+     "state": "open"
+    }
+   ]
+  },
+  {
+   "id": "idp_9",
+   "kind": "idp",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "participant": true,
+   "stages": []
+  },
+  {
+   "id": "fbwhy_all",
+   "kind": "fbwhy",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "reason": "all_developing",
+   "name": "Person G"
+  },
+  {
+   "id": "fbwhy_high",
+   "kind": "fbwhy",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "reason": "high",
+   "name": "Person G"
+  },
+  {
+   "id": "fbwhy_none",
+   "kind": "fbwhy",
+   "user": {
+    "firstName": "Person",
+    "fullName": "Person A",
+    "jobTitle": "Analyst",
+    "jobGrade": 14,
+    "department": "Dept X",
+    "businessGroup": "BG One"
+   },
+   "liveStages": [],
+   "chatKeys": [],
+   "reason": null,
+   "name": "Person G"
+  }
+ ]
+}

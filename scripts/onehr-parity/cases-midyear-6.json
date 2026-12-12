@@ -1,0 +1,7627 @@
+{
+ "comment": "Mid-Year slice 6 (outbox) inputs, synthetic only; expected values: fixtures/midyear-6-cc994df2.json",
+ "defaults": {
+  "world": {
+   "settings": {},
+   "cycles": [
+    {
+     "id": 5,
+     "name": "2026 Mid-Year"
+    },
+    {
+     "id": 4,
+     "name": "2026 Year-End"
+    }
+   ],
+   "activeCycle": 5,
+   "users": [],
+   "outbox": [],
+   "templates": [],
+   "copies": [],
+   "targets": [],
+   "results": [],
+   "sessions": [],
+   "tcAssignments": [],
+   "tcAssessments": [],
+   "tcScores": [],
+   "notifyEmails": [],
+   "optouts": [],
+   "fail": {},
+   "mail": true,
+   "dropKinds": [],
+   "skipped": [],
+   "items": {},
+   "cc": {},
+   "locked": [],
+   "out": {
+    "pm": [],
+    "competency": []
+   },
+   "bu": {},
+   "released": []
+  }
+ },
+ "cases": [
+  {
+   "id": "rules-default",
+   "kind": "waveRules",
+   "guards": [
+    "wave.default"
+   ]
+  },
+  {
+   "id": "rules-saved",
+   "kind": "waveRules",
+   "guards": [
+    "wave.saved"
+   ],
+   "world": {
+    "settings": {
+     "email_wave_on": "1",
+     "email_wave_size": "100",
+     "email_wave_gap": "45"
+    }
+   }
+  },
+  {
+   "id": "rules-off",
+   "kind": "waveRules",
+   "guards": [
+    "wave.on"
+   ],
+   "world": {
+    "settings": {
+     "email_wave_on": "0"
+    }
+   }
+  },
+  {
+   "id": "rules-out-of-range",
+   "kind": "waveRules",
+   "guards": [
+    "wave.range"
+   ],
+   "world": {
+    "settings": {
+     "email_wave_size": "5000",
+     "email_wave_gap": "2"
+    }
+   }
+  },
+  {
+   "id": "rules-edges",
+   "kind": "waveRules",
+   "guards": [
+    "wave.range"
+   ],
+   "world": {
+    "settings": {
+     "email_wave_size": "2000",
+     "email_wave_gap": "5"
+    }
+   }
+  },
+  {
+   "id": "rules-low-edges",
+   "kind": "waveRules",
+   "guards": [
+    "wave.range"
+   ],
+   "world": {
+    "settings": {
+     "email_wave_size": "24",
+     "email_wave_gap": "241"
+    }
+   }
+  },
+  {
+   "id": "rules-junk",
+   "kind": "waveRules",
+   "guards": [
+    "wave.range"
+   ],
+   "world": {
+    "settings": {
+     "email_wave_size": "abc",
+     "email_wave_gap": ""
+    }
+   }
+  },
+  {
+   "id": "times-default",
+   "kind": "waveTimes",
+   "guards": [
+    "wave.at"
+   ],
+   "n": 5,
+   "rules": {
+    "on": true,
+    "size": 2,
+    "gap": 30
+   },
+   "start": "2026-12-08 02:00:00"
+  },
+  {
+   "id": "times-off",
+   "kind": "waveTimes",
+   "guards": [
+    "wave.at"
+   ],
+   "n": 3,
+   "rules": {
+    "on": false,
+    "size": 2,
+    "gap": 30
+   },
+   "start": "2026-12-08 02:00:00"
+  },
+  {
+   "id": "times-now",
+   "kind": "waveTimes",
+   "guards": [
+    "wave.at"
+   ],
+   "n": 201,
+   "rules": {
+    "on": true,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "plan-0",
+   "kind": "wavePlan",
+   "guards": [
+    "wave.plan"
+   ],
+   "n": 0,
+   "rules": {
+    "on": true,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "plan-1986",
+   "kind": "wavePlan",
+   "guards": [
+    "wave.plan"
+   ],
+   "n": 1986,
+   "rules": {
+    "on": true,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "plan-200",
+   "kind": "wavePlan",
+   "guards": [
+    "wave.plan"
+   ],
+   "n": 200,
+   "rules": {
+    "on": true,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "plan-201",
+   "kind": "wavePlan",
+   "guards": [
+    "wave.plan"
+   ],
+   "n": 201,
+   "rules": {
+    "on": true,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "plan-off",
+   "kind": "wavePlan",
+   "guards": [
+    "wave.plan"
+   ],
+   "n": 50,
+   "rules": {
+    "on": false,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "plan-off-0",
+   "kind": "wavePlan",
+   "guards": [
+    "wave.plan"
+   ],
+   "n": 0,
+   "rules": {
+    "on": false,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "line-1986",
+   "kind": "waveLine",
+   "guards": [
+    "wave.line"
+   ],
+   "n": 1986,
+   "rules": {
+    "on": true,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "line-one",
+   "kind": "waveLine",
+   "guards": [
+    "wave.line"
+   ],
+   "n": 150,
+   "rules": {
+    "on": true,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "line-off",
+   "kind": "waveLine",
+   "guards": [
+    "wave.line"
+   ],
+   "n": 1986,
+   "rules": {
+    "on": false,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "line-off-0",
+   "kind": "waveLine",
+   "guards": [
+    "wave.line"
+   ],
+   "n": 0,
+   "rules": {
+    "on": false,
+    "size": 200,
+    "gap": 30
+   }
+  },
+  {
+   "id": "dur-0",
+   "kind": "dur",
+   "guards": [
+    "wave.dur"
+   ],
+   "minutes": 0
+  },
+  {
+   "id": "dur-30",
+   "kind": "dur",
+   "guards": [
+    "wave.dur"
+   ],
+   "minutes": 30
+  },
+  {
+   "id": "dur-60",
+   "kind": "dur",
+   "guards": [
+    "wave.dur"
+   ],
+   "minutes": 60
+  },
+  {
+   "id": "dur-270",
+   "kind": "dur",
+   "guards": [
+    "wave.dur"
+   ],
+   "minutes": 270
+  },
+  {
+   "id": "dur-61",
+   "kind": "dur",
+   "guards": [
+    "wave.dur"
+   ],
+   "minutes": 61
+  },
+  {
+   "id": "formint-0",
+   "kind": "formInt",
+   "guards": [
+    "wave.form"
+   ],
+   "raw": "200"
+  },
+  {
+   "id": "formint-1",
+   "kind": "formInt",
+   "guards": [
+    "wave.form"
+   ],
+   "raw": " 45 "
+  },
+  {
+   "id": "formint-2",
+   "kind": "formInt",
+   "guards": [
+    "wave.form"
+   ],
+   "raw": ""
+  },
+  {
+   "id": "formint-3",
+   "kind": "formInt",
+   "guards": [
+    "wave.form"
+   ],
+   "raw": "12a"
+  },
+  {
+   "id": "formint-4",
+   "kind": "formInt",
+   "guards": [
+    "wave.form"
+   ],
+   "raw": "123456"
+  },
+  {
+   "id": "formint-5",
+   "kind": "formInt",
+   "guards": [
+    "wave.form"
+   ],
+   "raw": "-5"
+  },
+  {
+   "id": "formint-6",
+   "kind": "formInt",
+   "guards": [
+    "wave.form"
+   ],
+   "raw": "00030"
+  },
+  {
+   "id": "add-plain",
+   "kind": "add",
+   "guards": [
+    "add.row"
+   ],
+   "args": [
+    "pending_reminder",
+    "p1@example.test",
+    "Subj",
+    "Body"
+   ],
+   "kw": {
+    "user_id": 1,
+    "cycle_id": 5
+   }
+  },
+  {
+   "id": "add-wave",
+   "kind": "add",
+   "guards": [
+    "add.row"
+   ],
+   "args": [
+    "redo_notice",
+    "p2@example.test",
+    "S",
+    "B"
+   ],
+   "kw": {
+    "user_id": 2,
+    "send_after": "2026-12-08 02:30:00",
+    "batch": "redo-x",
+    "cc_email": "  ",
+    "detail": "d"
+   }
+  },
+  {
+   "id": "add-cc",
+   "kind": "add",
+   "guards": [
+    "add.cc"
+   ],
+   "args": [
+    "pending_reminder",
+    "p3@example.test",
+    "S",
+    "B"
+   ],
+   "kw": {
+    "cc_email": " lm@example.test "
+   }
+  },
+  {
+   "id": "wait-empty",
+   "kind": "nextWait",
+   "guards": [
+    "wait.none"
+   ]
+  },
+  {
+   "id": "wait-due",
+   "kind": "nextWait",
+   "guards": [
+    "wait.due"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "k"
+     },
+     {
+      "id": 2,
+      "kind": "k",
+      "send_after": "2026-12-08 03:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "wait-later",
+   "kind": "nextWait",
+   "guards": [
+    "wait.later"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "k",
+      "send_after": "2026-12-08 02:30:00"
+     },
+     {
+      "id": 2,
+      "kind": "k",
+      "send_after": "2026-12-08 03:00:00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "wait-past-due",
+   "kind": "nextWait",
+   "guards": [
+    "wait.due"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "k",
+      "send_after": "2026-12-08 01:30:00"
+     }
+    ]
+   }
+  },
+  {
+   "id": "wait-sent-only",
+   "kind": "nextWait",
+   "guards": [
+    "wait.none"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "k",
+      "status": "sent"
+     }
+    ]
+   }
+  },
+  {
+   "id": "optout-hit",
+   "kind": "optout",
+   "guards": [
+    "optout.hit"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder"
+     }
+    ]
+   },
+   "row": 1,
+   "key": "reminder"
+  },
+  {
+   "id": "optout-other-kind",
+   "kind": "optout",
+   "guards": [
+    "optout.kind"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "leader_progress"
+     }
+    ]
+   },
+   "row": 1,
+   "key": "reminder"
+  },
+  {
+   "id": "optout-ended",
+   "kind": "optout",
+   "guards": [
+    "optout.active"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder",
+      "ended": "2026-12-01"
+     }
+    ]
+   },
+   "row": 1,
+   "key": "reminder"
+  },
+  {
+   "id": "optout-until-past",
+   "kind": "optout",
+   "guards": [
+    "optout.active"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder",
+      "until": "2026-12-07"
+     }
+    ]
+   },
+   "row": 1,
+   "key": "reminder"
+  },
+  {
+   "id": "optout-until-today",
+   "kind": "optout",
+   "guards": [
+    "optout.active"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder",
+      "until": "2026-12-08"
+     }
+    ]
+   },
+   "row": 1,
+   "key": "reminder",
+   "logKind": "lp_x"
+  },
+  {
+   "id": "optout-unread",
+   "kind": "optout",
+   "guards": [
+    "optout.closed"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1
+     }
+    ],
+    "optoutBroken": true
+   },
+   "row": 1,
+   "key": "reminder"
+  },
+  {
+   "id": "optout-no-user",
+   "kind": "optout",
+   "guards": [
+    "optout.nouser"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": null
+     }
+    ],
+    "optoutBroken": true
+   },
+   "row": 1,
+   "key": "reminder"
+  },
+  {
+   "id": "rc-route-email_own",
+   "kind": "recheck",
+   "guards": [
+    "rc.route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "email_own",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-route-gradeh_reminder",
+   "kind": "recheck",
+   "guards": [
+    "rc.route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "gradeh_reminder",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-route-csf_pending",
+   "kind": "recheck",
+   "guards": [
+    "rc.route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "csf_pending",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-route-kpi27_review",
+   "kind": "recheck",
+   "guards": [
+    "rc.route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "kpi27_review",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-route-kpi27_imported",
+   "kind": "recheck",
+   "guards": [
+    "rc.route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "kpi27_imported",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-route-late_pass_reminder",
+   "kind": "recheck",
+   "guards": [
+    "rc.route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "late_pass_reminder",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-route-some_other",
+   "kind": "recheck",
+   "guards": [
+    "rc.route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "some_other",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-route-drop",
+   "kind": "recheck",
+   "guards": [
+    "rc.route"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "email_own",
+      "user_id": 1
+     }
+    ],
+    "dropKinds": [
+     "email_own"
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-copy-live",
+   "kind": "recheck",
+   "guards": [
+    "rc.copy"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "csf_commit_copy",
+      "user_id": 1,
+      "detail": "copy:7"
+     }
+    ],
+    "copies": [
+     {
+      "id": 7,
+      "active": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder"
+     },
+     {
+      "user": 1,
+      "kind": "leader_progress"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-copy-retired",
+   "kind": "recheck",
+   "guards": [
+    "rc.copy"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "csf_commit_copy",
+      "user_id": 1,
+      "detail": "copy:7"
+     }
+    ],
+    "copies": [
+     {
+      "id": 7,
+      "active": 0
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-copy-bad-detail",
+   "kind": "recheck",
+   "guards": [
+    "rc.copy"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "csf_commit_copy",
+      "user_id": 1,
+      "detail": "copy"
+     }
+    ],
+    "copies": [
+     {
+      "id": 7,
+      "active": 0
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-lp-leader_progress-out",
+   "kind": "recheck",
+   "guards": [
+    "rc.lp"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "leader_progress",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "leader_progress"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-lp-leader_progress-in",
+   "kind": "recheck",
+   "guards": [
+    "rc.lp"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "leader_progress",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-lp-ready_notice-out",
+   "kind": "recheck",
+   "guards": [
+    "rc.lp"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "ready_notice",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "leader_progress"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-lp-ready_notice-in",
+   "kind": "recheck",
+   "guards": [
+    "rc.lp"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "ready_notice",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-lp-csf_commit_ready-out",
+   "kind": "recheck",
+   "guards": [
+    "rc.lp"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "csf_commit_ready",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "leader_progress"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-lp-csf_commit_ready-in",
+   "kind": "recheck",
+   "guards": [
+    "rc.lp"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "csf_commit_ready",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-gh-gradeh_lp_hod-lp",
+   "kind": "recheck",
+   "guards": [
+    "rc.gh"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "gradeh_lp_hod",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "leader_progress"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-gh-gradeh_lp_hod-rem",
+   "kind": "recheck",
+   "guards": [
+    "rc.gh"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "gradeh_lp_hod",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-gh-gradeh_lp_hod-none",
+   "kind": "recheck",
+   "guards": [
+    "rc.gh"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "gradeh_lp_hod",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-gh-gradeh_ready_buceo-lp",
+   "kind": "recheck",
+   "guards": [
+    "rc.gh"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "gradeh_ready_buceo",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "leader_progress"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-gh-gradeh_ready_buceo-rem",
+   "kind": "recheck",
+   "guards": [
+    "rc.gh"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "gradeh_ready_buceo",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-gh-gradeh_ready_buceo-none",
+   "kind": "recheck",
+   "guards": [
+    "rc.gh"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "gradeh_ready_buceo",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-qs-rem",
+   "kind": "recheck",
+   "guards": [
+    "rc.qs"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "quick_start_open",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-qs-lp",
+   "kind": "recheck",
+   "guards": [
+    "rc.qs"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "quick_start_open",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "leader_progress"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-qs-none",
+   "kind": "recheck",
+   "guards": [
+    "rc.qs"
+   ],
+   "world": {
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "quick_start_open",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-optout",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.optout"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1
+     }
+    ],
+    "optouts": [
+     {
+      "user": 1,
+      "kind": "reminder"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-nothing",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.nothing"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {},
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-no-user",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.nothing"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": null
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-other-cycle",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.cycle"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1,
+      "cycle_id": 4
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-skipped",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.skip"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1
+     }
+    ],
+    "skipped": [
+     1
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-sendnow-skipped",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.skip"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1,
+      "detail": "Send now (by admin)"
+     }
+    ],
+    "skipped": [
+     1
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-rewrite",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.rewrite"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1
+     }
+    ],
+    "cc": {
+     "1": "lm@example.test"
+    }
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-same",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.rewrite"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1,
+      "subject": "{count} {things} still waiting on you (2)",
+      "body": "KPI check-in|Competencies"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-cc-broken",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.cc"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1,
+      "cc": "old@example.test"
+     }
+    ],
+    "ccBroken": true
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-tpl-queued-day",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.tplday"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1,
+      "created_at": "2026-12-03 01:00:00"
+     }
+    ],
+    "templates": [
+     {
+      "id": 1,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "heading": "Usual heading"
+      }
+     },
+     {
+      "id": 2,
+      "email": "reminder",
+      "from": "2026-12-01",
+      "to": "2026-12-05",
+      "words": {
+       "heading": "Dated heading"
+      }
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-tpl-queued-myt",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.tplday"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1,
+      "created_at": "2026-12-05 17:00:00"
+     }
+    ],
+    "templates": [
+     {
+      "id": 1,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "heading": "Usual heading"
+      }
+     },
+     {
+      "id": 2,
+      "email": "reminder",
+      "from": "2026-12-01",
+      "to": "2026-12-05",
+      "words": {
+       "heading": "Dated heading"
+      }
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rc-rem-tpl-today",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.tplday"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1,
+      "created_at": "2026-12-07 01:00:00"
+     }
+    ],
+    "templates": [
+     {
+      "id": 1,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "heading": "Usual heading"
+      }
+     },
+     {
+      "id": 2,
+      "email": "reminder",
+      "from": "2026-12-01",
+      "to": "2026-12-05",
+      "words": {
+       "heading": "Dated heading"
+      }
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "drain-due-only",
+   "kind": "drain",
+   "guards": [
+    "drain.due"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 1,
+      "to": "a@example.test"
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 2,
+      "to": "b@example.test",
+      "send_after": "2026-12-08 03:00:00"
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 3,
+      "to": "c@example.test",
+      "send_after": "2026-12-08 01:59:00"
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 4,
+      "to": "d@example.test",
+      "status": "sent"
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 5,
+      "to": "e@example.test",
+      "status": "cancelled"
+     }
+    ]
+   }
+  },
+  {
+   "id": "drain-edge",
+   "kind": "drain",
+   "guards": [
+    "drain.due"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 1,
+      "to": "a@example.test",
+      "send_after": "2026-12-08 02:00:00"
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 2,
+      "to": "b@example.test",
+      "send_after": "2026-12-08 02:00:01"
+     }
+    ]
+   }
+  },
+  {
+   "id": "drain-retry-ok",
+   "kind": "drain",
+   "guards": [
+    "drain.retry"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "fail": {
+     "a@example.test": 1
+    },
+    "outbox": [
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 1,
+      "to": "a@example.test"
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 2,
+      "to": "b@example.test"
+     }
+    ]
+   }
+  },
+  {
+   "id": "drain-retry-fails",
+   "kind": "drain",
+   "guards": [
+    "drain.failed"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "fail": {
+     "a@example.test": 2
+    },
+    "outbox": [
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 1,
+      "to": "a@example.test"
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 2,
+      "to": "b@example.test"
+     }
+    ]
+   }
+  },
+  {
+   "id": "drain-recheck-drops",
+   "kind": "drain",
+   "guards": [
+    "drain.recheck"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {},
+    "outbox": [
+     {
+      "kind": "pending_reminder",
+      "user_id": 1,
+      "id": 1
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 2,
+      "to": "b@example.test"
+     }
+    ]
+   }
+  },
+  {
+   "id": "drain-recheck-raises",
+   "kind": "drain",
+   "guards": [
+    "drain.raise"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "raiseRecheck": true,
+    "outbox": [
+     {
+      "kind": "email_own",
+      "user_id": 1,
+      "id": 1,
+      "to": "a@example.test"
+     }
+    ]
+   }
+  },
+  {
+   "id": "drain-cc-meeting",
+   "kind": "drain",
+   "guards": [
+    "drain.send"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 1,
+      "to": "a@example.test",
+      "cc": "lm@example.test"
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 2,
+      "to": "b@example.test",
+      "attach": [
+       {
+        "meeting": "REQUEST",
+        "content": "ics"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "drain-order",
+   "kind": "drain",
+   "guards": [
+    "drain.order"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "outbox": [
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 3,
+      "to": "c@example.test"
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 1,
+      "to": "a@example.test"
+     },
+     {
+      "kind": "some_other",
+      "user_id": 1,
+      "id": 2,
+      "to": "b@example.test"
+     }
+    ]
+   }
+  },
+  {
+   "id": "redo-text",
+   "kind": "redoText",
+   "guards": [
+    "redo.text"
+   ],
+   "changes": [
+    {
+     "kind": "kpi",
+     "name": "Sales"
+    },
+    {
+     "kind": "tc_add",
+     "title": "Planning"
+    },
+    {
+     "kind": "tc_swap",
+     "added": [
+      "A"
+     ],
+     "removed": [
+      "B",
+      "C"
+     ]
+    },
+    {
+     "kind": "tc_swap",
+     "added": [
+      "A",
+      "B",
+      "C"
+     ]
+    },
+    {
+     "kind": "tc_swap"
+    }
+   ]
+  },
+  {
+   "id": "redo-applies-notstarted",
+   "kind": "redoApplies",
+   "guards": [
+    "redo.applies.started"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1,
+      "name": "Sales"
+     },
+     {
+      "id": 11,
+      "subject": 1,
+      "name": "PAT  Group",
+      "status": "approved"
+     },
+     {
+      "id": 12,
+      "subject": 1,
+      "status": "proposed"
+     },
+     {
+      "id": 13,
+      "subject": 2
+     },
+     {
+      "id": 14,
+      "subject": 1,
+      "name": "Done"
+     }
+    ],
+    "results": [
+     {
+      "target": 14,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1
+     },
+     {
+      "id": 21,
+      "subject": 2
+     }
+    ],
+    "bu": {
+     "1": [
+      "pat group"
+     ]
+    }
+   },
+   "user": 1,
+   "changes": [
+    {
+     "kind": "kpi",
+     "tid": 10
+    },
+    {
+     "kind": "kpi",
+     "tid": 11
+    },
+    {
+     "kind": "kpi",
+     "tid": 12
+    },
+    {
+     "kind": "kpi",
+     "tid": 13
+    },
+    {
+     "kind": "kpi",
+     "tid": 14
+    },
+    {
+     "kind": "tc_add",
+     "aid": 20
+    },
+    {
+     "kind": "tc_add",
+     "aid": 21
+    },
+    {
+     "kind": "tc_swap",
+     "aids": []
+    }
+   ]
+  },
+  {
+   "id": "redo-applies-locked",
+   "kind": "redoApplies",
+   "guards": [
+    "redo.applies.started",
+    "redo.applies.kpi"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1,
+      "name": "Sales"
+     },
+     {
+      "id": 11,
+      "subject": 1,
+      "name": "PAT  Group",
+      "status": "approved"
+     },
+     {
+      "id": 12,
+      "subject": 1,
+      "status": "proposed"
+     },
+     {
+      "id": 13,
+      "subject": 2
+     },
+     {
+      "id": 14,
+      "subject": 1,
+      "name": "Done"
+     }
+    ],
+    "results": [
+     {
+      "target": 14,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1
+     },
+     {
+      "id": 21,
+      "subject": 2
+     }
+    ],
+    "bu": {
+     "1": [
+      "pat group"
+     ]
+    },
+    "locked": [
+     1
+    ]
+   },
+   "user": 1,
+   "changes": [
+    {
+     "kind": "kpi",
+     "tid": 10
+    },
+    {
+     "kind": "kpi",
+     "tid": 11
+    },
+    {
+     "kind": "kpi",
+     "tid": 12
+    },
+    {
+     "kind": "kpi",
+     "tid": 13
+    },
+    {
+     "kind": "kpi",
+     "tid": 14
+    },
+    {
+     "kind": "tc_add",
+     "aid": 20
+    },
+    {
+     "kind": "tc_add",
+     "aid": 21
+    },
+    {
+     "kind": "tc_swap",
+     "aids": []
+    }
+   ]
+  },
+  {
+   "id": "redo-applies-locked-only",
+   "kind": "redoApplies",
+   "guards": [
+    "redo.applies.started"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1,
+      "name": "Sales"
+     },
+     {
+      "id": 11,
+      "subject": 1,
+      "name": "PAT  Group",
+      "status": "approved"
+     },
+     {
+      "id": 12,
+      "subject": 1,
+      "status": "proposed"
+     },
+     {
+      "id": 13,
+      "subject": 2
+     },
+     {
+      "id": 14,
+      "subject": 1,
+      "name": "Done"
+     }
+    ],
+    "results": [],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1
+     },
+     {
+      "id": 21,
+      "subject": 2
+     }
+    ],
+    "bu": {
+     "1": [
+      "pat group"
+     ]
+    },
+    "locked": [
+     1
+    ]
+   },
+   "user": 1,
+   "changes": [
+    {
+     "kind": "kpi",
+     "tid": 10
+    },
+    {
+     "kind": "kpi",
+     "tid": 11
+    }
+   ]
+  },
+  {
+   "id": "redo-applies-own-result",
+   "kind": "redoApplies",
+   "guards": [
+    "redo.applies.started"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1,
+      "name": "Sales"
+     },
+     {
+      "id": 11,
+      "subject": 1,
+      "name": "PAT  Group",
+      "status": "approved"
+     },
+     {
+      "id": 12,
+      "subject": 1,
+      "status": "proposed"
+     },
+     {
+      "id": 13,
+      "subject": 2
+     },
+     {
+      "id": 14,
+      "subject": 1,
+      "name": "Done"
+     },
+     {
+      "id": 15,
+      "subject": 1,
+      "name": "X"
+     }
+    ],
+    "results": [
+     {
+      "target": 14,
+      "draft": 0
+     },
+     {
+      "target": 13,
+      "draft": 1
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1
+     },
+     {
+      "id": 21,
+      "subject": 2
+     }
+    ],
+    "bu": {
+     "1": [
+      "pat group"
+     ]
+    },
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1
+     }
+    ],
+    "tcScores": [
+     {
+      "assessment": 30,
+      "assignment": 20,
+      "answer": "yes"
+     }
+    ]
+   },
+   "user": 1,
+   "changes": [
+    {
+     "kind": "kpi",
+     "tid": 10
+    },
+    {
+     "kind": "kpi",
+     "tid": 11
+    },
+    {
+     "kind": "kpi",
+     "tid": 12
+    },
+    {
+     "kind": "kpi",
+     "tid": 13
+    },
+    {
+     "kind": "kpi",
+     "tid": 14
+    },
+    {
+     "kind": "tc_add",
+     "aid": 20
+    },
+    {
+     "kind": "tc_add",
+     "aid": 21
+    },
+    {
+     "kind": "tc_swap",
+     "aids": []
+    },
+    {
+     "kind": "kpi",
+     "tid": 15
+    }
+   ]
+  },
+  {
+   "id": "redo-applies-hr-fill",
+   "kind": "redoApplies",
+   "guards": [
+    "redo.applies.started"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1,
+      "name": "Sales"
+     },
+     {
+      "id": 11,
+      "subject": 1,
+      "name": "PAT  Group",
+      "status": "approved"
+     },
+     {
+      "id": 12,
+      "subject": 1,
+      "status": "proposed"
+     },
+     {
+      "id": 13,
+      "subject": 2
+     },
+     {
+      "id": 14,
+      "subject": 1,
+      "name": "Done"
+     }
+    ],
+    "results": [
+     {
+      "target": 14,
+      "draft": 0,
+      "admin_filled": 1
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1
+     },
+     {
+      "id": 21,
+      "subject": 2
+     }
+    ],
+    "bu": {
+     "1": [
+      "pat group"
+     ]
+    },
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ]
+   },
+   "user": 1,
+   "changes": [
+    {
+     "kind": "kpi",
+     "tid": 10
+    },
+    {
+     "kind": "kpi",
+     "tid": 11
+    },
+    {
+     "kind": "kpi",
+     "tid": 12
+    },
+    {
+     "kind": "kpi",
+     "tid": 13
+    },
+    {
+     "kind": "kpi",
+     "tid": 14
+    },
+    {
+     "kind": "tc_add",
+     "aid": 20
+    },
+    {
+     "kind": "tc_add",
+     "aid": 21
+    },
+    {
+     "kind": "tc_swap",
+     "aids": []
+    }
+   ]
+  },
+  {
+   "id": "redo-applies-out",
+   "kind": "redoApplies",
+   "guards": [
+    "redo.applies.part"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1,
+      "name": "Sales"
+     },
+     {
+      "id": 11,
+      "subject": 1,
+      "name": "PAT  Group",
+      "status": "approved"
+     },
+     {
+      "id": 12,
+      "subject": 1,
+      "status": "proposed"
+     },
+     {
+      "id": 13,
+      "subject": 2
+     },
+     {
+      "id": 14,
+      "subject": 1,
+      "name": "Done"
+     }
+    ],
+    "results": [
+     {
+      "target": 14,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1
+     },
+     {
+      "id": 21,
+      "subject": 2
+     }
+    ],
+    "bu": {
+     "1": [
+      "pat group"
+     ]
+    },
+    "locked": [
+     1
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "out": {
+     "pm": [
+      1
+     ],
+     "competency": [
+      1
+     ]
+    }
+   },
+   "user": 1,
+   "changes": [
+    {
+     "kind": "kpi",
+     "tid": 10
+    },
+    {
+     "kind": "kpi",
+     "tid": 11
+    },
+    {
+     "kind": "kpi",
+     "tid": 12
+    },
+    {
+     "kind": "kpi",
+     "tid": 13
+    },
+    {
+     "kind": "kpi",
+     "tid": 14
+    },
+    {
+     "kind": "tc_add",
+     "aid": 20
+    },
+    {
+     "kind": "tc_add",
+     "aid": 21
+    },
+    {
+     "kind": "tc_swap",
+     "aids": []
+    }
+   ]
+  },
+  {
+   "id": "redo-waiting-submitted",
+   "kind": "redoWaiting",
+   "guards": [
+    "redo.waiting"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ]
+   },
+   "user": 1,
+   "changes": [
+    {
+     "kind": "kpi",
+     "tid": 10
+    },
+    {
+     "kind": "kpi",
+     "tid": 11
+    },
+    {
+     "kind": "kpi",
+     "tid": 12
+    },
+    {
+     "kind": "kpi",
+     "tid": 13
+    },
+    {
+     "kind": "tc_add",
+     "aid": 20
+    },
+    {
+     "kind": "tc_add",
+     "aid": 21
+    },
+    {
+     "kind": "tc_add",
+     "aid": 22
+    },
+    {
+     "kind": "tc_swap",
+     "aids": [
+      21
+     ]
+    },
+    {
+     "kind": "tc_swap",
+     "aids": []
+    },
+    {
+     "kind": "tc_swap"
+    }
+   ]
+  },
+  {
+   "id": "redo-waiting-pending",
+   "kind": "redoWaiting",
+   "guards": [
+    "redo.waiting"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "pending"
+     }
+    ]
+   },
+   "user": 1,
+   "changes": [
+    {
+     "kind": "kpi",
+     "tid": 10
+    },
+    {
+     "kind": "kpi",
+     "tid": 11
+    },
+    {
+     "kind": "kpi",
+     "tid": 12
+    },
+    {
+     "kind": "kpi",
+     "tid": 13
+    },
+    {
+     "kind": "tc_add",
+     "aid": 20
+    },
+    {
+     "kind": "tc_add",
+     "aid": 21
+    },
+    {
+     "kind": "tc_add",
+     "aid": 22
+    },
+    {
+     "kind": "tc_swap",
+     "aids": [
+      21
+     ]
+    },
+    {
+     "kind": "tc_swap",
+     "aids": []
+    },
+    {
+     "kind": "tc_swap"
+    }
+   ]
+  },
+  {
+   "id": "redo-waiting-none",
+   "kind": "redoWaiting",
+   "guards": [
+    "redo.waiting"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ]
+   },
+   "user": 1,
+   "changes": [
+    {
+     "kind": "kpi",
+     "tid": 10
+    },
+    {
+     "kind": "kpi",
+     "tid": 11
+    },
+    {
+     "kind": "kpi",
+     "tid": 12
+    },
+    {
+     "kind": "kpi",
+     "tid": 13
+    },
+    {
+     "kind": "tc_add",
+     "aid": 20
+    },
+    {
+     "kind": "tc_add",
+     "aid": 21
+    },
+    {
+     "kind": "tc_add",
+     "aid": 22
+    },
+    {
+     "kind": "tc_swap",
+     "aids": [
+      21
+     ]
+    },
+    {
+     "kind": "tc_swap",
+     "aids": []
+    },
+    {
+     "kind": "tc_swap"
+    }
+   ]
+  },
+  {
+   "id": "redo-waiting-released",
+   "kind": "redoWaiting",
+   "guards": [
+    "redo.waiting.released"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "released": [
+     1
+    ]
+   },
+   "user": 1,
+   "changes": [
+    {
+     "kind": "kpi",
+     "tid": 10
+    },
+    {
+     "kind": "kpi",
+     "tid": 11
+    },
+    {
+     "kind": "kpi",
+     "tid": 12
+    },
+    {
+     "kind": "kpi",
+     "tid": 13
+    },
+    {
+     "kind": "tc_add",
+     "aid": 20
+    },
+    {
+     "kind": "tc_add",
+     "aid": 21
+    },
+    {
+     "kind": "tc_add",
+     "aid": 22
+    },
+    {
+     "kind": "tc_swap",
+     "aids": [
+      21
+     ]
+    },
+    {
+     "kind": "tc_swap",
+     "aids": []
+    },
+    {
+     "kind": "tc_swap"
+    }
+   ]
+  },
+  {
+   "id": "tick-started",
+   "kind": "redoTick",
+   "guards": [
+    "redo.tick"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test"
+     }
+    ],
+    "locked": [
+     1
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ]
+   },
+   "user": 1,
+   "kinds": [
+    "kpi",
+    "tc_add",
+    "tc_swap",
+    "other"
+   ]
+  },
+  {
+   "id": "tick-notstarted",
+   "kind": "redoTick",
+   "guards": [
+    "redo.tick"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test"
+     }
+    ],
+    "locked": [
+     1
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ]
+   },
+   "user": 4,
+   "kinds": [
+    "kpi",
+    "tc_add",
+    "tc_swap",
+    "other"
+   ]
+  },
+  {
+   "id": "tick-admin",
+   "kind": "redoTick",
+   "guards": [
+    "redo.tick.who"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test"
+     }
+    ],
+    "locked": [
+     1
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ]
+   },
+   "user": 2,
+   "kinds": [
+    "kpi",
+    "tc_add",
+    "tc_swap",
+    "other"
+   ]
+  },
+  {
+   "id": "tick-leaver",
+   "kind": "redoTick",
+   "guards": [
+    "redo.tick.who"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test"
+     }
+    ],
+    "locked": [
+     1
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ]
+   },
+   "user": 3,
+   "kinds": [
+    "kpi",
+    "tc_add",
+    "tc_swap",
+    "other"
+   ]
+  },
+  {
+   "id": "tick-off",
+   "kind": "redoTick",
+   "guards": [
+    "redo.switch"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test"
+     }
+    ],
+    "locked": [
+     1
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "settings": {
+     "redo_email_enabled": "0"
+    }
+   },
+   "user": 1,
+   "kinds": [
+    "kpi",
+    "tc_add",
+    "tc_swap",
+    "other"
+   ]
+  },
+  {
+   "id": "tick-out",
+   "kind": "redoTick",
+   "guards": [
+    "redo.tick.part"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test"
+     }
+    ],
+    "locked": [
+     1
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "out": {
+     "pm": [
+      1
+     ],
+     "competency": []
+    }
+   },
+   "user": 1,
+   "kinds": [
+    "kpi",
+    "tc_add",
+    "tc_swap",
+    "other"
+   ]
+  },
+  {
+   "id": "tick-nocycle",
+   "kind": "redoTick",
+   "guards": [
+    "redo.tick"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test"
+     }
+    ],
+    "locked": [
+     1
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ]
+   },
+   "user": 1,
+   "kinds": [
+    "kpi",
+    "tc_add",
+    "tc_swap",
+    "other"
+   ],
+   "noCycle": true
+  },
+  {
+   "id": "flush-many",
+   "kind": "redoFlush",
+   "guards": [
+    "redo.flush",
+    "redo.wave"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ]
+   },
+   "collect": [
+    [
+     1,
+     {
+      "kind": "kpi",
+      "tid": 10,
+      "name": "Sales"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "kpi",
+      "tid": 11,
+      "name": "Margin"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "tc_add",
+      "aid": 20,
+      "title": "Planning"
+     }
+    ],
+    [
+     3,
+     {
+      "kind": "tc_add",
+      "aid": 21,
+      "title": "X"
+     }
+    ],
+    [
+     4,
+     {
+      "kind": "tc_add",
+      "aid": 22,
+      "title": "Y"
+     }
+    ],
+    [
+     5,
+     {
+      "kind": "tc_add",
+      "aid": 23,
+      "title": "Z"
+     }
+    ],
+    [
+     6,
+     {
+      "kind": "kpi",
+      "tid": 12,
+      "name": "Not started"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "flush-one",
+   "kind": "redoFlush",
+   "guards": [
+    "redo.flush",
+    "redo.wave"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ]
+   },
+   "collect": [
+    [
+     1,
+     {
+      "kind": "kpi",
+      "tid": 10,
+      "name": "Sales"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "flush-waiting-queue",
+   "kind": "redoFlush",
+   "guards": [
+    "redo.wave"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ],
+    "settings": {
+     "email_wave_size": "25"
+    },
+    "outbox": [
+     {
+      "id": 100,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 101,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 102,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 103,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 104,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 105,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 106,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 107,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 108,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 109,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 110,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 111,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 112,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 113,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 114,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 115,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 116,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 117,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 118,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 119,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 120,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 121,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 122,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 123,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 124,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 125,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 126,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 127,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 128,
+      "kind": "redo_notice"
+     },
+     {
+      "id": 129,
+      "kind": "redo_notice"
+     }
+    ]
+   },
+   "collect": [
+    [
+     1,
+     {
+      "kind": "kpi",
+      "tid": 10,
+      "name": "Sales"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "kpi",
+      "tid": 11,
+      "name": "Margin"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "tc_add",
+      "aid": 20,
+      "title": "Planning"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "flush-off",
+   "kind": "redoFlush",
+   "guards": [
+    "redo.switch"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ],
+    "settings": {
+     "redo_email_enabled": "0"
+    }
+   },
+   "collect": [
+    [
+     1,
+     {
+      "kind": "kpi",
+      "tid": 10,
+      "name": "Sales"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "kpi",
+      "tid": 11,
+      "name": "Margin"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "tc_add",
+      "aid": 20,
+      "title": "Planning"
+     }
+    ],
+    [
+     3,
+     {
+      "kind": "tc_add",
+      "aid": 21,
+      "title": "X"
+     }
+    ],
+    [
+     4,
+     {
+      "kind": "tc_add",
+      "aid": 22,
+      "title": "Y"
+     }
+    ],
+    [
+     5,
+     {
+      "kind": "tc_add",
+      "aid": 23,
+      "title": "Z"
+     }
+    ],
+    [
+     6,
+     {
+      "kind": "kpi",
+      "tid": 12,
+      "name": "Not started"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "flush-no-mail",
+   "kind": "redoFlush",
+   "guards": [
+    "redo.nomail"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ],
+    "mail": false
+   },
+   "collect": [
+    [
+     1,
+     {
+      "kind": "kpi",
+      "tid": 10,
+      "name": "Sales"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "kpi",
+      "tid": 11,
+      "name": "Margin"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "tc_add",
+      "aid": 20,
+      "title": "Planning"
+     }
+    ],
+    [
+     3,
+     {
+      "kind": "tc_add",
+      "aid": 21,
+      "title": "X"
+     }
+    ],
+    [
+     4,
+     {
+      "kind": "tc_add",
+      "aid": 22,
+      "title": "Y"
+     }
+    ],
+    [
+     5,
+     {
+      "kind": "tc_add",
+      "aid": 23,
+      "title": "Z"
+     }
+    ],
+    [
+     6,
+     {
+      "kind": "kpi",
+      "tid": 12,
+      "name": "Not started"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "flush-withhold",
+   "kind": "redoFlush",
+   "guards": [
+    "redo.withhold"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ]
+   },
+   "collect": [
+    [
+     1,
+     {
+      "kind": "kpi",
+      "tid": 10,
+      "name": "Sales"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "kpi",
+      "tid": 11,
+      "name": "Margin"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "tc_add",
+      "aid": 20,
+      "title": "Planning"
+     }
+    ],
+    [
+     3,
+     {
+      "kind": "tc_add",
+      "aid": 21,
+      "title": "X"
+     }
+    ],
+    [
+     4,
+     {
+      "kind": "tc_add",
+      "aid": 22,
+      "title": "Y"
+     }
+    ],
+    [
+     5,
+     {
+      "kind": "tc_add",
+      "aid": 23,
+      "title": "Z"
+     }
+    ],
+    [
+     6,
+     {
+      "kind": "kpi",
+      "tid": 12,
+      "name": "Not started"
+     }
+    ]
+   ],
+   "withhold": [
+    1,
+    6,
+    7
+   ]
+  },
+  {
+   "id": "flush-withhold-off",
+   "kind": "redoFlush",
+   "guards": [
+    "redo.withhold"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ],
+    "settings": {
+     "redo_email_enabled": "0"
+    }
+   },
+   "collect": [
+    [
+     1,
+     {
+      "kind": "kpi",
+      "tid": 10,
+      "name": "Sales"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "kpi",
+      "tid": 11,
+      "name": "Margin"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "tc_add",
+      "aid": 20,
+      "title": "Planning"
+     }
+    ],
+    [
+     3,
+     {
+      "kind": "tc_add",
+      "aid": 21,
+      "title": "X"
+     }
+    ],
+    [
+     4,
+     {
+      "kind": "tc_add",
+      "aid": 22,
+      "title": "Y"
+     }
+    ],
+    [
+     5,
+     {
+      "kind": "tc_add",
+      "aid": 23,
+      "title": "Z"
+     }
+    ],
+    [
+     6,
+     {
+      "kind": "kpi",
+      "tid": 12,
+      "name": "Not started"
+     }
+    ]
+   ],
+   "withhold": [
+    1
+   ]
+  },
+  {
+   "id": "flush-swap",
+   "kind": "redoFlush",
+   "guards": [
+    "redo.flush"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "pending"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ]
+   },
+   "collect": [
+    [
+     2,
+     {
+      "kind": "tc_swap",
+      "added": [
+       "A"
+      ],
+      "removed": [
+       "B"
+      ],
+      "aids": []
+     }
+    ],
+    [
+     6,
+     {
+      "kind": "tc_swap",
+      "added": [
+       "A"
+      ],
+      "aids": []
+     }
+    ]
+   ]
+  },
+  {
+   "id": "flush-out",
+   "kind": "redoFlush",
+   "guards": [
+    "redo.applies.part"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ],
+    "out": {
+     "pm": [
+      1
+     ],
+     "competency": [
+      2
+     ]
+    }
+   },
+   "collect": [
+    [
+     1,
+     {
+      "kind": "kpi",
+      "tid": 10,
+      "name": "Sales"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "kpi",
+      "tid": 11,
+      "name": "Margin"
+     }
+    ],
+    [
+     2,
+     {
+      "kind": "tc_add",
+      "aid": 20,
+      "title": "Planning"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "notice-filters",
+   "kind": "redoNotice",
+   "guards": [
+    "redo.notice"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ]
+   },
+   "items": [
+    [
+     1,
+     [
+      {
+       "kind": "kpi",
+       "tid": 10,
+       "name": "Sales"
+      },
+      {
+       "kind": "kpi",
+       "tid": 99,
+       "name": "Gone"
+      }
+     ]
+    ],
+    [
+     3,
+     [
+      {
+       "kind": "tc_add",
+       "aid": 21,
+       "title": "X"
+      }
+     ]
+    ],
+    [
+     5,
+     [
+      {
+       "kind": "tc_add",
+       "aid": 23,
+       "title": "Z"
+      },
+      {
+       "kind": "kpi",
+       "tid": 18,
+       "name": "W"
+      }
+     ]
+    ],
+    [
+     7,
+     [
+      {
+       "kind": "kpi",
+       "tid": 16,
+       "name": "A"
+      }
+     ]
+    ],
+    [
+     8,
+     [
+      {
+       "kind": "kpi",
+       "tid": 17,
+       "name": "L"
+      }
+     ]
+    ]
+   ],
+   "bulk": false
+  },
+  {
+   "id": "notice-bulk",
+   "kind": "redoNotice",
+   "guards": [
+    "redo.notice",
+    "redo.wave"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ]
+   },
+   "items": [
+    [
+     1,
+     [
+      {
+       "kind": "kpi",
+       "tid": 10,
+       "name": "Sales"
+      }
+     ]
+    ]
+   ],
+   "bulk": true
+  },
+  {
+   "id": "notice-swap-ids",
+   "kind": "redoNotice",
+   "guards": [
+    "redo.notice"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "pending"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ]
+   },
+   "items": [
+    [
+     2,
+     [
+      {
+       "kind": "tc_swap",
+       "added": [
+        "A"
+       ],
+       "aids": [
+        20
+       ]
+      },
+      {
+       "kind": "kpi",
+       "tid": 11,
+       "name": "Margin"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "rr-kpi-open",
+   "kind": "recheck",
+   "guards": [
+    "rr.waiting"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "KPI added | {\"k\":[10],\"c\":[],\"s\":0}"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rr-kpi-done",
+   "kind": "recheck",
+   "guards": [
+    "rr.waiting"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "KPI added | {\"k\":[12],\"c\":[],\"s\":0}"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rr-mixed",
+   "kind": "recheck",
+   "guards": [
+    "rr.waiting"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "x | {\"k\":[12],\"c\":[20],\"s\":0}"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rr-swap-only",
+   "kind": "recheck",
+   "guards": [
+    "rr.swap"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "x | {\"k\":[],\"c\":[],\"s\":1}"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rr-swap-with-c",
+   "kind": "recheck",
+   "guards": [
+    "rr.swap"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "x | {\"k\":[],\"c\":[21],\"s\":1}"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rr-swap-c-other-pending",
+   "kind": "recheck",
+   "guards": [
+    "rr.swap"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "pending"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "x | {\"k\":[],\"c\":[22],\"s\":1}"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rr-swap-pending",
+   "kind": "recheck",
+   "guards": [
+    "rr.swap"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "pending"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "x | {\"k\":[],\"c\":[],\"s\":1}"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rr-bad-json",
+   "kind": "recheck",
+   "guards": [
+    "rr.json"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "words only"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rr-off",
+   "kind": "recheck",
+   "guards": [
+    "rr.switch"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "x | {\"k\":[10],\"c\":[],\"s\":0}"
+     }
+    ],
+    "settings": {
+     "redo_email_enabled": "0"
+    }
+   },
+   "row": 1
+  },
+  {
+   "id": "rr-released",
+   "kind": "recheck",
+   "guards": [
+    "rr.waiting"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "x | {\"k\":[10],\"c\":[],\"s\":0}"
+     }
+    ],
+    "released": [
+     1
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "rr-pipe-in-words",
+   "kind": "recheck",
+   "guards": [
+    "rr.json"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 1
+     },
+     {
+      "id": 12,
+      "subject": 1
+     },
+     {
+      "id": 13,
+      "subject": 2
+     }
+    ],
+    "results": [
+     {
+      "target": 11,
+      "draft": 1
+     },
+     {
+      "target": 12,
+      "draft": 0
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 1,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 1
+     },
+     {
+      "id": 22,
+      "subject": 2,
+      "added_open": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 1,
+      "status": "submitted"
+     }
+    ],
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "redo_notice",
+      "user_id": 1,
+      "detail": "a | b | {\"k\":[12]}"
+     }
+    ]
+   },
+   "row": 1
+  },
+  {
+   "id": "tpl-redo-today",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.pick"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 1,
+      "email": "redo_notice",
+      "usual": 1,
+      "words": {
+       "subject": "Usual {cycle}",
+       "bogus": "x",
+       "heading": 5
+      }
+     },
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-12",
+      "words": {
+       "subject": "Dated"
+      }
+     },
+     {
+      "id": 3,
+      "email": "redo_notice",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "retired": "2026-12-02",
+      "words": {
+       "subject": "Retired"
+      }
+     },
+     {
+      "id": 4,
+      "email": "redo_notice",
+      "from": "2026-12-20",
+      "to": "2026-12-21",
+      "words": "not json"
+     },
+     {
+      "id": 5,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "subject": "Other email"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": null
+  },
+  {
+   "id": "tpl-redo-2026-12-09",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.pick"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 1,
+      "email": "redo_notice",
+      "usual": 1,
+      "words": {
+       "subject": "Usual {cycle}",
+       "bogus": "x",
+       "heading": 5
+      }
+     },
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-12",
+      "words": {
+       "subject": "Dated"
+      }
+     },
+     {
+      "id": 3,
+      "email": "redo_notice",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "retired": "2026-12-02",
+      "words": {
+       "subject": "Retired"
+      }
+     },
+     {
+      "id": 4,
+      "email": "redo_notice",
+      "from": "2026-12-20",
+      "to": "2026-12-21",
+      "words": "not json"
+     },
+     {
+      "id": 5,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "subject": "Other email"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-09"
+  },
+  {
+   "id": "tpl-redo-2026-12-10",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.pick"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 1,
+      "email": "redo_notice",
+      "usual": 1,
+      "words": {
+       "subject": "Usual {cycle}",
+       "bogus": "x",
+       "heading": 5
+      }
+     },
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-12",
+      "words": {
+       "subject": "Dated"
+      }
+     },
+     {
+      "id": 3,
+      "email": "redo_notice",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "retired": "2026-12-02",
+      "words": {
+       "subject": "Retired"
+      }
+     },
+     {
+      "id": 4,
+      "email": "redo_notice",
+      "from": "2026-12-20",
+      "to": "2026-12-21",
+      "words": "not json"
+     },
+     {
+      "id": 5,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "subject": "Other email"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-10"
+  },
+  {
+   "id": "tpl-redo-2026-12-12",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.pick"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 1,
+      "email": "redo_notice",
+      "usual": 1,
+      "words": {
+       "subject": "Usual {cycle}",
+       "bogus": "x",
+       "heading": 5
+      }
+     },
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-12",
+      "words": {
+       "subject": "Dated"
+      }
+     },
+     {
+      "id": 3,
+      "email": "redo_notice",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "retired": "2026-12-02",
+      "words": {
+       "subject": "Retired"
+      }
+     },
+     {
+      "id": 4,
+      "email": "redo_notice",
+      "from": "2026-12-20",
+      "to": "2026-12-21",
+      "words": "not json"
+     },
+     {
+      "id": 5,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "subject": "Other email"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-12"
+  },
+  {
+   "id": "tpl-redo-2026-12-13",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.pick"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 1,
+      "email": "redo_notice",
+      "usual": 1,
+      "words": {
+       "subject": "Usual {cycle}",
+       "bogus": "x",
+       "heading": 5
+      }
+     },
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-12",
+      "words": {
+       "subject": "Dated"
+      }
+     },
+     {
+      "id": 3,
+      "email": "redo_notice",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "retired": "2026-12-02",
+      "words": {
+       "subject": "Retired"
+      }
+     },
+     {
+      "id": 4,
+      "email": "redo_notice",
+      "from": "2026-12-20",
+      "to": "2026-12-21",
+      "words": "not json"
+     },
+     {
+      "id": 5,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "subject": "Other email"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-13"
+  },
+  {
+   "id": "tpl-redo-2026-12-20",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.pick"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 1,
+      "email": "redo_notice",
+      "usual": 1,
+      "words": {
+       "subject": "Usual {cycle}",
+       "bogus": "x",
+       "heading": 5
+      }
+     },
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-12",
+      "words": {
+       "subject": "Dated"
+      }
+     },
+     {
+      "id": 3,
+      "email": "redo_notice",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "retired": "2026-12-02",
+      "words": {
+       "subject": "Retired"
+      }
+     },
+     {
+      "id": 4,
+      "email": "redo_notice",
+      "from": "2026-12-20",
+      "to": "2026-12-21",
+      "words": "not json"
+     },
+     {
+      "id": 5,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "subject": "Other email"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-20"
+  },
+  {
+   "id": "tpl-nousual",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.pick"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-12",
+      "words": {
+       "subject": "Dated"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-09"
+  },
+  {
+   "id": "tpl-legacy-reminder",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.legacy"
+   ],
+   "world": {
+    "settings": {
+     "reminder_all_subject": "Old subject",
+     "reminder_template": "{\"heading\": \"Old heading\", \"zzz\": 1}"
+    }
+   },
+   "key": "reminder"
+  },
+  {
+   "id": "tpl-legacy-bad-json",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.legacy"
+   ],
+   "world": {
+    "settings": {
+     "reminder_all_opening": "Old opening",
+     "reminder_template": "{oops"
+    }
+   },
+   "key": "reminder"
+  },
+  {
+   "id": "tpl-legacy-both",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.legacy"
+   ],
+   "world": {
+    "settings": {
+     "reminder_all_opening": "Old opening",
+     "reminder_template": "{\"footer\": \"F\"}"
+    }
+   },
+   "key": "reminder"
+  },
+  {
+   "id": "tpl-legacy-redo",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.legacy"
+   ],
+   "key": "redo_notice"
+  },
+  {
+   "id": "tpl-own",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.legacy"
+   ],
+   "key": "own:12"
+  },
+  {
+   "id": "tpl-changes",
+   "kind": "tplChanges",
+   "guards": [
+    "tpl.changes"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 1,
+      "email": "redo_notice",
+      "usual": 1,
+      "words": {
+       "subject": "Usual {cycle}",
+       "bogus": "x",
+       "heading": 5
+      }
+     },
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-12",
+      "words": {
+       "subject": "Dated"
+      }
+     },
+     {
+      "id": 3,
+      "email": "redo_notice",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "retired": "2026-12-02",
+      "words": {
+       "subject": "Retired"
+      }
+     },
+     {
+      "id": 4,
+      "email": "redo_notice",
+      "from": "2026-12-20",
+      "to": "2026-12-21",
+      "words": "not json"
+     },
+     {
+      "id": 5,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "subject": "Other email"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-08"
+  },
+  {
+   "id": "tpl-changes-horizon",
+   "kind": "tplChanges",
+   "guards": [
+    "tpl.changes"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 1,
+      "email": "redo_notice",
+      "usual": 1,
+      "words": {
+       "subject": "Usual {cycle}",
+       "bogus": "x",
+       "heading": 5
+      }
+     },
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-12",
+      "words": {
+       "subject": "Dated"
+      }
+     },
+     {
+      "id": 3,
+      "email": "redo_notice",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "retired": "2026-12-02",
+      "words": {
+       "subject": "Retired"
+      }
+     },
+     {
+      "id": 4,
+      "email": "redo_notice",
+      "from": "2026-12-20",
+      "to": "2026-12-21",
+      "words": "not json"
+     },
+     {
+      "id": 5,
+      "email": "reminder",
+      "usual": 1,
+      "words": {
+       "subject": "Other email"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-08",
+   "horizon": 5
+  },
+  {
+   "id": "tpl-changes-overlap",
+   "kind": "tplChanges",
+   "guards": [
+    "tpl.changes"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 1,
+      "email": "redo_notice",
+      "usual": 1,
+      "words": {}
+     },
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-20",
+      "words": {}
+     },
+     {
+      "id": 3,
+      "email": "redo_notice",
+      "from": "2026-12-12",
+      "to": "2026-12-14",
+      "words": {}
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-08"
+  },
+  {
+   "id": "tpl-changes-none",
+   "kind": "tplChanges",
+   "guards": [
+    "tpl.changes"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "from": "2026-12-10",
+      "to": "2026-12-12",
+      "words": {
+       "subject": "Dated"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-11"
+  },
+  {
+   "id": "form-ok",
+   "kind": "tplForm",
+   "guards": [
+    "tpl.form"
+   ],
+   "key": "redo_notice",
+   "form": {
+    "subject": "  New   {cycle}  subject ",
+    "opening": " Line one\nline two "
+   }
+  },
+  {
+   "id": "form-empty",
+   "kind": "tplForm",
+   "guards": [
+    "tpl.form"
+   ],
+   "key": "redo_notice",
+   "form": {
+    "subject": "  ",
+    "closing": ""
+   }
+  },
+  {
+   "id": "form-long",
+   "kind": "tplForm",
+   "guards": [
+    "tpl.form"
+   ],
+   "key": "redo_notice",
+   "form": {
+    "button": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "heading": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   }
+  },
+  {
+   "id": "form-placeholder",
+   "kind": "tplForm",
+   "guards": [
+    "tpl.form"
+   ],
+   "key": "redo_notice",
+   "form": {
+    "opening": "Hi {nickname} and {zz}"
+   }
+  },
+  {
+   "id": "form-reminder",
+   "kind": "tplForm",
+   "guards": [
+    "tpl.form"
+   ],
+   "key": "reminder",
+   "form": {
+    "subject": "{count} {things} {days_left}",
+    "footer": "a\n b"
+   }
+  },
+  {
+   "id": "own-ids",
+   "kind": "ownId",
+   "guards": [
+    "tpl.own"
+   ],
+   "keys": [
+    "own:12",
+    "own:0",
+    "own:",
+    "own:1234567890",
+    "own:12x",
+    "x",
+    null
+   ]
+  },
+  {
+   "id": "admin-open",
+   "kind": "adminTask",
+   "guards": [
+    "admin.closed"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test",
+      "role": "admin",
+      "name": "Admin A"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin",
+      "left_at": "2026-12-08 01:00:00",
+      "name": "Admin B"
+     }
+    ],
+    "notifyEmails": [
+     {
+      "user": 1,
+      "email": "a1@example.test"
+     },
+     {
+      "user": 1,
+      "email": "a2@example.test"
+     },
+     {
+      "user": 2,
+      "email": "b1@example.test"
+     }
+    ]
+   },
+   "user": 1
+  },
+  {
+   "id": "admin-closed",
+   "kind": "adminTask",
+   "guards": [
+    "admin.closed"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test",
+      "role": "admin",
+      "name": "Admin A"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin",
+      "left_at": "2026-12-08 01:00:00",
+      "name": "Admin B"
+     }
+    ],
+    "notifyEmails": [
+     {
+      "user": 1,
+      "email": "a1@example.test"
+     },
+     {
+      "user": 1,
+      "email": "a2@example.test"
+     },
+     {
+      "user": 2,
+      "email": "b1@example.test"
+     }
+    ]
+   },
+   "user": 2
+  },
+  {
+   "id": "admin-no-mail",
+   "kind": "adminTask",
+   "guards": [
+    "admin.mail"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test",
+      "role": "admin",
+      "name": "Admin A"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin",
+      "left_at": "2026-12-08 01:00:00",
+      "name": "Admin B"
+     }
+    ],
+    "notifyEmails": [
+     {
+      "user": 1,
+      "email": "a1@example.test"
+     },
+     {
+      "user": 1,
+      "email": "a2@example.test"
+     },
+     {
+      "user": 2,
+      "email": "b1@example.test"
+     }
+    ],
+    "mail": false
+   },
+   "user": 1
+  },
+  {
+   "id": "admin-fail",
+   "kind": "adminTask",
+   "guards": [
+    "admin.fail"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test",
+      "role": "admin",
+      "name": "Admin A"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin",
+      "left_at": "2026-12-08 01:00:00",
+      "name": "Admin B"
+     }
+    ],
+    "notifyEmails": [
+     {
+      "user": 1,
+      "email": "a1@example.test"
+     },
+     {
+      "user": 1,
+      "email": "a2@example.test"
+     },
+     {
+      "user": 2,
+      "email": "b1@example.test"
+     }
+    ],
+    "fail": {
+     "a1@example.test": 1
+    }
+   },
+   "user": 1
+  },
+  {
+   "id": "admin-no-addr",
+   "kind": "adminTask",
+   "guards": [
+    "admin.addr"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test",
+      "role": "admin",
+      "name": "Admin A"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin",
+      "left_at": "2026-12-08 01:00:00",
+      "name": "Admin B"
+     }
+    ],
+    "notifyEmails": []
+   },
+   "user": 1
+  },
+  {
+   "id": "admin-missing",
+   "kind": "adminTask",
+   "guards": [
+    "admin.addr"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test",
+      "role": "admin",
+      "name": "Admin A"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test",
+      "role": "admin",
+      "left_at": "2026-12-08 01:00:00",
+      "name": "Admin B"
+     }
+    ],
+    "notifyEmails": [
+     {
+      "user": 1,
+      "email": "a1@example.test"
+     },
+     {
+      "user": 1,
+      "email": "a2@example.test"
+     },
+     {
+      "user": 2,
+      "email": "b1@example.test"
+     }
+    ]
+   },
+   "user": 9
+  },
+  {
+   "id": "rc-rem-cc-only",
+   "kind": "recheck",
+   "guards": [
+    "rc.rem.rewrite"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "items": {
+     "1": [
+      "KPI check-in",
+      "Competencies"
+     ]
+    },
+    "outbox": [
+     {
+      "id": 1,
+      "kind": "pending_reminder",
+      "user_id": 1,
+      "subject": "{count} {things} still waiting on you (2)",
+      "body": "KPI check-in|Competencies"
+     }
+    ],
+    "cc": {
+     "1": "lm@example.test"
+    }
+   },
+   "row": 1
+  },
+  {
+   "id": "tick-tc-cross",
+   "kind": "redoTick",
+   "guards": [
+    "redo.tick"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 40,
+      "subject": 1
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 50,
+      "subject": 2,
+      "status": "pending"
+     },
+     {
+      "id": 51,
+      "subject": 1,
+      "status": "pending"
+     }
+    ],
+    "tcScores": [
+     {
+      "assessment": 50,
+      "assignment": 40,
+      "answer": "yes"
+     }
+    ]
+   },
+   "user": 1,
+   "kinds": [
+    "tc_add"
+   ]
+  },
+  {
+   "id": "tick-tc-null-status",
+   "kind": "redoTick",
+   "guards": [
+    "redo.tick"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 51,
+      "subject": 1,
+      "status": null
+     }
+    ]
+   },
+   "user": 1,
+   "kinds": [
+    "tc_add"
+   ]
+  },
+  {
+   "id": "flush-withhold-admin",
+   "kind": "redoFlush",
+   "guards": [
+    "redo.withhold"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "email": "p1@example.test"
+     },
+     {
+      "id": 2,
+      "email": "p2@example.test"
+     },
+     {
+      "id": 3,
+      "email": "p3@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 4,
+      "email": "p4@example.test",
+      "left_at": "2026-12-01"
+     },
+     {
+      "id": 5,
+      "email": "  "
+     },
+     {
+      "id": 6,
+      "email": "p6@example.test"
+     },
+     {
+      "id": 7,
+      "email": "p7@example.test",
+      "role": "admin"
+     },
+     {
+      "id": 8,
+      "email": "p8@example.test",
+      "left_at": "2026-12-01"
+     }
+    ],
+    "targets": [
+     {
+      "id": 10,
+      "subject": 1
+     },
+     {
+      "id": 11,
+      "subject": 2
+     },
+     {
+      "id": 12,
+      "subject": 6
+     },
+     {
+      "id": 16,
+      "subject": 7
+     },
+     {
+      "id": 17,
+      "subject": 8
+     },
+     {
+      "id": 18,
+      "subject": 5
+     }
+    ],
+    "tcAssignments": [
+     {
+      "id": 20,
+      "subject": 2,
+      "added_open": 1
+     },
+     {
+      "id": 21,
+      "subject": 3
+     },
+     {
+      "id": 22,
+      "subject": 4
+     },
+     {
+      "id": 23,
+      "subject": 5
+     }
+    ],
+    "tcAssessments": [
+     {
+      "id": 30,
+      "subject": 2,
+      "status": "submitted"
+     },
+     {
+      "id": 31,
+      "subject": 3,
+      "status": "submitted"
+     },
+     {
+      "id": 32,
+      "subject": 4,
+      "status": "submitted"
+     },
+     {
+      "id": 33,
+      "subject": 5,
+      "status": "submitted"
+     }
+    ],
+    "locked": [
+     1,
+     2
+    ],
+    "sessions": [
+     {
+      "subject": 1,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 2,
+      "locked_at": "2026-12-01"
+     },
+     {
+      "subject": 6
+     }
+    ]
+   },
+   "collect": [
+    [
+     3,
+     {
+      "kind": "tc_swap",
+      "added": [
+       "A"
+      ],
+      "aids": []
+     }
+    ],
+    [
+     1,
+     {
+      "kind": "kpi",
+      "tid": 10,
+      "name": "Sales"
+     }
+    ]
+   ],
+   "withhold": [
+    3
+   ]
+  },
+  {
+   "id": "tpl-usual-overlap",
+   "kind": "tplWords",
+   "guards": [
+    "tpl.pick"
+   ],
+   "world": {
+    "templates": [
+     {
+      "id": 1,
+      "email": "redo_notice",
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+      "words": {
+       "subject": "Plain dated"
+      }
+     },
+     {
+      "id": 2,
+      "email": "redo_notice",
+      "usual": 1,
+      "from": "2026-12-05",
+      "to": "2026-12-20",
+      "words": {
+       "subject": "Usual dated"
+      }
+     }
+    ]
+   },
+   "key": "redo_notice",
+   "day": "2026-12-08"
+  },
+  {
+   "id": "form-placeholder-order",
+   "kind": "tplForm",
+   "guards": [
+    "tpl.form"
+   ],
+   "key": "redo_notice",
+   "form": {
+    "opening": "Hi {zz} and {nickname}"
+   }
+  }
+ ]
+}

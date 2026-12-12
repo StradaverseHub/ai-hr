@@ -23,16 +23,9 @@ export function pyTruthy(v: Py): boolean {
   return true;
 }
 
-/** Python `float(text)` on an already stripped string: digits with single underscores, a fraction, an exponent, or
- * inf / infinity / nan in any case. Throws where Python raises ValueError. */
-export function pyFloat(text: string): number {
-  const s = text.trim();
-  if (/^[+-]?(inf|infinity)$/i.test(s)) return s.startsWith('-') ? -Infinity : Infinity;
-  if (/^[+-]?nan$/i.test(s)) return NaN;
-  const d = '\\d(?:_?\\d)*';
-  if (!new RegExp(`^[+-]?(?:${d}(?:\\.(?:${d})?)?|\\.${d})(?:[eE][+-]?${d})?$`).test(s)) throw new Error('ValueError');
-  return Number(s.replaceAll('_', ''));
-}
+/** Python `float(text)`: the one grammar lives in midyear-py-text (`pyFloatParse`), shared by every port. */
+import { pyFloatParse } from './midyear-py-text';
+export const pyFloat = pyFloatParse;
 
 /** Python `str(v).strip()[:cap]` for the scalar kinds OneHR's `clean()` accepts. A float that is a whole number
  * reads back from JSON without its ".0", so it prints as Python's int would: keep such values out of cases. */
