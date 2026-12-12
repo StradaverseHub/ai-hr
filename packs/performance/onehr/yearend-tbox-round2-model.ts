@@ -67,8 +67,8 @@ export interface R2Ports {
 
 // ------------------------------------------------------------------------------------------------------------ time helpers
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const HOUR = 3600_000;
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
@@ -132,7 +132,7 @@ export function lateDisp(u: unknown): string { return lateWhen(myt(u)); }
 const dueDay = (raw: unknown): string => lateDisp(raw).split(',')[0];
 
 /** `date.fromisoformat` (Python 3.15 accepts "YYYY-MM-DD" and "YYYYMMDD"): [y, m, d] or null. */
-function isoDate(s: string): [number, number, number] | null {
+export function isoDate(s: string): [number, number, number] | null {
   const m = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(s);
   if (!m || (s.includes('-') && s.length !== 10)) return null;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
