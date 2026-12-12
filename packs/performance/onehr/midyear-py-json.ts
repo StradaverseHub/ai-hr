@@ -26,6 +26,7 @@ export class PyBigInt {
   constructor(readonly v: bigint) {}
 }
 /** Python's recursion limit (1000) as the C scanner meets it: nesting deeper than this is a RecursionError, not a JSONDecodeError. */
+// Approximate: Python 3.11's real limit depends on the caller's stack (993 at top level, 943 under 50 frames, 899 under 500).
 const MAX_DEPTH = 990;
 
 const bad = (): PyError => new PyError('JSONDecodeError', 'bad JSON');
