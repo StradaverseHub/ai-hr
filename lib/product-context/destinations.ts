@@ -174,13 +174,18 @@ export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  '/rewards/offcycle/settings',
  '/rewards/promotions',
  '/rewards/rules',
+ // Performance Core: record-scoped KPI pages whose service (not a page guard) decides who sees whom, like the Rewards ones above;
+ // kpi-list refuses a non-admin in its service, so it must never be offered to an employee. Native navigation only; listing them
+ // as linkable would need a semantic entry, guide link and corpus turn each (test/definition-of-done-registry.test.ts).
+ '/performance/core/kpi-list',
+ '/performance/core/leader',
+ '/performance/core/my-kpis',
+ '/performance/core/team',
 ]);
-/** Pages whose own service refuses a non-admin (the guard is a service call, not a named admin guard), so they are admin links. */
-const ADMIN_ONLY_PAGES:ReadonlySet<string>=new Set(['/performance/core/kpi-list']);
 export function classifyPage(route:string,source:string):Readonly<{audience:DestinationAudience;module:string|null}>|null{
  if(NOT_LINKABLE.some(area=>under(route,area))||FORWARD_STUBS.has(route)||NATIVE_SCOPE_ONLY_PAGES.has(route))return null;
  const area=Object.keys(AREA_MODULE).find(prefix=>under(route,prefix)),module=source.match(/requireModule\(\s*'([a-z_-]+)'/)?.[1]??(area?AREA_MODULE[area]:null);
- if(ADMIN_AREAS.some(prefix=>under(route,prefix))||ADMIN_ONLY_PAGES.has(route)||ADMIN_GUARD.test(source)||(/\bisAdmin\(/.test(source)&&/\b(redirect|notFound|forbidden)\(/.test(source)))return{audience:'admin',module};
+ if(ADMIN_AREAS.some(prefix=>under(route,prefix))||ADMIN_GUARD.test(source)||(/\bisAdmin\(/.test(source)&&/\b(redirect|notFound|forbidden)\(/.test(source)))return{audience:'admin',module};
  if(/\brequireTeamAccess\(/.test(source))return{audience:'manager',module};
  return /\b(scopedSession|requireModule|requireSession|getSession)\(/.test(source)?{audience:'everyone',module}:null;
 }
@@ -289,9 +294,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/payroll/transactions/zakat/election','admin','payroll'],['/performance','admin','performance'],
  ['/performance/assessments','everyone','performance'],['/performance/calibration','everyone','performance'],
  ['/performance/calibration/talent-box','everyone','performance'],['/performance/competency','everyone','performance'],
- ['/performance/competency/team','everyone','performance'],
- ['/performance/core/kpi-list','admin','performance'],['/performance/core/leader','everyone','performance'],
- ['/performance/core/my-kpis','everyone','performance'],['/performance/core/team','everyone','performance'],['/performance/department','everyone','performance'],
+ ['/performance/competency/team','everyone','performance'],['/performance/department','everyone','performance'],
  ['/performance/feedback','everyone','performance'],['/performance/home','everyone','performance'],['/performance/leaders','admin','performance'],
  ['/performance/led','everyone','performance'],['/performance/my','everyone','performance'],['/performance/my/kpis','everyone','performance'],
  ['/performance/plan','everyone','performance'],['/performance/plan/profile','everyone','performance'],
