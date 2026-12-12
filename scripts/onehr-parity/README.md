@@ -16,9 +16,9 @@ Local work on `chris`, unpushed, per the ai-hr rewrite plan (16 Nov 2026) and it
 ## Run
 
 ```bash
-python3 scripts/onehr-parity/parity_extract.py --repo <leadership-360-staging> --sha cc994df2
-python3 scripts/onehr-parity/derive.py
-python3 -m unittest discover -s scripts/onehr-parity/tests -v
+python3.11 scripts/onehr-parity/parity_extract.py --repo <leadership-360-staging> --sha cc994df2
+python3.11 scripts/onehr-parity/derive.py
+python3.11 -m unittest discover -s scripts/onehr-parity/tests -v
 ```
 
 `test_manifest_matches_baseline_source` re-extracts from the OneHR checkout (`ONEHR_REPO`, default the sibling
@@ -73,8 +73,8 @@ npx vitest run --config vitest.nodb.config.ts --project node test/onehr-parity-c
 `drift.py` compares two OneHR commits for the targets, read-only (`git show`, never checkout) and non-blocking:
 
 ```bash
-python3 scripts/onehr-parity/drift.py --repo <leadership-360-staging> --head <ship sha>            # base = manifest
-python3 scripts/onehr-parity/drift.py --repo <...> --base <sha> --head <sha> --check               # exit 1 if undecided
+python3.11 scripts/onehr-parity/drift.py --repo <leadership-360-staging> --head <ship sha>            # base = manifest
+python3.11 scripts/onehr-parity/drift.py --repo <...> --base <sha> --head <sha> --check               # exit 1 if undecided
 ```
 
 It extracts each target on both sides (one at a time, so a target missing on one side is reported on its own), marks
@@ -206,7 +206,7 @@ disagree. Case dates are relative (`T` = the derive day, MYT), so the fixture ho
 | `tests/test_slice_a.py` | Exact re-derivation, the Python mirror on two other days, 15 source mutants each caught on its guard, and the oracle's own SQL-vs-Python refusal. |
 
 ```bash
-python3 scripts/onehr-parity/slice_a.py [--check]
+python3.11 scripts/onehr-parity/slice_a.py [--check]
 npx vitest run --config vitest.nodb.config.ts --project node test/onehr-core-slice-a.test.ts
 ```
 
@@ -232,7 +232,7 @@ LM's overall comes from P1's scorers, the Chairman tier is dark on production, `
 | `tests/test_slice_b.py` | Exact re-derivation and 30 source mutants, each caught on its guard. |
 
 ```bash
-python3 scripts/onehr-parity/slice_b.py [--check]
+python3.11 scripts/onehr-parity/slice_b.py [--check]
 npx vitest run --config vitest.nodb.config.ts --project node test/onehr-core-slice-b.test.ts
 ```
 
@@ -262,7 +262,7 @@ score is a later port, so its band and validity come from a `pot360` row (its la
 | `tests/test_slice_c.py` | Exact re-derivation and 37 source mutants, each caught on its guard; every tag is falsified. |
 
 ```bash
-python3 scripts/onehr-parity/slice_c.py [--check]
+python3.11 scripts/onehr-parity/slice_c.py [--check]
 npx vitest run --config vitest.nodb.config.ts --project node test/onehr-core-slice-c.test.ts test/onehr-core-slice-c-service.test.ts
 ```
 

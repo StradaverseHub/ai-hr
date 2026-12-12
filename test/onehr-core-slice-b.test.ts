@@ -237,7 +237,9 @@ describe('slice B correction', () => {
     expect(record.correctionRefusal(['super_admin'], req())).toBeNull();
     expect(record.correctionRefusal(['bg_admin'], req())).toMatch(/super admin/);
     expect(record.correctionRefusal(['employee', 'line_manager', 'hod', 'bg_ceo'], req())).toMatch(/super admin/);
-    expect(record.correctionRefusal(['super_admin'], req({ reason: '   ' }))).toMatch(/reason is required/);
+    expect(record.correctionRefusal(['super_admin'], req({ reason: '   ' }))).toBeNull(); // a weight needs no reason
+    expect(record.correctionRefusal(['super_admin'], req({ field: 'method', before: 'more', after: 'less', reason: '   ' }))).toMatch(/reason is required/);
+    expect(record.correctionRefusal(['super_admin'], req({ field: 'unit', before: 'RM', after: '%', reason: '' }))).toMatch(/reason is required/);
     expect(record.correctionRefusal(['super_admin'], req({ reason: 'w '.repeat(301) }))).toMatch(/300 words/);
     expect(record.correctionRefusal(['super_admin'], req({ reason: 'w '.repeat(300) }))).toBeNull();
     expect(record.correctionRefusal(['super_admin'], req({ after: 101 }))).toMatch(/0 to 100/);

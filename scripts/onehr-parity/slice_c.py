@@ -17,7 +17,7 @@ Shims (named; each reads a table the case fills, or is fixed):
   calib_group_mode_for (calib_groups.mode), hod_has_role (users.hod_role; slice A ports the real rule).
 
 Run:
-  python3 scripts/onehr-parity/slice_c.py [--repo <leadership-360-staging>] [--check]
+  python3.11 scripts/onehr-parity/slice_c.py [--repo <leadership-360-staging>] [--check]
 """
 import argparse
 import json

@@ -13,8 +13,8 @@ _bu_unit_pick (first scope: it orders the tiers only, and the test compares kind
 (build_assignments.is_grade_h, read from the same commit).
 
 Run:
-  python3 scripts/onehr-parity/slice_a.py --repo <leadership-360-staging>            # writes the fixture
-  python3 scripts/onehr-parity/slice_a.py --repo <leadership-360-staging> --check    # exit 1 on any difference
+  python3.11 scripts/onehr-parity/slice_a.py --repo <leadership-360-staging>            # writes the fixture
+  python3.11 scripts/onehr-parity/slice_a.py --repo <leadership-360-staging> --check    # exit 1 on any difference
 """
 import argparse
 import ast

@@ -1,6 +1,6 @@
 """Tests for P1 slice 1: extractor, manifest, re-derived scorer fixtures, the database guard, and falsification.
 
-Run: python3 -m unittest discover -s scripts/onehr-parity/tests -v
+Run: python3.11 -m unittest discover -s scripts/onehr-parity/tests -v
 """
 import ast
 import json

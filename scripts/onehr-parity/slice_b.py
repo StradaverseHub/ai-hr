@@ -19,7 +19,7 @@ Shims (named, so a reviewer can check each; every one reads a table the case fil
   NewlyConfirmed (a set with `.pot`, as OneHR's class).
 
 Run:
-  python3 scripts/onehr-parity/slice_b.py [--repo <leadership-360-staging>] [--check]
+  python3.11 scripts/onehr-parity/slice_b.py [--repo <leadership-360-staging>] [--check]
 """
 import argparse
 import json

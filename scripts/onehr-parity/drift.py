@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python3.11
 """Source drift between two OneHR commits for the parity targets (ai-hr rewrite, P1 slice 3).
 
 Read-only and non-blocking: it reads both commits' source with `git show` (never checkout), extracts the targets with

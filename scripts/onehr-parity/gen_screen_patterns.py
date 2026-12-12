@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python3.11
 """Write the AI screening pattern lists (ai_draft.py at the manifest's baseline) as TypeScript data (P1 slice 2c).
 
 The pattern TEXT is OneHR's, verbatim: it is read by running the manifest's extracted constants in the sandbox, never

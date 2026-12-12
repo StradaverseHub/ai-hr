@@ -117,7 +117,17 @@ export function historyBandFor(input: {
   return finalResult(s, kind)?.band ?? null;
 }
 
-// ---- Correction (super admin only, reason required, one audit row) -----------------------------------------------
+// ---- Correction (super admin only, a reason on a method or unit change, one audit row) ---------------------------
+
+/**
+ * The fields whose correction asks for a reason: a method or unit change, as OneHR's admin KPI edit asks it
+ * (`admin_person_kpi`, app.py:141998 at cc994df2). Decided for Chris on 8 Dec 2026 under his rule "everything follows
+ * our setting in OneHR". Any other field may carry a reason; none is required.
+ */
+export const REASON_REQUIRED_FIELDS: ReadonlySet<string> = new Set(['method', 'unit']);
+export function reasonRequired(field: string): boolean {
+  return REASON_REQUIRED_FIELDS.has(field);
+}
 
 /** OneHR's remark ceiling: over it is refused, never trimmed (CLAUDE.md "Remarks": 300 words). */
 export const REASON_MAX_WORDS = 300;
@@ -139,9 +149,9 @@ export function correctionRefusal(roles: readonly CoreRole[], req: CorrectionReq
   const fields: readonly string[] = req.target === 'line' ? LINE_FIELDS : PLAN_FIELDS;
   if (!fields.includes(req.field)) return 'That field cannot be corrected here.';
   const reason = req.reason.trim();
-  if (!reason) return 'A reason is required.';
-  if (reason.split(/\s+/).length > REASON_MAX_WORDS) return `Keep the reason to ${REASON_MAX_WORDS} words.`;
-  if (storedTextRefusal(reason)) return 'The reason cannot be saved as written.';
+  if (!reason && reasonRequired(req.field)) return 'A reason is required for a method or unit change.';
+  if (reason && reason.split(/\s+/).length > REASON_MAX_WORDS) return `Keep the reason to ${REASON_MAX_WORDS} words.`;
+  if (reason && storedTextRefusal(reason)) return 'The reason cannot be saved as written.';
   if (req.field === 'weight' && (typeof req.after !== 'number' || !Number.isFinite(req.after) || req.after < 0 || req.after > 100)) {
     return 'A weight is a number from 0 to 100.';
   }

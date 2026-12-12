@@ -8,7 +8,7 @@
  * One owner per fact:
  *  - onehr_kpi_line / onehr_kpi_plan: the approved 2027 Early Year KPI lines and the 70-20-10 plan. Read only for staff
  *    and line managers; changed only by a super admin correction (performance.kpi_record.correct), which writes the
- *    change and one onehr_kpi_correction row in the same transaction, with a required reason.
+ *    change and one onehr_kpi_correction row in the same transaction, with a reason (required for a method or unit change).
  *  - onehr_result_history: the 2026 released final bands and KPI totals, loaded once, never written by a request. It has
  *    NO talent column: past talent status is never stored for display (re-scope §1 item 3).
  * Bands are read only through packs/performance/onehr/core-bands.ts (`releasedFinalBand`). The page never computes the
@@ -64,7 +64,7 @@ export const onehrKpiPlan = pgTable('onehr_kpi_plan', {
   updatedAt: at('updated_at').defaultNow().notNull(),
 }, (t) => [uniqueIndex('onehr_kpi_plan_uq').on(t.tenantId, t.employmentId, t.year)]);
 
-/** The audit line of a super admin correction: who, when, which field, before and after, and the required reason. */
+/** The audit line of a super admin correction: who, when, which field, before and after, and the reason (empty unless given). */
 export const onehrKpiCorrection = pgTable('onehr_kpi_correction', {
   id: id(),
   tenantId: tenantId(),
