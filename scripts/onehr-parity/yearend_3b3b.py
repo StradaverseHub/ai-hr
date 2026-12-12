@@ -163,6 +163,9 @@ def _dump(db):
     return out
 
 
+ARG_KINDS = {}   # {"$kind": fn(spec, ns, db, case) -> the argument}: arg kinds a later part (2b) adds; none here
+
+
 def _calls(ns, db, hooks, case):
     out = []
     plain = yearend_3b1._plain
@@ -192,6 +195,8 @@ def _calls(ns, db, hooks, case):
                     return {int(i): v for i, v in a[k].items()}
                 if k == "$date":
                     return date.fromisoformat(a[k])
+                if k in ARG_KINDS:
+                    return ARG_KINDS[k](a[k], ns, db, case)
             return json.loads(json.dumps(a))
         try:
             if "exec" in c:
