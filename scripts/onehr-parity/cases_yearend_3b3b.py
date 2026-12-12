@@ -301,6 +301,8 @@ for cid, g, pd, key, pct, st in (
         ("pc-tol-default", ["pc-tol-default"], PD(5, 0, 5, 0, 0), "normal", 50.0, None),
         ("pc-tol-floor", ["pc-tol-floor"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_people="0")),
         ("pc-tol-people-mode", ["pc-tol-size-mode"], PD(1, 1, 6, 1, 1), "normal", 50.0, SET(calib_tol_mode="people")),
+        ("pc-tol-percent", ["pc-tol-percent"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_mode="percent", calib_dev_pct="30")),   # 30% of 10 people: 3 a band (people would say 1)
+        ("pc-tol-bogus-mode", ["pc-tol-mode-fallback"], PD(5, 0, 5, 0, 0), "normal", 50.0, SET(calib_tol_mode="bogus", calib_tol_people="2", calib_dev_pct="30")),   # an unknown mode falls back to people (2), not the percent figure
         ("pc-tol-size-no-table", ["pc-tol-size-mode"], PD(1, 1, 6, 1, 1), "normal", 50.0, SET(calib_tol_mode="size")),
         ("pc-tol-size-big", ["pc-tol-size"], PD(10, 10, 20, 5, 5), "normal", 50.0, SIZE),
         ("pc-tol-size", ["pc-tol-size"], PD(1, 1, 6, 1, 1), "normal", 50.0, SIZE),

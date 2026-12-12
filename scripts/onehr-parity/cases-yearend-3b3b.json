@@ -44589,6 +44589,510 @@
    ]
   },
   {
+   "id": "pc-tol-percent",
+   "guards": [
+    "pc-tol-percent"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid",
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other",
+      "company": "CoE",
+      "business_group": "BGB"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     },
+     {
+      "id": 11,
+      "role": "user",
+      "company": "CoA",
+      "business_group": "BGA",
+      "full_name": "P11"
+     },
+     {
+      "id": 12,
+      "role": "user",
+      "company": "CoA",
+      "business_group": "BGA",
+      "full_name": "P12"
+     },
+     {
+      "id": 13,
+      "role": "user",
+      "company": "CoB",
+      "business_group": "BGA",
+      "full_name": "P13"
+     },
+     {
+      "id": 14,
+      "role": "user",
+      "company": "CoC",
+      "business_group": "BGA",
+      "full_name": "P14"
+     },
+     {
+      "id": 15,
+      "role": "user",
+      "company": "CoD",
+      "business_group": "BGA",
+      "full_name": "P15"
+     },
+     {
+      "id": 16,
+      "role": "user",
+      "company": "CoE",
+      "business_group": "BGB",
+      "full_name": "P16"
+     },
+     {
+      "id": 17,
+      "role": "user",
+      "company": null,
+      "business_group": "BGA",
+      "full_name": "P17"
+     },
+     {
+      "id": 18,
+      "role": "admin",
+      "company": "CoA",
+      "business_group": "BGA",
+      "full_name": "P18"
+     },
+     {
+      "id": 19,
+      "role": "user",
+      "company": "CoA",
+      "business_group": "BGA",
+      "full_name": "P19",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 20,
+      "role": "user",
+      "company": "CoB",
+      "business_group": "BGA",
+      "full_name": "P20",
+      "bgceo_bg": "BGB"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "company": "",
+      "business_group": "BGA",
+      "full_name": "P21"
+     }
+    ],
+    "tb_rounds": [],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Synthetic cycle 7"
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Synthetic cycle 8"
+     },
+     {
+      "id": 98,
+      "code": "SYN-98",
+      "name": "Synthetic cycle 98"
+     },
+     {
+      "id": 99,
+      "code": "SYN-99",
+      "name": "Synthetic cycle 99"
+     }
+    ],
+    "app_settings": [
+     {
+      "key": "calib_tol_mode",
+      "value": "percent"
+     },
+     {
+      "key": "calib_dev_pct",
+      "value": "30"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_perf_curve",
+     "args": [
+      {
+       "UA": 5,
+       "BE": 0,
+       "ME": 5,
+       "AE": 0,
+       "OU": 0
+      },
+      "normal",
+      50.0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pc-tol-bogus-mode",
+   "guards": [
+    "pc-tol-mode-fallback"
+   ],
+   "world": {
+    "users": [
+     {
+      "id": 1,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Super One"
+     },
+     {
+      "id": 2,
+      "role": "admin",
+      "admin_bg": "BGA",
+      "bgceo_bg": null,
+      "full_name": "Admin Two"
+     },
+     {
+      "id": 3,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Ceo Mid",
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 4,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "BGB",
+      "full_name": "Ceo Other",
+      "company": "CoE",
+      "business_group": "BGB"
+     },
+     {
+      "id": 5,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": null,
+      "full_name": "Plain Five"
+     },
+     {
+      "id": 6,
+      "role": "admin",
+      "admin_bg": null,
+      "bgceo_bg": "BGA",
+      "full_name": "Admin Ceo Six"
+     },
+     {
+      "id": 7,
+      "role": "user",
+      "admin_bg": null,
+      "bgceo_bg": "",
+      "full_name": "Blank Seven"
+     },
+     {
+      "id": 11,
+      "role": "user",
+      "company": "CoA",
+      "business_group": "BGA",
+      "full_name": "P11"
+     },
+     {
+      "id": 12,
+      "role": "user",
+      "company": "CoA",
+      "business_group": "BGA",
+      "full_name": "P12"
+     },
+     {
+      "id": 13,
+      "role": "user",
+      "company": "CoB",
+      "business_group": "BGA",
+      "full_name": "P13"
+     },
+     {
+      "id": 14,
+      "role": "user",
+      "company": "CoC",
+      "business_group": "BGA",
+      "full_name": "P14"
+     },
+     {
+      "id": 15,
+      "role": "user",
+      "company": "CoD",
+      "business_group": "BGA",
+      "full_name": "P15"
+     },
+     {
+      "id": 16,
+      "role": "user",
+      "company": "CoE",
+      "business_group": "BGB",
+      "full_name": "P16"
+     },
+     {
+      "id": 17,
+      "role": "user",
+      "company": null,
+      "business_group": "BGA",
+      "full_name": "P17"
+     },
+     {
+      "id": 18,
+      "role": "admin",
+      "company": "CoA",
+      "business_group": "BGA",
+      "full_name": "P18"
+     },
+     {
+      "id": 19,
+      "role": "user",
+      "company": "CoA",
+      "business_group": "BGA",
+      "full_name": "P19",
+      "left_at": "2026-01-01"
+     },
+     {
+      "id": 20,
+      "role": "user",
+      "company": "CoB",
+      "business_group": "BGA",
+      "full_name": "P20",
+      "bgceo_bg": "BGB"
+     },
+     {
+      "id": 21,
+      "role": "user",
+      "company": "",
+      "business_group": "BGA",
+      "full_name": "P21"
+     }
+    ],
+    "tb_rounds": [],
+    "cycles": [
+     {
+      "id": 7,
+      "code": "SYN-7",
+      "name": "Synthetic cycle 7"
+     },
+     {
+      "id": 8,
+      "code": "SYN-8",
+      "name": "Synthetic cycle 8"
+     },
+     {
+      "id": 98,
+      "code": "SYN-98",
+      "name": "Synthetic cycle 98"
+     },
+     {
+      "id": 99,
+      "code": "SYN-99",
+      "name": "Synthetic cycle 99"
+     }
+    ],
+    "app_settings": [
+     {
+      "key": "calib_tol_mode",
+      "value": "bogus"
+     },
+     {
+      "key": "calib_tol_people",
+      "value": "2"
+     },
+     {
+      "key": "calib_dev_pct",
+      "value": "30"
+     }
+    ]
+   },
+   "stubs": {
+    "company_short": {
+     "CoA": "Alpha",
+     "CoB": "Beta",
+     "CoC": "Gamma",
+     "CoD": "Delta"
+    },
+    "bg_names": {
+     "BGA": "Group Alpha"
+    },
+    "org_map": {
+     "BGA": [
+      "CoA",
+      "CoB",
+      "CoC",
+      "CoD"
+     ],
+     "BGB": [
+      "CoE"
+     ]
+    }
+   },
+   "ctx": {
+    "business_group": "BGA",
+    "cycle_id": 8,
+    "period": {
+     "id": 7
+    },
+    "scope_key": "bg",
+    "population": [
+     {
+      "id": 11,
+      "company": "CoA",
+      "business_group": "BGA"
+     },
+     {
+      "id": 12,
+      "company": "CoB",
+      "business_group": "BGA"
+     },
+     {
+      "id": 13,
+      "company": "CoC",
+      "business_group": "BGA"
+     },
+     {
+      "id": 14,
+      "company": "CoD",
+      "business_group": "BGA"
+     },
+     {
+      "id": 16,
+      "company": null,
+      "business_group": "BGA"
+     }
+    ],
+    "pm_session": null,
+    "pot_session": null
+   },
+   "calls": [
+    {
+     "fn": "_tb_round_perf_curve",
+     "args": [
+      {
+       "UA": 5,
+       "BE": 0,
+       "ME": 5,
+       "AE": 0,
+       "OU": 0
+      },
+      "normal",
+      50.0
+     ]
+    }
+   ]
+  },
+  {
    "id": "pc-tol-size-no-table",
    "guards": [
     "pc-tol-size-mode"

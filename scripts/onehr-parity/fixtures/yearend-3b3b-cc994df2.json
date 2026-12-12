@@ -729,6 +729,84 @@
   },
   "python": "3.11"
  },
+ "seed": {
+  "cycles": [
+   {
+    "id": 1,
+    "code": "2026-H1",
+    "name": "2026 Mid-Year",
+    "ends_on": "2026-07-31",
+    "is_active": 1,
+    "closed_at": null,
+    "closed_by": null,
+    "archived_at": null,
+    "panel_size": null,
+    "min_valid": null,
+    "tiers_json": null,
+    "assessor_cap": null,
+    "low_max": null,
+    "mid_max": null,
+    "min_job_grade": null,
+    "no_potential": null,
+    "awaiting_open": null,
+    "confirm_cutoff": null,
+    "confirm_until": null,
+    "pts360_dc": null,
+    "pts360_dn": null,
+    "pts360_vc": null,
+    "pts360_vn": null,
+    "ptstc_dc": null,
+    "ptstc_dn": null,
+    "ptstc_vc": null,
+    "ptstc_vn": null,
+    "quick_start": null,
+    "open_by_date": null,
+    "starts_on": null,
+    "year": null,
+    "half": null,
+    "kind": null
+   }
+  ],
+  "user_roles": [
+   {
+    "id": 1,
+    "name": "Full",
+    "builtin": "full",
+    "created_by": null,
+    "retired_at": null
+   },
+   {
+    "id": 2,
+    "name": "Basic",
+    "builtin": "basic",
+    "created_by": null,
+    "retired_at": null
+   }
+  ],
+  "user_role_modules": [
+   {
+    "role_id": 1,
+    "module": "competency",
+    "updated_by": null
+   },
+   {
+    "role_id": 1,
+    "module": "pm",
+    "updated_by": null
+   },
+   {
+    "role_id": 1,
+    "module": "tm_rated",
+    "updated_by": null
+   }
+  ]
+ },
+ "callOptions": {
+  "values": "{name: value}: request.values for the call (e.g. the form's company); absent = empty",
+  "noRequest": "true: no request context for the call (has_request_context() false)",
+  "sameRequest": "true: keep the previous call's request cache and flask.g; absent = a fresh request",
+  "cache": "{key: value}: pre-set the request cache before the call (e.g. _tb_company, which show_business_unit sets earlier in the request)"
+ },
  "results": [
   {
    "id": "rb-states",
@@ -26347,6 +26425,128 @@
        "tolerance": 1,
        "tol_size": null,
        "breaches": {},
+       "curve": {
+        "label": "Normal",
+        "pct": 50.0,
+        "entered": true,
+        "scope": "company"
+       }
+      },
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     }
+    ]
+   }
+  },
+  {
+   "id": "pc-tol-percent",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "band_order": [
+        "UA",
+        "BE",
+        "ME",
+        "AE",
+        "OU"
+       ],
+       "label_names": {
+        "UA": "Unacceptable",
+        "BE": "Below Expectation",
+        "ME": "Meet Expectation",
+        "AE": "Above Expectation",
+        "OU": "Outstanding"
+       },
+       "distribution": {
+        "UA": 5,
+        "BE": 0,
+        "ME": 5,
+        "AE": 0,
+        "OU": 0
+       },
+       "target": {
+        "UA": 5,
+        "BE": 10,
+        "ME": 70,
+        "AE": 10,
+        "OU": 5
+       },
+       "gaps": {
+        "UA": -5,
+        "BE": 1,
+        "ME": 2,
+        "AE": 1,
+        "OU": 0
+       },
+       "total": 10,
+       "tolerance": 3,
+       "tol_size": null,
+       "breaches": {
+        "UA": -5
+       },
+       "curve": {
+        "label": "Normal",
+        "pct": 50.0,
+        "entered": true,
+        "scope": "company"
+       }
+      },
+      "hooks": [],
+      "txOpen": false,
+      "tables": {}
+     }
+    ]
+   }
+  },
+  {
+   "id": "pc-tol-bogus-mode",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "band_order": [
+        "UA",
+        "BE",
+        "ME",
+        "AE",
+        "OU"
+       ],
+       "label_names": {
+        "UA": "Unacceptable",
+        "BE": "Below Expectation",
+        "ME": "Meet Expectation",
+        "AE": "Above Expectation",
+        "OU": "Outstanding"
+       },
+       "distribution": {
+        "UA": 5,
+        "BE": 0,
+        "ME": 5,
+        "AE": 0,
+        "OU": 0
+       },
+       "target": {
+        "UA": 5,
+        "BE": 10,
+        "ME": 70,
+        "AE": 10,
+        "OU": 5
+       },
+       "gaps": {
+        "UA": -5,
+        "BE": 1,
+        "ME": 2,
+        "AE": 1,
+        "OU": 0
+       },
+       "total": 10,
+       "tolerance": 2,
+       "tol_size": null,
+       "breaches": {
+        "UA": -5
+       },
        "curve": {
         "label": "Normal",
         "pct": 50.0,

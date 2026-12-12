@@ -346,6 +346,8 @@ MUTANTS = (
     *many(CT, 'if r["mode"] == "size":', 'if r["mode"] == "zzz":', "pc-tol-size"),
     *many(GR, '"people": max(1, people)', '"people": people', "pc-tol-floor"),
     *many(GR, "or DEFAULT_CALIB_TOL_PEOPLE))", "or 5))", "pc-tol-default"),
+    *many(CT, 'tol = r["people"] if r["mode"] == "people" else talent_move_allowance(n, r["pct"])', 'tol = r["people"]', "pc-tol-percent"),
+    *many(GR, '"mode": mode if mode in CALIB_TOL_MODES else "people"', '"mode": mode', "pc-tol-mode-fallback"),
     *many(GR, 'if mode == "size" and rules is None:', "if False:", "pc-tol-size-mode"),
     *many(CS, 'if n and get_calib_rule()["mode"] == "size" else None', "if n else None", "pc-tol-size-mode"),
     # the real scope: hidden until the box opens, the gates, the unit pick
