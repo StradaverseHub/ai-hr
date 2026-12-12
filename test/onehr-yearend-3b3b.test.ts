@@ -13,7 +13,7 @@ const CASES: Case[] = JSON.parse(readFileSync(join(PAR, 'cases-yearend-3b3b.json
 const FIX = JSON.parse(readFileSync(join(PAR, 'fixtures', 'yearend-3b3b-cc994df2.json'), 'utf8'));
 const EXPECTED = new Map<string, any>(FIX.results.map((r: { id: string; expected: unknown }) => [r.id, r.expected])); // eslint-disable-line @typescript-eslint/no-explicit-any
 describe('Year-End 3b-3 2a: Round 2 read model parity', () => {
-  it('has every case in the fixture', () => { expect(EXPECTED.size).toBe(CASES.length); expect(CASES.length).toBe(258); });
+  it('has every case in the fixture', () => { expect(EXPECTED.size).toBe(CASES.length); expect(CASES.length).toBe(260); });
   for (const c of CASES) {
     it(c.id, async () => {
       const got = (await run(c, FIX.seed)) as { calls: Record<string, unknown>[] };

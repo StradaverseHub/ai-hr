@@ -28,7 +28,7 @@ import { pyFloat, pyTruthy } from './source-rules';
 //   cycles (id, is_active 1 / 0, min_job_grade, open_by_date), cycle_exclusions, offline_results (scope, status text), cycle_participants
 //   (cycle_id, subject_id, mode 'add' | 'remove'), user_roles (id, builtin 'full' | 'basic'), user_role_modules, app_settings (key, value text).
 // MERGE CHECKLIST (what must happen before this port is wired to a database; the same list is in OneHR/HANDOFF.md, Year-End bullet):
-//   1. A Postgres `ReadStore` and a DB replay of the same oracle cases (256 at fix round 4) over the fixture's `seed` + each world.
+//   1. A Postgres `ReadStore` and a DB replay of the same oracle cases (260 after 2b's opening fix) over the fixture's `seed` + each world.
 //   2. is_demo / boolean mapping to the INTEGER 0 / 1 above (and job_grade, left_at, confirmation_date as above).
 //   3. `participationWith` alignment: OneHR's own Python `grade_num` (app.py:14869) and the confirmed check (:13596) STRIP, the SQL does not; this
 //      port follows the SQL. Decide at the merge whether the platform follows the SQL or the Python.

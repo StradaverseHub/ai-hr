@@ -2221,12 +2221,80 @@
          "people": 1
         },
         {
+         "key": "CoG130T",
+         "label": "CoG130T",
+         "members": [
+          "CoG130T"
+         ],
+         "company": "CoG130T",
+         "state": "none",
+         "mode": null,
+         "round_ids": [],
+         "pat_pct": null,
+         "forecast_pct": null,
+         "actual_pct": null,
+         "forecast_text": "not entered",
+         "actual_text": "",
+         "curve_before": null,
+         "curve_after": null,
+         "curve_before_label": "",
+         "curve_after_label": "",
+         "shifted": false,
+         "bg_locked": false,
+         "released": false,
+         "due_at": null,
+         "due_on": "",
+         "due_text": "",
+         "opened_at": null,
+         "remark": null,
+         "actual_remark": null,
+         "cleared_bg_lock": false,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "people": 1
+        },
+        {
          "key": "CoG135",
          "label": "CoG135",
          "members": [
           "CoG135"
          ],
          "company": "CoG135",
+         "state": "none",
+         "mode": null,
+         "round_ids": [],
+         "pat_pct": null,
+         "forecast_pct": null,
+         "actual_pct": null,
+         "forecast_text": "not entered",
+         "actual_text": "",
+         "curve_before": null,
+         "curve_after": null,
+         "curve_before_label": "",
+         "curve_after_label": "",
+         "shifted": false,
+         "bg_locked": false,
+         "released": false,
+         "due_at": null,
+         "due_on": "",
+         "due_text": "",
+         "opened_at": null,
+         "remark": null,
+         "actual_remark": null,
+         "cleared_bg_lock": false,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "people": 1
+        },
+        {
+         "key": "CoG135T",
+         "label": "CoG135T",
+         "members": [
+          "CoG135T"
+         ],
+         "company": "CoG135T",
          "state": "none",
          "mode": null,
          "round_ids": [],
@@ -2358,7 +2426,7 @@
         }
        ],
        "counts": {
-        "none": 5
+        "none": 7
        },
        "hold": []
       },
@@ -2727,6 +2795,204 @@
        ],
        "counts": {
         "none": 5
+       },
+       "hold": []
+      },
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rb-pop-trim-dept",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "units": [
+        {
+         "key": "CoT1",
+         "label": "CoT1",
+         "members": [
+          "CoT1"
+         ],
+         "company": "CoT1",
+         "state": "none",
+         "mode": null,
+         "round_ids": [],
+         "pat_pct": null,
+         "forecast_pct": null,
+         "actual_pct": null,
+         "forecast_text": "not entered",
+         "actual_text": "",
+         "curve_before": null,
+         "curve_after": null,
+         "curve_before_label": "",
+         "curve_after_label": "",
+         "shifted": false,
+         "bg_locked": false,
+         "released": false,
+         "due_at": null,
+         "due_on": "",
+         "due_text": "",
+         "opened_at": null,
+         "remark": null,
+         "actual_remark": null,
+         "cleared_bg_lock": false,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "people": 1
+        }
+       ],
+       "counts": {
+        "none": 1
+       },
+       "hold": []
+      },
+      "hooks": [],
+      "txOpen": false,
+      "tables": {
+       "tb_rounds": [
+        {
+         "id": 1,
+         "period_id": 7,
+         "cycle_id": 8,
+         "business_group": "BGA",
+         "company": "CoA",
+         "forecast_pct": 4.0,
+         "actual_pct": 5.0,
+         "curve_before": "normal",
+         "curve_after": "positive",
+         "r1_taken_at": null,
+         "actual_set_at": null,
+         "actual_set_by": null,
+         "actual_remark": null,
+         "mode": "bgceo",
+         "opened_at": null,
+         "opened_by": null,
+         "remark": null,
+         "due_at": "2026-12-10 05:00:00",
+         "cleared_bg_lock": 0,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "locked_by": null
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "rb-pop-trim-confirm",
+   "expected": {
+    "calls": [
+     {
+      "ret": {
+       "units": [
+        {
+         "key": "CoT3",
+         "label": "CoT3",
+         "members": [
+          "CoT3"
+         ],
+         "company": "CoT3",
+         "state": "none",
+         "mode": null,
+         "round_ids": [],
+         "pat_pct": null,
+         "forecast_pct": null,
+         "actual_pct": null,
+         "forecast_text": "not entered",
+         "actual_text": "",
+         "curve_before": null,
+         "curve_after": null,
+         "curve_before_label": "",
+         "curve_after_label": "",
+         "shifted": false,
+         "bg_locked": false,
+         "released": false,
+         "due_at": null,
+         "due_on": "",
+         "due_text": "",
+         "opened_at": null,
+         "remark": null,
+         "actual_remark": null,
+         "cleared_bg_lock": false,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "people": 1
+        },
+        {
+         "key": "CoT4",
+         "label": "CoT4",
+         "members": [
+          "CoT4"
+         ],
+         "company": "CoT4",
+         "state": "none",
+         "mode": null,
+         "round_ids": [],
+         "pat_pct": null,
+         "forecast_pct": null,
+         "actual_pct": null,
+         "forecast_text": "not entered",
+         "actual_text": "",
+         "curve_before": null,
+         "curve_after": null,
+         "curve_before_label": "",
+         "curve_after_label": "",
+         "shifted": false,
+         "bg_locked": false,
+         "released": false,
+         "due_at": null,
+         "due_on": "",
+         "due_text": "",
+         "opened_at": null,
+         "remark": null,
+         "actual_remark": null,
+         "cleared_bg_lock": false,
+         "emailed_at": null,
+         "reminded_at": null,
+         "locked_at": null,
+         "people": 1
+        }
+       ],
+       "counts": {
+        "none": 2
        },
        "hold": []
       },

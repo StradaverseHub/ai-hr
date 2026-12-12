@@ -377,6 +377,8 @@ MUTANTS = (
     *many(UC, "AND EXISTS (SELECT 1 FROM app_settings", "AND 1 OR EXISTS (SELECT 1 FROM app_settings", "rb-pop-service"),
     *many(UC, "AND value='1')))", "AND value!='0')))", "rb-pop-service"),
     *many(UC, "AND trim({p}confirmation_date)!='' ", "", "rb-pop-confirm-blank"),
+    *many(UO, "ux.department=TRIM(COALESCE({p}department,''))", "ux.department=TRIM(COALESCE({p}department,''), ' '||char(9))", "rb-pop-trim-dept"),
+    *many(UC, "AND trim({p}confirmation_date)!='' ", "AND trim({p}confirmation_date, ' '||char(9))!='' ", "rb-pop-trim-confirm"),
     *many(NO, "UPPER(TRIM(COALESCE(CAST({p}job_grade AS TEXT), '')))", "UPPER(COALESCE(CAST({p}job_grade AS TEXT), ''))", "rb-pop-grade-h-trim"),
     *many(NO, "UPPER(TRIM(COALESCE(CAST({p}job_grade AS TEXT), '')))", "TRIM(COALESCE(CAST({p}job_grade AS TEXT), ''))", "rb-pop-grade-h-trim"),
     # the tolerance settings' parsing

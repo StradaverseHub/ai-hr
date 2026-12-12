@@ -2,14 +2,12 @@ import * as read from '../../packs/performance/onehr/yearend-tbox-round2-read-se
 import { MemoryReadStore } from '../../packs/performance/onehr/yearend-tbox-round2-read-memory';
 
 // Year-End slice 3b-3 part 2a: the world -> store adapter and the case runner shared by the replay (test/onehr-yearend-3b3b.test.ts) and the TS
-// mutant sweep (test/onehr-yearend-3b3b-mutants.test.ts). No vitest import: the sweep transpiles this file's text with one edit to mutate the
-// adapter's own rules (the population rule's SQL, the lock / release / round reads), as the Python sweep mutates OneHR's SQL text.
+// mutant sweep (test/onehr-yearend-3b3b-mutants.test.ts). No vitest import: the sweep transpiles this file's text with one edit to run the cases (the 'W' mutants target packs/performance/onehr/yearend-tbox-round2-read-memory.ts, the store's SQL twins, as the Python sweep mutates OneHR's SQL text).
 export type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 export interface Call { fn?: string; args?: unknown[]; me?: number; values?: Record<string, string>; noRequest?: boolean; sameRequest?: boolean; cache?: Record<string, unknown>; pin?: number[]; kw?: Record<string, unknown>; exec?: string }
 export interface Stubs { assist?: boolean; tm_on?: boolean; quick_start?: boolean; window_msg?: string | null; units?: number; scope_tier?: string; no_period?: boolean; active_cycle?: number | null; ability_off?: unknown; resolve_abort_at?: number; company_short?: Record<string, string> }
 export interface Case { id: string; guards: string[]; world: Record<string, Row[]>; ctx: any; stubs: Stubs; calls: Call[] } // eslint-disable-line @typescript-eslint/no-explicit-any
 const DEFAULT_NOW = '2026-12-10 12:00:00';
-const DEFAULT_CONFIRMED = '2020-01-01';
 export const copy = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 export const norm = (v: unknown): unknown => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 const REQ_FREE = (): read.Req => ({ on: true, values: {}, cache: new Map() });

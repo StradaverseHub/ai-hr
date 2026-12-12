@@ -17,7 +17,7 @@ import type { Case } from './support/yearend-3b3b-world';
 // mirroring scripts/onehr-parity/tests/test_yearend_3b3b.py's MUTANTS / EQUIVALENT / CLOSURE_ONLY (OneHR's guard tags, one cases file).
 // Each mutant swaps ONE exact text (it must match once) in the port ('S') or in the world -> store adapter that carries the SQL rules
 // ('W': test/support/yearend-3b3b-world.ts: the population rule's tests, the round / lock / release / pat reads), transpiles it, replays ALL
-// 258 cases and must change a case that carries its NAMED guard tag, and must not crash a case outside that tag.
+// 260 cases and must change a case that carries its NAMED guard tag, and must not crash a case outside that tag.
 // EQUIVALENT rows must change no case (the reason says why); CLOSURE_ONLY rows change no case either but differ on a direct call.
 // A guard tag with no killed mutant, no EQUIVALENT and no CLOSURE_ONLY row (and not DOCUMENTARY) fails the last test.
 // Run: pnpm exec vitest run -c vitest.nodb.config.ts test/onehr-yearend-3b3b-mutants.test.ts   (~1 s a mutant)
@@ -150,6 +150,9 @@ S('rb-pop-service', "s.key === UROLE_SERVICE_KEY && s.value === '1'", "s.key ===
 S('rb-pop-service', "serviceSwitchOn: t.app_settings.some(", "serviceSwitchOn: false && t.app_settings.some(");
 S('rb-pop-confirm-blank', "cd !== null && cd !== undefined && spaceTrim(String(cd)) !== '' && ", "cd !== null && cd !== undefined && ");
 S('rb-pop-confirm-blank', "cd !== null && cd !== undefined && spaceTrim(String(cd)) !== '' && ", "cd !== null && cd !== undefined && String(cd) !== '' && ");
+S('rb-pop-trim-dept', "const dept = spaceTrim(String(u.department ?? ''));", "const dept = String(u.department ?? '').trim();");
+S('rb-pop-trim-confirm', "spaceTrim(String(cd)) !== '' && ", "String(cd).trim() !== '' && ");
+W('rb-pop-min-grade', '/^[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?$/.test(t)', '/^[+-]?\\d+$/.test(t)');
 S('rb-pop-grade-h-trim', "if (spaceTrim(String(u.job_grade ?? '')).toUpperCase() === 'H') return false;", "if (String(u.job_grade ?? '').toUpperCase() === 'H') return false;");
 S('rb-pop-grade-h-trim', "if (spaceTrim(String(u.job_grade ?? '')).toUpperCase() === 'H') return false;", "if (spaceTrim(String(u.job_grade ?? '')) === 'H') return false;");
 // the tolerance settings' parsing

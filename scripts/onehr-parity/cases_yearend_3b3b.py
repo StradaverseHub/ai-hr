@@ -101,7 +101,8 @@ case("rb-pop-min-grade", ["rb-pop-min-grade"], [{"exec": "UPDATE cycles SET min_
      PW([(51, "CoG12", "BGA", {"job_grade": "12"}), (52, "CoG13", "BGA", {"job_grade": "13"}), (53, "CoG14", "BGA", {"job_grade": 14}),
          (54, "CoGGM", "BGA", {"job_grade": "GM"}), (55, "CoGBlank", "BGA", {"job_grade": ""}), (56, "CoGSpace", "BGA", {"job_grade": " 13"}),
          (57, "CoGNull", "BGA", {"job_grade": None}), (58, "CoG9", "BGA", {"job_grade": 9.0}), (59, "CoG15", "BGA", {"job_grade": 15.0}), (60, "CoG135", "BGA", {"job_grade": 13.5}),
-         (49, "CoG14G", "BGA", {"job_grade": "14G"})]))
+         (49, "CoG14G", "BGA", {"job_grade": "14G"}),
+         (47, "CoG135T", "BGA", {"job_grade": "13.5"}), (48, "CoG120T", "BGA", {"job_grade": "12.0"}), (50, "CoG130T", "BGA", {"job_grade": "13.0"})]))
 case("rb-pop-no-min-grade", ["rb-pop-min-grade-none"], [RBA],
      PW([(51, "CoG12", "BGA", {"job_grade": "12"}), (54, "CoGGM", "BGA", {"job_grade": "GM"}), (57, "CoGNull", "BGA", {"job_grade": None})]))
 case("rb-pop-unit-out", ["rb-pop-unit-out"], [RBA],
@@ -115,6 +116,13 @@ case("rb-pop-unit-out", ["rb-pop-unit-out"], [RBA],
                           {"cycle_id": 1, "business_group": "BGB", "company": "CoU6", "department": "Ops"},
                           {"cycle_id": 1, "business_group": "BGA", "company": "CoU6", "department": "Sales"},
                           {"cycle_id": 1, "business_group": "BGA", "company": "CoU7", "department": "Ops"}]))
+# SQLite's TRIM takes spaces only: a tab is kept, so "Sales\t" is not the excluded "Sales" (stays in) and a confirmation date of "\t" is not blank (Full, in)
+case("rb-pop-trim-dept", ["rb-pop-trim-dept"], [RBA],
+     PW([(69, "CoT1", "BGA", {"department": "Sales\t"}), (70, "CoT2", "BGA", {"department": " Sales"})],
+        cycle_exclusions=[{"cycle_id": 1, "business_group": "BGA", "company": "CoT1", "department": "Sales"},
+                          {"cycle_id": 1, "business_group": "BGA", "company": "CoT2", "department": "Sales"}]))
+case("rb-pop-trim-confirm", ["rb-pop-trim-confirm"], [RBA],
+     PW([(96, "CoT3", "BGA", {"confirmation_date": "\t"}), (97, "CoT4", "BGA", {"confirmation_date": " \t "})]))
 SVC = lambda v: [{"key": "urole_service_counts", "value": v}]   # noqa: E731
 SVCU = [(71, "CoS3", "BGA", {"confirmation_date": None, "years_of_service": 3}), (72, "CoS1", "BGA", {"confirmation_date": None, "years_of_service": 1}),
         (73, "CoS0", "BGA", {"confirmation_date": None, "years_of_service": None}), (74, "CoS5", "BGA", {"confirmation_date": None, "years_of_service": 5})]
