@@ -12,13 +12,14 @@ import {
   fileInjectionRes, fileOnlyRes, injectionRes, notAllowedRes, offtopicRes, reviewSignalRe, spacedLettersRe,
 } from './source-screen-patterns';
 import { storeBlock, storedFamily as storedFamilyOf } from './source-guards';
+import { PY_WS_BODY, pyIntStrip, pyStrip } from './midyear-py-text';
 
 // ---- Python `re` on str, in JavaScript ------------------------------------------------------------------------------
 
 /** Python's `\w` on str: alphanumeric (str.isalnum) or underscore. */
 const W = '\\p{L}\\p{N}_';
 /** Python's `\s` and `str.split()` / `str.strip()` on str: str.isspace(), which JavaScript's `\s` is not. */
-const WS = '\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
+const WS = PY_WS_BODY;
 const SYNTAX = new Set('^$\\.*+?()[]{}|/'.split(''));
 
 /**
@@ -86,15 +87,11 @@ export function pyRe(src: string, { i = false, m = false, g = false } = {}): Reg
 }
 
 const wsRun = new RegExp(`[${WS}]+`, 'u');
-const wsEnds = new RegExp(`^[${WS}]+|[${WS}]+$`, 'gu');
 /** Python `" ".join(s.split())`. */
 const pyJoinSplit = (s: string) => s.split(wsRun).filter(Boolean).join(' ');
 /** Python `s.strip()`. */
-export const pyStrip = (s: string) => s.replace(wsEnds, '');
-/** int()'s own edge strip: Python maps only NON-ASCII whitespace to a space before parsing, so \x1c-\x1f (whitespace to str.strip) are
- *  refused by int(); the ASCII set is \t\n\v\f\r and space. */
-const intWsEnds = new RegExp(`^[${WS.replace('\\x1c-\\x1f', '')}]+|[${WS.replace('\\x1c-\\x1f', '')}]+$`, 'gu');
-export const pyIntStrip = (s: string) => s.replace(intWsEnds, '');
+export { pyStrip };
+export { pyIntStrip };
 /** Python `s[:n]`: code points, not UTF-16 units. */
 const pyHead = (s: string, n: number) => Array.from(s).slice(0, n).join('');
 

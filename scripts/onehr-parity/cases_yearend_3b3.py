@@ -140,6 +140,9 @@ for cid_, mid_ in (("float-truncates", 11.7), ("spaces-trimmed", " 11 "), ("plus
                    ("unicode-digits-underscore", "\u0661_\u0661"), ("unicode-digit-sign", "-\u0661\u0661")):
     ap("ap-move-id-%s" % cid_, ["ap-core-int"], [{"id": mid_, "from": "ME", "to": "AE"}],
        stubs={"fit": dict(FIT, moves=FIT["moves"] + [w(1, "ME", "AE"), w(0, "ME", "AE")])})
+# Review items 13 Dec: an id the Unicode 15 table adds is not a digit to Python 3.11 (Unicode 14); id 12 spelled in Arabic-Indic digits matches.
+ap("ap-move-id-arabic-indic-12-matches", ["ap-core-int"], [{"id": "\u0661\u0662", "from": "BE", "to": "ME"}])
+ap("ap-move-id-unicode15-digit-refused", ["ap-core-int"], [{"id": "\U0001e4f1\U0001e4f1", "from": "ME", "to": "AE"}, w(12, "BE", "ME")])
 ap("ap-bad-id-skipped", ["ap-core-malformed"], [{"id": "x", "from": "ME", "to": "AE"}, {"from": "ME", "to": "AE"}, w(12, "BE", "ME")])
 ap("ap-non-dict-move-skipped", ["ap-core-malformed"], ["junk", 5, None, w(12, "BE", "ME")])
 ap("ap-axis-none-is-perf", ["ap-core-axis"], [{"id": 11, "axis": None, "from": "ME", "to": "AE"}])
@@ -289,6 +292,9 @@ rt("apply-moves-1e400-id-overflow", ["ap-json-nan"], "tb_round_apply", me=3, for
 rt("apply-moves-nan-key-refused", ["ap-bad-json"], "tb_round_apply", me=3, form=dict(SG, moves='{NaN: 1}'))
 rt("apply-moves-nan-in-string-untouched", ["ap-json-nan"], "tb_round_apply", me=3, form=dict(SG, moves='[{"id": 11, "from": "NaN", "to": "AE"}]'))
 rt("apply-moves-bare-nan-top-level", ["ap-json-nan"], "tb_round_apply", me=3, form=dict(SG, moves='NaN'))
+rt("apply-moves-quote-then-nan-in-string", ["ap-json-nan"], "tb_round_apply", me=3, form=dict(SG, moves='[{"id": 11, "from": "a\\"NaN", "to": "AE"}]'))
+rt("apply-moves-400-digit-int-skipped", ["ap-json-nan"], "tb_round_apply", me=3, form=dict(SG, moves='[{"id": 1' + "0" * 400 + ', "from": "ME", "to": "AE"}]'))
+rt("apply-moves-4301-digit-int-refused", ["ap-bad-json"], "tb_round_apply", me=3, form=dict(SG, moves='[{"id": 1' + "0" * 4300 + ', "from": "ME", "to": "AE"}]'))
 rt("apply-bad-json", ["ap-bad-json"], "tb_round_apply", me=3, form=dict(SG, moves="{not json"))
 rt("apply-blank-moves", ["ap-blank"], "tb_round_apply", me=3, form=dict(SG, moves=""))
 rt("apply-no-moves-field", ["ap-blank"], "tb_round_apply", me=3, form=SG)

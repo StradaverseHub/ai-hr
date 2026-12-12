@@ -7,6 +7,9 @@ import * as rmodel from '../packs/performance/onehr/yearend-tbox-round2-model';
 import * as rsvc from '../packs/performance/onehr/yearend-tbox-round2-service';
 import * as wsvc from '../packs/performance/onehr/yearend-tbox-round2-write-service';
 import * as fsvc from '../packs/performance/onehr/yearend-tbox-round2-fit-service';
+import * as pyjson from '../packs/performance/onehr/midyear-py-json';
+import * as pytext from '../packs/performance/onehr/midyear-py-text';
+import * as kpimodel from '../packs/performance/onehr/midyear-kpi-import-model';
 import * as tsvc from '../packs/performance/onehr/yearend-tbox-round2-routes-service';
 import * as perms from '../packs/performance/onehr/yearend-permissions';
 import * as nodeCrypto from 'node:crypto';
@@ -15,7 +18,7 @@ import * as sscreen from '../packs/performance/onehr/source-screen';
 import * as tmove from '../packs/performance/onehr/yearend-talent-move-model';
 
 // Year-End slice 3b-3 part 1: Talent Box Round 2 fit (Suggest with AI), Apply all and the Round 2 routes (OneHR app.py @ cc994df2), held to
-// OneHR's own Python (scripts/onehr-parity/yearend_3b3.py derives the fixture; synthetic rows only). Part A: all 267 cases through a
+// OneHR's own Python (scripts/onehr-parity/yearend_3b3.py derives the fixture; synthetic rows only). Part A: all 272 cases through a
 // case -> world adapter, the Flask objects and the model hooks stubbed exactly as the oracle stubs them. Part B (the MUTANTS block at the end):
 // a TS mutant per guard tag, or a proved EQUIVALENT.
 interface Call { fn?: string; args?: unknown[]; route?: string; me?: number | null; method?: string; form?: Record<string, string>; headers?: Record<string, string> }
@@ -51,6 +54,7 @@ const MODS: Record<string, unknown> = {
   './yearend-tbox-enforce-model': emodel, './yearend-tbox-round2-model': rmodel, './yearend-tbox-round2-service': rsvc,
   './yearend-tbox-round2-write-service': wsvc, './yearend-tbox-round2-fit-service': fsvc, './yearend-permissions': perms, 'node:crypto': nodeCrypto,
   './source-rules': srules, './source-screen': sscreen, './yearend-talent-move-model': tmove,
+  './midyear-py-json': pyjson, './midyear-py-text': pytext, './midyear-kpi-import-model': kpimodel,
 };
 function loadAny(file: string, edits: [string, string][], over: Record<string, unknown> = {}): Record<string, unknown> {
   let src = readFileSync(join(ROOT, file), 'utf8');
@@ -69,6 +73,13 @@ function loadAny(file: string, edits: [string, string][], over: Record<string, u
   return mod.exports;
 }
 
+/** A JSON value from a case file as the Mid-Year `json.loads` model has it (what the route hands the service): an object is a Map, a non-integer a PyFloat. */
+const toPy = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(toPy);
+  if (v !== null && typeof v === 'object') return new Map(Object.entries(v).map(([k, x]) => [k, toPy(x)]));
+  if (typeof v === 'number' && !Number.isInteger(v)) return new kpimodel.PyFloat(v);
+  return v;
+};
 const norm = (v: unknown): unknown => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 const copy = <T,>(v: T): T => (v === undefined || v === null ? v : JSON.parse(JSON.stringify(v)));
 class RuntimeError extends Error { override name = 'RuntimeError'; }
@@ -316,8 +327,8 @@ async function dispatch(fn: string, x: any[], d: fsvc.Round2FitDeps, f: F): Prom
     case '_tb_round_fit': return f.roundFit(d, x[1], x[2], x[3]);
     case '_pat_fit_fingerprint': return f.patFitFingerprint(x[0]);
     case '_tb_round_fit_words': return f.roundFitWords(x[0], x[1], x[2], x[3]);
-    case '_tb_round_fit_apply': return f.roundFitApply(d, x[1], x[2], x[3], x[4]);
-    case '_tb_fit_apply_core': return (x.length > 5 ? f.fitApplyCore(d, x[1], x[2], x[3], x[4], x[5]) : f.fitApplyCore(d, x[1], x[2], x[3], x[4]));
+    case '_tb_round_fit_apply': return f.roundFitApply(d, x[1], x[2], x[3], toPy(x[4]));
+    case '_tb_fit_apply_core': return (x.length > 5 ? f.fitApplyCore(d, x[1], x[2], x[3], toPy(x[4]), x[5]) : f.fitApplyCore(d, x[1], x[2], x[3], toPy(x[4])));
     case '_tb_r1_note': return f.r1Note(d, x[1], x[2], x[3]);
     default: throw new Error(`unknown fn ${fn}`);
   }
@@ -353,8 +364,8 @@ const base = build3();
 
 describe('Year-End slice 3b-3 part 1: Round 2 fit, Apply all and routes, TS vs OneHR (cc994df2)', () => {
   it('the fixture covers every case once', () => {
-    expect(CASES).toHaveLength(267);
-    expect(new Set(CASES.map((c) => c.id)).size).toBe(267);
+    expect(CASES).toHaveLength(272);
+    expect(new Set(CASES.map((c) => c.id)).size).toBe(272);
     for (const c of CASES) expect(EXPECTED.has(c.id), c.id).toBe(true);
   });
   for (const c of CASES) {
@@ -414,13 +425,11 @@ const HAND: Mut[] = [
   mm(F_SERVICE, ['ap-core-cap'], ['wanted.slice(0, 300)', 'wanted.slice(0, 301)']),
   mm(F_SERVICE, ['ap-core-list'], ['Array.isArray(wanted) ? wanted.slice(0, 300) : []', 'true ? (wanted as unknown[]).slice(0, 300) : []']),
   mm(F_SERVICE, ['ap-core-malformed'], ['} catch (e) { if (e instanceof OverflowError) throw e; skipped += 1; continue; }', '} catch (e) { if (e instanceof OverflowError) throw e; continue; }']),
-  mm(F_SERVICE, ['ap-core-int'], ['return Math.trunc(v);', 'return Math.round(v);']),
+  mm(F_SERVICE, ['ap-core-int'], ['return Math.trunc(x);', 'return Math.round(x);']),
   mm(F_SERVICE, ['ap-core-int'], ['const s = pyIntStrip(v);', 'const s = v;']),
-  mm(F_SERVICE, ['ap-core-int'], ['/^[+-]?\\p{Nd}(?:_?\\p{Nd})*$/u', '/^\\p{Nd}(?:_?\\p{Nd})*$/u']),
-  mm(F_SERVICE, ['ap-core-int'], ["(?:_?\\p{Nd})*", "(?:\\p{Nd})*"]),
-  mm(F_SERVICE, ['ap-core-strip'], ["pyStrOr(o.from, '')", "pyStrOr(o.from, 'x')"]),
-  mm(F_SERVICE, ['ap-core-strip'], ["pyStrOr(o.to, '')", "pyStrOr(o.to, 'x')"]),
-  mm(F_SERVICE, ['ap-core-axis'], ["pyStrOr(o.axis, 'perf')", "pyStrOr(o.axis, 'pot')"]),
+  mm(F_SERVICE, ['ap-core-strip'], ["pyStrOr(o.get('from'), '')", "pyStrOr(o.get('from'), 'x')"]),
+  mm(F_SERVICE, ['ap-core-strip'], ["pyStrOr(o.get('to'), '')", "pyStrOr(o.get('to'), 'x')"]),
+  mm(F_SERVICE, ['ap-core-axis'], ["pyStrOr(o.get('axis'), 'perf')", "pyStrOr(o.get('axis'), 'pot')"]),
   mm(F_SERVICE, ['ap-core-dup'], ['(got !== undefined && got.has(key[1]))', 'false']),
   mm(F_SERVICE, ['ap-core-stale'], ['!held.has(JSON.stringify(key)) ||', 'false ||']),
   mm(F_SERVICE, ['ap-core-order'], ['order.push(key[0]);', 'order.unshift(key[0]);']),
@@ -526,8 +535,10 @@ const EQUIVALENT_ARMS: Equiv[] = [
     why: 'calibJoin finds the join from any member of the group, so the lead and the asked unit give the same join; the null join is killed above' },
   { tags: ['rt-open'], file: ROUTES, m: [["get(form(r), 'due_on'));", "or(get(form(r), 'due_on')));"]],
     why: 'round2Open reads a missing due date and an empty one alike (both mean no date), so wrapping it in or() changes nothing; the stripped mode is killed above' },
-  { tags: ['ap-core-malformed'], file: FIT, m: [["if (m === null || typeof m !== 'object' || Array.isArray(m)) throw new TypeError('get');", 'void 0;']],
-    why: 'the guard only mimics Python\'s AttributeError on .get; without it a null move throws in o.axis, and a string, number or array has no own id so pyIntLoose(null) throws: all land in the same catch and count one skip' },
+  { tags: ['ap-core-int'], file: FIT, m: [['if (n === null) throw new TypeError', 'if (false) throw new TypeError']],
+    why: 'a refused string would return null as the id; a null id is in no held key, so the move is skipped exactly as the thrown error would skip it. The digit rules themselves are pinned in test/onehr-py-text-int.test.ts' },
+  { tags: ['ap-core-malformed'], file: FIT, m: [["if (!(m instanceof Map)) throw new TypeError('get');", 'void 0;']],
+    why: 'the guard only mimics Python\'s AttributeError on .get; without it a null, string, number or array move has no .get, so reading its axis throws: all land in the same catch and count one skip' },
 ];
 
 const TAGS = [...new Set(CASES.flatMap((c) => c.guards))].sort();

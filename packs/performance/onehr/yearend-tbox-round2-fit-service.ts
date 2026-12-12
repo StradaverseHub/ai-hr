@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { pyTruthy } from './source-rules';
-import { pyIntStrip } from './source-screen';
+import { pyIntDecimal, pyIntStrip } from './midyear-py-text';
+import { PyBigInt, truthyJ } from './midyear-py-json';
+import { PyFloat, pyFloatRepr } from './midyear-kpi-import-model';
 import { PM_BAND_ORDER, isSuper, withSuperRemark } from './yearend-talent-move-model';
 import { calibJoin, roundLabel, buLabel, type R2Ctx, type R2Join, type R2User } from './yearend-tbox-round2-model';
 import { round2Actor, snapshot, type Round2Env } from './yearend-tbox-round2-service';
@@ -186,32 +188,32 @@ export async function roundFit(d: Round2FitDeps, u: R2User, bg: string, company:
 
 /** Python's OverflowError (int(float('inf'))): not one of the errors the Apply all loop catches, so it ends the request. */
 export class OverflowError extends Error { override name = 'OverflowError'; }
-/** The value of a Unicode decimal digit (category Nd): its place in the run of ten the script starts with. */
-const digitValue = (ch: string): number => {
-  let cp = ch.codePointAt(0) as number;
-  let n = 0;
-  while (/^\p{Nd}$/u.test(String.fromCodePoint(cp - 1))) { cp -= 1; n += 1; }
-  return n % 10;
-};
-/** int(x) as Python does it on a JSON value: bool 0/1, float truncated, str with sign / underscores / Unicode digits / str.strip() whitespace; anything else throws. */
+/** int(x) as Python does it on a value from `json.loads` (the Mid-Year parser: a `PyFloat`, a `PyBigInt`, a `Map` for an object): bool 0/1, float truncated (NaN a ValueError, an infinity an OverflowError), str with sign / underscores / Python 3.11's Unicode digits / int()'s edge strip; anything else throws. */
 export function pyIntLoose(v: unknown): number {
   if (typeof v === 'boolean') return v ? 1 : 0;
-  if (typeof v === 'number') {
-    if (Number.isNaN(v)) throw new TypeError('int'); // ValueError
-    if (!Number.isFinite(v)) throw new OverflowError('int');
-    return Math.trunc(v);
+  if (v instanceof PyBigInt) return v.v < BigInt(0) ? -Infinity : Infinity; // an exact huge int: it equals no real id
+  if (typeof v === 'number' || v instanceof PyFloat) {
+    const x = v instanceof PyFloat ? v.v : v;
+    if (Number.isNaN(x)) throw new TypeError('int'); // ValueError
+    if (!Number.isFinite(x)) throw new OverflowError('int');
+    return Math.trunc(x);
   }
   if (typeof v === 'string') {
     const s = pyIntStrip(v);
-    if (!/^[+-]?\p{Nd}(?:_?\p{Nd})*$/u.test(s)) throw new TypeError('int');
-    const digits = [...s.replace(/[+\-_]/g, '')].map((c) => (/^[0-9]$/.test(c) ? c : String(digitValue(c)))).join('');
-    return (s.startsWith('-') ? -1 : 1) * Number(digits);
+    const n = pyIntDecimal(s);
+    if (n === null) throw new TypeError('int');
+    return n;
   }
   throw new TypeError('int');
 }
 const pyStrOr = (v: unknown, dflt: string): string => {
-  if (!pyTruthy(v as never)) return dflt;
-  return typeof v === 'string' ? v : typeof v === 'boolean' ? (v ? 'True' : 'False') : typeof v === 'number' ? String(v) : JSON.stringify(v);
+  if (!truthyJ(v)) return dflt;
+  if (typeof v === 'string') return v;
+  if (typeof v === 'boolean') return v ? 'True' : 'False';
+  if (typeof v === 'number') return String(v);
+  if (v instanceof PyFloat) return pyFloatRepr(v.v);
+  if (v instanceof PyBigInt) return v.v.toString();
+  return JSON.stringify(v instanceof Map ? Object.fromEntries(v) : v); // a list or dict: never a band code, so never held
 };
 
 export type MoveKey = readonly [number | string, string, string, string];
@@ -230,10 +232,10 @@ export async function fitApplyCore(d: Round2FitDeps, u: R2User, bg: string, now:
   for (const m of list) {
     let key: [number, string, string, string];
     try {
-      if (m === null || typeof m !== 'object' || Array.isArray(m)) throw new TypeError('get');
-      const o = m as Record<string, unknown>;
-      const ax = pyStrOr(o.axis, 'perf');
-      key = [pyIntLoose(Object.hasOwn(o, 'id') ? o.id : null), ax, pyStrOr(o.from, ''), pyStrOr(o.to, '')];
+      if (!(m instanceof Map)) throw new TypeError('get');
+      const o = m as Map<string, unknown>;
+      const ax = pyStrOr(o.get('axis'), 'perf');
+      key = [pyIntLoose(o.has('id') ? o.get('id') : null), ax, pyStrOr(o.get('from'), ''), pyStrOr(o.get('to'), '')];
     } catch (e) { if (e instanceof OverflowError) throw e; skipped += 1; continue; }
     const got = per.get(key[0]);
     if (!held.has(JSON.stringify(key)) || (got !== undefined && got.has(key[1]))) { skipped += 1; continue; }

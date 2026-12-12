@@ -14,6 +14,7 @@
  * _late_close, _rating_record_refresh, log_activity, _feedback_lm_touch) are reported through `hooks.record`, in order.
  */
 
+import { pyIntDecimal, pyIntStrip, pySplitWs, pyStrip as pyStripText } from './midyear-py-text';
 export type Id = number | string;
 export type TcAnswer = 'yes' | 'no';
 export type TcStatus = 'pending' | 'submitted' | 'reviewed' | string;
@@ -74,14 +75,17 @@ const COMPETENCY_NOTE_STUBS = new Set(['add example', 'add an example', 'add a n
 
 // --- Python's text helpers, as OneHR uses them ---
 /** len(text.split()). */
-export const wordCount = (text: string): number => text.split(/\s+/).filter(Boolean).length;
-const pyStrip = (s: string | null | undefined): string => (s ?? '').trim();
+export const wordCount = (text: string): number => pySplitWs(text).length;
+const pyStrip = (s: string | null | undefined): string => pyStripText(s ?? '');
 const cut = (s: string, n: number): string => [...s].slice(0, n).join('');
 /** int(x) for the ids a form or a tool sends; null where Python raises. */
 export function pyInt(x: unknown): number | null {
   if (typeof x === 'number' && Number.isFinite(x)) return Math.trunc(x);
   if (typeof x === 'boolean') return x ? 1 : 0;
-  if (typeof x === 'string' && /^\s*[+-]?\d+\s*$/.test(x)) return parseInt(x, 10);
+  if (typeof x === 'string') {
+    const n = pyIntDecimal(pyIntStrip(x));
+    return n !== null && Number.isFinite(n) ? n : null;
+  }
   return null;
 }
 /** _reply_is_stub (app.py 66394): empty, under 6 characters, or a bare affirmation / tapped chip. */

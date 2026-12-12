@@ -22,6 +22,7 @@
 // moderation previews and band jump (scorer output, never a Total KPI score on the page).
 // Known differences, kept out of the cases: Python's str.split() / strip() whitespace set vs JS's (U+001C-001F, U+FEFF).
 
+import { pySplitWs, pyStrip as pyStripText } from './midyear-py-text';
 import { pyFloat, pyTruthy } from './source-rules';
 import { checkInFigure, isBuLevel, ratingLineError } from './midyear-checkin-model';
 
@@ -108,8 +109,8 @@ const userOf = (w: ModWorld, id: number | null | undefined) => (id ? w.users.fin
 const nowUtc = (w: ModWorld) => w.nowUtc ?? new Date().toISOString().slice(0, 19).replace('T', ' ');
 /** SQLite TRIM(COALESCE(x,'')) <> '': TRIM with no second argument strips spaces only. */
 const sqlNonBlank = (s: string | null) => (s ?? '').replace(/^ +| +$/g, '') !== '';
-const pyStrip = (s: string) => s.trim();
-const pyWords = (s: string) => s.split(/\s+/u).filter(Boolean).length;
+const pyStrip = pyStripText;
+const pyWords = (s: string) => pySplitWs(s).length;
 
 // ---- the Executive Chairman's rule (app.py 14469-14548) ------------------------------------------------------------
 

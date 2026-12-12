@@ -21,6 +21,13 @@ export class PyError extends Error {
   }
 }
 
+/** A JSON integer too large for a double (309+ digits): Python keeps it exact; here it is kept as a BigInt so it never reads as Infinity. */
+export class PyBigInt {
+  constructor(readonly v: bigint) {}
+}
+/** Python's recursion limit (1000) as the C scanner meets it: nesting deeper than this is a RecursionError, not a JSONDecodeError. */
+const MAX_DEPTH = 990;
+
 const bad = (): PyError => new PyError('JSONDecodeError', 'bad JSON');
 const NUM = /^-?(?:0|[1-9]\d*)(\.\d+)?([eE][-+]?\d+)?/;
 
@@ -57,7 +64,19 @@ export function pyJsonLoads(text: string): any {
       } else throw bad();
     }
   };
+  let depth = 0;
   const value = (): any => {
+    ws();
+    if (text[i] !== '{' && text[i] !== '[') return value1();
+    depth += 1;
+    if (depth > MAX_DEPTH) throw new PyError('RecursionError', 'maximum recursion depth exceeded');
+    try {
+      return value1();
+    } finally {
+      depth -= 1;
+    }
+  };
+  const value1 = (): any => {
     ws();
     const ch = text[i];
     if (ch === '"') return str();
@@ -112,7 +131,11 @@ export function pyJsonLoads(text: string): any {
     const m = NUM.exec(text.slice(i));
     if (!m) throw bad();
     i += m[0].length;
-    return m[1] !== undefined || m[2] !== undefined ? new PyFloat(Number(m[0])) : Number(m[0]);
+    if (m[1] !== undefined || m[2] !== undefined) return new PyFloat(Number(m[0]));
+    const digits = m[0].replace('-', '').length;
+    if (digits > 4300) throw new PyError('ValueError', 'Exceeds the limit (4300 digits) for integer string conversion');
+    const n = Number(m[0]);
+    return Number.isFinite(n) ? n : new PyBigInt(BigInt(m[0]));
   };
   const v = value();
   ws();

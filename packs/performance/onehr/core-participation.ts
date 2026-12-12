@@ -20,6 +20,8 @@
  * them out of the competency part and the Career Plan (`BG_CEO_ROLE_MODULES`).
  */
 
+import { pyStrip } from './midyear-py-text';
+
 export const REVIEW_MODULES = ['pm', 'tm_rated', 'competency'] as const;
 export type ReviewModule = (typeof REVIEW_MODULES)[number];
 export type ParticipationWhy =
@@ -59,13 +61,13 @@ export type Participation = { takingPart: boolean; why: ParticipationWhy };
 export function gradeNumber(jg: string | number | null | boolean): number | null {
   if (jg === null || typeof jg === 'boolean') return null;
   if (typeof jg === 'number') return Math.trunc(jg);
-  const t = jg.trim();
+  const t = pyStrip(jg);
   return /^[0-9]+$/.test(t) ? Number.parseInt(t, 10) : null;
 }
 
 /** build_assignments `is_grade_h`: job grade 'H', trimmed, any case. */
 export function isGradeH(jg: string | number | null): boolean {
-  return jg !== null && String(jg).trim().toUpperCase() === 'H';
+  return jg !== null && pyStrip(String(jg)).toUpperCase() === 'H';
 }
 
 /** OneHR `below_min_grade`: true when there is a minimum and the grade is not a number at or above it. */
@@ -77,13 +79,13 @@ export function belowMinGrade(jg: string | number | null, minJobGrade: number | 
 
 /** OneHR `unit_out`: the cycle leaves out this person's unit, or their (trimmed) department of it. */
 export function unitLeftOut(p: Pick<ParticipationPerson, 'businessGroup' | 'company' | 'department'>, exclusions: readonly UnitExclusion[]): boolean {
-  const bg = p.businessGroup ?? '', co = p.company ?? '', dept = (p.department ?? '').trim();
+  const bg = p.businessGroup ?? '', co = p.company ?? '', dept = pyStrip(p.department ?? '');
   return exclusions.some((x) => x.businessGroup === bg && x.company === co && (!x.department || x.department === dept));
 }
 
 /** OneHR `urole_auto_full`: Full once the confirmation date has come, or (service switch on) more than a year's service. */
 export function autoFull(p: Pick<ParticipationPerson, 'confirmationDate' | 'yearsOfService'>, asOf: string, serviceCounts: boolean): boolean {
-  const cd = String(p.confirmationDate ?? '').trim().slice(0, 10);
+  const cd = pyStrip(String(p.confirmationDate ?? '')).slice(0, 10);
   if (cd && cd <= asOf) return true;
   return serviceCounts && (p.yearsOfService ?? 0) > 1;
 }
@@ -166,8 +168,8 @@ export function bgCeoRoleModules(fullModules: readonly string[]): string[] {
  * applies it when its roster is loaded, so this is hand-written and its tests cite that rule.
  */
 export function hrMasterLeaving(row: { terminateReason: string | null; terminateDate: string | null }): { leaving: boolean; leftAt: string | null } {
-  const reason = (row.terminateReason ?? '').trim();
+  const reason = pyStrip(row.terminateReason ?? '');
   if (!reason) return { leaving: false, leftAt: null };
-  const date = (row.terminateDate ?? '').trim().slice(0, 10);
+  const date = pyStrip(row.terminateDate ?? '').slice(0, 10);
   return { leaving: true, leftAt: date || null };
 }

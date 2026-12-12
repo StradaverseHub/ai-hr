@@ -21,6 +21,7 @@
 //
 // LIST_REPLY_RULE is NOT in the journey prompt: OneHR adds it only to the leader agents (app.py 86868, 102956, 103112, 196332).
 // AGENT_SCOPE_GUARD is appended to EVERY variant (app.py 78946), after the chair brief and before the JUST SAVED / SUBMITTED steers.
+import { PyFloat, pyFloatRepr } from './midyear-kpi-import-model';
 import { AGENT_SCOPE_GUARD } from './midyear-agent-text';
 import source from './midyear-journey-prompt-source.json';
 
@@ -35,27 +36,18 @@ export function pyFmt(template: string, ...args: unknown[]): string {
   return template.replace(/%([s%])/g, (_m, c: string) => (c === '%' ? '%' : String(args[i++])));
 }
 
-/** A Python float: `json.dumps` prints a whole one with ".0" (49.0, 0.0), where a JS number prints "49" / "0". */
-export class PyFloat {
-  constructor(readonly value: number) {}
-}
+/** A Python float (the one shared class: `json.dumps` prints a whole one with ".0"). */
+export { PyFloat };
 
 type Json = null | boolean | number | string | PyFloat | Json[] | { [k: string]: Json };
-
-/** Python's `repr(float)` for the finite values OneHR's prompts carry (percentages): a whole number keeps its ".0". */
-function pyFloatRepr(x: number): string {
-  if (Number.isNaN(x)) return 'NaN';
-  if (!Number.isFinite(x)) return x > 0 ? 'Infinity' : '-Infinity';
-  if (Object.is(x, -0)) return '-0.0';
-  return Number.isInteger(x) && Math.abs(x) < 1e16 ? x.toFixed(1) : String(x);
-}
 
 /** Python's `json.dumps(x, ensure_ascii=False)`: separators ", " and ": ", keys in insertion order. */
 export function jsonDumps(v: Json): string {
   if (v === null) return 'null';
   if (typeof v === 'string') return JSON.stringify(v);
-  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
-  if (v instanceof PyFloat) return pyFloatRepr(v.value);
+  if (typeof v === 'boolean') return String(v);
+  if (typeof v === 'number') return Number.isInteger(v) ? BigInt(v).toString() : pyFloatRepr(v); // an int, or a float as Python's repr writes it
+  if (v instanceof PyFloat) return pyFloatRepr(v.v);
   if (Array.isArray(v)) return '[' + v.map(jsonDumps).join(', ') + ']';
   return '{' + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ': ' + jsonDumps(x)).join(', ') + '}';
 }

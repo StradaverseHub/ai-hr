@@ -1,5 +1,6 @@
 import { pyTruthy } from './source-rules';
 import { pyStrip } from './source-screen';
+import { PyError, pyJsonLoads } from './midyear-py-json';
 import { isSuper } from './yearend-talent-move-model';
 import { isBgceoOf } from './yearend-tbox-round2-model';
 import type { R2User } from './yearend-tbox-round2-model';
@@ -135,28 +136,6 @@ export async function routeSuggest(d: RoutesDeps, r: RouteReq): Promise<RouteRet
   return [{ json: out }, out.ok ? 200 : 400];
 }
 
-/** Python `json.loads` on str: JavaScript's parser plus the bare `NaN`, `Infinity` and `-Infinity` Python also accepts (outside strings, never as a key). */
-export function pyJsonLoads(text: string): unknown {
-  try { return JSON.parse(text); } catch { /* maybe a Python-only constant: retry below */ }
-  const MARK = '\u0000py:';
-  let out = '';
-  for (let i = 0; i < text.length;) {
-    const c = text[i] as string;
-    if (c === '"') {
-      let j = i + 1;
-      while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
-      out += text.slice(i, j + 1); i = j + 1; continue;
-    }
-    const tok = ['-Infinity', 'Infinity', 'NaN'].find((t) => text.startsWith(t, i));
-    if (tok) {
-      if (/^\s*:/.test(text.slice(i + tok.length))) throw new SyntaxError('key');
-      out += `"\\u0000py:${tok}"`; i += tok.length; continue;
-    }
-    out += c; i += 1;
-  }
-  return JSON.parse(out, (_k, v) => (typeof v === 'string' && v.startsWith(MARK) ? { NaN, Infinity, '-Infinity': -Infinity }[v.slice(MARK.length) as 'NaN'] : v));
-}
-
 /** tb_round_apply (POST): the moves are a JSON list in the form. */
 export async function routeApply(d: RoutesDeps, r: RouteReq): Promise<RouteRet> {
   const g = loginGate(r); if (g) return g;
@@ -165,7 +144,9 @@ export async function routeApply(d: RoutesDeps, r: RouteReq): Promise<RouteRet> 
   const bg = pyStrip(or(get(f, 'bg'), get(f, 'business_group'), isSuper(me) ? '' : (me.bgceo_bg ?? '')));
   const company = pyStrip(or(get(f, 'company')));
   let wanted: unknown;
-  try { wanted = pyJsonLoads(or(get(f, 'moves')) || '[]'); } catch {
+  try { wanted = pyJsonLoads(or(get(f, 'moves')) || '[]'); } catch (e) {
+    // OneHR catches ValueError only (a JSONDecodeError, or an integer over 4300 digits); a RecursionError ends the request.
+    if (!(e instanceof PyError) || (e.name !== 'JSONDecodeError' && e.name !== 'ValueError')) throw e;
     return [{ json: { ok: false, error: 'Which moves?', applied: 0, skipped: 0 } }, 400];
   }
   const out = await roundFitApply(fitDeps(d), me, bg, company, wanted);

@@ -38,9 +38,9 @@ export function dumpsAscii(s: string): string {
 /** Python's `x or y` for text. */
 const or = (v: string | null | undefined, d: string): string => (v ? v : d);
 
-/** Python's `str.title()` on one word. */
+/** Python's `str.title()` on one word: a run of CASED letters starts upper case (an uncased letter, a digit or a mark ends a run). */
 function pyTitle(w: string): string {
-  return w.toLowerCase().replace(/\p{L}+/gu, (r) => r.charAt(0).toUpperCase() + r.slice(1));
+  return w.toLowerCase().replace(/\p{Cased}+/gu, (r) => r.charAt(0).toUpperCase() + r.slice(1));
 }
 
 export interface TeamLiveStage { key: string; short: string; scope_label?: string | null }

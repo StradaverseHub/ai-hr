@@ -5,10 +5,18 @@
  */
 
 /** Python's `str.isspace()` set (Unicode 14), as a regex class body. */
-export const PY_WS = '[\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+export const PY_WS_BODY = '\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
+export const PY_WS = `[${PY_WS_BODY}]`;
 const WS_ENDS = new RegExp(`^${PY_WS}+|${PY_WS}+$`, 'gu');
 /** Python `str.strip()`. */
 export const pyStrip = (s: string): string => s.replace(WS_ENDS, '');
+/** The ASCII whitespace `int()` / `float()` strip at their own edges (`\\x1c-\\x1f` are whitespace to `str.strip` but int() refuses them; non-ASCII whitespace was turned into a space first). */
+const INT_WS_BODY = PY_WS_BODY.replace('\\x1c-\\x1f', '');
+const INT_WS_ENDS = new RegExp(`^[${INT_WS_BODY}]+|[${INT_WS_BODY}]+$`, 'gu');
+/** int()'s own edge strip (Python maps only NON-ASCII whitespace to a space before parsing). */
+export const pyIntStrip = (s: string): string => s.replace(INT_WS_ENDS, '');
+/** Python `str.split()` with no argument: runs of `str.isspace()` characters separate words. */
+export const pySplitWs = (s: string): string[] => s.split(new RegExp(`${PY_WS}+`, 'u')).filter((w) => w !== '');
 
 const DECIMAL: [number, number][] = [
   [0x30, 0x39], [0x660, 0x669], [0x6f0, 0x6f9], [0x7c0, 0x7c9], [0x966, 0x96f], [0x9e6, 0x9ef],
@@ -91,4 +99,38 @@ export function pyFloatParse(text: string): number {
   const d = '[0-9](?:_?[0-9])*';
   if (!new RegExp(`^[+-]?(?:${d}(?:\\.(?:${d})?)?|\\.${d})(?:[eE][+-]?${d})?$`).test(s)) throw new Error('ValueError');
   return Number(s.replaceAll('_', ''));
+}
+
+/**
+ * Python 3.11 `int(s)` on text that is ALREADY stripped (callers strip with `pyIntStrip`): an optional sign, then decimal digits of any script
+ * (Unicode 14 `Nd`, not this Node's newer table) with single underscores between digits. `null` is a ValueError. A value beyond a double is
+ * +-Infinity (it equals no real id; Python's int() of more than 4300 digits is also a ValueError, `null` here).
+ */
+export function pyIntDecimal(s: string): number | null {
+  let i = 0;
+  let neg = false;
+  if (s[0] === '+' || s[0] === '-') {
+    neg = s[0] === '-';
+    i = 1;
+  }
+  let v = BigInt(0);
+  let digits = 0;
+  let prevUnderscore = true; // an underscore may not lead
+  for (const ch of s.slice(i)) {
+    if (ch === '_') {
+      if (prevUnderscore) return null;
+      prevUnderscore = true;
+      continue;
+    }
+    const c = ch.codePointAt(0) as number;
+    if (!inRanges(DECIMAL, c)) return null;
+    let z = ZEROS[0] as number;
+    for (const x of ZEROS) if (x <= c) z = x;
+    v = v * BigInt(10) + BigInt(c - z);
+    digits += 1;
+    prevUnderscore = false;
+  }
+  if (digits === 0 || prevUnderscore || digits > 4300) return null;
+  const n = Number(v);
+  return neg ? -n : n;
 }
