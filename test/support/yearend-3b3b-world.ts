@@ -11,7 +11,13 @@ const DEFAULT_NOW = '2026-12-10 12:00:00';
 export const copy = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 export const norm = (v: unknown): unknown => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 const REQ_FREE = (): read.Req => ({ on: true, values: {}, cache: new Map() });
-export async function run(c: Case, seed: Record<string, Row[]>, mutateEnv?: (e: read.ReadEnv) => read.ReadEnv): Promise<unknown> {
+/** What a later slice adds to the runner: its own argument kinds and functions (3b-3 2b: $r2, $rs, the decorate and the admin toggle). */
+export interface World { c: Case; store: MemoryReadStore; env: read.ReadEnv; req: read.Req; users: Map<number, Row>; me: Row | null }
+export interface Ext {
+  arg?: (a: unknown, w: World) => Promise<{ v: unknown } | undefined>;
+  fn?: (name: string, w: World, args: any[], a: any[]) => Promise<{ ret: unknown } | undefined>; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+export async function run(c: Case, seed: Record<string, Row[]>, mutateEnv?: (e: read.ReadEnv) => read.ReadEnv, ext?: Ext): Promise<unknown> {
   const st = c.stubs;
   const store = new MemoryReadStore(c.world, seed);
   const users = new Map<number, Row>(store.t.users.map((u) => [u.id, { ...u, is_demo: u.is_demo ?? 0 }]));
@@ -20,7 +26,7 @@ export async function run(c: Case, seed: Record<string, Row[]>, mutateEnv?: (e: 
   let me: Row | null = null;
   const env0: read.ReadEnv = {
     nowMyt: () => DEFAULT_NOW, activeCycleId: () => ('active_cycle' in st ? st.active_cycle : 8) as number, activePmPeriod: () => (st.no_period ? null : { id: 7 }),
-    companyShort: (co) => (st as { company_short?: Record<string, string> }).company_short?.[co] ?? null, displayCompany: (_b, co) => co,
+    companyShort: (co) => (st as { company_short?: Record<string, string> }).company_short?.[co] ?? null, displayCompany: (b, co) => (co ? (st as { co_names?: Record<string, string> }).co_names?.[`${b}|${co}`] || co : co),
     assistOn: (u) => { hooks.push(['assistOn', u.id]); return st.assist ?? true; },
     moduleOn: (k) => { hooks.push(['moduleOn', k]); return st.tm_on ?? true; },
     quickStartPass: (cell) => { hooks.push(['quickStart', cell]); return st.quick_start ?? false; },
@@ -42,16 +48,22 @@ export async function run(c: Case, seed: Record<string, Row[]>, mutateEnv?: (e: 
     req.values = { ...(call.values ?? {}) };
     const who = call.me ?? ((call.args ?? []).find((a) => a && typeof a === 'object' && Object.keys(a as object).length === 1 && '$user' in (a as object)) as { $user: number } | undefined)?.$user;
     me = who ? users.get(who) ?? null : null;
-    const args = (call.args ?? []).map((a): any => { // eslint-disable-line @typescript-eslint/no-explicit-any
-      if (a && typeof a === 'object' && !Array.isArray(a) && Object.keys(a as object).length === 1) {
-        const k = Object.keys(a as object)[0];
-        if (k === '$db') return null;
-        if (k === '$ctx') return copy(c.ctx);
-        if (k === '$user') return users.get((a as Record<string, number>).$user) ?? null;
-        if (k === '$marks') return Object.fromEntries(Object.entries((a as Record<string, Record<string, unknown>>).$marks).map(([i, v]) => [Number(i), v]));
-      }
-      return copy(a);
-    });
+    const world: World = { c, store, env, req, users, me };
+    const args: any[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+    for (const a of call.args ?? []) {
+      const x = ext?.arg ? await ext.arg(a, world) : undefined;
+      if (x) { args.push(x.v); continue; }
+      args.push(((): any => { // eslint-disable-line @typescript-eslint/no-explicit-any
+        if (a && typeof a === 'object' && !Array.isArray(a) && Object.keys(a as object).length === 1) {
+          const k = Object.keys(a as object)[0];
+          if (k === '$db') return null;
+          if (k === '$ctx') return copy(c.ctx);
+          if (k === '$user') return users.get((a as Record<string, number>).$user) ?? null;
+          if (k === '$marks') return Object.fromEntries(Object.entries((a as Record<string, Record<string, unknown>>).$marks).map(([i, v]) => [Number(i), v]));
+        }
+        return copy(a);
+      })());
+    }
     const hasDb = !!(call.args ?? [])[0] && typeof (call.args ?? [])[0] === "object" && "$db" in ((call.args ?? [])[0] as object);
     const a = hasDb ? args.slice(1) : args; // drop the $db slot
     let res: Record<string, unknown>;
@@ -78,7 +90,7 @@ export async function run(c: Case, seed: Record<string, Row[]>, mutateEnv?: (e: 
           case '_tb_r2_as_round1': read.tbR2AsRound1(await rule(), args[0], args[1], args[2]); ret = null; break;
           case '_journey_talent_box_company': ret = await read.journeyTalentBoxCompany(store, env, req); break;
           case 'window_state': ret = await read.windowState(store, env, a[0]); break;
-          default: throw new Error(`unknown fn ${call.fn}`);
+          default: { const x = ext?.fn ? await ext.fn(call.fn as string, world, args, a) : undefined; if (!x) throw new Error(`unknown fn ${call.fn}`); ret = x.ret; }
         }
         res = { ret: call.fn === '_tb_r2_as_round1' ? null : ret };
         if (call.fn === '_tb_r2_as_round1') res = { ret: null };

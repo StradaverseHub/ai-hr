@@ -60,6 +60,10 @@ export class MemoryReadStore implements read.ReadStore {
     const rows = this.t.cycle_windows.filter((r) => r.cycle_id === cid && r.cell === cell);
     return rows.length ? rows[rows.length - 1] as never : null;
   }
+  async userRow(id: number): Promise<{ full_name: string | null; role: string | null } | null> {
+    const u = this.t.users.find((x) => x.id === id);
+    return u ? { full_name: u.full_name ?? null, role: u.role ?? null } : null;
+  }
   async cycleOpenByDate(cid: number): Promise<boolean> { const c = this.t.cycles.find((x) => x.id === cid); return !!(c && c.open_by_date); }
   exec(sql: string): void {
     if (sql === 'DELETE FROM tb_rounds') { this.t.tb_rounds = []; return; }
