@@ -329,3 +329,143 @@ For the TypeScript port:
 - **Python quirks:** `by_field` sorts by count descending, stable (ties keep first-seen order); group and plan sorts lower-case unit and KPI, `None` is
   empty text; `fid` and `tid` are `d_` / `t_` + the first 10 hex of SHA-1 over the key's UTF-8; `split` sorts Employee IDs as text (code point order);
   `(x or "").lower()` on a non-ASCII name is Python's Unicode lower; `dict(it, ...)` copies, so the matches dict handed back as `bu` is never mutated.
+
+## Year-End slice 1: the Talent Box move and the super admin's band remark
+
+`yearend_1.py` runs OneHR's own `_talent_box_apply` (L108375), its writers, the Group People row rules, the leader
+ability check and `_super_band_remark_gate` (L46267) at cc994df2 on synthetic rows. Rules of later slices are named
+shims (listed in the script's docstring), each driven by the case's `stubs`.
+
+| File | What it is |
+|---|---|
+| `cases_yearend_1.py` | Writes `cases-yearend-1.json`: 73 move, 29 gate and 47 pure cases, each tagged with its guard. |
+| `fixtures/yearend-1-cc994df2.json` | Derived results and provenance. |
+| `tests/test_yearend_1.py` | Exact re-derivation and 68 source mutants, each caught on its guard; every tag is falsified. |
+
+```bash
+python3 scripts/onehr-parity/yearend_1.py [--check]
+npx vitest run --config vitest.nodb.config.ts --project node test/onehr-yearend-1.test.ts
+```
+
+TypeScript: `yearend-talent-move-model.ts`, `yearend-talent-move-service.ts`, `yearend-permissions.ts`. The vitest
+holds all 149 cases and runs 66 TypeScript mutants, one per guard tag.
+
+Finding: the paused WIP model mapped UA/BE x Low/Mid to "PIP"; OneHR's `TALENT_BOX_CATEGORIES` says "PIP/Improvement"
+for all five PIP cells (fixed). A Python `str.split()` / `len()` is ported as whitespace split and code-point length.
+
+## Year-End slice 2: BU calibration groups, the Group Chief / BG CEO split, the Group Chief (OneHR cc994df2)
+
+Same oracle pattern as slice 1: `yearend_2.py` extracts OneHR's real definitions (group index, `hod_has_role`,
+`cg_tbox_state` / `_cg_tbox_move`, `_bu_group_reset`, `group_lock_people`, the split, `super_required` over
+`admin_pm_calibration_groups`, `_seat_scope_error`) and runs them on an in-memory SQLite with named shims; the fixture is derived, never edited.
+
+| File | What it is |
+|---|---|
+| `yearend_2.py` | Oracle and fixture writer (`--check` re-derives and compares). |
+| `cases_yearend_2.py`, `cases-yearend-2.json` | 142 synthetic cases, each tagged with the guards it exercises (161 tags). |
+| `fixtures/yearend-2-cc994df2.json` | OneHR's answers. |
+| `tests/test_yearend_2.py` | Exact re-derivation and source mutants, each caught on its guard; every tag is falsified. |
+
+```bash
+python3 scripts/onehr-parity/yearend_2.py [--check]
+python3 -m unittest scripts/onehr-parity/tests/test_yearend_2.py   # about 4 minutes
+npx vitest run --config vitest.nodb.config.ts --project node test/onehr-yearend-2.test.ts
+```
+
+TypeScript: `yearend-calibration-group-model.ts`, `yearend-calibration-group-service.ts`. The vitest replays all 142 cases,
+then falsifies the TypeScript with AST-generated mutants (an `if` forced either way, an operator swapped, a `!` dropped, a
+string or number changed) and requires every guard tag to be failed by some mutant. A mutant credits every tag of the case
+it fails, so this is looser than the Python test's one-mutant-per-tag.
+
+Oracle notes: the oracle's adjustment tables carry `DEFAULT CURRENT_TIMESTAMP` as OneHR's database does, so a new row's
+`adjusted_at` is masked to `NOW`. The mode setting is written with Python's `json.dumps` spacing. `calib_unit_live` is
+False (the Calibration BU is dark), as on 26 Nov. The `is_super` guard before `leader_ability_off` is redundant in OneHR
+(`leader_can` lets any admin through) and is ported as-is, with no mutant.
+
+## Year-End slice 2b
+Batched reads for the Group Chief's one-by-one lock (`test/onehr-yearend-2-batch.test.ts`: same store calls for 2 and 50 people) and
+hand-written TS mutants for every lock / reset / split guard tag (`HAND` in `test/onehr-yearend-2.test.ts`). The parity fixture is
+unchanged; `cases_yearend_2.py` gained two tags. Still to port: the potential lock, unlock and the lock-people route (see YEAREND-ACCESS.md).
+
+## Year-End slice 2c
+`yearend_2c.py` runs OneHR's real `calibration_bugroup_lock` (L111820) against synthetic worlds (`cases_yearend_2c.py`, 34 cases) and writes
+`fixtures/yearend-2c-cc994df2.json`; `test/onehr-yearend-2c.test.ts` holds the TS `groupLock` to it with 37 hand-written TS mutants.
+Ported as-is: already-locked check before the BG close; tbox "save" after the curve gate; strict mode drops the override; only the pot window is checked.
+Still to port: the unlock chain (bugrp), `_pm_calib_resolve`, `pm_calibration_group_lock_people`.
+
+## Year-End slice 2c-2
+`yearend_2c.py` now also runs OneHR's real unlock chain (`calibration_bugroup_unlock`, bugrp only; `cases_yearend_2c.py`, 71 unlock cases, 105 in
+all) into the same fixture. `test/onehr-yearend-2c.test.ts` holds `unlockRoute` to it and runs one hand-written TS mutant per `ul-*` guard tag
+(`HAND_UL`), each failing at least one case tagged with it. Not covered: `fresh` and a non-empty `r1_undo` (slice 4).
+
+## Slice 2c-3
+`yearend_2c3.py` runs OneHR's real `_pm_calib_resolve` (tier "group" and BU calibration group) and the `pm_calibration_group_lock_people` route
+gates on synthetic in-memory SQLite worlds (`cases_yearend_2c3.py`, 91 cases: 49 resolve, 42 lock-people, all tagged) into
+`fixtures/yearend-2c3-cc994df2.json`; `--check` re-derives it, `tests/test_yearend_2c3.py` runs the MUTANTS (each changes a tagged case).
+`test/onehr-yearend-2c3.test.ts` holds `calibResolve` and `groupLockPeopleRoute` to the fixture (a BU group's scalar columns only: OneHR's
+derived people and department maps and `split` are not ported) and runs hand-written TS mutants, each failing a case tagged with its guard.
+`rs-post-only` and `rb-post-only` are equivalent mutants (no TS mutant). hod, plain buceo and bgceo arrive in slice 4.
+
+## Slice 3a-i: Talent Box limit settings
+`yearend_3a.py` runs 27 real OneHR defs (settings, parse, audit words, `talent_move_allowance`) over sqlite `app_settings` worlds
+(`cases_yearend_3a.py`, 293 cases, all guard-tagged) into `fixtures/yearend-3a-cc994df2.json`; `--check` re-derives it.
+`tests/test_yearend_3a.py` runs 198 Python MUTANTS (each changes a tagged case) plus 2 equivalent ones.
+`test/onehr-yearend-3a.test.ts` holds the TS model and service to the fixture, proves one store read per reader, and runs hand-written TS mutants.
+Equivalent TS mutants: `rn-row-len`, `rn-row-type`, `rs-scopes-read`, `sn-shape`. Enforcement is slice 3a-ii.
+
+## Slice 3a-ii (Talent Box limits enforcement)
+
+`yearend_3a2.py` runs the real OneHR defs (cc994df2) on synthetic stubs; `cases-yearend-3a2.json` holds 206 cases, `fixtures/yearend-3a2-cc994df2.json` the derived expected output (`--check`). `tests/test_yearend_3a2.py` mutates the Python defs; a mutant must change at least one case. Guards with no catching mutant are listed in `EQUIVALENT` / `PY_UNMUTATED` there, and as parity-only in `test/onehr-yearend-3a2.test.ts`.
+
+## Slice 3b-1 (Talent Box Round 2 state and gates): oracle part
+
+`yearend_3b1.py` runs 39 real OneHR defs (cc994df2: the round row's state, the unit group, labels, open-round reads, release hold,
+move gate, BG CEO lock refusals, lock-by day, actor, Round 1 Group People move rules, the `_tb_r2_*` helpers) over sqlite worlds.
+`cases-yearend-3b1.json` holds 336 cases (180 guard tags); `fixtures/yearend-3b1-cc994df2.json` the derived expected output (`--check`).
+`tests/test_yearend_3b1.py` runs 219 Python MUTANTS (each must change a tagged case) plus 8 EQUIVALENT ones, each with its own proof.
+Not run: `_tb_r2_curve_dict` / `_tb_r2_as_round1` (card builders, slice 3b-3), `_tb_round_seated`, the writers (3b-2).
+The TS model, service and test (`yearend-tbox-round2-*.ts`, `test/onehr-yearend-3b1.test.ts`) are the TS part of 3b-1.
+Part A is done: the test runs all 336 cases through a case-to-world adapter (a `MemoryRound2Store` from the world, a `Round2Env` from the
+stubs) and matches the fixture; one fix was needed (`tbR2CellKey` prints a missing Potential as "None", as Python's `"%s"`, L105708).
+Part B (TS mutants for the 180 guard tags, in the block marked MUTANTS in the test) is still to do. The move service's slice-1 hooks
+(`roundMoveGate`, `r1GpTake`, `roundOpenNote`, and `roundRemark` through `round2RemarkReader`) are bound by `round2Hooks` in
+`yearend-talent-move-service.ts`; slice 1's tests still inject their own stubs.
+
+## Slice 3b-2 (Talent Box Round 2 writers): oracle part
+
+`yearend_3b2.py` runs the real OneHR writers (cc994df2) `_tb_round_actual_save`, `_tb_round_open`, `_tb_round_remind`, `_tb_round_lock` and the
+seat read `_tb_round_seated`, over the 3b-1 defs and worlds, plus the real `_super_band_remark`, `_pat_figure`, `pm_curve_key_for_pct`, `_late_utc`,
+`_late_reason_error`, `_leader_log` and `_with_super_remark`. `cases-yearend-3b2.json` holds 212 cases (206 guard tags);
+`fixtures/yearend-3b2-cc994df2.json` the derived output (`--check`). Each call's result is `{ret, hooks, tables}`: the return, every hook call in order
+(args recorded), and the tables after the call (so a rollback shows as nothing written; `datetime('now')` columns print "set").
+Hooks (stubbed, recorded): `patSave`, `tbRows`, `notify`, `writeSkips` (records whether the transaction was already committed), `windowState`,
+`lateHeldRows`, `lateCheck`, `lateInsert`, `limitRefusal`, `lockUnitCore`. `leaderLog` is the real writer into `activity_log`.
+`tests/test_yearend_3b2.py` runs 258 Python MUTANTS (each must change a case tagged with its guard) plus 11 EQUIVALENT ones, each with its proof.
+Quirks kept as-is: `_tb_round_open`'s `.get(st, default)` is unreachable; a reminder writes nothing before `notify`, so its rollback cannot be seen; a label over
+464 characters makes the late-pass reason too long and the open fails; a reminder with `queued=0` still stamps `reminded_at` but returns False;
+open calls `writeSkips` after the commit; the whole-group path inserts lock rows for the other units and for "" when someone has no unit; a held
+pass is only ever extended. The TS part is slice 3b-2 TS.
+
+## Slice 3b-2 TS (Talent Box Round 2 writers)
+
+`packs/performance/onehr/yearend-tbox-round2-write-service.ts` (+ `MemoryRound2WriteStore`) is held to `fixtures/yearend-3b2-cc994df2.json` by
+`test/onehr-yearend-3b2.test.ts`: 212 of 212 cases match (part A, `a1787173e`; the Opus review fixes added 3 cases). Part B: about 230 hand-written TS source mutants (`loadAny` edits,
+each `from` must match exactly once; helper-module tags via `over`) kill 205 of the 206 guard tags; 1 is EQUIVALENT with its proof: `rm-rows` (with
+no rows, `roundState` is none, so the open check refuses with the same words). The memory store now returns row copies, as Python's does, so
+`op-notify-fresh` is a killed mutant. 422 tests.
+
+## Slice 3b-3 oracle (part 1 of 2)
+
+`yearend_3b3.py` runs OneHR's real Talent Box Round 2 fit rule (`_tb_round_fit`, `_tb_round_fit_words`, the `_pm_calib_fit_moves` shim, which is not the real rule), Apply all (`_tb_round_fit_apply`, `_tb_fit_apply_core`), the Round 2 routes and `_tb_round_reply`, `_tb_round_form`, `_tb_r1_note` on synthetic sqlite worlds at cc994df2. `cases_yearend_3b3.py` writes `cases-yearend-3b3.json`; the fixture `fixtures/yearend-3b3-cc994df2.json` is derived by running, never hand-edited.
+
+- Run: `python3 scripts/onehr-parity/yearend_3b3.py [--check]`; tests: `python3 -m unittest scripts/onehr-parity/tests/test_yearend_3b3.py` (about 165 s).
+- 217 cases. The unittest holds every guard tag to a Python mutant (all caught) and 3 EQUIVALENT entries (whole fixture unchanged). Five tags are documentary (`DOCUMENTARY`): positive tags and the unit gates that live in 3b-2's `_tb_round_actor`.
+- The read model is left for part 2.
+
+## Slice 3b-3 oracle (part 2a: the Round 2 read model)
+
+`yearend_3b3b.py` runs OneHR's real read-model defs at cc994df2 on synthetic sqlite worlds: `_tb_rounds_for_bg`, `_tb_round_open_pushed`, `_tb_round1_view`, `_tb_round_day`, `_tb_round_pushed`, `_tb_round_unit_view`, `_tb_round_bg_view`, `_tb_round_steps`, `_tb_round_perf_curve`, `_tb_round_pat_words`, `_tb_round_brief`, `_tb_round_say`, `_tb_r2_curve_dict`, `_tb_r2_as_round1`, with `_tb_initials`, `bgceo_box_sql` and the calibration gap helpers run as the real code. `cases_yearend_3b3b.py` writes `cases-yearend-3b3b.json`; the fixture `fixtures/yearend-3b3b-cc994df2.json` is derived by running, never hand-edited.
+
+- Run: `python3.11 scripts/onehr-parity/yearend_3b3b.py [--check]`; tests: `python3.11 -m unittest scripts/onehr-parity/tests/test_yearend_3b3b.py` (about 290 s).
+- 194 cases. 187 Python mutants (each must change a case carrying its guard tag), 20 EQUIVALENT entries each with its proof (whole fixture unchanged), 8 documentary tags (`DOCUMENTARY`: the line has no mutant that changes a result, or sits in Python itself).
+- Shims (every call recorded): `calibration_population_sql`, `calib_tolerance`, `calib_tol_size`, the journey scope helpers, `leader_ability_off`, `url_for`, `request`; see the file header. Not here (part 2b): `_tb_round_decorate`, `_tb_admin_round`.
