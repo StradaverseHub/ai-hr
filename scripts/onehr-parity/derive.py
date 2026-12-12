@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python3.11
 """Re-derive the scorer fixtures from the parity manifest (ai-hr rewrite, P1 slice 1).
 
 Reads parity-manifest.json (the extracted source) and cases.json (inputs only), runs every case through the extracted

@@ -1,6 +1,6 @@
 """Performance Core slice E: Help's fixed answers re-derive exactly from OneHR's own code, and every guard is falsified.
 
-Run: python3 -m unittest discover -s scripts/onehr-parity/tests -v
+Run: python3.11 -m unittest discover -s scripts/onehr-parity/tests -v
 Needs the OneHR checkout (ONEHR_REPO, default the sibling leadership-360-staging); skipped when it is absent.
 """
 import copy

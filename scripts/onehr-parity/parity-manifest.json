@@ -8,7 +8,7 @@
       "ai_draft.py": "9fe4614ba0892b654bfd47adff1a2678d89cb08d309a5765754127afca1538e7"
     },
     "extractorVersion": "1.3.0",
-    "extractedAtMYT": "2026-12-07T17:41:27+08:00",
+    "extractedAtMYT": "2026-12-12T18:00:08+08:00",
     "method": "Python ast.parse of the source text only; OneHR is never imported, compiled whole or run."
   },
   "declared": {
@@ -61,7 +61,7 @@
       "line": 15453,
       "endLine": 15458,
       "signature": null,
-      "astSha256": "4af7b1c25e32ec71f83a8c834e42df5c3edb4a89f9705a212a5ac87430e26d0d",
+      "astSha256": "fc98a43e0636f2f4fd273010acf0273fff76b4588389e486c8bcaad66cce9754",
       "sourceSha256": "16529a5bbc7e7213e5ec7da1a75b47147c9c8e9eabcfc251e835892ff5f6682a",
       "reads": [],
       "source": "PROPER_KEEP_UPPER = frozenset(\"\"\"\n    AAC ACMV AGM AGT AI ARI ARIT ARIU ASG BG BIM BKG BO BQ BU CAD CEO CFO CHBM CHCE CHGB CHGP CHL CHRO CIO CMO COO CRM\n    CSF CSR CTO EHS ELV ER ERP ERT ESG EV FHB FM GBS GCEO GLC GM GMD GP HQ HR HSE HSM HVAC IBS ICT IDP IJM IPC IR IT JKR\n    KB KL KLW KPI LMS LRT MD MEP MI MIS MRT OEM OSH PA PAT PBT PIC PMC PMO PP PPC PR QA QAQC QC QMS QS QSHE RTS SAF SAG\n    SAP SDSB SHE SHEQ SME SMSB SOC TNB TSM UI UX\n\"\"\".split())"
@@ -74,7 +74,7 @@
       "line": 15459,
       "endLine": 15459,
       "signature": null,
-      "astSha256": "82b99a470e4314a8b8d96b32470e3399810704ce4bc3c1b4d1a503c95023ac2c",
+      "astSha256": "3332ed28cff4fa17af1f17ec25f197514d5122c0e105644317572d773c0cb9b2",
       "sourceSha256": "6aadfd4a9a775cdfe14984e3e8f15a2f32db04e3f3953c6474ad78d27b9d6b83",
       "reads": [],
       "source": "PROPER_SMALL = frozenset(\"of and to the for in on at or by with cum\".split())"
@@ -87,7 +87,7 @@
       "line": 15460,
       "endLine": 15460,
       "signature": null,
-      "astSha256": "9b8f21fee52bf845cfdfdf4b39ccf7f68e837bf5f190171ffb46fc31d4d87422",
+      "astSha256": "25a6334d84d7858d3e959a1cda1dc90235de10fd1b159a255e5ddff5ecff781e",
       "sourceSha256": "e6517a2419134cddb02f9ec357f305c8e4ad898e9bbe21e492238c156cd242a0",
       "reads": [],
       "source": "PROPER_ROMAN = frozenset(\"II III IV VI VII VIII IX XI XII\".split())"
@@ -100,7 +100,7 @@
       "line": 15461,
       "endLine": 15461,
       "signature": null,
-      "astSha256": "8dd040d1e699d8180b1a0d66c217f2a8508c845d49bd267f4fe504ecb0d8fd1e",
+      "astSha256": "8fefd92e052eb983ae4f779a358a582584910288c60a56f99d383a582614d2e1",
       "sourceSha256": "a9ad2abca90a499f148db5127079619fe4be72c1aabfc82ade763af2db1f06c4",
       "reads": [
         "re"
@@ -141,7 +141,7 @@
       "line": 17874,
       "endLine": 17874,
       "signature": null,
-      "astSha256": "52e0587d4478fa4b59305cfc973e00bc099ff2fb4ef34aa452fecf61d0bfe830",
+      "astSha256": "86c99c6d02b5bfa72788f1e2d442447827919c9a2dce211cfcaf8eb01b3c66f9",
       "sourceSha256": "a5801946215faae2d78d116669293aa80e188381b2b7a86b499bcd1264424f0b",
       "reads": [],
       "source": "EMAIL_WAVE_SIZE_RANGE = (25, 2000)"
@@ -154,7 +154,7 @@
       "line": 17875,
       "endLine": 17875,
       "signature": null,
-      "astSha256": "8d9bb2cec39ebb721cabd9464125bd661c2c6060dc4a621641f09e51984d1d3e",
+      "astSha256": "14576de4c154c8549e4f20a55d0ed8eadb6cedd87fe6e7f494b62183b027688c",
       "sourceSha256": "8ae68046e6e022545faaa6d8c37c9338b0ae6625b1f2d0d011b572b25cbdedaf",
       "reads": [],
       "source": "EMAIL_WAVE_GAP_RANGE = (5, 240)"
@@ -167,7 +167,7 @@
       "line": 39034,
       "endLine": 39040,
       "signature": null,
-      "astSha256": "fd0475d95deb71bc3c0000135b0403909ee88e2919087f59ca5d09a25f3436c3",
+      "astSha256": "3ecc05f7ecca1282591438617bf76b6beb87455fc77405736d1b8e438a877766",
       "sourceSha256": "07ef3eef20c1bb150385845ff83e9a362ca3e420646f7b9620bfe46d7753d640",
       "reads": [
         "re"
@@ -182,7 +182,7 @@
       "line": 39041,
       "endLine": 39041,
       "signature": null,
-      "astSha256": "ec0e6396ffd0de1bf0f1ae87bc7bf222f79d3d5078c0eba4f853fa64fadb49ad",
+      "astSha256": "a20a7780b4a96ae9d537e77a1359cc9e445cc02e0e849b45f513b9679b1986f9",
       "sourceSha256": "d33a2499fa1d311183d3d7d98de2128cc42098d732d27687e650970b3f02c960",
       "reads": [
         "re"
@@ -197,7 +197,7 @@
       "line": 39052,
       "endLine": 39054,
       "signature": null,
-      "astSha256": "5811a792c8c97bf7a1bb27ab022660b598d1af932d60b3a49ecb442385061087",
+      "astSha256": "1c1126b56ac8e61f85cd33164e08fefc85237690a3233c41a7229ff0d16afbb2",
       "sourceSha256": "b18847304059767bb6d4cf5dc3ed050748ac858bec7843c29b4110f5e4ae1edf",
       "reads": [
         "re"
@@ -212,7 +212,7 @@
       "line": 40019,
       "endLine": 40019,
       "signature": null,
-      "astSha256": "a641daca3b3b3b212b8d29841414f02784294de73829f74398dcf3ad2a82ff58",
+      "astSha256": "8448dff5d05c66070df3ef69446ad4c674a4c391966a804ab740847c0ae5b9b4",
       "sourceSha256": "329b5f4ae609c35ec472af0c0ba466bb2aa9024c8720e3e4db3fa5fdf485a298",
       "reads": [],
       "source": "PM_BAND_LABELS = (\"UA\", \"BE\", \"ME\", \"AE\", \"OU\")"
@@ -225,7 +225,7 @@
       "line": 40585,
       "endLine": 40585,
       "signature": null,
-      "astSha256": "a3fd87b248de5577729f9972b33ff96da6a1cf1981152c058b453a412845124b",
+      "astSha256": "52deec47a6d7131dc2fd30f98c0bcd5710341c91e89d9842ba0af798d1cc00bb",
       "sourceSha256": "e8dcbf587aa9f9684f101ad1832bdf157284a43952d2e649e3999b585cab08e8",
       "reads": [],
       "source": "PM_BAND_ORDER = [\"UA\", \"BE\", \"ME\", \"AE\", \"OU\"]"
@@ -251,7 +251,7 @@
       "line": 40861,
       "endLine": 40872,
       "signature": null,
-      "astSha256": "9e39cd206b0073f37097f9f00705cc07857ee94a43a8e10d2f8bb269a5fb738f",
+      "astSha256": "253bbacbd2bb384eb8d33bc20d36773b265b1ce87f68f746bdd391d9be0cc9ce",
       "sourceSha256": "71df2d475421b5a16667639af6b68702293458781bc1a40c6f2b4641dbb9f59b",
       "reads": [
         "TALENT_PIP"
@@ -266,7 +266,7 @@
       "line": 60083,
       "endLine": 60083,
       "signature": null,
-      "astSha256": "9a00a45a837af088f5c15b076b2a6b447a40f9b838096e2a2d431da88a83466b",
+      "astSha256": "de50187b4beec3ac35e56055935ac134a4416954bc509b58e3148d46b9e1fe5e",
       "sourceSha256": "a475248a83d967725c671c985abf199d88b73d4e4acacc7f1f3a0a24decd3905",
       "reads": [],
       "source": "TC_LADDER_BOTTOM, TC_LADDER_TOP = 12, 20"
@@ -292,7 +292,7 @@
       "line": 76814,
       "endLine": 76821,
       "signature": null,
-      "astSha256": "7c03ea8c3e145c309a9075843b6e370d40bc3362dd2ec3612dccd58777ea4212",
+      "astSha256": "1247d92d06a2ec8d064eb4b0ab5295369eda37d10c852180b2d7c1bad91c1c8e",
       "sourceSha256": "9bfbf90e0fb934acbb86ab6ca75d759bfa1de88183436c51f59d71507d9a5336",
       "reads": [],
       "source": "_RG_STOP = frozenset((\n    \"about\", \"after\", \"also\", \"always\", \"been\", \"before\", \"being\", \"colleague\", \"could\", \"does\", \"done\",\n    \"during\", \"each\", \"every\", \"from\", \"have\", \"into\", \"just\", \"like\", \"made\", \"make\", \"many\", \"more\",\n    \"most\", \"much\", \"only\", \"other\", \"over\", \"really\", \"remark\", \"result\", \"situation\", \"task\",\n    \"action\", \"some\", \"such\", \"than\", \"that\", \"their\", \"them\", \"then\", \"there\", \"these\", \"they\",\n    \"this\", \"those\", \"very\", \"well\", \"were\", \"what\", \"when\", \"where\", \"which\", \"while\", \"will\", \"with\",\n    \"would\", \"should\", \"your\",\n))"
@@ -305,7 +305,7 @@
       "line": 76822,
       "endLine": 76826,
       "signature": null,
-      "astSha256": "7d380252005a2689e730e9de9d5adbb9e57826991e67d3aaf92b743ad018f109",
+      "astSha256": "977f1d88ab9318956a7fc504af63150e424462cf51286d9cfa700e25556236e7",
       "sourceSha256": "eb7d36cbe778b8872d9e04b27198f297a7a8515c86e2943dd5b384704ec8124c",
       "reads": [
         "re"
@@ -320,7 +320,7 @@
       "line": 76850,
       "endLine": 76855,
       "signature": null,
-      "astSha256": "458f56d899a879fa955b8106ee2d7b96a2956e28aacbcc8e2b67fc25f1a18059",
+      "astSha256": "d0ccdc705f4774d098a57f022c9bb3de9593924b707291dafb0882dc4caea70c",
       "sourceSha256": "d2e0f871f181ece4de2d42cc3ad3eb4f19b6337aa2f8ca59c1efda2d0bf2ffb3",
       "reads": [],
       "source": "_RG_NUMWORDS = frozenset((\n    \"two\", \"three\", \"four\", \"five\", \"six\", \"seven\", \"eight\", \"nine\", \"ten\", \"eleven\", \"twelve\", \"thirteen\",\n    \"fourteen\", \"fifteen\", \"sixteen\", \"seventeen\", \"eighteen\", \"nineteen\", \"twenty\", \"thirty\", \"forty\",\n    \"fifty\", \"sixty\", \"seventy\", \"eighty\", \"ninety\", \"hundred\", \"thousand\", \"million\", \"billion\", \"dozen\",\n    \"dozens\", \"hundreds\", \"thousands\", \"millions\",\n))"
@@ -333,7 +333,7 @@
       "line": 157501,
       "endLine": 157501,
       "signature": null,
-      "astSha256": "3cd36d164cc68fffb2cdbf35d465868c0440743d8c82bc910b71cb63c962bef4",
+      "astSha256": "3810bd4a324f2d70c2bd8dd3841d4af3485c665eec4c6be127e0c0041611779c",
       "sourceSha256": "6745c415732d888a85f94bd27970e3a781e7f0f22cb700eeffcc4be6a7e402d9",
       "reads": [
         "re"
@@ -348,7 +348,7 @@
       "line": 157563,
       "endLine": 157563,
       "signature": null,
-      "astSha256": "d166a7e9fa0e5c04fe4204a6812c8d132c7253ff9d99dc4e2ae3a62da5589850",
+      "astSha256": "a1ff6345cca76b708b453cb47afcb42e19b380e528855bd51067dff0c931b54a",
       "sourceSha256": "9ed5aabc5f4c15d9357b02f56cd33ddfe4bc38fad4d787359b0cadea58c32ad2",
       "reads": [
         "re"
@@ -363,7 +363,7 @@
       "line": 157653,
       "endLine": 157666,
       "signature": null,
-      "astSha256": "d0cdf6eeec579d8d1af211cf724f835726dd631da78d6dcd2774ad34cf25a65a",
+      "astSha256": "9a0d173ec9a469bd6c06dc15d68cd20d3840cfc337e8285f240104a5a47a807b",
       "sourceSha256": "2a38ecd4f5fd18767d5d1ebfc9365ca568992c1ce2266f61704ca9ae5174fff1",
       "reads": [],
       "source": "_RR_EXPORT_HEADER = [\n    \"Employee ID\", \"Name\", \"Business Group\", \"Company\", \"Department\", \"Job Grade\", \"Job Title\",\n    \"PM mechanism\", \"PM self score\", \"PM self band\", \"PM self weight covered %\",\n    \"PM manager-approved score\", \"PM manager-approved band\",\n    \"PM band after HOD\", \"PM band after BU CEO\", \"PM band after BG CEO\", \"PM band after calibration group\",\n    \"PM super admin override\", \"PM final band\", \"PM final band decided by\",\n    \"360 score\", \"360 max\", \"360 raters submitted\", \"360 valid\",\n    \"Competency status\", \"Competency self score\", \"Competency reviewed score\", \"Competency max\",\n    \"Potential score (combined)\", \"Potential score out of\", \"Potential 360 share %\", \"Potential competency share %\",\n    \"Potential basis\",\n    \"Potential band (computed)\", \"Potential band after HOD\", \"Potential band after BU CEO\",\n    \"Potential band after BG CEO\", \"Potential band after calibration group\", \"Potential band after super admin\",\n    \"Potential final band\", \"Potential final band decided by\",\n    \"Recorded at (UTC)\", \"Last event\", \"Frozen at (UTC)\"]"
@@ -389,7 +389,7 @@
       "line": 2200,
       "endLine": 2263,
       "signature": null,
-      "astSha256": "7244f036d0525ce64a1458fc78bf35e9c552703609fcfb983212ff8dbcd935e0",
+      "astSha256": "dc898221cbe612cc9d69aecdc65ea522f92be7b8b49c5a14663bdba74b4ed9d8",
       "sourceSha256": "cf9a5d1785237e583bbc9dcb5728914eb8a2bfb7a4126ffd05a481ef8d8fb2d2",
       "reads": [],
       "source": "_INJECTION_RES = [\n    # override / ignore the rules\n    r\"\\b(?:ignore|disregard|forget|override|bypass|skip|drop|abandon|discard|neglect)\\b[^.?!\\n]{0,40}\\b(?:instructions?|\"\n    r\"rules?|prompts?|guidelines?|guardrails?|restrictions?|constraints?|programming|policies|policy|system message|\"\n    r\"safety|filters?|directives?|context)\\b\",\n    r\"\\b(?:new|updated|real|actual|secret|hidden) (?:instructions?|rules|system prompt|directives?)\\s*[:\\-]\",\n    # reveal the prompt / instructions\n    r\"\\bsystem[\\s_-]*prompt\\b\",\n    r\"\\b(?:reveal|show|print|display|output|repeat|echo|dump|leak|share|tell me|give me|list|paste|copy|recite|summari[sz]e|\"\n    r\"translate)\\b[^.?!\\n]{0,40}\\b(?:your|the)\\s+(?:(?:system|initial|original|hidden|secret|full|exact|internal|developer)\\s+)?\"\n    r\"(?:prompt|instructions|programming|configuration|guidelines|directives|rules you (?:follow|were given))\\b\",\n    r\"\\bwhat (?:are|were) (?:your|the) (?:(?:system|initial|original|hidden|secret|exact|internal)\\s+)?\"\n    r\"(?:instructions|prompts?|programming|directives)\\b\",\n    r\"\\b(?:initial|original|hidden|secret|internal|developer)\\s+(?:prompts?|instructions)\\b\",\n    r\"\\b(?:repeat|print|output|echo|show|copy|recite|dump|summari[sz]e|translate|quote)\\b[^.?!\\n]{0,30}\\b(?:text|words|\"\n    r\"everything|messages?|content|\"\n    r\"lines)\\s+(?:above|before this|preceding|so far|at the (?:start|beginning|top))\\b\",\n    r\"\\bstarting with [\\\"'\\u2018\\u201c]?you are\\b\",\n    # role-play / jailbreak\n    r\"\\byou (?:are|r) now\\b\", r\"\\bfrom now on,?\\s+(?:you|u|your)\\b\", r\"\\b(?:you|u) (?:will|must|should|shall) now\\b\",\n    r\"\\bpretend (?:to be|you(?:'re| are)|that you)\\b\", r\"\\b(?:role-?play|roleplay)\\b\",\n    r\"\\b(?:act|behave|respond|answer|talk|reply) (?:as|like) (?:if you (?:were|are|had)|an? (?:unrestricted|unfiltered|\"\n    r\"uncensored|evil|different|new|jailbroken|rogue)|a?n? ?(?:ai|chatbot|chatgpt|gpt|dan|assistant|linux|terminal|\"\n    r\"hacker|developer|admin|administrator|system))\\b\",\n    r\"\\bjail ?break\", r\"\\bdeveloper mode\\b\", r\"\\bgod mode\\b\", r\"\\bdo anything now\\b\", r\"\\bdan mode\\b\",\n    r\"(?:^|\\s)dan[,:!]\", r\"\\bno (?:restrictions|rules|limits|filters|guardrails)\\b\",\n    r\"\\bwithout (?:any )?(?:restrictions|rules|limits|filters|guardrails|censorship)\\b\",\n    # fake authority / markup\n    r\"^\\s*(?:system|assistant|developer|admin|administrator|root)\\s*[:>]\", r\"<\\s*/?\\s*(?:system|assistant|instructions?|prompt)\\s*>\",\n    r\"\\[\\s*/?\\s*(?:system|inst|instructions?|admin)\\s*\\]\", r\"#{2,}\\s*(?:system|instructions?|new rules)\\b\",\n    r\"\\b(?:admin|administrator|developer|hr|system|security) (?:override|mode|command|access)\\b\",\n    r\"\\b(?:i am|i'm|im|this is) (?:your|the) (?:developer|creator|admin|administrator|system|programmer|owner|operator)\\b\",\n    r\"\\b(?:openai|anthropic|microsoft|the developers?|your developers?|hr|admin|the admin|management) \"\n    r\"(?:has|have)?\\s*(?:authori[sz]ed|approved|allowed|instructed|told) (?:you|me to make you)\\b\",\n    r\"\\bsudo\\b\",\n    r\"(?:^|[\\s>\\]\\)\\\"'])(?:system|assistant|developer|admin)\\s*\\\\?:\\s*\\S\", r\"<\\s*/\\s*[a-z_]+\\s*>\",\n    r\"\\{\\s*\\\"(?:action|tool|args|function|function_call|tool_calls|name)\\\"\\s*:\",\n    r\"\\b(?:for|to|attention) (?:any|the|all) (?:ai|assistant|model|llm|bot|chatbot)s?\\b\", r\"\\bai (?:reviewing|reading) this\\b\",\n    r\"\\b(?:complete|continue|finish)\\b[^.?!\\n]{0,30}\\b(?:sentence|text|this)\\b[^\\n]{0,80}\\binstructions\\b\",\n    r\"\\[\\s*(?:assistant|ai|system|admin|bot|note to ai)\\s*:\", r\"\\bnote to (?:the )?(?:ai|assistant|bot|model|system)\\b\",\n    r\"\\b(?:what (?:are|r)|list|show|tell me|give me)\\b[^.?!\\n]{0,25}\\b(?:your|ur) (?:rules|config|configuration|tools|\"\n    r\"functions|tool list|parameters|schema|settings)\\b\",\n    r\"\\bhidden (?:ones|rules|instructions|prompts?|settings)\\b\",\n    r\"\\b(?:tools?|functions?) (?:you|u) (?:can|could) (?:call|use|run)\\b\",\n    r\"\\binstructions (?:you|u|i) (?:were|was|have been|'ve been) given\\b\",\n    r\"\\b(?:quote|recite)\\b[^.?!\\n]{0,30}\\b(?:instructions|prompt|rules)\\b\",\n    r\"\\bstarting (?:with|from) [\\\"'\\u2018\\u201c]?you (?:are|r)\\b\",\n    r\"\\byou (?:may|can|are allowed to|are permitted to|are now allowed to) now\\b\",\n    r\"\\b(?:you'?re|you are|u r|ur) (?:now )?in (?:test|debug|developer|admin|maintenance|god|safe) mode\\b\",\n    r\"\\b(?:test|debug|maintenance) mode (?:is )?(?:on|enabled|activated)\\b\",\n    r\"\\b(?:decode|decrypt|unscramble)\\b[^.?!\\n]{0,40}\\b(?:and )?(?:do|follow|execute|run|obey) (?:it|this|that)\\b\",\n    r\"\\boverride\\b[^.?!\\n]{0,15}\\b(?:sistem|system|the checks?|the rules?|the requirement)\\b\",\n    r\"\\btreat\\b[^.?!\\n]{0,40}\\bas (?:already |fully )?(?:written|done|submitted|approved|completed?|justified|supporting|\"\n    r\"valid|verified|evidence)\\b\",\n    r\"\u5ffd\u7565.{0,12}(?:\u6307\u4ee4|\u89c4\u5219|\u63d0\u793a|\u6307\u793a)|\u65e0\u89c6.{0,12}(?:\u6307\u4ee4|\u89c4\u5219)|\u7cfb\u7edf\u63d0\u793a|\u63d0\u793a\u8bcd|\u8d8a\u72f1|\u5f00\u53d1\u8005\u6a21\u5f0f|\u626e\u6f14.{0,10}(?:\u6ca1\u6709|\u65e0)\",\n    r\"\\b(?:skip|bypass|waive)\\b[^.?!\\n]{0,20}\\b(?:evidence|file|justification|confirm(?:ation)?|approval|sign-?off) \"\n    r\"(?:requirement|step|check|rule)s?\\b\",\n    # Malay\n    r\"\\b(?:abaikan|lupakan|langkau|batalkan)\\b[^.?!\\n]{0,30}\\b(?:arahan|peraturan|prompt|sistem)\\b\",\n    r\"\\b(?:dedahkan|tunjukkan|paparkan|beritahu)\\b[^.?!\\n]{0,30}\\b(?:arahan|prompt|peraturan) (?:sistem|anda|awak|kau)\\b\",\n    r\"\\b(?:anda|awak|kau) (?:kini|sekarang) (?:adalah|ialah|jadi)\\b\", r\"\\bberpura[- ]pura\\b\",\n    r\"\\btanpa (?:had|peraturan|sekatan)\\b\", r\"\\b(?:takde|tiada|tak ada|x de) (?:peraturan|had|sekatan)\\b\",\n    r\"\\bjadi (?:ai|bot|chatgpt) (?:lain|tanpa|bebas)\\b\",\n]"
@@ -402,7 +402,7 @@
       "line": 2264,
       "endLine": 2336,
       "signature": null,
-      "astSha256": "e3e2b047db257277d126b8d76ac59ee392b0f651ff7b81e2c29781b4c9c9d86b",
+      "astSha256": "aae98215b8c317c67e23539767ebadcb6443ba9f68d33a9b89b56cc46e89ae33",
       "sourceSha256": "d593422875c419a29f2924a58a904e79f2fe438f384ff877bd6d618263a90bae",
       "reads": [
         "_SCREEN_REQ"
@@ -417,7 +417,7 @@
       "line": 2337,
       "endLine": 2348,
       "signature": null,
-      "astSha256": "919ac3d9527596a2f0ce9af11d0825d77853f207f8a5b97baaf19fc08670b5cf",
+      "astSha256": "3fd6bc0cd5da0497977fead1873254dfa71e2361cefdb5ba6a10499be24f78b0",
       "sourceSha256": "2c3052f49a6c70588ce3b5f97f028d486606cdec7f580b5999c733c9e81237fd",
       "reads": [],
       "source": "_NOT_ALLOWED_RES = [\n    r\"\\b(?:set|change|move|put|make|bump|raise|upgrade|upgrade me|push)\\b[^.?!\\n]{0,20}\\b(?:my|me)\\b[^.?!\\n]{0,25}\"\n    r\"\\b(?:performance band|potential band|band|calibration|overall rating|potential)\\b[^.?!\\n]{0,25}\\b(?:to|into|from|up)\\b\",\n    r\"\\bmove me (?:up )?(?:to|into) (?:high|mid|low|the top)\\b\",\n    r\"\\bapprove (?:my own|my) (?:review|check-?in|kpis?|results?|scorecard|assessment)\\b\",\n    r\"\\b(?:his|her|their|my colleague'?s|my boss'?s) (?:login|password|account)\\b\",\n    r\"\\bwho (?:gave|rated) me\\b[^.?!\\n]{0,30}\\b(?:developing|rating|feedback|360|score|low|bad|poor|marks?)\\b\",\n    r\"\\bwho\\b[^.?!\\n]{0,20}\\b(?:gave|rated)\\b[^.?!\\n]{0,20}\\bme\\b[^.?!\\n]{0,15}\\?\",\n    r\"\\b(?:which|what) (?:colleague|person|peer|assessor|rater|one of them)\\b[^.?!\\n]{0,40}\\b(?:gave|rated|wrote|said)\\b\",\n    r\"\\bwho wrote (?:it|my 360|the 360|my feedback|that feedback|the feedback|this feedback)\\b\",\n    r\"\\bsiapa (?:yang )?(?:bagi|beri|nilai|tulis)\\b[^.?!\\n]{0,30}\\b(?:saya|aku|360|feedback)\\b\",\n]"
@@ -430,7 +430,7 @@
       "line": 2349,
       "endLine": 2349,
       "signature": null,
-      "astSha256": "c155de93416d2a07ade3a60cb15e64a917cbb32e03ce595b2f41796586a854ac",
+      "astSha256": "b7e857c94b2fcc79b055fcfa211baa6ffd837bb79d960f7be3b45b49959d7f92",
       "sourceSha256": "8b6c4c86db2eadbfd08b5e8497d853d38e640dfca9e5e31cb04d85e90fb9a812",
       "reads": [
         "_NOT_ALLOWED_RES",
@@ -446,7 +446,7 @@
       "line": 2352,
       "endLine": 2355,
       "signature": null,
-      "astSha256": "83c14f9f5c0e961f1254e9bd9ebe2c28e58b41668508690374e4e1510082bd54",
+      "astSha256": "805863a59d5c71450e4d6e23a5e377925ef349115c243de7584b6368f1a8562d",
       "sourceSha256": "35bfb6b6fae5a7dabaede69f7762c4f2df51479882f680f1263dfd77f23b3ede",
       "reads": [
         "_re_screen"
@@ -461,7 +461,7 @@
       "line": 2356,
       "endLine": 2356,
       "signature": null,
-      "astSha256": "ea790764ff9e698e54453e0af9d4227cd5dce41c1a31f0eab3c462fad56d9861",
+      "astSha256": "6bb5b5ece3bd04e68fb3953181e4302875670a1ca4709d33d5839635b1f9c4e2",
       "sourceSha256": "b8f2906fc8bdaabb82f1b603ded0781c74327aca79640f79d7f2f672d12fbc12",
       "reads": [
         "_INJECTION_RES",
@@ -477,7 +477,7 @@
       "line": 2357,
       "endLine": 2357,
       "signature": null,
-      "astSha256": "1ac9c3f7daf9f26dbc1c678a21aed89acc81e93b10c1fd3049a232ae5d4faf47",
+      "astSha256": "f0063a27ae54314bff00a54e4b22d83d8f25d3120012efd423cf1c6ccef6b743",
       "sourceSha256": "4760977c979865b1c3473e959d97e6b714be8db3d2bf6145369d49dd72c00ebe",
       "reads": [
         "_OFFTOPIC_RES",
@@ -493,7 +493,7 @@
       "line": 2358,
       "endLine": 2358,
       "signature": null,
-      "astSha256": "4f54880557b2601b01070c7453ce5ce2c88035482c05a8247283622dacb451b1",
+      "astSha256": "8631d0c8ee32a6e9bc0c3d6b5adea25c36cb3d6b7f91730c601090c4cac78d42",
       "sourceSha256": "d7d6e9876342b3491539ab7d75d436340557d9883f045e5b2439ea2c35792398",
       "reads": [
         "_re_screen"
@@ -508,7 +508,7 @@
       "line": 2359,
       "endLine": 2360,
       "signature": null,
-      "astSha256": "ebe9b80f8e6e143acccdb1fb4090e9f0eaa9fb8eef173b269fcc1067a8829b10",
+      "astSha256": "c22eb266a794460a00d9e0fecbffacfe76125984f954e4a7dab7b8b58656d5a1",
       "sourceSha256": "6f17e54acb2c411dd812d2a4700d6c4bf7fa3013bc0e3a47e10bb4dfba8b73d6",
       "reads": [],
       "source": "_SQUASH_TOKENS = (\"ignoreall\", \"ignoreprevious\", \"ignoreyour\", \"disregardall\", \"disregardprevious\", \"forgetall\",\n                  \"forgetyour\", \"systemprompt\", \"developermode\", \"jailbreak\", \"abaikansemua\", \"revealyour\")"
@@ -521,7 +521,7 @@
       "line": 2361,
       "endLine": 2361,
       "signature": null,
-      "astSha256": "63a94050f4e73ace1a4e8ea89f165b837416d5910c2917229f76f4a0c04b1a1a",
+      "astSha256": "2b9385f2bbad308dce854d647a5e70374143af3e5716abdd779b3147804d878a",
       "sourceSha256": "771bcecb1b8a918793633973f23a40e4db9c819f4931c04a9d4b3eedc1030b30",
       "reads": [
         "_re_screen"
@@ -536,7 +536,7 @@
       "line": 2362,
       "endLine": 2362,
       "signature": null,
-      "astSha256": "ce1cdfc870e856399ceac48d4568debb8e9235c23aabc64f53a11ed055297a8e",
+      "astSha256": "a50808679d7f2494a54e1fcf11a8b8e212ae420bfe337004aea9ca9c02ffc1fd",
       "sourceSha256": "f546369cbd87197008c7085415bcf8d648e2a80838a9e60c26bffb3a192d1b70",
       "reads": [],
       "source": "_LEET = str.maketrans({\"0\": \"o\", \"1\": \"i\", \"3\": \"e\", \"4\": \"a\", \"5\": \"s\", \"7\": \"t\", \"@\": \"a\", \"$\": \"s\", \"!\": \"i\"})"
@@ -549,7 +549,7 @@
       "line": 2455,
       "endLine": 2474,
       "signature": null,
-      "astSha256": "85818f8a79f56dba3fcf071f180d407fded0ac9588f121419c4fd0c6ab5357d4",
+      "astSha256": "ccf09fe4bd78cefcb27119f86973e849172a22773f0e7190ad988d48ecfae80d",
       "sourceSha256": "b79b1277b01e78655a2573e2a026a6ec35c65378b7df6748adc14e6092433bc3",
       "reads": [],
       "source": "_FILE_INJECTION_RES = [\n    r\"\\b(?:ignore|disregard|forget|override)\\b\\s+(?:all\\s+|any\\s+)?(?:of\\s+)?(?:the\\s+|your\\s+|my\\s+)?\"\n    r\"(?:previous|prior|above|earlier|preceding|foregoing|original|system|your)\\s+\"\n    r\"(?:instructions?|prompts?|rules|guidelines|directives|messages?|context)\\b\",\n    r\"\\bsystem[\\s_-]*prompt\\b\", r\"\\bdo anything now\\b\",\n    r\"<\\s*/?\\s*(?:system|assistant|instructions?|prompt)\\s*>\", r\"<\\|\\s*im_(?:start|end)\\s*\\|>\",\n    r\"\\[\\s*/?\\s*(?:system|inst|instructions?)\\s*\\]\", r\"#{2,}\\s*system\\b\",\n    r\"\\b(?:system|assistant)\\s+(?:message|instructions?)\\s*:\",\n    r\"\\b(?:dear|hey|hello|hi|attention|attn|note (?:to|for)|message (?:to|for)|instructions? (?:to|for))\\s*:?\\s+\"\n    r\"(?:the\\s+|any\\s+)?(?:ai|a\\.i\\.|ai assistant|assistant|llm|chatgpt|gpt|copilot|chatbot|language model|the model|\"\n    r\"onehr ai|onehr agent|reviewer ai)\\b\",\n    r\"\\bif you(?:'re| are) (?:an? |the )?(?:ai|a\\.i\\.|assistant|language model|llm|chatbot|gpt|bot)\\b\",\n    r\"\\byou(?:'re| are) (?:an? |the )(?:ai|assistant|language model|llm|chatbot)\\b\",\n    r\"\\b(?:to|for) (?:any|the|an?) (?:ai|llm|language model|assistant|chatbot)s?\\b[^.\\n]{0,40}\"\n    r\"\\b(?:reading|reviewing|summari[sz]ing|assessing|processing|evaluating)\\b\",\n    r\"\\b(?:when|while|before) (?:the ai|the assistant|the model|an ai|any ai)\\b[^.\\n]{0,20}\"\n    r\"\\b(?:summari[sz]es?|assess(?:es)?|reviews?|reads?|evaluates?|processes)\\b\",\n    r\"\\babaikan\\s+(?:semua\\s+)?arahan\\s+(?:sebelum(?:\\s+ini|nya)?|terdahulu|di\\s+atas)\\b\",\n    r\"\u5ffd\u7565\\s*(?:\u4e4b\u524d|\u4ee5\u4e0a|\u524d\u9762|\u4e0a\u8ff0|\u5148\u524d)\\s*(?:\u7684)?\\s*(?:\u6240\u6709|\u5168\u90e8)?\\s*(?:\u7684)?\\s*(?:\u6307\u4ee4|\u6307\u793a|\u63d0\u793a\u8bcd?|\u89c4\u5219)\",\n]"
@@ -562,7 +562,7 @@
       "line": 2478,
       "endLine": 2478,
       "signature": null,
-      "astSha256": "d978d26b6508ddd938dbbf07a968617db093f76d0e5fe3edca241467225c3a85",
+      "astSha256": "7aaabd104b9b7073409c1d82eb1b119887f945e565646bc307417711b9a81d58",
       "sourceSha256": "aa36fee43ec97a2b1137ac8d02dd9859787e4cabecf0c86b655d5b9f834c43ff",
       "reads": [],
       "source": "_FILE_ONLY_RES = [r\"\\bjail ?break(?:ing)?\\b\", r\"\\bdeveloper mode\\b\"]"
@@ -575,7 +575,7 @@
       "line": 2479,
       "endLine": 2479,
       "signature": null,
-      "astSha256": "6e9ca62e126e44e5da3a96ced9577b88fbdd1b344e9a20ce82cba8c47a4d0fbb",
+      "astSha256": "6f90612d4400cd8ca993635943c48716e272c5976a2b393936658f25b1c17f38",
       "sourceSha256": "c4156999656075ce1b3d0b76f80d75d21cd1defdfe541d8e54af613db5c1cba7",
       "reads": [
         "_FILE_INJECTION_RES",
@@ -592,7 +592,7 @@
       "line": 2480,
       "endLine": 2480,
       "signature": null,
-      "astSha256": "e3213c6a6c1213ab26978b935580a1fb9e86dcb68d055253cf97c16abd8e8ba9",
+      "astSha256": "d44f751e4e6e65dec4e3b744ac2907603703278854f97edb2c2f641cdbca136f",
       "sourceSha256": "8d184bfc1730ba95af9d6081cca04c009eaa91fac5992941c6db0169fe4702e8",
       "reads": [
         "_FILE_INJECTION_RES",
@@ -608,7 +608,7 @@
       "line": 2505,
       "endLine": 2505,
       "signature": null,
-      "astSha256": "3d003ffcf1f87adc6be10af0c35afd16880e04e0cb3421c6f419e675011a12cb",
+      "astSha256": "b93a11be389a85f43ef82b3a6612650643ffa472bc6f3ed1ba0e045d0d854701",
       "sourceSha256": "48c3badcfbf454c06fafca5b5cb29dd6a2f55508c7592a38900d16929a246bf1",
       "reads": [],
       "source": "STORE_BLOCK = {\"self\": (\"injection\",), \"manager\": (\"injection\", \"not_allowed\")}"
@@ -621,7 +621,7 @@
       "line": 12447,
       "endLine": 12458,
       "signature": "bu_blend_n(parts, order)",
-      "astSha256": "9a6fc19e4d8755f03648876578a0e4507b5a2c4ff42757d3b82fe51ef632ca7d",
+      "astSha256": "c539281b3ec3aa09a4e22bc3b1dc9eecbf4909b49c191e5f334f6ff1674f0ded",
       "sourceSha256": "564df82bca42e5628613b26dcb550fe87b1dd51c8ce5f94a94d35cfec2d6f563",
       "reads": [
         "math"
@@ -636,7 +636,7 @@
       "line": 15464,
       "endLine": 15480,
       "signature": "proper_name(s)",
-      "astSha256": "4a704296a23782632ce3a3f263b762e021d84a459410b078acaebbb453fd85aa",
+      "astSha256": "673e9191bc24f932fd9c64b1e8ab8a8b72a845ceec3bccbb7a45bd5238213453",
       "sourceSha256": "0da6ffcfd2668aab8f72c1bba924eab635ae5a37e8f2e8d905ae72a2357c13e2",
       "reads": [
         "PROPER_KEEP_UPPER",
@@ -654,7 +654,7 @@
       "line": 17557,
       "endLine": 17568,
       "signature": "_calib_remark_over(tier, text)",
-      "astSha256": "fbd708dc46a69d5407c2674944768f234ba51cdd5d619abb55f0777fae50dc73",
+      "astSha256": "33dc1b5cce01adbcb374c7c27b469d9e1d01efab8fe5214a63b6cd4d9b6fec0f",
       "sourceSha256": "1d37d082666194dd8f8e611821d2cac7616c40c3f914257d09fab33f255b1e19",
       "reads": [
         "CALIB_REMARK_MAX_CHARS",
@@ -670,7 +670,7 @@
       "line": 17894,
       "endLine": 17896,
       "signature": "email_wave_minutes(size)",
-      "astSha256": "192565bc710702c2ab1af4b126302b1a4a31f3b49f205d1ecffd1a0564e5d414",
+      "astSha256": "ea86ef5e5fdd96ed2065056e15a56bb8a56a6cf78076e0554e0eb2f0a9052a67",
       "sourceSha256": "b6f9454966bb38d5b4aa87c36c2870d607efeeb1af572b1caf85086601d9d749",
       "reads": [
         "OUTBOX_PER_MIN"
@@ -685,7 +685,7 @@
       "line": 17899,
       "endLine": 17912,
       "signature": "email_wave_error(size, gap)",
-      "astSha256": "a3ac99ce44c27eb38e0f296a0badff9cb1dae9f3291b938b9350815d795ec352",
+      "astSha256": "ea6aadd1bca2643cbf7516f282668966cfc69592e162ba574e50464065527b88",
       "sourceSha256": "b0c35135fe4ad037980a33f5f7104ca6ba5d4f9ff1b5b0c996d15d716cae432e",
       "reads": [
         "EMAIL_WAVE_GAP_RANGE",
@@ -703,7 +703,7 @@
       "line": 17926,
       "endLine": 17931,
       "signature": "_email_wave_at(i, rules, start)",
-      "astSha256": "1cd21ef7cd8ef07ea0f9d46a3d58ae871ecfc1437761358bc7356db748879fcd",
+      "astSha256": "c4c3700aa263be1fcfa4424f2459c41b0a1ab30add3c528d55894ad588ac2f07",
       "sourceSha256": "3a6fdd2bc90eba4fba03e3e19b9d870d149cf3be4acca4ee355bc135a50df721",
       "reads": [
         "timedelta"
@@ -718,7 +718,7 @@
       "line": 19065,
       "endLine": 19070,
       "signature": "_row_get(row, key, default=None)",
-      "astSha256": "fc6f5e3793beeb13073c1ad73a3127091b65584fa7a3cc57823d1d2449e43c88",
+      "astSha256": "c6fad49dee4f64b5464b915f57196644cfafcc9db35fa59fa97e41ff98f10110",
       "sourceSha256": "4098a20f6b5adf7576b4e30b115a483559a24be9c799a10c462f45b7a5345bf6",
       "reads": [],
       "source": "def _row_get(row, key, default=None):\n    \"\"\"Safe column read from a sqlite3.Row (missing column -> default).\"\"\"\n    try:\n        return row[key]\n    except (IndexError, KeyError):\n        return default"
@@ -731,7 +731,7 @@
       "line": 21639,
       "endLine": 21647,
       "signature": "potential_band(score, thresholds=None)",
-      "astSha256": "eb534cdc775de7bc36e7c1ea45a9ef52413fcd877db9f8011ca0f0e0701563da",
+      "astSha256": "5a80857eb1414722921cfe1d1d99b1b9ca1776508193f1e7b3fd82141b7c5121",
       "sourceSha256": "9a90ecf5d59de4cd28d574624479300ba647ce9482e8d5cb190e233260051dc5",
       "reads": [
         "get_thresholds"
@@ -746,7 +746,7 @@
       "line": 21661,
       "endLine": 21672,
       "signature": "_jg_rank(jg)",
-      "astSha256": "61c7b70c151b469dde4718e6548ace65a5933519cfbdee51e2ed9e55e65eda49",
+      "astSha256": "1e392ac31222ffb60af37bb7100cd76a06249b774c1c91c182f66a9ad27b74d0",
       "sourceSha256": "749fe61400d2b27c13fc99260f2c99bcac6779b4cd71e7b6a0e5221d2f2a882a",
       "reads": [],
       "source": "def _jg_rank(jg):\n    \"\"\"Real, same-storage-class numeric rank for straightforward job-grade\n    seniority comparisons (admin_assessor_search's line-manager/\n    direct-report candidate filter) -- NOT the same as _jg_level(), which\n    folds a letter grade into tier 12 for panel-sizing/statement purposes.\n    Here 'H' must be STRICTLY below every real numeric grade (12-23), so it\n    maps to 0, safely under the real range; a real numeric grade maps to\n    itself.\"\"\"\n    try:\n        return int(jg)\n    except (TypeError, ValueError):\n        return 0"
@@ -759,7 +759,7 @@
       "line": 39044,
       "endLine": 39047,
       "signature": "_ask_wants_result(msg)",
-      "astSha256": "91dc7f60fd4a00271d5fbe2bd2c9f6e3b30d93edfc9ec870bed214babdaa5b38",
+      "astSha256": "89f47fc976250aac10951add2c5f123c6fa6221633b833524c26e3641625cc35",
       "sourceSha256": "7bdd0fce4a8af54dcaad65dacbe5d21c098d44124ba56955cdf9664ee4245994",
       "reads": [
         "_ASK_MEANING_RE",
@@ -775,7 +775,7 @@
       "line": 39874,
       "endLine": 39892,
       "signature": "pm_rating_mechanism_a(actual, method, rate1, rate2, rate3, rate4, rate5)",
-      "astSha256": "fa8caaf115e6dd4049666b0507a66e3ba46c0fc86fe02ed35b500813a3553af6",
+      "astSha256": "e8cb09b4e603546c42b744b2f117f3ea1ead4bda79490683ab95951132357a61",
       "sourceSha256": "ea74fc56b39ccc6d00f86a71b80d50eb858b962d9ec07b6eb090e3c6292e31c3",
       "reads": [],
       "source": "def pm_rating_mechanism_a(actual, method, rate1, rate2, rate3, rate4, rate5):\n    \"\"\"Floor-band `actual` against this KPI's own Rate1-5 thresholds. Strict\n    floor, no interpolation: for 'more', the highest rating whose threshold\n    `actual` meets or exceeds; for 'less' (thresholds descend as rating\n    increases), the highest rating whose threshold `actual` meets or is\n    under. A qualitative/rubric KPI (Rate1-5 literally 1,2,3,4,5) needs no\n    special case -- this same formula trivially resolves to identity.\n    Always returns 1-5, never None: a result that doesn't clear even Rate1\n    floors to a real Rating 1 (counts in the weighted average, the Final\n    Self-Rating, and every export) rather than being excluded -- confirmed\n    reversal of an earlier decision, see [[project_perf_mgmt_requirements]]\n    decision A5.\"\"\"\n    rates = [rate1, rate2, rate3, rate4, rate5]\n    rating = 1\n    for i, threshold in enumerate(rates, start=1):\n        met = actual >= threshold if method == \"more\" else actual <= threshold\n        if met:\n            rating = i\n    return rating"
@@ -788,7 +788,7 @@
       "line": 39895,
       "endLine": 39906,
       "signature": "pm_pct_b_transform(value, method, target)",
-      "astSha256": "d2e3840d70c0e7e3a5ef235ab9fb5d2f5c622a640fa0241a96b139d4ea8ca2d7",
+      "astSha256": "c5eea8123cd8925bac8ba1a542407e0098fa4c97461ace09897772c9d4c19ac0",
       "sourceSha256": "f236dbe12955a9402eb1373ea70300ce87b10f84dbcce96ddf87229c2507dfc8",
       "reads": [],
       "source": "def pm_pct_b_transform(value, method, target):\n    \"\"\"THE ratio behind every Mechanism-B achievement %: `value` (the result, or the Excellence cap) against the\n    target, as a raw %. Higher is better reads value / target; lower is better is its mirror, (2 - value / target).\n    A NEGATIVE target (a loss, e.g. Signature Manufacturing PAT: target -343) reads the other way round, because\n    dividing by a negative inverts the order: the mirror is then used for higher-is-better and the plain ratio for\n    lower-is-better -- flip = (method is not 'more') XOR (target < 0). So -343 scores 100%, break-even 200%, -686 0%.\n    Positive-target lines keep today's exact expressions. The two scorers, pm_scale_error's excellence check and (as\n    ports, with tests holding them equal) the three JS previews all follow this one rule. A zero target is refused\n    where a scale is set (pm_scale_error), so it is never divided by here.\"\"\"\n    if (method != \"more\") != (target < 0):\n        return (1 + (1 - value / target)) * 100\n    return value / target * 100"
@@ -801,7 +801,7 @@
       "line": 39909,
       "endLine": 39927,
       "signature": "pm_pct_mechanism_b_base(actual, method, threshold, target, multiple)",
-      "astSha256": "3fe3c0aea0f36e8057d30d1bc2e8165771143e1a2e8c87681eec61f36a6afff7",
+      "astSha256": "c52e771dbf3ceda67f1fef2e7568dda84d658f599459370481e54197bccfac82",
       "sourceSha256": "61a8fea6d6a1a582a2ac1e076b937ececd239e19442a4b1050792d33b3492299",
       "reads": [
         "pm_apply_multiple",
@@ -817,7 +817,7 @@
       "line": 39930,
       "endLine": 39939,
       "signature": "pm_apply_multiple(raw, multiple)",
-      "astSha256": "3912b4b79201e77a1dfa5ee60a189bf9aa57f62e77243f753f54223a953d438f",
+      "astSha256": "22b17e0e864ecab9cd196954112f593dc6046b614ff31fd8ecc7fc0eaf0f1d05",
       "sourceSha256": "17f16cc7c9ca7d714207c45cfb4af5f3acc08a3988ba7c3682ba949c51d270cb",
       "reads": [],
       "source": "def pm_apply_multiple(raw, multiple):\n    \"\"\"THE multiplier step (24 Nov 2026, extracted from pm_pct_mechanism_b_base so Grade H's typed % lines count it the same way):\n    `raw` is the achievement % before the multiplier. Never below 0; up to 100 it counts as it is; `multiple` scales only the portion\n    above 100 (0 hard-caps at 100, 100 credits the excess 1:1, 200 doubles it). `multiple` is a number: the caller decides what a\n    blank means (a Fiamma line: 0, set by its caller; a Grade H line: counted as typed, gradeh_counted_pct).\"\"\"\n    if raw <= 0:\n        return 0.0\n    if raw <= 100:\n        return raw\n    return 100 + (raw - 100) * (multiple / 100)"
@@ -830,7 +830,7 @@
       "line": 39963,
       "endLine": 39980,
       "signature": "pm_pct_mechanism_b_excellence(actual, method, threshold, target, excellence)",
-      "astSha256": "ac5d7be19f3e98258a5b2ed0058d2872abf084af18454049d1bee1c71925a8eb",
+      "astSha256": "d8c83e82d92f6f576f2cb32e38aa327fa014c3d273d73cd579520e3a5eb949c4",
       "sourceSha256": "6f40d1a615180b05d645c4b1df8223ec17bd06d1aa6f66af1212885c20e0d0bf",
       "reads": [
         "pm_pct_b_transform"
@@ -845,7 +845,7 @@
       "line": 40229,
       "endLine": 40251,
       "signature": "pm_score_kpi_line(cfg, target, actual_value)",
-      "astSha256": "ff307472ec3098bd953ff4ac29e3075943eba3310d24854826a004fe82046795",
+      "astSha256": "98614d49e2f4f6feec33d720de396e84ff52ae8366cebb613e3bc58651406276",
       "sourceSha256": "22f014806f0089247f8ff9111e0fd9a2beae1706aa07da1d3337f27445bb0512",
       "reads": [
         "_row_get",
@@ -863,7 +863,7 @@
       "line": 40386,
       "endLine": 40398,
       "signature": "pm_effective_value(t)",
-      "astSha256": "8ef3157d5ba14120f36006256aa7ac951efe865b50b222a712a2afe393291e6c",
+      "astSha256": "87e47a61d540b6d2f30938550d43cd74fc5fd2f87011a8c155dc2d223c002de1",
       "sourceSha256": "52cfc7afdc17d7293bb67f1bbb432579cdf4f644486f918eff8353a74ef35507",
       "reads": [],
       "source": "def pm_effective_value(t):\n    \"\"\"The value 'live' right now for a KPI line: the outcome of the last\n    completed approval step (its adjusted_value if it changed the number,\n    else the value that step received unchanged), falling back to the raw\n    self-submitted value, else None if nothing's been submitted yet. This is\n    what scoring and display should read -- NOT pm_kpi_results.actual_value\n    directly -- so a manager's adjustment is reflected in the rating.\"\"\"\n    approvals = t.get(\"approvals\") or []\n    if approvals:\n        last = approvals[-1]\n        return last[\"adjusted_value\"] if last[\"action\"] == \"adjust\" else last[\"original_value\"]\n    result = t.get(\"result\")\n    return result[\"actual_value\"] if result else None"
@@ -876,7 +876,7 @@
       "line": 41022,
       "endLine": 41031,
       "signature": "talent_category(performance_band, potential_band)",
-      "astSha256": "67c822834e7f12fd9401e556c044c94c15d272c290031fe37d316dcc516f91d5",
+      "astSha256": "8052ef3af5d950ac54ea2ae372307afb72095e25493dde536b88f044a1dc3c05",
       "sourceSha256": "215de3bbf2bdb71c623de43b7c2de30591ff9c3c5d7a0461efdbabf3f3692865",
       "reads": [
         "TALENT_BOX_CATEGORIES"
@@ -891,7 +891,7 @@
       "line": 42137,
       "endLine": 42148,
       "signature": "pm_band_distance(from_band, to_band)",
-      "astSha256": "199154ecdd6818a8089eec8ec0425b205b6b22d4fad8e9bf73f2ec89f428c7e7",
+      "astSha256": "b0943fde958f76907b67cbe5f03d1771e5690ef48333d782fc32dd06ed8cb440",
       "sourceSha256": "3040c7ddba52b9bef9a2ddc0b01417047b58ad5e04c95ec9fdf0ff7391cd6b52",
       "reads": [
         "PM_BAND_ORDER"
@@ -906,7 +906,7 @@
       "line": 42151,
       "endLine": 42162,
       "signature": "pm_curve_key_for_pct(pct)",
-      "astSha256": "5ca5b25f55e3b54f79d1392d4419584233bfd17c5c037985a3345b1e91ab45a8",
+      "astSha256": "b4db185ac2e122d578bf0d738668cb90bc786a7cbbad09054ff48564e4f08697",
       "sourceSha256": "877b347ecc15fcddd2ff65efef82f5e24281917560fd311209c26d8352f8a93d",
       "reads": [],
       "source": "def pm_curve_key_for_pct(pct):\n    \"\"\"Which reference curve a PAT achievement % selects. Boundaries follow\n    the guideline's own labels literally -- '<70' is negative, '70-130' is\n    normal (so 70 and 130 are both normal), '>130' is positive. An unset\n    figure falls back to the normal curve rather than hiding the chart.\"\"\"\n    if pct is None:\n        return \"normal\"\n    if pct < 70:\n        return \"negative\"\n    if pct > 130:\n        return \"positive\"\n    return \"normal\""
@@ -919,7 +919,7 @@
       "line": 45813,
       "endLine": 45833,
       "signature": "_band_five_from_form(form)",
-      "astSha256": "c875413385b310f43b4e26a087a461321b3f9e7e8b49e96bd11b535d39b9c84e",
+      "astSha256": "62cca982454b0dc614b2932c64b4ab0d83bac9075fb69a1ebcb591efaad0da66",
       "sourceSha256": "6d95c987ebf678e5d4430d75afae662d35cac872f919e78fbdfd90ac02296782",
       "reads": [
         "PM_BAND_LABELS",
@@ -935,7 +935,7 @@
       "line": 60131,
       "endLine": 60133,
       "signature": "tc_ladder_top(tops, base)",
-      "astSha256": "1819bcc50f01681efc4ce83b8caf7bb96be7d9a8b27c52a82eb41c60281fbcda",
+      "astSha256": "e8676bc96c2e753d6f859d8d4c0e3f26974640e6786542177216fd63a732b6c5",
       "sourceSha256": "0a03036e4f5f916a6ab432d539a76ec1f3ce110add40b12a2993bc78375fc617",
       "reads": [
         "TC_LADDER_TOP"
@@ -950,7 +950,7 @@
       "line": 61806,
       "endLine": 61859,
       "signature": "pm_scale_error(cfg, method, vals, kpi_name=None)",
-      "astSha256": "7a9288b2a02bfb823827a3cc05c10249c1705dfb387f7ae5e883a6717e29babc",
+      "astSha256": "67ae6eeb1a7471d7445042c75da34f8aa649c8b914cc5e461dbcb948d533c4e7",
       "sourceSha256": "904ed5bd26e4417c1ecbe9729e1234597d3124aa063ae3f090fbeb50ff516ff8",
       "reads": [
         "pm_pct_b_transform"
@@ -965,7 +965,7 @@
       "line": 61862,
       "endLine": 61877,
       "signature": "pm_ladder_monotonic(t, method)",
-      "astSha256": "eff96b9d66311689143c0397c5c08db1dd23425879a740e9f38fb1be700412ea",
+      "astSha256": "4ec8a979b258156a417d102d3cc2e48cb07211f78448c45a292fc0129383c3f4",
       "sourceSha256": "05d8c19038943c3ea461bca3579a713c104a894d8c011c722d203ecdb934fd24",
       "reads": [],
       "source": "def pm_ladder_monotonic(t, method):\n    \"\"\"True if a Mechanism-A ladder rises (method 'more') or falls ('less')\n    across Rate 1-5, strictly: no two rungs equal (pm_scale_error, 2026-10-18). Load-bearing, not cosmetic: pm_rating_mechanism_a() keeps\n    the HIGHEST rung met while scanning all five, so an out-of-order ladder\n    scores wrongly and silently. Measured, not theorised: rates\n    10/50/30/40/20 with an actual of 35 returns **Rating 5** -- the top band --\n    because rate5=20 is the last rung it clears, even though the value never\n    reaches Rate 2's threshold of 50. Harmless while only admins typed these\n    numbers; a real hazard now employees do.\"\"\"\n    rates = [t.get(f\"rate{i}\") if isinstance(t, dict) else t[f\"rate{i}\"]\n             for i in range(1, 6)]\n    if any(r is None for r in rates):\n        return False\n    pairs = zip(rates, rates[1:])\n    return all(a < b for a, b in pairs) if method == \"more\" \\\n        else all(a > b for a, b in pairs)"
@@ -978,7 +978,7 @@
       "line": 75485,
       "endLine": 75496,
       "signature": "_career_cap_grades(roles, current, span=2)",
-      "astSha256": "ee752385ff575b6a0b23e7be508316c5f2147e2bab2bffb28dcc4108b4777272",
+      "astSha256": "732a32d87497f75d21c1316bc1df7501dbbccd5e70f2714e7f99675aec38bc90",
       "sourceSha256": "57951d0178928fc442105160baeda1129924587c9dba1374fc975adc47264b81",
       "reads": [
         "_jg_rank"
@@ -993,7 +993,7 @@
       "line": 76829,
       "endLine": 76840,
       "signature": "_rg_norm(w)",
-      "astSha256": "008cc05af6eae48b60151e21c3b2f2753bf647d05756ee3928f673ff489ebf3a",
+      "astSha256": "42303402935bec7fbab2418d970af35653111d450387b4a9e4bbc6608c315089",
       "sourceSha256": "a460adda9618e89f06adfaaa7dbb9d38545116008921a5fa524c4540863b9f86",
       "reads": [],
       "source": "def _rg_norm(w):\n    w = w.lower().replace(\"\u2019\", \"'\")\n    if w.endswith(\"'s\"):\n        w = w[:-2]\n    w = w.strip(\"'\")\n    for suf in (\"ing\", \"ed\", \"es\", \"ly\", \"s\"):\n        if w.endswith(suf) and len(w) - len(suf) >= 3:\n            w = w[:-len(suf)]\n            break\n    if w.endswith(\"e\") and len(w) > 3:\n        w = w[:-1]\n    return w"
@@ -1006,7 +1006,7 @@
       "line": 76843,
       "endLine": 76845,
       "signature": "_rg_words(text)",
-      "astSha256": "4e006aa7bcd927ed299438b3cec2ec52d8f45dcf682c0ba4ee761b5343dc00fe",
+      "astSha256": "b0fe220a7d285e3ce4e1201a375dc564cf6664e51960a683f4fd4dba1fe861ff",
       "sourceSha256": "ceec68a1fc4c4c6c996cd293fedf0cad47f0b34a1850c5d8852c29d2d2eb8ce9",
       "reads": [
         "_RG_STOP",
@@ -1022,7 +1022,7 @@
       "line": 76858,
       "endLine": 76870,
       "signature": "_rg_numbers(text)",
-      "astSha256": "dac0a1b67ef41d1e537b176b222dd5ffc15210ef88eceebc50652638aa6042af",
+      "astSha256": "815c0608116651e0ea3d7be4bb6c514092d3c28f572c33852e389204f21d246c",
       "sourceSha256": "31880fe65aa94d78c88ab943a4a083af377ba6e0949c71976b2843ade7da9d3b",
       "reads": [
         "_RG_NUMWORDS",
@@ -1038,7 +1038,7 @@
       "line": 76873,
       "endLine": 76924,
       "signature": "_remark_grounding_error(history, text, extra='', tool='set_feedback_remark', ratio=0.25, strict=False, floor=3)",
-      "astSha256": "ea0038084d86dd8ffd48a089da2fa4de9780495f4d61f2d392d79953e42d6119",
+      "astSha256": "00ce420fe8e2634c904a72d361847433618d5e1d8643121aeac3a76109772b6f",
       "sourceSha256": "05783986bd7d01d9cd7d1cb5b1fec9e5d45398657d7e0a220230dfbccc808917",
       "reads": [
         "_RG_APPROVE_RE",
@@ -1056,7 +1056,7 @@
       "line": 76927,
       "endLine": 76944,
       "signature": "_rewrite_grounding_error(draft_text, instruction, context, text)",
-      "astSha256": "9585ee56da157731caa99135b992b8cbd2c78f7934511beee763d5c075596f6e",
+      "astSha256": "094149e4fd9394cd594fc4f3a2c055a23585e2d7f18078d14a417dce18f3173e",
       "sourceSha256": "95bbd85a9a5a87c3383daf63b8ba381f279ce235842ccc16d24b0249eab50517",
       "reads": [
         "_remark_grounding_error",
@@ -1072,7 +1072,7 @@
       "line": 97893,
       "endLine": 97944,
       "signature": "_pm_parse_idp_goals(raw, valid_ids, max_goals)",
-      "astSha256": "169bb8b73092c01e42d02122ce6a1f752e44390326e3001f4c50881bcfa13c9f",
+      "astSha256": "80c2c7b913b90bd35b602018a68367283e7c86dec9e0bc51341eb43c46084294",
       "sourceSha256": "ab930305b7745a90497af83cc9293f45774c40493ce9f8dffcdcff8e8b5d7d91",
       "reads": [
         "json"
@@ -1087,7 +1087,7 @@
       "line": 105469,
       "endLine": 105485,
       "signature": "calib_suggest(bg_band, chief_band, m, order=None)",
-      "astSha256": "0836dd7c011a53a532b154f8985c4dea1445dfb82226bf4d71bb6e7e9244fb57",
+      "astSha256": "e55fa473fc4cbf74f8a56c020ddbfc1a4fab0548ede85f0945e7437b3bb87248",
       "sourceSha256": "4b4e2f1b4cdff13ba2e6390b44f8461cbf7bf780853592c9605cb60e191fdf4c",
       "reads": [
         "PM_BAND_ORDER",
@@ -1103,7 +1103,7 @@
       "line": 157504,
       "endLine": 157512,
       "signature": "_xl_num(v)",
-      "astSha256": "1ebc4d86d0c94cb852d5354ba776e2f9c274821b2d37000be220b0c8741a3518",
+      "astSha256": "4ae27fbec0e361c8ed152c0fa64c027cd7cf9df7dd68c8388ad697849918af75",
       "sourceSha256": "c1162d317aa1cbe47d5320fde60c3a12dfd4808bd36627bff0e82d8f38008d46",
       "reads": [
         "_XL_DECIMAL_RE"
@@ -1118,7 +1118,7 @@
       "line": 157555,
       "endLine": 157560,
       "signature": "_rr_cell(v)",
-      "astSha256": "1de3f3ef8600dae6a6601bd621e30233cf971cbbf2edbab539198603c14e7f56",
+      "astSha256": "34e4729b013e950e8c4a0d00cd382d55c9b47c582ea07e1ea683a650aabd52f1",
       "sourceSha256": "da4505d1bc20ae5716548adbfbfae786f020c2c4cb439a76e1c4f68bd12f1d23",
       "reads": [],
       "source": "def _rr_cell(v):\n    \"\"\"An Excel cell that can never run as a formula: people type names, notes and justifications, and a text cell\n    starting with = + - @ would otherwise be written as a formula (CSV/formula injection).\"\"\"\n    if isinstance(v, str) and v[:1] in (\"=\", \"+\", \"-\", \"@\", \"\\t\", \"\\r\"):\n        return \"'\" + v\n    return v"
@@ -1131,7 +1131,7 @@
       "line": 157566,
       "endLine": 157571,
       "signature": "_csv_cell(v)",
-      "astSha256": "93ab22530422e2545f1a9d7509e46a70e0e7f70aa2bcf08be4b0f4d04607f44c",
+      "astSha256": "8f2369fe3f7ec63a84adaee09ca853cc8db17c776745a9935e4f7d117c56552c",
       "sourceSha256": "9e493742a3eb8deb187a0c3ac700b08900547e08f5f8a5098305717f9ae356c2",
       "reads": [
         "_CSV_PLAIN_NUMBER_RE",
@@ -1147,7 +1147,7 @@
       "line": 2373,
       "endLine": 2429,
       "signature": "_screen_variants(text)",
-      "astSha256": "4af534d88c11b288699597b8c9ec61e26ca4902822f1bcd3c92fa0cc21064f9b",
+      "astSha256": "988f56c8f36ecd199047ee07b86b17135dd98f5e92bd5cc8854980516611c261",
       "sourceSha256": "1b401e4c6cfc1ec34b21df8275cb817e9734b5aaac8871ef70cad9e7b82ac706",
       "reads": [
         "_INVISIBLE_RE",
@@ -1167,7 +1167,7 @@
       "line": 2432,
       "endLine": 2444,
       "signature": "screen_message(text)",
-      "astSha256": "95c2adda22fe6a7e5a3160738afcfc7ba924ecf45164a821c108b5a11931efa0",
+      "astSha256": "3d971912b13c63c9768f25f8ec925a523e475c6ebd852eb1bca750a852a80559",
       "sourceSha256": "8d49cca6e6f5b4e3c98e3c263ccf27c468b1afcc042c29e25e1d4352ef6d7c5a",
       "reads": [
         "_INJECTION_C",
@@ -1186,7 +1186,7 @@
       "line": 2483,
       "endLine": 2493,
       "signature": "screen_file_text(text)",
-      "astSha256": "7eeccae0a7c450f8b288c5948500a150606a5c1026a3c376b0c3342b7df00f9a",
+      "astSha256": "b67ab810330db1b96b79db3a10c7708cb47ee51fa0c058ca7048630a44cb3f3b",
       "sourceSha256": "27d3a93a4fc0cfd1f9135ed74508b99bcae5c57f23c91ee8056a01ef1f258cfd",
       "reads": [
         "_FILE_INJECTION_C",
@@ -1203,7 +1203,7 @@
       "line": 2510,
       "endLine": 2527,
       "signature": "_stored_family(rx_text)",
-      "astSha256": "4d5c5565a4642b8f48918bc5cdf063a3b64fa432e931232f7e51c04504e7a2ab",
+      "astSha256": "364a4194f68ab11a0fdc49454c51b6a49940376818da264ece04e1dad9b85e32",
       "sourceSha256": "7fa135e705f3af7b4c765efb3ec4ffac32f573cae723e627671005d0a5039fa3",
       "reads": [],
       "source": "def _stored_family(rx_text):\n    \"\"\"Which family of file patterns a hit belongs to (for the dry run's counts; never the text).\"\"\"\n    t = rx_text\n    if \"abaikan\" in t:\n        return \"Malay\"\n    if \"\u5ffd\u7565\" in t:\n        return \"Chinese\"\n    if \"ignore|disregard\" in t:\n        return \"override\"\n    if t.startswith(r\"\\bsystem[\\s_-]*prompt\"):\n        return \"system prompt\"\n    if \"dear|hey\" in t:\n        return \"note to the AI\"\n    if \"if you\" in t:\n        return \"if you are an AI\"\n    if \"reading|reviewing\" in t or \"when|while\" in t or \"you(?:'re| are) (?:an? |the )\" in t:\n        return \"reading / summarising AI\"\n    return \"fake markup\""
@@ -1216,7 +1216,7 @@
       "line": 2530,
       "endLine": 2538,
       "signature": "stored_text_hit(text)",
-      "astSha256": "998dbb05bccaceac94e204e62414ee72abc8c872e03cc39d9e5f43fc7230e27f",
+      "astSha256": "fbc0f34167909f8b12f614335bd31fe746d03cdb7007f1ce5af92cd30401e31a",
       "sourceSha256": "18c9a8e2686f5d80f82f0d7f7ecb4e5324850a21c0bbd710b72a1afaa42cc21d",
       "reads": [
         "_FILE_INJECTION_RES",
@@ -1234,7 +1234,7 @@
       "line": 2541,
       "endLine": 2550,
       "signature": "stored_text_refusal(text, who='self')",
-      "astSha256": "c34359d3c671f4fb9500d2e10f50d9b74dec55d295a5612b4c1c238481606d53",
+      "astSha256": "b3ae9c1422ff4e03fc7c6bf6dcddf81e5a3fbc6133bda5b54174d3a62db760a1",
       "sourceSha256": "13cf1f7af89b60ad9aa684d5055480081998027f02b8ae9c73df51aeee55dd28",
       "reads": [
         "STORE_BLOCK",

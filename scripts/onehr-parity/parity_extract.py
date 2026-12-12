@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python3.11
 """AST-only extractor for OneHR's pure scoring and rule functions (ai-hr rewrite, P1 slice 1).
 
 It reads OneHR's source as TEXT (from a file, or `git show <sha>:<file>` read-only), parses it with `ast` and records,

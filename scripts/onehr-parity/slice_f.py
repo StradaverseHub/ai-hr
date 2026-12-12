@@ -30,7 +30,7 @@ Fixture shape (fixtures/slice-f-<sha>.json), results[] ordered, each {id, ...inp
              expectedPy: bool (cycle_row_is_early_year; always equal to expected here)}
 
 Run:
-  python3 scripts/onehr-parity/slice_f.py [--repo <leadership-360-staging>] [--check]
+  python3.11 scripts/onehr-parity/slice_f.py [--repo <leadership-360-staging>] [--check]
 """
 import argparse
 import json

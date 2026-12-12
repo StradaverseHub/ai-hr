@@ -12,7 +12,7 @@ they quote (kpi_file formats the attachment limits). Shims: ready_rules (fixed: 
 _pm_nr_cycle_ok (the case's `nrGate` flag; the gate's own rule is the KPI Not-relevant port's, out of scope here).
 
 Run:
-  python3 scripts/onehr-parity/slice_e.py [--repo <leadership-360-staging>] [--check]
+  python3.11 scripts/onehr-parity/slice_e.py [--repo <leadership-360-staging>] [--check]
 """
 import argparse
 import ast
