@@ -56,12 +56,18 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside the other Security Center pages.
 // Board 7288d2cc: the Security Center overview is a guarded forward stub, outside LINKABLE_PAGES, so its entry
 // (semantic, guide, corpus) closed: lowered to the counts after it (363/352/232/4/346 before, 362/351/231/4/345 after).
+// Owner standing staging approval 2 Dec 2026 (routine sibling-style exemption), applied 14 Dec 2026 for board d2736b4c: a new
+// AI guidance purpose is outside this change. page:/admin/leave-config/approval-chains/new, +1 entry (semantic, corpus; its
+// guide gap is closed by admin-leave-attendance) beside its parent and the sibling /new pages.
+// Combined 14 Dec staging release: 7288d2cc closes one entry, d2736b4c adds one, so the counts are 363/352/231/4/346 without 0364a272.
 // Board 0364a272 (owner decision, 14 December 2026, "List like siblings"): one recorded exception, +1 entry
 // (page:/admin/settings/organisation-names, semantic+guide+corpus), beside the other System Settings pages. Its semantic read
 // would be a new AI guidance purpose, which the standing staging approval does not cover.
+// With all three (7288d2cc -1, d2736b4c +1, 0364a272 +1), recounted from the merged gap list: 364/353/232/4/347.
 // Board a8305c22 (Search Error ID, owner decision 14 Dec 2026, "List like siblings"): +1 entry, page:/admin/security-center/errors
-// (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside Role / User Groups.
-const CEILING={entries:364,semantic:353,guide:232,readiness:4,corpus:347} as const;
+// (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside Role / User Groups. Recounted from the merged gap
+// list: 365/354/232/4/348.
+const CEILING={entries:365,semantic:354,guide:232,readiness:4,corpus:348} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

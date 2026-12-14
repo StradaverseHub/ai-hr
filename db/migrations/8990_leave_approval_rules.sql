@@ -44,6 +44,10 @@ CREATE UNIQUE INDEX leave_approval_rule_current_priority_uq ON public.leave_appr
 --> statement-breakpoint
 CREATE INDEX leave_approval_rule_template ON public.leave_approval_rule (template_id) WHERE superseded_at IS NULL;
 --> statement-breakpoint
+-- Every version, superseded ones included, holds its leave type (core/leave-type-refs.ts: history). The leave type list's
+-- in-use test and the leave_type foreign key's delete check probe by leave type.
+CREATE INDEX leave_approval_rule_leave_type ON public.leave_approval_rule (leave_type_id);
+--> statement-breakpoint
 ALTER TABLE public.leave_approval_rule ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 REVOKE ALL ON public.leave_approval_rule FROM PUBLIC, ai_hr_app;
