@@ -20387,7 +20387,10 @@
       "netSwing": "Pay moved sharply against last cycle",
       "componentAppeared": "A new pay item appeared",
       "componentVanished": "A pay item disappeared",
-      "batchSwing": "Whole run moved sharply"
+      "batchSwing": "Whole run moved sharply",
+      "socsoEntryDateEstimated": "SOCSO category from an estimated PERKESO date",
+      "socsoEntryAgeUnknown": "Foreign worker’s PERKESO entry age unknown",
+      "citizenshipNationalityMismatch": "Nationality and citizenship status disagree"
     },
     "action": {
       "negativeNet": "Review the deductions — take-home pay cannot be negative.",
@@ -20406,7 +20409,10 @@
       "hypothesisOutOfStepWithPeers": "This person’s pay moved in a way the rest of the run did not. Check what changed for them.",
       "hypothesisComponentDrift": "Overtime or allowance is a very different share of this person’s pay than their colleagues’. Check the underlying entries.",
       "hypothesisDeductionOutlier": "Deductions take a very different share of this person’s pay than their colleagues’. Check the recurring deductions on the record.",
-      "hypothesisStatutoryCategoryDoubt": "Statutory contributions are a very different share of this person’s pay than their colleagues’. Check the contribution category on the record."
+      "hypothesisStatutoryCategoryDoubt": "Statutory contributions are a very different share of this person’s pay than their colleagues’. Check the contribution category on the record.",
+      "socsoEntryDateEstimated": "Add the date they were first registered with PERKESO on their SOCSO & EIS details, or mark this as expected.",
+      "socsoEntryAgeUnknown": "Add their date of birth so the SOCSO category can be worked out, then reprocess the payroll.",
+      "citizenshipNationalityMismatch": "Check their nationality and EPF citizenship status, correct whichever is wrong, then reprocess the payroll."
     },
     "closeBlockedByAnomalies": "This run cannot be closed while {count} employee(s) are blocked. Open Payroll exceptions to resolve them.",
     "closeBlockedBySwing": "This run's total pay moved {movement}% against last cycle, beyond the {threshold}% limit. Confirm the run, or raise the limit for this company.",

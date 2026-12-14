@@ -2096,7 +2096,8 @@
           "openRun": "打开该次发薪",
           "fixTab": {
             "payroll": "设置发薪方式",
-            "bankStatutory": "补充缺少的资料"
+            "bankStatutory": "补充缺少的资料",
+            "profile": "完善个人资料"
           },
           "back": "返回全部类别"
         },
@@ -2211,6 +2212,21 @@
             "why": "AI Centre 发现这些工资单中有不符合常规的地方。这只是建议，绝不会阻止发薪。",
             "todo": "打开该次发薪，判断这是否是真正的问题。"
           },
+          "socsoEntryDateEstimated": {
+            "title": "外籍员工的社险类别依据入职日期",
+            "why": "在 55 岁前首次于 PERKESO 注册的外籍员工须缴纳两项社险计划。由于档案中没有注册日期，薪资改用其首次入职日期，可能并不准确。",
+            "todo": "在每个人的 SOCSO 与 EIS 资料中填写首次在 PERKESO 注册的日期，然后重新处理薪资。若入职日期正确，请标记为预期情况。"
+          },
+          "socsoEntryAgeUnknown": {
+            "title": "没有出生日期的外籍员工",
+            "why": "没有出生日期，薪资无法判断这些外籍员工是否在 55 岁前加入 PERKESO，因此只适用工伤计划。较年轻时加入的员工还应缴纳残疾计划。",
+            "todo": "在每个人的个人资料中填写出生日期，然后重新处理薪资。"
+          },
+          "citizenshipNationalityMismatch": {
+            "title": "国籍与公民身份不一致",
+            "why": "档案显示为外国国籍，但此人被设为公民，因此 EPF、社险和就业保险都按公民计算。",
+            "todo": "核对每个人档案中的这两项并更正错误的一项，然后重新处理薪资。若两项都正确，请标记为预期情况。"
+          },
           "unknown": {
             "title": "一项发薪检查需要您的决定",
             "why": "某项发薪检查标记了这些工资单。",
@@ -2238,7 +2254,13 @@
           "componentAppeared": "本月有{component} {amount}，上月没有。",
           "componentVanished": "上月有{component} {priorAmount}，本月没有。",
           "hypothesis": "打开该次发薪，查看发现的内容。",
-          "netSwingExplained": "部分可由{causes}解释；约 {pct}% 的变动无法解释。"
+          "netSwingExplained": "部分可由{causes}解释；约 {pct}% 的变动无法解释。",
+          "socsoEntryDateEstimated": {
+            "category1": "没有 PERKESO 注册日期。按入职日期计，加入时 {age} 岁，因此适用两项社险计划。",
+            "category2": "没有 PERKESO 注册日期。按入职日期计，加入时 {age} 岁，因此只适用工伤计划。"
+          },
+          "socsoEntryAgeUnknown": "档案中没有出生日期，因此只适用工伤计划。",
+          "citizenshipNationalityMismatch": "档案中为外国国籍，但被设为公民。"
         },
         "component": {
           "allowance": "津贴",

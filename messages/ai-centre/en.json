@@ -2096,7 +2096,8 @@
           "openRun": "Open the payroll run",
           "fixTab": {
             "payroll": "Set how they’re paid",
-            "bankStatutory": "Add the missing details"
+            "bankStatutory": "Add the missing details",
+            "profile": "Complete their profile"
           },
           "back": "Back to all patterns"
         },
@@ -2211,6 +2212,21 @@
             "why": "AI Centre noticed something in these payslips that doesn’t fit the usual pattern. It is a suggestion only, and it never blocks a run.",
             "todo": "Open the payroll run and decide whether it is a real problem."
           },
+          "socsoEntryDateEstimated": {
+            "title": "Foreign workers’ SOCSO category is based on their hire date",
+            "why": "Foreign workers who first registered with PERKESO before age 55 contribute to both SOCSO schemes. With no registration date on their record, payroll used their first hire date instead, which may not be right.",
+            "todo": "Add the date each person was first registered with PERKESO to their SOCSO and EIS details, then reprocess the payroll. If the hire date is right, mark it as expected."
+          },
+          "socsoEntryAgeUnknown": {
+            "title": "Foreign workers with no date of birth",
+            "why": "Without a date of birth, payroll can’t tell whether these foreign workers joined PERKESO before age 55, so only the employment injury scheme was applied. Those who joined younger should also contribute to the invalidity scheme.",
+            "todo": "Add each person’s date of birth on their profile, then reprocess the payroll."
+          },
+          "citizenshipNationalityMismatch": {
+            "title": "Nationality doesn’t match citizenship status",
+            "why": "The record shows a foreign nationality, but the person is set up as a citizen, so EPF, SOCSO and EIS are worked out as for a citizen.",
+            "todo": "Check both on each person’s record and correct whichever is wrong, then reprocess the payroll. If both are right, mark it as expected."
+          },
           "unknown": {
             "title": "A payroll check needs your decision",
             "why": "One of the payroll checks flagged these payslips.",
@@ -2238,7 +2254,13 @@
           "componentAppeared": "{component} of {amount} this month, and none last month.",
           "componentVanished": "{component} of {priorAmount} last month, and none this month.",
           "hypothesis": "Open the payroll run to read what was noticed.",
-          "netSwingExplained": "Partly explained by {causes}; about {pct}% of the change is not explained."
+          "netSwingExplained": "Partly explained by {causes}; about {pct}% of the change is not explained.",
+          "socsoEntryDateEstimated": {
+            "category1": "No PERKESO registration date. By their hire date they joined at age {age}, so both SOCSO schemes apply.",
+            "category2": "No PERKESO registration date. By their hire date they joined at age {age}, so only the employment injury scheme applies."
+          },
+          "socsoEntryAgeUnknown": "No date of birth on their record, so only the employment injury scheme was applied.",
+          "citizenshipNationalityMismatch": "Foreign nationality on their record, but set up as a citizen."
         },
         "component": {
           "allowance": "Allowance",
