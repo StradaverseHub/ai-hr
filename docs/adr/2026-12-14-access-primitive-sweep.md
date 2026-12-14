@@ -2,9 +2,11 @@
 
 Date: 14 December 2026
 
-Status: **Proposed.** The owner asked for this plan on 14 December 2026 ("Yes, plan the sweep"). Nothing here is
-approved, built, merged, installed or accepted. Installation measurements behind it are kept in the private review and
-are not reproduced here.
+Status: **Direction approved; Phase 0 spike authorised.** The owner asked for this plan on 14 December 2026 ("Yes, plan
+the sweep") and approved it the same day ("Approve, start spike"). Parts 1–3 are approved as a direction. Building any
+switch step still waits for the spike's findings, and each step needs its own review and owner go per installation.
+Owner decisions 2–4 below remain open. Nothing here is built, merged, installed or accepted. Installation measurements
+behind it are kept in the private review and are not reproduced here.
 
 This ADR extends [ADR 0181](0181-database-read-cost-architecture.md) and its payroll-read addenda, and follows
 `docs/SCALE-AND-RELEASE-RULES.md` and `docs/architecture/FUTURE-BUILD-CONTRACT.md`. Screen findings it closes are
