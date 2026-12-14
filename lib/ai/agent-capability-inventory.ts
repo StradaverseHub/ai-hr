@@ -257,6 +257,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/users/manual-actions.ts":{"cancelManualAccountAction":"handoff:access_and_authentication","createManualAccountAction":"handoff:access_and_authentication","resumeManualAccountAction":"handoff:access_and_authentication"},
  "app/api/assistant/module-actions/route.ts#route":{"POST":"internal:assistant_surface"},
  "app/api/assistant/own-leave/route.ts#route":{"POST":"internal:assistant_surface"},
+ "app/api/assistant/turn-stream/route.ts#route":{"POST":"internal:assistant_surface"},
  "app/api/attendance/clock/route.ts#route":{"POST":"internal:other_client_same_service"},
  "app/api/employee-choices/route.ts#route":{"POST":"internal:session_and_presentation"},
  "app/api/home/greetings/route.ts#route":{"POST":"internal:session_and_presentation"},
@@ -339,7 +340,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/assistant/learning-actions.ts":{"approveCandidateAction":"handoff:ai_governance","decideProposalAction":"handoff:ai_governance","dismissSignalAction":"handoff:ai_governance","editCandidateAction":"handoff:ai_governance","exportCandidateAction":"handoff:ai_governance","markAnswerAction":"internal:assistant_surface","promoteSignalAction":"handoff:ai_governance","recordCardSignalAction":"internal:assistant_surface","reopenCandidateAction":"handoff:ai_governance","reopenSignalAction":"handoff:ai_governance","revertProposalAction":"handoff:ai_governance","setGapStatusAction":"handoff:ai_governance","withdrawCandidateAction":"handoff:ai_governance"},
  // AI v2 Phase 2 P2-1: the employee's own Undo of a clock-out the missed clock-outs loop set (core/loops/undo.ts).
  "app/assistant/loop-undo-actions.ts":{"undoOwnLoopAction":"internal:assistant_surface"},
- "app/assistant/launcher-actions.ts":{"askFromLauncherAction":"internal:assistant_surface","askFromWorkspaceAction":"internal:assistant_surface","loadEarlierChatAction":"internal:assistant_surface","loadMoreChatsAction":"internal:assistant_surface","openStoredChatAction":"internal:assistant_surface","chatImportOfferedAction":"internal:assistant_surface"},
+ "app/assistant/launcher-actions.ts":{"askFromLauncherAction":"internal:assistant_surface","askFromWorkspaceAction":"internal:assistant_surface","loadEarlierChatAction":"internal:assistant_surface","loadMoreChatsAction":"internal:assistant_surface","openStoredChatAction":"internal:assistant_surface","chatImportOfferedAction":"internal:assistant_surface","renderStreamedTurnAction":"internal:assistant_surface"},
  "app/assistant/chat-actions.ts":{"chatRetentionAction":"internal:assistant_surface","deleteChatAction":"internal:assistant_surface","eraseAllChatsAction":"internal:assistant_surface","listChatsAction":"internal:assistant_surface","setChatRetentionAction":"handoff:ai_governance"},
  "app/assistant/module-plan-actions.ts":{"eraseModuleProposalsAction":"internal:assistant_surface","evaluateHumanPlannerAction":"internal:assistant_surface","proposeModulePlanAction":"internal:assistant_surface"},
  "app/assistant/native-outcome-actions.ts":{"eraseNativeOutcomesAction":"internal:assistant_surface","recordNativeOutcomeAction":"internal:assistant_surface","reopenNativeOutcomeAction":"internal:assistant_surface"},

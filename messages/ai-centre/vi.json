@@ -1016,6 +1016,17 @@
       "privacy": {
         "strict": "“Không gửi bất kỳ tên nào cho AI” đang bật, nên không có tên nào được gửi cho AI cho câu trả lời này: tên người và tên các loại nghỉ phép, khoản chi và khoản mục lương đã được thay bằng ký hiệu giữ chỗ. Các tên hiển thị ở đây chỉ được điền lại trên màn hình này.",
         "unavailable": "Không thể kiểm tra cài đặt quyền riêng tư, nên không có tên nào được gửi cho AI cho câu trả lời này: tên người và tên các loại nghỉ phép, khoản chi và khoản mục lương đã được thay bằng ký hiệu giữ chỗ. Các tên hiển thị ở đây chỉ được điền lại trên màn hình này."
+      },
+      "stream": {
+        "progress": {
+          "reading": "Đang đọc câu hỏi của bạn",
+          "looking_up": "Đang tra cứu hồ sơ",
+          "checking": "Đang xem hướng dẫn",
+          "preparing": "Đang chuẩn bị yêu cầu",
+          "writing": "Đang viết câu trả lời"
+        },
+        "retracted": "Đang kiểm tra lại câu trả lời…",
+        "interrupted": "Kết nối bị gián đoạn. Hãy hỏi lại."
       }
     },
     "autonomy": {

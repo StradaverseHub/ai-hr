@@ -1016,6 +1016,17 @@
       "privacy": {
         "strict": "“Send no names to the AI” is on, so no names were sent to the AI for this answer: people's names and the names of leave, claim and pay item types were replaced by placeholders. The names shown here were filled back in on this screen only.",
         "unavailable": "The privacy settings could not be checked, so no names were sent to the AI for this answer: people's names and the names of leave, claim and pay item types were replaced by placeholders. The names shown here were filled back in on this screen only."
+      },
+      "stream": {
+        "progress": {
+          "reading": "Reading your question",
+          "looking_up": "Looking up records",
+          "checking": "Checking the guidance",
+          "preparing": "Preparing the request",
+          "writing": "Writing the answer"
+        },
+        "retracted": "Checking the answer again…",
+        "interrupted": "The connection dropped. Ask again."
       }
     },
     "autonomy": {
