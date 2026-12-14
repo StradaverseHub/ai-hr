@@ -2,8 +2,10 @@
 
 PROVISIONAL reservation, confirmed by the release coordinator on 14 December 2026: `9500_ai_sensitive_type_mark`,
 journal index `12900`, timestamp `1795495009500`, SQL SHA-256
-`a362930ff94a1114ed665cac4fcc34b191a1c888df01665ab5f3eb264090bff5`, on branch `claude/ai-native-s6b-sensitive-mark` (base
-`claude/ai-native-phase0`, whose journal ends at `8940_account_access_reasons`, index `12340`). Under the owner's decision of
+`4155dbc1ba49a56609651e36cc15b49544dd6926506aa7e01ab01f38d1e97f75` (since 15 December 2026, when the S6b follow-up corrected one
+comment about the index build's lock, before 9500 was applied anywhere; the hash before it was `a362930f…0bff5`), on branch
+`claude/ai-native-s6b-sensitive-mark` (base `claude/ai-native-phase0`, whose journal then ended at
+`8940_account_access_reasons`, index `12340`), merged into `claude/ai-native-phase0` on 15 December 2026. Under the owner's decision of
 8 December 2026 recorded in the 8690 entry it is renumbered above whatever has landed when it is integrated; it never takes
 9700 or above. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
 reservation. Applies as the restricted owner.
