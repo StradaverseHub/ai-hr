@@ -95,13 +95,14 @@ export async function runIndividualImportTick(
           const [payload] = await own(connection<{source: Buffer}[]>`select source from payroll_individual_import_job where id = ${job.id}`, 'the Individual import source read');
           if (createHash('sha256').update(payload.source).digest('hex') !== job.source_hash) throw new IndividualImportError('fileReadError');
           // 0ec0ee00 — only the transaction sheet is measured and read; the template's reference sheets are ignored.
-          const text = await readIndividualImportWorkbook(new Uint8Array(payload.source), job.source_name, job.method);
+          // 6e53dd5f — the layout is the file's own (its headings), not a choice made at upload; the job records it.
+          const text = await readIndividualImportWorkbook(new Uint8Array(payload.source), job.source_name);
           const attempt = await validateIndividualImport(ctx, {
-            operationId: job.id, sourceName: job.source_name, csv: text, method: job.method, scopeIds: job.company_ids,
+            operationId: job.id, sourceName: job.source_name, csv: text, scopeIds: job.company_ids,
             allowPreviousDaily: job.template_version === 1,
           });
           const error = attempt.preview.fileError ?? (attempt.preview.valid ? null : 'noValidRows');
-          await own(connection`update payroll_individual_import_job set attempt_id = ${attempt.id},
+          await own(connection`update payroll_individual_import_job set attempt_id = ${attempt.id}, method = ${attempt.method},
             state = ${error ? 'failed' : 'ready'}, error = ${error},
             finished_at = case when ${Boolean(error)} then now() else null end where id = ${job.id}`, 'the Individual import state');
           return true;

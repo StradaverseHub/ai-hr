@@ -86,6 +86,8 @@ it('keeps exact as-of/lifecycle, current-assignment, person and free-text filter
  await owner.db.update(employment).set({workState:'Selangor'}).where(eq(employment.id,ann.employmentId));
  await owner.db.update(assignment).set({costCenterId:b.costCenterId}).where(eq(assignment.employmentId,ann.employmentId));
  await setEmploymentInfo(ctx,{employmentId:dan.employmentId,confirmationDate:'2026-12-01'});
+ // 7595a9c5: an employee with no Confirmation Date is on probation, so Ann (the active citizen) is confirmed.
+ await setEmploymentInfo(ctx,{employmentId:ann.employmentId,confirmationDate:'2020-04-01'});
  await parity(ctx,[b.companyId],{asOf:'2026-05-31',filters:{departmentId:b.deptB}},[{name:'pr',count:1}]);
  await terminateEmployment(ctx,{employmentId:bob.employmentId,terminationDate:'2026-06-01',terminationType:'voluntary'});
  expect(await owner.db.select({departmentId:assignment.departmentId,validTo:assignment.validTo,supersededAt:assignment.supersededAt})

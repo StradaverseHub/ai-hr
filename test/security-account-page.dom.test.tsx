@@ -5,13 +5,15 @@
  *  - Unlock Password Account appears only while the password is locked, says when, and only for a group administrator;
  *  - User Type, AI assistant access and Archive are group-administrator controls;
  *  - a login whose credential the administrator may not manage still shows its summary and roles with the reason;
+ *  - board b390f05c: that reason is the actual one (no HR sign-in account, with Create sign-in account when one can be
+ *    created; outside the companies you manage, naming them; the previous sign-in provider; a load failure);
  *  - the role, assistant and archive forms post back to this page (returnTo), never to another account;
  *  - passwordLockedAt applies the Password Policy's automatic unlock window exactly as sign-in admission does. */
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {cleanup,render,screen,within} from '@testing-library/react';
 import {createTranslator,NextIntlClientProvider} from 'next-intl';
 import en from '../messages/en.json';
-const m=vi.hoisted(()=>({group:true,internal:true,overview:vi.fn(),account:vi.fn(),history:vi.fn(),merge:vi.fn(),settings:vi.fn(),
+const m=vi.hoisted(()=>({group:true,internal:true,overview:vi.fn(),account:vi.fn(),history:vi.fn(),merge:vi.fn(),settings:vi.fn(),reasons:vi.fn(),
  ctx:{tenantId:'fictional',userId:'admin'} as Record<string,unknown>}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next/navigation',()=>({notFound:()=>{throw new Error('NEXT_NOT_FOUND');},redirect:(p:string)=>{throw new Error('REDIRECT '+p);},useRouter:()=>({replace:vi.fn(),refresh:vi.fn()})}));
@@ -19,7 +21,7 @@ vi.mock('next-intl/server',()=>({getLocale:async()=>'en',getTranslations:async(n
 vi.mock('../lib/authz',()=>({requireAdmin:async()=>m.ctx,isGroupAdmin:()=>m.group}));
 vi.mock('../lib/internal-auth/config',async importOriginal=>({...await importOriginal<typeof import('../lib/internal-auth/config')>(),internalSelected:()=>m.internal}));
 vi.mock('../core/account-management',async importOriginal=>({...await importOriginal<typeof import('../core/account-management')>(),
- readAccountOverview:m.overview,readManagedAccount:m.account,readManagedAccountHistory:m.history}));
+ readAccountOverview:m.overview,readManagedAccount:m.account,readManagedAccountHistory:m.history,readAccountAccessReasons:m.reasons}));
 vi.mock('../core/last-sign-in',()=>({readLastSignIns:async()=>({'11111111-1111-4111-8111-111111111111':'2026-11-10T01:30:00.000Z'})}));
 vi.mock('../core/login-merge',()=>({readLoginMergeState:m.merge}));
 vi.mock('../core/read',()=>({listCompanies:async()=>[{id:'acme',name:'Fictional Acme'}],adminCompanies:async()=>[{id:'acme',name:'Fictional Acme'}]}));
@@ -45,7 +47,7 @@ const a=en.accountManagement,u=en.admin.users,d=en.admin.users.directory;
 async function show(){return render(<NextIntlClientProvider locale="en" messages={en} onError={error=>{throw error;}}>{await AccountPage({params:Promise.resolve({userId:ID})})}</NextIntlClientProvider>);}
 const section=(name:string)=>screen.getByRole('heading',{level:2,name}).closest('section') as HTMLElement;
 const buttons=(el:HTMLElement)=>within(el).queryAllByRole('button').map(b=>b.textContent);
-beforeEach(()=>{vi.clearAllMocks();m.group=true;m.internal=true;m.ctx={tenantId:'fictional',userId:'admin'};m.settings.mockResolvedValue({organization:'example',requirements:null});m.overview.mockResolvedValue(overview());m.account.mockResolvedValue(account());m.history.mockResolvedValue([]);m.merge.mockResolvedValue({mergedInto:null,mergedLogins:[],history:[]});});
+beforeEach(()=>{vi.clearAllMocks();m.group=true;m.internal=true;m.ctx={tenantId:'fictional',userId:'admin'};m.settings.mockResolvedValue({organization:'example',requirements:null});m.overview.mockResolvedValue(overview());m.account.mockResolvedValue(account());m.history.mockResolvedValue([]);m.merge.mockResolvedValue({mergedInto:null,mergedLogins:[],history:[]});m.reasons.mockResolvedValue({});});
 afterEach(cleanup);
 
 describe('account page sections and status-filtered actions (board 0735d1b7)',()=>{
@@ -130,13 +132,46 @@ describe('account page sections and status-filtered actions (board 0735d1b7)',()
   m.group=false;m.overview.mockResolvedValue(overview({roles:[{id:'r1',role:'employee',companyId:null,company:null}]}));await show();
   expect(within(section(a.section.actions)).queryByTestId('first-login-panel')).toBeNull();
  });
- it('a login outside the administrator’s credential scope still shows its summary and roles with the reason',async()=>{
-  m.account.mockRejectedValue(new Error('forbidden'));m.history.mockRejectedValue(new Error('forbidden'));await show();
-  expect(within(section(a.section.actions)).getByText(d.unavailableScope)).toBeTruthy();
+ const reason=(change:Record<string,unknown>)=>m.reasons.mockResolvedValue({[ID]:{reason:'no_login',personId:'p',canCreate:true,companies:[],...change}});
+ const actionsText=()=>within(section(a.section.actions)).getByRole('status').textContent;
+ it('a login outside the administrator’s credential scope still shows its summary and roles with the reason (board b390f05c)',async()=>{
+  m.account.mockRejectedValue(new Error('forbidden'));m.history.mockRejectedValue(new Error('forbidden'));
+  reason({reason:'out_of_scope',companies:['Fictional Beta Sdn Bhd','Fictional Gamma Ltd']});await show();
+  expect(actionsText()).toBe(d.signIn.outOfScope.replace('{companies}','Fictional Beta Sdn Bhd, Fictional Gamma Ltd'));
+  expect(m.reasons).toHaveBeenCalledWith(m.ctx,[ID]);
   expect(screen.queryByRole('button',{name:a.resetPassword.open})).toBeNull();
+  expect(screen.queryByRole('link',{name:d.signIn.createLogin})).toBeNull();
   expect(within(section(a.section.edit)).getAllByText('Fictional Acme').length).toBeGreaterThan(0);
   expect(screen.queryByRole('heading',{name:a.history})).toBeNull();cleanup();
+  // Out of scope with no company to name: only a group-wide administrator manages it.
+  reason({reason:'out_of_scope',companies:[]});await show();expect(actionsText()).toBe(d.signIn.groupOnly);cleanup();
+  reason({reason:'other_provider'});await show();expect(actionsText()).toBe(d.signIn.otherProvider);cleanup();
   m.internal=false;await show();expect(within(section(a.section.actions)).getByText(d.unavailableProvider)).toBeTruthy();
+  expect(m.reasons).toHaveBeenCalledTimes(3);
+ });
+ it('no HR sign-in account: says so and links Create sign-in account with the person chosen, only when one can be created',async()=>{
+  m.account.mockRejectedValue(new Error('forbidden'));reason({personId:'p 1/x'});await show();
+  expect(actionsText()).toBe(d.signIn.noLogin);
+  expect(screen.getByRole('link',{name:d.signIn.createLogin})).toHaveAttribute('href','/admin/users/create?activate=p%201%2Fx');
+  const info=section(a.section.information);
+  expect(within(info).getByText(d.tier.pending)).toBeTruthy();expect(within(info).getByText(u.status.noLogin)).toBeTruthy();
+  expect(screen.queryByRole('button',{name:a.resetPassword.open})).toBeNull();cleanup();
+  // Not creatable here (ended employment, blocked login, more than one login): explained, no link.
+  reason({canCreate:false});await show();
+  expect(actionsText()).toBe(d.signIn.noLoginBlocked);expect(screen.queryByRole('link',{name:d.signIn.createLogin})).toBeNull();cleanup();
+  // A company-level administrator never gets the link: creating a login is a group-wide action.
+  m.group=false;reason({canCreate:false});await show();
+  expect(actionsText()).toBe(d.signIn.noLoginGroupOnly);expect(screen.queryByRole('link',{name:d.signIn.createLogin})).toBeNull();cleanup();
+  // A person-less login cannot be created from the Create page either.
+  m.group=true;reason({personId:null});await show();expect(screen.queryByRole('link',{name:d.signIn.createLogin})).toBeNull();
+ });
+ it('a failed read is a load failure, never a restriction message',async()=>{
+  m.account.mockRejectedValue(new Error('connection reset'));await show();
+  expect(actionsText()).toBe(d.signIn.loadFailed);expect(m.reasons).not.toHaveBeenCalled();cleanup();
+  m.account.mockRejectedValue(new Error('forbidden'));m.reasons.mockRejectedValue(new Error('connection reset'));await show();
+  expect(actionsText()).toBe(d.signIn.loadFailed);cleanup();
+  // The reasons read says the login is manageable, but the credential read refused (a race): retry, not a restriction.
+  m.reasons.mockReset();reason({reason:'ok'});await show();expect(actionsText()).toBe(d.signIn.loadFailed);
  });
  it('an External User and a login the administrator cannot see',async()=>{
   m.overview.mockResolvedValue(overview({hasEmployment:false,profileEmploymentId:null,employeeCode:null}));await show();

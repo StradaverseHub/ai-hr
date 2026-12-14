@@ -46,6 +46,10 @@ async function fixture(options: { typed?: boolean; allowance?: number; distinctC
     companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time',
     employeeCode: 'COMPARE-001', hiredOn: previousPeriod + '-01',
   });
+  // 7595a9c5: Employee Status is Probation until a Confirmation Date is recorded; this paid employee is confirmed from
+  // the hire day, so the period-end status filter below reads Active.
+  await owner.db.update(s.employment).set({ confirmationDate: previousPeriod + '-01' })
+    .where(eq(s.employment.id, employee.employmentId));
   await setCompensation(ctx, { employmentId: employee.employmentId, basicSalary: 3000, monthlyAllowance: options.allowance ?? 0, effectiveFrom: previousPeriod + '-01' });
   await requirePackFor('MY').statutory.set(ctx, { personId: employee.personId, icNumber: '900101011234' });
   if (options.typed) {
