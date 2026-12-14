@@ -28,6 +28,7 @@ import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {observeStatements} from './helpers/statement-observer';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 type Key='remove'|'restore';
 /** Recorded budgets: budgets only go down; raising one needs an ADR note. */
@@ -36,6 +37,9 @@ let b:Base,fixture:ScaleFixture,libraryId='';
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');
  fixture=await buildScaleFixture(b,{employments:1000,events:200});
+ // Board 6b85f06a (9010): the group administrator holds full set-up rights as the whole-group HR Admin (Rewards) the
+ // carry-over keeps; the Security Center role alone gives no Rewards access.
+ await keepCarriedRewardsAdmin(fixture.personas.group);
  const [row]=await owner.db.execute<{id:string}>(sql`insert into reward_library(tenant_id,kind,name,year,created_by) values(${b.tenantId}::uuid,'salary','Fictional budget structure',2026,${fixture.personas.group.userId!}::uuid) returning id::text`);
  libraryId=row.id;
 },600_000);
