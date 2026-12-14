@@ -641,6 +641,8 @@ export const APPROVED_UPGRADE_TAIL=[
  // Board 6b85f06a — Rewards access has one owner (Rewards grants only), carry-over confirmations and list reviews (two new tables,
  // a nullable reward_scope_grant cycle for company HR Admin (Rewards) rows, functions and a one-off carry-over list).
  {idx:12410,when:1795495009010,tag:'9010_reward_access_single_owner'},
+ // 6b7f4edf (renumbered from 8790, 14 Dec 2026) — Alliance Bank file settings: one nullable jsonb column and its shape check.
+ {idx:12430,when:1795495009030,tag:'9030_alliance_payment_settings'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -732,6 +734,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
  '8970_leave_approval_cc':'cf1af32fbae3aa699d64891a64af5266cb54a7f0064812bcde5996ce8d5582f0',
  '8990_leave_approval_rules':'c5852932c49aae9e0d58f969cae4d9668b737ef1891dda4759a070935fc120b9',
+  '9030_alliance_payment_settings':'3fa312c34c1b334361ed3cd9abe761a444029ef46b2249a187f5171d2c80f1fa',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
  '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',

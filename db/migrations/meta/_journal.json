@@ -8653,6 +8653,13 @@
       "when": 1795495009010,
       "tag": "9010_reward_access_single_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 12430,
+      "version": "7",
+      "when": 1795495009030,
+      "tag": "9030_alliance_payment_settings",
+      "breakpoints": true
     }
   ]
 }
