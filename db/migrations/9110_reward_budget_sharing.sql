@@ -664,3 +664,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
  LEFT JOIN public.person actor ON actor.id=au.person_id AND actor.tenant_id=au.tenant_id AND app.access_workforce_person(actor.id,'workforce.view')
  ORDER BY m.at DESC,m.id DESC LIMIT(SELECT n FROM lim)
 $$;
+--> statement-breakpoint
+-- Company delete (core/company-refs.ts): a company named in a budget-sharing exemption, or whose Business Unit holds an
+-- exemption or a transfer, keeps that reward history and refuses deletion. One tenant-scoped boolean; no row is exposed.
+CREATE FUNCTION app.reward_budget_sharing_company_in_use(wanted_company uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT EXISTS(SELECT 1 FROM public.reward_budget_sharing_company x WHERE x.tenant_id=app.current_tenant_id() AND x.company_id=wanted_company)
+  OR EXISTS(SELECT 1 FROM public.reward_budget_sharing s JOIN public.business_unit b ON b.id=s.business_unit_id AND b.tenant_id=s.tenant_id
+   WHERE s.tenant_id=app.current_tenant_id() AND b.company_id=wanted_company)
+  OR EXISTS(SELECT 1 FROM public.reward_budget_transfer x JOIN public.business_unit b ON b.id=x.business_unit_id AND b.tenant_id=x.tenant_id
+   WHERE x.tenant_id=app.current_tenant_id() AND b.company_id=wanted_company)
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.reward_budget_sharing_company_in_use(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.reward_budget_sharing_company_in_use(uuid) TO ai_hr_app;

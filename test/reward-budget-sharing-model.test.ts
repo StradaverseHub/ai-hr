@@ -66,8 +66,8 @@ describe('surplus arithmetic',()=>{
 });
 
 describe('the engine with transfers',()=>{
- // Two people at RM 5,000: the Standard merit pool is 5% of RM 10,000 = RM 500; one 8% merit uses RM 400.
- const rows=()=>{const r=[entry('a'),entry('b')];r[0].recommendation.meritBp=800;return r;};
+ // Two people at RM 5,000, one on a 2% merit: the transfer amounts below are worked from the engine's own surplus.
+ const rows=()=>{const r=[entry('a'),entry('b')];r[0].recommendation.meritBp=200;return r;};
  const p=policy();
  const run=(transfers:RewardUnitTransfer[]|null)=>calculateRewards(rows(),p,{limits:{...baselineRewardLimits(p),...(transfers?{transfers:sharing(transfers)}:{})}});
  it('changes nothing without sharing, or with only waiting, returned or reversed transfers',()=>{
@@ -81,15 +81,18 @@ describe('the engine with transfers',()=>{
   expect(plain.budgets.standard.ownPools).toBeUndefined();
  });
  it('lowers the giver\'s pool, flags it POOL-11 and blocks once it goes over its reduced pool',()=>{
-  const plain=run(null),own=plain.budgets.standard.pools[0];
-  const within=run([transfer({amountCents:10000})]);
+  const plain=run(null),own=plain.budgets.standard.pools[0],spare=own-plain.budgets.standard.used[0];
+  expect(spare).toBeGreaterThan(200);
+  const blocked=(r:ReturnType<typeof run>)=>r.flags.some(f=>f.code==='POOL-03'&&f.severity==='block');
+  expect(blocked(plain)).toBe(false);
+  const half=Math.floor(spare/200)*100;
+  const within=run([transfer({amountCents:half})]);
   expect(within.budgets.standard.ownPools).toEqual(plain.budgets.standard.pools);
-  expect(within.budgets.standard.pools[0]).toBe(own-10000);
+  expect(within.budgets.standard.pools[0]).toBe(own-half);
   expect(within.flags).toContainEqual(expect.objectContaining({code:'POOL-11',severity:'exception'}));
-  expect(within.flags.some(f=>f.code==='POOL-03'&&f.severity==='block')).toBe(false);
-  // Moving away more than the surplus (RM 100) leaves the giver over its reduced pool: blocked as today.
-  const over=run([transfer({amountCents:20000})]);
-  expect(over.flags).toContainEqual(expect.objectContaining({code:'POOL-03',severity:'block'}));
+  expect(blocked(within)).toBe(false);
+  // Moving away more than the surplus leaves the giver over its reduced pool: blocked as today.
+  expect(blocked(run([transfer({amountCents:spare+10000})]))).toBe(true);
  });
  it('raises the receiver\'s pool by the same amount, so the Business Unit total equals the sum of own pools',()=>{
   const giver=run([transfer({amountCents:10000})]),receiver=run([transfer({direction:'in',amountCents:10000})]),plain=run(null);

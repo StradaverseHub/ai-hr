@@ -1,7 +1,7 @@
 # Board 189d139a: budget sharing within a Business Unit, 14 December 2026
 
 Reserve `9110_reward_budget_sharing`, journal index `12510`, timestamp `1795495009110`, SQL SHA-256
-`e9b33cf82eec8437721998ab8b09ace3d3077a395e99b6dd71b2c11acc6b8394`. Source reservation recorded in the coordinator's
+`564613d6a055300f9d58f0eb2b07689600041b20930e694270089665ba8fc630`. Source reservation recorded in the coordinator's
 shared notes on 14 December 2026 beside 9070 (board 5932fc04) and 9090 (board a8305c22); 9010, 9030 and 9050 are open on
 other branches. Built on main `fb1623d233`, whose journal ends at `8940_account_access_reasons` (index `12340`). Admission
 must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
