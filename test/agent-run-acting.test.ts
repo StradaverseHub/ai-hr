@@ -262,6 +262,9 @@ describe('decision and control tables refuse an acting session (the triggers the
  async function underActing(statement:string):Promise<{code:string|null;message:string}|'written'>{
   try{
    await owner.client.begin(async tx=>{
+    // A bound tenant, so a table's own statement-level guard (teras_mandate_control's write order) lets the row reach
+    // the row triggers, where the acting refusal sorts first.
+    await tx`select set_config('app.tenant_id',${world.base.tenantId},true)`;
     await tx`select set_config('app.ai_agent_acting','{"v":1}',true)`;
     await tx.unsafe(statement);
    });

@@ -337,16 +337,22 @@ describe('send to approver',()=>{
   expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(opened))).toMatchObject({outcome:'refused',reason:'stale'});
   expect(k.calls.commit).toBe(0);
  });
- it('refuses the older of two cards: a tab drawn on other facts never commits what a later tab showed',async()=>{
+ it('answers reopen to the older of two cards and records nothing: a tab drawn on other facts never commits what a later tab showed',async()=>{
   const id=await prepareMandate();
   const tabA=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
   k.version=4;
   const tabB=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
   expect(shownBy(tabA).shownDigest).not.toBe(shownBy(tabB).shownDigest);
-  // Tab A showed the old facts: its confirm would write what tab B showed, so it is refused and recorded.
-  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(tabA)))
-   .toMatchObject({outcome:'refused',reason:'stale',recorded:true});
+  // Tab A showed the old facts while the change's current preview still matches tab B: tab A is drawn again (S3 change
+  // request folded in by S4: an unrecorded 'reopen'), so it never commits what tab B showed, and the card stays good.
+  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(tabA))).toEqual({outcome:'reopen'});
   expect(k.calls.commit).toBe(0);
+  expect(await storedReview(id)).toMatchObject({state:'prepared'});
+  const [approver]=await owner.client`select state from app.ai_change_review_approver where review_id=${id}::uuid`;
+  expect(approver.state).toBe('open');
+  // Tab B, drawn on the current facts, commits.
+  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(tabB))).toMatchObject({outcome:'committed'});
+  expect(k.calls.commit).toBe(1);
   // Two tabs drawn on the same facts are the same card.
   const again=await prepareMandate();
   const first=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),again);

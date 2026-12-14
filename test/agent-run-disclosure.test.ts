@@ -151,7 +151,9 @@ describe('what is not disclosed',()=>{
  it('has no word list: the marks decide',()=>{
   const source=readFileSync('core/tool-catalogue/disclose.ts','utf8');
   expect(source.length).toBeGreaterThan(1000);
-  expect(source).not.toMatch(/SENSITIVE_LABEL|ai-sensitive-names|namesAreAiSensitive|quarantine|chemo|outpatient|counsell?ing/i);
+  expect(source).not.toMatch(/SENSITIVE_LABEL|ai-sensitive-names|namesAreAiSensitive|seeded(?:LeaveType|PayItem)AiSensitive/);
+  // The list's own distinctive words never appear in code here.
+  expect(source).not.toMatch(/quarantine|chemo|outpatient|counsell?ing/i);
   expect(source).toMatch(/from '\.\.\/harness\/disclosure'/);expect(source).toMatch(/from '\.\.\/harness\/turn-disclosure'/);
  });
 });

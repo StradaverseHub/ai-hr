@@ -366,7 +366,8 @@ describe('the path\'s own AI checks, on a real owner whose preview reads no paus
  const centreGeneration=async()=>(await withTenant(hr.ctx,tx=>tx.execute<{generation:number|null}>(sql`select app.ai_centre_assert_running(null) as generation`)))[0]?.generation??null;
  /** The owner's own lock and preview for HR now, in a transaction of their own: whether the owner still says yes. */
  const ownerSaysYes=async(request:string)=>{
-  const steps=contractChangeSteps(contract('leave.decide_request')),input=steps.parseInput({leaveRequestId:request});
+  // With the decision the person types on the card: the owner's lock refuses a confirm without one.
+  const steps=contractChangeSteps(contract('leave.decide_request')),input=steps.parseInput({leaveRequestId:request,decision:'approved'});
   return (await withTenant(hr.ctx,async tx=>{await steps.lockTx(tx,hr.ctx,input);return steps.previewTx(tx,hr.ctx,input);})).allowed;
  };
 

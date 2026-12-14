@@ -58,8 +58,11 @@ let agentId='';
 let days:string[];
 let dayCursor=0;
 /** A ceiling on what one three-step run (claim, read, preview, prepare, card) sends through the application pool,
- * the kernel's own app-role statements included. A first value: the logged count is the figure to report. */
+ * the kernel's own app-role statements included. Measured 139 statements in 24 transactions (run 49379679232), the
+ * disclosure policy read included; the ceiling leaves about 15 per cent. */
 const RUN_STATEMENTS_MAX=160;
+/** The same for the woken run's unit (claim, summary): measured 40 statements in 12 transactions. */
+const RESUME_STATEMENTS_MAX=48;
 const LIMITS={changesPerDay:10,changesPerRun:3,runsPerDay:20,stepsPerRun:8};
 
 function weekdayAfter(after:string):string{
@@ -233,6 +236,7 @@ describe('a run that prepares "ask me"',()=>{
   const after=planner([]);
   const observedResume=await observeStatements(()=>resume(emp,done.runId,after));
   console.info('[read budget] agent run resume (claim, summary): '+observedResume.statements.length+' statements, '+observedResume.transactions+' transaction(s)');
+  expect(observedResume.statements.length).toBeLessThanOrEqual(RESUME_STATEMENTS_MAX);
   expect(observedResume.result.tick.admitted).toEqual([done.runId]);
   expect(observedResume.result.jobState).toBe('completed');
   expect(after.inputs[0].resumed).toMatchObject({state:'committed',receiptKind:'leave_request_submitted'});
