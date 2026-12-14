@@ -14003,6 +14003,7 @@
       "title": "AI 配置",
       "subtitle": "AI Centre 中的 AI 由 AI HR 提供。您的组织无需自己的 AI 提供商账户或 API 密钥。",
       "providedBy": "由 AI HR 提供",
+      "chatOff": "AI HR 尚未为此安装开启 AI Centre 聊天，因此聊天不会运行。其他 AI 功能照常可用。",
       "operatorModel": "当前模型：{model}（{provider}）",
       "unavailable": "AI 暂不可用。AI HR 尚未完成 AI 服务的设置，因此 AI 功能保持关闭，不会向任何 AI 提供商发送信息。",
       "legacyKey": "您的组织之前保存的 API 密钥已不再用于任何 AI 请求。",

@@ -17,7 +17,8 @@ import {withTenant,type SessionContext} from '../db/client';
 import {aiModelRun,aiProviderConfig,domainEvent} from '../db/schema';
 import {AI_UNAVAILABLE_MESSAGE,OPERATOR_ACCOUNT_REFUSAL,getAiConfigView,isAiConfigured,resolveActiveAiConfig,saveAiProviderConfig,setActiveProvider,testConnection} from '../core/ai-config';
 import {saveOpenRouterCandidateTx} from '../core/ai-provider-readiness';
-import {resolveAiProviderSnapshotTx} from '../core/ai-provider-snapshot';
+import {operatorChatAvailable,resolveAiProviderSnapshotTx} from '../core/ai-provider-snapshot';
+import {envFallbackConfig} from '../lib/ai/registry';
 import {setAiFeature,setAiFeatureCap} from '../core/ai-management';
 import {setAiSpendBudget} from '../core/ai-spend-management';
 import {grantAssistant} from '../core/assistant-grant';
@@ -80,7 +81,8 @@ describe('AI-native S8: one operator account for every company',()=>{
     expect(await owner.db.select({provider:aiProviderConfig.provider,isActive:aiProviderConfig.isActive}).from(aiProviderConfig).where(eq(aiProviderConfig.tenantId,a.tenantId))).toEqual([{provider:'openai',isActive:true}]);
     // The administrator's screen model names AI HR's account, never the stored key.
     const view=await getAiConfigView(ctx);
-    expect(view).toEqual({operator:{provider:'anthropic',label:'Anthropic (Claude)',model:'fictional-operator-model'},legacyKeyStored:true});
+    // A direct account AI HR has not attested serves every feature but cannot run the AI Centre chat; the view says so.
+    expect(view).toEqual({operator:{provider:'anthropic',label:'Anthropic (Claude)',model:'fictional-operator-model',chatAvailable:false},legacyKeyStored:true});
     expect(JSON.stringify(view)).not.toContain('-key');
   });
 
@@ -119,6 +121,42 @@ describe('AI-native S8: one operator account for every company',()=>{
     expect(await isAiConfigured(ctx)).toBe(false);
     for(const provider of ['anthropic','openai','google','openrouter'] as const)expect(spies.generate[provider]).not.toHaveBeenCalled();
     for(const spy of spies.validate)expect(spy).not.toHaveBeenCalled();
+    expect(await runs(a)).toEqual([]);
+  });
+
+  it('treats any OpenRouter setting as choosing OpenRouter: without a complete OpenRouter account AI is unavailable, never a direct key',async()=>{
+    const ctx=await group(a),spies=adapters();
+    const anthropic='fictional-operator-anthropic-key';
+    const cases:readonly Readonly<Record<string,string>>[]=[
+      // Review case: model and approved list set, the OpenRouter key missing, an old Anthropic key still on the server.
+      {AI_OPENROUTER_MODEL:'fictional/operator-model',AI_OPENROUTER_ALLOWED_PROVIDERS:'approved-a',ANTHROPIC_API_KEY:anthropic},
+      // Partly set OpenRouter configurations next to a direct key.
+      {AI_OPENROUTER_SORT:'price',OPENAI_API_KEY:'fictional-operator-openai-key'},
+      {AI_OPENROUTER_ALLOW_FALLBACKS:'false',GOOGLE_API_KEY:'fictional-operator-google-key',AI_OPERATOR_ZDR_ATTESTED_PROVIDER:'google'},
+      {OPENROUTER_API_KEY:OPERATOR_KEY,AI_OPENROUTER_ALLOWED_PROVIDERS:'approved-a',ANTHROPIC_API_KEY:anthropic},
+      {OPENROUTER_API_KEY:OPERATOR_KEY,AI_OPENROUTER_MODEL:'fictional/operator-model',AI_OPENROUTER_ALLOWED_PROVIDERS:'approved-a',AI_OPENROUTER_ALLOW_FALLBACKS:'sometimes',ANTHROPIC_API_KEY:anthropic},
+    ];
+    for(const settings of cases){
+      clearOperatorAiAccount();for(const[name,value] of Object.entries(settings))vi.stubEnv(name,value);
+      const label=Object.keys(settings).join('+');
+      expect(envFallbackConfig(),label).toBeNull();
+      expect(await isAiConfigured(ctx),label).toBe(false);
+      expect(operatorChatAvailable(),label).toBe(false);
+      expect(await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx,'pay_rule_draft')),label).toBeNull();
+      expect(await getAiConfigView(ctx),label).toEqual({operator:null,legacyKeyStored:false});
+    }
+    // Control: with no OpenRouter setting at all, the direct key is the operator account; chat needs AI HR's attestation.
+    clearOperatorAiAccount();vi.stubEnv('ANTHROPIC_API_KEY',anthropic);
+    expect(envFallbackConfig()).toMatchObject({provider:'anthropic',apiKey:anthropic});
+    expect(operatorChatAvailable()).toBe(false);
+    vi.stubEnv('AI_OPERATOR_ZDR_ATTESTED_PROVIDER','anthropic');
+    expect(operatorChatAvailable()).toBe(true);
+    expect((await getAiConfigView(ctx)).operator).toMatchObject({provider:'anthropic',chatAvailable:true});
+    // A complete OpenRouter account wins over a direct key and runs the chat without an attestation.
+    operatorOpenRouter();vi.stubEnv('ANTHROPIC_API_KEY',anthropic);
+    expect(envFallbackConfig()).toMatchObject({provider:'openrouter',apiKey:OPERATOR_KEY});
+    expect(operatorChatAvailable()).toBe(true);
+    for(const provider of ['anthropic','openai','google','openrouter'] as const)expect(spies.generate[provider]).not.toHaveBeenCalled();
     expect(await runs(a)).toEqual([]);
   });
 

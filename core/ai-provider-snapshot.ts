@@ -5,7 +5,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
 import { AiGatewayError, type ResolvedAiConfig } from '../lib/ai/types';
-import { envFallbackConfig } from '../lib/ai/registry';
+import { chatTermsCompliant, envFallbackConfig, operatorAttestedDirectProvider } from '../lib/ai/registry';
 import { readOpenRouterOptions } from '../lib/ai/providers/openrouter-configuration';
 import { OpenRouterTransportConfiguration } from '../lib/ai/providers/openrouter-transport';
 import { assertAiPresentationPrincipalTx, assertAiPrincipalTx } from './ai-principal';
@@ -69,6 +69,15 @@ function readOperatorConfiguration(): ResolvedAiConfig | null {
 /** S8: whether AI HR's operator account is configured and complete on this server. Reads no key into a result. */
 export function hasOperatorAiAccount(): boolean {
   return readOperatorConfiguration() != null;
+}
+
+/** S8: whether the AI Centre chat can run on AI HR's operator account: the account is configured and meets the chat's
+ * zero-retention and no-training rule (lib/ai/registry.ts chatTermsCompliant, the rule the chat turn applies). A direct
+ * provider account needs the operator's server attestation. Screens use it so they never call the chat on when it cannot
+ * run. Reads no key into a result. */
+export function operatorChatAvailable(): boolean {
+  const operator = readOperatorConfiguration();
+  return operator != null && chatTermsCompliant(operator.provider, operatorAttestedDirectProvider());
 }
 
 function readOperatorProviderBinding(ctx: SessionContext): { configuration: ResolvedAiConfig; fingerprint: string } | null {

@@ -21,7 +21,7 @@ import {assistantExchange,assistantUsage} from '../../db/schema';
 import type {TerasAttestedProvider} from '../../db/teras-schema';
 import {isSensitiveReason} from '../../lib/product-context/request-gate';
 import {AiAllowanceError,type AiProvider} from '../../lib/ai/types';
-import {operatorAttestedDirectProvider} from '../../lib/ai/registry';
+import {chatTermsCompliant,operatorAttestedDirectProvider} from '../../lib/ai/registry';
 import {AiPrivacyGateError} from '../../lib/ai/provider-privacy-request';
 import {resolveActiveAiConfig} from '../ai-config';
 import {bindAiSpendTaskTx} from '../ai-spend-task';
@@ -41,15 +41,14 @@ export type ConversationErrorCode='invalid_question'|'continuation_invalid'|'not
 export class ConversationTurnError extends Error{constructor(readonly code:ConversationErrorCode){super('conversation:'+code);this.name='ConversationTurnError';}}
 
 const MAX_QUESTION_CHARS=2000;
-const DIRECT:readonly AiProvider[]=Object.freeze(['anthropic','openai','google']);
 
 /** Zero data retention and no training, decided from configuration alone. An OpenRouter route sends both on every
  * request; a direct upstream route is compliant only when the operator attested that provider's account terms on the
  * server (AI-native S8: the account is AI HR's, so a company administrator no longer attests it); an OpenAI-style
- * gateway's upstream is unknown, so it is not. */
+ * gateway's upstream is unknown, so it is not. The rule itself lives in lib/ai/registry.ts chatTermsCompliant, so the
+ * screens that say whether chat can run apply the same one. */
 export function compliantProvider(provider:AiProvider,attested:TerasAttestedProvider|null):boolean{
- if(provider==='openrouter')return true;
- return DIRECT.includes(provider)&&attested===provider;
+ return chatTermsCompliant(provider,attested);
 }
 
 export type ConversationTurn=Readonly<{

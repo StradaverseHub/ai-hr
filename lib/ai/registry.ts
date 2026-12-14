@@ -87,21 +87,32 @@ function operatorOpenRouter(apiKey: string): ResolvedAiConfig | null {
   } catch { return null; }
 }
 
+/** Every OpenRouter operator setting. Any one of them, set, chooses OpenRouter as the operator account. */
+export const OPERATOR_OPENROUTER_SETTINGS: readonly string[] = Object.freeze([
+  ...PROVIDER_META.openrouter.envKeyVars, PROVIDER_META.openrouter.envModelVar!, ...Object.values(OPERATOR_OPENROUTER_ROUTING_VARS),
+]);
+
 /**
- * The operator account (S8): the first provider in OPERATOR_PROVIDER_ORDER whose key is set on the server, with
- * its model (the env model override, else the default; OpenRouter has no default). This is the ONLY account any
- * model call uses, for every company. Null when no operator key is set, or when the chosen OpenRouter account is
- * incomplete: AI is then unavailable, and no stored company key is used instead.
+ * The operator account (S8). This is the ONLY account any model call uses, for every company.
+ *
+ * Any non-empty OpenRouter setting (OPERATOR_OPENROUTER_SETTINGS) chooses OpenRouter: the account is then complete
+ * OpenRouter or nothing. A missing or invalid key, model or approved provider list makes AI unavailable; it never
+ * falls through to a direct provider's key, which would drop OpenRouter's zero-retention request flags. With no
+ * OpenRouter setting at all, the first direct provider in OPERATOR_PROVIDER_ORDER whose key is set is used, with its
+ * model (the env model override, else the default). Null means AI is unavailable, and no stored company key is used.
  */
 export function envFallbackConfig(): ResolvedAiConfig | null {
+  if (OPERATOR_OPENROUTER_SETTINGS.some((name) => env(name))) {
+    const apiKey = env('OPENROUTER_API_KEY');
+    return apiKey ? operatorOpenRouter(apiKey) : null;
+  }
   for (const provider of OPERATOR_PROVIDER_ORDER) {
+    if (provider === 'openrouter') continue;
     const meta = PROVIDER_META[provider];
     const keyVar = meta.envKeyVars.find((v) => env(v));
     if (!keyVar) continue;
-    const apiKey = env(keyVar);
-    if (provider === 'openrouter') return operatorOpenRouter(apiKey);
     const model = (meta.envModelVar && env(meta.envModelVar)) || meta.defaultModel;
-    return { provider, model, apiKey };
+    return { provider, model, apiKey: env(keyVar) };
   }
   return null;
 }
@@ -115,4 +126,13 @@ export function hasEnvFallback(): boolean {
 export function operatorAttestedDirectProvider(): 'anthropic' | 'openai' | 'google' | null {
   const value = env(OPERATOR_DIRECT_TERMS_VAR).toLowerCase();
   return value === 'anthropic' || value === 'openai' || value === 'google' ? value : null;
+}
+
+/** The AI Centre chat's terms rule: zero data retention and no training, decided from configuration alone. An
+ * OpenRouter route sends both on every request; a direct provider account is compliant only when the operator attested
+ * that provider's terms on the server; an OpenAI-style gateway's upstream is unknown, so it is not. The chat turn
+ * (core/teras-wiring/turn.ts compliantProvider) and the screens that say whether chat can run use this one rule. */
+export function chatTermsCompliant(provider: AiProvider, attested: 'anthropic' | 'openai' | 'google' | null): boolean {
+  if (provider === 'openrouter') return true;
+  return (provider === 'anthropic' || provider === 'openai' || provider === 'google') && attested === provider;
 }

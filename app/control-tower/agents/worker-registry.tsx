@@ -33,7 +33,9 @@ function switchControl(t: ReturnType<typeof useTranslations>, row: WorkerRow) {
   return <Link href={href} className="text-sm font-medium text-primary hover:underline">{t(`switchOwner.${row.switch.owner}`)}</Link>;
 }
 
-export function WorkerRegistry({ rows, summary, detail }: { rows: readonly WorkerRow[]; summary: OutcomeSummary | null; detail: WorkerDetail | null }) {
+/** `chatHeld` (AI-native S8): the AI Centre chat cannot run on AI HR's provider account (core/ai-provider-snapshot.ts
+ * operatorChatAvailable), so the conversation row says so instead of "On". The company's own switch is kept and can still be changed. */
+export function WorkerRegistry({ rows, summary, detail, chatHeld = false }: { rows: readonly WorkerRow[]; summary: OutcomeSummary | null; detail: WorkerDetail | null; chatHeld?: boolean }) {
   const t = useTranslations('aiCentre.registry');
   const tw = useTranslations('aiCentre.workers');
   const f = useFormatter();
@@ -47,6 +49,7 @@ export function WorkerRegistry({ rows, summary, detail }: { rows: readonly Worke
             <thead className="border-y border-border bg-muted/40"><tr>{(['worker', 'runsUnder', 'switch', 'lastRun', 'response'] as const).map(key => <th key={key} scope="col" className="px-5 py-3 font-medium">{t(`columns.${key}`)}</th>)}</tr></thead>
             <tbody className="divide-y divide-border">{rows.map(row => {
               const name = known(t, `workers.${row.id}`, row.label);
+              const held = chatHeld && row.id === 'conversation' && !row.stopped;
               return <tr key={row.id} id={`worker-${row.id}`} className="scroll-mt-4 align-top">
                 <td className="px-5 py-4">
                   <p className="font-medium">{name}</p>
@@ -58,7 +61,8 @@ export function WorkerRegistry({ rows, summary, detail }: { rows: readonly Worke
                   {row.mandates && <p className="mt-1 text-muted-foreground">{t('mandates', { active: row.mandates.active, total: row.mandates.total })}</p>}
                 </td>
                 <td className="px-5 py-4">
-                  <p className={cn('text-sm', row.gate.run ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground')}>{row.stopped ? t('stopped') : row.switch.on ? t('on') : t('off')}</p>
+                  <p data-worker-status={held ? 'chat_held' : undefined} className={cn('text-sm', held ? 'text-amber-700 dark:text-amber-300' : row.gate.run ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground')}>{row.stopped ? t('stopped') : held ? t('chatHeld') : row.switch.on ? t('on') : t('off')}</p>
+                  {held && <p className="mt-1 text-xs text-muted-foreground">{t(row.switch.on ? 'chatHeldOn' : 'chatHeldOff')}</p>}
                   {row.switch.detail === 'unattributed' && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">{t('unattributed')}</p>}
                   {!row.stopHonoured && <p className="mt-1 text-xs text-muted-foreground">{t('stopPending')}</p>}
                   <div className="mt-2">{switchControl(t, row)}</div>

@@ -135,7 +135,7 @@ it('completes group and scoped AI presentation while the tenant Access write loc
  const scoped:SessionContext={...group,userId:login.id,grants:[{role:'hr_admin',companyId:b.companyId}]};
  const adminSnapshot=await aiManagementPageView(group,'overview'),scopedSnapshot=await aiManagementPageView(scoped,'allowances');
  const configSnapshot=await getAiConfigView(group);
- expect(configSnapshot).toEqual({operator:{provider:'openai',label:'OpenAI',model:'fictional-lock-test'},legacyKeyStored:false});
+ expect(configSnapshot).toEqual({operator:{provider:'openai',label:'OpenAI',model:'fictional-lock-test',chatAvailable:false},legacyKeyStored:false});
  expect(adminSnapshot.spend?.budgets).toContainEqual({scopeKey:'tenant',monthlyNanos:'0',rootNanos:null});
  expect(scopedSnapshot.spend).toBeNull();
  expect(adminSnapshot.provider).toEqual({provider:'openai',model:'fictional-lock-test'});

@@ -29,7 +29,9 @@ vi.mock('../lib/authz', () => ({ requireAdmin: async () => ({ tenantId: 'fixture
 vi.mock('../core/ai-config', () => ({ getAiConfigView: async (session: unknown) => { state.read(session); return state.view; } }));
 import { AiProviderScreen } from '../app/admin/ai/provider-screen';
 
-const available: AiConfigView = { operator: { provider: 'openrouter', label: 'OpenRouter', model: 'fictional/operator-model' }, legacyKeyStored: false };
+const available: AiConfigView = { operator: { provider: 'openrouter', label: 'OpenRouter', model: 'fictional/operator-model', chatAvailable: true }, legacyKeyStored: false };
+/** A direct provider account AI HR has not attested: every other AI feature runs, the AI Centre chat cannot. */
+const chatOff: AiConfigView = { operator: { provider: 'anthropic', label: 'Anthropic (Claude)', model: 'fictional-operator-model', chatAvailable: false }, legacyKeyStored: false };
 const unavailable: AiConfigView = { operator: null, legacyKeyStored: false };
 async function show(view: AiConfigView, locale: typeof state.locale = 'en') {
   state.locale = locale; state.view = view;
@@ -51,8 +53,20 @@ describe('AI Centre › Provider after S8', () => {
     expect(screen.getByText('Current model: fictional/operator-model (OpenRouter)')).toBeTruthy();
     expect(container.querySelector('[data-ai-provider-status]')?.getAttribute('data-ai-provider-status')).toBe('available');
     expect(screen.queryByText(/no longer used/)).toBeNull();
+    expect(container.querySelector('[data-ai-chat-status]')).toBeNull();
     expect(state.read).toHaveBeenCalledOnce();
     expect(state.read.mock.calls[0][0]).toMatchObject({ tenantId: 'fixture-tenant', userId: 'fixture-user' });
+  });
+
+  it('says plainly that AI HR has not turned on the chat when its account cannot run it, while the account still serves', async () => {
+    const { container } = await show(chatOff);
+    noKeyField(container);
+    expect(screen.getByText('Provided by AI HR')).toBeTruthy();
+    const notice = container.querySelector<HTMLElement>('[data-ai-chat-status]')!;
+    expect(notice.getAttribute('data-ai-chat-status')).toBe('off');
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(notice.textContent).toBe('AI HR has not turned on the AI Centre chat for this installation yet, so the chat does not run. Other AI features work as usual.');
+    expect(notice.textContent).not.toMatch(/administrator/i);
   });
 
   it('keeps the company’s own controls one step away', async () => {
@@ -87,6 +101,10 @@ describe('AI Centre › Provider after S8', () => {
     expect(screen.getByText(copy.providedBy)).toBeTruthy();
     expect(screen.getByText(copy.subtitle)).toBeTruthy();
     expect(screen.getByText(copy.privacyNote)).toBeTruthy();
+    cleanup();
+    await show(chatOff, locale);
+    expect(screen.getByText(copy.chatOff)).toBeTruthy();
+    expect(copy.chatOff).toContain('AI HR');
     expect(copy.subtitle).toContain('AI HR');
     expect(copy.subtitle).toContain('AI Centre');
     expect(JSON.stringify(copy)).not.toContain('Noveri');

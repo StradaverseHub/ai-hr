@@ -15,7 +15,7 @@ import {createUngovernedProbe} from '../lib/ai/governance';
  *  - The settings view (`getAiConfigView`) shows only the operator's provider and model, never a key.
  */
 import { governedAiConfig } from './ai-governance';
-import { hasOperatorAiAccount, readAiProviderPresentationTx, resolveAiProviderSnapshotTx } from './ai-provider-snapshot';
+import { hasOperatorAiAccount, operatorChatAvailable, readAiProviderPresentationTx, resolveAiProviderSnapshotTx } from './ai-provider-snapshot';
 import type { AiFeatureId } from '../lib/ai/features';
 import { eq, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
@@ -57,8 +57,9 @@ async function assertConfigurationAdminTx(tx: Tx, ctx: SessionContext) {
 // ─────────────────────────────── reads ───────────────────────────────
 
 export type AiConfigView = {
-  /** The operator account serving every company (provider and model only, never a key), or null: AI unavailable. */
-  operator: { provider: AiProvider; label: string; model: string } | null;
+  /** The operator account serving every company (provider and model only, never a key), or null: AI unavailable.
+   * `chatAvailable` is false when the AI Centre chat cannot run on it (a direct provider AI HR has not attested). */
+  operator: { provider: AiProvider; label: string; model: string; chatAvailable: boolean } | null;
   /** A key this organisation saved before S8 is still stored, unused, until the owner-approved purge. */
   legacyKeyStored: boolean;
 };
@@ -84,7 +85,7 @@ export async function readAiConfigPresentationTx(tx: Tx, ctx: SessionContext): P
   let operator: AiConfigView['operator'] = null;
   try {
     const account = await tx.transaction(savepoint => readAiProviderPresentationTx(savepoint, ctx));
-    if (account) operator = { provider: account.provider, label: PROVIDER_META[account.provider].label, model: account.model };
+    if (account) operator = { provider: account.provider, label: PROVIDER_META[account.provider].label, model: account.model, chatAvailable: operatorChatAvailable() };
   } catch { /* Render AI as unavailable without exposing why. */ }
   return { operator, legacyKeyStored: Boolean(stored) || candidates > 0 };
 }

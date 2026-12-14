@@ -37,7 +37,14 @@ export async function AiProviderScreen({
         </Card>
       )}
 
-      {config.legacyKeyStored && <Card className="p-4 text-sm text-muted-foreground">{t('legacyKey')}</Card>}
+      {config.operator && !config.operator.chatAvailable && (
+        // Same rule as the chat turn: the chat cannot run, so the screen never implies it can.
+        <Card role="status" data-ai-chat-status="off" className="border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+          {t('chatOff')}
+        </Card>
+      )}
+
+      {config.legacyKeyStored &&<Card className="p-4 text-sm text-muted-foreground">{t('legacyKey')}</Card>}
 
       <Card className="p-4 text-sm">
         <h3 className="font-medium">{t('companyControlsTitle')}</h3>

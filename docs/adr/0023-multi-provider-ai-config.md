@@ -86,8 +86,8 @@ ciphertext column; admin-only writes; one-active; resolve/decrypt; remove → of
 ## Addendum, 14 December 2026: one provider account held by AI HR (AI-native slice S8)
 
 Owner decision, 14 December 2026: "Provider account should be ours, not the customer's." The direction record is
-`docs/adr/2026-12-14-ai-native-rebuild.md` ("The provider account"; on the AI-native rebuild ADR branch until it
-merges). This addendum replaces the per-tenant key part of this decision; the rest stands.
+[the AI-native rebuild](2026-12-14-ai-native-rebuild.md#the-provider-account) ("The provider account"). This
+addendum replaces the per-tenant key part of this decision; the rest stands.
 
 - **One operator account.** Every model call uses one account held by AI HR, read only from server configuration
   (`lib/ai/registry.ts` `envFallbackConfig`, the existing platform-fallback path). The approved OpenRouter provider

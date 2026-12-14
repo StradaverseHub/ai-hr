@@ -25,7 +25,7 @@ describe('OpenRouter configuration ownership after S8',()=>{
   await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/model',apiKey:key,providerOptions:options()})).rejects.toMatchObject({reason:'operator_account'});
   await expect(setActiveProvider(ctx,{provider:'openrouter'})).rejects.toMatchObject({reason:'operator_account'});
   const view=await getAiConfigView(ctx);
-  expect(view).toEqual({operator:{provider:'openrouter',label:'OpenRouter',model:'fictional/model'},legacyKeyStored:false});expect(JSON.stringify(view)).not.toContain(operatorKey);
+  expect(view).toEqual({operator:{provider:'openrouter',label:'OpenRouter',model:'fictional/model',chatAvailable:true},legacyKeyStored:false});expect(JSON.stringify(view)).not.toContain(operatorKey);
   const resolved=await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx));
   expect(resolved).toMatchObject({provider:'openrouter',model:'fictional/model',apiKey:operatorKey});expect(resolved?.providerOptions).toEqual(options());
   const other=await seedBase(),theirs=await withTenant(adminCtx(other),tx=>resolveActiveAiConfig(tx,adminCtx(other)));

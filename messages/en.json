@@ -14003,6 +14003,7 @@
       "title": "AI configuration",
       "subtitle": "AI in AI Centre is provided by AI HR. Your organization does not need its own AI provider account or API key.",
       "providedBy": "Provided by AI HR",
+      "chatOff": "AI HR has not turned on the AI Centre chat for this installation yet, so the chat does not run. Other AI features work as usual.",
       "operatorModel": "Current model: {model} ({provider})",
       "unavailable": "AI is not available right now. AI HR has not finished setting up the AI service, so AI features stay off and nothing is sent to an AI provider.",
       "legacyKey": "An API key your organization saved earlier is no longer used for any AI request.",

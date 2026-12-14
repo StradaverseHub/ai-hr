@@ -14003,6 +14003,7 @@
       "title": "Konfigurasi AI",
       "subtitle": "AI dalam AI Centre disediakan oleh AI HR. Organisasi anda tidak memerlukan akaun penyedia AI atau kunci API sendiri.",
       "providedBy": "Disediakan oleh AI HR",
+      "chatOff": "AI HR belum menghidupkan sembang AI Centre untuk pemasangan ini, jadi sembang tidak berjalan. Ciri AI lain berfungsi seperti biasa.",
       "operatorModel": "Model semasa: {model} ({provider})",
       "unavailable": "AI tidak tersedia buat masa ini. AI HR belum selesai menyediakan perkhidmatan AI, jadi ciri AI kekal dimatikan dan tiada apa-apa dihantar kepada penyedia AI.",
       "legacyKey": "Kunci API yang disimpan oleh organisasi anda sebelum ini tidak lagi digunakan untuk sebarang permintaan AI.",

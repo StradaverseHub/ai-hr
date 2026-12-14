@@ -8,6 +8,7 @@ import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,expect,it,vi} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import {getAiConfigView} from '../core/ai-config';
+import {providerCandidatesPresentationTx} from '../core/ai-provider-readiness';
 import {encryptSecret} from '../lib/ai/crypto';
 import {clearOperatorAiAccount} from './helpers/operator-ai-account';
 import {readOpenRouterOptions} from '../lib/ai/providers/openrouter-configuration';
@@ -22,7 +23,8 @@ it('reveals saved metadata only to its current tenant group admin without granti
  vi.stubEnv('AI_CONFIG_SECRET','fictional-candidate-presentation-secret');clearOperatorAiAccount();
  const network=vi.fn(async()=>{throw new Error('Provider calls are forbidden in a settings read');});
  vi.stubGlobal('fetch',network);
- const base=await seedBase(),foreign=await seedBase(),ctx=adminCtx(base);
+ // `bare` saved nothing: with candidates in two other tenants, it must still see none (no cross-tenant read).
+ const base=await seedBase(),foreign=await seedBase(),bare=await seedBase(),ctx=adminCtx(base);
  const routing=readOpenRouterOptions({version:1,routing:{allowedProviders:['openai'],allowFallbacks:false,sort:'latency'}});
  // Candidates saved before S8, written directly: no service can save one any more.
  for(const [tenant,model,key] of [[base,'fictional/saved-model','fixture-never-sent-key'],[foreign,'fictional/other-tenant','foreign-never-sent-key']] as const)
@@ -61,6 +63,11 @@ it('reveals saved metadata only to its current tenant group admin without granti
   const serialized=JSON.stringify(after);
   for(const secret of ['fixture-never-sent-key','foreign-never-sent-key','api_key_ciphertext','fictional/other-tenant','fictional/saved-model'])expect(serialized).not.toContain(secret);
   expect(await getAiConfigView(adminCtx(foreign))).toEqual({operator:null,legacyKeyStored:true});
+  expect(await getAiConfigView(adminCtx(bare))).toEqual({operator:null,legacyKeyStored:false});
+  // The reader behind legacyKeyStored returns exactly the calling tenant's own row.
+  expect((await withTenant(ctx,tx=>providerCandidatesPresentationTx(tx,ctx),{readOnlySnapshot:true})).map(row=>row.model)).toEqual(['fictional/saved-model']);
+  expect((await withTenant(adminCtx(foreign),tx=>providerCandidatesPresentationTx(tx,adminCtx(foreign)),{readOnlySnapshot:true})).map(row=>row.model)).toEqual(['fictional/other-tenant']);
+  expect(await withTenant(adminCtx(bare),tx=>providerCandidatesPresentationTx(tx,adminCtx(bare)),{readOnlySnapshot:true})).toEqual([]);
   await expect(withTenant(ctx,tx=>tx.execute(sql`SELECT * FROM public.ai_provider_candidate`),{readOnlySnapshot:true})).rejects.toThrow();
   await expect(withTenant(ctx,tx=>tx.execute(sql`SELECT * FROM app.ai_provider_evaluation_candidate_v1('openrouter')`),{readOnlySnapshot:true})).rejects.toThrow();
   await expect(withTenant(ctx,tx=>tx.execute(sql`SELECT app.ai_provider_candidate_remove_v1()`),{readOnlySnapshot:true})).rejects.toThrow();

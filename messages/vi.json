@@ -14003,6 +14003,7 @@
       "title": "Cấu hình AI",
       "subtitle": "AI trong AI Centre do AI HR cung cấp. Tổ chức của bạn không cần tài khoản nhà cung cấp AI hay khóa API riêng.",
       "providedBy": "Do AI HR cung cấp",
+      "chatOff": "AI HR chưa bật trò chuyện AI Centre cho bản cài đặt này nên trò chuyện chưa chạy. Các tính năng AI khác vẫn hoạt động bình thường.",
       "operatorModel": "Mô hình hiện tại: {model} ({provider})",
       "unavailable": "Hiện chưa dùng được AI. AI HR chưa thiết lập xong dịch vụ AI, nên các tính năng AI vẫn tắt và không có gì được gửi tới nhà cung cấp AI.",
       "legacyKey": "Khóa API mà tổ chức của bạn đã lưu trước đây không còn được dùng cho bất kỳ yêu cầu AI nào.",

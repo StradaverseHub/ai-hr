@@ -118,7 +118,7 @@ describe('ai-config service', () => {
     const a = adminCtx(base);
     stubOperatorAiAccount({ provider: 'anthropic', model: 'claude-opus-4-8', apiKey: 'fictional-operator-anthropic-xyz' });
     const view = await getAiConfigView(a);
-    expect(view).toEqual({ operator: { provider: 'anthropic', label: 'Anthropic (Claude)', model: 'claude-opus-4-8' }, legacyKeyStored: false });
+    expect(view).toEqual({ operator: { provider: 'anthropic', label: 'Anthropic (Claude)', model: 'claude-opus-4-8', chatAvailable: false }, legacyKeyStored: false });
     // The view object carries NO secret material at all.
     const serialized = JSON.stringify(view);
     expect(serialized).not.toContain('fictional-operator-anthropic-xyz');
@@ -153,7 +153,7 @@ describe('ai-config service', () => {
     expect(cfg).toMatchObject({ provider: 'anthropic', model: 'claude-opus-4-8', apiKey: 'fictional-operator-anthropic-aaaa' });
     expect(JSON.stringify(cfg)).not.toContain('fictional-legacy-openai-bbbb');
     const view = await getAiConfigView(a);
-    expect(view).toEqual({ operator: { provider: 'anthropic', label: 'Anthropic (Claude)', model: 'claude-opus-4-8' }, legacyKeyStored: true });
+    expect(view).toEqual({ operator: { provider: 'anthropic', label: 'Anthropic (Claude)', model: 'claude-opus-4-8', chatAvailable: false }, legacyKeyStored: true });
     expect(JSON.stringify(view)).not.toContain('bbbb');
   });
 
