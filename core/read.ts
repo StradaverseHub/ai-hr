@@ -742,7 +742,8 @@ const PERSONNEL_BOUNDED_ROW_LIMIT = 10_000, PERSONNEL_PAGE_ROWS_CHUNK = 2_000;
  * projection of migration 5020 (db/migrations/5020_personnel_overview_facts.sql) where it is installed. */
 type PersonnelFactSource = 'filter-fields' | 'facts';
 const personnelFactRelation: Record<PersonnelFactSource, SQL> = {
-  'filter-fields': sql`app.personnel_overview_filter_fields`, facts: sql`app.personnel_overview_facts`,
+  // 8950: the narrow relation's wrapper adds the Group Join Date the Employee Status rule reads (7595a9c5 cut-over).
+  'filter-fields': sql`app.personnel_overview_filter_fields_hired`, facts: sql`app.personnel_overview_facts`,
 };
 // Filters each typed relation evaluates with the canonical predicate. The route parser supplies empty
 // arrays when nothing is selected; those are no-op filters, not restrictions.

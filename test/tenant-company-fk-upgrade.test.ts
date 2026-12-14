@@ -1974,6 +1974,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8950 (7595a9c5 cut-over): rule 5 of Employee Status alone, and the ladder with the Group Join Date; both pure and read by the application.
    {fn:'app.employment_status_probation_on(date,date,date,date,date,date)',app:true},
    {fn:'app.employment_status_on(timestamp with time zone,date,date,date,date,date,date,date,date,date)',app:true},
+   // 8950: the narrow Personnel overview relation plus the Group Join Date its status column reads.
+   {fn:'app.personnel_overview_filter_fields_hired(date,uuid[])',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

@@ -1,7 +1,7 @@
 -- Board 7595a9c5 cut-over: "a blank Confirmation Date means Probation" (8920) applies only to employments whose Group Join
 -- Date (hired_on) is on or after 1 January 2027 (14 December 2026). Allocated 8950 / idx 12350 / when 1795495008950
--- (docs/MIGRATION-ALLOCATION.md). Function bodies, two new pure functions and one more column on the Personnel typed
--- facts: no table, column, index, policy, grant change on an existing object, or data change. No Access-exclusive lock
+-- (docs/MIGRATION-ALLOCATION.md). Function bodies, two new pure functions, one more column on the Personnel typed
+-- facts and a wrapper over the narrow Personnel overview relation that adds the Group Join Date: no table, column, index, policy, grant change on an existing object, or data change. No Access-exclusive lock
 -- on any table.
 --
 -- Owner decision, 14 December 2026, after the staging impact report showed 950 existing employments reading Probation
@@ -110,3 +110,27 @@ AS $function$
 $function$;
 REVOKE ALL ON FUNCTION app.access_workforce_list_facts() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.access_workforce_list_facts() TO ai_hr_app;
+--> statement-breakpoint
+-- The narrow Personnel overview relation (app.personnel_overview_filter_fields, 2701/7770/8160) has no Group Join Date,
+-- and the status column the list computes on every page now needs it. Its return type is not changed: test oracles and
+-- 7770/8160 replays re-create it with CREATE OR REPLACE, which cannot alter a result type. This wrapper returns exactly
+-- the rows that relation authorises plus hired_on, with one key join on employment (the definer reads it without the
+-- per-row employment policies, like the relation itself). It calls no access function; the relation keeps every check.
+CREATE FUNCTION app.personnel_overview_filter_fields_hired(p_as_of date,p_scope uuid[]) RETURNS TABLE (
+ "employmentId" uuid,name text,email text,"employeeCode" text,
+ "finalConfirmationDate" date,"confirmationDate" date,"probationEndDate" date,"provisionalEndOn" date,
+ "resignationDate" date,"lastWorkingDate" date,"terminatedOn" date,"blacklistedAt" date,
+ "companyId" uuid,company text,"departmentId" uuid,"employmentType" text,
+ "businessUnitId" uuid,"businessUnit" text,"positionId" uuid,"position" text,"hiredOn" date
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,app AS $$
+ SELECT f."employmentId",f.name,f.email,f."employeeCode",
+   f."finalConfirmationDate",f."confirmationDate",f."probationEndDate",f."provisionalEndOn",
+   f."resignationDate",f."lastWorkingDate",f."terminatedOn",f."blacklistedAt",
+   f."companyId",f.company,f."departmentId",f."employmentType",
+   f."businessUnitId",f."businessUnit",f."positionId",f."position",e.hired_on
+ FROM app.personnel_overview_filter_fields(p_as_of,p_scope) f
+ JOIN public.employment e ON e.id=f."employmentId" AND e.tenant_id=app.current_tenant_id()
+$$;
+REVOKE ALL ON FUNCTION app.personnel_overview_filter_fields_hired(date,uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.personnel_overview_filter_fields_hired(date,uuid[]) TO ai_hr_app;
