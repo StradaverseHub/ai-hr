@@ -12,8 +12,11 @@
  *  - NON-CITIZENS: PERKESO places a foreign worker who first entered the scheme before age 55 in the First Category;
  *    one who first entered at 55 or older, or who is 60 or older today, is in the Second Category. The age that
  *    decides is the age ON THE ENTRY DATE, never today's age. The entry date is the one HR recorded ("Date first
- *    registered with PERKESO"); when it is blank, the person's earliest hire date in the tenant is used as the best
- *    estimate, and the basis says so, so a payroll check can list everyone whose category rests on an estimate.
+ *    registered with PERKESO"); when it is blank, the employment's Group Join Date (`employment.hired_on`, the
+ *    first day anywhere in the group) is used as the best estimate, and the basis says so, so a payroll check can
+ *    list everyone whose category rests on an estimate. It is the run row's OWN fact, never a minimum across the
+ *    person's employments: that would be read under the operator's company scope, and the same run could then
+ *    produce different SOCSO for a company-scoped operator and a group administrator.
  *    With no date of birth (or no date at all) the entry age cannot be stated: the Second Category is kept, which is
  *    what Auto did for every non-citizen before this change, and the basis records that too.
  *
@@ -48,8 +51,8 @@ export type AutoSocsoCategoryInput = {
   dateOfBirth: string | null | undefined;
   /** "Date first registered with PERKESO", when HR recorded it. */
   recordedEntryDate: string | null | undefined;
-  /** The person's earliest hire date across their employments in the tenant (the estimate for a blank entry date). */
-  firstHiredOn: string | null | undefined;
+  /** The employment's Group Join Date (`employment.hired_on`): the estimate for a blank entry date. */
+  groupJoinDate: string | null | undefined;
 };
 
 export type AutoSocsoCategory = { category: 1 | 2; basis: SocsoCategoryBasisV1 | null };
@@ -58,7 +61,7 @@ export function autoSocsoCategoryMY(p: AutoSocsoCategoryInput): AutoSocsoCategor
   const over60 = p.age != null && p.age >= SOCSO_FIRST_CATEGORY_AGE_LIMIT;
   if ((p.citizenship ?? 'citizen') !== 'non_citizen') return { category: over60 ? 2 : 1, basis: null };
   const recorded = p.recordedEntryDate || null;
-  const estimated = recorded ? null : p.firstHiredOn || null;
+  const estimated = recorded ? null : p.groupJoinDate || null;
   const entryDate = recorded ?? estimated;
   const entrySource: SocsoEntrySource = recorded ? 'recorded' : estimated ? 'estimated_from_hire' : 'unknown';
   const entryAge = p.dateOfBirth && entryDate ? fullYearsBetween(p.dateOfBirth, entryDate) : null;

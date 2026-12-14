@@ -48,7 +48,6 @@ import { attendanceOvertimeSource, overtimeSourceSettlement, payrollAttendanceAl
 import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { applicationDatabaseBudget } from '../db/capacity';
-import { anyUuid } from '../db/sql-arrays';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { pageState, parsePageQuery, type PageQuery, type PageState } from '../lib/pagination';
 import { foldEmployeeCode } from '../lib/employee-search';
@@ -4878,9 +4877,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // employee's base from the HRD Corp levy; explicit true keeps it in.
         subjectToHrdf: employeeStatutoryMy.subjectToHrdf,
         epfCitizenship: employeeStatutoryMy.epfCitizenship,
-        // Board f9b437f4 — the person and their recorded PERKESO entry date: Auto's SOCSO category for a
-        // non-citizen is chosen by the age on that date (or on the earliest hire, read set-based below).
-        personId: employment.personId,
+        // Board f9b437f4 — the recorded PERKESO entry date: Auto's SOCSO category for a non-citizen is chosen by the
+        // age on that date (or, when it is blank, on this employment's Group Join Date, `hiredOn` above).
         perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
         epfMode: employeeStatutoryMy.epfMode,
         epfEmployeeRate: employeeStatutoryMy.epfEmployeeRate,
@@ -5631,22 +5629,6 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
     };
     const empIds = emps.map((e) => e.employmentId);
     await assertNoPendingPayComponentsTx(tx, { batchId: p.batchId, employmentIds: empIds, periodStart, periodEnd });
-    // Board f9b437f4 — the estimate for a blank "Date first registered with PERKESO": the person's earliest hire date
-    // across their employments in the tenant. ONE grouped read for the whole run (or chunk), asked only for the people
-    // it can matter to (non-citizens on Auto with no recorded date), so a run without them reads nothing more. Under
-    // the run's own RLS: an operator who cannot see a person's other-company employment estimates from what they see.
-    const firstHireByPerson = new Map<string, string>();
-    {
-      const needed = [...new Set(emps.filter((e) => (e.epfCitizenship ?? 'citizen') === 'non_citizen' && (e.socsoCategory ?? 'auto') === 'auto'
-        && !e.perkesoFirstRegisteredOn).map((e) => e.personId))].sort();
-      if (needed.length) {
-        const rows = await tx.select({ personId: employment.personId, firstHiredOn: sql<string | null>`min(${employment.hiredOn})::text` })
-          .from(employment)
-          .where(anyUuid(employment.personId, needed))
-          .groupBy(employment.personId);
-        for (const r of rows) if (r.firstHiredOn) firstHireByPerson.set(r.personId, r.firstHiredOn);
-      }
-    }
     // 1.2.3 CP38 Deduction — the LHDN/court instalment in effect for THIS payroll month, per employment
     // (auto-apply by month). Folded into deductions + stamped onto statutory.cp38 below; an additional run
     // re-charges nothing (handled per-employee with isAdditionalRun, like slipUnpaid/hrdf).
@@ -8056,10 +8038,11 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       const socsoCatSel = (e.socsoCategory ?? 'auto') as 'auto' | 'first' | 'second' | 'none';
       const eisCatSel = (e.eisCategory ?? 'auto') as 'auto' | 'none';
       // Board f9b437f4 — what "Auto" means is the pack's rule: citizens and PRs unchanged (Second Category from 60); a
-      // non-citizen by the age on the PERKESO entry date (recorded, else the earliest hire), Second Category when that
-      // age cannot be stated. The basis is recorded in the trace for the payroll checks; no arithmetic reads it.
+      // non-citizen by the age on the PERKESO entry date (recorded, else this employment's Group Join Date — the run
+      // row's own fact, so the figure never depends on which companies the operator can see), Second Category when
+      // that age cannot be stated. The basis is recorded in the trace for the payroll checks; no arithmetic reads it.
       const autoSocso = pack.payroll.autoSocsoCategory({ citizenship: e.epfCitizenship ?? 'citizen', age, dateOfBirth: e.dateOfBirth,
-        recordedEntryDate: e.perkesoFirstRegisteredOn, firstHiredOn: firstHireByPerson.get(e.personId) ?? null });
+        recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.hiredOn });
       const autoSocsoCategory = autoSocso.category;
       const resolvedTaxScheme = resolvedTaxSchemes.get(e.employmentId)
         ?? {scheme:e.taxResidency ?? (e.isResident === false ? 'non_resident' : 'resident'),declarationId:undefined};

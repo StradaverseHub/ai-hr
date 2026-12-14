@@ -39,7 +39,7 @@ import type {TaxBasisCorrectionRef} from '../../packs/payroll/service';
  * the incremental model cannot express) is FLAGGED with its reason and left out of the totals. The counts
  * of both are part of the answer.
  */
-import { and, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, eq, inArray, like } from 'drizzle-orm';
 import { anyUuid } from '../../db/sql-arrays';
 import { type SessionContext, type Tx } from '../../db/client';
 import { withPayrollHistoryTenant as withTenant } from '../../core/payroll-history-lock';
@@ -357,9 +357,9 @@ type ProfileRow = {
   tp3Pcb: number | null;
   tp3Zakat: number | null;
   dateOfBirth: string | null;
-  /** Board f9b437f4 — the recorded PERKESO entry date and, for the estimate, the person's earliest hire date. */
+  /** Board f9b437f4 — the recorded PERKESO entry date and, for the estimate, this employment's Group Join Date. */
   perkesoFirstRegisteredOn: string | null;
-  firstHiredOn: string | null;
+  groupJoinDate: string;
 };
 
 /**
@@ -779,7 +779,7 @@ function statutoryOptsOf(e: ProfileRow, period: string, rounding: EpfRateRoundin
   const citizenship = e.epfCitizenship ?? 'citizen';
   // Board f9b437f4 — the kernel's Auto rule, from the same pack function and the same facts.
   const autoSocsoCategory = autoSocsoCategoryMY({ citizenship, age: age ?? null, dateOfBirth: e.dateOfBirth,
-    recordedEntryDate: e.perkesoFirstRegisteredOn, firstHiredOn: e.firstHiredOn }).category;
+    recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.groupJoinDate }).category;
   return {
     socsoCategory: socsoCatSel === 'first' ? 1 : socsoCatSel === 'second' ? 2 : autoSocsoCategory,
     eisEligible:
@@ -901,7 +901,7 @@ async function loadProfiles(tx: Tx, employmentIds: string[]): Promise<Map<string
   const rows = await tx
     .select({
       employmentId: employment.id,
-      personId: employment.personId,
+      groupJoinDate: employment.hiredOn,
       dateOfBirth: person.dateOfBirth,
       perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
       taxCategory: employeeStatutoryMy.taxCategory,
@@ -934,15 +934,6 @@ async function loadProfiles(tx: Tx, employmentIds: string[]): Promise<Map<string
     .innerJoin(person, eq(person.id, employment.personId))
     .innerJoin(employeeStatutoryMy, eq(employeeStatutoryMy.personId, employment.personId))
     .where(inArray(employment.id, employmentIds));
-  // Board f9b437f4 — the earliest hire per person, one grouped read, only for non-citizens on Auto with no recorded date.
-  const needed = [...new Set(rows.filter((r) => r.epfCitizenship === 'non_citizen' && r.socsoCategory === 'auto' && !r.perkesoFirstRegisteredOn)
-    .map((r) => r.personId))].sort();
-  const firstHire = new Map<string, string>();
-  if (needed.length) {
-    const hires = await tx.select({ personId: employment.personId, firstHiredOn: sql<string | null>`min(${employment.hiredOn})::text` })
-      .from(employment).where(anyUuid(employment.personId, needed)).groupBy(employment.personId);
-    for (const h of hires) if (h.firstHiredOn) firstHire.set(h.personId, h.firstHiredOn);
-  }
   const out = new Map<string, ProfileRow>();
   for (const r of rows) {
     out.set(r.employmentId, {
@@ -972,7 +963,7 @@ async function loadProfiles(tx: Tx, employmentIds: string[]): Promise<Map<string
       tp3Zakat: r.tp3Zakat == null ? null : Number(r.tp3Zakat),
       dateOfBirth: r.dateOfBirth,
       perkesoFirstRegisteredOn: r.perkesoFirstRegisteredOn,
-      firstHiredOn: firstHire.get(r.personId) ?? null,
+      groupJoinDate: r.groupJoinDate,
     });
   }
   return out;

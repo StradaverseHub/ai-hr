@@ -3,8 +3,8 @@
  *
  * The rule (localization/my/socso-category.ts): citizens and PRs unchanged (First Category, Second from 60); a
  * non-citizen is in the First Category when they first entered PERKESO before 55 and are under 60 today, else the
- * Second Category. The entry date is the recorded "Date first registered with PERKESO", else the earliest hire date
- * (estimated); no date of birth keeps the Second Category. Money still comes only from PERKESO's band tables.
+ * Second Category. The entry date is the recorded "Date first registered with PERKESO", else the employment's Group
+ * Join Date (estimated); no date of birth keeps the Second Category. Money still comes only from PERKESO's band tables.
  *
  * Every expected ringgit figure below is READ BY HAND from the PERKESO tables in localization/my/statutory-tables.ts
  * (MY_SOCSO_CATEGORY1 / MY_SOCSO_CATEGORY2 / MY_SOCSO_SKBBK_PHASE1 / MY_EIS_BANDS) and written as a literal, so the test
@@ -53,7 +53,7 @@ describe('autoSocsoCategoryMY — citizens and PRs are byte-identical to the rul
       for (const age of [null, 18, 30, 54, 55, 59, 60, 61, 75]) {
         for (const recordedEntryDate of [null, '2010-01-01']) {
           const before = (age != null && age >= 60) ? 2 : 1;
-          const r = autoSocsoCategoryMY({ citizenship, age, dateOfBirth: '1980-01-01', recordedEntryDate, firstHiredOn: '2020-01-01' });
+          const r = autoSocsoCategoryMY({ citizenship, age, dateOfBirth: '1980-01-01', recordedEntryDate, groupJoinDate: '2020-01-01' });
           expect(r, `${citizenship} ${age}`).toEqual({ category: before, basis: null });
         }
       }
@@ -63,7 +63,7 @@ describe('autoSocsoCategoryMY — citizens and PRs are byte-identical to the rul
 
 describe('autoSocsoCategoryMY — a non-citizen by the age on the PERKESO entry date', () => {
   const nc = (over: Partial<Parameters<typeof autoSocsoCategoryMY>[0]>) =>
-    autoSocsoCategoryMY({ citizenship: 'non_citizen', age: 36, dateOfBirth: '1990-03-15', recordedEntryDate: null, firstHiredOn: null, ...over });
+    autoSocsoCategoryMY({ citizenship: 'non_citizen', age: 36, dateOfBirth: '1990-03-15', recordedEntryDate: null, groupJoinDate: null, ...over });
 
   it('entered at 30 (recorded): First Category', () => {
     expect(nc({ recordedEntryDate: '2020-06-01' })).toEqual({ category: 1,
@@ -83,19 +83,19 @@ describe('autoSocsoCategoryMY — a non-citizen by the age on the PERKESO entry 
     expect(nc({ dateOfBirth: '1966-01-01', age: 59, recordedEntryDate: '2006-01-01' }).category).toBe(1);
   });
 
-  it('a blank entry date is estimated from the earliest hire, and the basis says so', () => {
-    expect(nc({ firstHiredOn: '2026-01-01' })).toEqual({ category: 1,
+  it('a blank entry date is estimated from the Group Join Date, and the basis says so', () => {
+    expect(nc({ groupJoinDate: '2026-01-01' })).toEqual({ category: 1,
       basis: { rule: 'non_citizen_entry_age', entrySource: 'estimated_from_hire', entryDate: '2026-01-01', entryAge: 35 } });
     // A recorded date always wins over the estimate.
-    expect(nc({ recordedEntryDate: '2046-01-01', dateOfBirth: '1990-03-15', firstHiredOn: '2026-01-01' }).basis?.entrySource).toBe('recorded');
-    expect(nc({ dateOfBirth: '1960-01-01', age: 59, firstHiredOn: '2019-01-01' })).toEqual({ category: 2,
+    expect(nc({ recordedEntryDate: '2046-01-01', dateOfBirth: '1990-03-15', groupJoinDate: '2026-01-01' }).basis?.entrySource).toBe('recorded');
+    expect(nc({ dateOfBirth: '1960-01-01', age: 59, groupJoinDate: '2019-01-01' })).toEqual({ category: 2,
       basis: { rule: 'non_citizen_entry_age', entrySource: 'estimated_from_hire', entryDate: '2019-01-01', entryAge: 59 } });
   });
 
   it('no date of birth: Second Category (what Auto did before), the entry age unknown', () => {
     expect(nc({ dateOfBirth: null, age: null, recordedEntryDate: '2020-06-01' })).toEqual({ category: 2,
       basis: { rule: 'non_citizen_entry_age', entrySource: 'recorded', entryDate: '2020-06-01', entryAge: null } });
-    expect(nc({ dateOfBirth: null, age: null, firstHiredOn: '2026-01-01' }).category).toBe(2);
+    expect(nc({ dateOfBirth: null, age: null, groupJoinDate: '2026-01-01' }).category).toBe(2);
   });
 
   it('no date at all, or an entry date before birth: Second Category, never guessed', () => {
@@ -196,22 +196,24 @@ describe('the kernel and the multicycle replay read the rule through the pack', 
     expect(myPack.payroll.autoSocsoCategory).toBe(autoSocsoCategoryMY);
   });
 
-  it('core/payroll.ts asks the pack (no inline non-citizen rule) and loads the earliest hire set-based', () => {
+  // The estimate is the run row's OWN Group Join Date. A minimum over the person's employments would be read under the
+  // operator's company scope, so the same run could pay different SOCSO for a company-scoped operator and a group admin.
+  it('core/payroll.ts asks the pack (no inline non-citizen rule) with the run row\'s own Group Join Date, no extra read', () => {
     const src = code('core/payroll.ts');
     const call = src.slice(src.indexOf('const autoSocso = pack.payroll.autoSocsoCategory('), src.indexOf('const autoSocsoCategory = autoSocso.category;'));
     expect(call.length).toBeGreaterThan(40);
-    expect(call).toContain('recordedEntryDate: e.perkesoFirstRegisteredOn');
-    expect(call).toContain('firstHiredOn: firstHireByPerson.get(e.personId)');
+    expect(call).toContain('recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.hiredOn });');
     expect(src).not.toMatch(/autoSocsoCategory = \(\(age != null && age >= 60\) \|\| /);
-    const load = src.slice(src.indexOf('const firstHireByPerson = new Map'), src.indexOf('const cp38ByEmp'));
-    expect(load).toContain('anyUuid(employment.personId, needed)');
-    expect(load).toContain('.groupBy(employment.personId)');
-    expect(load).not.toMatch(/for \(const e of emps\)[\s\S]*await/);
+    expect(src).not.toContain('firstHireByPerson');
+    expect(src).not.toMatch(/min\(\$\{employment\.hiredOn\}\)/);
   });
 
   it('localization/my/multicycle-worksheet.ts mirrors the kernel term for term', () => {
     const src = code('localization/my/multicycle-worksheet.ts');
     expect(src).toContain('autoSocsoCategoryMY({ citizenship, age: age ?? null, dateOfBirth: e.dateOfBirth,');
+    expect(src).toContain('recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.groupJoinDate }).category;');
+    expect(src).toContain('groupJoinDate: employment.hiredOn,');
+    expect(src).not.toMatch(/min\(\$\{employment\.hiredOn\}\)/);
     expect(src).not.toMatch(/autoSocsoCategory = \(\(age != null && age >= 60\) \|\| citizenship === 'non_citizen'/);
   });
 });

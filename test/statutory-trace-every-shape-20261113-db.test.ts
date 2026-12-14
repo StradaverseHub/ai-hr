@@ -212,7 +212,7 @@ describe('every common employee shape on one regular run, and again after the ba
   // Expected EPF method per shape, from the KWSP rule each one falls under (localization/my/payroll.ts).
   const SHAPES: { name: string; profile: Profile; method: string; part?: 'A' | 'E' | null; socsoCategory?: 1 | 2; off?: { socso?: string; skbbk?: string; eis?: string } }[] = [
     { name: 'Citizen auto', profile: {}, method: 'schedule_row', part: 'A', socsoCategory: 1 },
-    // Board f9b437f4 — born 1991, first hired 2026 and no PERKESO date recorded: entry age 35 (estimated) ⇒ First Category.
+    // Board f9b437f4 — born 1991, Group Join Date 2026 and no PERKESO date recorded: entry age 35 (estimated) ⇒ First Category.
     { name: 'Non citizen', profile: { icNumber: null, epfCitizenship: 'non_citizen' }, method: 'flat_rate', part: null, socsoCategory: 1, off: { eis: 'non_citizen' } },
     { name: 'Permanent resident sixty six', profile: { icNumber: '600101015461', epfCitizenship: 'pr', dateOfBirth: '1960-01-01' }, method: 'flat_rate', part: null, socsoCategory: 2, off: { eis: 'age_60_plus' } },
     { name: 'Citizen sixty six', profile: { icNumber: '600101015462', dateOfBirth: '1960-01-01' }, method: 'schedule_row', part: 'E', socsoCategory: 2, off: { eis: 'age_60_plus' } },

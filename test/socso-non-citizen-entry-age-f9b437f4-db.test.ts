@@ -5,7 +5,8 @@
  * setter and the anomaly engine, with fictional fixtures only:
  *  - a foreign worker who entered PERKESO at 30 is in the First Category (Invalidity on both sides), keeps SKBBK
  *    (employee only) and pays no EIS; entered at exactly 55 → Second; the day before 55 → First; 60+ who entered at 40
- *    → Second; no "Date first registered with PERKESO" → the hire date is the estimate and a payroll check says so;
+ *    → Second; no "Date first registered with PERKESO" → the employment's own Group Join Date (`hired_on`, not the
+ *    current-company Join Date) is the estimate and a payroll check says so;
  *    no date of birth → Second plus a payroll check;
  *  - citizens and PRs are unchanged and carry no basis in their trace; a manual First / Second / No contribution is
  *    unchanged for a foreign worker and carries no basis either;
@@ -36,6 +37,8 @@ const SECOND = { socsoEmployer: 50.6, socsoEmployee: 0, socsoSkbbk: 30.35 };
 
 type Fixture = Omit<StatutoryInput, 'personId' | 'icNumber'> & {
   icNumber?: string | null; dateOfBirth: string | null; nationality?: string | null;
+  /** Group Join Date (`employment.hired_on`); default 2026-01-01. `joinDate` is the current-company Join Date. */
+  hiredOn?: string; joinDate?: string;
 };
 type Stat = Record<string, number> & { statutoryTrace?: { socso: Record<string, unknown> } };
 
@@ -57,14 +60,15 @@ describe('f9b437f4 — a foreign worker\'s SOCSO category on a real payroll run'
 
   const codeId = async (code: string) => (await listPayComponents(ctx, { includeArchived: true })).find((c) => c.code === code)!.id;
   const profileOf = (personId: string, f: Fixture): StatutoryInput => {
-    const { dateOfBirth: _d, nationality: _n, icNumber, ...rest } = f;
+    const { dateOfBirth: _d, nationality: _n, hiredOn: _h, joinDate: _j, icNumber, ...rest } = f;
     return { personId, icNumber: icNumber === undefined ? (rest.epfCitizenship === 'non_citizen' ? null : `900101${++ic}`) : icNumber, subjectToSkbbk: true, ...rest };
   };
   async function hire(name: string, f: Fixture) {
     const e = await hireEmployee(ctx, {
       person: { fullName: name, primaryEmail: `${randomUUID()}@f9b437f4.test` },
-      companyId: base.companyId, departmentId: base.deptA, employmentType: 'full_time', hiredOn: '2026-01-01',
+      companyId: base.companyId, departmentId: base.deptA, employmentType: 'full_time', hiredOn: f.hiredOn ?? '2026-01-01',
     });
+    if (f.joinDate) await owner.db.update(schema.employment).set({ joinDate: f.joinDate }).where(eq(schema.employment.id, e.employmentId));
     const profile = profileOf(e.personId, f);
     await setStatutoryProfileMY(ctx, profile);
     await owner.db.update(schema.person).set({ dateOfBirth: f.dateOfBirth, nationality: f.nationality ?? null }).where(eq(schema.person.id, e.personId));
@@ -114,7 +118,9 @@ describe('f9b437f4 — a foreign worker\'s SOCSO category on a real payroll run'
     const at55 = await hire('Entered Fifty Five', { epfCitizenship: 'non_citizen', dateOfBirth: '1968-03-10', perkesoFirstRegisteredOn: '2023-03-10', nationality: 'Nepalese' });
     const at54 = await hire('Entered Day Before', { epfCitizenship: 'non_citizen', dateOfBirth: '1968-03-10', perkesoFirstRegisteredOn: '2023-03-09', nationality: 'Nepalese' });
     const over60 = await hire('Over Sixty', { epfCitizenship: 'non_citizen', dateOfBirth: '1964-05-01', perkesoFirstRegisteredOn: '2004-06-01' });
-    const estimated = await hire('Estimated Entry', { epfCitizenship: 'non_citizen', dateOfBirth: '1980-04-15' });
+    // No recorded date. Group Join Date 2020-01-01 (entered at 50 ⇒ First); the current-company Join Date 2026-01-01
+    // would say 56 (⇒ Second), so the category proves which date was read.
+    const estimated = await hire('Estimated Entry', { epfCitizenship: 'non_citizen', dateOfBirth: '1970-01-01', hiredOn: '2020-01-01', joinDate: '2026-01-01' });
     const noDob = await hire('No Birth Date', { epfCitizenship: 'non_citizen', dateOfBirth: null, perkesoFirstRegisteredOn: '2020-01-01' });
     const batchId = await processed('2026-11');
 
@@ -129,7 +135,11 @@ describe('f9b437f4 — a foreign worker\'s SOCSO category on a real payroll run'
     await expectSlip(at30, 1, { rule: 'non_citizen_entry_age', entrySource: 'recorded', entryDate: '2020-07-01', entryAge: 30 }, FIRST);
     await expectSlip(at55, 2, { rule: 'non_citizen_entry_age', entrySource: 'recorded', entryDate: '2023-03-10', entryAge: 55 }, SECOND);
     await expectSlip(at54, 1, { rule: 'non_citizen_entry_age', entrySource: 'recorded', entryDate: '2023-03-09', entryAge: 54 }, FIRST);
-    await expectSlip(estimated, 1, { rule: 'non_citizen_entry_age', entrySource: 'estimated_from_hire', entryDate: '2026-01-01', entryAge: 45 }, FIRST);
+    // The estimate IS the employment's own Group Join Date, read back from the row the run paid.
+    const [estimatedRow] = await owner.db.select({ hiredOn: schema.employment.hiredOn, joinDate: schema.employment.joinDate })
+      .from(schema.employment).where(eq(schema.employment.id, estimated.employmentId));
+    expect(estimatedRow).toEqual({ hiredOn: '2020-01-01', joinDate: '2026-01-01' });
+    await expectSlip(estimated, 1, { rule: 'non_citizen_entry_age', entrySource: 'estimated_from_hire', entryDate: estimatedRow.hiredOn, entryAge: 50 }, FIRST);
     await expectSlip(noDob, 2, { rule: 'non_citizen_entry_age', entrySource: 'recorded', entryDate: '2020-01-01', entryAge: null }, SECOND);
     // 62 at the period end, though they entered PERKESO at 40: Second Category, employer only.
     const old = await statOf(batchId, over60.employmentId);
@@ -138,7 +148,7 @@ describe('f9b437f4 — a foreign worker\'s SOCSO category on a real payroll run'
     expect([old.socsoEmployer, old.socsoEmployee, old.eisEmployee, old.eisEmployer]).toEqual([50.6, 0, 0, 0]);
 
     const checks = await checksOf(batchId);
-    expect(checks(estimated.employmentId)).toEqual([{ detectorId: 'socso-entry-date-estimated', severity: 'review', facts: { entryAge: 45, socsoCategory: 1, entryDate: '2026-01-01' } }]);
+    expect(checks(estimated.employmentId)).toEqual([{ detectorId: 'socso-entry-date-estimated', severity: 'review', facts: { entryAge: 50, socsoCategory: 1, entryDate: '2020-01-01' } }]);
     expect(checks(noDob.employmentId)).toEqual([{ detectorId: 'socso-entry-age-unknown', severity: 'review', facts: { socsoCategory: 2, entrySource: 'recorded' } }]);
     for (const quiet of [at30, at55, at54, over60]) expect(checks(quiet.employmentId), quiet.employmentId).toEqual([]);
   });

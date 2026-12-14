@@ -35,7 +35,7 @@
  *
  * Board f9b437f4 — "Date first registered with PERKESO" sits beside the number. For a foreign worker on Auto it decides
  * the SOCSO category (First Category when they first entered PERKESO before 55); blank, the payroll estimates it from
- * the earliest hire date and a payroll check lists them. It is OPT-IN (`perkesoFirstRegistered`): the Personnel card
+ * the Group Join Date and a payroll check lists them. It is OPT-IN (`perkesoFirstRegistered`): the Personnel card
  * and the Create Employee wizard render it; any other caller of this group keeps exactly the inputs it had.
  *
  * LABELS ARE READ WHERE THEY LIVE — `people.detail.*`, the Personnel card's own keys. The wizard's

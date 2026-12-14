@@ -1,7 +1,7 @@
 /**
  * Board f9b437f4 — the three payroll checks the foreign-worker SOCSO rule adds (pure; no database).
  *
- *  (a) `socso-entry-date-estimated`: a non-citizen on Auto whose PERKESO entry date was estimated from the hire date;
+ *  (a) `socso-entry-date-estimated`: a non-citizen on Auto whose PERKESO entry date was estimated from the Group Join Date;
  *  (b) `socso-entry-age-unknown`: a non-citizen on Auto whose entry age could not be worked out (no date of birth);
  *  (c) `citizenship-nationality-mismatch`: Nationality is filled in and not the country's own while the EPF
  *      citizenship status says citizen.
@@ -57,7 +57,7 @@ describe('the checks are registered, review-only and acknowledgeable', () => {
   });
 });
 
-describe('(a) the PERKESO entry date was estimated from the hire date', () => {
+describe('(a) the PERKESO entry date was estimated from the Group Join Date', () => {
   it('fires as a review with the age and category the payroll used', () => {
     const out = run('socso-entry-date-estimated', ctxOf({ socsoCategory: 1, socsoCategoryBasis: basis(), nationalityConflict: false }));
     expect(out).toEqual([{ detectorId: 'socso-entry-date-estimated', severity: 'review', facts: { entryAge: 30, socsoCategory: 1, entryDate: '2024-01-01' },

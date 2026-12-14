@@ -537,10 +537,10 @@ export function socsoCategoryFactsOf(statutory: unknown): { socsoCategory: 1 | 2
  * Board f9b437f4 — a foreign worker's SOCSO category rests on an ESTIMATED PERKESO entry date.
  *
  * Auto puts a non-citizen in the First Category when they first entered PERKESO before 55, by the "Date first registered
- * with PERKESO" on their record; when that is blank the payroll uses their earliest hire date as the best estimate. The
+ * with PERKESO" on their record; when that is blank the payroll uses their Group Join Date as the best estimate. The
  * estimate is usually right (most foreign workers are registered when first hired), so this is a REVIEW, never a block:
  * HR fills in the real date, or marks it expected. DATA-AWARE: it fires only on what the payslip's own trace recorded
- * (a non-citizen on Auto whose entry date came from the hire date), never for a recorded date or a manual category.
+ * (a non-citizen on Auto whose entry date came from the Group Join Date), never for a recorded date or a manual category.
  */
 const socsoEntryDateEstimated: Detector = {
   id: 'socso-entry-date-estimated',
