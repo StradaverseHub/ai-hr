@@ -1,4 +1,4 @@
--- Board a8305c22 (Security Center: Search Error ID), Part 1. Allocated 9090.
+-- Board a8305c22 (Security Center: Search Error ID), Part 1. Allocated 9090, renumbered 9150 (missed the 14 Dec batch; above 9110 and 477's provisional 9130).
 -- One record per unexpected failure, under the Error ID the person saw (ERR-XXXX-XXXX). Closed values only (ADR-0146,
 -- extended to the web app by ADR 2026-12-14 error records): no message text, no stack, no parameters, no query strings.
 -- Two owner-only tables (row security on, no policy, no application grant) reached only through the definers below:

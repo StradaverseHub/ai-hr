@@ -1,5 +1,5 @@
 /**
- * Board a8305c22 — ONE ERROR ID FOR EVERY UNEXPECTED FAILURE, and the record behind it (migration 9090, ADR 2026-12-14
+ * Board a8305c22 — ONE ERROR ID FOR EVERY UNEXPECTED FAILURE, and the record behind it (migration 9150, ADR 2026-12-14
  * error records, which extends ADR-0146 to the web app).
  *
  * issueErrorId() is synchronous and cheap: it derives the Error ID from what failed (source, kind, reason, route shape,

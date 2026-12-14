@@ -1,4 +1,4 @@
-/** Board a8305c22 — Security Center: Search Error ID (migration 9090), against the migrated test database.
+/** Board a8305c22 — Security Center: Search Error ID (migration 9150), against the migrated test database.
  *
  * Access and integrity:
  *  - the failing request's own tenant transaction writes its record through app.error_record_capture, with the person,

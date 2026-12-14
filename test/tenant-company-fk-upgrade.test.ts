@@ -426,10 +426,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12430,version:'7',when:1795495009030,tag:'9030_alliance_payment_settings',breakpoints:true},
  // 14 Dec 2026 (5932fc04 rev 2) — Data Centre › Data sets without a running annual review (one read-only definer, no table).
  {idx:12470,version:'7',when:1795495009070,tag:'9070_reward_data_sets_year',breakpoints:true},
- // 14 Dec 2026 (a8305c22) — error records for Search Error ID (two owner-only tables keyed to the tenant; no company key).
- {idx:12490,version:'7',when:1795495009090,tag:'9090_error_record',breakpoints:true},
  // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit (five private tables, definers, two restated readers).
  {idx:12510,version:'7',when:1795495009110,tag:'9110_reward_budget_sharing',breakpoints:true},
+ // 14 Dec 2026 (a8305c22) — error records for Search Error ID (two owner-only tables; the record's company/tenant key).
+ {idx:12550,version:'7',when:1795495009150,tag:'9150_error_record',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2015,7 +2015,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_access_carryover_populate()',app:false},
    // 9070 (5932fc04 rev 2): the Data Centre's year-scoped Data sets read, asked in the page's one statement.
    {fn:'app.reward_data_sets(integer)',app:true},
-   // 9090 (a8305c22): error records; the request's own transaction captures, the person reads back their own page error's
+   // 9150 (a8305c22, renumbered from 9090): error records; the request's own transaction captures, the person reads back their own page error's
    // ID, and group administrators search and review. The trigger guard and the reader check are private.
    {fn:'app.error_record_capture(text,text,text,text,text,text,text,text,text,text,text,text[],integer)',app:true},
    {fn:'app.error_record_own_id(text)',app:true},
@@ -3303,7 +3303,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 9010 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (9010 definers only).
    'reward_access_carryover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_access_review':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
-   // 9090 (a8305c22): error records and their append-only notes; no application grant, reached only through the 9090 definers.
+   // 9150 (a8305c22, renumbered from 9090): error records and their append-only notes; no application grant, reached only through the 9150 definers.
    'app.error_record':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'app.error_record_note':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
@@ -4057,7 +4057,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'reward_branch_rating', conname: 'reward_branch_rating_company_tenant_fk', convalidated: true, action: 'a' },
    // 8970 (board d2736b4c): the leave approval CC queue's validated NO ACTION company/tenant key.
    { rel: 'leave_approval_cc_delivery', conname: 'leave_approval_cc_delivery_company_tenant_fk', convalidated: true, action: 'a' },
-   // 9090 (board a8305c22): error records' validated NO ACTION company/tenant key (ADR-0174).
+   // 9150 (board a8305c22, renumbered from 9090): error records' validated NO ACTION company/tenant key (ADR-0174).
    { rel: 'app.error_record', conname: 'error_record_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));

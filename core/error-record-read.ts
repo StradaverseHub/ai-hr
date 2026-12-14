@@ -1,6 +1,6 @@
 /**
  * Board a8305c22 — Security Center > Search Error ID: the tenant's group administrators read error records and add
- * investigation notes. Every read and write goes through the 9090 definers, which check group administration and the
+ * investigation notes. Every read and write goes through the 9150 definers, which check group administration and the
  * tenant again; the original record never changes (only its status, and notes are append-only).
  */
 import {sql} from 'drizzle-orm';
