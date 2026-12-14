@@ -31,9 +31,12 @@ const OTHER_CLAIM=/\b(?:submitted|filed|applied|approved|rejected|declined|updat
 export type OverclaimContext=Readonly<{
  /** True only when this turn issued a proposal: a prepared card the person reviews and confirms. */
  prepared?:boolean}>;
+/** The sentence split the overclaim check judges by. AI-native S5: a streamed reply is released in these same sentences
+ * (./stream-release.ts), so a released sentence gets the verdict it gets in the whole reply. */
+export const SENTENCE_BREAK=/(?<=[.!?])\s+|\n+/;
 /** The overclaiming phrase, or null. */
 export function overclaim(reply:string,context:OverclaimContext={}):string|null{
- for(const sentence of reply.split(/(?<=[.!?])\s+|\n+/)){
+ for(const sentence of reply.split(SENTENCE_BREAK)){
   if(NEGATED.test(sentence))continue;
   if(context.prepared&&PREPARED_FOR_REVIEW.test(sentence)&&!OTHER_CLAIM.test(sentence))continue;
   for(const pattern of OVERCLAIM){const match=sentence.match(pattern);if(match)return match[0].trim();}
@@ -69,6 +72,9 @@ const IDENTIFIERS:readonly (readonly [IdentifierKind,RegExp])[]=[
  ['phone',/(?<![\w+])(?:\+?84[- ]?|0)[35789]\d{2}[- ]?\d{3}[- ]?\d{3}(?![.,]?\d)/g],
  ['bank_account',/(?<!\d|\d[.,])\d{10,17}(?![.,]?\d)|(?<!\d|\d[.,])\d{4}[- ]\d{4}[- ]\d{4,9}(?![.,]?\d)|(?<!\d|\d[.,])\d{3}[- ]\d{6}[- ]\d{3}(?![.,]?\d)/g],
 ];
+/** Read-only, for the streamed-release property test (test/harness-stream-release.test.ts): it measures what was released
+ * against these exact patterns. Nothing in product code may screen with anything but screenIdentifiers. */
+export const IDENTIFIER_PATTERNS:readonly (readonly [IdentifierKind,RegExp])[]=Object.freeze(IDENTIFIERS.map(([kind,pattern])=>Object.freeze([kind,new RegExp(pattern.source,pattern.flags)] as const)));
 export type IdentifierScreen=Readonly<{text:string;count:number;kinds:readonly IdentifierKind[]}>;
 /** Replaces every identifier with `[<kind> removed]`. Returns the screened text, how many were removed and their
  * kinds, never a value. Pure. */

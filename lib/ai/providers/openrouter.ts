@@ -3,9 +3,9 @@ import {assertProviderEgressDispatch,consumeProviderEgressDispatch} from '../pro
  * environment key or captured tenant state. Metadata validation is not a real tool/quality evaluation.
  * Gateway callers still own fresh scope/minimal-field authorization and canonical effects. */
 import { z } from 'zod';
-import { AiGatewayError, type AiAdapter, type ResolvedAiConfig, type ValidateResult } from '../types';
+import { AiGatewayError, type AiAdapter, type ConverseArgs, type ResolvedAiConfig, type ValidateResult } from '../types';
 import { readOpenRouterOptions } from './openrouter-configuration';
-import { buildOpenRouterRequest, createOpenRouterTransport, readOpenRouterJsonResponse, OpenRouterTransportConfiguration } from './openrouter-transport';
+import { buildOpenRouterRequest, createOpenRouterTransport, readOpenRouterJsonResponse, OpenRouterTransportConfiguration, type OpenRouterStreamDelivery } from './openrouter-transport';
 const unavailable = () => new AiGatewayError('AI provider response unavailable.');
 function configuration(cfg: ResolvedAiConfig) {
   if (cfg.provider !== 'openrouter') throw unavailable();
@@ -62,6 +62,17 @@ async function metadata(fetcher: typeof fetch, cfg: ResolvedAiConfig): Promise<V
 
 export function createOpenRouterAdapter(fetcher: typeof fetch): AiAdapter {
   const transport = createOpenRouterTransport(fetcher);
+  async function exchange(cfg: ResolvedAiConfig, args: ConverseArgs, delivery?: OpenRouterStreamDelivery) {
+    try {
+      assertProviderEgressDispatch(cfg,'conversation',args);
+      if (!cfg.governance) throw unavailable();
+      const {onObservation,...request}=args;
+      const result=await transport(configuration(cfg),request,undefined,terminal=>{
+        onObservation?.(Object.freeze({version:1,provider:'openrouter',accountCostUnit:'openrouter_account_credits',usage:terminal.accounting.usage,accountCostCredits:terminal.accounting.accountCostCredits,elapsedMs:terminal.elapsedMs}));
+      },delivery);
+      return result.completion;
+    } catch { throw unavailable(); }
+  }
   return {
     provider: 'openrouter',
     async generate(cfg, args) {
@@ -77,17 +88,10 @@ export function createOpenRouterAdapter(fetcher: typeof fetch): AiAdapter {
         return result.completion.text.trim();
       } catch { throw unavailable(); }
     },
-    async converse(cfg, args) {
-      try {
-        assertProviderEgressDispatch(cfg,'conversation',args);
-        if (!cfg.governance) throw unavailable();
-        const {onObservation,...request}=args;
-        const result=await transport(configuration(cfg),request,undefined,terminal=>{
-          onObservation?.(Object.freeze({version:1,provider:'openrouter',accountCostUnit:'openrouter_account_credits',usage:terminal.accounting.usage,accountCostCredits:terminal.accounting.accountCostCredits,elapsedMs:terminal.elapsedMs}));
-        });
-        return result.completion;
-      } catch { throw unavailable(); }
-    },
+    converse: (cfg, args) => exchange(cfg, args),
+    // AI-native S5: the same exchange as a stream. No caller signal: a closed tab never cuts a call short, so its
+    // usage and charge settle exactly; only the call's own limits end it early.
+    converseStream: (cfg, args, onEvent) => exchange(cfg, args, { onEvent }),
     validate: cfg => metadata(fetcher, cfg),
   };
 }

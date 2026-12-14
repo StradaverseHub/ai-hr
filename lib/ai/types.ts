@@ -54,7 +54,20 @@ export interface AiAdapter {
    * rather than a TypeError inside a server action. Callers check `supportsConverse(provider)`.
    */
   converse?(cfg: ResolvedAiConfig, args: ConverseArgs): Promise<ConverseResult>;
+  /** AI-native S5: the same exchange delivered as a stream. The returned result is authoritative and is checked and
+   *  settled exactly as `converse`'s; `onEvent` only receives hints while it arrives. OPTIONAL: an adapter without it
+   *  keeps the whole exchange, and the gateway falls back to `converse`. */
+  converseStream?(cfg: ResolvedAiConfig, args: ConverseArgs, onEvent: (event: ConverseStreamEvent) => void): Promise<ConverseResult>;
 }
+
+/** AI-native S5: hints from one streamed exchange, in arrival order. A hint is never a checked or settled value: the
+ *  exchange's ConverseResult stays authoritative. Content text is never carried, only that some arrived; a tool call's
+ *  argument text is carried so the caller can release a reply field it checks itself (core/harness/stream-release.ts).
+ *  `name` is set on the fragment that first names the call, and null after it. */
+export type ConverseStreamEvent=Readonly<
+ |{kind:'response'}
+ |{kind:'content'}
+ |{kind:'tool_call';index:number;name:string|null;arguments:string}>;
 
 /** Generic, client-safe gateway error — provider SDK errors are mapped to this so no key fragment or
  *  raw provider body ever reaches a log, a server-action return, or the browser. */
