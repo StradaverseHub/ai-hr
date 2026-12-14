@@ -13,11 +13,18 @@
  *    by this file or a neighbour and both texts are planned from the same statistics;
  *  - in the transaction, runs a plain EXPLAIN (absorbs pending invalidations, takes the planner's locks) and two
  *    EXPLAIN ANALYZE warm-ups;
- *  - reads pg_stat_get_xact_blocks_fetched for every relation around each measured EXPLAIN ANALYZE. An attempt during
- *    which the backend refilled a cache from pg_catalog (blocks beyond pg_class, which the probe reads itself) is retaken
- *    in the same transaction, at most five times. It is never retaken because of its buffer count. An attempt that fetches
- *    the same catalog blocks as the one before is the statement's own steady work and is kept.
- * Every attempt (buffers, catalog blocks, plan nodes) is printed with the evidence line, and the checks use the kept one. */
+ *  - reads pg_stat_get_xact_blocks_fetched for every relation around each measured EXPLAIN ANALYZE, and counts the
+ *    statement's own reads: the blocks it fetched from tables and indexes outside pg_catalog. That is the measured cost.
+ *    The plan's shared buffers also count pg_catalog blocks, and diagnostic runs 49265760077 / 49265764798 / 49265771587
+ *    (this unit's 24 files together) showed catalog refills of 0 to 20,249 blocks inside one measurement while the own
+ *    reads stayed at 32,205 (old) and 27,199 (new) for the employment read and 126,495 to 126,544 / 114,470 for the join;
+ *  - retakes, in the same transaction and at most five times, an attempt during which the backend refilled a cache from
+ *    pg_catalog (blocks beyond pg_class, which the probe reads itself), because a rebuilt relation cache also re-reads a
+ *    few index blocks (16 to 46 observed). An attempt that fetches the same catalog blocks as the one before is the
+ *    statement's steady work and is kept. If all five were disturbed, the least disturbed one (fewest catalog blocks) is
+ *    kept and flagged. No attempt is ever chosen or retaken because of its own read count.
+ * Every attempt (plan buffers, own reads, catalog blocks, plan shape) is printed with the evidence line, and the checks use
+ * the kept attempt's own reads. */
 import {randomUUID} from 'node:crypto';
 import {expect} from 'vitest';
 import {owner,type Base} from '../harness';
@@ -25,9 +32,10 @@ import type {SessionContext} from '../../db/client';
 
 export type PlanNode={'Node Type':string;'Relation Name'?:string;'Actual Rows'?:number;'Actual Loops'?:number;
  'Shared Hit Blocks'?:number;'Shared Read Blocks'?:number;Plans?:PlanNode[]};
-export type Attempt={buffers:number;executionMs:number;catalog:Record<string,number>;relations:Record<string,number>;plan:string};
-export type Timed={count:number;executionMs:number;planningMs:number;buffers:number;employmentLoops:number;plan:string;
- profile:{role:string;bypass:boolean;rowSecurity:string;jit:string};attempts:Attempt[]};
+export type Attempt={planBuffers:number;own:number;executionMs:number;catalog:Record<string,number>;relations:Record<string,number>;plan:string;kept?:boolean};
+/** `buffers` is the kept attempt's own reads (see above); `planBuffers` its plan's shared buffers, catalog included. */
+export type Timed={count:number;executionMs:number;planningMs:number;buffers:number;planBuffers:number;employmentLoops:number;plan:string;
+ disturbed:boolean;profile:{role:string;bypass:boolean;rowSecurity:string;jit:string};attempts:Attempt[]};
 const nodes=(n:PlanNode):PlanNode[]=>[n,...(n.Plans??[]).flatMap(nodes)];
 const ROLLBACK=new Error('rolled back on purpose');
 /** The plan's shape: node types (and relations) in depth-first order. */
@@ -36,8 +44,8 @@ const planShape=(n:PlanNode)=>nodes(n).map(x=>x['Node Type']+(x['Relation Name']
 const MEASURED_TABLES=['employment','person','compensation','company','app_user','reward_setup_grant'].map(t=>`public.${t}`).join(',');
 const MAX_ATTEMPTS=5;
 /** Blocks this transaction has fetched so far from each relation (pg_stat_get_xact_blocks_fetched), catalog or not. */
-const XACT_BLOCKS=`select c.oid::regclass::text as rel,c.relnamespace='pg_catalog'::regnamespace as catalog,pg_stat_get_xact_blocks_fetched(c.oid)::int as blocks
- from pg_class c where pg_stat_get_xact_blocks_fetched(c.oid)>0`;
+const XACT_BLOCKS=`select c.oid::regclass::text as rel,c.relnamespace in ('pg_catalog'::regnamespace,'pg_toast'::regnamespace,'information_schema'::regnamespace) as catalog,
+ pg_stat_get_xact_blocks_fetched(c.oid)::int as blocks from pg_class c where pg_stat_get_xact_blocks_fetched(c.oid)>0`;
 
 /** Voids `ids` the way an import revert does (ADR-0157): the row keeps its company, assignment and pay. */
 export async function voidEmployments(b:Base,ids:readonly string[]){
@@ -67,8 +75,9 @@ export async function timeUnderRule(o:{policy:string;rule:string;role:string;ctx
   await tx.unsafe(`explain (format json) ${o.statement}`);
   for(let warm=0;warm<2;warm++)await explain();
   const attempts:Attempt[]=[];
-  let kept:Awaited<ReturnType<typeof explain>>|undefined;
-  for(let attempt=1;attempt<=MAX_ATTEMPTS&&!kept;attempt++){
+  const results:Awaited<ReturnType<typeof explain>>[]=[];
+  let keep=-1;
+  for(let attempt=1;attempt<=MAX_ATTEMPTS&&keep<0;attempt++){
    if(o.disturb&&attempt===1){
     await tx.unsafe('reset role');
     await tx.unsafe(`alter policy ${o.policy} on public.employment using (${o.rule})`);
@@ -79,17 +88,22 @@ export async function timeUnderRule(o:{policy:string;rule:string;role:string;ctx
    const after=await tx.unsafe(XACT_BLOCKS) as unknown as {rel:string;catalog:boolean;blocks:number}[];
    const delta=after.map(r=>({...r,blocks:r.blocks-(before.get(r.rel)??0)})).filter(r=>r.blocks>0);
    const catalog=Object.fromEntries(delta.filter(r=>r.catalog&&r.rel!=='pg_class'&&!r.rel.startsWith('pg_class_')).map(r=>[r.rel,r.blocks]));
-   attempts.push({buffers:(result.Plan['Shared Hit Blocks']??0)+(result.Plan['Shared Read Blocks']??0),executionMs:result['Execution Time'],
-    catalog,relations:Object.fromEntries(delta.sort((x,y)=>y.blocks-x.blocks).slice(0,8).map(r=>[r.rel,r.blocks])),plan:planShape(result.Plan)});
+   results.push(result);
+   attempts.push({planBuffers:(result.Plan['Shared Hit Blocks']??0)+(result.Plan['Shared Read Blocks']??0),
+    own:delta.filter(r=>!r.catalog).reduce((n,r)=>n+r.blocks,0),executionMs:result['Execution Time'],
+    catalog,relations:Object.fromEntries(delta.filter(r=>!r.catalog).sort((x,y)=>y.blocks-x.blocks).slice(0,8).map(r=>[r.rel,r.blocks])),plan:planShape(result.Plan)});
    const previous=attempts.at(-2);
-   if(Object.keys(catalog).length===0||(previous!==undefined&&JSON.stringify(previous.catalog)===JSON.stringify(catalog)))kept=result;
+   if(Object.keys(catalog).length===0||(previous!==undefined&&JSON.stringify(previous.catalog)===JSON.stringify(catalog)))keep=attempts.length-1;
   }
-  if(!kept)throw new Error(`the caches were refilled during every one of ${MAX_ATTEMPTS} measurements: ${JSON.stringify(attempts.map(a=>({buffers:a.buffers,catalog:a.catalog})))}`);
+  const disturbed=keep<0;
+  const catalogBlocks=(a:Attempt)=>Object.values(a.catalog).reduce((n,v)=>n+v,0);
+  if(disturbed)keep=attempts.reduce((best,a,i)=>catalogBlocks(a)<catalogBlocks(attempts[best])?i:best,0);
+  const kept=results[keep];
   const [{count}]=await tx.unsafe(o.statement) as unknown as {count:string}[];
   const all=nodes(kept.Plan);
-  out={count:Number(count),executionMs:kept['Execution Time'],planningMs:kept['Planning Time'],
-   buffers:(kept.Plan['Shared Hit Blocks']??0)+(kept.Plan['Shared Read Blocks']??0),
-   employmentLoops:Math.max(0,...all.filter(n=>n['Relation Name']==='employment').map(n=>n['Actual Loops']??0)),plan:planShape(kept.Plan),profile,attempts};
+  out={count:Number(count),executionMs:kept['Execution Time'],planningMs:kept['Planning Time'],buffers:attempts[keep].own,
+   planBuffers:attempts[keep].planBuffers,employmentLoops:Math.max(0,...all.filter(n=>n['Relation Name']==='employment').map(n=>n['Actual Loops']??0)),
+   plan:planShape(kept.Plan),disturbed,profile,attempts:attempts.map((a,i)=>i===keep?{...a,kept:true}:a)};
   throw ROLLBACK;
  }).catch(error=>{if(error!==ROLLBACK)throw error;});
  return out!;
@@ -107,7 +121,8 @@ export async function compareRules(o:{tag:string;label:string;policy:string;role
  const round=(n:number)=>Math.round(n*100)/100;
  for(const [rule,t] of [['old',before],['new',after]] as const)
   console.log(`POLICY_TIMING_${o.tag} `+JSON.stringify({label:o.label,rule,count:t.count,executionMs:round(t.executionMs),planningMs:round(t.planningMs),buffers:t.buffers,employmentLoops:t.employmentLoops,
-   plan:t.plan,attempts:t.attempts.map(a=>({buffers:a.buffers,ms:round(a.executionMs),catalog:a.catalog,relations:a.relations,...(a.plan===t.plan?{}:{plan:a.plan})}))}));
+   planBuffers:t.planBuffers,disturbed:t.disturbed,plan:t.plan,attempts:t.attempts.map(a=>({own:a.own,planBuffers:a.planBuffers,ms:round(a.executionMs),
+    catalog:a.catalog,...(a.kept?{kept:true}:{}),...(a.plan===t.plan?{}:{plan:a.plan})})),relations:t.attempts.find(a=>a.kept)?.relations}));
  for(const t of [before,after]){
   expect(t.profile,`${o.label}: runs as ${o.role} under row security`).toEqual({role:o.role,bypass:false,rowSecurity:'on',jit:'off'});
   if(!o.joinedRulesRecheck)expect(t.employmentLoops,`${o.label}: employment is scanned once`).toBeLessThanOrEqual(1);
