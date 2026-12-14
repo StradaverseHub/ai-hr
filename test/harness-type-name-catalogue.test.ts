@@ -19,10 +19,11 @@ import {CONTEXT_TYPE_NAME_PATHS} from '../core/semantic-model/entities-setup';
 import {CONTEXT_TOOL_SPECS} from '../core/product-context/tools';
 import type {SemanticField} from '../core/semantic-model/types';
 
-/** Field names the semantic model gives type names. */
-const CARRIER_NAME=/^(leaveTypes?|claimTypes?|claimItems?|payItems?|sharedPoolName|claimTypeName|itemName|exclusions?)$/;
-/** Meanings that say a field names a leave type, claim type, claim item, sub-claim or pay item (or pay pattern). */
-const CARRIER_MEANING=/\b(leave|claim)(?: or claim)? types?\b|\bclaim items?\b|\bsub-claims?\b|\bpay items?\b|\bpay patterns?\b|\bpay components?\b/i;
+/** Field names the semantic model gives type names, and the names of shared leave groups and pools (S6b follow-up). */
+const CARRIER_NAME=/^(leaveTypes?|claimTypes?|claimItems?|payItems?|sharedPoolName|claimTypeName|itemName|exclusions?|(?:shared)?(?:[Pp]ool|[Gg]roup)Names?|sharedGroups?|pools?)$/;
+/** Meanings that say a field names a leave type, claim type, claim item, sub-claim or pay item (or pay pattern), or a
+ * shared leave group or pool, whose name may tell as much as a type's (S6b follow-up). */
+const CARRIER_MEANING=/\b(leave|claim)(?: or claim)? types?\b|\bclaim items?\b|\bsub-claims?\b|\bpay items?\b|\bpay patterns?\b|\bpay components?\b|\bshared (?:leave )?groups?\b|\bgroup(?:'s)? names?\b|\bpool(?:'s)? names?\b|\bleave pools?\b/i;
 const TEXT_TYPES:ReadonlySet<SemanticField['type']>=new Set<SemanticField['type']>(['label','name','code','text','list']);
 
 type Row=Readonly<{entity:string;path:string;field:SemanticField}>;
@@ -49,11 +50,13 @@ describe('every field that may carry a type name',()=>{
   // The known carriers, so an empty filter cannot pass: leave balances, claims, module rows, explainers, decisions, loops.
   expect(carriers.length).toBeGreaterThan(30);
   for(const [entity,field] of [['leave_balance','leaveType'],['claim_status','claimType'],['entitlement_explanation','leaveType'],['setup_copilot','subject'],
-   ['payroll_loop_setting','exclusion']] as const)
+   ['payroll_loop_setting','exclusion'],['leave_balance','sharedPoolName']] as const)
    expect(carriers.some(row=>row.entity===entity&&row.path.split('.').at(-1)===field),entity+' '+field).toBe(true);
   expect(carriers.filter(row=>row.field.screen!=='sensitive_label'&&!neverSent(row)).map(label)).toEqual([]);
   // The one carrier left unscreened on purpose, and why it may be: module_work never sends a name field.
   expect(carriers.filter(row=>row.field.screen!=='sensitive_label').map(label)).toEqual(['module_work:data[].name']);
+  // S6b follow-up: a shared leave group's own name is a carrier, and screened.
+  expect(carriers.filter(row=>row.entity==='shared_leave_group').map(row=>[row.path,row.field.screen])).toEqual([['groups[].name','sensitive_label'],['groups[].leaveTypes[].name','sensitive_label']]);
   expect(readFileSync('core/harness/tools.ts','utf8')).toContain(`const NAMED_OTHERS:ReadonlySet<EntityId>=new Set<EntityId>(['absence','employment_profile']);`);
  });
  it('and every screened field reads as one, so the marks and the vocabulary stay in step',()=>{
@@ -65,9 +68,11 @@ describe('every field that may carry a type name',()=>{
  });
  it('catches a new unscreened carrier, by name or by meaning',()=>{
   const field=(name:string,meaning:string):SemanticField=>({name,type:'label',disclosure:'full',meaning});
-  for(const added of [field('leaveType','A type.'),field('typeLabel','Claim item name.'),field('component','The pay item it pays.'),field('pool','Leave type whose pool it shares.')])
+  for(const added of [field('leaveType','A type.'),field('typeLabel','Claim item name.'),field('component','The pay item it pays.'),field('pool','Leave type whose pool it shares.'),
+   field('name','The shared leave group\'s name.'),field('label','The group\'s name, as configured.'),field('poolName','Where it draws from.'),field('title','The pool name.')])
    expect(carries(added),added.name).toBe(true);
-  for(const ordinary of [field('status','Where the record stands.'),field('company','Company the record belongs to.'),field('cycleName','Pay cycle name.')])
+  for(const ordinary of [field('status','Where the record stands.'),field('company','Company the record belongs to.'),field('cycleName','Pay cycle name.'),
+   field('holidayGroupName','Holiday calendar.'),field('withheldBecause','Why the group is not shown.')])
    expect(carries(ordinary),ordinary.name).toBe(false);
  });
 });
