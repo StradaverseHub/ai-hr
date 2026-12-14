@@ -9,10 +9,12 @@
  * list with the reason in its pull request. Old names inside a token-filled message are not counted.
  */
 import { readFileSync } from 'node:fs';
+import { readRawCatalogText } from './stubs/filled-catalog-reads';
 import { describe, expect, it } from 'vitest';
 
 const OLD = /\b(?:Compan(?:y|ies)|compan(?:y|ies)|COMPAN(?:Y|IES)|Business [Uu]nits?|business units?|BU CEOs?|BUs?|Business groups?|business groups?)\b/;
-const read = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')) as unknown;
+// Catalogs as written, tokens in place (test reads are otherwise filled: test/stubs/filled-catalog-reads.ts).
+const read = (path: string) => JSON.parse(path.startsWith('messages/') ? readRawCatalogText(new URL(`../${path}`, import.meta.url)) : readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')) as unknown;
 const leaves = (node: unknown, prefix = '', out: [string, string][] = []): [string, string][] => {
   if (typeof node === 'string') out.push([prefix, node]);
   else if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) leaves(v, prefix ? `${prefix}.${k}` : k, out);

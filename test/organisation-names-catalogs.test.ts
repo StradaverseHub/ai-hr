@@ -5,6 +5,7 @@
  * Catalog files are read with fs here, never imported: a test import is filled by test/stubs/filled-catalogs-plugin.ts.
  */
 import { readFileSync } from 'node:fs';
+import { readRawCatalogText } from './stubs/filled-catalog-reads';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { createTranslator, IntlErrorCode } from 'next-intl';
@@ -28,7 +29,8 @@ import {
 } from '../lib/organisation-names';
 
 type Dict = { [key: string]: unknown };
-const read = (path: string): Dict => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
+// Catalogs as written, tokens in place (test reads are otherwise filled: test/stubs/filled-catalog-reads.ts).
+const read = (path: string): Dict => JSON.parse(readRawCatalogText(new URL(`../${path}`, import.meta.url)));
 const leaves = (node: unknown, prefix = '', out: [string, string][] = []): [string, string][] => {
   if (typeof node === 'string') out.push([prefix, node]);
   else if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) leaves(v, prefix ? `${prefix}.${k}` : k, out);
