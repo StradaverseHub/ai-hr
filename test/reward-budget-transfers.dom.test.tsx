@@ -32,7 +32,7 @@ describe('the budget-sharing panel',()=>{
   show();
   const line=document.querySelector('[data-transfer-line="standard"]') as HTMLElement;
   expect(line.textContent).toContain('Own pool');
-  expect(line.textContent).toMatch(/50,000.*1,000.*200.*10,500/s);
+  expect(line.textContent).toMatch(/50,000[\s\S]*1,000[\s\S]*200[\s\S]*10,500/);
   expect(line.textContent).toMatch(/300.*waiting for approval/);
   const tip=within(line).getByRole('tooltip',{hidden:true});
   expect(tip.textContent).toContain('in from Fictional Sharing Company Y');

@@ -39,7 +39,7 @@ type Key='X'|'Y'|'Z'|'W';
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 let b:Base,admin:SessionContext,cycleId:string,sharedUnit:string;
 const units={} as Record<Key,{id:string;companyId:string;company:string}>;
-const who={} as Record<'ceoX'|'ceoY'|'buCeo'|'ctro',SessionContext>;
+const who={} as Record<'ceoX'|'ceoY'|'buCeo'|'ctro'|'ec'|'payroll',SessionContext>;
 
 const refused=async(work:Promise<unknown>)=>{try{await work;}catch(error){return String((error as {cause?:{message?:string}})?.cause?.message??(error as Error)?.message??error);}throw new Error('Expected a refusal');};
 const view=(key:Key)=>getRewardUnit(admin,units[key].id);
@@ -96,10 +96,10 @@ beforeAll(async()=>{
  }
  const [unit]=await owner.db.select({cycleId:schema.rewardUnit.cycleId,businessUnitId:schema.rewardUnit.businessUnitId}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,units.Y.id));
  cycleId=unit.cycleId;expect(unit.businessUnitId).toBe(sharedUnit);
- for(const p of ['ceoX','ceoY','buCeo','ctro'] as const)who[p]=await account(p);
- const seats:[Key,keyof typeof who,RewardRole][]=[['X','ceoX','bu'],['Y','ceoY','bu'],...(['X','Y','Z','W'] as Key[]).flatMap(k=>[[k,'buCeo','bg'],[k,'ctro','ctro']] as [Key,keyof typeof who,RewardRole][])];
+ for(const p of ['ceoX','ceoY','buCeo','ctro','ec','payroll'] as const)who[p]=await account(p);
+ const seats:[Key,keyof typeof who,RewardRole][]=[['X','ceoX','bu'],['Y','ceoY','bu'],...(['X','Y','Z','W'] as Key[]).flatMap(k=>[[k,'buCeo','bg'],[k,'ctro','ctro'],[k,'ec','ec'],[k,'payroll','payroll']] as [Key,keyof typeof who,RewardRole][])];
  for(const [key,p,role] of seats)await setRewardMember(admin,units[key].id,(await view(key)).unit.revision,who[p].userId!,role);
- // A real budget basis and reviewed recommendations: one person in each company on a 6% merit.
+ // A real budget basis and reviewed recommendations: one person in each company on a 2% merit, leaving surplus to move.
  for(const key of ['X','Y','Z','W'] as Key[]){
   const id=units[key].id;let v=await view(key);
   await configureRewardFixture(admin,id,v.unit.revision,{...defaultPolicy(year),...v.unit.policy,effectiveFrom:today,patActual:100,patTarget:100,targetMonthsBp:20000,
@@ -107,7 +107,7 @@ beforeAll(async()=>{
   v=await view(key);
   for(const [index,row] of v.rows.entries()){
    v=await view(key);
-   await saveRewardEntry(admin,id,v.unit.revision,row.id,{...row.recommendation,meritBp:index===0?600:0},{...emptyFacts(),reviewed:true,talent:'SCORE',performance:'ME'});
+   await saveRewardEntry(admin,id,v.unit.revision,row.id,{...row.recommendation,meritBp:index===0?200:0},{...emptyFacts(),reviewed:true,talent:'SCORE',performance:'ME'});
   }
   await refreshRewardFixtureBudget(admin,id);
  }
