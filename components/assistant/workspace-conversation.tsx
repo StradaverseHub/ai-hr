@@ -78,11 +78,13 @@ export function WorkspaceConversation({initialTurn,initialTurns,initialResume,hi
   const atEpoch=epoch.current,id=`local-${++sequence.current}`;setTurns(rows=>[...rows,{id,question,...(file&&importFile?{file,importFile}:{})}]);
   try{
    // A file to import, or a closed-grammar clarification, goes through the chat action as before.
-   const streamed=importFile===undefined&&!clarification&&streamable.current?await askStreamed({question,...(previous.current?{previousConversationToken:previous.current.token}:{})},
+   const tried=importFile===undefined&&!clarification&&streamable.current;
+   const streamed=tried?await askStreamed({question,...(previous.current?{previousConversationToken:previous.current.token}:{})},
     view=>{if(atEpoch===epoch.current)setTurns(rows=>rows.map(row=>row.id===id?{...row,live:view}:row));},
     {error:code=>tc.has(`errors.${code}`)?tc(`errors.${code}`):tc('errors.provider_error'),dropped:tc('stream.interrupted')}):null;
    if(atEpoch!==epoch.current)return;
-   if(!streamed)streamable.current=false;
+   // Only a refused stream turns streaming off: a file import or a clarification never tried it.
+   if(tried&&!streamed)streamable.current=false;
    const reply=streamed?.reply??await askFromWorkspaceAction({question,...(importFile===undefined?{}:{importFile}),...(clarification?{clarificationExchangeId:clarification}:previous.current?{previousExchangeId:previous.current.id,previousConversationToken:previous.current.token}:{})});
    if(atEpoch!==epoch.current)return;
    awaitingClarification.current=reply.ok&&reply.clarificationRequired?reply.exchangeId:undefined;

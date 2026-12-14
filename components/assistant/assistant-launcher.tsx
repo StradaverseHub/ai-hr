@@ -105,10 +105,12 @@ export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxC
     if(!clarification&&typed===undefined)setQuestion(''); setPending(true);
     try {
       // A closed-grammar clarification goes through the chat action as before.
-      const streamed = !clarificationId && streamable.current ? await askStreamed({ question: text, ...(previous ? { previousConversationToken: previous.token } : {}) },
+      const tried = !clarificationId && streamable.current;
+      const streamed = tried ? await askStreamed({ question: text, ...(previous ? { previousConversationToken: previous.token } : {}) },
         view => setTurns(list => list.map(turn => turn.id === id ? { ...turn, live: view } : turn)),
         { error: code => tc.has(`errors.${code}`) ? tc(`errors.${code}`) : tc('errors.provider_error'), dropped: tc('stream.interrupted') }) : null;
-      if (!streamed) streamable.current = false;
+      // Only a refused stream turns streaming off: a clarification never tried it.
+      if (tried && !streamed) streamable.current = false;
       const reply = streamed?.reply ?? await askFromLauncherAction({ question: text, path: pathname,
         ...(clarificationId?{clarificationExchangeId:clarificationId}:previous ? { previousExchangeId: previous.id, previousConversationToken: previous.token } : {}) });
       // A dropped stream has no resume: the person asks again, and the conversation goes on from the continuation held.
