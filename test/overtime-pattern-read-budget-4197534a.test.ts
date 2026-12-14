@@ -50,7 +50,7 @@ import {saveOvertimePatternDraft,activateOvertimePatternWithEligibility,overtime
 import {resolveOvertimePattern} from '../lib/overtime-pattern-evaluate';
 import {blankOvertimePattern} from '../lib/overtime-pattern-editor-scope';
 import {withOvertimeDayTypes} from '../lib/overtime-pattern-guided';
-import {overtimeSettingsToDefinition} from '../lib/overtime-pattern-settings';
+import {overtimeSettingsV1ToDefinition as overtimeSettingsToDefinition} from './helpers/overtime-settings-v1';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {OvertimeFacts} from '../lib/overtime-pattern-model';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';

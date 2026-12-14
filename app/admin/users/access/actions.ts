@@ -3,7 +3,7 @@ import {revalidatePath} from 'next/cache';
 import {getSession} from '@/lib/session';
 import {AccessPermissionError} from '@/lib/access-permission-model';
 import {pgSqlState} from '@/lib/db-error';
-import type {AccessEditorResult} from '@/lib/access-editor-result';
+import type {AccessEditorFailure,AccessEditorResult} from '@/lib/access-editor-result';
 import {previewAccessConfiguration,saveAccessConfiguration,type AccessConfigurationPreview} from '@/core/access-configuration';
 import {accessConfigurationStore} from '@/core/access-configuration-store';
 function edit(raw:unknown,saving:boolean){
@@ -12,7 +12,7 @@ function edit(raw:unknown,saving:boolean){
  if(Object.keys(value).length!==keys.length||!keys.every(key=>Object.hasOwn(value,key))||typeof value.expectedRevision!=='string')throw new AccessPermissionError('invalid');
  return {expectedRevision:value.expectedRevision,command:value.command,previewFingerprint:value.previewFingerprint};
 }
-function failure(error:unknown):{ok:false;code:'invalid'|'changed'|'unsupported'|'ceiling'|'lastAdministrator'|'system'}{
+function failure(error:unknown):{ok:false;code:AccessEditorFailure}{
  if(error instanceof AccessPermissionError)return {ok:false,code:error.code};
  // Do not log submitted names, SQL parameters or private owner snapshots.
  console.error('Access configuration failed',{name:error instanceof Error?error.name:'Unknown',sqlState:pgSqlState(error)});

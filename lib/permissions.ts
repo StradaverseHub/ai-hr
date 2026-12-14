@@ -153,7 +153,7 @@ export const SCREENS: readonly ScreenEntry[] = [
   {screenKey:'batchInvitation',href:'/admin/users/invitations/batch',labelKey:'admin.users.batchInvite.title',guard:'requireGroupAdministration',routes:['/admin/users/invitations/batch','/admin/users/invitations/batch/[jobId]'],hasScopeNote:true},
   {screenKey:'duplicateLogins',href:'/admin/users/duplicates/identity',labelKey:'admin.users.tabs.duplicates',guard:'requireGroupAdministration',routes:['/admin/users/duplicates/identity','/admin/users/duplicates/email','/admin/users/duplicates/merge'],hasScopeNote:true},
   {screenKey:'loginActivation',href:'/admin/users',labelKey:'admin.users.activation.screen',guard:'requireGroupAdministration',routes:['/admin/users/activation/[personId]'],hasScopeNote:true},
-  {screenKey:'accessConfiguration',href:'/admin/users/access',labelKey:'accessConfiguration.title',guard:'requireAccessConfiguration',routes:['/admin/users/access'],hasScopeNote:true},
+  {screenKey:'accessConfiguration',href:'/admin/users/access',labelKey:'accessConfiguration.title',guard:'requireAccessConfiguration',routes:['/admin/users/access','/admin/security-center/roles','/admin/security-center/roles/[groupId]'],hasScopeNote:true},
   {screenKey:'myTasks',href:'/tasks',labelKey:'nav.myTasks',guard:'scopedSession',routes:['/tasks'],hasScopeNote:true},
   {screenKey:'employeeMasterReports',href:'/reports/employee-master',labelKey:'employeeMasterReports.title',guard:'scopedSession',routes:['/reports/employee-master','/reports/employee-master/[id]']},
   {screenKey:'performanceHome',href:'/performance/home',labelKey:'nav.performanceTalent',guard:'scopedSession',routes:['/performance/home'],hasScopeNote:true},

@@ -19,7 +19,7 @@ vi.mock('../packs/rewards/service',async()=>({getRewardUnit:ports.read,getReward
 vi.mock('../packs/rewards/access-policy',()=>({rewardVisibleCompanies:async()=>[{id:'company',wholeGroup:false}]}));
 vi.mock('../packs/rewards/team-review',async()=>({...await vi.importActual<typeof import('../packs/rewards/team-review-model')>('../packs/rewards/team-review-model'),rewardTeamPeople:async()=>({}),rewardTeamTabs:ports.tabs}));
 vi.mock('../app/rewards/actions',()=>({importOnehrAction:vi.fn(),decideAction:vi.fn(),importFactsAction:vi.fn(),offcycleAction:vi.fn(),postAction:vi.fn(),saveRewardCell:vi.fn()}));
-vi.mock('../app/rewards/[unitId]/team/team-actions',()=>({decideTeamAction:vi.fn(),saveTeamCell:vi.fn(),searchSuccessorsAction:vi.fn()}));
+vi.mock('../app/rewards/[unitId]/team/team-actions',()=>({requestDataRefreshAction:vi.fn(async()=>({ok:true,request:{state:'pending'}})),dataRefreshStatusAction:vi.fn(async()=>({ok:true,line:null})),confirmDataChangeAction:vi.fn(async()=>({ok:true,revision:2})),applyTeamDataCorrectionAction:vi.fn(),lumpPlanAction:vi.fn(),decideTeamAction:vi.fn(),saveTeamCell:vi.fn(),searchSuccessorsAction:vi.fn()}));
 vi.mock('../components/shell-approval-facts',()=>({useShellApprovalFacts:()=>null}));
 vi.mock('../components/ui/toast-trigger',()=>({useActionFeedbackToast:()=>()=>undefined}));
 vi.mock('../app/rewards/[unitId]/lump-sum',()=>({UnitLumpSum:()=> <div>Existing lump-sum owner</div>}));
@@ -44,11 +44,12 @@ describe('Team Review company form (v42)',()=>{
   expect(tabs.getByRole('link',{name:/Fictional Company 02/}).getAttribute('href')).toBe('/rewards/other');
   expect(tabs.getByText('7 people')).toBeTruthy();
   const salary=screen.getByRole('heading',{name:t.salary.title}),bonus=screen.getByRole('heading',{name:t.bonus.title}),people=screen.getByRole('heading',{name:t.people.title});
-  // 251eb59b: the budget tiles, then the People table at full width, then 1 Salary increase and 2 Bonus detail, closed.
+  // 251eb59b rev 2: the budget tiles carry Salary increase detail and Bonus detail (closed), then the People table.
   const tiles=screen.getByRole('heading',{name:en.rewards.desk.tiles.salary});
-  expect(tiles.compareDocumentPosition(people)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(people.compareDocumentPosition(salary)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(tiles.compareDocumentPosition(salary)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(salary.compareDocumentPosition(bonus)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(bonus.compareDocumentPosition(people)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(document.querySelector('[data-team-details]')).toBeNull();
   expect((document.getElementById('salary-increase') as HTMLDetailsElement).open).toBe(false);
   expect((document.getElementById('bonus') as HTMLDetailsElement).open).toBe(false);
   expect(screen.queryByText(/^Showing:/)).toBeNull();

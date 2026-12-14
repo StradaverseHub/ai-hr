@@ -117,6 +117,7 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/admin/reports/reportClaim": {"id": "shell.reportClaim", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:reportClaim", "status": "declared"},
   "audience/admin/reports/reportPerformance": {"id": "shell.reportPerformance", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:reportPerformance", "status": "declared"},
   "audience/admin/securityPermissions": {"id": "shell.securityPermissions", "sourceOwner": "lib/security-center-navigation.ts", "sourceKey": "shell-slot:securityPermissions", "status": "declared"},
+  "audience/admin/rolesUserGroups": {"id": "shell.rolesUserGroups", "sourceOwner": "lib/security-center-navigation.ts", "sourceKey": "shell-slot:rolesUserGroups", "status": "declared"},
   "audience/admin/functionAccess": {"id": "shell.functionAccess", "sourceOwner": "lib/security-center-navigation.ts", "sourceKey": "shell-slot:functionAccess", "status": "declared"},
   "audience/admin/createLogin": {"id": "shell.createLogin", "sourceOwner": "lib/security-center-navigation.ts", "sourceKey": "shell-slot:createLogin", "status": "declared"},
   "audience/admin/inviteUser": {"id": "shell.inviteUser", "sourceOwner": "lib/security-center-navigation.ts", "sourceKey": "shell-slot:inviteUser", "status": "declared"},
@@ -244,6 +245,7 @@ const PUBLISHED_SUBMENU_IDS:Readonly<Record<string,string>>={
  'security/permissions':'submenu.security.permissions','security/functions':'submenu.security.functions',
  'security/create':'submenu.security.create','security/invite':'submenu.security.invite',
  'security/users':'submenu.security.users','security/passwordPolicy':'submenu.security.passwordPolicy',
+ 'security/roles':'submenu.security.roles',
 };
 
 /** Declaration coverage only. Each owner still resolves visibility/disabled state

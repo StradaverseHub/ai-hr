@@ -73,3 +73,25 @@ export const rewardDataChangesBy=(value:unknown):RewardDataChangesBy=>value==='p
 export const rewardDataChangesOutcome=(value:unknown):RewardDataChangesOutcome=>REWARD_DATA_CHANGES_OUTCOMES.includes(value as RewardDataChangesOutcome)?value as RewardDataChangesOutcome:'all';
 /** "1,000+" past the cap (the reader counts at most 1,001 rows). */
 export const rewardDataChangesTotal=(total:number)=>total>1000?{count:1000,capped:true}:{count:total,capped:false};
+
+/** fc1ce5ce — one review's sync state (app.reward_unit_sync_state, migration 8860): the year's data state, the review's
+ *  last check by a run, its latest "Refresh data" request and what the viewer may do. */
+export type RewardSyncMode='nightly'|'final'|'correction'|'catchup'|'request';
+export type RewardUnitSyncState={year:number;yearState:RewardYearDataState;finalAt:string|null;dataDate:string|null;
+ checkedAt:string|null;checkedMode:RewardSyncMode|null;checkedAsOf:string|null;checkedOutcome:'applied'|'pending'|'unchanged'|null;
+ request:{state:'pending'|'running'|'done'|'failed';requestedAt:string;finishedAt:string|null}|null;inScope:boolean;canCorrect:boolean};
+
+/** The Team Review sync line: "Last synced" (the last check, else the review's data date), "Provisional (as at …)"
+ *  or "Final snapshot – 31 Dec", and the one Refresh action the viewer has: ask for an update (reviews at draft or
+ *  with the BU CEO) or correct with a reason (Group Rewards, the CTRO, HR Admin (Rewards)); none otherwise. */
+export type RewardReviewSyncLine={status:RewardYearDataState;asOf:string;lastSynced:string|null;refresh:'request'|'correct'|null;busy:boolean;failed:boolean};
+export function rewardReviewSyncLine(state:RewardUnitSyncState|null):RewardReviewSyncLine|null{
+ if(!state)return null;
+ const status=state.yearState,asOf=status==='final'?`${state.year}-12-31`:state.checkedAsOf??state.dataDate??`${state.year}-12-31`;
+ const busy=state.request?.state==='pending'||state.request?.state==='running';
+ const failed=state.request?.state==='failed'&&(!state.checkedAt||!!state.request.finishedAt&&state.request.finishedAt>state.checkedAt);
+ const refresh=status==='legacy'?null:state.inScope?'request':state.canCorrect?'correct':null;
+ return{status,asOf,lastSynced:state.checkedAt,refresh,busy,failed};
+}
+/** How often the open page asks whether a requested update has finished (one statement each time). */
+export const REWARD_SYNC_POLL_MS=5000;

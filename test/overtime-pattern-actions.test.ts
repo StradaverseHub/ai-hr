@@ -119,7 +119,8 @@ describe('Overtime editor save derives hidden values on the server and takes com
  function detail(definition:unknown=saved(),overrides:Record<string,unknown>={}) {return {pattern:{id:patternId,tenantId,kind:'formula',code:'SAVED-CODE',creationCompanyId:owning,archivedAt:null,revision:4},versions:[{id:draftVersionId,patternId,revision:6,activatedAt:null,companyIds:[owning,second],definition,name:'Saved name',description:'Saved',...overrides}],assignments:[],writable:true};}
  const companies=[{id:owning,name:'Owning fictional company',currency:'MYR',minorScale:2},{id:second,name:'Second fictional company',currency:'MYR',minorScale:2}];
  const planned={v:1,criteria:{gradeId:['00000000-0000-4000-8000-0000000000d1']},employmentIds:[],priority:100,from:'2099-12-01'};
- const settings={rows:[{from:'0:00',to:'2:00',rate:'1.5',restRate:'2',phRate:'3',rounding:'down',roundTo:'0:15'},{from:'2:00',to:'',rate:'2',restRate:'',phRate:'3',rounding:'none',roundTo:''}],monthlyHours:'208',earningItemId:earning};
+ // 948d1662: whole-minute ranges, each with its Convert unit, Pay Item and remark.
+ const settings={rows:[{from:'0',to:'119',rounding:'down',roundTo:'15',unit:'hours',earningItemId:earning,remark:'First two hours'},{from:'120',to:'',rounding:'none',roundTo:'',unit:'days',earningItemId:earning,remark:''}],dayHours:'8'};
  function posted(extra:Record<string,unknown>={}) {
   const definition={...fictionalPattern(),currency:{code:'MYR',minorScale:2},eligibilityBasis:'day',durationAllocation:'earliest',rates:[],paymentCap:{id:'cap',type:'literal',unit:'money',currency:'MYR',value:'1'},eligibility:{id:'edited',type:'selection',field:'dayType',operator:'in',values:['workday']}};
   return {code:'BROWSER-CODE',name:'Edited name',description:'Edited description',definition,creationCompanyId:second,companyIds:[second],plannedEligibility:planned,...extra} as never;
@@ -138,15 +139,21 @@ describe('Overtime editor save derives hidden values on the server and takes com
   expect(eligibility).toEqual({id:'edited',type:'selection',field:'dayType',operator:'in',values:['workday']});
   expect(mocks.revalidate).not.toHaveBeenCalled();
  });
- it('writes the Overtime Settings table onto a starting template with the owner-decided duration policies',async()=>{
+ it('writes the Overtime Settings ranges onto a starting template with the owner-decided duration policies (948d1662)',async()=>{
   mocks.detail.mockResolvedValue(detail(overtimeStarterSeed('ot20')));
   await saveOvertimeDraftAction({patternId,versionId:draftVersionId,expectedRevision:6,draft:posted({settings})});
   const definition=mocks.saveDraft.mock.calls[0][1].draft.definition;
-  expect(definition).toMatchObject({currency:{code:'MYR',minorScale:2},eligibilityBasis:'day',durationAllocation:'earliest',paymentCap:null,durationRounding:null});
-  expect(definition.rates.map((rate:{id:string})=>rate.id)).toEqual(['ot_normal','ot_rest','ot_holiday']);
-  expect(definition.rates[1].tiers.map((tier:{payment:{multiplier:{value:string}}})=>tier.payment.multiplier.value)).toEqual(['2','2']);
-  expect(definition.rates[2].tiers[0]).toMatchObject({from:'0',to:'120',rounding:{step:'15',mode:'down'},mapping:{earningItemId:earning,currency:'MYR'}});
-  expect(definition.rates[0].tiers[0].payment.rate.divisorMinutes.value).toBe('12480');
+  expect(definition).toMatchObject({currency:{code:'MYR',minorScale:2},eligibilityBasis:'day',durationAllocation:'earliest',paymentCap:null,durationRounding:null,dayMinutes:'480'});
+  expect(definition.rates.map((rate:{id:string})=>rate.id)).toEqual(['ot_ranges']);
+  expect(definition.rates[0]).toMatchObject({tierMode:'whole',accumulation:'day'});
+  expect(definition.rates[0].tiers[0]).toMatchObject({from:'0',to:'120',rounding:{step:'15',mode:'down'},payment:{method:'quantity',unit:'hours'},mapping:{earningItemId:earning,currency:'MYR'},remark:'First two hours'});
+  expect(definition.rates[0].tiers[1]).toMatchObject({from:'120',to:null,payment:{method:'quantity',unit:'days'}});
+ });
+ it('refuses the earlier rate-table shape before any write (948d1662)',async()=>{
+  mocks.detail.mockResolvedValue(detail(overtimeStarterSeed('ot20')));
+  const old={rows:[{from:'0:00',to:'',rate:'1.5',restRate:'',phRate:'',rounding:'none',roundTo:''}],monthlyHours:'208',earningItemId:earning};
+  expect(await saveOvertimeDraftAction({patternId,versionId:draftVersionId,expectedRevision:6,draft:posted({settings:old})})).toMatchObject({ok:false,code:'invalid'});
+  expect(mocks.saveDraft).not.toHaveBeenCalled();
  });
  it('files a new pattern under the first chosen company, or the company selection when none is chosen yet',async()=>{
   mocks.scope.mockResolvedValue({s:{tenantId,userId:'verified-user'},scopeIds:[owning,second]});
