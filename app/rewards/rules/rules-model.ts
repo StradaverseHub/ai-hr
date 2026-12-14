@@ -13,7 +13,7 @@ const r=(key:string,ref:string,control:RewardRuleControl):RewardRuleRow=>({key,r
  * Bonus eligibility (ELIG-07; ELIG-05 stays the off-cycle Year-end review row). */
 export const REWARD_RULE_CATEGORIES:readonly RewardRuleCategory[]=[
  {key:'pools',rows:[r('merit','POOL-01','hard'),r('promotion','PRO-01','soft'),r('adhoc','PRO-02','soft'),r('successor','PRO-03','hard'),r('special','POOL-04b','hard'),
-  r('separate','POOL-03','hard'),r('jgh','POOL-10','hard'),r('ecReports','POOL-09','rule')]},
+  r('separate','POOL-03','hard'),r('sharing','POOL-11','rule'),r('jgh','POOL-10','hard'),r('ecReports','POOL-09','rule')]},
  {key:'limits',rows:[r('without','§5','soft'),r('with','§5','soft'),r('range','§5','note')]},
  {key:'bonus',rows:[r('budget','BUD-01','hard'),r('lump','BUD-05','soft'),r('perPerson','BUD-02','soft'),r('structure','MTX-04','rule'),r('senior','DATA-02','rule')]},
  {key:'eligibility',rows:[r('cases','ELIG-02','rule'),r('notEligible','ELIG-03','rule'),r('pipCases','ELIG-06','hard'),r('bonusEligibility','ELIG-07','rule')]},

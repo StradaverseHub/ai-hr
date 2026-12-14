@@ -5,6 +5,8 @@ import {Button,Card,Field,PageHeader,inputCls} from '@/components/ui';
 import {rewardBudgetExemptions,rewardExemptionOf} from '@/packs/rewards/limit-controls';
 import {REWARD_HOME_STAGE_TONE,rewardHomeStage} from '@/packs/rewards/home-model';
 import {ExemptionsEditor,type ExemptionView} from './editor';
+import {SharingEditor,type SharingView} from './sharing-editor';
+import {rewardBudgetSharingOf} from '@/packs/rewards/budget-sharing';
 
 /** Board ce856fee — Reward Desk › Configuration › Exemptions, as v42 cfg 'general': "Companies exempt from the budget
  * limits · n of n" for the year-end cycle, v42's four-point note and the EXEMPT COMPANIES table (company, business unit,
@@ -27,6 +29,12 @@ export default async function ExemptionsPage({searchParams}:{searchParams:Promis
    reason:x.reason,revision:x.revision,legacy:!!x.legacy,lastChange:x.legacy?t('legacyChange',{date:day(x.changedAt)}):t('lastChange',{name:x.changedBy??t('groupRewards'),date:day(x.changedAt)})}];});
  const exemptIds=new Set(rows.map(r=>r.companyId));
  const choices=data.companies.filter(c=>!exemptIds.has(c.id)).map(c=>({id:c.id,name:c.name,revision:data.exemptions.find(e=>e.companyId===c.id)?.revision??0}));
+ // Board 189d139a: the second exemption type, budget sharing within a Business Unit (same statement, section `sharing`).
+ const sharing=rewardBudgetSharingOf(data);
+ const sharingUnits:SharingView[]=(sharing?.businessUnits??[]).map(b=>{const r=sharing?.rows.find(x=>x.businessUnitId===b.id)??null;
+  return{businessUnitId:b.id,businessUnit:b.name,companies:b.companies.map(c=>({id:c.id,name:c.name})),row:r&&{id:r.id,active:r.active,salary:r.salary,bonus:r.bonus,companyIds:r.companies,
+   approvedBy:r.approvedBy,approvalDate:r.approvalDate,approvalReference:r.approvalReference,reason:r.reason,revision:r.revision,
+   lastChange:t('lastChange',{name:r.changedBy??t('groupRewards'),date:day(r.changedAt)}),evidence:r.evidence.map(e=>({id:e.id,name:e.name}))}};});
  return<div className="w-full space-y-4">
   <PageHeader title={t('title')} description={t('description')}/>
   <div className="border-b border-border"/>
@@ -39,6 +47,7 @@ export default async function ExemptionsPage({searchParams}:{searchParams:Promis
    <li>{t('notes.standard')}</li><li>{t('notes.only')}</li><li>{t('notes.note')}</li>
    <li>{t('notes.other',{without:pct(data.limits?.withoutPromotion,1000),with:pct(data.limits?.withPromotion,3000)})}</li></ul></div>
   <ExemptionsEditor cycleId={data.cycle.id} canEdit={data.access==='edit'} rows={rows} choices={choices}/>
+  {sharing&&<SharingEditor cycleId={data.cycle.id} cycleName={data.cycle.name} canEdit={data.access==='edit'} units={sharingUnits}/>}
   {data.access!=='edit'&&<p role="note" className="rounded-lg bg-muted px-3.5 py-3 text-sm text-muted-foreground">{t('viewOnly')}</p>}
  </div>;
 }

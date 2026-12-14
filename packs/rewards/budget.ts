@@ -23,6 +23,7 @@ import {rewardPageRowSql} from './page-rows';
 import {calculateRewards} from './engine';
 import {annualRewardCalculationInputs,rewardGradeCheck,rewardGradeLabelsSql} from './service';
 import {baselineRewardLimits,limitNumber,versionRewardLimits} from './limit-controls-model';
+import {rewardUnitTransfersFrom} from './budget-sharing-model';
 import {maySeeSeniorAmounts,type RewardGovernance,type RewardPublicGovernance,type SeniorAward} from './governance-model';
 import {isSeniorPlanMember,visibleEntry,type RewardEntry,type RewardPolicy,type RewardRole} from './model';
 import {rewardBudgetPlan,type RewardBudget,type RewardBudgetRow} from './budget-model';
@@ -34,7 +35,7 @@ type UnitRow={id:string;companyId:string;company:string;businessUnitId:string;bu
 type InputRow={id:string;policy:RewardPolicy;state:RewardGovernance|null;publicState:RewardPublicGovernance|null;
  limit:{version:{id:string;revision:number;year:number;values:unknown}|null}|null;merit:import('./merit-binding').RewardMeritFacts;
  /** 045cfc16: System Labels job grades (the review's grade check), the review's company and stage. */
- grades:import('./model').RewardGradeLabel[];companyId:string;status:string;ecReports:string[];restrictedRank:number;seniorRank:number;exempt:boolean};
+ grades:import('./model').RewardGradeLabel[];companyId:string;status:string;ecReports:string[];restrictedRank:number;seniorRank:number;exempt:boolean;transfers:unknown};
 type EntryRow=RewardEntry&{unitId:string;employmentId:string};
 
 export async function rewardBudget(ctx:SessionContext,companyIds:readonly string[],options:{businessUnit?:string|null;company?:string|null}={}):Promise<RewardBudget>{
@@ -84,7 +85,9 @@ export async function rewardBudget(ctx:SessionContext,companyIds:readonly string
     array(select app.reward_group_ec_direct_reports(u.id))::text[] as "ecReports",
     coalesce(app.reward_level_rank(app.reward_unit_level(u.id,'restricted.view')),0) as "restrictedRank",
     coalesce(app.reward_level_rank(app.reward_unit_level(u.id,'senior.manage')),0) as "seniorRank",
-    (coalesce(g.state->'exemption'->>'confirmedBy','')<>'' or coalesce(u.policy->>'exemptReason','')<>'') as exempt
+    (coalesce(g.state->'exemption'->>'confirmedBy','')<>'' or coalesce(u.policy->>'exemptReason','')<>'') as exempt,
+    -- 189d139a: the review's budget-sharing transfers (null outside a Business Unit with a budget-sharing exemption).
+    app.reward_unit_budget_transfers(u.id) as transfers
    from reward_unit u
    left join reward_governance g on g.unit_id=u.id and g.tenant_id=u.tenant_id
    left join reward_governance_public p on p.unit_id=u.id and p.tenant_id=u.tenant_id
@@ -115,7 +118,9 @@ export async function rewardBudget(ctx:SessionContext,companyIds:readonly string
    });
    if(restricted){withheld.push({company:unit.company,reason:'restricted'});continue;}
    const unitAwards=Object.fromEntries(awards.filter(a=>a.unitId===unit.id).map(a=>[a.entryId,a.award]));
-   const limits=input.limit?.version?versionRewardLimits(input.limit.version):baselineRewardLimits(input.policy);
+   const base=input.limit?.version?versionRewardLimits(input.limit.version):baselineRewardLimits(input.policy);
+   // 189d139a: approved budget-sharing transfers adjust the pools, as in the review's own calculation.
+   const sharing=rewardUnitTransfersFrom(input.transfers),limits=sharing?{...base,transfers:sharing}:base;
    const engineEntries:RewardEntry[]=list.map(e=>({id:e.id,source:e.source,facts:e.facts,recommendation:e.recommendation}));
    const {policy,controls,entries:priced}=annualRewardCalculationInputs({policy:input.policy},engineEntries,input.state,input.publicState,unitAwards,limits,input.merit??null,rewardGradeCheck(input,input.grades));
    const result=calculateRewards(priced,policy,controls);

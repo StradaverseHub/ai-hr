@@ -27431,7 +27431,11 @@
       "irErNominationRemoved": "Pencalonan dibuang – kes IR / ER",
       "crossPlan": "Kenaikan pangkat merentas pelan: individu JG H dicalonkan ke gred bernombor. Tahun ini kenaikan mereka datang daripada bajet JG H.",
       "dataChanged": "Data berubah sejak cadangan: semak (kekalkan atau sunting) sebelum menghantar.",
-      "leftReview": "Keluar daripada semakan pada {reason}"
+      "leftReview": "Keluar daripada semakan pada {reason}",
+      "transferIn": "Pindahan bajet diluluskan: {plan} kumpulan wang {part} RM {amount} masuk daripada {company}.",
+      "transferOut": "Pindahan bajet diluluskan: {plan} kumpulan wang {part} RM {amount} keluar kepada {company}.",
+      "transferInBonus": "Pindahan bajet diluluskan: {plan} kumpulan wang bonus RM {amount} masuk daripada {company}.",
+      "transferOutBonus": "Pindahan bajet diluluskan: {plan} kumpulan wang bonus RM {amount} keluar kepada {company}."
     },
     "limitControlsOwned": "Kawalan Had memiliki nilai ini bagi tahun ganjaran ini. Nilai ini baca sahaja di sini dan semakan menggunakan versi Kawalan Had.",
     "offcycle": {
@@ -40983,7 +40987,7 @@
       "PRO-01": "Kenaikan pangkat standard {percent}%; satu hingga {grades} gred, maksimum JG {maximum}. Kumpulan dana berasingan {pool}%.",
       "PRO-02": "Kenaikan pangkat di luar kalibrasi memerlukan alasan perniagaan.",
       "POOL-04": "STAR/SSTAR di bawah CR {cr} boleh menerima pelarasan sehingga minimum julat, dalam dana {percent}%.",
-      "POOL-03": "Setiap syarikat dan dana kekal berasingan. Lebihan menghalang penghantaran.",
+      "POOL-03": "Wang tidak boleh dipindahkan antara tiga dana, antara pelan Standard dan JG H, atau dari satu syarikat ke syarikat lain, kecuali dalam Unit Perniagaan yang memegang pengecualian perkongsian bajet (POOL-11). Melebihi mana-mana dana menghalang penghantaran.",
       "POOL-10": "JG H mempunyai dana merit {merit}%, kenaikan pangkat {promotion}% dan pelarasan khas {special}% sendiri.",
       "POOL-09": "Laporan langsung EC menggunakan pelan budi bicara berasingan; matriks sebagai panduan.",
       "SNR-01": "Ahli pelan Senior yang dipilih menerima anugerah luar talian yang disemak, di luar dana umum.",
@@ -41007,7 +41011,8 @@
       "OC-01": "Perubahan luar kitaran dihalang dari {from} hingga {to}.",
       "UPL-01": "Anugerah dimuat naik mesti mempunyai pekerja syarikat sah, gred aktif, amaun tidak negatif dan tiada pengurangan gaji.",
       "UPL-02": "Kelayakan umum hanya memberi amaran untuk anugerah dimuat naik, termasuk had masuk {cutoff} dan perubahan gaji {from} hingga {to}.",
-      "ARCH-01": "Gred pekerja berbeza daripada gred jawatan yang diluluskan. Semak pemetaan atau cadangkan perubahan gred bertarikh; gred pekerja yang direkodkan kekal."
+      "ARCH-01": "Gred pekerja berbeza daripada gred jawatan yang diluluskan. Semak pemetaan atau cadangkan perubahan gred bertarikh; gred pekerja yang direkodkan kekal.",
+      "POOL-11": "Unit Perniagaan yang mendapat kelulusan khas boleh memindahkan lebihan bajet kenaikan gaji atau bonus dari satu syarikatnya ke syarikat lain, dalam bajet dan pelan yang sama. Setiap pindahan diluluskan oleh Group Rewards, direkodkan dan dipaparkan pada bajet kedua-dua syarikat. Jumlah Unit Perniagaan tidak boleh melebihi jumlah dana syarikat-syarikatnya."
     },
     "plainHeading": "Apa yang dilakukan setiap peraturan",
     "plainLegend": "Semakan pada ulasan memberitahu anda apa yang perlu dibetulkan dan sama ada ia menghalang penghantaran. Group Rewards mengurus had di sebaliknya.",
@@ -42291,6 +42296,13 @@
         "activity": "Aktiviti",
         "milestone": "Pencapaian penting"
       }
+    },
+    "unitLine": {
+      "label": "Bajet Unit Perniagaan bagi {unit}",
+      "title": "{unit} · Bajet Unit Perniagaan · {count, plural, one {# syarikat} other {# syarikat}}",
+      "salary": "Kenaikan gaji",
+      "bonus": "Bonus",
+      "figures": "Kumpulan wang {pool} · Digunakan {used} · Baki {balance}"
     }
   },
   "rewardDeskBudgets": {
@@ -42413,6 +42425,68 @@
       "reason": "Berikan sebab sekurang-kurangnya 10 aksara.",
       "changed": "Pengecualian telah berubah. Muat semula sebelum menyimpan.",
       "system": "Pengecualian tidak dapat disimpan. Cuba lagi."
+    },
+    "sharing": {
+      "heading": "Perkongsian bajet dalam Unit Perniagaan · {count} aktif",
+      "appliesTo": "Terpakai pada kitaran akhir tahun",
+      "notes": {
+        "what": "Unit Perniagaan yang mendapat kelulusan khas boleh memindahkan lebihan bajet kenaikan gaji atau bonus dari satu syarikatnya ke syarikat lain, dalam bajet, pelan dan kumpulan wang yang sama.",
+        "approval": "BU CEO, Group Rewards atau CTRO membuat setiap pindahan dan Group Rewards meluluskannya; ia dipaparkan sebagai pengecualian pada semakan kedua-dua syarikat.",
+        "limits": "Semakan kumpulan wang masih terpakai pada setiap syarikat selepas pindahan, dan jumlah Unit Perniagaan tidak pernah melebihi jumlah kumpulan wang syarikat-syarikatnya. Had bagi setiap orang tidak berubah.",
+        "remove": "Membuang pengecualian menghentikan pindahan baharu; pindahan yang telah diluluskan kekal."
+      },
+      "table": {
+        "title": "Unit Perniagaan yang berkongsi bajet",
+        "add": "Tambah perkongsian bajet bagi Unit Perniagaan",
+        "choose": "Pilih Unit Perniagaan",
+        "businessUnit": "Unit Perniagaan",
+        "companies": "Syarikat yang disertakan",
+        "budgets": "Bajet yang diliputi",
+        "approval": "Kelulusan",
+        "reason": "Sebab",
+        "lastChange": "Perubahan terakhir",
+        "actions": "Tindakan",
+        "approvalLine": "{by} · {date} · Ruj. {reference}",
+        "change": "Ubah",
+        "remove": "Buang perkongsian bajet",
+        "removeFor": "Buang perkongsian bajet bagi {unit}",
+        "none": "Tiada · tiada Unit Perniagaan yang berkongsi bajet dalam kitaran ini.",
+        "noUnits": "Tiada Unit Perniagaan yang mempunyai semakan akhir tahun bagi dua atau lebih syarikat dalam kitaran ini.",
+        "attach": "Tambah lampiran"
+      },
+      "budget": {
+        "salary": "Kenaikan gaji",
+        "bonus": "Bonus",
+        "both": "Kenaikan gaji dan bonus"
+      },
+      "form": {
+        "label": "Perkongsian bajet bagi {unit}",
+        "companies": "Syarikat yang disertakan",
+        "budgets": "Bajet yang diliputi",
+        "approvedBy": "Diluluskan oleh",
+        "approvalDate": "Tarikh kelulusan",
+        "reference": "Rujukan kelulusan",
+        "attachment": "Lampiran kelulusan (pilihan; PDF, PNG atau JPEG, sehingga 5 MB)",
+        "reasonNext": "Anda memberikan sebab dalam langkah seterusnya, Semak sebelum menyimpan.",
+        "continue": "Semak dan simpan",
+        "cancel": "Batal"
+      },
+      "dialog": {
+        "add": "Benarkan {unit} memindahkan lebihan bajet antara syarikatnya dalam {cycle}. Sebab di bawah disimpan bersama pengecualian.",
+        "change": "Ubah pengecualian perkongsian bajet bagi {unit}.",
+        "remove": "Buang perkongsian bajet bagi {unit}. Tiada pindahan baharu boleh dibuat atau diluluskan; pindahan yang telah diluluskan kekal.",
+        "save": "Simpan pengecualian",
+        "removeConfirm": "Buang perkongsian bajet"
+      },
+      "errors": {
+        "unit": "Pilih Unit Perniagaan.",
+        "budgets": "Pilih bajet yang diliputi oleh pengecualian.",
+        "companies": "Sertakan sekurang-kurangnya dua syarikat.",
+        "approval": "Rekodkan siapa yang meluluskan pengecualian, bila, dan rujukan kelulusan.",
+        "file": "Lampirkan PDF, PNG atau JPEG tidak melebihi 5 MB.",
+        "files": "Pengecualian boleh menyimpan paling banyak lima lampiran.",
+        "system": "Pengecualian perkongsian bajet tidak dapat disimpan. Cuba lagi."
+      }
     }
   },
   "rewardDeskRules": {
@@ -42493,8 +42567,13 @@
       },
       "separate": {
         "title": "Kumpulan wang kekal berasingan",
-        "what": "Wang tidak boleh dipindahkan antara tiga kumpulan wang, atau dari satu syarikat ke syarikat lain.",
+        "what": "Wang tidak boleh dipindahkan antara tiga kumpulan wang, antara pelan Standard dan JG H, atau dari satu syarikat ke syarikat lain, kecuali dalam Unit Perniagaan yang memegang pengecualian perkongsian bajet (POOL-11).",
         "limit": "Melebihi mana-mana kumpulan wang menyekat penyerahan"
+      },
+      "sharing": {
+        "title": "Perkongsian bajet dalam Unit Perniagaan",
+        "what": "Unit Perniagaan yang mendapat kelulusan khas boleh memindahkan lebihan bajet kenaikan gaji atau bonus dari satu syarikatnya ke syarikat lain, dalam bajet dan pelan yang sama. Setiap pindahan diluluskan oleh Group Rewards, direkodkan dan dipaparkan pada bajet kedua-dua syarikat. Jumlah Unit Perniagaan tidak boleh melebihi jumlah kumpulan wang syarikat-syarikatnya.",
+        "limit": "Group Rewards meluluskan setiap pindahan · direkodkan"
       },
       "jgh": {
         "title": "Pelan JG H",
@@ -42598,7 +42677,7 @@
       },
       "exempt": {
         "title": "Syarikat yang dikecualikan",
-        "what": "Group Rewards menyimpan senarai syarikat yang dikecualikan daripada had bajet: kumpulan wang kenaikan gaji (standard dan JG H) dan had bonus {cap}%. Perbelanjaan berlebihan dalam syarikat yang dikecualikan dicatat dan tidak menyekat. Had bagi setiap orang, kelayakan dan laluan kelulusan masih terpakai. Setiap pengecualian disertakan sebab.",
+        "what": "Group Rewards menyimpan senarai syarikat yang dikecualikan daripada had bajet: kumpulan wang kenaikan gaji (standard dan JG H) dan had bonus {cap}%. Perbelanjaan berlebihan dalam syarikat yang dikecualikan dicatat dan tidak menyekat. Had bagi setiap orang, kelayakan dan laluan kelulusan masih terpakai. Setiap pengecualian disertakan sebab. Pengecualian kedua, perkongsian bajet dalam Unit Perniagaan (POOL-11), membenarkan Unit Perniagaan yang mendapat kelulusan khas memindahkan lebihan bajet antara syarikatnya sendiri; Group Rewards meluluskan setiap pindahan.",
         "limit": "Direkodkan · sebab wajib"
       },
       "dataCentre": {
@@ -44133,7 +44212,7 @@
       "pool_h_merit": "Kumpulan merit (% gaji layak)",
       "pool_h_promotion": "Kumpulan kenaikan pangkat (% gaji layak)",
       "pool_h_special": "Kumpulan pelarasan khas (% gaji layak)",
-      "pool_separate": "Kumpulan tidak boleh membiayai satu sama lain atau syarikat lain",
+      "pool_separate": "Kumpulan tidak boleh membiayai satu sama lain atau syarikat lain, kecuali pindahan perkongsian bajet yang diluluskan (POOL-11)",
       "increase_withoutPromotion": "Jumlah kenaikan tanpa kenaikan pangkat melebihi",
       "increase_withPromotion": "Jumlah kenaikan dengan kenaikan pangkat pada atau melebihi",
       "promotion_increment": "Kenaikan bagi kenaikan pangkat",
@@ -51155,6 +51234,71 @@
         "moved": "Berpindah keluar pada {date}",
         "deleted": "Rekod dipadam dalam Employee Core ({date})"
       }
+    },
+    "transfers": {
+      "line": "Kumpulan wang sendiri {own} · Dipindahkan masuk / keluar {in} / {out} · Tersedia {available}",
+      "pendingOut": "({amount} menunggu kelulusan)",
+      "hoverIn": "{amount} masuk daripada {company} ({part})",
+      "hoverOut": "{amount} keluar kepada {company} ({part})",
+      "anotherCompany": "syarikat lain",
+      "listLabel": "Pindahan bajet",
+      "itemIn": "{amount} masuk daripada {company} · {part}",
+      "itemOut": "{amount} keluar kepada {company} · {part}",
+      "status": {
+        "requested": "Menunggu Group Rewards",
+        "approved": "Diluluskan",
+        "returned": "Dikembalikan",
+        "reversed": "Diterbalikkan"
+      },
+      "reasonLine": "Sebab: {reason}",
+      "decisionLine": "Group Rewards: {reason}",
+      "approve": "Luluskan",
+      "return": "Kembalikan",
+      "reverse": "Terbalikkan",
+      "cancel": "Batal",
+      "confirm": {
+        "approve": "Luluskan pindahan",
+        "return": "Kembalikan pindahan",
+        "reverse": "Terbalikkan pindahan"
+      },
+      "noteLabel": "Nota (pilihan)",
+      "notePlaceholder": "Nota untuk sejarah (pilihan)",
+      "reasonLabel": "Sebab",
+      "reasonPlaceholder": "Sebab (sekurang-kurangnya 10 aksara)",
+      "raise": "Pindahkan bajet",
+      "formLabel": "Pindahkan bajet",
+      "formTitle": "Pindahkan bajet · {budget}",
+      "from": "Daripada syarikat",
+      "to": "Kepada syarikat",
+      "choose": "Pilih syarikat",
+      "plan": "Pelan",
+      "poolLabel": "Kumpulan wang",
+      "amount": "Amaun (MYR, ringgit penuh)",
+      "formHelp": "Hanya lebihan syarikat pemberi boleh dipindahkan: kumpulan wangnya, ditolak amaun yang telah disyorkan dan pindahan yang masih menunggu. Group Rewards meluluskan setiap pindahan.",
+      "send": "Hantar untuk kelulusan",
+      "pool": {
+        "merit": "Merit",
+        "promotion": "Kenaikan pangkat",
+        "special": "Pelarasan khas"
+      },
+      "budget": {
+        "salary": "Kenaikan gaji",
+        "bonus": "Bonus"
+      },
+      "errors": {
+        "surplus": "Hanya {amount} tersedia untuk dipindahkan daripada syarikat pemberi.",
+        "exemption": "Unit Perniagaan ini tidak mempunyai pengecualian perkongsian bajet aktif yang meliputi pindahan ini.",
+        "budget": "Pengecualian tidak meliputi bajet ini.",
+        "included": "Kedua-dua syarikat mesti disertakan dalam pengecualian.",
+        "stage": "Pindahan hanya boleh dibuat atau diterbalikkan sebelum mana-mana semakan sampai kepada Group Rewards, dan hanya boleh diluluskan sehingga Group Rewards meluluskan.",
+        "uploaded": "Semakan yang dimuat naik tidak boleh berkongsi bajet.",
+        "changed": "Pindahan ini telah berubah. Muat semula halaman.",
+        "input": "Semak syarikat, amaun (ringgit penuh melebihi sifar) dan sebab.",
+        "pair": "Pilih dua syarikat berbeza dalam Unit Perniagaan yang sama.",
+        "reason": "Berikan sebab sekurang-kurangnya 10 aksara.",
+        "forbidden": "Anda tidak boleh memindahkan bajet antara syarikat ini.",
+        "system": "Pindahan tidak dapat disimpan. Cuba lagi."
+      }
     }
   },
   "rewardApprovals": {
@@ -51320,7 +51464,8 @@
       "configuration": "Konfigurasi",
       "access": "Akses",
       "figures": "Angka disunting",
-      "decision": "Keputusan"
+      "decision": "Keputusan",
+      "transfer": "Pindahan bajet"
     },
     "what": {
       "submit": "menghantar kepada BU CEO",
@@ -51340,7 +51485,13 @@
       "system": "merekod {item}",
       "decision": "merekod satu keputusan",
       "reviewCancelled": "membatalkan semakan {item}",
-      "reviewRestored": "memulihkan semakan {item}"
+      "reviewRestored": "memulihkan semakan {item}",
+      "transfer": {
+        "raised": "membuat pindahan bajet {amount} ({part}) daripada {from} kepada {to}",
+        "approved": "meluluskan pindahan bajet {amount} ({part}) daripada {from} kepada {to}",
+        "returned": "mengembalikan pindahan bajet {amount} ({part}) daripada {from} kepada {to}",
+        "reversed": "menterbalikkan pindahan bajet {amount} ({part}) daripada {from} kepada {to}"
+      }
     },
     "field": {
       "meritBp": "Merit",
@@ -51377,7 +51528,18 @@
       "payroll": "Penggajian: kelulusan sahaja, bagi pek yang diluluskan untuk penggajian dalam syarikat mereka.",
       "own": "Tiada sesiapa melihat catatan tentang gaji mereka sendiri.",
       "ec": "Laporan terus Executive Chairman: hanya Group Rewards, CTRO dan Executive Chairman."
-    }
+    },
+    "transferPart": {
+      "merit": "kumpulan wang merit {plan}",
+      "promotion": "kumpulan wang kenaikan pangkat {plan}",
+      "special": "kumpulan wang pelarasan khas {plan}",
+      "bonus": "kumpulan wang bonus {plan}"
+    },
+    "transferPlan": {
+      "standard": "Standard",
+      "h": "JG H"
+    },
+    "transferAvailable": "{company} tersedia"
   },
   "rewardDeskAnalytics": {
     "subtitle": "Gaji sebelum dan selepas kenaikan, serta bayaran bonus, bagi syarikat yang dipaparkan. Angka mengikut cadangan semasa.",

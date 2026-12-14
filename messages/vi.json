@@ -27431,7 +27431,11 @@
       "irErNominationRemoved": "Đã gỡ đề cử – vụ việc IR / ER",
       "crossPlan": "Thăng chức khác chương trình: một người JG H được đề cử vào bậc có số. Năm nay mức tăng của họ lấy từ ngân sách JG H.",
       "dataChanged": "Dữ liệu đã đổi sau đề xuất: kiểm tra (giữ hoặc sửa) trước khi gửi.",
-      "leftReview": "Rời đợt xét duyệt ngày {reason}"
+      "leftReview": "Rời đợt xét duyệt ngày {reason}",
+      "transferIn": "Đã duyệt chuyển ngân sách: quỹ {part} {plan} nhận RM {amount} từ {company}.",
+      "transferOut": "Đã duyệt chuyển ngân sách: quỹ {part} {plan} chuyển RM {amount} sang {company}.",
+      "transferInBonus": "Đã duyệt chuyển ngân sách: quỹ thưởng {plan} nhận RM {amount} từ {company}.",
+      "transferOutBonus": "Đã duyệt chuyển ngân sách: quỹ thưởng {plan} chuyển RM {amount} sang {company}."
     },
     "limitControlsOwned": "Các giá trị này của năm khen thưởng do Kiểm soát giới hạn quản lý. Tại đây chỉ được xem và đợt xét duyệt dùng phiên bản Kiểm soát giới hạn.",
     "offcycle": {
@@ -40983,7 +40987,7 @@
       "PRO-01": "Thăng chức tiêu chuẩn {percent}%; tăng từ một đến {grades} bậc, tối đa JG {maximum}. Quỹ riêng {pool}%.",
       "PRO-02": "Thăng chức ngoài hiệu chỉnh cần lý do kinh doanh.",
       "POOL-04": "STAR/SSTAR có CR dưới {cr} có thể được bù và nâng tới mức tối thiểu, trong quỹ {percent}%.",
-      "POOL-03": "Quỹ của từng công ty và từng loại luôn riêng biệt. Vượt quỹ sẽ chặn gửi.",
+      "POOL-03": "Không thể chuyển tiền giữa ba quỹ, giữa kế hoạch Tiêu chuẩn và JG H, hoặc từ công ty này sang công ty khác, trừ trong một Đơn vị kinh doanh có miễn trừ chia sẻ ngân sách (POOL-11). Vượt bất kỳ quỹ nào sẽ chặn gửi.",
       "POOL-10": "JG H có quỹ thành tích {merit}%, thăng chức {promotion}% và điều chỉnh đặc biệt {special}% riêng.",
       "POOL-09": "Nhân viên báo cáo trực tiếp EC dùng kế hoạch riêng; ma trận chỉ tham khảo.",
       "SNR-01": "Thành viên Senior được chọn dùng khoản thưởng ngoại tuyến đã kiểm tra, ngoài quỹ chung.",
@@ -41007,7 +41011,8 @@
       "OC-01": "Chặn thay đổi ngoài kỳ từ {from} đến {to}.",
       "UPL-01": "Thưởng tải lên cần nhân viên đúng công ty, bậc đang dùng, số tiền không âm và không giảm lương.",
       "UPL-02": "Điều kiện chung chỉ cảnh báo cho thưởng tải lên, gồm ngày vào {cutoff} và đổi lương {from} đến {to}.",
-      "ARCH-01": "Bậc nhân viên khác bậc vị trí đã duyệt. Xem xét ánh xạ hoặc đề xuất biến động bậc có ngày hiệu lực; bậc nhân viên đã ghi vẫn giữ nguyên."
+      "ARCH-01": "Bậc nhân viên khác bậc vị trí đã duyệt. Xem xét ánh xạ hoặc đề xuất biến động bậc có ngày hiệu lực; bậc nhân viên đã ghi vẫn giữ nguyên.",
+      "POOL-11": "Đơn vị kinh doanh được phê duyệt đặc biệt có thể chuyển ngân sách tăng lương hoặc thưởng còn dư từ một công ty của mình sang công ty khác, trong cùng ngân sách và kế hoạch. Mỗi lần chuyển do Group Rewards phê duyệt, được ghi nhật ký và hiển thị trên ngân sách của cả hai công ty. Tổng của Đơn vị kinh doanh không được vượt tổng các quỹ của các công ty thuộc đơn vị."
     },
     "plainHeading": "Mỗi quy tắc làm gì",
     "plainLegend": "Các kiểm tra trong đợt xét cho biết bạn cần sửa gì và có chặn việc gửi hay không. Group Rewards quản lý các giới hạn phía sau.",
@@ -42291,6 +42296,13 @@
         "activity": "Hoạt động",
         "milestone": "Mốc"
       }
+    },
+    "unitLine": {
+      "label": "Ngân sách Đơn vị kinh doanh của {unit}",
+      "title": "{unit} · Ngân sách Đơn vị kinh doanh · {count, plural, one {# công ty} other {# công ty}}",
+      "salary": "Tăng lương",
+      "bonus": "Thưởng",
+      "figures": "Quỹ {pool} · Đã dùng {used} · Còn lại {balance}"
     }
   },
   "rewardDeskBudgets": {
@@ -42413,6 +42425,68 @@
       "reason": "Nhập lý do ít nhất 10 ký tự.",
       "changed": "Danh sách miễn trừ đã thay đổi. Hãy tải lại trước khi lưu.",
       "system": "Không thể lưu miễn trừ. Hãy thử lại."
+    },
+    "sharing": {
+      "heading": "Chia sẻ ngân sách trong Đơn vị kinh doanh · {count} đang hiệu lực",
+      "appliesTo": "Áp dụng cho chu kỳ cuối năm",
+      "notes": {
+        "what": "Đơn vị kinh doanh được phê duyệt đặc biệt có thể chuyển ngân sách tăng lương hoặc thưởng còn dư từ một công ty của mình sang công ty khác, trong cùng ngân sách, kế hoạch và quỹ.",
+        "approval": "BU CEO, Group Rewards hoặc CTRO tạo từng lần chuyển và Group Rewards phê duyệt; lần chuyển hiển thị là ngoại lệ trong đợt xét duyệt của cả hai công ty.",
+        "limits": "Kiểm tra quỹ vẫn áp dụng cho từng công ty sau khi chuyển, và tổng của Đơn vị kinh doanh không bao giờ vượt tổng các quỹ của các công ty thuộc đơn vị. Giới hạn cho từng người không thay đổi.",
+        "remove": "Gỡ miễn trừ sẽ dừng các lần chuyển mới; các lần chuyển đã duyệt vẫn giữ nguyên."
+      },
+      "table": {
+        "title": "Đơn vị kinh doanh chia sẻ ngân sách",
+        "add": "Thêm chia sẻ ngân sách cho một Đơn vị kinh doanh",
+        "choose": "Chọn một Đơn vị kinh doanh",
+        "businessUnit": "Đơn vị kinh doanh",
+        "companies": "Công ty được bao gồm",
+        "budgets": "Ngân sách áp dụng",
+        "approval": "Phê duyệt",
+        "reason": "Lý do",
+        "lastChange": "Thay đổi gần nhất",
+        "actions": "Thao tác",
+        "approvalLine": "{by} · {date} · Số tham chiếu {reference}",
+        "change": "Thay đổi",
+        "remove": "Gỡ chia sẻ ngân sách",
+        "removeFor": "Gỡ chia sẻ ngân sách của {unit}",
+        "none": "Không có · không Đơn vị kinh doanh nào chia sẻ ngân sách trong chu kỳ này.",
+        "noUnits": "Không Đơn vị kinh doanh nào có đợt xét duyệt cuối năm của hai công ty trở lên trong chu kỳ này.",
+        "attach": "Thêm tệp đính kèm"
+      },
+      "budget": {
+        "salary": "Tăng lương",
+        "bonus": "Thưởng",
+        "both": "Tăng lương và thưởng"
+      },
+      "form": {
+        "label": "Chia sẻ ngân sách của {unit}",
+        "companies": "Công ty được bao gồm",
+        "budgets": "Ngân sách áp dụng",
+        "approvedBy": "Người phê duyệt",
+        "approvalDate": "Ngày phê duyệt",
+        "reference": "Số tham chiếu phê duyệt",
+        "attachment": "Tệp đính kèm phê duyệt (không bắt buộc; PDF, PNG hoặc JPEG, tối đa 5 MB)",
+        "reasonNext": "Bạn sẽ nhập lý do ở bước tiếp theo, Xem trước khi lưu.",
+        "continue": "Xem và lưu",
+        "cancel": "Hủy"
+      },
+      "dialog": {
+        "add": "Cho phép {unit} chuyển ngân sách còn dư giữa các công ty của mình trong {cycle}. Lý do bên dưới được lưu cùng với miễn trừ.",
+        "change": "Thay đổi miễn trừ chia sẻ ngân sách của {unit}.",
+        "remove": "Gỡ chia sẻ ngân sách của {unit}. Không thể tạo hoặc phê duyệt lần chuyển mới; các lần chuyển đã duyệt vẫn giữ nguyên.",
+        "save": "Lưu miễn trừ",
+        "removeConfirm": "Gỡ chia sẻ ngân sách"
+      },
+      "errors": {
+        "unit": "Chọn một Đơn vị kinh doanh.",
+        "budgets": "Chọn các ngân sách mà miễn trừ áp dụng.",
+        "companies": "Hãy bao gồm ít nhất hai công ty.",
+        "approval": "Ghi lại người phê duyệt miễn trừ, thời điểm và số tham chiếu phê duyệt.",
+        "file": "Đính kèm tệp PDF, PNG hoặc JPEG tối đa 5 MB.",
+        "files": "Mỗi miễn trừ có tối đa năm tệp đính kèm.",
+        "system": "Không thể lưu miễn trừ chia sẻ ngân sách. Hãy thử lại."
+      }
     }
   },
   "rewardDeskRules": {
@@ -42493,8 +42567,13 @@
       },
       "separate": {
         "title": "Các quỹ luôn tách riêng",
-        "what": "Không thể chuyển tiền giữa ba quỹ, hoặc từ công ty này sang công ty khác.",
+        "what": "Không thể chuyển tiền giữa ba quỹ, giữa kế hoạch Tiêu chuẩn và JG H, hoặc từ công ty này sang công ty khác, trừ trong một Đơn vị kinh doanh có miễn trừ chia sẻ ngân sách (POOL-11).",
         "limit": "Vượt bất kỳ quỹ nào sẽ chặn việc gửi"
+      },
+      "sharing": {
+        "title": "Chia sẻ ngân sách trong Đơn vị kinh doanh",
+        "what": "Đơn vị kinh doanh được phê duyệt đặc biệt có thể chuyển ngân sách tăng lương hoặc thưởng còn dư từ một công ty của mình sang công ty khác, trong cùng ngân sách và kế hoạch. Mỗi lần chuyển do Group Rewards phê duyệt, được ghi nhật ký và hiển thị trên ngân sách của cả hai công ty. Tổng của Đơn vị kinh doanh không được vượt tổng các quỹ của các công ty thuộc đơn vị.",
+        "limit": "Group Rewards phê duyệt từng lần chuyển · ghi nhật ký"
       },
       "jgh": {
         "title": "Kế hoạch JG H",
@@ -42598,7 +42677,7 @@
       },
       "exempt": {
         "title": "Công ty được miễn trừ",
-        "what": "Group Rewards giữ danh sách các công ty được miễn trừ trần ngân sách: quỹ tăng lương (tiêu chuẩn và JG H) và trần thưởng {cap}%. Khoản chi vượt tại công ty được miễn trừ được ghi chú thay vì bị chặn. Giới hạn cho từng người, điều kiện và quy trình phê duyệt vẫn áp dụng. Mỗi miễn trừ đều kèm lý do.",
+        "what": "Group Rewards giữ danh sách các công ty được miễn trừ trần ngân sách: quỹ tăng lương (tiêu chuẩn và JG H) và trần thưởng {cap}%. Khoản chi vượt tại công ty được miễn trừ được ghi chú thay vì bị chặn. Giới hạn cho từng người, điều kiện và quy trình phê duyệt vẫn áp dụng. Mỗi miễn trừ đều kèm lý do. Miễn trừ thứ hai, chia sẻ ngân sách trong Đơn vị kinh doanh (POOL-11), cho phép Đơn vị kinh doanh được phê duyệt đặc biệt chuyển ngân sách còn dư giữa các công ty của chính mình; Group Rewards phê duyệt từng lần chuyển.",
         "limit": "Ghi nhật ký · bắt buộc có lý do"
       },
       "dataCentre": {
@@ -44133,7 +44212,7 @@
       "pool_h_merit": "Quỹ thành tích (% quỹ lương hợp lệ)",
       "pool_h_promotion": "Quỹ thăng chức (% quỹ lương hợp lệ)",
       "pool_h_special": "Quỹ điều chỉnh đặc biệt (% quỹ lương hợp lệ)",
-      "pool_separate": "Các quỹ không được bù cho nhau hoặc cho công ty khác",
+      "pool_separate": "Các quỹ không được bù cho nhau hoặc cho công ty khác, trừ lần chuyển chia sẻ ngân sách đã được duyệt (POOL-11)",
       "increase_withoutPromotion": "Tổng mức tăng không thăng chức vượt quá",
       "increase_withPromotion": "Tổng mức tăng có thăng chức từ",
       "promotion_increment": "Mức tăng khi thăng chức",
@@ -51155,6 +51234,71 @@
         "moved": "Chuyển đi ngày {date}",
         "deleted": "Hồ sơ đã bị xóa trong Employee Core ({date})"
       }
+    },
+    "transfers": {
+      "line": "Quỹ riêng {own} · Chuyển vào / ra {in} / {out} · Khả dụng {available}",
+      "pendingOut": "({amount} chờ phê duyệt)",
+      "hoverIn": "{amount} chuyển vào từ {company} ({part})",
+      "hoverOut": "{amount} chuyển ra cho {company} ({part})",
+      "anotherCompany": "một công ty khác",
+      "listLabel": "Chuyển ngân sách",
+      "itemIn": "{amount} chuyển vào từ {company} · {part}",
+      "itemOut": "{amount} chuyển ra cho {company} · {part}",
+      "status": {
+        "requested": "Chờ Group Rewards",
+        "approved": "Đã phê duyệt",
+        "returned": "Đã trả lại",
+        "reversed": "Đã đảo ngược"
+      },
+      "reasonLine": "Lý do: {reason}",
+      "decisionLine": "Group Rewards: {reason}",
+      "approve": "Phê duyệt",
+      "return": "Trả lại",
+      "reverse": "Đảo ngược",
+      "cancel": "Hủy",
+      "confirm": {
+        "approve": "Phê duyệt lần chuyển",
+        "return": "Trả lại lần chuyển",
+        "reverse": "Đảo ngược lần chuyển"
+      },
+      "noteLabel": "Ghi chú (không bắt buộc)",
+      "notePlaceholder": "Ghi chú cho lịch sử (không bắt buộc)",
+      "reasonLabel": "Lý do",
+      "reasonPlaceholder": "Lý do (ít nhất 10 ký tự)",
+      "raise": "Chuyển ngân sách",
+      "formLabel": "Chuyển ngân sách",
+      "formTitle": "Chuyển ngân sách · {budget}",
+      "from": "Từ công ty",
+      "to": "Đến công ty",
+      "choose": "Chọn một công ty",
+      "plan": "Kế hoạch",
+      "poolLabel": "Quỹ",
+      "amount": "Số tiền (MYR, ringgit chẵn)",
+      "formHelp": "Chỉ phần dư của công ty chuyển đi mới được chuyển: quỹ của công ty, trừ phần đã đề xuất và các lần chuyển còn đang chờ. Group Rewards phê duyệt từng lần chuyển.",
+      "send": "Gửi phê duyệt",
+      "pool": {
+        "merit": "Thành tích",
+        "promotion": "Thăng chức",
+        "special": "Điều chỉnh đặc biệt"
+      },
+      "budget": {
+        "salary": "Tăng lương",
+        "bonus": "Thưởng"
+      },
+      "errors": {
+        "surplus": "Chỉ có {amount} khả dụng để chuyển từ công ty chuyển đi.",
+        "exemption": "Đơn vị kinh doanh này không có miễn trừ chia sẻ ngân sách đang hiệu lực áp dụng cho lần chuyển này.",
+        "budget": "Miễn trừ không áp dụng cho ngân sách này.",
+        "included": "Cả hai công ty phải thuộc phạm vi miễn trừ.",
+        "stage": "Chỉ có thể tạo hoặc đảo ngược lần chuyển trước khi một trong hai đợt xét duyệt đến Group Rewards, và chỉ có thể phê duyệt cho đến khi Group Rewards phê duyệt.",
+        "uploaded": "Các đợt xét duyệt đã tải lên không thể chia sẻ ngân sách.",
+        "changed": "Lần chuyển này đã thay đổi. Hãy tải lại trang.",
+        "input": "Kiểm tra các công ty, số tiền (ringgit chẵn lớn hơn 0) và lý do.",
+        "pair": "Chọn hai công ty khác nhau thuộc cùng một Đơn vị kinh doanh.",
+        "reason": "Nhập lý do ít nhất 10 ký tự.",
+        "forbidden": "Bạn không thể chuyển ngân sách giữa các công ty này.",
+        "system": "Không thể lưu lần chuyển. Hãy thử lại."
+      }
     }
   },
   "rewardApprovals": {
@@ -51320,7 +51464,8 @@
       "configuration": "Cấu hình",
       "access": "Quyền truy cập",
       "figures": "Số liệu đã sửa",
-      "decision": "Quyết định"
+      "decision": "Quyết định",
+      "transfer": "Chuyển ngân sách"
     },
     "what": {
       "submit": "đã gửi cho BU CEO",
@@ -51340,7 +51485,13 @@
       "system": "đã ghi nhận {item}",
       "decision": "đã ghi nhận một quyết định",
       "reviewCancelled": "đã hủy đợt xét duyệt {item}",
-      "reviewRestored": "đã khôi phục đợt xét duyệt {item}"
+      "reviewRestored": "đã khôi phục đợt xét duyệt {item}",
+      "transfer": {
+        "raised": "đã tạo lần chuyển ngân sách {amount} ({part}) từ {from} sang {to}",
+        "approved": "đã phê duyệt lần chuyển ngân sách {amount} ({part}) từ {from} sang {to}",
+        "returned": "đã trả lại lần chuyển ngân sách {amount} ({part}) từ {from} sang {to}",
+        "reversed": "đã đảo ngược lần chuyển ngân sách {amount} ({part}) từ {from} sang {to}"
+      }
     },
     "field": {
       "meritBp": "Theo thành tích",
@@ -51377,7 +51528,18 @@
       "payroll": "Payroll: chỉ các phê duyệt, cho gói đã duyệt chuyển bảng lương trong công ty của họ.",
       "own": "Không ai thấy mục về lương của chính mình.",
       "ec": "Nhân sự báo cáo trực tiếp cho Executive Chairman: chỉ Group Rewards, CTRO và Executive Chairman."
-    }
+    },
+    "transferPart": {
+      "merit": "quỹ thành tích {plan}",
+      "promotion": "quỹ thăng chức {plan}",
+      "special": "quỹ điều chỉnh đặc biệt {plan}",
+      "bonus": "quỹ thưởng {plan}"
+    },
+    "transferPlan": {
+      "standard": "Tiêu chuẩn",
+      "h": "JG H"
+    },
+    "transferAvailable": "{company} khả dụng"
   },
   "rewardDeskAnalytics": {
     "subtitle": "Lương trước và sau khi tăng, cùng khoản chi thưởng, của các công ty đang hiển thị. Số liệu theo các đề xuất hiện tại.",
