@@ -51731,8 +51731,10 @@
         "ratingsLine": "{people} 人中已评级 {rated} 人 · 缺少 {missing} 人，已列在数据检查中",
         "history": "薪酬历史 · 最近三年",
         "historyLine": "来自 AIHR 中的以往评审，以及 AIHR 之前年份的历史上传",
-        "upload": "上传 AIHR 之前年份的历史"
-      }
+        "upload": "上传 AIHR 之前年份的历史",
+        "noReview": "{year} 年没有正在进行的年度评审。创建该年度的年度评审后，评级才会载入。"
+      },
+      "year": "奖励年度"
     },
     "sync": {
       "asAt": "数据截至 {year} 年 12 月 31 日",
@@ -52014,6 +52016,11 @@
         "closed": "已关闭案例",
         "uploadStarted": "上传已开始：正在保存 {count, plural, other {# 行}}。保存后列表会更新。"
       }
+    },
+    "noReview": {
+      "title": "{year} 年没有正在进行的年度评审",
+      "body": "数据检查基于正在进行的年度评审。请创建该年度的年度评审以检查其数据。在此期间，可在数据集中维护薪资结构。",
+      "create": "创建 {year} 年度评审"
     }
   },
   "rewardMatrices": {

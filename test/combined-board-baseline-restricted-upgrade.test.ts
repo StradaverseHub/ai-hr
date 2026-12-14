@@ -208,6 +208,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
  // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable (one read-only definer, no table).
  {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
+ // 14 Dec 2026 (5932fc04 rev 2) — Data Centre › Data sets without a running annual review (one read-only definer, no table).
+ {idx:12470,version:'7',when:1795495009070,tag:'9070_reward_data_sets_year',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

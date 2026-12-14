@@ -7,7 +7,7 @@ import {recordRewardConfigChangeTx,rewardConfigSummary} from './config-change';
 import {assertRewardWritableTx} from './access-policy';
 import {rewardPageRowSql} from './page-rows';
 import {rewardDataChangesBy,rewardDataChangesOutcome,type RewardDataChanges,type RewardDataSyncStatus} from './data-sync-model';
-import {REWARD_DATA_CHECK_FILTERS,REWARD_DATA_CHECK_PAGE_SIZE,type RewardDataCheck,type RewardDataCheckFilter,type RewardDataCertificationState} from './data-check-model';
+import {REWARD_DATA_CHECK_FILTERS,REWARD_DATA_CHECK_PAGE_SIZE,type RewardDataCheck,type RewardDataCheckFilter,type RewardDataCertificationState,type RewardDataSets} from './data-check-model';
 
 /** Data readiness projection. It deliberately selects no salary, budget, award, or recommendation. */
 export async function rewardPrelaunchDataCheck(ctx: SessionContext, unitId: string) {
@@ -55,20 +55,32 @@ const optionalId=(v:unknown)=>typeof v==='string'&&uuid.safeParse(v).success?v:n
 export type RewardDataCheckParams={cycleId?:string|null;businessUnitId?:string|null;companyId?:string|null;filter?:string|null;q?:string|null;page?:number|null};
 export function rewardDataCheckFilter(raw:unknown):RewardDataCheckFilter{return(REWARD_DATA_CHECK_FILTERS as readonly string[]).includes(String(raw))?raw as RewardDataCheckFilter:'all';}
 
-async function dataCheckTx(tx:Tx,p:RewardDataCheckParams){
+async function dataCentreTx(tx:Tx,p:RewardDataCheckParams&{year?:number|null}){
  const page=Math.max(0,Math.min(10000,Math.trunc(Number(p.page??0))||0));
  const q=String(p.q??'').trim().slice(0,100);
+ const year=typeof p.year==='number'&&Number.isInteger(p.year)&&p.year>=2000&&p.year<=2100?p.year:null;
  // Board ab2ec873: Group Rewards' datacentre.view row in Access closes the page (a PBP's Data check access is its seat,
  // decided inside app.reward_data_check as before). Same statement, so the page's read count is unchanged.
  // Board 88e26a6f: the year's sync status line rides in the same statement (app.reward_data_sync_status, migration 8270).
- const [row]=await tx.execute<{value:RewardDataCheck|null;sync:RewardDataSyncStatus|null}>(sql`select v.value,case when v.value->>'cycleId' is not null
-  then app.reward_data_sync_status((v.value->>'cycleId')::uuid) end as sync from (select case when ${rewardPageRowSql('datacentre.view')} then app.reward_data_check(${optionalId(p.cycleId)}::uuid,${optionalId(p.businessUnitId)}::uuid,${optionalId(p.companyId)}::uuid,
+ // 5932fc04 rev 2: so does the Data sets read (app.reward_data_sets, migration 9070), which needs no running review; its
+ // year is the one asked for, else the Data check cycle's year (the function keeps it within this year and the 2 before).
+ const [row]=await tx.execute<{value:RewardDataCheck|null;sync:RewardDataSyncStatus|null;sets:RewardDataSets|null}>(sql`select v.value,case when v.value->>'cycleId' is not null
+  then app.reward_data_sync_status((v.value->>'cycleId')::uuid) end as sync,
+  case when a.ok then app.reward_data_sets(coalesce(${year}::integer,(select (c->>'year')::integer from jsonb_array_elements(v.value->'cycles') c where c->>'id'=v.value->>'cycleId' limit 1))) end as sets
+  from (select ${rewardPageRowSql('datacentre.view')} as ok) a
+  cross join lateral (select case when a.ok then app.reward_data_check(${optionalId(p.cycleId)}::uuid,${optionalId(p.businessUnitId)}::uuid,${optionalId(p.companyId)}::uuid,
   ${rewardDataCheckFilter(p.filter)},${q||null},${page*REWARD_DATA_CHECK_PAGE_SIZE},${REWARD_DATA_CHECK_PAGE_SIZE}) end as value) v`);
- return row?.value?{...row.value,sync:row.sync??null,page,pageSize:REWARD_DATA_CHECK_PAGE_SIZE}:null;
+ return{check:row?.value?{...row.value,sync:row.sync??null,page,pageSize:REWARD_DATA_CHECK_PAGE_SIZE}:null,sets:row?.sets??null};
 }
-/** The page read. Null without access (no Group Rewards data.check or PBP seat on any annual review). */
+/** The Data check read. Null without access (no Group Rewards data.check or PBP seat on any live annual review). */
 export async function rewardCycleDataCheck(ctx:SessionContext,p:RewardDataCheckParams={}){
- return withRewardsTenant(ctx,tx=>dataCheckTx(tx,p));
+ return withRewardsTenant(ctx,async tx=>(await dataCentreTx(tx,p)).check);
+}
+/** 5932fc04 rev 2 — the Data Centre page read, one statement: the Data check (null without a live annual review the
+ *  viewer may see) and the Data sets read of a reward year (null unless the viewer maintains the salary structure or
+ *  acts on the Data check; it does not need a review). */
+export async function rewardDataCentre(ctx:SessionContext,p:RewardDataCheckParams&{year?:number|null}={}):Promise<{check:RewardDataCheck|null;sets:RewardDataSets|null}>{
+ return withRewardsTenant(ctx,tx=>dataCentreTx(tx,p));
 }
 
 /** 182c7136 — Data Centre › What changed: one statement (app.reward_data_changes, migration 8270), whole-group Group

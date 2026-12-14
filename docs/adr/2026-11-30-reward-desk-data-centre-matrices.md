@@ -472,3 +472,24 @@ poll (below).
 Read budgets: the review read gains no statement (`app.reward_unit_sync_state` rides in its existing statement); the
 four new Team Review actions have their own budgets in `test/reward-desk-team-read-budget.test.ts` (first ceilings,
 lowered to the CI measurements).
+
+## Amendment, 14 December 2026: Data sets without a running annual review (board 5932fc04, plan revision 2)
+
+On 7 December the only annual review of the staging installation was withdrawn. `app.reward_data_check` returns NULL
+when the viewer can see no live annual review, so Data sets and Data check disappeared and only IR / ER cases remained.
+The data Rewards runs on has to be maintained before a review is created, so (owner-approved plan revision 2):
+
+1. **Data sets has its own year-scoped read.** `app.reward_data_sets(year)` (migration 9070) is asked in the Data
+   check's existing statement, behind the same `datacentre.view` page row. It admits Cycle readiness, the whole-group
+   full set-up authority and the Salary structures row at Manage; no annual review is needed. The reward year comes
+   from a year selector (this year and the 2 previous years, Kuala Lumpur); the default is the Data check cycle's year,
+   else this year. Ratings are counts over the year's live annual reviews (none: the tab says they come in with the
+   year's review).
+2. **One writer.** The salary structure upload, edit and versions already write by reward year
+   (`app.reward_matrix_save` and the library save); they are unchanged and need no review.
+3. **Data check with no review.** It says "No annual review is running for [year]" and, for the Data check's actors,
+   links to Review Plans for that year. What changed still needs the Data check's cycle.
+4. **Unchanged.** A PBP's Data check access (their seat, inside `app.reward_data_check`) and IR / ER cases.
+
+Read budgets: no new statement (the read rides in the Data check statement). Tests:
+`test/reward-data-sets-no-review-5932fc04.test.ts`.

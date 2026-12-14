@@ -51731,8 +51731,10 @@
         "ratingsLine": "{rated} of {people} people rated · {missing} missing, listed in the Data check",
         "history": "Reward history · last three years",
         "historyLine": "From past reviews in AIHR, and the earlier history upload for years before AIHR",
-        "upload": "Upload history for years before AIHR"
-      }
+        "upload": "Upload history for years before AIHR",
+        "noReview": "No annual review is running for {year}. Ratings come in when the year's annual review is created."
+      },
+      "year": "Reward year"
     },
     "sync": {
       "asAt": "Data as at 31 Dec {year}",
@@ -52014,6 +52016,11 @@
         "closed": "Case closed",
         "uploadStarted": "Upload started: {count, plural, one {# row is} other {# rows are}} being saved. The list updates as they are saved."
       }
+    },
+    "noReview": {
+      "title": "No annual review is running for {year}",
+      "body": "The Data check is built from the annual reviews that are running. Create the year's annual review to check its data. The salary structure can be maintained in Data sets meanwhile.",
+      "create": "Create the {year} annual review"
     }
   },
   "rewardMatrices": {

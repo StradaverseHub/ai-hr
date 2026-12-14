@@ -51731,8 +51731,10 @@
         "ratingsLine": "{rated} / {people} người đã được xếp hạng · thiếu {missing}, được liệt kê trong Kiểm tra dữ liệu",
         "history": "Lịch sử đãi ngộ · ba năm gần nhất",
         "historyLine": "Từ các đợt xét trước trong AIHR, và lần tải lên lịch sử trước đó cho các năm trước khi có AIHR",
-        "upload": "Tải lên lịch sử cho các năm trước khi có AIHR"
-      }
+        "upload": "Tải lên lịch sử cho các năm trước khi có AIHR",
+        "noReview": "Không có đợt xét duyệt hằng năm nào đang chạy cho năm {year}. Xếp loại sẽ có khi đợt xét duyệt hằng năm của năm đó được tạo."
+      },
+      "year": "Năm thưởng"
     },
     "sync": {
       "asAt": "Dữ liệu tính đến 31 Th12 {year}",
@@ -52014,6 +52016,11 @@
         "closed": "Đã đóng vụ việc",
         "uploadStarted": "Đã bắt đầu tải lên: đang lưu {count, plural, other {# dòng}}. Danh sách sẽ cập nhật khi các dòng được lưu."
       }
+    },
+    "noReview": {
+      "title": "Không có đợt xét duyệt hằng năm nào đang chạy cho năm {year}",
+      "body": "Kiểm tra dữ liệu được lập từ các đợt xét duyệt hằng năm đang chạy. Hãy tạo đợt xét duyệt hằng năm của năm đó để kiểm tra dữ liệu. Trong lúc này, cơ cấu lương vẫn có thể được duy trì trong Bộ dữ liệu.",
+      "create": "Tạo đợt xét duyệt hằng năm {year}"
     }
   },
   "rewardMatrices": {
