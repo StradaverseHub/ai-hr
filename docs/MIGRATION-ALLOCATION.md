@@ -40,6 +40,42 @@ relay's target/start/finish with `internal_auth_*` wrappers for the embedded log
 needs its installation grant step re-run before it reports the capability; until then rows stay pending. No data
 change. This entry carries no deployment authority.
 
+# Board 6b85f06a: Rewards access has one owner (renumbered from 8890), 14 December 2026
+
+Reserve `9010_reward_access_single_owner`, journal index `12410`, timestamp `1795495009010`, SQL SHA-256
+`4b915e9004835dd7606289570f8151acf801f1be4d083698ab3268aa71ca06cf` (bytes unchanged from the 8890 reservation; the
+header comment still says "Allocated 8890"). Renumbered from `8890_reward_access_single_owner` (index `12290`, timestamp
+`1795495008890`, never applied anywhere, now released), itself renumbered from `8610` (index `12010`, SHA-256
+`5d13ada5e8ccbb21e77391705b62b2165254936b1e59b85196a8c2dbb1cbf4d5`, never applied), under the owner's decision of
+8 December 2026 recorded in the 8690 entry: main now ends at `8910_overtime_line_quantity` (index `12310`), and the
+10-11 December staging release carried candidate `013b98211e` with 8910, so 8890 would be silently skipped. 9010 is above the claims of the parallel
+14 December builder round (8970 and 8990 for board d2736b4c). The 9001-9995 files on 10-11 November branches are
+unapplied drafts with older timestamps (`17933300...`), replaced by their 5xxx renumbers, and do not compete. Built on
+main `013b98211e` (== alpha), whose journal ends at `8910`. None of 8830, 8850, 8860, 8870, 8880 or 8910 defines a
+function or policy this migration restates, so no body needed regeneration. Admission must recheck both installations'
+watermarks and ordered applied hashes and every competing reservation: a lower number arriving after 9010 is applied
+would be silently skipped. Applies as the restricted owner.
+
+Regenerated against main's current bodies: `app.reward_config_change_recipients` and `app.reward_data_sync_recipients`
+keep 8670's rules (still employed = `terminated_on` empty or later than today in Kuala Lumpur; a blocked login is not
+addressed) and 8510's voided-employment filter; `app.reward_config_editor_companies` and `app.reward_group_grant_people`
+keep 8510's voided-employment filter. `app.reward_upload_checker_recipients` (8690, owned by the confined
+`ai_hr_reward_upload_reader`) is not touched, so no DBA prerequisite is needed for this migration. The restated bodies
+are full `CREATE OR REPLACE` statements without installed-body guards (as 8610 was): any later migration that edits one
+of the restated Rewards authority functions must be regenerated against this one if it lands after it.
+
+Security Center roles stop giving Rewards access. Two new tenant tables (`reward_access_carryover`,
+`reward_access_review`; row security on with no policy and no application grant, as 8410), `reward_scope_grant.cycle_id`
+becomes nullable for company HR Admin (Rewards) rows with a widened role CHECK and a shape CHECK (every existing row
+satisfies both), seven new functions and restated Rewards authority functions (owner, definer flags, search paths and
+grants kept; no other policy text changes). The two 2250 restrictive stage policies (`reward_entry_group_stage_update`,
+`reward_decision_group_stage_insert`) are re-created so that HR Admin (Rewards) alone does not confine its holder to a
+review stage (timing evidence `test/reward-access-9010-policy-timing.test.ts`). A one-off set-based carry-over lists
+Security Center admins with no Rewards grant as pending (no access) for Group Rewards to keep or revoke. Access-exclusive
+locks: the ALTERs on `reward_scope_grant` and the brief DROP/CREATE POLICY locks on `reward_entry` and `reward_decision`,
+so install it in a release window, not under load. Decision record:
+[ADR 2026-12-08](adr/2026-12-08-rewards-access-single-owner.md). This entry carries no deployment authority.
+
 # Board a9cfdca9: Security Center Role / User Groups delete guard (renumbered from 8530), 10 December 2026
 
 Reserve `8830_access_role_group_delete_guard`, journal index `12230`, timestamp `1795495008830`, SQL SHA-256
