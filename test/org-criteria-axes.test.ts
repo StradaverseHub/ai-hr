@@ -236,11 +236,24 @@ describe('18103ba4 · the DERIVED axes, computed as at the date rather than stor
     );
   });
 
-  it('an employment with NO confirmation date recorded reads as probation, matching deriveEmploymentStatus (7595a9c5)', async () => {
+  it('an employment that joined before 2027 with NO confirmation date recorded reads as confirmed, matching deriveEmploymentStatus', async () => {
     const e = await hire('NeverConfirmed');
-    expect(await resolve({ confirmationStatuses: ['probation'] })).toEqual([e]);
-    expect(await resolve({ confirmationStatuses: ['confirmed'] })).toEqual([]);
-    expect(await resolve({ employmentStatuses: ['probation'] })).toEqual([e]);
+    expect(await resolve({ confirmationStatuses: ['confirmed'] })).toEqual([e]);
+    expect(await resolve({ confirmationStatuses: ['probation'] })).toEqual([]);
+    expect(await resolve({ employmentStatuses: ['active'] })).toEqual([e]);
+  });
+
+  // 7595a9c5 cut-over (8950, owner 14 Dec 2026): a blank Confirmation Date is Probation only from a Group Join Date of
+  // 1 January 2027; the axis and the status filter read the same rule-5 owner on both sides of it.
+  it('a joiner from 1 January 2027 with NO confirmation date recorded reads as probation; one a day earlier does not', async () => {
+    const before = await hire('NeverConfirmed 2026', { hiredOn: '2026-12-31' });
+    const from = await hire('NeverConfirmed 2027', { hiredOn: '2027-01-01' });
+    // Late in 2027, so any probation end written at hire has passed: only the cut-over separates the two.
+    const asOf = '2027-12-01';
+    expect(await resolve({ confirmationStatuses: ['probation'] }, asOf)).toEqual([from]);
+    expect(await resolve({ confirmationStatuses: ['confirmed'] }, asOf)).toEqual([before]);
+    expect(await resolve({ employmentStatuses: ['probation'] }, asOf)).toEqual([from]);
+    expect(await resolve({ employmentStatuses: ['active'] }, asOf)).toEqual([before]);
   });
 });
 

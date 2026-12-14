@@ -414,6 +414,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
  // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable (one read-only definer, no table).
  {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
+ // 14 Dec 2026 (7595a9c5) — blank-means-Probation only for Group Join Dates from 1 Jan 2027 (function bodies, typed facts column; no key or table change).
+ {idx:12350,version:'7',when:1795495008950,tag:'8950_employment_status_join_cutover',breakpoints:true},
  // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
  {idx:12370,version:'7',when:1795495008970,tag:'8970_leave_approval_cc',breakpoints:true},
 ];
@@ -1971,6 +1973,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.personnel_details_export_store(uuid,integer,bytea)',app:true},
    // 8940 (b390f05c, renumbered from 8750): the reason a login's account actions are unavailable; a read the account page and Users list make.
    {fn:'app.account_access_reasons(uuid[],text)',app:true},
+   // 8950 (7595a9c5 cut-over): rule 5 of Employee Status alone, and the ladder with the Group Join Date; both pure and read by the application.
+   {fn:'app.employment_status_probation_on(date,date,date,date,date,date)',app:true},
+   {fn:'app.employment_status_on(timestamp with time zone,date,date,date,date,date,date,date,date,date)',app:true},
+   // 8950: the narrow Personnel overview relation plus the Group Join Date its status column reads.
+   {fn:'app.personnel_overview_filter_fields_hired(date,uuid[])',app:true},
    // 8970 (d2736b4c, renumbered from 8810): the CC queue trigger is internal; the claim and the embedded login relay's target / start /
    // finish wrappers are the application's (each re-checks its lease token and the recipient).
    {fn:'app.leave_approval_cc_enqueue()',app:false},

@@ -1,4 +1,6 @@
--- Board 7595a9c5 / migration 8920 (was 8710) — READ-ONLY pre-release impact report.
+-- Board 7595a9c5 / migrations 8920 (was 8710) and 8950 (Group Join Date cut-over) — READ-ONLY pre-release impact report.
+-- Since 8950 (owner, 14 December 2026: "Should not change old data", "Use 1 Jan 2027") the new rule applies only to a
+-- Group Join Date (hired_on) on or after 1 January 2027, so an employment that joined earlier is never listed.
 -- Lists every live employment whose Employee Status changes when Probation starts to follow the recorded Confirmation
 -- Date only. Self-contained (does not need 8710 applied); the old and new rules are both written out below. The only
 -- possible change is Active -> Probation: an employment with no recorded confirmation that the old fallbacks (probation
@@ -21,7 +23,10 @@ rated AS (
   CASE WHEN l.blacklisted_at IS NOT NULL THEN 'blacklisted'
    WHEN least(l.resignation_date,l.last_working_date,l.terminated_on) IS NOT NULL AND day.d>=least(l.resignation_date,l.last_working_date,l.terminated_on) THEN 'resigned'
    WHEN least(l.resignation_date,l.last_working_date,l.terminated_on) IS NOT NULL THEN 'active_serving_notice'
-   WHEN coalesce(l.final_confirmation_date,l.confirmation_date) IS NULL OR day.d<coalesce(l.final_confirmation_date,l.confirmation_date) THEN 'probation'
+   WHEN l.hired_on<DATE '2027-01-01' AND coalesce(l.final_confirmation_date,l.confirmation_date,l.probation_end_date,l.provisional_end_on) IS NOT NULL
+    AND day.d<coalesce(l.final_confirmation_date,l.confirmation_date,l.probation_end_date,l.provisional_end_on) THEN 'probation'
+   WHEN l.hired_on>=DATE '2027-01-01' AND (coalesce(l.final_confirmation_date,l.confirmation_date) IS NULL
+    OR day.d<coalesce(l.final_confirmation_date,l.confirmation_date)) THEN 'probation'
    ELSE 'active' END AS new_status
  FROM live l CROSS JOIN day)
 SELECT t.name AS tenant, c.legal_name AS company, r.employee_code, r.employment_type,

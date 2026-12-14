@@ -174,7 +174,7 @@ async function compareAll(role:'admin'|'manager',migrated:boolean){
   const traced=await relations(()=>readPersonnelOverview(ctx,input,headcountFilters(query)));
   // The relation the overview statement reads (the snapshot's probe only names the signatures).
   const source=/app\.personnel_overview_facts\(\$\d+::date/.test(traced.sql)?'facts'
-   :/app\.personnel_overview_filter_fields\(\$\d+::date/.test(traced.sql)?'filter-fields':'exact';
+   :/app\.personnel_overview_filter_fields(?:_hired)?\(\$\d+::date/.test(traced.sql)?'filter-fields':'exact';
   used[source]++;
   const key=role+' '+name;
   if(!migrated)original.set(key,exact);
