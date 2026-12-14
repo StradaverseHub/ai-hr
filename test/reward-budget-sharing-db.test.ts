@@ -10,10 +10,23 @@
  *  - audit: every step has an event with both companies' balances before and after, shown in Activity;
  *  - timing: no raise once a review reaches Group Rewards; a review cannot pass Group Rewards with a waiting transfer;
  *  - reversal returns the money; removing the exemption stops new transfers and approvals, approved ones stay;
- *  - the BU CEO's Home line totals the companies sharing budget.
+ *  - the BU CEO's Home line totals the companies sharing budget, and Home flags only reviews in an active exemption;
+ *  - read budgets (ADR 0181; test/read-cost-ratchets/read-budget-registry.json): the six server actions
+ *    (previewSharingAction, saveSharingAction, addSharingEvidenceAction, raiseTransferAction, decideTransferAction,
+ *    reverseTransferAction) are called as the browser would, measured with observeStatements against ACTION_BUDGETS and
+ *    checked for their effect. Budgets only go down. Each measurement prints one `BUDGET_SHARING_ACTION {json}` line.
  * All names are invented. */
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
+
+// The server actions read the browser session and translations at the Next.js edge only; everything else is real.
+const state=vi.hoisted(()=>({session:undefined as unknown}));
+vi.mock('next-intl/server',()=>{
+ const translator=(namespace?:string)=>Object.assign((key:string,values?:Record<string,unknown>)=>`${namespace?namespace+'.':''}${key}${values?JSON.stringify(values):''}`,{has:()=>true});
+ return {getLocale:async()=>'en',getTranslations:async(arg?:string|{namespace?:string})=>translator(typeof arg==='string'?arg:arg?.namespace)};
+});
+vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
+ getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
 import {eq,sql} from 'drizzle-orm';
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
@@ -33,6 +46,10 @@ import {createApprovedRewardUnit} from './rewards-setup-fixture';
 import {configureRewardFixture,refreshRewardFixtureBudget} from './rewards-governance-fixture';
 import {setRewardMember} from './rewards-access-fixture';
 import {migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
+import {rewardHome} from '../packs/rewards/home';
+import {addSharingEvidenceAction,previewSharingAction,saveSharingAction} from '../app/admin/rewards/exemptions/actions';
+import {decideTransferAction,raiseTransferAction,reverseTransferAction} from '../app/rewards/[unitId]/team/transfer-actions';
+import {observeStatements} from './helpers/statement-observer';
 import {closeAll,createAppUser,entitledCtx,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
 type Key='X'|'Y'|'Z'|'W';
@@ -199,6 +216,10 @@ describe('transfers',()=>{
   const own=(v:typeof x)=>(v.budgets.standard.ownPools??v.budgets.standard.pools).reduce((n,a)=>n+a,0)+(v.budgets.h.ownPools??v.budgets.h.pools).reduce((n,a)=>n+a,0);
   expect(lines[0]).toMatchObject({businessUnitId:sharedUnit,companies:2});
   expect(lines[0].salary?.poolCents).toBe(own(x)+own(y));
+  // Home reads the line only for reviews flagged as sharing budget: X and Y (included), not Z (left out) or W.
+  const home=await rewardHome(who.buCeo,[units.X.companyId,units.Y.companyId,units.Z.companyId,units.W.companyId]);
+  expect(home.rows.filter(r=>r.sharesBudget).map(r=>r.id).sort()).toEqual([units.X.id,units.Y.id].sort());
+  expect(home.rows.map(r=>r.id).sort()).toEqual([units.X.id,units.Y.id,units.Z.id,units.W.id].sort());
   // Group Rewards holds no BU CEO seat: no line.
   expect(await rewardBusinessUnitLines(admin,[units.X.id,units.Y.id])).toEqual([]);
  },120_000);
@@ -212,6 +233,63 @@ describe('transfers',()=>{
   expect(reversed.map(e=>e.action)).toEqual(['raised','approved','reversed']);
   expect(reversed[2].balances.to.before.availableCents-reversed[2].balances.to.after.availableCents).toBe(10000);
  },120_000);
+});
+
+/** Measured budgets (transactions, statements) for the six server actions: alpha-focused-checks run 49303307030. Only down. */
+const ACTION_BUDGETS={
+ previewSharingAction:{transactions:1,statements:4},
+ saveSharingAction:{transactions:1,statements:10},
+ addSharingEvidenceAction:{transactions:1,statements:6},
+ raiseTransferAction:{transactions:1,statements:9},
+ decideTransferAction:{transactions:1,statements:9},
+ reverseTransferAction:{transactions:1,statements:9},
+} as const;
+async function measured<T>(key:keyof typeof ACTION_BUDGETS,ctx:SessionContext,work:()=>Promise<T>){
+ state.session=ctx;
+ const o=await observeStatements(work);
+ const row={key,transactions:o.transactions,statements:o.statements.length,ms:Math.round(o.ms)};
+ console.log('BUDGET_SHARING_ACTION '+JSON.stringify(row));
+ expect(row.transactions,`${key} transactions`).toBeGreaterThan(0);
+ expect(row.transactions,`${key} transactions`).toBeLessThanOrEqual(ACTION_BUDGETS[key].transactions);
+ expect(row.statements,`${key} statements`).toBeLessThanOrEqual(ACTION_BUDGETS[key].statements);
+ return o.result;
+}
+
+describe('server actions within their read budgets',()=>{
+ it('previews, saves and attaches evidence to the exemption',async()=>{
+  const row=rewardBudgetSharingOf(await rewardBudgetExemptions(admin,cycleId))!.rows[0];
+  const input={...sharingInput({expectedRevision:row.revision,reason:'Fictional special approval reconfirmed for the year'})};
+  const preview=await measured('previewSharingAction',admin,()=>previewSharingAction(input));
+  expect(preview.error).toBe('');
+  expect(preview.review?.digest).toMatch(/\S/);
+  const saved=await measured('saveSharingAction',admin,()=>saveSharingAction(input,input.reason,preview.review!.digest));
+  expect(saved).toMatchObject({ok:true,revision:row.revision+1,id:row.id});
+  // A one-pixel PNG, base64.
+  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  expect(await measured('addSharingEvidenceAction',admin,()=>addSharingEvidenceAction(row.id,{name:'fictional-approval.png',mime:'image/png',content:png}))).toEqual({ok:true});
+  const after=rewardBudgetSharingOf(await rewardBudgetExemptions(admin,cycleId))!.rows[0];
+  expect(after.revision).toBe(row.revision+1);
+  expect(after.evidence.map(e=>e.name)).toContain('fictional-approval.png');
+  // The seat check holds through the action: the BU CEO cannot preview the exemption.
+  state.session=who.buCeo;
+  expect((await previewSharingAction(input)).error).not.toBe('');
+ },180_000);
+ it('raises, approves and reverses a transfer',async()=>{
+  const y0=await view('Y');
+  const raised=await measured('raiseTransferAction',who.buCeo,()=>raiseTransferAction({fromUnitId:units.X.id,toUnitId:units.Y.id,budget:'salary',plan:'standard',pool:'merit',
+   amountRinggit:50,reason:'Fictional surplus moved for the read budget'}));
+  expect(raised).toEqual({ok:true});
+  const transfer=(await transfersOf('X')).find(x=>x.status==='requested'&&x.amountCents===5000)!;
+  expect(transfer).toBeDefined();
+  // The BU CEO cannot decide: the action returns the translated refusal, nothing moves.
+  state.session=who.buCeo;
+  expect(await decideTransferAction(transfer.id,'approve','',transfer.revision)).toEqual({ok:false,error:'rewardTeamReview.transfers.errors.forbidden'});
+  expect(await measured('decideTransferAction',admin,()=>decideTransferAction(transfer.id,'approve','',transfer.revision))).toEqual({ok:true});
+  expect((await view('Y')).budgets.standard.pools[0]).toBe(y0.budgets.standard.pools[0]+5000);
+  expect(await measured('reverseTransferAction',who.buCeo,()=>reverseTransferAction(transfer.id,'Fictional reversal for the read budget',transfer.revision+1))).toEqual({ok:true});
+  expect((await view('Y')).budgets.standard.pools[0]).toBe(y0.budgets.standard.pools[0]);
+  expect((await events(transfer.id)).map(e=>e.action)).toEqual(['raised','approved','reversed']);
+ },180_000);
 });
 
 describe('timing and removal',()=>{

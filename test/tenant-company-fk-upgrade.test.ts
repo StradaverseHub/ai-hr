@@ -2050,6 +2050,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_budget_transfer_decide(uuid,text,text,integer,jsonb)',app:true},
    {fn:'app.reward_budget_transfer_reverse(uuid,text,integer,jsonb)',app:true},
    {fn:'app.reward_budget_sharing_company_in_use(uuid)',app:true},
+   {fn:'app.reward_unit_shares_budget(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

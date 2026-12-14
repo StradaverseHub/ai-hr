@@ -165,5 +165,11 @@
  "app/admin/rewards/matrices/branch-rating-actions.ts#saveBranchRatingRowsAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/branch-rating-actions.ts#saveBranchRatingUploadAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/branch-ratings/page.tsx": "test/reward-data-centre-read-budget.test.ts",
- "app/admin/rewards/matrices/page.tsx": "test/reward-data-centre-read-budget.test.ts"
+ "app/admin/rewards/matrices/page.tsx": "test/reward-data-centre-read-budget.test.ts",
+ "app/admin/rewards/exemptions/actions.ts#addSharingEvidenceAction": "test/reward-budget-sharing-db.test.ts",
+ "app/admin/rewards/exemptions/actions.ts#previewSharingAction": "test/reward-budget-sharing-db.test.ts",
+ "app/admin/rewards/exemptions/actions.ts#saveSharingAction": "test/reward-budget-sharing-db.test.ts",
+ "app/rewards/[unitId]/team/transfer-actions.ts#decideTransferAction": "test/reward-budget-sharing-db.test.ts",
+ "app/rewards/[unitId]/team/transfer-actions.ts#raiseTransferAction": "test/reward-budget-sharing-db.test.ts",
+ "app/rewards/[unitId]/team/transfer-actions.ts#reverseTransferAction": "test/reward-budget-sharing-db.test.ts"
 }

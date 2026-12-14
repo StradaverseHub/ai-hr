@@ -70,6 +70,16 @@ HR Admin (Rewards) is not given approve or return: without a review seat it cann
 server could not work out the surplus under its own authority. This narrows the plan's build notes; the owner can widen
 it later with a review read for that role.
 
+## Owner-confirmed rules (14 December 2026)
+
+The plan left four transfer rules open. The owner confirmed all four as built (recorded on PR 487):
+
+1. Only Group Rewards approves or returns a transfer. HR Admin (Rewards) is excluded because it has no review read.
+2. A reversal takes effect at once, needs a reason, and is allowed only while both reviews are Draft or with the BU CEO.
+3. After the exemption is removed, waiting transfers can no longer be approved; approved transfers stay.
+4. A bonus transfer moves the bonus pool, so the multiplier and lump-sum suggestions follow it. Adjusted pools are not
+   clamped at zero; a negative balance shows as over budget.
+
 ## Consequences
 
 - Five new tables, row security on, no policy and no application grant; reached only through definers.
@@ -77,3 +87,7 @@ it later with a review read for that role.
   (adds the `transfers` branch). Their read budgets do not grow: the new values travel in existing statements.
 - A review's limits read (`rewardLimitsForUnitTx`, the set-based financial reader and the Budget reader) also returns
   the review's transfers, so every calculation path uses the same adjusted pools.
+- Reward Desk Home reads the BU CEO's Business Unit line only for reviews that `rewardHome` flags as included in an
+  active exemption (`app.reward_unit_shares_budget`, evaluated inside the existing Home read for BU CEO rows only), so a
+  Home without sharing costs no extra transaction. The six exemption and transfer server actions carry measured read
+  budgets in `test/reward-budget-sharing-db.test.ts`.

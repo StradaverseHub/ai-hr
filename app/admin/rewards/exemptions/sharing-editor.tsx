@@ -6,6 +6,7 @@
  * reason (given in "Review before saving"). Readers with view access see the same table read-only. */
 import {useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
+import {redrawPageKeepingFrame} from '@/lib/action-navigation';
 import {useTranslations} from 'next-intl';
 import {Paperclip,Plus,X} from 'lucide-react';
 import {Button,inputCls,tableWrapCls,theadCls,thCls,tbodyCls} from '@/components/ui';
@@ -88,7 +89,7 @@ export function SharingEditor({cycleId,cycleName,canEdit,units}:{cycleId:string;
       {canEdit&&r.evidence.length<5&&<label className="mt-1 block text-xs text-muted-foreground">{t('table.attach')}<input type="file" className="mt-0.5 block max-w-full text-xs" accept="application/pdf,image/png,image/jpeg" disabled={pending}
        onChange={e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>FILE_LIMIT||!['application/pdf','image/png','image/jpeg'].includes(f.type)){setError(t('errors.file'));return;}
         start(async()=>{const bytes=new Uint8Array(await f.arrayBuffer());let text='';for(const b of bytes)text+=String.fromCharCode(b);
-         const added=await addSharingEvidenceAction(r.id,{name:f.name,mime:f.type,content:btoa(text)});if(added.ok)router.refresh();else setError(added.error);});}}/></label>}</td>
+         const added=await addSharingEvidenceAction(r.id,{name:f.name,mime:f.type,content:btoa(text)});if(added.ok)redrawPageKeepingFrame(router);else setError(added.error);});}}/></label>}</td>
      <td className="px-3 py-3 [overflow-wrap:anywhere]">{r.reason}</td>
      <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-muted-foreground">{r.lastChange}</td>
      <td className="whitespace-nowrap px-3 py-3 text-right">{canEdit&&<span className="inline-flex gap-1">
