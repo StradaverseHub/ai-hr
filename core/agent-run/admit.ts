@@ -6,7 +6,12 @@
  *
  * runAgentResumeTick: the worker's resume scan (one owner statement, app.ai_agent_run_resume_due), then each due run is
  * admitted again by its grantor (`sessionFor`: S7 resolves the grantor's current session; a grantor whose session is
- * gone is skipped and the run stays waiting) with an operation key derived from the run and its resume count. */
+ * gone is skipped and the run stays waiting). One wake, one job: the operation key is the run, the card it waits on and
+ * its wake count, and the admission makes the run not due again for ten minutes, so a tick that runs again admits
+ * nothing twice. A row that fails is listed and the tick goes on.
+ *
+ * cancelAgentRun: the grantor stops their own run (app.ai_agent_run_cancel). A run not yet claimed or waiting on a card
+ * ends cancelled at once, its card declined; a running one is stopped at its next planning or step begin. */
 import {createHash} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import type postgres from 'postgres';
@@ -48,24 +53,44 @@ export async function admitAgentRun(ctx:SessionContext,a:AgentRunAdmission):Prom
 }
 
 export type AgentResumeDue=Readonly<{tenantId:string;runId:string;grantorUserId:string;companyId:string}>;
-/** One resume tick. Returns what it admitted and what it skipped (no session for the grantor, or not due any more). */
+/** One resume tick. Returns what it admitted, what it skipped (no session for the grantor, or not due any more) and
+ * what failed (logged by code; the run stays waiting and is due again after its back-off). */
 export async function runAgentResumeTick(owner:postgres.Sql,sessionFor:(due:AgentResumeDue)=>Promise<SessionContext|null>,limit=50)
- :Promise<Readonly<{admitted:readonly string[];skipped:readonly string[]}>>{
+ :Promise<Readonly<{admitted:readonly string[];skipped:readonly string[];failed:readonly string[]}>>{
  const rows=await owner<{tenant_id:string;run_id:string;grantor_user_id:string;company_id:string}[]>`
   select tenant_id::text,run_id::text,grantor_user_id::text,company_id::text from app.ai_agent_run_resume_due(${Math.min(Math.max(1,limit),200)})`;
- const admitted:string[]=[],skipped:string[]=[];
+ const admitted:string[]=[],skipped:string[]=[],failed:string[]=[];
  for(const row of rows){
   const due={tenantId:row.tenant_id,runId:row.run_id,grantorUserId:row.grantor_user_id,companyId:row.company_id};
-  const ctx=await sessionFor(due);
-  if(!ctx||ctx.tenantId!==due.tenantId||ctx.userId!==due.grantorUserId){skipped.push(due.runId);continue;}
-  const done=await withTenant(ctx,async tx=>{
-   const [answer]=await tx.execute<{v:{runId?:string;companyId?:string;operationKey?:string;refused?:string}}>(sql`select app.ai_agent_run_resume_admit(${due.runId}::uuid) as v`);
-   if(!answer?.v?.operationKey||!answer.v.companyId)return false;
-   await enqueueBulkJobTx(tx,ctx,{kind:AGENT_RUN_JOB_KIND,operationKey:answer.v.operationKey,companyIds:[answer.v.companyId],
-    input:{runId:due.runId,companyId:answer.v.companyId}});
-   return true;
-  });
-  (done?admitted:skipped).push(due.runId);
+  try{
+   const ctx=await sessionFor(due);
+   if(!ctx||ctx.tenantId!==due.tenantId||ctx.userId!==due.grantorUserId){skipped.push(due.runId);continue;}
+   const done=await withTenant(ctx,async tx=>{
+    const [answer]=await tx.execute<{v:{runId?:string;companyId?:string;operationKey?:string;refused?:string}}>(sql`select app.ai_agent_run_resume_admit(${due.runId}::uuid) as v`);
+    if(!answer?.v?.operationKey||!answer.v.companyId)return false;
+    await enqueueBulkJobTx(tx,ctx,{kind:AGENT_RUN_JOB_KIND,operationKey:answer.v.operationKey,companyIds:[answer.v.companyId],
+     input:{runId:due.runId,companyId:answer.v.companyId}});
+    return true;
+   });
+   (done?admitted:skipped).push(due.runId);
+  }catch(error){
+   // One run's failure never stops the others: its admission rolled back, so it is due again at the next tick.
+   const code=(error as {code?:unknown;cause?:{code?:unknown}})?.code??(error as {cause?:{code?:unknown}})?.cause?.code;
+   console.warn('[agent-run] resume admission failed',{runId:due.runId,code:typeof code==='string'?code:'unknown'});
+   failed.push(due.runId);
+  }
  }
- return Object.freeze({admitted:Object.freeze(admitted),skipped:Object.freeze(skipped)});
+ return Object.freeze({admitted:Object.freeze(admitted),skipped:Object.freeze(skipped),failed:Object.freeze(failed)});
+}
+
+export type AgentRunCancelled=Readonly<{state:string;changed:boolean;cancelRequested:boolean}>;
+/** The grantor stops their own run. 'invalid' for a malformed id, 'not_admitted' for a run that is not theirs. */
+export async function cancelAgentRun(ctx:SessionContext,runId:string):Promise<AgentRunCancelled>{
+ if(!GUID.test(runId))throw new AgentRunAdmissionError('invalid');
+ try{
+  return await withTenant(ctx,async tx=>{
+   const [row]=await tx.execute<{v:{state?:unknown;changed?:unknown;cancelRequested?:unknown}}>(sql`select app.ai_agent_run_cancel(${runId}::uuid) as v`);
+   return Object.freeze({state:String(row?.v?.state),changed:row?.v?.changed===true,cancelRequested:row?.v?.cancelRequested===true});
+  });
+ }catch(error){throw admissionCode(error)??error;}
 }

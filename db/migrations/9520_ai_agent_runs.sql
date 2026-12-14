@@ -28,7 +28,12 @@
 --
 -- Person-only paths refuse an acting session (9510's person functions already do, folded in before 9510 was applied):
 -- the legacy own-leave confirms (their one store), the outcome follow-up, learning signal and task memory writes
--- (RESTRICTIVE policies), every decision table in a decided state and the control tables (guard triggers).
+-- (RESTRICTIVE policies), and, by guard triggers: every decision table (any write, or, where the agent's own leave
+-- changes write undecided rows, any write that decides, deletes a decided row or changes a decision: the leave request,
+-- its per-date rows, its cancellation request, their steps and the personnel posting), the control tables, the
+-- reporting line (delegate edges hand approval duty on), and the notice and payroll check acknowledgements.
+-- test/agent-run-acting.test.ts scans the schema: a table that looks like a decision fails the build until it is
+-- guarded here or listed there as not a decision, with the reason.
 --
 -- Events. a_ai_agent_event_attribution sorts before a_bulk_job_event_attribution (5014), a_teras_loop_event_attribution
 -- (2004) and the hash chain. Inside a valid acting session an event becomes the agent principal's, with
@@ -36,9 +41,12 @@
 -- claiming kind 'mandate' is refused as a forgery. A present-but-invalid acting value, or acting together with a loop
 -- attribution, refuses the event.
 --
--- Locks. A step holds, in order: Access (shared, or the owner's mode at commit), the run row, the mandate and agent rows
--- FOR SHARE, the per-mandate advisory lock; then S3's record row NOWAIT and, last, the AI control lock. Revocation and
--- retirement update the mandate and agent rows, so they wait for a step in flight and every later step refuses.
+-- Locks. A step holds, in order: Access (shared, or the owner's mode at commit), the run row, the agent row then the
+-- mandate row FOR SHARE, the per-mandate advisory lock; then S3's record row NOWAIT and, last, the AI control lock.
+-- Revocation and retirement update the mandate and agent rows, so they wait for a step in flight and every later step
+-- refuses. One order for the agent and its mandates everywhere: the agent row first. Step begin takes both FOR SHARE in
+-- that order, the grant takes the agent FOR SHARE before it writes its mandate, and retirement updates the agent and
+-- then its mandates, so retirement never deadlocks with a step and never misses a mandate granted while it runs.
 --
 -- Errors: 42501 not yours or not admitted; 22023 malformed; 54000 admission bound; 55P03 busy; 0A000 "do it" while the
 -- release gate is off. The step definers answer a refusal as a code ({refused:...}) and set nothing.
@@ -157,6 +165,8 @@ CREATE TABLE app.ai_agent_run (
  waiting_review_id uuid,
  resume_after timestamptz,
  resume_seq integer NOT NULL DEFAULT 0 CHECK(resume_seq BETWEEN 0 AND 1000),
+ -- The grantor asked to stop the run while it was running (app.ai_agent_run_cancel): its next step refuses.
+ cancel_requested_at timestamptz,
  subject_employment_id uuid,
  operation_key uuid NOT NULL,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -331,7 +341,8 @@ GRANT EXECUTE ON FUNCTION app.ai_agent_acting_present() TO ai_hr_app;
 --> statement-breakpoint
 -- The acting value of this transaction, checked: NULL when none is set; refused (42501) when one is set but does not
 -- name this transaction, a step this transaction began, a running run of the session's login, or a lease the session
--- still holds. Returns the run's facts for attribution.
+-- still holds. Returns the run's facts for attribution, all read from the run (the mandate version is the run's, which
+-- step begin found equal to the mandate's), never from the value.
 CREATE FUNCTION app.ai_agent_acting() RETURNS jsonb
  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE raw text:=nullif(current_setting('app.ai_agent_acting',true),'');v jsonb;r app.ai_agent_run%ROWTYPE;
@@ -351,7 +362,7 @@ BEGIN
  SELECT * INTO a FROM app.ai_agent WHERE tenant_id=r.tenant_id AND id=r.agent_id;
  SELECT id INTO p FROM app.ai_agent_principal WHERE tenant_id=r.tenant_id;
  RETURN jsonb_build_object('v',1,'kind','mandate','agentId',r.agent_id,'agentKey',a.agent_key,'mandateId',r.mandate_id,
-  'mandateVersion',(v->>'version')::integer,'grantorUserId',r.grantor_user_id,'runId',r.id,'step',s.seq,'reviewId',s.review_id,
+  'mandateVersion',r.mandate_version,'grantorUserId',r.grantor_user_id,'runId',r.id,'step',s.seq,'reviewId',s.review_id,
   'companyId',r.company_id,'principalId',p);
 END $$;
 --> statement-breakpoint
@@ -367,6 +378,7 @@ BEGIN
  SELECT * INTO a FROM app.ai_agent WHERE tenant_id=r.tenant_id AND id=r.agent_id;
  SELECT * INTO k FROM public.teras_mandate_job_type_enablement WHERE tenant_id=r.tenant_id AND job_type='agent_skill';
  SELECT * INTO c FROM public.teras_mandate_control WHERE tenant_id=r.tenant_id;
+ IF r.cancel_requested_at IS NOT NULL THEN RETURN 'cancelled';END IF;
  IF m.id IS NULL OR m.job_type<>'agent_skill' OR m.revoked_at IS NOT NULL OR clock_timestamp()<m.valid_from OR clock_timestamp()>=m.valid_until
   OR m.version<>r.mandate_version OR m.grantor_user_id<>r.grantor_user_id OR m.agent_id IS DISTINCT FROM r.agent_id
   OR NOT (r.company_id=ANY(m.company_ids)) THEN RETURN 'mandate_ended';END IF;
@@ -425,7 +437,8 @@ REVOKE ALL ON FUNCTION app.ai_agent_create(text) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.ai_agent_create(text) TO ai_hr_app;
 --> statement-breakpoint
--- A group administrator retires an agent: final, and every mandate naming it is revoked in the same transaction.
+-- A group administrator retires an agent: final, and every mandate naming it is revoked in the same transaction. The agent
+-- row is updated before its mandates (the header's lock order).
 CREATE FUNCTION app.ai_agent_retire(p_agent uuid) RETURNS integer
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();n integer;
@@ -460,6 +473,8 @@ BEGIN
   OR app.principal_snapshot_current() IS NOT TRUE THEN RAISE EXCEPTION 'AI agent mandate unavailable' USING ERRCODE='42501';END IF;
  SELECT person_id INTO v_person FROM public.app_user WHERE id=u AND tenant_id=t AND archived_at IS NULL;
  SELECT * INTO k FROM public.teras_mandate_job_type_enablement WHERE tenant_id=t AND job_type='agent_skill';
+ -- The agent row first (the header's lock order): a retirement in flight finishes before this grant reads it.
+ PERFORM 1 FROM app.ai_agent a WHERE a.tenant_id=t AND a.id=p_agent FOR SHARE;
  IF v_person IS NULL OR k.tenant_id IS NULL OR NOT k.enabled
   OR EXISTS(SELECT 1 FROM public.teras_mandate_control c WHERE c.tenant_id=t AND c.stopped)
   OR NOT EXISTS(SELECT 1 FROM app.ai_agent a WHERE a.tenant_id=t AND a.id=p_agent AND a.retired_at IS NULL) THEN
@@ -571,11 +586,13 @@ GRANT EXECUTE ON FUNCTION app.ai_agent_run_admit(uuid,uuid,text,text,uuid,text,u
 -- The worker's bulk job claims its run, in a fenced transaction of the grantor (the job's creator), whose input names the
 -- run and company. A proposed run, a woken waiting run, or the same job's own run again (after a lease loss) is claimed;
 -- a run another live job holds is busy (two runners never both run it). Returns the run, the narrowed grants for the
--- run's company, the tenant's agent principal and the recorded steps (codes only), or {refused:...}.
+-- run's company, the tenant's agent principal, the recorded steps (codes only), the card of its last step and, for a
+-- change step that began but was never recorded (a worker lost after prepare), the record its prepare wrote; or
+-- {refused:...}.
 CREATE FUNCTION app.ai_agent_run_claim(p_run uuid,p_job uuid) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();r app.ai_agent_run%ROWTYPE;j public.bulk_job%ROWTYPE;
- other text;refusal text;p uuid;resumed uuid;
+ other text;refusal text;p uuid;
 BEGIN
  IF t IS NULL OR u IS NULL OR app.current_agent_principal() IS NOT NULL OR app.ai_agent_acting_present()
   OR NOT app.bulk_job_capability_held(p_job) THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
@@ -591,8 +608,10 @@ BEGIN
   IF other IN ('queued','preparing','running','finalizing','discarding') THEN RETURN jsonb_build_object('refused','busy','state',r.state);END IF;
  END IF;
  IF r.state<>'running' OR r.bulk_job_id IS DISTINCT FROM p_job THEN
-  resumed:=r.waiting_review_id;
-  UPDATE app.ai_agent_run SET state='running',bulk_job_id=p_job,waiting_review_id=NULL,resume_after=NULL WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+  -- Waking a waiting run counts the wake: the next wait's resume admission has a key of its own.
+  UPDATE app.ai_agent_run SET state='running',bulk_job_id=p_job,waiting_review_id=NULL,resume_after=NULL,
+   resume_seq=CASE WHEN r.state='awaiting_human' THEN least(r.resume_seq+1,1000) ELSE r.resume_seq END
+  WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
  END IF;
  refusal:=app._ai_agent_run_refusal(r);
  SELECT id INTO p FROM app.ai_agent_principal WHERE tenant_id=t;
@@ -604,9 +623,19 @@ BEGIN
   'agentIdentityId',(SELECT m.agent_identity_id FROM public.teras_mandate m WHERE m.tenant_id=t AND m.id=r.mandate_id),
   'contracts',(SELECT to_jsonb(m.contracts) FROM public.teras_mandate m WHERE m.tenant_id=t AND m.id=r.mandate_id),
   'personId',(SELECT v.person_id FROM public.app_user v WHERE v.id=u AND v.tenant_id=t),
-  -- The card a woken run waited on, as it ended (codes only).
-  'resumed',(SELECT jsonb_build_object('reviewId',c.id,'state',c.state,'closedReason',c.closed_reason,'receiptKind',c.receipt_kind,
-   'receiptTargetId',c.receipt_target_id) FROM app.ai_change_review c WHERE c.tenant_id=t AND c.id=resumed),
+  -- The card of the run's last step when that step prepared one ("ask me" or "send to approver"), as it stands (codes
+  -- only): ended, it is how the card a woken run waited on ended; still open, the run waits on it again (a worker lost
+  -- between recording the step and leaving the run waiting).
+  'lastCard',(SELECT jsonb_build_object('reviewId',c.id,'state',c.state,'closedReason',c.closed_reason,'receiptKind',c.receipt_kind)
+   FROM app.ai_agent_run_step s JOIN app.ai_change_review c ON c.tenant_id=s.tenant_id AND c.id=s.review_id
+   WHERE s.tenant_id=t AND s.run_id=r.id AND s.tool='run' AND s.state='done' AND s.answer IN ('ask_me','send_to_approver')
+    AND s.seq=(SELECT max(x.seq) FROM app.ai_agent_run_step x WHERE x.tenant_id=t AND x.run_id=r.id)),
+  -- The record a began-but-unrecorded change step's prepare wrote (codes and its id), through the run's record index.
+  'openRecord',(SELECT jsonb_build_object('seq',s.seq,'reviewId',c.id,'answer',c.answer,'reason',c.reason,'state',c.state)
+   FROM app.ai_agent_run_step s JOIN app.ai_change_review c ON c.tenant_id=s.tenant_id AND c.run_id=s.run_id AND c.run_kind='mandate'
+    AND c.run_step=s.seq
+   WHERE s.tenant_id=t AND s.run_id=r.id AND s.state='planned' AND s.tool='run' AND s.began_xact IS NOT NULL
+   ORDER BY s.seq DESC,c.created_at DESC LIMIT 1),
   'steps',coalesce((SELECT jsonb_agg(jsonb_build_object('seq',s.seq,'tool',s.tool,'contract',s.contract,'state',s.state,'answer',s.answer,
    'reason',s.reason,'reviewId',s.review_id,'began',s.began_xact IS NOT NULL,'callDigest',s.call_digest,'receiptKind',s.receipt_kind,
    'receiptTargetId',s.receipt_target_id) ORDER BY s.seq)
@@ -671,8 +700,9 @@ BEGIN
  IF s.run_id IS NULL OR s.state<>'planned' OR s.tool NOT IN ('run','commit') THEN
   RAISE EXCEPTION 'AI agent step unavailable' USING ERRCODE='42501';END IF;
  -- Revocation, renewal and retirement update these rows: they wait for this step, and every later step sees them.
- SELECT * INTO m FROM public.teras_mandate WHERE tenant_id=t AND id=r.mandate_id FOR SHARE;
+ -- The agent row before the mandate row, the one order of the header.
  PERFORM 1 FROM app.ai_agent WHERE tenant_id=t AND id=r.agent_id FOR SHARE;
+ SELECT * INTO m FROM public.teras_mandate WHERE tenant_id=t AND id=r.mandate_id FOR SHARE;
  refusal:=app._ai_agent_run_refusal(r);
  IF refusal<>'' THEN RETURN jsonb_build_object('refused',refusal);END IF;
  -- Changes: per run, and per mandate in any 24 hours, counted under the per-mandate lock. A retried step counts once.
@@ -686,7 +716,7 @@ BEGIN
   UPDATE app.ai_agent_run SET changes_done=changes_done+1 WHERE tenant_id=t AND id=r.id;
  END IF;
  UPDATE app.ai_agent_run_step SET began_xact=pg_current_xact_id() WHERE tenant_id=t AND run_id=r.id AND seq=s.seq;
- v:=jsonb_build_object('v',1,'run',r.id,'step',s.seq,'mandate',r.mandate_id,'version',m.version,'xact',pg_current_xact_id()::text);
+ v:=jsonb_build_object('v',1,'run',r.id,'step',s.seq,'mandate',r.mandate_id,'xact',pg_current_xact_id()::text);
  PERFORM set_config('app.ai_agent_acting',v::text,true);
  RETURN jsonb_build_object('acting',app.ai_agent_acting());
 END $$;
@@ -722,6 +752,8 @@ REVOKE ALL ON FUNCTION app.ai_agent_step_record(uuid,integer,text,text,text,uuid
 GRANT EXECUTE ON FUNCTION app.ai_agent_step_record(uuid,integer,text,text,text,uuid,text,uuid) TO ai_hr_app;
 --> statement-breakpoint
 -- The run leaves the worker: it waits on a card (awaiting_human, naming the record) or ends. Fenced, by the grantor.
+-- A run its grantor asked to stop never waits: it ends cancelled, and the card is declined as the grantor (S3's own
+-- close), so no open card is left. Returns the state and reason the run now has.
 CREATE FUNCTION app.ai_agent_run_finish(p_run uuid,p_state text,p_reason text,p_review uuid) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();r app.ai_agent_run%ROWTYPE;
@@ -733,68 +765,127 @@ BEGIN
  SELECT * INTO r FROM app.ai_agent_run WHERE tenant_id=t AND id=p_run FOR UPDATE;
  IF r.id IS NULL OR r.grantor_user_id IS DISTINCT FROM app.current_user_id() OR r.bulk_job_id IS NULL
   OR NOT app.bulk_job_capability_held(r.bulk_job_id) THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
- IF r.state<>'running' THEN RETURN jsonb_build_object('state',r.state,'changed',false);END IF;
+ IF r.state<>'running' THEN RETURN jsonb_build_object('state',r.state,'reason',r.outcome_reason,'changed',false);END IF;
  -- A card the run waits on is the run's own and still open; one that has already ended wakes the run at once.
  IF p_state='awaiting_human' AND NOT EXISTS(SELECT 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.id=p_review AND c.run_id=r.id) THEN
   RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
+ IF p_state='awaiting_human' AND r.cancel_requested_at IS NOT NULL THEN
+  -- The run first, so the card's close wakes nothing.
+  UPDATE app.ai_agent_run SET state='cancelled',outcome_reason='cancelled',finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+  PERFORM app.ai_change_review_close(p_review,'declined',NULL);
+  RETURN jsonb_build_object('state',r.state,'reason',r.outcome_reason,'changed',true);
+ END IF;
  UPDATE app.ai_agent_run SET state=p_state,outcome_reason=p_reason,waiting_review_id=p_review,
   resume_after=CASE WHEN p_state='awaiting_human' AND EXISTS(SELECT 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.id=p_review AND c.state<>'prepared')
    THEN clock_timestamp() END,
   finished_at=CASE WHEN p_state NOT IN ('awaiting_human') THEN clock_timestamp() END
  WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
- RETURN jsonb_build_object('state',r.state,'changed',true);
+ RETURN jsonb_build_object('state',r.state,'reason',r.outcome_reason,'changed',true);
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.ai_agent_run_finish(uuid,text,text,uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.ai_agent_run_finish(uuid,text,text,uuid) TO ai_hr_app;
 --> statement-breakpoint
--- The kind's settle, on the worker's owner connection attributed to the job (5014) with the job's tenant bound: a run
--- its job left running (the job failed or was cancelled) ends with the job. Idempotent.
+-- The kind's settle, on the worker's owner connection attributed to the job (5014) with the job's tenant bound, for every
+-- job that ends (completed, failed or cancelled). A run its job left running (the job failed or was cancelled) ends
+-- with the job. For a run that has ended it returns what its outcome records need (core/agent-run/handler.ts), so the
+-- owner session reads no table itself: whether the run's summary is missing, and the cards and committed changes of its
+-- steps whose own outcome record is missing (a worker lost between a write and its record). Idempotent; an erased run
+-- asks for none.
 CREATE FUNCTION app.ai_agent_run_settle(p_job uuid,p_state text,p_reason text) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE t uuid:=app.current_tenant_id();r app.ai_agent_run%ROWTYPE;
+DECLARE t uuid:=app.current_tenant_id();r app.ai_agent_run%ROWTYPE;changed boolean:=false;
 BEGIN
  IF t IS NULL OR app.current_user_id() IS NOT NULL OR p_job IS NULL OR NOT app.bulk_job_capability_held(p_job)
-  OR p_state IS NULL OR p_state NOT IN ('failed','cancelled') OR p_reason IS NULL OR p_reason!~'^[a-z][a-z0-9_]{0,39}$' THEN
+  OR p_state IS NULL OR p_state NOT IN ('completed','failed','cancelled') OR (p_state='completed')<>(p_reason IS NULL)
+  OR (p_reason IS NOT NULL AND p_reason!~'^[a-z][a-z0-9_]{0,39}$') THEN
   RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
  -- The job's input still names its run: the kernel clears inputs only after a successful settle.
  SELECT x.* INTO r FROM app.ai_agent_run x
  WHERE x.tenant_id=t AND x.id=(SELECT nullif(j.input->>'runId','')::uuid FROM public.bulk_job j WHERE j.id=p_job AND j.tenant_id=t) FOR UPDATE;
- IF r.id IS NULL THEN RETURN jsonb_build_object('changed',false);END IF;
- IF r.state NOT IN ('proposed','running') OR (r.state='running' AND r.bulk_job_id IS DISTINCT FROM p_job) THEN
-  RETURN jsonb_build_object('runId',r.id,'state',r.state,'changed',false);END IF;
- UPDATE app.ai_agent_run SET state=p_state,outcome_reason=p_reason,finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
- -- What the run's summary outcome record needs (core/agent-run/handler.ts), so the owner session reads no table itself.
- RETURN jsonb_build_object('runId',r.id,'state',r.state,'changed',true,'mandateId',r.mandate_id,'companyId',r.company_id,
-  'skillKey',r.skill_key,'stepsDone',r.steps_done,'createdAt',r.created_at,'finishedAt',r.finished_at,
+ IF r.id IS NULL THEN RETURN jsonb_build_object('changed',false,'ended',false);END IF;
+ IF p_state<>'completed' AND (r.state='proposed' OR (r.state='running' AND r.bulk_job_id IS NOT DISTINCT FROM p_job)) THEN
+  UPDATE app.ai_agent_run SET state=p_state,outcome_reason=p_reason,finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+  changed:=true;
+ END IF;
+ IF r.state IN ('proposed','running','awaiting_human') THEN RETURN jsonb_build_object('runId',r.id,'state',r.state,'changed',false,'ended',false);END IF;
+ RETURN jsonb_build_object('runId',r.id,'state',r.state,'reason',r.outcome_reason,'changed',changed,'ended',true,'mandateId',r.mandate_id,
+  'companyId',r.company_id,'skillKey',r.skill_key,'stepsDone',r.steps_done,'createdAt',r.created_at,'finishedAt',r.finished_at,
   'agentIdentityId',(SELECT m.agent_identity_id FROM public.teras_mandate m WHERE m.tenant_id=t AND m.id=r.mandate_id),
-  'principalId',(SELECT p.id FROM app.ai_agent_principal p WHERE p.tenant_id=t));
+  'principalId',(SELECT p.id FROM app.ai_agent_principal p WHERE p.tenant_id=t),
+  'summaryMissing',r.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM public.teras_outcome_record o WHERE o.tenant_id=t AND o.run_id=r.id),
+  'missing',coalesce((SELECT jsonb_agg(jsonb_build_object('kind',CASE WHEN s.tool='commit' THEN 'change' ELSE 'card' END,'reviewId',s.review_id,
+    'contract',s.contract,'receiptKind',s.receipt_kind,'at',s.updated_at) ORDER BY s.seq)
+   FROM app.ai_agent_run_step s WHERE r.erased_at IS NULL AND s.tenant_id=t AND s.run_id=r.id AND s.state='done' AND s.review_id IS NOT NULL
+    AND ((s.tool='run' AND s.answer IN ('ask_me','send_to_approver')) OR s.tool='commit')
+    AND NOT EXISTS(SELECT 1 FROM public.teras_outcome_record o WHERE o.tenant_id=t AND o.run_id=s.review_id)),'[]'::jsonb));
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.ai_agent_run_settle(uuid,text,text) FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
--- A waiting run whose card has ended wakes: the grantor admits its resume job (operation key: the run and resume_seq).
+-- A waiting run whose card has ended wakes: the grantor admits its resume job. One wake, one key: the operation key is
+-- the run, the card it waits on and its wake count (resume_seq, counted by the claim that wakes it), so admitting the
+-- same wake again returns the same job. The run is not due again for ten minutes, so the tick does not admit it on
+-- every pass; if the job of that key ended without waking the run, the next admission counts on and uses a new key.
 -- Returns the operation key and the run's company, or {refused:code}.
 CREATE FUNCTION app.ai_agent_run_resume_admit(p_run uuid) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();r app.ai_agent_run%ROWTYPE;
+DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();r app.ai_agent_run%ROWTYPE;h text;k uuid;
 BEGIN
  IF t IS NULL OR u IS NULL OR app.current_agent_principal() IS NOT NULL OR app.ai_agent_acting_present()
   OR app.principal_snapshot_current() IS NOT TRUE THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
  SELECT * INTO r FROM app.ai_agent_run WHERE tenant_id=t AND id=p_run FOR UPDATE;
  IF r.id IS NULL OR r.grantor_user_id<>u THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
- IF r.state<>'awaiting_human' OR r.resume_after IS NULL OR r.resume_after>clock_timestamp() THEN
+ IF r.state<>'awaiting_human' OR r.waiting_review_id IS NULL OR r.resume_after IS NULL OR r.resume_after>clock_timestamp() THEN
   RETURN jsonb_build_object('refused','not_due','state',r.state);END IF;
- UPDATE app.ai_agent_run SET resume_seq=resume_seq+1 WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
- RETURN jsonb_build_object('runId',r.id,'companyId',r.company_id,'resumeSeq',r.resume_seq,
-  'operationKey',(substr(h,1,8)||'-'||substr(h,9,4)||'-'||substr(h,13,4)||'-'||substr(h,17,4)||'-'||substr(h,21,12))::uuid)
- FROM (SELECT md5('ai-agent-resume:'||r.id::text||':'||r.resume_seq::text) AS h) x;
+ h:=md5('ai-agent-resume:'||r.id::text||':'||r.waiting_review_id::text||':'||r.resume_seq::text);
+ k:=(substr(h,1,8)||'-'||substr(h,9,4)||'-'||substr(h,13,4)||'-'||substr(h,17,4)||'-'||substr(h,21,12))::uuid;
+ IF r.resume_seq<1000 AND EXISTS(SELECT 1 FROM public.bulk_job j WHERE j.tenant_id=t AND j.created_by=u AND j.operation_key=k
+   AND j.state IN ('completed','failed','cancelled')) THEN
+  r.resume_seq:=r.resume_seq+1;
+  h:=md5('ai-agent-resume:'||r.id::text||':'||r.waiting_review_id::text||':'||r.resume_seq::text);
+  k:=(substr(h,1,8)||'-'||substr(h,9,4)||'-'||substr(h,13,4)||'-'||substr(h,17,4)||'-'||substr(h,21,12))::uuid;
+ END IF;
+ UPDATE app.ai_agent_run SET resume_seq=r.resume_seq,resume_after=clock_timestamp()+interval '10 minutes' WHERE tenant_id=t AND id=r.id;
+ RETURN jsonb_build_object('runId',r.id,'companyId',r.company_id,'resumeSeq',r.resume_seq,'operationKey',k);
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.ai_agent_run_resume_admit(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.ai_agent_run_resume_admit(uuid) TO ai_hr_app;
+--> statement-breakpoint
+-- The grantor stops their own run (runner review of 15 December 2026, item 5). The bulk-job cancel is not used: a
+-- running agent job sits in `finalizing`, which the kernel's cancel answers as final, and its semantics are shared. A
+-- run not yet claimed, or waiting on a card, ends cancelled at once, and the card it waits on is declined as the grantor
+-- (S3's own close: no open card is left). A running run is marked; its next step refuses with 'cancelled' (planning,
+-- step begin or a later claim, app._ai_agent_run_refusal) and the runner ends it cancelled, or, if it has just prepared
+-- a card, its finish declines that card. A run that has ended is returned unchanged. 55P03 while the card is being
+-- confirmed.
+CREATE FUNCTION app.ai_agent_run_cancel(p_run uuid) RETURNS jsonb
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();r app.ai_agent_run%ROWTYPE;waiting uuid;
+BEGIN
+ IF t IS NULL OR u IS NULL OR app.current_agent_principal() IS NOT NULL OR app.ai_agent_acting_present()
+  OR app.principal_snapshot_current() IS NOT TRUE THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
+ SELECT * INTO r FROM app.ai_agent_run WHERE tenant_id=t AND id=p_run FOR UPDATE;
+ IF r.id IS NULL OR r.grantor_user_id<>u THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
+ IF r.state IN ('completed','refused','failed','cancelled','uncertain') THEN
+  RETURN jsonb_build_object('state',r.state,'changed',false,'cancelRequested',r.cancel_requested_at IS NOT NULL);END IF;
+ IF r.state='running' THEN
+  UPDATE app.ai_agent_run SET cancel_requested_at=coalesce(cancel_requested_at,clock_timestamp()) WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+  RETURN jsonb_build_object('state',r.state,'changed',true,'cancelRequested',true);
+ END IF;
+ waiting:=r.waiting_review_id;
+ UPDATE app.ai_agent_run SET state='cancelled',outcome_reason='cancelled',cancel_requested_at=clock_timestamp(),waiting_review_id=NULL,
+  resume_after=NULL,finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+ IF waiting IS NOT NULL THEN PERFORM app.ai_change_review_close(waiting,'declined',NULL);END IF;
+ RETURN jsonb_build_object('state',r.state,'changed',true,'cancelRequested',true);
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.ai_agent_run_cancel(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.ai_agent_run_cancel(uuid) TO ai_hr_app;
 --> statement-breakpoint
 -- The worker tick's resume scan, in the owner's own session across tenants: waiting runs whose card has ended, oldest
 -- first, through the partial index. One statement per tick.
@@ -902,7 +993,8 @@ CREATE INDEX ai_change_review_mandate ON app.ai_change_review(tenant_id,mandate_
 -- Records the checkpoint's answer for the step this transaction acts at (app.ai_agent_acting): all four answers. "Do it"
 -- is prepared with its sealed input and reviewed digest for 15 minutes; "ask me" and "send to approver" wait 72 hours;
 -- a refusal is closed at birth. The starter is the grantor and the agent identity the mandate's. The run state the
--- record claims must be the mandate's own answer now. Admission per mandate: 20 open, 60 in any ten minutes.
+-- record claims must be the mandate's own answer now. Admission per mandate: 20 open, 60 in any ten minutes. The session
+-- must still be the grantor narrowed to the run's company.
 CREATE FUNCTION app.ai_change_review_prepare_acting(p_record jsonb,p_kid text,p_wrapped_dek text,p_ciphertext text,p_approvers jsonb)
  RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();acting jsonb:=app.ai_agent_acting();
@@ -917,6 +1009,10 @@ BEGIN
  IF t IS NULL OR u IS NULL OR acting IS NULL OR current_setting('transaction_isolation')<>'read committed'
   OR current_setting('transaction_read_only')<>'off' OR app.access_lock_mode_held(t) IS NULL THEN
   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
+ -- The session is still the grantor narrowed to the run's company (step begin checked it; this transaction could have
+ -- set its grants again since).
+ SELECT * INTO x FROM app.ai_agent_run WHERE tenant_id=t AND id=(acting->>'runId')::uuid;
+ IF x.id IS NULL OR NOT app._ai_agent_session_narrowed(x) THEN RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
  IF p_record IS NULL OR jsonb_typeof(p_record)<>'object'
   OR (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(p_record) k) IS DISTINCT FROM (SELECT array_agg(k ORDER BY k) FROM unnest(keys) k)
   OR EXISTS(SELECT 1 FROM unnest(flags) k WHERE jsonb_typeof(p_record->k)<>'boolean')
@@ -932,7 +1028,6 @@ BEGIN
   OR p_record->>'runStep' IS DISTINCT FROM acting->>'step' OR p_record->>'mandateId' IS DISTINCT FROM acting->>'mandateId'
   OR u::text IS DISTINCT FROM acting->>'grantorUserId' THEN
   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
- SELECT * INTO x FROM app.ai_agent_run WHERE tenant_id=t AND id=(acting->>'runId')::uuid;
  SELECT * INTO m FROM public.teras_mandate WHERE tenant_id=t AND id=x.mandate_id;
  covers:=app.ai_agent_mandate_covers(x.mandate_id,p_record->>'contract',(p_record->>'contractRevision')::integer);
  IF x.id IS NULL OR m.id IS NULL
@@ -1057,13 +1152,18 @@ REVOKE ALL ON FUNCTION app.ai_change_review_lock_acting(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.ai_change_review_lock_acting(uuid) TO ai_hr_app;
 --> statement-breakpoint
 -- "Do it" carried out: the owner's receipt, decided as the agent for the grantor under the mandate version the step acts
--- under. Refused (0A000) while the release gate is off. The same commit key again returns the committed record.
+-- under (the run's). Refused (42501) unless the session is still the grantor narrowed to the run's company, then (0A000)
+-- while the release gate is off. The same commit key again returns the committed record.
 CREATE FUNCTION app.ai_change_review_commit_acting(p_id uuid,p_key uuid,p_reviewed_digest text,p_receipt jsonb) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();acting jsonb:=app.ai_agent_acting();r app.ai_change_review%ROWTYPE;
+ x app.ai_agent_run%ROWTYPE;
 BEGIN
  IF acting IS NULL OR app.access_lock_mode_held(t) IS NULL OR p_key IS NULL OR u::text IS DISTINCT FROM acting->>'grantorUserId' THEN
   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
+ -- Still the grantor narrowed to the run's company, as at prepare.
+ SELECT * INTO x FROM app.ai_agent_run WHERE tenant_id=t AND id=(acting->>'runId')::uuid;
+ IF x.id IS NULL OR NOT app._ai_agent_session_narrowed(x) THEN RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
  IF NOT coalesce((SELECT g.do_it_enabled FROM app.ai_agent_release_gate g WHERE g.id),false) THEN
   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='0A000';END IF;
  SELECT * INTO r FROM app.ai_change_review WHERE tenant_id=t AND id=p_id FOR UPDATE NOWAIT;
@@ -1174,16 +1274,35 @@ CREATE POLICY teras_learning_signal_not_acting ON public.teras_learning_signal A
 CREATE POLICY teras_task_memory_not_acting ON public.teras_task_memory AS RESTRICTIVE FOR ALL TO ai_hr_app
  USING (NOT (SELECT app.ai_agent_acting_present())) WITH CHECK (NOT (SELECT app.ai_agent_acting_present()));
 --> statement-breakpoint
--- Routed decisions: an acting session never leaves a decision row decided. 'decided': a leave step only while it
--- stays undecided (the applicant's own change may create pending steps); 'any': no write at all.
+-- Routed decisions: an acting session never decides. 'any': no write at all. 'decided': the rows the agent's own leave
+-- changes write while they wait (an application, its per-date rows and approval steps, an edit's rebuilt chain, a
+-- cancellation request and its steps): a write is refused when it leaves a row decided that was not, changes the
+-- decision of a decided row (its status or a decider column), or deletes a decided row. A row is decided when its status
+-- is approved or rejected, or a decider column is filled (runner database review of 15 December 2026, items 3 and 4).
+CREATE FUNCTION app._ai_agent_row_decided(p_row jsonb) RETURNS boolean
+ LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
+ SELECT coalesce(p_row->>'status' IN ('approved','rejected'),false)
+  OR EXISTS(SELECT 1 FROM unnest(ARRAY['decided_by_employment_id','decided_by_user_id','decided_by','approved_by','approved_by_user_id',
+   'rejected_by']) c WHERE p_row->>c IS NOT NULL)
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app._ai_agent_row_decided(jsonb) FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
 CREATE FUNCTION app.ai_agent_no_decision() RETURNS trigger
  LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE row_ jsonb;
+DECLARE o jsonb;n jsonb;
 BEGIN
  IF nullif(current_setting('app.ai_agent_acting',true),'') IS NULL THEN RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;END IF;
- IF TG_ARGV[0]='decided' AND TG_OP<>'DELETE' THEN
-  row_:=to_jsonb(NEW);
-  IF row_->>'status' NOT IN ('approved','rejected') AND row_->>'decided_by_employment_id' IS NULL THEN RETURN NEW;END IF;
+ IF TG_ARGV[0]='decided' THEN
+  IF TG_OP<>'INSERT' THEN o:=to_jsonb(OLD);END IF;
+  IF TG_OP<>'DELETE' THEN n:=to_jsonb(NEW);END IF;
+  IF TG_OP='DELETE' THEN
+   IF NOT app._ai_agent_row_decided(o) THEN RETURN OLD;END IF;
+  ELSIF NOT app._ai_agent_row_decided(n) THEN RETURN NEW;
+  ELSIF TG_OP='UPDATE' AND app._ai_agent_row_decided(o) AND n->'status' IS NOT DISTINCT FROM o->'status'
+   AND NOT EXISTS(SELECT 1 FROM unnest(ARRAY['decided_by_employment_id','decided_by_user_id','decided_by','approved_by','approved_by_user_id',
+    'rejected_by']) c WHERE n->c IS DISTINCT FROM o->c) THEN RETURN NEW;
+  END IF;
  END IF;
  RAISE EXCEPTION 'An agent never decides a routed approval' USING ERRCODE='42501';
 END $$;
@@ -1194,6 +1313,18 @@ CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON publi
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('decided');
 --> statement-breakpoint
 CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.leave_cancellation_step
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('decided');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.leave_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('decided');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.leave_request_date
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('decided');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.leave_cancellation_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('decided');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.personnel_posting
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('decided');
 --> statement-breakpoint
 CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.attendance_workflow_decision
@@ -1241,6 +1372,116 @@ CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON publi
 CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON app.access_profile_value_approval
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
 --> statement-breakpoint
+-- Decisions recorded on a request's own row, approvals of configuration and suggestions, and consents: no agent skill
+-- writes these, so an acting session writes none of them (the schema scan in test/agent-run-acting.test.ts lists them).
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.agent_proposal
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.attendance_correction
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.attendance_policy_attested_effect
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.back_pay_run
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.claim_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.contract_configuration
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.employment_review
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.job_architecture_suggestion
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.job_document_revision
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.letter_template_version
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.performance_goal
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.probation_activation
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.probation_cutover
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.probation_organisation_mapping
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.profile_change_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.recruitment_agency_fee
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.recruitment_agency_portal_submission
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.recruitment_agency_submission
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.recruitment_candidate_consent
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.recruitment_offer
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.recruitment_referral_reward
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.replacement_leave_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.resignation_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_access_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_advisor_suggestion
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_library_version
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_org_change
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_pat_version
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_plan_setup
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_role_permission_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_setup_cycle
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.teras_eval_candidate
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.teras_payroll_swing_disposition
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.teras_policy_value_confirmation
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.test_catalogue_update
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.travel_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
 -- Control writes: mandates, agents, enablement and control, AI Centre controls, spend budgets, roles and grants, and
 -- delegates. An agent's step never changes what governs it.
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.teras_mandate
@@ -1268,4 +1509,21 @@ CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON publi
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
 --> statement-breakpoint
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.probation_delegate
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
+--> statement-breakpoint
+-- Who approves and who is told: the reporting line (its delegate edges hand an approver's duty to someone else), the
+-- leave approval policies and templates, and a person's own acknowledgements of a notice or a payroll check.
+CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.reporting_line
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.leave_approval_policy
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.leave_approval_template
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.notice_acknowledgement
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.payroll_check_acknowledgement
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();

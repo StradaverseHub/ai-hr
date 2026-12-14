@@ -7,6 +7,7 @@ import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
 import {openToolSession,sessionTool} from '../tool-catalogue';
 import {agentByKey,agentSkill,NEVER_AN_AGENT_SKILL} from './agents';
+import {subjectDeclaration} from './subjects';
 
 export class AgentGrantError extends Error{
  constructor(readonly code:'invalid'|'not_allowed'){super('The agent mandate cannot be granted.');this.name='AgentGrantError';}
@@ -28,7 +29,8 @@ export async function retireAgent(ctx:SessionContext,agentId:string):Promise<num
 
 export type AgentMandateGrant=Readonly<{agentId:string;skill:string;companyIds:readonly string[];validUntil:Date;notify:'each_action'|'daily_summary';
  limits:Readonly<{changesPerDay:number;changesPerRun:number;runsPerDay:number;stepsPerRun:number}>}>;
-/** The skill's change contracts as `name@revision`, each one the grantor's own catalogue offers in every company. */
+/** The skill's change contracts as `name@revision`, each one the grantor's own catalogue offers in every company and
+ * whose subjects are declared (./subjects.ts: an undeclared contract is never frozen into a mandate). */
 export async function grantAgentMandate(ctx:SessionContext,g:AgentMandateGrant):Promise<string>{
  const skill=agentSkill(g.skill);
  if(!skill||!g.companyIds.length)throw new AgentGrantError('invalid');
@@ -37,6 +39,7 @@ export async function grantAgentMandate(ctx:SessionContext,g:AgentMandateGrant):
   const session=await openToolSession(ctx,{companyId});
   for(const name of skill.changes){
    if(NEVER_AN_AGENT_SKILL.includes(name))throw new AgentGrantError('invalid');
+   if(!subjectDeclaration(name))continue;
    const found=sessionTool(session,name)?.contract;
    if(!found?.change||found.change.steps!=='bound')continue;
    const entry=name+'@'+found.change.revision;

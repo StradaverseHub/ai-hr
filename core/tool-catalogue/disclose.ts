@@ -158,3 +158,22 @@ export function replyDiscloser(ctx:SessionContext,scope:Readonly<{companyId:stri
   catch{return Object.freeze({ok:true as const,tool:reply.tool==='preview'?'preview' as const:'read' as const,name:'name' in reply&&typeof reply.name==='string'?reply.name:'',output:null});}
  }});
 }
+
+/** For the agent runner's subject check only (core/agent-run/runner.ts; runner review of 15 December 2026, blocker 1):
+ * every string of a classified read or preview output at a field path `wanted` accepts, held values read too (a
+ * record id is held, never shown). The path is the dotted field names, list items walked through. What this returns
+ * is compared with the run's company in the database and never handed to a planner; the planner reads only
+ * discloseFixedReply's output, where these values stay held or were never kept. */
+export function outputStringsAt(output:unknown,wanted:(path:string)=>boolean):readonly Readonly<{path:string;value:string}>[]{
+ const out:{path:string;value:string}[]=[];
+ const visit=(node:unknown,path:string,depth:number)=>{
+  if(depth>32)return;
+  if(node instanceof HeldValue){visit(revealHeld(node),path,depth+1);return;}
+  if(Array.isArray(node)){for(const item of node)visit(item,path,depth+1);return;}
+  if(typeof node==='string'){if(path&&wanted(path))out.push({path,value:node});return;}
+  if(typeof node==='object'&&node!==null&&Object.getPrototypeOf(node)===Object.prototype)
+   for(const [key,child] of Object.entries(node))visit(child,path?path+'.'+key:key,depth+1);
+ };
+ visit(output,'',0);
+ return Object.freeze(out);
+}

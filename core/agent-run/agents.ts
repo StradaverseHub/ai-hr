@@ -7,11 +7,16 @@
  * the runner refuses any tool a skill does not declare before anything runs. Phase 0 (owner decision 4): no skill names
  * a decision contract, so "send to approver" stays unreachable.
  *
- * `subject: 'self'`: every employment a step names or a read returns must be one of the grantor's own employments in the
- * run's company. The runner checks the input before a step and a read's output after it, and fails closed.
+ * `subject: 'self'`: every record a step names or a read returns (an employment, a leave request or a cancellation, by
+ * the contract's declared subjects in ./subjects.ts) must be the grantor's own, in the run's company. The runner checks
+ * the input before a step and a read's output after it, and fails closed: a contract with no subject declaration is
+ * never offered. `leave.own_credit_history` is not a read of this skill: it answers for every employment of the person
+ * and names no field that ties a row to a company (runner review of 15 December 2026, blocker 1).
  *
  * Dormant twice (build adjustment 4): AGENT_DO_IT_ENABLED is false, and the database release gate
  * (app.ai_agent_release_gate) is off. Turning either on is an owner decision with its own change. */
+import {subjectDeclaration} from './subjects';
+
 export const AGENT_DO_IT_ENABLED=false as const;
 
 export type AgentSkillSubject='self';
@@ -30,7 +35,7 @@ export type AgentDefinition=Readonly<{key:string;skills:readonly AgentSkill[]}>;
 export const AGENTS:readonly AgentDefinition[]=Object.freeze([
  Object.freeze({key:'leave',skills:Object.freeze([Object.freeze({
   key:'leave.apply_for_me',
-  reads:Object.freeze(['leave.balance','leave.own_credit_history']),
+  reads:Object.freeze(['leave.balance']),
   previews:Object.freeze(['leave.preview_application']),
   changes:Object.freeze(['leave.apply','leave.cancel_own_request','leave.edit_own_request','leave.request_cancellation']),
   subject:'self' as const,
@@ -47,7 +52,7 @@ export function agentSkill(skillKey:string):AgentSkill|undefined{
 }
 /** What a skill lets a run do with a contract: the fixed tool it is used through, or null (refused before it runs). */
 export function skillUse(skill:AgentSkill,contract:string):'read'|'preview'|'run'|null{
- if(NEVER_AN_AGENT_SKILL.includes(contract))return null;
+ if(NEVER_AN_AGENT_SKILL.includes(contract)||!subjectDeclaration(contract))return null;
  if(skill.reads.includes(contract))return 'read';
  if(skill.previews.includes(contract))return 'preview';
  if(skill.changes.includes(contract))return 'run';

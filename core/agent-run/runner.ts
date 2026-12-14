@@ -6,16 +6,24 @@
  * nothing. In order:
  *  1. claim the run (app.ai_agent_run_claim): the run, the grantor's grants narrowed to the run's company, the frozen
  *     contracts, the recorded steps and, for a woken run, how its card ended. Two runners never both run it;
- *  2. recover a step a lost lease left planned; carry out a prepared "do it" as the run's own `commit` step;
+ *  2. recover what a lost worker left: a change step whose prepare wrote its record is settled from that record (its
+ *     card waits, its "do it" is carried out, its refusal counts), one that wrote none ends the run uncertain, a card
+ *     step recorded but not yet waited on waits, and a read left planned fails; carry out a prepared "do it" as the
+ *     run's own `commit` step;
  *  3. ask the planner (a port: scripted in tests, a model in S7) for the next step, and refuse at once a tool the
- *     skill does not declare, an input that names someone else, or a change outside the narrowed caller's catalogue;
+ *     skill does not declare, an input that names a record other than the grantor's own in the run's company (each
+ *     subject field the contract declares in ./subjects.ts: an employment, a leave request or a leave cancellation),
+ *     or a change outside the narrowed caller's catalogue;
  *  4. plan the step (app.ai_agent_step_plan) before anything runs, then run it: a read or preview through the fixed
- *     tools under the narrowed grantor, its output's subjects checked before the planner sees it (fail closed), and
+ *     tools under the narrowed grantor, its output's subjects (held values included) checked before the planner sees
+ *     it (fail closed), and
  *     the output disclosed by the chat's rules and S6b's policy for the run's company (core/tool-catalogue/disclose.ts:
  *     a type marked sensitive never reaches the planner, a strict company sends no person's or type's name, and a
  *     failed policy read is strict); a change through the checkpoint's mandate path, whose step guard makes that one
  *     transaction act for the agent;
  *  5. record the step (codes and ids only), and end the run, or leave it waiting on its card.
+ * The grantor's stop (app.ai_agent_run_cancel) is read at every planning and step begin: the run ends cancelled, and a
+ * card it had just prepared is declined by its finish, so no open card is left.
  * Models propose; the checkpoint, the owners and the database decide. Nothing the planner returns is stored. */
 import {createHash} from 'node:crypto';
 import {sql} from 'drizzle-orm';
@@ -27,8 +35,9 @@ import {ChangeGuardRefusal,PHASE_ZERO_DIAL,closeMandateContractChange,commitMand
  type MandateAct,type MandateRun} from '../checkpoint/contract-path';
 import {canonicalChangeJson} from '../checkpoint/path';
 import {ChangeReviewError,type ChangeReviewRefusal} from '../checkpoint/record';
-import {openToolSession,previewTool,readTool,replyDiscloser,sessionTool,type DisclosedReply,type ToolSession} from '../tool-catalogue';
+import {openToolSession,outputStringsAt,previewTool,readTool,replyDiscloser,sessionTool,type DisclosedReply,type ToolSession} from '../tool-catalogue';
 import {agentSkill,skillUse,type AgentSkill} from './agents';
+import {namedSubjects,plainStrings,readsForSubjects,subjectDeclaration,type NamedSubject} from './subjects';
 
 type Contract=Parameters<typeof prepareMandateContractChange>[1];
 const GUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,8 +59,9 @@ export type ResumedCard=Readonly<{reviewId:string;state:string;closedReason:stri
  * planner's (the semantic model's rule for record ids; a fixed tool holds it as `record_id`). */
 export type PlannerResumed=Readonly<{state:string;closedReason:string|null;receiptKind:string|null}>;
 /** What the planner sees: codes and its own last reply this unit, disclosed (figures banded, personal facts and type
- * names not released as placeholders, other held values held), never a stored output. */
-export type PlannerInput=Readonly<{runId:string;skill:string;companyId:string;steps:readonly AgentStepView[];
+ * names not released as placeholders, other held values held), never a stored output. No run or company id: no
+ * planner needs one (S7 adds per-run opaque handles for the record ids a reply still carries). */
+export type PlannerInput=Readonly<{skill:string;steps:readonly AgentStepView[];
  last:Readonly<{tool:'read'|'preview';name:string;reply:DisclosedReply}>|Readonly<{tool:'run';name:string;answer:string|null;refused:string|null}>|null;
  resumed:PlannerResumed|null}>;
 export type PlannerDecision=Readonly<{tool:'read'|'preview'|'run';name:string;input:Readonly<Record<string,unknown>>}>|Readonly<{tool:'finish'}>;
@@ -64,16 +74,18 @@ export type AgentRunOptions=Readonly<{dial?:MandateRun['dial'];now?:()=>Date}>;
 
 type Claimed=Readonly<{runId:string;state:string;refusal:string|null;mandateId:string;mandateVersion:number;agentId:string;companyId:string;
  skillKey:string;agentKey:string;principalId:string;grants:readonly Grant[];agentIdentityId:string;personId:string|null;contracts:readonly string[];
- resumed:ResumedCard|null;steps:readonly (AgentStepView&Readonly<{reviewId:string|null;began:boolean}>)[]}>;
+ lastCard:ResumedCard|null;openRecord:Readonly<{seq:number;reviewId:string;answer:string;reason:string;state:string}>|null;
+ steps:readonly (AgentStepView&Readonly<{reviewId:string|null;began:boolean}>)[]}>;
 
 /** Ends of a run that a step refusal forces at once (an authority refusal); any other refusal counts towards two in a row. */
 const AUTHORITY_REFUSALS=new Set(['no_authority','mandate_ended','mandate_outside','agent_retired','job_type_off','ai_stopped','outside_skill',
- 'subject_outside','not_in_catalogue','access_changed','lease_lost','step_limit','change_limit','gate_closed']);
+ 'subject_outside','not_in_catalogue','access_changed','lease_lost','step_limit','change_limit','gate_closed','cancelled']);
 /** A step guard's refusal, as the reason its prepared record is closed with (null: leave it to the next lease holder). */
 function closeReason(code:string):ChangeReviewRefusal|null{
  if(code==='lease_lost')return null;
  if(code==='ai_stopped')return 'ai_stopped';
- if(code==='mandate_ended'||code==='agent_retired'||code==='job_type_off')return 'mandate_ended';
+ // The grantor stopped the run: its authority for the record ends with it.
+ if(code==='mandate_ended'||code==='agent_retired'||code==='job_type_off'||code==='cancelled')return 'mandate_ended';
  return 'access_changed';
 }
 
@@ -88,26 +100,32 @@ export function narrowedContext(ctx:SessionContext,grants:readonly Grant[],perso
  const copy=grants.map(grant=>({role:grant.role,companyId:grant.companyId}));
  return {...ctx,personId:personId??ctx.personId??null,roles:[...new Set(copy.map(grant=>grant.role))].sort(),grants:copy};
 }
-/** Every employment id a value names in plain sight (keys that end in employmentId(s)); held values are not read. */
-export function namedEmployments(value:unknown,out:Set<string>=new Set(),key=''):Set<string>{
- if(typeof value==='string'){if(/employmentids?$/i.test(key)&&GUID.test(value))out.add(value.toLowerCase());return out;}
- if(Array.isArray(value)){for(const item of value)namedEmployments(item,out,key);return out;}
- if(typeof value==='object'&&value!==null&&Object.getPrototypeOf(value)===Object.prototype)
-  for(const [k,v] of Object.entries(value))namedEmployments(v,out,k);
- return out;
-}
 async function one<T>(tx:Tx,query:ReturnType<typeof sql>):Promise<T>{
  const [row]=await tx.execute<{v:T}>(query);
  return row?.v as T;
 }
-/** The subjects a step names are the grantor's own employments in the run's company (one statement). */
-async function subjectsOwnTx(tx:Tx,skill:AgentSkill,ids:ReadonlySet<string>,personId:string|null,companyId:string):Promise<boolean>{
- if(!ids.size)return true;
+/** The subjects a step names are the grantor's own records in the run's company: each employment, leave request or
+ * leave cancellation resolved to its employment, under the narrowed grantor's own visibility (one statement). */
+async function subjectsOwnTx(tx:Tx,skill:AgentSkill,subjects:readonly NamedSubject[],personId:string|null,companyId:string):Promise<boolean>{
+ if(!subjects.length)return true;
  if(skill.subject!=='self'||!personId)return false;
- const list=[...ids];
- const [row]=await tx.execute<{own:number}>(sql`select count(*)::int as own from public.employment e
-  where e.id=any(${`{${list.join(',')}}`}::uuid[]) and e.person_id=${personId}::uuid and e.company_id=${companyId}::uuid`);
- return row?.own===list.length;
+ const kinds=`{${subjects.map(subject=>subject.kind).join(',')}}`,ids=`{${subjects.map(subject=>subject.id).join(',')}}`;
+ const [row]=await tx.execute<{own:number}>(sql`select count(*)::int as own from unnest(${kinds}::text[],${ids}::uuid[]) as s(kind,id)
+  join public.employment e on e.id=case s.kind when 'employment' then s.id
+   when 'leave_request' then (select q.employment_id from public.leave_request q where q.id=s.id)
+   when 'leave_cancellation' then (select c.employment_id from public.leave_cancellation_request c where c.id=s.id) end
+  where e.person_id=${personId}::uuid and e.company_id=${companyId}::uuid`);
+ return row?.own===subjects.length;
+}
+/** The subjects a step's input names: its contract's declared subject fields, and any field named for a subject. */
+export function inputSubjects(contract:string,input:unknown):NamedSubject[]{
+ return namedSubjects(subjectDeclaration(contract)?.input??{},plainStrings(input));
+}
+/** The subjects a reply's output (its classified value) names, held values read: declared subject fields, and any field
+ * named for a subject. */
+export function outputSubjectsOf(contract:string,output:unknown):NamedSubject[]{
+ const fields=subjectDeclaration(contract)?.output??{};
+ return namedSubjects(fields,outputStringsAt(output,path=>readsForSubjects(fields,path)));
 }
 
 /** One bounded unit of an agent run. Returns 'more' when a prepared "do it" waits for the run's next unit. */
@@ -127,10 +145,17 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
  const fenced=<T>(fn:(tx:Tx)=>Promise<T>)=>withTenant(narrowed,async tx=>{await unit.fenceTx(tx);return fn(tx);});
  const steps:(AgentStepView&{reviewId:string|null;began:boolean})[]=claim.steps.map(step=>({...step}));
  const out=(state:string,reason:string|null)=>Object.freeze({runId,state,reason,steps:steps.length});
+ /** Ends the run, or leaves it waiting on its card; the summary is written by whoever ended it. The grantor's stop
+  * ends it cancelled (and declines a card it would have waited on). Returns the state the run now has. */
  const finish=async(state:'completed'|'refused'|'failed'|'uncertain'|'awaiting_human',reason:string|null,review:string|null=null)=>{
-  await fenced(tx=>one(tx,sql`select app.ai_agent_run_finish(${runId}::uuid,${state},${reason},${review}::uuid) as v`));
-  if(state!=='awaiting_human')await writeRunOutcome(ctx,claim,{kind:'summary',state,reason,steps:steps.length,startedAt,finishedAt:now()});
-  return out(state,reason);
+  const wanted=state==='refused'&&reason==='cancelled'?'cancelled':state;
+  const done=await fenced(tx=>one<{state?:unknown;reason?:unknown;changed?:unknown}|null>(tx,sql`select app.ai_agent_run_finish(${runId}::uuid,${wanted},
+   ${reason},${review}::uuid) as v`));
+  const ended=typeof done?.state==='string'?done.state:wanted,why=typeof done?.reason==='string'?done.reason:done?.state?null:reason;
+  // A run someone else ended (erasure, the kind's settle) is theirs to record; the settle writes a summary still missing.
+  if(done?.changed===true&&ended!=='awaiting_human')
+   await writeRunOutcome(ctx,claim,{kind:'summary',state:ended,reason:why,steps:steps.length,startedAt,finishedAt:now()});
+  return out(ended,why);
  };
  const record=(seq:number,state:'done'|'refused'|'failed',answer:string|null,reason:string|null,review:string|null,receipt:{kind:string;targetId:string}|null=null)=>
   fenced(async tx=>{await one(tx,sql`select app.ai_agent_step_record(${runId}::uuid,${seq}::integer,${state},${answer},${reason},${review}::uuid,
@@ -139,6 +164,9 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
  // The skill must be the run's own agent's: an agent never runs another agent's skill.
  if(!skill||skill.key.split('.')[0]!==claim.agentKey)return finish('refused','outside_skill');
  let session:ToolSession|null=null;
+ // outsideText stays true for every agent step: the planner's input is outside text to the checkpoint. With it, phase 0's
+ // rule never answers "do it", so the do_it, commit and change-outcome path below is unverified end to end until a
+ // test route exists (ADR build adjustment 21): it must be tested before the release gate opens.
  const toolSession=async()=>session??=await openToolSession(narrowed,{companyId:claim.companyId,run:{runId,firstStep:0,outsideText:true}});
  // One ledger per unit; S6b's policy is read once, under the narrowed grantor, at the first reply the planner reads.
  const discloser=replyDiscloser(narrowed,{companyId:claim.companyId,ledgerKey:'agent-run:'+runId});
@@ -146,6 +174,7 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
   const answer=await one<{refused?:string}|null>(tx,sql`select app.ai_agent_step_begin(${runId}::uuid,${seq}::integer) as v`);
   if(!answer||typeof answer.refused==='string')throw new AgentStepRefused(answer?.refused??'unavailable');
  }});
+ let previous:PlannerInput['last']=null,refusedInRow=0;
 
  /** The run's own "do it" commit step for a prepared record. */
  const commit=async(seq:number,contractName:string,reviewId:string):Promise<'more'|AgentRunResult|null>=>{
@@ -173,12 +202,33 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
   await record(seq,'refused',null,reason,reviewId);
   return finish('refused',reason);
  };
+ /** A change step's prepared record, settled: recorded, then its card waits, its "do it" is carried out next unit, or
+  * its refusal counts. The main loop after prepare, and the recovery of a step whose worker was lost after prepare. */
+ const settlePrepared=async(seq:number,name:string,answer:string,reason:string,reviewId:string):Promise<'more'|AgentRunResult|null>=>{
+  await record(seq,answer==='refuse'?'refused':'done',answer,answer==='refuse'?(CODE.test(reason)?reason:'refused'):null,reviewId);
+  steps[steps.length-1]={...steps[steps.length-1],state:answer==='refuse'?'refused':'done',answer,reason:answer==='refuse'?reason:null,reviewId,began:true};
+  if(answer==='ask_me'||answer==='send_to_approver'){
+   await writeRunOutcome(ctx,claim,{kind:'card',reviewId,contract:name,startedAt,finishedAt:now()});
+   return finish('awaiting_human',null,reviewId);
+  }
+  if(answer==='do_it')return 'more';
+  previous={tool:'run',name,answer,refused:reason};
+  refusedInRow++;
+  if(AUTHORITY_REFUSALS.has(reason)||reason.startsWith('mandate_')||refusedInRow>=2)return finish('refused',CODE.test(reason)?reason:'refused');
+  return null;
+ };
 
- // 2a. A step a lost lease left planned.
+ // 2a. A step a lost worker left planned.
  const open=steps.at(-1);
  if(open&&open.state==='planned'){
   if(open.tool==='commit'&&open.reviewId&&open.contract){const ended=await commit(open.seq,open.contract,open.reviewId);if(ended)return ended;}
-  else if(open.tool==='run'&&open.began)return finish('uncertain','interrupted');
+  else if(open.tool==='run'&&open.began){
+   // Its prepare wrote a record (the run's record index): settle the step from it. None: what happened is unknown.
+   const prepared=claim.openRecord&&claim.openRecord.seq===open.seq?claim.openRecord:null;
+   if(!prepared||!open.contract)return finish('uncertain','interrupted');
+   const ended=await settlePrepared(open.seq,open.contract,prepared.answer,prepared.reason,prepared.reviewId);
+   if(ended)return ended;
+  }
   else{await record(open.seq,'failed',null,'interrupted',null);steps[steps.length-1]={...open,state:'failed',reason:'interrupted'};}
  }
  // 2b. A prepared "do it" is carried out by the run's own next step, never by the planner.
@@ -187,19 +237,32 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
   const seq=last.seq+1;
   const planned=await fenced(tx=>one<{planned?:boolean;refused?:string}>(tx,sql`select app.ai_agent_step_plan(${runId}::uuid,${seq}::integer,'commit',
    ${last.contract},null,${last.reviewId}::uuid,true) as v`));
-  if(planned?.refused)return finish('refused',planned.refused);
+  if(planned?.refused){
+   // The prepared record is closed with the run (a stop, a revocation): nothing is left open.
+   const contract=sessionTool(await toolSession(),last.contract)?.contract,reason=closeReason(planned.refused);
+   if(contract&&reason)await closeMandateContractChange(narrowed,contract,last.reviewId,reason,act(seq));
+   return finish('refused',planned.refused);
+  }
   steps.push({seq,tool:'commit',contract:last.contract,state:'planned',answer:null,reason:null,reviewId:last.reviewId,began:false});
   const ended=await commit(seq,last.contract,last.reviewId);
   if(ended)return ended;
  }
+ // 2c. The last step's card: still open, the run waits on it (again: a worker lost between recording the step and
+ // leaving the run waiting); ended, it is how the card the run waited on ended, which the planner reads.
+ let resumed:PlannerResumed|null=null;
+ const card=claim.lastCard,tail=steps.at(-1);
+ if(card&&typeof card.reviewId==='string'&&tail&&tail.reviewId===card.reviewId&&tail.state==='done'&&(tail.answer==='ask_me'||tail.answer==='send_to_approver')){
+  if(card.state==='prepared'){
+   await writeRunOutcome(ctx,claim,{kind:'card',reviewId:card.reviewId,contract:tail.contract??'unknown.contract',startedAt,finishedAt:now()});
+   return finish('awaiting_human',null,card.reviewId);
+  }
+  resumed=Object.freeze({state:String(card.state),closedReason:card.closedReason??null,receiptKind:card.receiptKind??null});
+ }
 
  // 3-5. Plan, run and record, step by step, until the run waits, ends or needs its next unit.
- let previous:PlannerInput['last']=null,refusedInRow=0;
  const view=()=>Object.freeze(steps.map(({seq,tool,contract,state,answer,reason})=>Object.freeze({seq,tool,contract,state,answer,reason})));
- const resumed:PlannerResumed|null=claim.resumed&&typeof claim.resumed.reviewId==='string'
-  ?Object.freeze({state:String(claim.resumed.state),closedReason:claim.resumed.closedReason??null,receiptKind:claim.resumed.receiptKind??null}):null;
  for(;;){
-  const decision=await planner.next(Object.freeze({runId,skill:skill.key,companyId:claim.companyId,steps:view(),last:previous,resumed}));
+  const decision=await planner.next(Object.freeze({skill:skill.key,steps:view(),last:previous,resumed}));
   if(decision.tool==='finish')return finish('completed',null);
   const seq=(steps.at(-1)?.seq??0)+1;
   const name=typeof decision.name==='string'?decision.name:'';
@@ -216,7 +279,8 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
    const answer=await one<{planned?:boolean;refused?:string}>(tx,sql`select app.ai_agent_step_plan(${runId}::uuid,${seq}::integer,${tool},
     ${tool==='run'||contractCode?contractCode??'unknown.contract':null},${callDigest},null,true) as v`);
    if(answer?.refused||refusal)return {answer,own:refusal,covers:null as string|null};
-   const own=await subjectsOwnTx(tx,skill,namedEmployments(stepInput),claim.personId,claim.companyId)?null:'subject_outside';
+   // Every record the input names (an employment, a leave request, a cancellation) is the grantor's own here.
+   const own=await subjectsOwnTx(tx,skill,inputSubjects(name,stepInput),claim.personId,claim.companyId)?null:'subject_outside';
    const covers=tool==='run'&&!own?await one<string>(tx,sql`select app.ai_agent_mandate_covers(${claim.mandateId}::uuid,${name},${revision}::integer) as v`):null;
    return {answer,own,covers};
   });
@@ -233,10 +297,11 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
   if(planned.own){const ended=await refuseStep(planned.own);if(ended)return ended;continue;}
   if(tool==='read'||tool==='preview'){
    const reply=tool==='read'?await readTool(await toolSession(),{name,input:stepInput}):await previewTool(await toolSession(),{name,input:stepInput});
-   // The output's subjects and the step's record in one fenced transaction; a read whose check or record fails is
-   // withheld from the planner.
+   // The output's subjects (held values read) and the step's record in one fenced transaction; a read whose check or
+   // record fails is withheld from the planner.
    const kept=await fenced(async tx=>{
-    const own=reply.ok?await subjectsOwnTx(tx,skill,namedEmployments((reply as {output?:unknown}).output),claim.personId,claim.companyId):true;
+    const own=reply.ok?await subjectsOwnTx(tx,skill,outputSubjectsOf(name,(reply as {output?:{value?:unknown}}).output?.value),claim.personId,
+     claim.companyId):true;
     await one(tx,sql`select app.ai_agent_step_record(${runId}::uuid,${seq}::integer,${own?(reply.ok?'done':'refused'):'refused'},null,
      ${own?(reply.ok?null:'owner_refused'):'subject_outside'},null::uuid,null,null::uuid) as v`);
     return own;
@@ -262,17 +327,8 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
    if(code==='lease_lost')throw error;
    const ended=await refuseStep(code);if(ended)return ended;continue;
   }
-  const {answer,reason}=prepared.record.decision,reviewId=prepared.record.id;
-  await record(seq,answer==='refuse'?'refused':'done',answer,answer==='refuse'?(CODE.test(reason)?reason:'refused'):null,reviewId);
-  steps[steps.length-1]={...steps[steps.length-1],state:answer==='refuse'?'refused':'done',answer,reason:answer==='refuse'?reason:null,reviewId,began:true};
-  if(answer==='ask_me'||answer==='send_to_approver'){
-   await writeRunOutcome(ctx,claim,{kind:'card',reviewId,contract:name,startedAt,finishedAt:now()});
-   return finish('awaiting_human',null,reviewId);
-  }
-  if(answer==='do_it')return 'more';
-  previous={tool:'run',name,answer,refused:reason};
-  refusedInRow++;
-  if(AUTHORITY_REFUSALS.has(reason)||reason.startsWith('mandate_')||refusedInRow>=2)return finish('refused',CODE.test(reason)?reason:'refused');
+  const ended=await settlePrepared(seq,name,prepared.record.decision.answer,prepared.record.decision.reason,prepared.record.id);
+  if(ended)return ended;
  }
 }
 
