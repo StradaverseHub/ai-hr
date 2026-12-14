@@ -671,6 +671,9 @@
       "mandates": "{active} daripada {total} tugas diwakilkan aktif",
       "on": "Hidup",
       "off": "Mati",
+      "chatHeld": "Sembang belum dihidupkan oleh AI HR",
+      "chatHeldOn": "Suis anda hidup, tetapi AI HR belum menghidupkan sembang Pusat AI untuk pemasangan ini, jadi ia tidak berjalan. Ia bermula sebaik sahaja AI HR menghidupkan sembang.",
+      "chatHeldOff": "AI HR belum menghidupkan sembang Pusat AI untuk pemasangan ini. Menghidupkan suis anda berkuat kuasa sebaik sahaja AI HR menghidupkan sembang.",
       "stopped": "Dihentikan oleh suis henti syarikat",
       "unattributed": "Hidup, tetapi tidak dikaitkan dengan pentadbir, jadi ia tidak berjalan",
       "stopPending": "Belum dapat menyemak suis henti syarikat",
@@ -753,7 +756,6 @@
       "switchInvalid": "Suis itu tidak boleh ditukar di sini.",
       "switchRefused": "Hanya pentadbir kumpulan boleh menukar suis ini.",
       "switchModuleOff": "Modul bagi ejen ini tidak didayakan.",
-      "conversationAttest": "Akaun pembekal langsung yang aktif (Anthropic, OpenAI atau Google) tidak menyimpan data dan tidak melatih model. Tidak diperlukan untuk OpenRouter.",
       "switchAttestation": "Pengesahan ini hanya terpakai semasa pembekal langsung (Anthropic, OpenAI atau Google) aktif."
     },
     "recommendation": {
@@ -1002,8 +1004,8 @@
       "errors": {
         "invalid_question": "Sila tanya soalan sehingga 2,000 aksara.",
         "continuation_invalid": "Perbualan ini tidak boleh diteruskan. Mulakan sembang baharu.",
-        "not_configured": "Tiada pembekal AI disediakan untuk syarikat anda. Tanya pentadbir anda.",
-        "provider_not_compliant": "Pembekal AI syarikat anda tidak disediakan untuk tanpa simpanan data dan tanpa latihan, jadi Pusat AI tidak dapat menjawab. Tanya pentadbir anda.",
+        "not_configured": "AI tidak tersedia buat masa ini. AI HR belum selesai menyediakan perkhidmatan AI untuk pemasangan ini.",
+        "provider_not_compliant": "AI HR belum menghidupkan sembang Pusat AI untuk pemasangan ini.",
         "budget_daily": "Anda telah mencapai had soalan hari ini. Cuba lagi esok.",
         "budget_monthly": "Syarikat anda telah mencapai had AI bulan ini.",
         "ai_control": "AI dijeda atau dihadkan untuk anda atau syarikat anda sekarang.",

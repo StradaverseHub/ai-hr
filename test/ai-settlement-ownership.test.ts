@@ -11,24 +11,24 @@ vi.mock('../lib/ai/provider-privacy-request', async importActual => {
 
 /** Authored UNRUN: real app-role accounting/locks with a fictional adapter, never a provider API. */
 import {eq,sql} from 'drizzle-orm';
-import {beforeAll,beforeEach,afterAll,expect,it,vi} from 'vitest';
+import {beforeAll,beforeEach,afterAll,afterEach,expect,it,vi} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
-import {aiModelRun,aiProviderConfig,roleAssignment} from '../db/schema';
+import {aiModelRun,roleAssignment} from '../db/schema';
 import {lockAccessConfigurationWriteTx} from '../core/access-configuration-lock';
 import {isAiPrincipalCurrentTx} from '../core/ai-principal';
 import {resolveActiveAiConfig} from '../core/ai-config';
 import {withAiAdmissionLifecycle} from '../core/ai-governance';
 import {generateDraft} from '../lib/ai';
-import {encryptSecret} from '../lib/ai/crypto';
-import {readOpenRouterOptions} from '../lib/ai/providers/openrouter-configuration';
 import {openrouterAdapter} from '../lib/ai/providers/openrouter';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 let base:Base;
 const ctx=():SessionContext=>({...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]});
-beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-settlement-ownership-secret-0123456789');await migrateTestDb();});
-beforeEach(async()=>{await resetDb();base=await seedBase();});afterAll(async()=>{vi.restoreAllMocks();vi.unstubAllEnvs();await closeAll();});
+beforeAll(migrateTestDb);
+beforeEach(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-settlement-ownership-secret-0123456789');await resetDb();base=await seedBase();});afterEach(()=>{vi.unstubAllEnvs();});afterAll(async()=>{vi.restoreAllMocks();vi.unstubAllEnvs();await closeAll();});
 async function config(){
- await owner.db.insert(aiProviderConfig).values({tenantId:base.tenantId,provider:'openrouter',model:'fictional/settlement-model',providerOptions:readOpenRouterOptions({version:1,routing:{allowedProviders:['approved-a']}}) as unknown as Record<string,unknown>,apiKeyCiphertext:encryptSecret('fictional-settlement-key',base.tenantId),keyLast4:'-key',isActive:true});
+ // AI-native S8: AI HR's operator account (server configuration), not a stored company key.
+ stubOperatorAiAccount({provider:'openrouter',model:'fictional/settlement-model',apiKey:'fictional-settlement-key',allowedProviders:['approved-a']});
  return(await withTenant(ctx(),tx=>resolveActiveAiConfig(tx,ctx(),'pay_rule_draft')))!;
 }
 function terminal(args:{onUsage?:((usage:{inputTokens:number;outputTokens:number;cachedInputTokens:number})=>void);onObservation?:((value:import('../lib/ai/types').AiRunObservation)=>void)}){

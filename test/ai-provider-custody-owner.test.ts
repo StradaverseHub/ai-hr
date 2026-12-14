@@ -1,11 +1,14 @@
 /** Native candidate storage and protocol custody with staging's non-bypass database-owner shape.
- * No provider call or HR writer. Ownership/role changes and all synthetic rows roll back together. */
+ * No provider call or HR writer. Ownership/role changes and all synthetic rows roll back together.
+ * AI-native S8: the application service refuses a company candidate key, so the stored-key custody SQL (kept, unread,
+ * for keys saved before S8 until the approved purge) is driven here through its SQL issuers directly. */
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,expect,it,vi} from 'vitest';
 import {saveOpenRouterCandidateTx,providerCandidatesTx} from '../core/ai-provider-readiness';
 import {readOpenRouterOptions} from '../lib/ai/providers/openrouter-configuration';
+import {encryptSecret} from '../lib/ai/crypto';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 let base:Base;
 beforeAll(migrateTestDb);
@@ -55,11 +58,15 @@ it('upgrades forced-RLS custody and saves, reloads, evaluates and promotes throu
   const migration=readFileSync(new URL('../db/migrations/0686_ai_provider_custody_owner_rls.sql',import.meta.url),'utf8');
   for(const statement of migration.split('--> statement-breakpoint'))await tx.execute(sql.raw(statement));
   await tx.execute(sql`SET LOCAL ROLE ai_hr_app`);
-  const id=await saveOpenRouterCandidateTx(tx,ctx,{model:'fictional/owner-model',apiKey:'fixture-never-sent-key',providerOptions:routing});
+  // S8: the service refuses before any encryption or storage; the restricted SQL issuer still enforces custody.
+  await expect(saveOpenRouterCandidateTx(tx,ctx,{model:'fictional/owner-model',apiKey:'fixture-never-sent-key',providerOptions:routing})).rejects.toMatchObject({code:'unavailable'});
+  const [issued]=await tx.execute<{id:string}>(sql`SELECT app.ai_provider_candidate_save_v1('fictional/owner-model',
+   ${encryptSecret('fixture-never-sent-key',ctx.tenantId)},'-key',${JSON.stringify(routing)}::jsonb) AS id`);
+  const id=issued.id;
   const [saved]=await providerCandidatesTx(tx,ctx);
   expect(saved).toMatchObject({id,model:'fictional/owner-model',keyLast4:'-key'});
   expect(JSON.stringify(saved)).not.toContain('fixture-never-sent-key');
-  await saveOpenRouterCandidateTx(tx,ctx,{model:'fictional/edited-model',providerOptions:routing});
+  await tx.execute(sql`SELECT app.ai_provider_candidate_save_v1('fictional/edited-model',NULL::text,NULL::text,${JSON.stringify(routing)}::jsonb)`);
   const [edited]=await providerCandidatesTx(tx,ctx);expect(edited.model).toBe('fictional/edited-model');expect(edited.version).not.toBe(saved.version);
   // These are synthetic SQL issuer fixtures, not evidence of a hosted provider evaluation.
   const evaluation=randomUUID(),fingerprint='a'.repeat(64),principal='b'.repeat(64);

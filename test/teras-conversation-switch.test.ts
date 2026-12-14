@@ -5,7 +5,8 @@
  *  2. Tenant A's switch never enables tenant B.
  *  3. The chat takes the harness path only when the switch is on, the tenant is not stopped and the caller holds
  *     the Assistant grant.
- *  4. The direct-provider attestation names the active direct provider only.
+ *  4. AI-native S8: a company administrator can no longer attest a direct provider's terms (AI HR attests its own
+ *     account on the server); every switch change clears an attestation stored before S8.
  *  5. The staging operator path writes as the owner with an operator label (migration 0901) and its audit event;
  *     the application role can never write an operator row. */
 import {randomUUID} from 'node:crypto';
@@ -22,6 +23,7 @@ import {setWorkerSwitch,workerRunGate,WORKER_SWITCH_IDENTITY} from '../core/agen
 import {setMandateStopSwitch} from '../core/mandates/mandates';
 import {conversationHarnessAvailableForPresentation,conversationRoute} from '../core/teras-wiring/switch';
 import {encryptSecret} from '../lib/ai/crypto';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 import {runSwitch,parseSwitchArguments} from '../scripts/operator/teras-conversation-switch-core';
 import {switchDatabase} from '../scripts/operator/teras-conversation-switch';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
@@ -41,6 +43,7 @@ const route=async(ctx:SessionContext)=>(await conversationRoute(ctx)).route;
 beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-switch-passphrase');await migrateTestDb();});
 afterAll(async()=>{await closeAll();vi.unstubAllEnvs();});
 beforeEach(async()=>{
+ vi.unstubAllEnvs();vi.stubEnv('AI_CONFIG_SECRET','fictional-switch-passphrase');
  await resetDb();b=await seedBase();
  await setModule(b.tenantId,'assistant','active');
  group=await login(b,'Fictional Group Administrator','hr_admin');
@@ -152,15 +155,22 @@ describe('the Noveri conversation switch',()=>{
   expect(await route(employee)).toBe('closed');
  });
 
- it('records the direct-provider attestation for the active direct provider only, and clears it without one',async()=>{
-  await expect(setWorkerSwitch(group,{workerId:'conversation',enabled:true,attestDirectProvider:true})).rejects.toMatchObject({reason:'attestation_not_applicable'});
-  await expect(setWorkerSwitch(group,{workerId:'explainers',enabled:true,attestDirectProvider:true})).rejects.toMatchObject({reason:'attestation_not_applicable'});
+ it('refuses a company administrator\'s direct-provider attestation for every worker, and a switch change clears one stored before S8',async()=>{
+  // AI HR's own direct account is configured, and a company key saved before S8 is still stored: neither lets a
+  // company administrator attest the provider's terms any more.
+  stubOperatorAiAccount({provider:'anthropic',model:'fictional-model'});
   await owner.db.insert(aiProviderConfig).values({tenantId:b.tenantId,provider:'anthropic',model:'fictional-model',apiKeyCiphertext:encryptSecret('fictional-no-network-key',b.tenantId),keyLast4:'-key',isActive:true});
-  await setWorkerSwitch(group,{workerId:'conversation',enabled:true,attestDirectProvider:true});
-  expect((await row(b.tenantId))[0]).toMatchObject({enabled:true,attestedProvider:'anthropic'});
+  for(const workerId of ['conversation','explainers'])
+   await expect(setWorkerSwitch(group,{workerId,enabled:true,attestDirectProvider:true})).rejects.toMatchObject({reason:'attestation_not_applicable'});
+  expect(await row(b.tenantId)).toEqual([]);
+  await setWorkerSwitch(group,{workerId:'conversation',enabled:true});
+  expect((await row(b.tenantId))[0]).toMatchObject({enabled:true,attestedProvider:null,version:1});
+  // An attestation stored before S8 is still what the route reads; the turn no longer relies on it.
+  await owner.db.update(terasWorkerControl).set({attestedProvider:'anthropic'}).where(and(eq(terasWorkerControl.tenantId,b.tenantId),eq(terasWorkerControl.workerId,'conversation')));
   expect(await conversationRoute(employee)).toMatchObject({route:'harness',attestedProvider:'anthropic'});
   await setWorkerSwitch(group,{workerId:'conversation',enabled:true});
   expect((await row(b.tenantId))[0]).toMatchObject({enabled:true,attestedProvider:null});
+  expect(await conversationRoute(employee)).toMatchObject({route:'harness',attestedProvider:null});
  });
 });
 

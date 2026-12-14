@@ -5,16 +5,19 @@ import {join} from 'node:path';
 import postgres from 'postgres';
 import {drizzle} from 'drizzle-orm/postgres-js';
 import {migrate} from 'drizzle-orm/postgres-js/migrator';
-import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {eq,sql} from 'drizzle-orm';
-import {testConnection} from '../core/ai-config';
+import {AI_UNAVAILABLE_MESSAGE,OPERATOR_ACCOUNT_REFUSAL,testConnection} from '../core/ai-config';
 import {withTenant} from '../db/client';
 import {aiModelRun} from '../db/schema';
 import {openaiAdapter} from '../lib/ai/providers/openai';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {clearOperatorAiAccount,stubOperatorAiAccount} from './helpers/operator-ai-account';
 let base:Base;
 beforeAll(migrateTestDb);
-beforeEach(async()=>{await resetDb();base=await seedBase();});
+// AI-native S8: the probe checks AI HR's operator account (server settings); a typed company key is refused.
+beforeEach(async()=>{await resetDb();base=await seedBase();stubOperatorAiAccount({provider:'openai',model:'gpt-5.5',apiKey:'fictional-operator-probe-key'});});
+afterEach(()=>{vi.unstubAllEnvs();});
 afterAll(closeAll);
 const rows=()=>owner.db.select().from(aiModelRun).where(eq(aiModelRun.tenantId,base.tenantId));
 describe('connection probe ledger (R9)',()=>{
@@ -22,15 +25,28 @@ describe('connection probe ledger (R9)',()=>{
   const validate=vi.spyOn(openaiAdapter,'validate').mockImplementation(async()=>{
    const pending=await rows();expect(pending).toHaveLength(1);expect(pending[0]).toMatchObject({operation:'probe',state:'pending',reservedTokens:0,userId:base.adminUserId});return {ok};
   });
-  try{expect(await testConnection(adminCtx(base),{provider:'openai',model:'gpt-5.5',apiKey:'fictional-probe-key'})).toEqual({ok});}finally{validate.mockRestore();}
-  const stored=await rows();expect(stored).toHaveLength(1);expect(stored[0]).toMatchObject({featureId:'provider_evaluation',operation:'probe',state:ok?'completed':'failed',actualTokens:null});
-  expect(JSON.stringify(stored)).not.toContain('fictional-probe-key');
+  try{expect(await testConnection(adminCtx(base),{provider:'openai',model:'gpt-5.5'})).toEqual({ok});
+   expect(validate).toHaveBeenCalledTimes(1);expect(validate.mock.calls[0][0]).toMatchObject({provider:'openai',model:'gpt-5.5',apiKey:'fictional-operator-probe-key'});}finally{validate.mockRestore();}
+  const stored=await rows();expect(stored).toHaveLength(1);expect(stored[0]).toMatchObject({featureId:'provider_evaluation',operation:'probe',provider:'openai',model:'gpt-5.5',state:ok?'completed':'failed',actualTokens:null});
+  expect(JSON.stringify(stored)).not.toContain('fictional-operator-probe-key');
   const usage=await withTenant(adminCtx(base),tx=>tx.execute(sql`select * from app.ai_feature_usage()`));expect(usage).toHaveLength(0);
   const [money]=await withTenant(adminCtx(base),tx=>tx.execute<{unknown:string}>(sql`select app.ai_optional_spend_status()->>'unpricedUnknownRuns' as unknown`));expect(money.unknown).toBe('0');
  });
+ it('refuses a typed company key, a routing override, another model and a missing operator account without calling a provider (S8)',async()=>{
+  const validate=vi.spyOn(openaiAdapter,'validate');
+  try{
+   expect(await testConnection(adminCtx(base),{provider:'openai',model:'gpt-5.5',apiKey:'fictional-company-key'})).toEqual({ok:false,error:OPERATOR_ACCOUNT_REFUSAL});
+   expect(await testConnection(adminCtx(base),{provider:'openrouter',model:'fictional/model',providerOptions:{version:1,routing:{allowedProviders:['approved-a'],allowFallbacks:false,sort:'latency'}}})).toEqual({ok:false,error:OPERATOR_ACCOUNT_REFUSAL});
+   expect(await testConnection(adminCtx(base),{provider:'openai',model:'fictional-other-model'})).toEqual({ok:false,error:'Only the AI service provided by AI HR can be checked.'});
+   clearOperatorAiAccount();
+   expect(await testConnection(adminCtx(base),{provider:'openai',model:'gpt-5.5'})).toEqual({ok:false,error:AI_UNAVAILABLE_MESSAGE});
+   expect(validate).not.toHaveBeenCalled();
+  }finally{validate.mockRestore();}
+  expect(await rows()).toHaveLength(0);
+ });
  it('refuses a no-login actor and direct app-role receipt forgery',async()=>{
   const ctx={...adminCtx(base),userId:undefined},validate=vi.spyOn(openaiAdapter,'validate');
-  try{await expect(testConnection(ctx,{provider:'openai',model:'gpt-5.5',apiKey:'fictional'})).rejects.toThrow();expect(validate).not.toHaveBeenCalled();}finally{validate.mockRestore();}
+  try{await expect(testConnection(ctx,{provider:'openai',model:'gpt-5.5'})).rejects.toThrow();expect(validate).not.toHaveBeenCalled();}finally{validate.mockRestore();}
   await expect(withTenant(adminCtx(base),tx=>tx.execute(sql`insert into ai_model_run(tenant_id,feature_id,operation,provider,model,state,reserved_tokens) values(${base.tenantId}::uuid,'provider_evaluation','probe','openai','fixture','completed',0)`))).rejects.toThrow();
   expect(await rows()).toHaveLength(0);
  });
@@ -91,10 +107,10 @@ describe('connection probes honour AI centre controls',()=>{
   const validate=vi.spyOn(openaiAdapter,'validate');
   try{
    await setMandateStopSwitch(group,true);
-   await expect(testConnection(group,{provider:'openai',model:'fictional-model',apiKey:'fictional-key'})).rejects.toMatchObject({reason:'paused'});
+   await expect(testConnection(group,{provider:'openai',model:'gpt-5.5'})).rejects.toMatchObject({reason:'paused'});
    await setMandateStopSwitch(group,false);
    await setAiCentreReadControl(group,'read:provider_connection_test',false);
-   await expect(testConnection(group,{provider:'openai',model:'fictional-model',apiKey:'fictional-key'})).rejects.toMatchObject({reason:'paused'});
+   await expect(testConnection(group,{provider:'openai',model:'gpt-5.5'})).rejects.toMatchObject({reason:'paused'});
    expect(validate).not.toHaveBeenCalled();expect(await rows()).toHaveLength(0);
   }finally{validate.mockRestore();}
  });
