@@ -67,23 +67,58 @@ distinct input. A difference marks that tenant untrusted, and it falls back to t
 Nightly checks run, staging goes first, and an installation switches only after clean nights and the owner's go.
 Rollback is `set_mode('legacy')`.
 
-1. **Administration scope: `is_admin_for`, `can_admin_payroll_for`, `can_admin_perfcomp_for`, `has_role_for`,
-   `admin_company_ids`.** `is_admin_for` and `can_admin_payroll_for` are already inlinable `STABLE` SQL functions. Their
-   bodies become a test against a once-per-statement map, the pattern 7760 proved for `employment_rls`:
-   `app.admin_arm(p_company, (SELECT app.session_admin_maps(<step on>)))`. When PostgreSQL inlines the function into
-   its caller's statement, the uncorrelated sub-select becomes an InitPlan. The grant walk and company tree then run
-   once per statement instead of once per row, in policies, views and every plpgsql statement alike. `has_role_for`
-   (a `SECURITY DEFINER` function today) is restated the same way, or its callers are moved to the inlinable form.
-   **Phase 0 spike, before any build:** prove on PostgreSQL 16 that the new bodies inline in policy, view, SQL and
-   plpgsql contexts (EXPLAIN shows one InitPlan), that the planner keeps the predecessor's row estimates (the
-   7240/7760/7910 estimate lessons), and that a non-inlined call still answers correctly. If inlining fails in a
-   context, that context gets an explicit set-based form instead.
-2. **Payroll history: `payroll_history_effective`, `payroll_history_self_issued`.** Answer from P4's precomputed
+The mechanism is a **fast path inside each function body**. The function stays a function and is called once per
+row, as today, so callers, plans and the planner's estimates are unchanged by construction (the function remains
+opaque, with the same `COST`). Each call becomes a cheap lookup instead of a re-derivation. The Phase 0 spike
+(below) showed that relying on PostgreSQL to fold the function into its caller does not work, so that idea is dropped.
+The order follows measured per-call cost:
+
+1. **Workforce company access: `access_workforce_company`** (42 callers; the most expensive per call). Answer from
+   7210's `access_effective_company` rows by index lookup when 7210 serves the tenant.
+2. **Administration scope: `is_admin_for`, `can_admin_payroll_for`, `can_admin_perfcomp_for`, `has_role_for`,
+   `admin_company_ids`** (about 250 callers; expensive only for company-scoped grants, which walk the company tree on
+   every call). The set of companies the session administers is built once per transaction and memoised in a
+   transaction-local setting. The memo is keyed by the complete session claims (tenant, user, roles, grants, agent) and
+   by the access-write generation, so a change of identity or of the company tree within a transaction rebuilds it. A
+   whole-group grant is stored as a marker, not a list. Group-wide grants are already cheap and stay on their current
+   path.
+3. **Payroll history: `payroll_history_effective`, `payroll_history_self_issued`.** Answer from P4's precomputed
    ineffective-payslip set by index lookup when the P4 step serves the tenant; otherwise use legacy.
-3. **Employment visibility: `can_see_employment`, `visible_employment_ids`.** Answer from 7240's
+4. **Employment visibility: `can_see_employment`, `visible_employment_ids`.** Answer from 7240's
    `access_visible_employment` rows by point lookup when 7240 serves the tenant.
-4. **Workforce company access: `access_workforce_company`.** Answer from 7210's `access_effective_company` rows when
-   7210 serves the tenant.
+
+#### Phase 0 spike findings (14 December 2026)
+
+Run on a throwaway local PostgreSQL 16.14 cluster with fictional tables, and read-only on the staging demo tenant
+(about 3,000 employments, 76 companies, 7,000 payslips) as the group-admin, company-admin and manager personas.
+
+- **Folding into the caller does not work.** PostgreSQL does not inline a SQL function whose body contains a
+  sub-query (`hasSubLinks`). Today's `SELECT EXISTS (…)` bodies and the proposed `(SELECT maps())` form both ran
+  their inner work once per row: 2,000 calls for 2,000 rows. A body with a plain call of a `STABLE` maps function is
+  inlined. Its map was evaluated once only where the planner could use it as an index condition, and once per row in an
+  ordinary filter (100,001 builds for 100,000 rows).
+- **A per-transaction memo works.** Over 100,000 rows with a tree-walking check: 28.7 s per-row, 24.3 s with a plain
+  inlined call, 0.38 s with the memo (one build, identical answer). It rebuilt correctly when the claims changed inside
+  the transaction. The memo's own overhead is about 4–20 µs per row (a plpgsql call, reading the setting, parsing).
+  So it pays only where the check it replaces costs more than that, and a whole-group scope needs the marker rather
+  than a long list.
+- **Measured cost per call on staging:**
+
+  | Function | Group admin | Company admin | Manager |
+  |---|---:|---:|---:|
+  | `access_workforce_company` | 911 µs | 582 µs | 201 µs |
+  | `is_admin_for` | 6 µs | 142 µs | 5 µs |
+  | `can_admin_payroll_for` | 5 µs | 132 µs | 5 µs |
+  | `payroll_history_effective` | 99 µs | 46 µs | 12 µs |
+  | `can_see_employment` | 34 µs | 23 µs | 14 µs |
+
+- **This accounts for the slow screens.** A company administrator's retained-document read pays about 130 µs
+  (payroll scope) plus 50–100 µs (history) per payslip in scope, before the limit. At thousands of payslips that is
+  seconds. With the fast paths it would be about 10–20 µs per payslip. Part 2 then removes the per-payslip work
+  before the limit.
+- **Still to prove in Phase 1, per step:** equivalence across every role and grant shape; the memo's invalidation on
+  in-transaction access writes, by reading the access-write generation; that the setting write is acceptable in every
+  context the functions run in (they are already parallel-unsafe); and the cost of a cold call.
 
 **Risk and review.** An access function that answers wrongly exposes data across companies or people. This is the
 highest-risk change in the revamp. Each step needs an independent security review (as 8040 had), an equivalence corpus
@@ -119,8 +154,9 @@ normal queue (Reprocess is the current example).
 
 ## Order
 
-1. Phase 0 spike (inlining and estimates), and Part 3.1 (ratchet) in parallel.
-2. Part 1.1 (widest reach), then 1.3, 1.4 and 1.2, each on staging in shadow before precomputed.
+1. Phase 0 spike: done 14 December 2026 (findings above). Part 3.1 (ratchet) can start now.
+2. Part 1.1 (`access_workforce_company`), then 1.2 (administration scope memo), 1.3 (payroll history), 1.4 (employment
+   visibility), each on staging in shadow before precomputed.
 3. Part 2, from the ranked list. Part 3.2 alongside. Part 3.3 from the first approved week.
 
 Each step is its own PR, gate, staging release and, for an installation, its own owner go. Part 1 is several weeks of
@@ -134,7 +170,7 @@ work. Its benefit compounds, because it reaches every current and future caller.
 
 ## Owner decisions requested
 
-1. Approve the direction (Parts 1–3) and the Phase 0 spike.
+1. ~~Approve the direction (Parts 1–3) and the Phase 0 spike.~~ Approved 14 December 2026. Next: approve building Part 1.1 and Part 3.1.
 2. A standing approval for the weekly read-only production report (aggregates only), or approval per run.
 3. The fixture scale for Part 3.2.
 4. Whether the open per-screen tasks for Transaction View and the Audit Trail list wait for Parts 1 and 2. The
