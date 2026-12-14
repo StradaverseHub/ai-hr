@@ -36891,37 +36891,28 @@
   },
   "securityCenter": {
     "title": "Pusat Keselamatan",
-    "description": "Urus tetapan keselamatan, penciptaan akaun dan akses pengguna.",
-    "back": "Kembali ke Pusat Keselamatan",
     "invitationSent": "Jemputan telah dihantar.",
     "legacyHelp": "Pilih halaman untuk persediaan akaun ini.",
     "permissions": {
-      "title": "Keselamatan & Kebenaran",
-      "description": "Konfigurasi peraturan akses, kumpulan dilindungi dan kebenaran."
+      "title": "Keselamatan & Kebenaran"
     },
     "roles": {
-      "title": "Peranan / Kumpulan Pengguna",
-      "description": "Senaraikan peranan, tetapkan kebenaran Lihat, Tambah, Edit dan Padam, dan tugaskan pengguna."
+      "title": "Peranan / Kumpulan Pengguna"
     },
     "functions": {
-      "title": "Akses Fungsi",
-      "description": "Semak peranan yang boleh membuka setiap skrin."
+      "title": "Akses Fungsi"
     },
     "create": {
-      "title": "Cipta Log Masuk Secara Manual",
-      "description": "Cipta log masuk dan lengkapkan persediaan akaun yang belum selesai."
+      "title": "Cipta Log Masuk Secara Manual"
     },
     "invite": {
-      "title": "Jemput Pengguna",
-      "description": "Hantar jemputan e-mel kepada individu yang dinamakan."
+      "title": "Jemput Pengguna"
     },
     "users": {
-      "title": "Pengguna",
-      "description": "Cari pengguna dan urus peranan, jemputan serta akses akaun."
+      "title": "Pengguna"
     },
     "passwordPolicy": {
-      "title": "Dasar Kata Laluan",
-      "description": "Peraturan kerumitan baharu terpakai apabila kata laluan dicipta, ditukar atau ditetapkan semula. Log masuk organisasi luar mengekalkan dasar penyedia mereka."
+      "title": "Dasar Kata Laluan"
     }
   },
   "payFormula": {

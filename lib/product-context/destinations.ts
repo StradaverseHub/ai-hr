@@ -17,7 +17,7 @@
 import '@/packs/register-all';
 import {listPacks,type ModulePack,type NavChildDescriptor} from '@/packs/registry';
 import {V9_NAVIGATION} from '@/lib/lifecycle-v9-navigation';
-import {SECURITY_CENTER,SECURITY_PAGES} from '@/lib/security-center-navigation';
+import {SECURITY_PAGES} from '@/lib/security-center-navigation';
 import {canManagePayroll,isAdmin,hasTeamAccess,withEffectiveGrants} from '@/lib/authz-model';
 import {MODULE_CODES_WITH_NAV} from '@/lib/nav-entitlements';
 import type {SessionContext} from '@/db/client';
@@ -128,7 +128,6 @@ export function productDestinations():readonly ProductDestination[]{
  const all:ProductDestination[]=[
   ...listPacks('module').flatMap(pack=>packDestinations(pack as ModulePack)),
   ...V9_NAVIGATION.map(row=>({href:row.href,labelKey:row.labelKey,audience:'admin' as const,module:'lifecycle',source:'lifecycle_v9' as const})),
-  {href:SECURITY_CENTER,labelKey:'securityCenter',audience:'admin',module:null,source:'security'},
   ...SECURITY_PAGES.map(row=>({href:row.href,labelKey:row.navKey,audience:'admin' as const,module:null,source:'security' as const})),
   ...SIDEBAR.map(([href,labelKey,audience,module])=>({href,labelKey,audience,module,source:'sidebar' as const})),
  ];
@@ -159,7 +158,9 @@ const under=(route:string,area:string)=>route===area||route.startsWith(area+'/')
  * its guard and forwards to the page that owns the fact now, so it is not a link target; a reply links the owner. */
 export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/control-tower/actions','/control-tower/opportunities','/payroll/reports',
  '/control-tower/agents/inventory','/control-tower/agents/orchestrator','/admin/rewards',
- '/admin/attendance/settings/formula-builder','/admin/attendance/settings/formula-builder/new']);
+ '/admin/attendance/settings/formula-builder','/admin/attendance/settings/formula-builder/new',
+ // Board 7288d2cc: the Security Center overview is removed; its address forwards to the first Security Center page.
+ '/admin/security-center']);
 /** Native workflow grants and an active View As session cannot be inferred from a coarse role or module. */
 export const NATIVE_SCOPE_ONLY_PAGES:ReadonlySet<string>=new Set([
  // Resignation postings use configured/current-or-pending group membership plus company/workforce authority.
@@ -293,7 +294,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/personnel/duplicates','admin',null],['/admin/personnel/import','admin',null],['/admin/personnel/import/history','admin',null],
  ['/admin/personnel/new','admin',null],['/admin/personnel/profile-changes','admin',null],['/admin/personnel/settings','admin',null],
  ['/admin/privacy','admin',null],['/admin/privacy/case-handlers','admin',null],['/admin/rewards/access','admin','rewards'],
- ['/admin/scheduled-actions','admin',null],['/admin/security-center','admin',null],['/admin/security-center/password-policy','admin',null],['/admin/security-center/roles','admin',null],
+ ['/admin/scheduled-actions','admin',null],['/admin/security-center/password-policy','admin',null],['/admin/security-center/roles','admin',null],
  ['/admin/settings','admin',null],['/admin/settings/dashboard','admin',null],['/admin/settings/email','admin',null],
  ['/admin/settings/email-templates','admin',null],['/admin/settings/employee-id','admin',null],['/admin/settings/entra','admin',null],['/admin/settings/hiring-defaults','admin',null],
  ['/admin/settings/login','admin',null],['/admin/settings/movement','admin',null],['/admin/settings/movement/reasons','admin',null],

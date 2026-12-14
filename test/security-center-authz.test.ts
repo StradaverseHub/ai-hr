@@ -13,7 +13,7 @@ describe('Security Center keeps page authority with its current owner',()=>{
   m.configure.mockResolvedValue(true);expect(await requireSecurityCenter()).toEqual({session:principal,access:{admin:false,configure:true,provision:false,passwordPolicy:false}});expect(m.admin).not.toHaveBeenCalled();expect(m.configure).toHaveBeenCalledWith(principal);
  });
  it('admits HR admins and withholds provisioning from company-scoped admins',async()=>{
-  m.isAdmin.mockReturnValue(true);expect((await requireSecurityCenter()).access).toEqual({admin:true,configure:false,provision:false,passwordPolicy:false});await expect(requireGroupAdministration()).rejects.toThrow('REDIRECT /admin/security-center');
+  m.isAdmin.mockReturnValue(true);expect((await requireSecurityCenter()).access).toEqual({admin:true,configure:false,provision:false,passwordPolicy:false});await expect(requireGroupAdministration()).rejects.toThrow(/^REDIRECT \/admin\/users$/);
   m.group.mockReturnValue(true);expect(await requireGroupAdministration()).toBe(principal);
  });
  it.each([false,true])('offers password policy only to an internal-auth group administrator (internal=%s)',async internal=>{
@@ -22,11 +22,25 @@ describe('Security Center keeps page authority with its current owner',()=>{
   expect(await requireGroupAdministration()).toBe(principal);
   m.group.mockReturnValue(false);
   expect((await requireSecurityCenter()).access).toEqual({admin:true,configure:false,provision:false,passwordPolicy:false});
-  await expect(requireGroupAdministration()).rejects.toThrow('REDIRECT /admin/security-center');
+  await expect(requireGroupAdministration()).rejects.toThrow(/^REDIRECT \/admin\/users$/);
  });
  it('refuses denied or stale authority and propagates authentication failures',async()=>{
   await expect(requireSecurityCenter()).rejects.toThrow('REDIRECT /');m.configure.mockResolvedValueOnce(true);await requireSecurityCenter();await expect(requireSecurityCenter()).rejects.toThrow('REDIRECT /');
   m.session.mockRejectedValue(new Error('authentication'));await expect(requireSecurityCenter()).rejects.toThrow('authentication');
   m.admin.mockRejectedValue(new Error('denied'));await expect(requireGroupAdministration()).rejects.toThrow('denied');
+ });
+ // Board 7288d2cc — a refused non-group administrator lands on their first Security Center page in menu order, never on
+ // the removed overview and never on a page that needs group administration (Create a Login, Invite a User).
+ it.each([
+  [false,'/admin/users'],
+  [true,'/admin/users/access'],
+ ] as const)('sends a non-group administrator (configure=%s) to %s',async(configure,expected)=>{
+  m.isAdmin.mockReturnValue(true);m.configure.mockResolvedValue(configure);m.internal.mockReturnValue(true);
+  await expect(requireGroupAdministration()).rejects.toMatchObject({message:`REDIRECT ${expected}`});
+  expect(m.configure).toHaveBeenCalledWith(principal);
+ });
+ it('does not read configure authority for a group administrator it admits',async()=>{
+  m.isAdmin.mockReturnValue(true);m.group.mockReturnValue(true);
+  expect(await requireGroupAdministration()).toBe(principal);expect(m.configure).not.toHaveBeenCalled();
  });
 });
