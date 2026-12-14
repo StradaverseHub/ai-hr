@@ -778,7 +778,7 @@ function statutoryOptsOf(e: ProfileRow, period: string, rounding: EpfRateRoundin
   const eisCatSel = (e.eisCategory ?? 'auto') as 'auto' | 'none';
   const citizenship = e.epfCitizenship ?? 'citizen';
   // Board f9b437f4 — the kernel's Auto rule, from the same pack function and the same facts.
-  const autoSocsoCategory = autoSocsoCategoryMY({ citizenship, age, dateOfBirth: e.dateOfBirth,
+  const autoSocsoCategory = autoSocsoCategoryMY({ citizenship, age: age ?? null, dateOfBirth: e.dateOfBirth,
     recordedEntryDate: e.perkesoFirstRegisteredOn, firstHiredOn: e.firstHiredOn }).category;
   return {
     socsoCategory: socsoCatSel === 'first' ? 1 : socsoCatSel === 'second' ? 2 : autoSocsoCategory,
