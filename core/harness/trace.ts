@@ -25,7 +25,8 @@ export type TurnHalt='disconnected'|'stopped';
  * - firstTextMs, replyCompleteMs: the first and the last reply text released;
  * - disconnected, stopped: the turn ended because the person left, or because the AI Centre was stopped;
  * - retractions: each withdrawal of shown text, by attempt, with the check (or end) that caused it;
- * - stopChecks: how many times the wiring read the stop switch again while words were being sent (0 in the runner);
+ * - stopChecks: how many shared reads of the stop row the wiring started while words were being sent (0 in the runner;
+ *   a read another open chat of the same tenant started, and this turn used, is not counted);
  * - modelCalls: per call, when it started, when the provider accepted it, the first and last token, and when it ended
  *   (admission is the gap before `responseMs`, settlement the gap after `lastTokenMs`);
  * - tools: per tool run, its step, name and milliseconds. */
