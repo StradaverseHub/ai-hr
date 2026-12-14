@@ -488,7 +488,7 @@ async function buildAndProveTx(tx: Tx, ctx: SessionContext, companyIds: string[]
     const own = r.templateId ? templates.levels.get(r.templateId) ?? [] : sanitizeApprovalLevels(r.levels);
     if (r.templateId && own.length) { templateFor.set(r.id, r.templateId); continue; }
     if (!r.templateId && own.length) { templateFor.set(r.id, await ensureLevelsTemplate(own)); continue; }
-    templateFor.set(r.id, templates.tenantDefaultId ?? await ensureLevelsTemplate(LEAVE_APPROVAL_FALLBACK_CHAIN));
+    templateFor.set(r.id, templates.tenantDefaultId ?? await ensureLevelsTemplate([...LEAVE_APPROVAL_FALLBACK_CHAIN]));
   }
 
   // Build the lines per leave type.

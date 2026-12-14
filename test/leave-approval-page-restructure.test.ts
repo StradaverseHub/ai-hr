@@ -181,8 +181,9 @@ describe('Approval Workflow page — two headed sections', () => {
     expect(section2).toContain('<ApprovalAssignmentManager');
     expect(section2).toContain('assign: assignApprovalTemplateAction');
     expect(section2).toContain('unassign: unassignApprovalTemplateAction');
-    // 2.iii escalation is inside the assignment section now.
-    expect(section2).toContain('<LeaveEscalationEditor');
+    // 2.iii escalation is inside the assignment section now. d2736b4c part 2: the editor is built once as
+    // `escalationBlock` and slotted here until the conversion (after it, it is a section of its own).
+    expect(section2).toContain('escalation={escalationBlock}');
     // The assignment form still carries the 2.i condition (min/max days) and the 22de47c4 employee scope.
     // 6e9a126e release three renamed that scope's feed with the layer it reads (benefit schemes →
     // entitlement eligibility rules); what is asserted is that the section still HAS one.
@@ -317,11 +318,15 @@ describe('Approval Workflow page — two headed sections', () => {
 
   it('relocates the escalation editor into the Assignment Template card, action and all', () => {
     const s2 = page.indexOf("t('assignmentTemplateTitle')");
-    const escalationAt = page.indexOf('<LeaveEscalationEditor');
     // Inside section 2. The upper bound used to be the company section; that section is gone (241817ef
     // step 2), so the remaining fact is that escalation sits in the assignment card and appears ONCE.
-    expect(escalationAt).toBeGreaterThan(s2);
+    // d2736b4c part 2: the editor is built ONCE (`escalationBlock`) and placed by the cutover: in the assignment
+    // card before the conversion, as its own section after it (the assignment card goes with the conversion).
     expect(page.split('<LeaveEscalationEditor').length - 1).toBe(1);
+    expect(page.split('const escalationBlock = (').length - 1).toBe(1);
+    expect(page.indexOf('escalation={escalationBlock}')).toBeGreaterThan(s2);
+    const afterCutover = page.slice(page.indexOf('{rulesActive ? ('), s2);
+    expect(afterCutover).toContain('{escalationBlock}</div>');
     expect(page).toContain('action={saveLeaveEscalationPolicyAction}');
     // Same editor, same action, same company columns: nothing was dropped and recreated.
     expect(page).toContain('escalateAfterDays: esc.escalateAfterDays');

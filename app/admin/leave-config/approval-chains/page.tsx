@@ -15,7 +15,7 @@ import {
 import { loadLeaveRuleTemplateUsage } from '@/core/leave-approval-rules';
 import { Badge, Button, Card, ErrorBanner, PageHeader, tableWrapCls, tbodyCls, thCls } from '@/components/ui';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
-import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
+import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
 import { LeaveEscalationEditor, type EscalationLabels } from '../../leave-approval/escalation-editor';
 import { ApprovalAssignmentManager, type TemplateManagerLabels } from '../../leave-approval/template-manager';
 import {
@@ -538,7 +538,7 @@ export default async function LeaveConfigApprovalChainsPage({
                 <h2 className="text-base font-semibold">{t('escalationTitle')}</h2>
                 <p className="text-xs text-muted-foreground">
                   {p('movedToLeaveType')}{' '}
-                  <Link className="text-primary underline-offset-4 hover:underline" href="/admin/leave-config/types">{p('openLeaveTypes')}</Link>
+                  <Link className="text-primary underline-offset-4 hover:underline" href={leaveConfigScreenHref('leaveTypes')}>{p('openLeaveTypes')}</Link>
                 </p>
               </div>
               <div className="rounded-lg border border-border">{escalationBlock}</div>
