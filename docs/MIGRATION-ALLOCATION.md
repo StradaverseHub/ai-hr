@@ -1,16 +1,3 @@
-# AI-native S5: streamed replies and speed budget (provisional), 14 December 2026
-
-Provisional `9500_ai_native_streamed_replies`, journal index `12900`, timestamp `1795495009500`. No SQL yet, so no
-SHA-256. Confirmed by the release coordinator on 14 December 2026 as a provisional reservation for branch
-`claude/ai-native-s5-streamed-replies` (built from `claude/ai-native-phase0`). Renumber it above whatever has landed at
-integration, under the owner's decision of 8 December 2026 recorded in the 8690 entry. Numbers 9700 and above are not
-used by this slice.
-
-The S5 design (addendum to `docs/adr/2026-12-14-ai-native-rebuild.md`) needs no migration: turn timing is stored in
-the existing trace JSON object, and no new outcome kind is added. If the build confirms that, this slot is released and
-this entry says so. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
-reservation. This entry carries no deployment authority.
-
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256
