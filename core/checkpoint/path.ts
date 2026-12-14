@@ -22,6 +22,11 @@
  * transaction back; a second short transaction records the refusal (ADR-0084). "Busy", "not yours" and faults (a
  * timeout, a lost connection) are not recorded, and the card stays open.
  *
+ * A mandate run (slice S4, core/agent-run) uses the same order. Its server supplies the record writers for a session
+ * acting for an agent (9520's acting definers) and its own step guard; prepare may then record "do it" with its sealed
+ * input, and commitMandateChange carries it out as the agent in a second transaction, under the release gate. A person
+ * run never records "do it".
+ *
  * Human inputs (a reason, a decision) are never part of what the model asks for: prepare refuses an input that carries
  * one, the intent digest covers the model's input only, and the person types them on the card. Confirm merges them in,
  * checks the whole input with the contract's own schema, and hands it to the owner's preview and write; the owner's
@@ -39,7 +44,7 @@ import {
 } from './rule';
 import {
  ChangeReviewError,closeChangeReviewTx,completeChangeReviewTx,lockChangeReviewTx,nominateChangeReviewTx,openChangeReviewAsApproverTx,
- prepareChangeReviewTx,publicChangeReview,
+ prepareChangeReviewTx,publicChangeReview,type ChangeReviewActingWriters,
  type ChangeReviewApproverInput,type ChangeReviewCustody,type ChangeReviewReceipt,type ChangeReviewRecord,type ChangeReviewRefusal,
  type SealedChangeInput,
 } from './record';
@@ -71,7 +76,9 @@ export interface ChangeOwnerSteps<I>{
  readonly humanInputs:readonly string[];
  /** Strict input check: throws on anything that is not this contract's input. */
  parseInput(value:unknown):I;
- /** Confirm step 1: the owner's own lock, in the owner's mode (for Leave, lockLeaveRequestDependenciesTx). */
+ /** Confirm step 1: the owner's own lock, in the owner's mode (for Leave, lockLeaveRequestDependenciesTx). It MUST take
+  * the Access configuration lock (shared or exclusive): the record row is locked only after Access is held
+  * (app.ai_change_review_lock refuses otherwise, and every confirm would then answer not_yours). */
  lockTx(tx:Tx,ctx:SessionContext,input:I):Promise<void>;
  /** The owner's preview under `ctx`: its digest, the subject and live facts, or its refusal. Reads only. */
  previewTx(tx:Tx,ctx:SessionContext,input:I):Promise<ChangePreview>;
@@ -104,6 +111,11 @@ export type ChangePathServer=Readonly<{
  aiGateTx?(tx:Tx,ctx:SessionContext):Promise<void>;
  /** A mandate run's mandate now: does it still cover this contract? */
  mandateTx?(tx:Tx,ctx:SessionContext,mandateId:string,contract:string):Promise<'covers'|'outside'|'ended'>;
+ /** A mandate run's record writers (slice S4): the acting definers, for a session acting for an agent. Present exactly
+  * on a mandate run's server; a person run's server never has them. */
+ records?:ChangeReviewActingWriters;
+ /** A mandate run's lease fence (the bulk-job capability), run first in every transaction of the run. */
+ fenceTx?(tx:Tx):Promise<void>;
 }>;
 
 const HEX64=/^[a-f0-9]{64}$/;
@@ -160,6 +172,9 @@ const carriesHumanInput=(steps:Readonly<{humanInputs:readonly string[]}>,value:u
 export async function prepareChange<I>(ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,run:ChangeRun,
  rawInput:unknown,options:Readonly<{undoesReviewId?:string|null}>={}):Promise<ChangePrepared>{
  if(carriesHumanInput(steps,rawInput))throw new ChangeReviewError('malformed');
+ // A mandate run is recorded only through its server's acting writers; a person run never through them.
+ const mandateRun=run.kind==='mandate';
+ if(mandateRun!==(server.records!==undefined))throw new ChangeReviewError('not_enabled');
  return withTenant(ctx,async tx=>{
   // Access shared first: the guard and the owner's preview join it, and nothing here takes it exclusively.
   await lockAccessConfigurationTx(tx,ctx.tenantId);
@@ -177,7 +192,7 @@ export async function prepareChange<I>(ctx:SessionContext,server:ChangePathServe
   const unusual=checkpointNeedsUnusual(facts)&&steps.unusualTx?await steps.unusualTx(tx,ctx,input):null;
   const final:CheckpointFacts={...facts,unusual};
   const decision=decideCheckpoint(final);
-  if(decision.answer==='do_it')throw new ChangeReviewError('not_enabled');
+  if(decision.answer==='do_it'&&!mandateRun)throw new ChangeReviewError('not_enabled');
   // The AI control check last: its tenant-wide lock is held only for the write that follows.
   const generation=await assertAiCentreRunningSharedTx(tx,ctx);
   await server.aiGateTx?.(tx,ctx);
@@ -187,13 +202,15 @@ export async function prepareChange<I>(ctx:SessionContext,server:ChangePathServe
   const digested=decision.answer==='refuse'&&!subject?.employmentId?null:input;
   const intentDigest=changeIntentDigest({contract:steps.contract,revision:steps.revision,ruleVersion:CHECKPOINT_RULE_VERSION,input:digested,
    companyId,subjectKind:subject?.kind??null,subjectId:subject?.id??null,subjectEmploymentId:subject?.employmentId??null});
-  const sealedAnswer=decision.answer==='ask_me'||decision.answer==='send_to_approver';
+  // "Do it" (a mandate run's only) is sealed too: the agent's commit is a second transaction that reads it back.
+  const sealedAnswer=decision.answer==='ask_me'||decision.answer==='send_to_approver'||decision.answer==='do_it';
   const sealed=sealedAnswer?envelopeFor(steps).seal({tenantId:ctx.tenantId,reviewId:id,contract:steps.contract,intentDigest},input):null;
-  const prepared=await prepareChangeReviewTx(tx,{record:{id,contract:steps.contract,contractRevision:steps.revision,
+  const write=server.records?.prepareTx??prepareChangeReviewTx;
+  const prepared=await write(tx,{record:{id,contract:steps.contract,contractRevision:steps.revision,
    ruleVersion:CHECKPOINT_RULE_VERSION,unusualVersion:unusual===null?null:steps.unusualVersion??null,runKind:run.kind,runId:run.runId,
    runStep:run.step,mandateId:run.kind==='mandate'?run.mandateId:null,companyId,subjectKind:subject?.kind??null,
    subjectId:subject?.id??null,subjectEmploymentId:subject?.employmentId??null,facts:final,decision,intentDigest,
-   reviewedDigest:decision.answer==='ask_me'&&preview.allowed?preview.reviewedDigest:null,aiGeneration:generation,
+   reviewedDigest:(decision.answer==='ask_me'||decision.answer==='do_it')&&preview.allowed?preview.reviewedDigest:null,aiGeneration:generation,
    undoesReviewId:options.undoesReviewId??null},sealed,approvers:decision.answer==='send_to_approver'?approvers:null});
   return Object.freeze({record:publicChangeReview(prepared.record),replayed:prepared.replayed,
    ownerCode:preview.allowed?null:typeof preview.code==='string'?preview.code:null});
@@ -209,7 +226,13 @@ export type ChangeConfirmed=
  |Readonly<{outcome:'closed';record:ChangeReviewRecord}>
  |Readonly<{outcome:'refused';reason:ChangeReviewRefusal|'expired';record:ChangeReviewRecord|null;recorded:boolean}>
  /** Another confirm holds the record: read the card for the result, never confirm again blindly. */
- |Readonly<{outcome:'busy'}>;
+ |Readonly<{outcome:'busy'}>
+ /** The card was drawn on an older preview of a change that is otherwise still valid (an older tab): nothing is recorded,
+  * the card stays open for everyone; draw it again. */
+ |Readonly<{outcome:'reopen'}>
+ /** A temporary AI limit (daily, monthly or concurrent) stopped this confirm: nothing is recorded and the card stays
+  * open. Only a pause is recorded, as ai_stopped. */
+ |Readonly<{outcome:'try_later';reason:'daily_limit'|'monthly_limit'|'concurrent_limit'}>;
 
 function settled(record:ChangeReviewCustody,ctx:SessionContext,confirmKey:string):ChangeConfirmed{
  if(record.state==='committed'&&record.confirmKey===confirmKey&&record.decidedByUserId===ctx.userId)
@@ -227,6 +250,11 @@ const versionsMoved=(record:ChangeReviewCustody,steps:Readonly<{revision:number;
  record.contractRevision!==steps.revision||record.ruleVersion!==CHECKPOINT_RULE_VERSION
  ||(record.unusualVersion!==null&&record.unusualVersion!==(steps.unusualVersion??null));
 
+/** A temporary AI limit: answered, never recorded (the card stays open). */
+class TryLater extends Error{constructor(readonly reason:'daily_limit'|'monthly_limit'|'concurrent_limit'){super('Try later.');}}
+/** An AI allowance refusal: a pause is recorded as `ai_stopped`; a daily, monthly or concurrent limit is temporary and
+ * answered unrecorded, so it never closes a card for good. */
+function allowance(error:AiAllowanceError):Error{return error.reason==='paused'?new Refused('ai_stopped'):new TryLater(error.reason);}
 /** A guard's typed refusal becomes a recorded refusal (a pause is `ai_stopped`, anything else it names
  * `access_changed`); any other error (a statement timeout, a lost connection) is a fault: thrown, not recorded, and
  * the card stays open. */
@@ -234,14 +262,14 @@ async function guardedAgain(work:()=>Promise<void>):Promise<void>{
  try{await work();}
  catch(error){
   if(error instanceof ChangeGuardRefusal)throw new Refused(error.code==='ai_stopped'?'ai_stopped':'access_changed');
-  if(error instanceof AiAllowanceError)throw new Refused('ai_stopped');
+  if(error instanceof AiAllowanceError)throw allowance(error);
   throw error;
  }
 }
 /** The owner's own step, with a pause it reports (AiAllowanceError) recorded as `ai_stopped`; anything else thrown. */
 async function ownerPaused<T>(work:()=>Promise<T>):Promise<T>{
  try{return await work();}
- catch(error){if(error instanceof AiAllowanceError)throw new Refused('ai_stopped');throw error;}
+ catch(error){if(error instanceof AiAllowanceError)throw allowance(error);throw error;}
 }
 
 /** Confirm a prepared record as its starter ("ask me") or an open approver ("send to approver"). `confirmKey` is the
@@ -291,22 +319,25 @@ export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServe
    const preview=await ownerPaused(()=>steps.previewTx(tx,ctx,input));
    if(!preview.allowed)throw new Refused('owner_refused');
    const reviewed=record.decision.answer==='ask_me'?record.reviewedDigest:locked.approver?.openedDigest??null;
-   if(!reviewed||(shown!==undefined&&shown!==reviewed)||preview.reviewedDigest!==reviewed||preview.companyId!==record.companyId
-    ||(record.subjectId!==null&&preview.subject?.id!==record.subjectId))throw new Refused('stale');
+   const sameSubject=preview.companyId===record.companyId&&(record.subjectId===null||preview.subject?.id===record.subjectId);
+   // A card drawn on an older preview of a change whose current preview still matches the record (an older tab): the
+   // newer card is still good, so nothing is recorded and this one is drawn again.
+   if(reviewed&&shown!==undefined&&shown!==reviewed&&preview.reviewedDigest===reviewed&&sameSubject)return Object.freeze({outcome:'reopen' as const});
+   if(!reviewed||(shown!==undefined&&shown!==reviewed)||preview.reviewedDigest!==reviewed||!sameSubject)throw new Refused('stale');
    // 5. The rule again, with the live facts now. The answer must not have changed.
    const live=tightened(steps.facts,preview.live);
    const again:CheckpointDecision=decideCheckpoint({...record.facts,...live});
    if(again.answer!==record.decision.answer)throw new Refused('answer_changed');
    // 6. The AI control check, last before the write, at the generation stored at prepare, with the server's AI gate.
    try{await assertAiCentreRunningTx(tx,ctx,stored.aiGeneration);}
-   catch(error){if(error instanceof AiAllowanceError)throw new Refused('ai_stopped');throw error;}
+   catch(error){if(error instanceof AiAllowanceError)throw allowance(error);throw error;}
    if(server.aiGateTx)await guardedAgain(()=>server.aiGateTx!(tx,ctx));
    // 7. The owner's write, then the receipt, in this transaction.
    let receipt:ChangeReviewReceipt;
    try{receipt=await steps.commitTx(tx,ctx,input,preview);}
    catch(error){
     if(error instanceof ChangeOwnerRefusal)throw new Refused('owner_refused');
-    if(error instanceof AiAllowanceError)throw new Refused('ai_stopped');
+    if(error instanceof AiAllowanceError)throw allowance(error);
     throw error;
    }
    const done=await completeChangeReviewTx(tx,reviewId,confirmKey,reviewed,receipt);
@@ -314,6 +345,7 @@ export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServe
   });
  }catch(error){
   if(error instanceof ChangeReviewError&&error.code==='busy')return Object.freeze({outcome:'busy'});
+  if(error instanceof TryLater)return Object.freeze({outcome:'try_later',reason:error.reason});
   if(!(error instanceof Refused))throw error;
   return recordRefusal(ctx,reviewId,error.reason);
  }
@@ -353,7 +385,109 @@ export async function openChangeAsApprover<I>(ctx:SessionContext,server:ChangePa
    ||!nominated.sealed||!stored.intentDigest)throw new ChangeReviewError('not_yours');
   const input=envelopeFor(steps).unseal({tenantId:ctx.tenantId,reviewId:stored.id,contract:stored.contract,intentDigest:stored.intentDigest},nominated.sealed);
   const preview=await steps.previewTx(tx,ctx,input);
-  if(preview.allowed)await openChangeReviewAsApproverTx(tx,reviewId,preview.reviewedDigest);
+  if(preview.allowed){
+   // The AI pause, last before the write (as at prepare and confirm): with the AI stopped no approver's preview is kept.
+   await assertAiCentreRunningSharedTx(tx,ctx);
+   await server.aiGateTx?.(tx,ctx);
+   await openChangeReviewAsApproverTx(tx,reviewId,preview.reviewedDigest);
+  }
   return Object.freeze({record:publicChangeReview(stored),preview});
  });
+}
+
+/** What the agent's commit answered (slice S4). `committed` holds the receipt; `refused` was recorded on the record
+ * (or the record had already ended); `gate_closed` means the database release gate for "do it" is off, so nothing was
+ * written or recorded and the run falls back to asking; `busy` and `try_later` leave the record as it is. */
+export type MandateCommitted=
+ |Readonly<{outcome:'committed';record:ChangeReviewRecord;replayed:boolean}>
+ |Readonly<{outcome:'closed';record:ChangeReviewRecord}>
+ |Readonly<{outcome:'refused';reason:ChangeReviewRefusal|'expired';record:ChangeReviewRecord|null;recorded:boolean}>
+ |Readonly<{outcome:'gate_closed'}>
+ |Readonly<{outcome:'busy'}>
+ |Readonly<{outcome:'try_later';reason:'daily_limit'|'monthly_limit'|'concurrent_limit'}>;
+
+/** Carries out a prepared "do it" record of a mandate run as the agent: one transaction, S3's confirm order with the
+ * agent as confirmer (ADR 2026-12-14, S4 addendum, section 4). `ctx` is the grantor narrowed to the run's company;
+ * `server` is the mandate run's (its fence, its step guard and its acting writers). In order: the fence; the record
+ * and its sealed input (no lock); the owner's lock; the step guard (which makes this transaction acting); the record row
+ * NOWAIT; the versions; the owner's preview again, whose digest must equal the reviewed one; the rule again, which must
+ * still answer "do it"; the AI control check at the stored generation and the server's AI gate; the owner's write; the
+ * acting commit, which refuses while the release gate is off. A refusal is recorded in its own transaction. */
+export async function commitMandateChange<I>(ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,
+ reviewId:string,confirmKey:string):Promise<MandateCommitted>{
+ const records=server.records;
+ if(!records||!server.fenceTx)throw new ChangeReviewError('not_enabled');
+ try{
+  return await withTenant(ctx,async tx=>{
+   await server.fenceTx!(tx);
+   const nominated=await records.nominateTx(tx,reviewId),stored=nominated.record;
+   if(stored.contract!==steps.contract||stored.runKind!=='mandate'||stored.decision.answer!=='do_it')throw new ChangeReviewError('not_yours');
+   if(stored.state!=='prepared')return settledAsAgent(stored,confirmKey);
+   if(versionsMoved(stored,steps))throw new Refused('version_changed');
+   if(!nominated.sealed||!stored.intentDigest||!HEX64.test(stored.intentDigest))throw new ChangeReviewError('unavailable');
+   const input=envelopeFor(steps).unseal({tenantId:ctx.tenantId,reviewId:stored.id,contract:stored.contract,intentDigest:stored.intentDigest},nominated.sealed);
+   if(carriesHumanInput(steps,input)||changeIntentDigest({contract:stored.contract,revision:stored.contractRevision,ruleVersion:stored.ruleVersion,
+    input,companyId:stored.companyId,subjectKind:stored.subjectKind,subjectId:stored.subjectId,subjectEmploymentId:stored.subjectEmploymentId})!==stored.intentDigest)
+    throw new ChangeReviewError('unavailable');
+   // 1. The owner's lock (it takes Access), then the step guard: Access before the mandate's share lock, as at prepare.
+   await steps.lockTx(tx,ctx,input);
+   await guardedAgain(()=>server.guardTx(tx,ctx));
+   // 2. The record row, NOWAIT.
+   const locked=await records.lockTx(tx,reviewId),record=locked.record;
+   if(record.state!=='prepared')return settledAsAgent(record,confirmKey);
+   if(locked.expired)throw new Refused('expired');
+   // 3. The mandate again: still in force and covering this contract.
+   const now=record.mandateId&&server.mandateTx?await server.mandateTx(tx,ctx,record.mandateId,record.contract):'ended';
+   if(now!=='covers')throw new Refused('mandate_ended');
+   // 4. The owner's preview again under the narrowed grantor: the same digest and subject.
+   const preview=await ownerPaused(()=>steps.previewTx(tx,ctx,input));
+   if(!preview.allowed)throw new Refused('owner_refused');
+   if(!record.reviewedDigest||preview.reviewedDigest!==record.reviewedDigest||preview.companyId!==record.companyId
+    ||(record.subjectId!==null&&preview.subject?.id!==record.subjectId))throw new Refused('stale');
+   // 5. The rule again with the live facts now: it must still answer "do it".
+   const again=decideCheckpoint({...record.facts,...tightened(steps.facts,preview.live)});
+   if(again.answer!=='do_it')throw new Refused('answer_changed');
+   // 6. The AI control check at the stored generation, with the server's AI gate.
+   try{await assertAiCentreRunningTx(tx,ctx,stored.aiGeneration);}
+   catch(error){if(error instanceof AiAllowanceError)throw allowance(error);throw error;}
+   if(server.aiGateTx)await guardedAgain(()=>server.aiGateTx!(tx,ctx));
+   // 7. The owner's write as the narrowed grantor, then the agent's commit, in this transaction.
+   let receipt:ChangeReviewReceipt;
+   try{receipt=await steps.commitTx(tx,ctx,input,preview);}
+   catch(error){
+    if(error instanceof ChangeOwnerRefusal)throw new Refused('owner_refused');
+    if(error instanceof AiAllowanceError)throw allowance(error);
+    throw error;
+   }
+   const done=await records.commitTx(tx,reviewId,confirmKey,record.reviewedDigest,receipt);
+   return Object.freeze({outcome:'committed' as const,record:publicChangeReview(done.record),replayed:done.replayed});
+  });
+ }catch(error){
+  if(error instanceof ChangeReviewError&&error.code==='busy')return Object.freeze({outcome:'busy'});
+  if(error instanceof ChangeReviewError&&error.code==='not_enabled')return Object.freeze({outcome:'gate_closed'});
+  if(error instanceof TryLater)return Object.freeze({outcome:'try_later',reason:error.reason});
+  if(!(error instanceof Refused))throw error;
+  return recordMandateRefusal(ctx,server,reviewId,error.reason);
+ }
+}
+function settledAsAgent(record:ChangeReviewCustody,confirmKey:string):MandateCommitted{
+ if(record.state==='committed'&&record.confirmKey===confirmKey&&record.decidedAs==='agent')
+  return Object.freeze({outcome:'committed',record:publicChangeReview(record),replayed:true});
+ return Object.freeze({outcome:'closed',record:publicChangeReview(record)});
+}
+/** The agent's refusal, in its own short transaction: fenced on the run's lease, row lock NOWAIT only. Closing only
+ * ever makes a record refuse, so it needs the run's fence and grantor, not a step that may act (a revoked mandate's
+ * prepared "do it" is closed this way). */
+export async function recordMandateRefusal(ctx:SessionContext,server:ChangePathServer,reviewId:string,reason:ChangeReviewRefusal|'expired'):Promise<MandateCommitted>{
+ if(!server.records||!server.fenceTx)throw new ChangeReviewError('not_enabled');
+ try{
+  const closed=await withTenant(ctx,async tx=>{
+   await server.fenceTx!(tx);
+   return server.records!.closeTx(tx,reviewId,reason==='expired'?'expired':'refused',reason==='expired'?null:reason);
+  });
+  return Object.freeze({outcome:'refused',reason,record:publicChangeReview(closed.record),recorded:closed.changed});
+ }catch(error){
+  if(error instanceof ChangeReviewError&&error.code==='busy')return Object.freeze({outcome:'refused',reason,record:null,recorded:false});
+  throw error;
+ }
 }

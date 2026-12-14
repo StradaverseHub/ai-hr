@@ -48,7 +48,8 @@
  * the runner decides what the person sees.
  *
  * Read and preview results carry held values (core/tool-contract/output.ts) that serialise only as markers. The
- * disclosure step that turns them into ranges and placeholders is wired in slice S4. */
+ * disclosure step that turns them into ranges and placeholders for a planner is ./disclose.ts (slice S4, by the chat's
+ * rules and S6b's policy). */
 import {z} from 'zod';
 import {withSharedReadSnapshot} from '../../db/client';
 import {AiAllowanceError} from '../../lib/ai/types';
@@ -201,6 +202,12 @@ type Resolved=Readonly<{entry:CatalogueEntry;contract:ToolContract}>;
 function resolve(byName:ReadonlyMap<string,CatalogueEntry>,name:string):Resolved|null{
  const entry=byName.get(name),contract=entry?toolByName(name):undefined;
  return entry&&contract?{entry,contract}:null;
+}
+/** A contract the session's caller may use, by name, with its catalogue entry; null when it is not in that caller's
+ * catalogue this turn. For the agent runner (core/agent-run, slice S4), which prepares a change through the
+ * checkpoint's mandate path and so needs the contract a session already admitted, never one looked up by name alone. */
+export function sessionTool(session:ToolSession,name:string):Resolved|null{
+ return typeof name==='string'?resolve(boundSession(session).byName,name):null;
 }
 const USE:Readonly<Record<ToolEffect,'read'|'preview'|'run'>>=Object.freeze({read:'read',preview:'preview',change:'run'});
 

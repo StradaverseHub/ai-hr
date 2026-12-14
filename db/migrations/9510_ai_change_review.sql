@@ -17,13 +17,21 @@
 -- own session (expired rows only), as 2000_teras_chats does. No policy calls a function with a column of the row.
 --
 -- Locks. Prepare holds Access shared (the path takes it) and a per-starter admission lock. Confirm takes, in order: the
--- contract owner's own lock in the owner's mode, the AI control check (joins the Access mode held, never upgrades), then
--- the record row FOR UPDATE NOWAIT (app.ai_change_review_lock). A refusal is recorded afterwards in its own short
+-- contract owner's own lock in the owner's mode (which must include Access), then the record row FOR UPDATE NOWAIT
+-- (app.ai_change_review_lock); the AI control check (joins the Access mode held, never upgrades) comes last, just
+-- before the write. A refusal is recorded afterwards in its own short
 -- transaction (app.ai_change_review_close, row lock NOWAIT only). The retention tick takes prepared rows with SKIP
 -- LOCKED and never waits on a row being confirmed.
 --
 -- Errors: 42501 not yours, not found or not admitted; 22023 malformed; 54000 admission bound; 55P03 busy (NOWAIT);
--- 0A000 an answer this release does not carry out ("do it" arrives with S4).
+-- 0A000 an answer this function does not carry out ("do it" is a mandate run's only, through S4's acting definers in 9520).
+--
+-- Folded in by S4 before 9510 was applied anywhere (ADR 2026-12-14, S4 addendum, "S3 changes"): a session acting for
+-- an agent under a mandate (the transaction-local app.ai_agent_acting value, 9520) is refused by every person path
+-- here; this prepare records person runs only (mandate records are written by 9520's acting definers, admitted per
+-- mandate); a mandate run may hold a prepared "do it" with its sealed input and reviewed digest; an agent's commit is
+-- decided_as 'agent' with the mandate version it acted under; the readers refuse an acting session; and an undo of an
+-- agent's change is refused once seven days have passed since it was decided.
 CREATE TABLE app.ai_change_review (
  id uuid PRIMARY KEY,
  tenant_id uuid NOT NULL REFERENCES public.tenant(id) ON DELETE CASCADE,
@@ -78,6 +86,8 @@ CREATE TABLE app.ai_change_review (
  decided_at timestamptz,
  decided_by_user_id uuid,
  decided_as text CHECK(decided_as IN ('starter','approver','agent')),
+ -- The mandate version an agent's commit acted under (S4). Only an agent's decision carries one.
+ mandate_version integer CHECK(mandate_version>=1),
  receipt_kind text CHECK(receipt_kind ~ '^[a-z][a-z0-9_]{0,59}$'),
  receipt_target_id uuid,
  receipt_event_id uuid,
@@ -108,8 +118,13 @@ CREATE TABLE app.ai_change_review (
   'affects_many','unusual','outside_text')),
  -- The record's lifecycle. A refusal by the rule is closed at birth; prepared → committed, declined, expired or refused.
  CHECK(answer<>'refuse' OR state='refused'),
- CHECK(state<>'prepared' OR (answer IN ('ask_me','send_to_approver') AND company_id IS NOT NULL)),
- CHECK(answer<>'ask_me' OR erased_at IS NOT NULL OR reviewed_digest IS NOT NULL),
+ CHECK(state<>'prepared' OR ((answer IN ('ask_me','send_to_approver') OR (answer='do_it' AND run_kind='mandate')) AND company_id IS NOT NULL)),
+ CHECK(answer NOT IN ('ask_me','do_it') OR erased_at IS NOT NULL OR reviewed_digest IS NOT NULL),
+ -- "Do it" is a mandate run's only, and only an agent decides it; an agent decides nothing else.
+ CHECK(answer<>'do_it' OR run_kind='mandate'),
+ CHECK(decided_as IS DISTINCT FROM 'agent' OR (answer='do_it' AND run_kind='mandate')),
+ CHECK(answer<>'do_it' OR decided_as IS NULL OR decided_as='agent'),
+ CHECK((decided_as IS NOT DISTINCT FROM 'agent')=(mandate_version IS NOT NULL)),
  CHECK(answer<>'send_to_approver' OR reviewed_digest IS NULL),
  CHECK((state='prepared')=(closed_at IS NULL)),
  CHECK((state IN ('committed','declined'))=(decided_at IS NOT NULL AND decided_by_user_id IS NOT NULL AND decided_as IS NOT NULL)),
@@ -176,7 +191,7 @@ CREATE INDEX ai_change_review_approver_due ON app.ai_change_review_approver(expi
 -- change, the subject may be filled in once at commit (the owner creates it), and expiry needs the clock to agree.
 CREATE FUNCTION app.ai_change_review_guard() RETURNS trigger
  LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE closing text[]:=ARRAY['state','closed_reason','closed_at','decided_at','decided_by_user_id','decided_as','confirm_key',
+DECLARE closing text[]:=ARRAY['state','closed_reason','closed_at','decided_at','decided_by_user_id','decided_as','mandate_version','confirm_key',
  'receipt_kind','receipt_target_id','receipt_event_id','subject_kind','subject_id','subject_employment_id'];
  wiping text[]:=ARRAY['intent_digest','reviewed_digest','prepare_key','erased_at','state','closed_reason','closed_at'];
 BEGIN
@@ -286,12 +301,13 @@ CREATE POLICY ai_change_review_approver_expired_owner_close ON app.ai_change_rev
  WITH CHECK (state='stale' AND expires_at<=now());
 --> statement-breakpoint
 -- A person's session for the confirm-side definers: a login with a current principal snapshot, never the agent
--- principal, read committed and read-write. Returns the login.
+-- principal and never a session acting for an agent (9520), read committed and read-write. Returns the login.
 CREATE FUNCTION app._ai_change_review_person() RETURNS uuid
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();
 BEGIN
  IF t IS NULL OR u IS NULL OR app.current_agent_principal() IS NOT NULL OR app.principal_snapshot_current() IS NOT TRUE
+  OR nullif(current_setting('app.ai_agent_acting',true),'') IS NOT NULL
   OR current_setting('transaction_isolation')<>'read committed' OR current_setting('transaction_read_only')<>'off' THEN
   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
  RETURN u;
@@ -305,7 +321,7 @@ REVOKE ALL ON FUNCTION app._ai_change_review_person() FROM PUBLIC,ai_hr_app;
 CREATE FUNCTION app.ai_change_review_prepare(p_record jsonb,p_kid text,p_wrapped_dek text,p_ciphertext text,p_approvers jsonb)
  RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();a uuid:=app.current_agent_principal();
- m public.teras_mandate%ROWTYPE;r app.ai_change_review%ROWTYPE;starter uuid;v_identity uuid;v_key text;at_time timestamptz;
+ r app.ai_change_review%ROWTYPE;starter uuid;v_identity uuid;v_key text;at_time timestamptz;
  sealed boolean;approvers integer;
  keys text[]:=ARRAY['id','contract','contractRevision','ruleVersion','unusualVersion','runKind','runId','runStep','mandateId',
   'companyId','subjectKind','subjectId','subjectEmploymentId','undo','movesMoney','affects','regulated','unusual','outsideText',
@@ -326,19 +342,14 @@ BEGIN
    AND jsonb_typeof(p_record->k) NOT IN ('string','null')) THEN
   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='22023';END IF;
  IF p_record->>'answer'='do_it' THEN RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='0A000';END IF;
- -- Who asked. A person run is the login itself; a mandate run is the tenant's agent principal under a mandate of this
- -- tenant, whose grantor is the starter. "Covers" must agree with the mandate row now.
+ -- Who asked: a person run is the login itself, never a session acting for an agent. Mandate runs are recorded only by
+ -- 9520's acting definers (app.ai_change_review_prepare_acting), so this function refuses them.
  IF p_record->>'runKind'='person' THEN
-  IF u IS NULL OR a IS NOT NULL OR app.principal_snapshot_current() IS NOT TRUE OR p_record->>'mandateId' IS NOT NULL THEN
+  IF u IS NULL OR a IS NOT NULL OR app.principal_snapshot_current() IS NOT TRUE OR p_record->>'mandateId' IS NOT NULL
+   OR nullif(current_setting('app.ai_agent_acting',true),'') IS NOT NULL THEN
    RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
   starter:=u;v_identity:=NULL;
- ELSIF p_record->>'runKind'='mandate' THEN
-  IF a IS NULL OR p_record->>'mandateId' IS NULL THEN RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
-  SELECT * INTO m FROM public.teras_mandate WHERE tenant_id=t AND id=(p_record->>'mandateId')::uuid;
-  IF NOT FOUND OR (p_record->>'runState'='mandate_covers' AND (m.revoked_at IS NOT NULL
-   OR clock_timestamp()<m.valid_from OR clock_timestamp()>=m.valid_until)) THEN
-   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
-  starter:=m.grantor_user_id;v_identity:=m.agent_identity_id;
+ ELSIF p_record->>'runKind'='mandate' THEN RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';
  ELSE RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='22023';END IF;
  -- No new sealed input inside a person erasure.
  IF EXISTS(SELECT 1 FROM app.assistant_review_erasure_intent i WHERE i.xact_id=pg_current_xact_id() AND i.tenant_id=t) THEN
@@ -360,18 +371,21 @@ BEGIN
   OR (p_record->>'answer'='send_to_approver') IS DISTINCT FROM (p_approvers IS NOT NULL) THEN
   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='22023';END IF;
  at_time:=clock_timestamp();
- -- Admission, per starter: at most 20 open records and 60 records in any ten minutes. SQL owns every time.
- IF (SELECT count(*) FROM app.ai_change_review WHERE tenant_id=t AND starter_user_id=starter
+ -- Admission, per starter: at most 20 open records and 60 records in any ten minutes, of the starter's own person runs
+ -- (cards of a mandate they granted are admitted per mandate, 9520). SQL owns every time.
+ IF (SELECT count(*) FROM app.ai_change_review WHERE tenant_id=t AND starter_user_id=starter AND run_kind='person'
    AND created_at>at_time-interval '72 hours' AND state='prepared' AND expires_at>at_time)>=20
-  OR (SELECT count(*) FROM app.ai_change_review WHERE tenant_id=t AND starter_user_id=starter
+  OR (SELECT count(*) FROM app.ai_change_review WHERE tenant_id=t AND starter_user_id=starter AND run_kind='person'
    AND created_at>at_time-interval '10 minutes')>=60 THEN
   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='54000';END IF;
  -- Ids the owner resolved must belong to this tenant.
  IF (p_record->>'companyId' IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.company c WHERE c.id=(p_record->>'companyId')::uuid AND c.tenant_id=t))
   OR (p_record->>'subjectEmploymentId' IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.employment e
    WHERE e.id=(p_record->>'subjectEmploymentId')::uuid AND e.tenant_id=t))
+  -- An undo names a committed change; one an agent decided is undoable for seven days from its decision (S4, question 6).
   OR (p_record->>'undoesReviewId' IS NOT NULL AND NOT EXISTS(SELECT 1 FROM app.ai_change_review o
-   WHERE o.tenant_id=t AND o.id=(p_record->>'undoesReviewId')::uuid AND o.state='committed')) THEN
+   WHERE o.tenant_id=t AND o.id=(p_record->>'undoesReviewId')::uuid AND o.state='committed'
+    AND (o.decided_as IS DISTINCT FROM 'agent' OR clock_timestamp()<o.decided_at+interval '7 days'))) THEN
   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
  INSERT INTO app.ai_change_review(id,tenant_id,company_id,contract,contract_revision,rule_version,unusual_version,run_kind,run_id,
   run_step,mandate_id,agent_identity_id,starter_user_id,subject_kind,subject_id,subject_employment_id,undo,moves_money,affects,
@@ -386,7 +400,7 @@ BEGIN
   (p_record->>'otherDecider')::boolean,p_record->>'runState',p_record->>'answer',p_record->>'reason',
   CASE WHEN sealed THEN 'prepared' ELSE 'refused' END,p_record->>'intentDigest',p_record->>'reviewedDigest',v_key,
   (p_record->>'aiGeneration')::integer,at_time,
-  at_time+CASE WHEN p_record->>'answer'='send_to_approver' OR p_record->>'runKind'='mandate' THEN interval '72 hours' ELSE interval '10 minutes' END,
+  at_time+CASE WHEN p_record->>'answer'='send_to_approver' THEN interval '72 hours' ELSE interval '10 minutes' END,
   CASE WHEN sealed THEN NULL ELSE at_time END,(p_record->>'undoesReviewId')::uuid)
  RETURNING * INTO r;
  IF sealed THEN
@@ -452,8 +466,9 @@ REVOKE ALL ON FUNCTION app.ai_change_review_nominate(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.ai_change_review_nominate(uuid) TO ai_hr_app;
 --> statement-breakpoint
--- Confirm step 3: the record row, FOR UPDATE NOWAIT, after the owner's lock and the AI control check. Refuses unless the
--- transaction already holds Access (in any mode), so the row is never locked first.
+-- Confirm step 2: the record row, FOR UPDATE NOWAIT, after the owner's lock (the AI control check comes last, before the
+-- write). Refuses unless the transaction already holds Access (in any mode), which the owner's lock must take, so the
+-- row is never locked first.
 CREATE FUNCTION app.ai_change_review_lock(p_id uuid) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();u uuid:=app._ai_change_review_person();r app.ai_change_review%ROWTYPE;part text;
@@ -584,6 +599,7 @@ CREATE FUNCTION app.ai_change_review_mine(p_waiting_only boolean,p_before_create
   FROM app.ai_change_review r
   WHERE r.tenant_id=(SELECT app.current_tenant_id()) AND r.starter_user_id=(SELECT app.current_user_id())
    AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.principal_snapshot_current()) IS TRUE
+   AND (SELECT nullif(current_setting('app.ai_agent_acting',true),'')) IS NULL
    AND (p_waiting_only IS NOT TRUE OR (r.state='prepared' AND r.expires_at>now()))
    AND (p_before_created IS NULL OR (r.created_at,r.id)<(p_before_created,p_before_id))
   ORDER BY r.created_at DESC,r.id DESC LIMIT least(greatest(coalesce(p_limit,50),1),100)) x
@@ -601,6 +617,7 @@ CREATE FUNCTION app.ai_change_review_to_approve(p_before_created timestamptz,p_b
   FROM app.ai_change_review_approver a JOIN app.ai_change_review r ON r.tenant_id=a.tenant_id AND r.id=a.review_id
   WHERE a.tenant_id=(SELECT app.current_tenant_id()) AND a.approver_user_id=(SELECT app.current_user_id()) AND a.state='open'
    AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.principal_snapshot_current()) IS TRUE
+   AND (SELECT nullif(current_setting('app.ai_agent_acting',true),'')) IS NULL
    AND r.state='prepared' AND r.expires_at>now()
    AND (p_before_created IS NULL OR (r.created_at,r.id)<(p_before_created,p_before_id))
   ORDER BY r.created_at DESC,r.id DESC LIMIT least(greatest(coalesce(p_limit,50),1),100)) x
@@ -619,6 +636,7 @@ CREATE FUNCTION app.ai_change_review_admin(p_company uuid,p_before_created times
   FROM app.ai_change_review r
   WHERE r.tenant_id=(SELECT app.current_tenant_id()) AND (SELECT app.current_user_id()) IS NOT NULL
    AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.principal_snapshot_current()) IS TRUE
+   AND (SELECT nullif(current_setting('app.ai_agent_acting',true),'')) IS NULL
    AND ((SELECT app.is_group_admin()) OR r.company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[]))
    AND (p_company IS NULL OR r.company_id=p_company)
    AND (p_before_created IS NULL OR (r.created_at,r.id)<(p_before_created,p_before_id))
@@ -640,6 +658,7 @@ CREATE FUNCTION app.ai_change_review_card(p_id uuid) RETURNS jsonb
  LEFT JOIN app.ai_change_review_approver a ON a.tenant_id=r.tenant_id AND a.review_id=r.id AND a.approver_user_id=(SELECT app.current_user_id())
  WHERE r.tenant_id=(SELECT app.current_tenant_id()) AND r.id=p_id AND (SELECT app.current_user_id()) IS NOT NULL
   AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.principal_snapshot_current()) IS TRUE
+   AND (SELECT nullif(current_setting('app.ai_agent_acting',true),'')) IS NULL
   AND (r.starter_user_id=(SELECT app.current_user_id()) OR a.approver_user_id IS NOT NULL OR (SELECT app.is_group_admin())
    OR r.company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[]))
 $$;
