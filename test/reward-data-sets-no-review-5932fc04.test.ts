@@ -63,6 +63,8 @@ beforeAll(async()=>{
  const staff=[await actor('Fictional Nadia One'),await actor('Fictional Kumar Two')];
  await raw(async tx=>{
   await tx.execute(sql`insert into reward_setup_grant(tenant_id,user_id,role,valid_from,created_by,reason) values(${b.tenantId}::uuid,${gr.userId}::uuid,'gr','2000-01-01',${b.adminUserId}::uuid,'Fictional whole-group Group Rewards editor')`);
+  // The whole-group Group Rewards role on Access › Users (reward_group_role_grant), which also opens IR / ER cases.
+  await tx.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${b.tenantId}::uuid,${gr.userId}::uuid,'gr',true,1)`);
   const [company]=await tx.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Data Sets Sdn Bhd'}).returning();companyB=company.id;
   const [bu]=await tx.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'DS-A',name:'Fictional data sets unit'}).returning();
   const [cycle]=await tx.insert(schema.rewardCycle).values({tenantId:b.tenantId,name:`Fictional ${thisYear} annual`,year:thisYear,createdBy:gr.userId}).returning();
