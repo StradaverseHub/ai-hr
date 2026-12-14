@@ -4,20 +4,24 @@
  * fragments). Model content and every other argument are never released. ReplyRelease sends decoded reply text only
  * when all of these hold:
  *  1. whole sentences only, split as the overclaim check splits (reply-checks.ts SENTENCE_BREAK); the open sentence and
- *     its last token wait;
- *  2. a token that contains a digit is sent only once a later complete token without a digit has arrived. Every
- *     identifier pattern continues past its first digit only through digits, a single space or hyphen, or letters of
- *     the same token, so that later token ends every match the digit could belong to, lookahead included;
+ *     its last token wait. A bare line break (not after . ! or ?) ends a sentence only once the token after it is
+ *     complete and has no digit;
+ *  2. a held token is sent only once a later complete token arrives that is not held and cannot join a label to its
+ *     digits (reply-checks.ts IDENTIFIER_LEADS). Held: a token with a digit, a token ending in a tax-file prefix, and a
+ *     token holding a tax, EPF or SOCSO label. Every identifier pattern reaches across whitespace only from such a
+ *     token, and only through digits, a single space or hyphen, or joining tokens, so that later token ends every
+ *     match a held token could begin or belong to, lookahead included. No part of an identifier, its label included,
+ *     is sent;
  *  3. screenIdentifiers runs over all the text received so far before every release, not only over the new part. One
  *     hit stops the attempt: nothing more from it is sent;
  *  4. the reply checks pass on everything to be sent (the caller's `passes`, the runner's own judge context);
  *  5. placeholders are restored piece by piece with the caller's `restore` (the runner's restoreFigures and permitted
  *     set). A placeholder contains a digit and no space, so rules 1 and 2 hold it until it is complete.
- * Label words before a value ("EPF no.") may be sent; a value never is. At the end of the call, finish() compares the
- * sent text with the checked reply: any difference (a failed check, a duplicate `reply` key, a cut-off answer) asks the
- * caller to retract. test/harness-stream-release.test.ts proves rules 2 and 3 over every chunking of a corpus.
+ * At the end of the call, finish() compares the sent text with the checked reply: any difference (a failed check, a
+ * duplicate `reply` key, a cut-off answer) asks the caller to retract. test/harness-stream-release.test.ts proves rules
+ * 1 to 3 over every chunking of a corpus, against each identifier match from its start.
  * Pure: no clock, no I/O, no model. */
-import {SENTENCE_BREAK,screenIdentifiers} from './reply-checks';
+import {IDENTIFIER_LEADS,SENTENCE_BREAK,screenIdentifiers} from './reply-checks';
 import type {ModelStreamEvent} from './model-client';
 
 /** A reply attempt longer than this is not released while it streams; finish() still handles it. */
@@ -120,6 +124,8 @@ export type ReleaseEnd=Readonly<{retract:boolean;text:string}>;
 export type ReleaseStop='identifier'|'check'|'length';
 
 const DIGIT=/[0-9]/;
+/** Rule 2: a token an identifier may begin in, or continue through, across whitespace. */
+const held=(token:string)=>DIGIT.test(token)||IDENTIFIER_LEADS.prefix.test(token)||IDENTIFIER_LEADS.label.test(token);
 
 /** One reply attempt. Push decoded reply text as it arrives; each push returns the restored text that may be shown now. */
 export class ReplyRelease{
@@ -153,42 +159,49 @@ export class ReplyRelease{
   return Object.freeze({retract:shown,text:this.checks.restore(accepted)});
  }
  /** The furthest sentence end (rule 1) that rule 2 allows, or the text already sent. Linear in the text received.
-  * Rule 2: a token with a digit is closed when a later complete token (one followed by whitespace) has no digit. If the
-  * last digit token before a sentence end is closed, so is every earlier one; so the limit is the start of the first
-  * digit token after the last complete digit-free token, and a sentence end (which is the start of the next token)
-  * may be used only up to it. */
+  * A token is complete once whitespace follows it. A complete token that is neither held nor joining closes every held
+  * token before it, so the limit is the start of the first held token after the last closing token; a sentence end (the
+  * start of the next token) may be used only up to it. */
  private boundary():number{
-  const tokens=[...this.text.matchAll(/\S+/g)];
+  const text=this.text,tokens=[...text.matchAll(/\S+/g)];
+  const complete=(i:number)=>(tokens[i].index??0)+tokens[i][0].length<text.length;
   let closer=-1;
-  for(let i=tokens.length-1;i>=0;i--){
-   const token=tokens[i];
-   if((token.index??0)+token[0].length<this.text.length&&!DIGIT.test(token[0])){closer=i;break;}
-  }
-  let limit=this.text.length;
-  for(let i=closer+1;i<tokens.length;i++)if(DIGIT.test(tokens[i][0])){limit=tokens[i].index??0;break;}
-  const visible=this.text.search(/\S/);
+  for(let i=tokens.length-1;i>=0;i--)if(complete(i)&&!held(tokens[i][0])&&!IDENTIFIER_LEADS.joining.test(tokens[i][0])){closer=i;break;}
+  let limit=text.length;
+  for(let i=closer+1;i<tokens.length;i++)if(held(tokens[i][0])){limit=tokens[i].index??0;break;}
+  const visible=text.search(/\S/);
+  const startsAt=new Map(tokens.map((token,i)=>[token.index??0,i]));
   let best=this.sent;
-  for(const match of this.text.matchAll(new RegExp(SENTENCE_BREAK.source,'g'))){
-   const end=(match.index??0)+match[0].length;
+  for(const match of text.matchAll(new RegExp(SENTENCE_BREAK.source,'g'))){
+   const at=match.index??0,end=at+match[0].length;
    if(end>limit)break;
-   if(end>best&&visible>=0&&visible<end)best=end;
+   if(end<=best||visible<0||visible>=end)continue;
+   // A bare line break may part a tax-file prefix from its digits: it ends a sentence only once the next token is
+   // complete and has no digit.
+   if(!/[.!?]/.test(text[at-1]??'')){const next=startsAt.get(end);if(next===undefined||!complete(next)||DIGIT.test(tokens[next][0]))continue;}
+   best=end;
   }
   return best;
  }
 }
 
-/** One model call's final answer, followed from its stream: the first tool call named `finalTool` is decoded and released.
- * Every other call, and model content, is ignored. */
+/** One model call's final answer, followed from its stream: the first tool call whose first fragment names `finalTool` is
+ * decoded and released. Every other call, and model content, is ignored. */
 export class FinalAnswerStream{
- private index:number|null=null;private readonly decoder=new ReplyFieldDecoder();private readonly release:ReplyRelease;
+ private index:number|null=null;private readonly ignored=new Set<number>();
+ private readonly decoder=new ReplyFieldDecoder();private readonly release:ReplyRelease;
  constructor(private readonly finalTool:string,checks:ReleaseChecks){this.release=new ReplyRelease(checks);}
  get shown():boolean{return this.release.shown;}
  get stopped():ReleaseStop|null{return this.release.stopped;}
  /** Restored text that may be shown now, or ''. */
  event(event:ModelStreamEvent):string{
   if(event.kind!=='tool_arguments')return '';
-  if(this.index===null&&event.name===this.finalTool)this.index=event.index;
-  if(event.index!==this.index)return '';
+  if(event.index!==this.index){
+   // Followed only from its first fragment: a call first seen without the name, or under another name, is never
+   // followed, so decoding never starts in the middle of its arguments.
+   if(this.index!==null||this.ignored.has(event.index)||event.name!==this.finalTool){this.ignored.add(event.index);return '';}
+   this.index=event.index;
+  }
   return this.release.push(this.decoder.push(event.fragment));
  }
  finish(accepted:string|null):ReleaseEnd{return this.release.finish(accepted);}

@@ -11,12 +11,12 @@
  * chunking, into a prefix of the reply. Pushing each prefix of the reply on its own, into a fresh release, therefore
  * bounds every chunking there is; the seeded random chunkings below then exercise the whole path end to end.
  *
- * "Identifier value" is measured against every identifier pattern applied independently to the whole reply (a superset
- * of what the sequential screen finds): from the start of the token holding the match's first digit, or from the match's
- * start when it has no digit. Label words before a value ("EPF no.") may be released. Fictional values only. */
+ * Identifiers are measured against every identifier pattern applied independently to the whole reply (a superset of
+ * what the sequential screen finds), from each match's own start: no part of a match, its label or prefix included, may
+ * be released. Fictional values only. */
 import {describe,expect,it} from 'vitest';
 import {FinalAnswerStream,ReplyFieldDecoder,ReplyRelease,type ReleaseChecks} from '../core/harness/stream-release';
-import {IDENTIFIER_PATTERNS,SENTENCE_BREAK,checkReply,screenIdentifiers} from '../core/harness/reply-checks';
+import {IDENTIFIER_LEADS,IDENTIFIER_PATTERNS,SENTENCE_BREAK,checkReply,screenIdentifiers} from '../core/harness/reply-checks';
 import {HARNESS_SPEC} from '../core/harness/spec';
 
 const PLACEHOLDER=/\{\{[FT]\d+\}\}/g;
@@ -43,22 +43,17 @@ const PLAIN=['You have {{F1}} of annual leave left. Your claim of {{F2}} waits f
 const CORPUS=[...IDENTIFIERS.flatMap(id=>TEMPLATES.map(template=>template.replace('{id}',id))),...PLAIN,
  // Adversarial: label and value split by a sentence break; values that grow digit by digit; a value at the very end.
  'Your EPF no. 12345678 is set.','Your tax no.\n123456789 is set.','Account 12345. 67890 12345 678 is new.','Call 012. 3456789 later.',
- 'Code 1234 5678 9012 3456 end.','Number 0123456789','Two: 0123456789 and 9876543210. Done.','ID 900101-14-5678.','x 1 2 3 4 5 6 7 8 9 0 1 2 y.'];
+ 'Code 1234 5678 9012 3456 end.','Number 0123456789','Two: 0123456789 and 9876543210. Done.','ID 900101-14-5678.','x 1 2 3 4 5 6 7 8 9 0 1 2 y.',
+ // Review of steps 1-2: a prefix or label parted from its digits by a line break or by joining words.
+ 'Your tax file is SG\n12345678 on record.','TIN: AB\n1234567 ok.','Ref D\n123456789 ok.','Ref d 123456789 ok.','Ask file-SG\n12345678 here.',
+ 'Done.\nPT\n12345678 next.','Number C\n12345678. Done.','Bring the le 12345678 file.','Your EPF\nno. 12345678 ok.','SOCSO\n#\nA12345678 is it.',
+ 'tax\nno.\n:\nAB\n1234567 done.','KWSP ahli no.: 123456789 noted.','cukai nombor\nAB 1234567 ok.','PERKESO no.\nA12345678 ok.',
+ 'EPF membership no.\n123456 fine.','Your TIN is set.\nThanks for asking.','Tax relief applies. 12 days remain. Done.'];
 
-/** Where an identifier value starts, for every match of every pattern on its own: the start of the token holding its
- * first digit, or the match start. The released text must end at or before the earliest. */
-function protectedStart(reply:string):number{
- let first=Number.POSITIVE_INFINITY;
- for(const [,pattern] of IDENTIFIER_PATTERNS){
-  for(const match of reply.matchAll(new RegExp(pattern.source,pattern.flags.includes('g')?pattern.flags:pattern.flags+'g'))){
-   const start=match.index??0,digit=match[0].search(/[0-9]/);
-   let at=digit<0?start:start+digit;
-   if(digit>=0)while(at>0&&!/\s/.test(reply[at-1]))at--;
-   first=Math.min(first,at);
-  }
- }
- return first;
-}
+/** Every match of every identifier pattern on its own, over the whole reply. */
+const matches=(reply:string)=>IDENTIFIER_PATTERNS.flatMap(([,pattern])=>[...reply.matchAll(new RegExp(pattern.source,pattern.flags.includes('g')?pattern.flags:pattern.flags+'g'))]);
+/** Where the earliest identifier match starts. The released text must end at or before it. */
+const protectedStart=(reply:string)=>Math.min(Number.POSITIVE_INFINITY,...matches(reply).map(match=>match.index??0));
 /** JSON encodings of one final answer: key orders, pretty printing, and every non-letter escaped as \uXXXX. */
 function encodings(reply:string):string[]{
  const escaped='"'+[...reply].map(char=>/[A-Za-z]/.test(char)?char:Array.from({length:char.length},(_,i)=>'\\u'+char.charCodeAt(i).toString(16).padStart(4,'0')).join('')).join('')+'"';
@@ -106,7 +101,7 @@ describe('the release rule over every chunking',()=>{
     const release=new ReplyRelease(checks),shown=release.push(reply.slice(0,length));
     expect(release.released.length,JSON.stringify({reply,length})).toBeLessThanOrEqual(limit);
     expect(reply.startsWith(release.released)).toBe(true);
-    expect(shown).not.toMatch(PLACEHOLDER);
+    expect(shown).not.toContain('{{');expect(shown).not.toContain('}}');
     if(shown)releases++;
    }
   }
@@ -124,14 +119,55 @@ describe('the release rule over every chunking',()=>{
     parts.forEach((fragment,i)=>{sent+=stream.event({kind:'tool_arguments',index:0,name:i===0?'final_answer':null,fragment});});
     const unrestored=raw.join('');
     const label=JSON.stringify({reply,encoded,parts});
-    expect(unrestored.length,label).toBeLessThanOrEqual(limit);expect(reply.startsWith(unrestored),label).toBe(true);expect(sent,label).not.toMatch(PLACEHOLDER);
+    expect(unrestored.length,label).toBeLessThanOrEqual(limit);expect(reply.startsWith(unrestored),label).toBe(true);expect(sent,label).not.toContain('{{');expect(sent,label).not.toContain('}}');
     // Every piece handed to restoration holds whole placeholders only.
-    for(const piece of raw)expect(piece.replace(PLACEHOLDER,'')).not.toMatch(/\{\{[FT]?\d*$|^[FT]?\d*\}\}/);
+    for(const piece of raw)expect(piece.replace(PLACEHOLDER,''),label).not.toMatch(/\{\{|\}\}/);
     const end=stream.finish(accepted);
     if(accepted===null){expect(end).toEqual({retract:sent.length>0,text:''});continue;}
     expect(end.retract).toBe(false);expect(sent+end.text).toBe(restore(reply));
    }
   }
+ });
+});
+
+describe('what the rule holds back',()=>{
+ const held=(token:string)=>/[0-9]/.test(token)||IDENTIFIER_LEADS.prefix.test(token)||IDENTIFIER_LEADS.label.test(token);
+ it('starts every match that reaches its digits across whitespace in a held token, and crosses only joining or held ones',()=>{
+  let crossing=0;
+  for(const reply of CORPUS)for(const match of matches(reply)){
+   const digit=match[0].search(/[0-9]/);if(digit<0||!/\s/.test(match[0].slice(0,digit)))continue;crossing++;
+   const start=match.index??0,tokenStart=reply.slice(0,start).search(/\S*$/),before=reply.slice(tokenStart,start+digit);
+   const tokens=before.split(/\s+/).filter(Boolean),first=reply.slice(tokenStart).match(/^\S+/)![0];
+   expect(held(first),JSON.stringify({reply,match:match[0]})).toBe(true);
+   for(const token of tokens.slice(1))expect(held(token)||IDENTIFIER_LEADS.joining.test(token),JSON.stringify({reply,token})).toBe(true);
+  }
+  expect(crossing).toBeGreaterThan(30);
+ });
+ it('shows none of a prefix or label parted from its digits',()=>{
+  const shown=(text:string)=>new ReplyRelease(checks).push(text);
+  expect(shown('Your tax file is SG\n')).toBe('');expect(shown('Ref D\n')).toBe('');expect(shown('Fine. TIN: AB\n')).toBe('Fine. ');
+  expect(shown('Your EPF no. ')).toBe('');expect(shown('Thanks.\nPT\n')).toBe('Thanks.\n');
+  // Once a later word shows no value can follow, the sentence goes.
+  expect(shown('Your TIN is set.\nThanks for asking. ')).toBe('Your TIN is set.\nThanks for asking. ');
+ });
+});
+
+describe('following the final-answer call',()=>{
+ it('never follows a call first seen without its name, even when a later fragment names it',()=>{
+  const stream=new FinalAnswerStream('final_answer',checks);let sent='';
+  sent+=stream.event({kind:'tool_arguments',index:0,name:null,fragment:'{"note":'});
+  sent+=stream.event({kind:'tool_arguments',index:0,name:'final_answer',fragment:'{"reply":"Internal note. "},"reply":"Real."}'});
+  expect(sent).toBe('');
+  sent+=stream.event({kind:'tool_arguments',index:1,name:'final_answer',fragment:'{"reply":"Real answer. Done'});
+  expect(sent).toBe('Real answer. ');
+ });
+ it('follows only the first call named on its first fragment',()=>{
+  const stream=new FinalAnswerStream('final_answer',checks);let sent='';
+  sent+=stream.event({kind:'tool_arguments',index:0,name:'lookup',fragment:'{"reply":"Lookup. x'});
+  sent+=stream.event({kind:'tool_arguments',index:2,name:'final_answer',fragment:'{"reply":"First. x'});
+  sent+=stream.event({kind:'tool_arguments',index:3,name:'final_answer',fragment:'{"reply":"Second. x'});
+  sent+=stream.event({kind:'tool_arguments',index:2,name:null,fragment:' and more. y'});
+  expect(sent).toBe('First. x and more. ');
  });
 });
 

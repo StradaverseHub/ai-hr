@@ -72,6 +72,18 @@ const IDENTIFIERS:readonly (readonly [IdentifierKind,RegExp])[]=[
  ['phone',/(?<![\w+])(?:\+?84[- ]?|0)[35789]\d{2}[- ]?\d{3}[- ]?\d{3}(?![.,]?\d)/g],
  ['bank_account',/(?<!\d|\d[.,])\d{10,17}(?![.,]?\d)|(?<!\d|\d[.,])\d{4}[- ]\d{4}[- ]\d{4,9}(?![.,]?\d)|(?<!\d|\d[.,])\d{3}[- ]\d{6}[- ]\d{3}(?![.,]?\d)/g],
 ];
+/** AI-native S5: what may begin an identifier before its first digit and reach it across whitespace, for the streamed
+ * release (./stream-release.ts), which holds such a token back like a digit. `prefix`: a token ending in an LHDN file
+ * prefix as a whole word (the first tax pattern allows one whitespace, a line break included, before the digits).
+ * `label`: a token holding a tax, EPF or SOCSO label word. `joining`: a whole token that may stand between a label and
+ * its digits (no., number, ref, nombor, member, ahli, ':' or '#', a code of up to two letters), so it never shows that
+ * a held token's value cannot follow. Kept beside IDENTIFIERS: a pattern that gains a lead or a joining word adds it
+ * here. Case-insensitive like the patterns. */
+export const IDENTIFIER_LEADS=Object.freeze({
+ prefix:/\b(?:SG|OG|IG|C|D|E|F|J|TP|TA|TC|TN|TR|PT|LE)$/i,
+ label:/\b(?:tax|TIN|cukai|EPF|KWSP|SOCSO|PERKESO)/i,
+ joining:/^(?:member(?:ship)?|ahli)?(?:no\.?|number|ref(?:erence)?|nombor)?[:#]?[A-Z]{0,2}$/i,
+});
 /** Read-only, for the streamed-release property test (test/harness-stream-release.test.ts): it measures what was released
  * against these exact patterns. Nothing in product code may screen with anything but screenIdentifiers. */
 export const IDENTIFIER_PATTERNS:readonly (readonly [IdentifierKind,RegExp])[]=Object.freeze(IDENTIFIERS.map(([kind,pattern])=>Object.freeze([kind,new RegExp(pattern.source,pattern.flags)] as const)));
