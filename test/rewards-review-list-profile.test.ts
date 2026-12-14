@@ -16,6 +16,7 @@ import {configureRewardFixture,refreshRewardFixtureBudget} from './rewards-gover
 import {createApprovedRewardUnit} from './rewards-setup-fixture';
 import {migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
 import {closeAll,createAppUser,entitledCtx,owner,resetDb,seedBase,setModule} from './harness';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);afterEach(()=>vi.restoreAllMocks());
 it('profiles active and retained seated units with independent financial and privacy expectations',async()=>{
@@ -68,6 +69,10 @@ it('profiles active and retained seated units with independent financial and pri
   if(retained)await cancelRewardReview(admin,id,await revision(id),'Fictional prior-year review retained after cancellation');
   units.push(id);expectedStages.set(id,retained?'withdrawn':'draft');
  }
+ // Board 6b85f06a (9010): a Security Center administrator reads Rewards only through the HR Admin (Rewards) grant the
+ // carry-over keeps. Kept for the listed companies, it holds no Rewards role on these reviews, so the read stays
+ // metadata-only. (A whole-group HR Admin (Rewards) grant is itself a Rewards role without Review list rights.)
+ await keepCarriedRewardsAdmin({...seatless,grants:companyIds.map(companyId=>({role:'hr_admin',companyId}))});
  // Trace real application round trips. Every SQL string, parameter and result is forwarded unchanged.
  const nativeBegin=client.begin.bind(client);let active=false,counts:Record<string,number>={};
  const add=(key:string)=>counts[key]=(counts[key]??0)+1;

@@ -429,10 +429,10 @@
     "attendanceClock": "Chấm công trên web",
     "attendanceRecords": "Hồ sơ",
     "myRecords": "Tổng quan chấm công",
-    "attendanceRequest": "Bất thường chấm công",
+    "attendanceRequest": "Yêu cầu ngoại lệ",
     "planOvertime": "Tự đăng ký làm thêm giờ",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
-    "myAttendanceRequestStatus": "Đề nghị của tôi",
+    "myAttendanceRequestStatus": "Trạng thái phê duyệt",
     "myRoster": "Lịch ca của tôi",
     "attendanceImport": "Nhập dữ liệu chấm công",
     "mobilePreview": "Ứng dụng di động",
@@ -4926,7 +4926,7 @@
       "cancel": "Hủy",
       "reject": "Từ chối",
       "rejectedSaved": "Đã từ chối yêu cầu.",
-      "noApplications": "Không có yêu cầu bất thường cho nhân viên và ngày này.",
+      "noApplications": "Không có yêu cầu ngoại lệ cho nhân viên và ngày này.",
       "detected": "Phát hiện: {type}. Đây là trạng thái tính toán, tách biệt với yêu cầu đã gửi.",
       "saveFailed": "Không thể xác nhận lưu. Tải lại ngày trước khi thử lại."
     },
@@ -4948,7 +4948,7 @@
     "daySecClock": "Dữ liệu chấm công",
     "daySecClockBreak": "Ngày chấm công và thời gian nghỉ",
     "daySecEmployee": "Thông tin nhân viên",
-    "daySecIrregular": "Bất thường chấm công",
+    "daySecIrregular": "Yêu cầu ngoại lệ",
     "daySecOt": "Tăng ca",
     "daySecShift": "Chi tiết ca",
     "dayShiftLabel": "Ca",
@@ -5835,7 +5835,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "Bất thường chấm công",
+    "attendanceRequest": "Yêu cầu ngoại lệ",
     "requestsDescription": "Gửi yêu cầu điều chỉnh chấm công hoặc tăng ca. Mỗi yêu cầu sẽ được chuyển đến người phê duyệt của bạn.",
     "overtimeRequest": "Yêu cầu tăng ca",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -6039,10 +6039,19 @@
     "maColType": "Loại",
     "maColAsked": "Nội dung đề nghị",
     "maColSubmitted": "Ngày gửi",
+    "maColAttendanceDate": "Ngày chấm công",
+    "maSubmittedFrom": "Gửi từ ngày",
+    "maSubmittedTo": "Gửi đến ngày",
+    "maSubmittedSearch": "Tìm kiếm",
+    "maSubmittedClear": "Xóa bộ lọc",
+    "maSubmittedReversed": "Gửi từ ngày không được sau Gửi đến ngày.",
+    "maSubmittedInvalid": "Ngày không hợp lệ đã bị bỏ qua. Hãy chọn lại từ lịch.",
+    "maNoRequestsInRange": "Không có đề nghị nào được gửi trong khoảng ngày này.",
+    "maSortedBySubmitted": "Sắp xếp theo ngày gửi, mới nhất trước.",
     "maNoRequests": "Bạn chưa gửi đề nghị chấm công nào.",
     "maExportExcel": "Xuất ra Excel",
     "maExportNone": "Không có bản ghi nào để xuất",
-    "maTooManyRequests": "Bạn có hơn {ceiling} đề nghị, nhiều hơn số mà trang này có thể hiển thị một lúc. Hãy chọn một trạng thái ở trên để thu hẹp danh sách.",
+    "maTooManyRequests": "Bạn có hơn {ceiling} đề nghị, nhiều hơn số mà trang này có thể hiển thị một lúc. Hãy chọn một trạng thái hoặc thu hẹp khoảng ngày gửi ở trên.",
     "maAttachmentOnRequest": "Xem tệp đính kèm",
     "maCancelRequest": "Huỷ",
     "maKindOther": "Đề nghị chấm công",
@@ -6056,9 +6065,9 @@
     "maFoundShort": "Ít hơn số giờ theo lịch",
     "maAskedOvertime": "Tăng ca {hours}",
     "maAskedTimes": "Vào {in} · Ra {out}",
-    "myAttendanceRequestStatus": "Đề nghị của tôi",
+    "myAttendanceRequestStatus": "Trạng thái phê duyệt",
     "myAttendanceRequestStatusHelp": "Mọi đề nghị chấm công bạn đã gửi, và kết quả của chúng.",
-    "maSeeRequestStatus": "Xem trạng thái đề nghị của tôi",
+    "maSeeRequestStatus": "Xem trạng thái phê duyệt",
     "maClose": "Đóng",
     "maCancel": "Huỷ",
     "sharedLeaveGroups": {
@@ -11114,7 +11123,13 @@
       "maybankLhdn": "Maybank2E-RC V7.4 · LHDN",
       "maybankLhdnDesc": "Tệp V7.4 phân tách bằng dấu gạch đứng từ bảng lương đã lưu, dùng tài khoản thanh toán đã cấu hình của [[legalEntity.oneLower]] này.",
       "maybankZakat": "Maybank2E-RC V7.4 · Zakat",
-      "maybankZakatDesc": "Tệp V7.4 phân tách bằng dấu gạch đứng từ bảng lương đã lưu, dùng tài khoản thanh toán đã cấu hình của [[legalEntity.oneLower]] này."
+      "maybankZakatDesc": "Tệp V7.4 phân tách bằng dấu gạch đứng từ bảng lương đã lưu, dùng tài khoản thanh toán đã cấu hình của [[legalEntity.oneLower]] này.",
+      "allianceSalaryBp": "Alliance BizSmart · Lương (Lương / Thanh toán hàng loạt, văn bản)",
+      "allianceSalaryBpDesc": "Tệp văn bản BP_ từ bảng lương đã lưu, dùng tài khoản Alliance Bank của [[legalEntity.oneLower]] này và cài đặt tệp của nó.",
+      "allianceSalarySbp": "Alliance BizSmart · Lương (Thanh toán đơn lẻ hàng loạt, văn bản)",
+      "allianceSalarySbpDesc": "Tệp văn bản SBP_ từ bảng lương đã lưu, dùng tài khoản Alliance Bank của [[legalEntity.oneLower]] này và cài đặt tệp của nó.",
+      "allianceLhdn": "Alliance BizSmart · LHDN / PCB (văn bản)",
+      "allianceLhdnDesc": "Tệp tải lên PCB và CP38 từ bảng lương đã lưu, dùng tài khoản đã chọn cho LHDN."
     },
     "payslipInformation": {
       "employee": "Tên nhân viên",
@@ -15381,7 +15396,7 @@
         "eligibility": "Ai được nghỉ loại này. Để trống một trường nghĩa là không giới hạn.",
         "entitlement": "Bao nhiêu ngày, và ai áp dụng bảng định mức nào.",
         "application": "Những điều kiện đơn xin nghỉ loại này phải đáp ứng. Mỗi thẻ lưu riêng.",
-        "approvers": "Các thiết lập phê duyệt thuộc về chính loại nghỉ phép. Chuỗi phê duyệt được tạo và gán ở màn hình Chuỗi phê duyệt."
+        "approvers": "Ai duyệt đơn của loại nghỉ phép này: quy tắc đầu tiên phù hợp với nhân viên và độ dài đơn sẽ chọn mẫu phê duyệt. Mẫu được tạo trên màn hình Chuỗi phê duyệt."
       },
       "entitlementStep": {
         "schemeExplainer": "Điều kiện (thẻ Ai đủ điều kiện) quyết định nhân viên có được nghỉ loại phép này hay không. Chế độ phúc lợi quyết định nhân viên nhận BẢNG định mức nào khi có nhiều hơn một bảng; người không được chế độ nào áp dụng sẽ nhận bảng định mức mặc định chỉ định ở đây."
@@ -17584,8 +17599,6 @@
     "escalationSpecificRole": "Một vai trò phê duyệt cụ thể",
     "escalationRole": "Vai trò phê duyệt",
     "escalationNotifyNote": "Cảnh báo leo thang được gửi tới chuông thông báo.",
-    "templateCreationTitle": "Tạo mẫu phê duyệt",
-    "templateCreationHint": "Xây dựng luồng phê duyệt dùng lại được cùng các bước của nó tại đây.",
     "multiStepNote": "Mẫu có từ hai bước trở lên là phê duyệt nhiều bước; mẫu một bước là một người phê duyệt. Mẫu bạn gán sẽ quyết định — không có công tắc riêng theo [[legalEntity.oneLower]].",
     "assignmentTemplateTitle": "Mẫu gán",
     "assignmentTemplateHint": "Quyết định mỗi luồng phê duyệt áp dụng cho [[legalEntity.otherLower]], loại nghỉ phép và nhân viên nào.",
@@ -17652,6 +17665,187 @@
     "orLabel": "hoặc",
     "badgeAnyOne": "Bất kỳ một",
     "previewAnyOne": "Bất kỳ ai trong số này đều có thể duyệt"
+  },
+  "leaveApprovalTemplates": {
+    "list": {
+      "title": "Mẫu phê duyệt",
+      "help": "Mỗi mẫu xác định ai duyệt đơn nghỉ phép, theo thứ tự, và ai được đồng gửi. Gán mẫu cho các loại nghỉ phép ở phần bên dưới.",
+      "add": "Thêm mẫu",
+      "name": "Tên",
+      "levels": "Các cấp phê duyệt",
+      "cc": "Đồng gửi",
+      "usedBy": "Được dùng bởi",
+      "status": "Trạng thái",
+      "actions": "Thao tác",
+      "view": "Xem",
+      "edit": "Sửa",
+      "copy": "Sao chép",
+      "preview": "Xem trước",
+      "makeInactive": "Ngừng hoạt động",
+      "activate": "Kích hoạt",
+      "makeDefault": "Đặt làm mặc định của tổ chức",
+      "delete": "Xóa",
+      "deleteTitle": "Xóa {name}?",
+      "deleteConfirm": "Mẫu sẽ bị xóa vĩnh viễn. Không có loại nghỉ phép nào đang dùng mẫu này.",
+      "active": "Đang hoạt động",
+      "inactive": "Ngừng hoạt động",
+      "default": "Mặc định của tổ chức",
+      "empty": "Chưa có mẫu phê duyệt. Thêm một mẫu để xác định ai duyệt nghỉ phép.",
+      "ccNone": "Không có",
+      "ccSuperior": "Cấp trên trực tiếp",
+      "ccEmployees": "{count, plural, other {# nhân viên}}",
+      "usedByNone": "Chưa dùng",
+      "usedByAll": "Tất cả loại nghỉ phép",
+      "usedByRules": "{count, plural, other {# lần gán}}",
+      "unknownType": "Loại nghỉ phép không khả dụng",
+      "inUseLocked": "Đang được dùng. Hãy gán mẫu khác cho các loại nghỉ phép của nó trước khi ngừng hoạt động hoặc xóa.",
+      "defaultLocked": "Mặc định của tổ chức. Hãy đặt mẫu khác làm mặc định trước khi ngừng hoạt động hoặc xóa mẫu này."
+    },
+    "form": {
+      "newTitle": "Thêm mẫu phê duyệt",
+      "copyTitle": "Sao chép mẫu phê duyệt",
+      "editTitle": "Sửa {name}",
+      "copyName": "{name} (bản sao)",
+      "pageHelp": "Thiết lập các cấp phê duyệt và người được đồng gửi, kiểm tra kết quả với một nhân viên thực, rồi lưu.",
+      "back": "Quay lại mẫu phê duyệt",
+      "sections": "Các phần của mẫu",
+      "details": "Thông tin mẫu",
+      "detailsHelp": "Tên mà quản trị viên nhận ra khi gán mẫu cho các loại nghỉ phép.",
+      "name": "Tên mẫu",
+      "namePlaceholder": "vd. Quản lý rồi Nhân sự",
+      "description": "Mô tả (không bắt buộc)",
+      "levels": "Các cấp phê duyệt",
+      "levelsHelp": "Các cấp quyết định theo thứ tự. Khi chỉ có một cấp, chỉ người duyệt đó quyết định; Quản trị nhân sự vẫn có thể xử lý mọi đơn.",
+      "cc": "Đồng gửi",
+      "ccHelp": "Những người nhận email đồng gửi khi một cấp duyệt hoặc từ chối, và khi đơn bị hủy hoặc rút lại. Đồng gửi không cấp quyền duyệt và không cấp quyền xem đơn. Người nộp đơn không bao giờ được đồng gửi.",
+      "preview": "Xem trước",
+      "previewHelp": "Chọn một nhân viên để xem mỗi cấp chuyển đến ai và ai được đồng gửi, theo mẫu như hiện tại. Không có gì được lưu.",
+      "save": "Lưu",
+      "saveHelp": "Thay đổi áp dụng cho các đơn nộp sau khi lưu. Các đơn đã nộp giữ nguyên người duyệt và người đồng gửi.",
+      "saveButton": "Lưu mẫu",
+      "saving": "Đang lưu…",
+      "unsaved": "Có thay đổi chưa lưu",
+      "discard": "Bỏ các thay đổi chưa lưu?",
+      "saved": "Đã lưu mẫu.",
+      "requestFailed": "Không thể lưu mẫu. Hãy thử lại.",
+      "copyBanner": "Sao chép từ {name}. Chưa có gì được lưu cho đến khi bạn chọn Lưu mẫu.",
+      "affected": "Được dùng bởi {names} ({count, plural, other {# lần gán}}). Lưu sẽ thay đổi người duyệt các đơn mới của các loại nghỉ phép này.",
+      "defaultNote": "Đây là mặc định của tổ chức. Mẫu áp dụng cho mọi loại nghỉ phép chưa được gán mẫu."
+    },
+    "cc": {
+      "directSuperior": "Cấp trên trực tiếp của người nộp",
+      "directSuperiorOption": "Lấy từ quan hệ báo cáo của người nộp khi đơn được nộp.",
+      "employees": "Nhân viên được chọn",
+      "addEmployee": "Thêm nhân viên",
+      "remove": "Xóa",
+      "limit": "Một mẫu có thể đồng gửi tối đa 20 nguồn."
+    },
+    "preview": {
+      "run": "Hiển thị xem trước",
+      "idle": "Chọn một nhân viên, rồi chọn Hiển thị xem trước.",
+      "failed": "Không có bản xem trước cho nhân viên này. Họ có thể nằm ngoài các [[legalEntity.otherLower]] của bạn.",
+      "goesTo": "Chuyển đến {name}",
+      "role": "(bất kỳ ai có vai trò này)",
+      "unknown": "Bỏ qua",
+      "left": "Đã nghỉ việc",
+      "cc": "Đồng gửi",
+      "noCc": "Không đồng gửi cho ai.",
+      "ccNoSuperior": "Nhân viên này chưa có Cấp trên trực tiếp được ghi nhận, nên nguồn đó không đồng gửi cho ai.",
+      "oneLevel": "Một cấp: quyết định của người duyệt này là cuối cùng."
+    },
+    "view": {
+      "unavailableEmployee": "Nhân viên ngoài các [[legalEntity.otherLower]] của bạn"
+    },
+    "movedToLeaveType": "Mẫu được gán trên tab Ai phê duyệt của từng loại nghỉ phép. Chuyển cấp vẫn ở đây.",
+    "openLeaveTypes": "Mở Loại nghỉ phép"
+  },
+  "leaveApprovalRules": {
+    "help": "Các quy tắc được kiểm tra từ số ưu tiên nhỏ nhất. Quy tắc đầu tiên phù hợp với nhân viên và độ dài đơn sẽ quyết định mẫu phê duyệt được dùng.",
+    "priority": "Ưu tiên",
+    "appliesTo": "Áp dụng cho ai",
+    "days": "Số ngày",
+    "template": "Mẫu",
+    "actions": "Thao tác",
+    "everyoneElse": "Mọi người khác",
+    "everyoneElseHelp": "Nhân viên không phù hợp với quy tắc nào ở trên.",
+    "everyoneInCompanies": "Mọi người trong các [[legalEntity.otherLower]] này",
+    "defaultTemplate": "{name} (mẫu mặc định)",
+    "builtIn": "Có sẵn: {chain}",
+    "noRules": "Chưa có quy tắc. Mọi người dùng dòng cuối cùng.",
+    "addRule": "Thêm quy tắc",
+    "edit": "Sửa",
+    "close": "Đóng",
+    "remove": "Xóa quy tắc {priority}",
+    "save": "Lưu quy tắc",
+    "saving": "Đang lưu…",
+    "discard": "Bỏ thay đổi",
+    "saved": "Đã lưu quy tắc.",
+    "unsaved": "Bạn có thay đổi chưa lưu.",
+    "editing": "Quy tắc có ưu tiên {priority}",
+    "priorityHelp": "Số nguyên từ 1 đến 9999. Số nhỏ hơn được kiểm tra trước.",
+    "companies": "[[legalEntity.other]]",
+    "minDays": "Từ (ngày)",
+    "maxDays": "Đến (ngày)",
+    "daysHelp": "Để trống cả hai cho mọi độ dài. Bao gồm cả hai đầu.",
+    "daysAny": "Mọi độ dài",
+    "daysFrom": "Từ {min} ngày trở lên",
+    "daysUpTo": "Tối đa {max} ngày",
+    "daysBetween": "{min} đến {max} ngày",
+    "templatePlaceholder": "Chọn mẫu",
+    "templateInactive": "{name} (không hoạt động)",
+    "templateMissing": "Không tìm thấy mẫu",
+    "gradeGroup": "Nhóm bậc",
+    "locked": "[[legalEntity.other]] của quản trị viên khác",
+    "rowProblem": "Quy tắc {row}: {problem}",
+    "test": {
+      "title": "Thử với một nhân viên",
+      "help": "Dùng các quy tắc đã lưu. Hãy lưu thay đổi trước khi thử.",
+      "employee": "Nhân viên",
+      "searchPlaceholder": "Tên hoặc Mã nhân viên",
+      "search": "Tìm",
+      "results": "Nhân viên phù hợp",
+      "days": "Số ngày xin",
+      "run": "Thử",
+      "chosen": "Đang thử {name}.",
+      "change": "Đổi",
+      "none": "Không có kết quả cho nhân viên này. Họ có thể ở ngoài các [[legalEntity.otherLower]] của bạn.",
+      "failed": "Không chạy được phép thử. Hãy thử lại.",
+      "byRule": "Một quy tắc quyết định: mẫu {name}.",
+      "byDefault": "Không có quy tắc phù hợp nên áp dụng Mọi người khác: mẫu {name}.",
+      "byBuiltIn": "Không có quy tắc phù hợp và không có mẫu mặc định nên áp dụng chuỗi có sẵn.",
+      "byTemplate": "Mẫu {name} quyết định.",
+      "byOld": "Các phân công hiện tại quyết định."
+    },
+    "convert": {
+      "title": "Chuyển sang quy tắc ưu tiên",
+      "help": "Hiện tại các phân công trên màn hình Chuỗi phê duyệt quyết định ai duyệt. Chuyển đổi sẽ biến chúng thành quy tắc ưu tiên trên từng loại nghỉ phép. Hãy kiểm tra trước: mọi nhân viên và loại nghỉ phép được chạy lại, và không có gì thay đổi trừ khi không ai bị đổi người duyệt.",
+      "check": "Kiểm tra chuyển đổi",
+      "apply": "Chuyển đổi ngay",
+      "summary": "{oldRules} phân công hiện tại trở thành {newRules} quy tắc. Đã kiểm tra {cases} tổ hợp nhân viên, loại nghỉ phép và độ dài.",
+      "unreachable": "{count} phân công hiện không bao giờ được dùng và không được chuyển sang.",
+      "templatesCreated": "Mẫu mới cho các phân công có cấp riêng: {names}",
+      "noDifferences": "Không ai bị đổi người duyệt. Bạn có thể chuyển đổi ngay.",
+      "done": "Đã chuyển đổi. Từ nay hãy sửa quy tắc trên từng loại nghỉ phép.",
+      "differences": "{count} tổ hợp sẽ có người duyệt khác, nên chưa chuyển đổi gì.",
+      "details": "Hiện các tổ hợp",
+      "failed": "Không chạy được bước kiểm tra. Hãy thử lại."
+    },
+    "errors": {
+      "invalid": "Có nội dung không hợp lệ trong quy tắc này. Hãy chọn lại từ danh sách.",
+      "noCompany": "Chọn ít nhất một [[legalEntity.oneLower]].",
+      "noTemplate": "Chọn một mẫu phê duyệt.",
+      "inactiveTemplate": "Mẫu đã chọn không hoạt động. Hãy chọn mẫu đang hoạt động.",
+      "duplicatePriority": "Hai quy tắc có cùng mức ưu tiên. Hãy đặt cho mỗi quy tắc một số riêng.",
+      "priorityRange": "Ưu tiên là số nguyên từ 1 đến 9999.",
+      "emptyGroup": "Mỗi nhóm điều kiện cần ít nhất một điều kiện.",
+      "dayRange": "Số ngày là số nguyên từ 0 đến 366, và Từ không được lớn hơn Đến.",
+      "hidesRulesBelow": "Quy tắc này áp dụng cho mọi người nên các quy tắc bên dưới sẽ không bao giờ được dùng. Hãy cho nó số lớn nhất.",
+      "tooMany": "Một loại nghỉ phép có tối đa 500 quy tắc.",
+      "scope": "Bạn chỉ có thể thay đổi quy tắc của các [[legalEntity.otherLower]] bạn phụ trách. Chuyển đổi cần quản trị viên của mọi [[legalEntity.oneLower]].",
+      "stale": "Người khác đã thay đổi các quy tắc này. Hãy tải lại trang trước khi lưu.",
+      "notConverted": "Hãy chuyển đổi các phân công hiện tại trước khi sửa quy tắc ở đây.",
+      "failed": "Đã xảy ra lỗi. Chưa lưu gì. Hãy thử lại."
+    }
   },
   "feedback": {
     "kanbanScroll": "Cuộn ngang để xem các giai đoạn khác.",
@@ -27467,6 +27661,23 @@
         "cancelled": "Đã hủy",
         "withdrawn": "Đã rút lại"
       }
+    },
+    "leaveCc": {
+      "subject": "Đơn nghỉ phép: {action} (bản sao)",
+      "applicant": "Nhân viên",
+      "leaveType": "Loại nghỉ phép",
+      "dates": "Ngày",
+      "level": "Cấp",
+      "action": "Thao tác",
+      "actor": "Người quyết định",
+      "when": "Ngày/giờ",
+      "notice": "Bạn được đồng gửi đơn nghỉ phép này. Chỉ để thông báo: email này không cấp quyền duyệt hoặc xem đơn.",
+      "actions": {
+        "approved": "Đã duyệt",
+        "rejected": "Bị từ chối",
+        "cancelled": "Đã hủy",
+        "withdrawn": "Đã rút lại"
+      }
     }
   },
   "onehr": {
@@ -29622,7 +29833,7 @@
   },
   "attendanceWorkflow": {
     "title": "Quy trình phê duyệt",
-    "subtitle": "Cấu hình mẫu phê duyệt riêng cho Bất thường chấm công và Làm thêm giờ cá nhân.",
+    "subtitle": "Cấu hình mẫu phê duyệt riêng cho Yêu cầu ngoại lệ và Làm thêm giờ cá nhân.",
     "backSettings": "Quay lại Cài đặt chấm công",
     "back": "Quay lại quy trình",
     "create": "Tạo quy trình",
@@ -29679,7 +29890,7 @@
     "all": "Tất cả",
     "or": "hoặc",
     "types": {
-      "irregularity": "Bất thường chấm công",
+      "irregularity": "Yêu cầu ngoại lệ",
       "self_overtime": "Tự đăng ký làm thêm giờ"
     },
     "alternativeHelp": "Bất kỳ người phê duyệt đủ điều kiện nào cũng có thể hoàn tất bước này. Nếu không có người phù hợp, nhân sự vẫn có thể lưu quy trình và nhân viên bị ảnh hưởng cần chờ đến khi có tuyến phê duyệt hợp lệ mới gửi yêu cầu.",
@@ -29923,7 +30134,7 @@
   },
   "attendanceHistory": {
     "title": "Lịch sử đơn",
-    "subtitle": "Xem đơn Bất thường chấm công và Làm thêm giờ cá nhân trong phạm vi truy cập của bạn.",
+    "subtitle": "Xem Yêu cầu ngoại lệ và đơn Làm thêm giờ cá nhân trong phạm vi truy cập của bạn.",
     "company": "[[legalEntity.one]]",
     "department": "Phòng ban",
     "businessUnit": "[[businessGroup.one]]",
@@ -29988,7 +30199,7 @@
     "assigned": "Người phê duyệt được chỉ định",
     "actualActor": "Người thực hiện thực tế",
     "types": {
-      "irregularity": "Bất thường chấm công",
+      "irregularity": "Yêu cầu ngoại lệ",
       "self_overtime": "Tự đăng ký làm thêm giờ"
     },
     "statuses": {
@@ -30186,6 +30397,27 @@
     "newPassword": "Mật khẩu mới",
     "confirmation": "Xác nhận mật khẩu",
     "passwordHelp": "Tuân theo chính sách mật khẩu của tổ chức. Không chứa tên đăng nhập hoặc địa chỉ email.",
+    "passwordSaved": "Mật khẩu mới của bạn đã được lưu.",
+    "rules": {
+      "title": "Yêu cầu về mật khẩu",
+      "source": "Do tổ chức của bạn thiết lập trong Trung tâm bảo mật",
+      "waiting": "Bạn có thể tiếp tục khi đã đạt mọi yêu cầu.",
+      "minLength": "Ít nhất {count} ký tự",
+      "maxLength": "Không quá {count} ký tự",
+      "uppercase": "Một chữ hoa (A–Z)",
+      "lowercase": "Một chữ thường (a–z)",
+      "numbers": "Một chữ số (0–9)",
+      "special": "Một ký tự đặc biệt, ví dụ ! @ # $",
+      "notIdentifier": "Không chứa tên người dùng hoặc địa chỉ email của bạn",
+      "characters": "Chỉ dùng ký tự được hỗ trợ",
+      "match": "Mật khẩu khớp nhau",
+      "met": "Đã đạt",
+      "notMet": "Chưa đạt",
+      "history": "{count, plural, other {Không được trùng với # mật khẩu gần nhất của bạn}}",
+      "historyAll": "Không được trùng với mật khẩu đã dùng trước đây",
+      "expiryDays": "{count, plural, other {Phải đổi sau mỗi # ngày}}",
+      "expiryMonths": "{count, plural, other {Phải đổi sau mỗi # tháng}}"
+    },
     "passwordTitle": "Chọn mật khẩu riêng",
     "enrollTitle": "Thiết lập ứng dụng xác thực",
     "enrollHelp": "Trước tiên, hãy mở ứng dụng xác thực, chọn Thêm tài khoản rồi dùng trình quét trong ứng dụng để quét mã QR này. Bạn cũng có thể nhập khóa thiết lập thủ công. Quay lại đây và nhập mã sáu chữ số hiện tại.",
@@ -30217,7 +30449,11 @@
     "acceptTitle": "Chấp nhận lời mời",
     "acceptHelp": "Chấp nhận lời mời bằng tài khoản đã đăng nhập và xác minh.",
     "errors": {
-      "invalidLogin": "Mã tổ chức, tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản không khả dụng.",
+      "invalidLogin": "Tên người dùng hoặc mật khẩu không đúng. Vui lòng thử lại.",
+      "organizationUnknown": "Mã tổ chức không đúng. Vui lòng kiểm tra và thử lại.",
+      "accountUnavailable": "Tài khoản của bạn hiện không khả dụng. Vui lòng liên hệ Quản trị viên nhân sự của bạn.",
+      "temporaryExpired": "Mật khẩu đăng nhập lần đầu của bạn đã hết hạn. Vui lòng yêu cầu Quản trị viên nhân sự cấp mật khẩu mới.",
+      "historyReused": "Bạn đã từng dùng mật khẩu này. Hãy chọn mật khẩu bạn chưa dùng gần đây.",
       "invalidChallenge": "Liên kết thiết lập hoặc khôi phục đã hết hạn hoặc không còn hợp lệ. Vui lòng bắt đầu lại.",
       "invalidCode": "Mã không đúng, hết hạn hoặc đã dùng. Thử mã xác thực tiếp theo hoặc mã khôi phục chưa dùng.",
       "passwordPolicy": "Chọn mật khẩu đáp ứng chính sách của tổ chức và không chứa tên đăng nhập hoặc email của bạn.",
@@ -36927,37 +37163,28 @@
   },
   "securityCenter": {
     "title": "Trung tâm bảo mật",
-    "description": "Quản lý cài đặt bảo mật, tạo tài khoản và quyền truy cập người dùng.",
-    "back": "Quay lại Trung tâm bảo mật",
     "invitationSent": "Đã gửi lời mời.",
     "legacyHelp": "Chọn trang để thiết lập tài khoản này.",
     "permissions": {
-      "title": "Bảo mật và quyền",
-      "description": "Cấu hình quy tắc truy cập, nhóm được bảo vệ và quyền."
+      "title": "Bảo mật và quyền"
     },
     "roles": {
-      "title": "Vai trò / Nhóm người dùng",
-      "description": "Liệt kê vai trò, cấu hình quyền Xem, Thêm, Sửa và Xóa và phân công người dùng."
+      "title": "Vai trò / Nhóm người dùng"
     },
     "functions": {
-      "title": "Truy cập chức năng",
-      "description": "Xem vai trò nào có thể mở từng màn hình."
+      "title": "Truy cập chức năng"
     },
     "create": {
-      "title": "Tạo tài khoản đăng nhập thủ công",
-      "description": "Tạo tài khoản đăng nhập và hoàn tất thiết lập đang chờ."
+      "title": "Tạo tài khoản đăng nhập thủ công"
     },
     "invite": {
-      "title": "Mời người dùng",
-      "description": "Gửi lời mời qua email đến một người cụ thể."
+      "title": "Mời người dùng"
     },
     "users": {
-      "title": "Người dùng",
-      "description": "Tìm người dùng và quản lý vai trò, lời mời cùng quyền truy cập tài khoản."
+      "title": "Người dùng"
     },
     "passwordPolicy": {
-      "title": "Chính sách mật khẩu",
-      "description": "Quy tắc mới áp dụng khi tạo, đổi hoặc đặt lại mật khẩu. Đăng nhập qua tổ chức bên ngoài giữ chính sách của nhà cung cấp."
+      "title": "Chính sách mật khẩu"
     }
   },
   "payFormula": {
@@ -42495,7 +42722,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "Người được BU CEO ủy quyền",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42597,7 +42824,7 @@
       "viewAs": "Xem dưới vai trò",
       "viewAsFor": "Xem Reward Desk dưới vai trò {name}",
       "empty": "Chưa ai có quyền truy cập Reward Desk.",
-      "help": "[[role.legalEntityCeo]] và [[role.businessGroupCeo]] được thay đổi trong Tổ chức & quy trình. Không thể xóa người đang hoạt động cuối cùng của một vai trò bắt buộc: hãy thêm người thay thế trước. Quyền của người nghỉ việc tự chuyển sang Không hoạt động và lịch sử được giữ lại.",
+      "help": "Mọi vai trò Rewards đều được cấp, thay đổi hoặc thu hồi tại đây. Vai trò Security Center không cấp quyền Rewards. Không thể xóa người đang hoạt động cuối cùng trong một vai trò bắt buộc: hãy thêm người thay thế trước. Quyền của người nghỉ việc tự động chuyển sang Không hoạt động và lịch sử được giữ lại.",
       "noCompanyCeo": "{company} không có [[role.legalEntityCeo]] đang hoạt động",
       "noBuCeo": "{unit} không có [[role.businessGroupCeo]] đang hoạt động",
       "gaps": "{count, plural, one {# thiếu sót:} other {# thiếu sót:}}",
@@ -42622,7 +42849,6 @@
       "setInOrganisation": "Đặt trong Tổ chức & quy trình",
       "groupGap": "{role}: không có người đang hoạt động cho {count, plural, other {# đợt xét duyệt}}",
       "groupCovered": "Group Rewards, CTRO, Executive Chairman và Payroll: đã bao quát toàn tập đoàn.",
-      "noCycle": "Chưa có chu kỳ xét duyệt hằng năm.",
       "conflicts": "{count, plural, other {# xung đột quyền truy cập}} cần xử lý sau khi chuyển sang phạm vi [[legalEntity.oneLower]]",
       "conflict": {
         "several-people": "{role} của {scope}: nhiều người cùng giữ ({people})",
@@ -42649,6 +42875,7 @@
         "validFrom": "Hiệu lực từ",
         "validTo": "Hiệu lực đến (không bắt buộc)",
         "validToRequired": "Hiệu lực đến (bắt buộc với người thay thế)",
+        "validToEnd": "Hiệu lực đến (bắt buộc)",
         "extra": "Quyền truy cập trang bổ sung",
         "extraWholeGroup": "Vai trò toàn tập đoàn mở được mọi trang mà vai trò cho phép.",
         "extraGroupRewards": "Chỉ quyền thiết lập Group Rewards mới đổi được trang bổ sung.",
@@ -42667,13 +42894,23 @@
           "validFrom": "Hãy nhập ngày bắt đầu.",
           "dates": "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.",
           "reason": "Hãy nhập lý do để lưu.",
-          "roleAuthority": "Bạn không thể cấp vai trò này."
+          "roleAuthority": "Bạn không thể cấp vai trò này.",
+          "orgScope": "Chọn một công ty hoặc Business Unit.",
+          "employee": "Chọn một nhân viên.",
+          "decision": "Chọn Giữ lại hoặc Thu hồi.",
+          "endDate": "Nhập ngày kết thúc."
         },
         "wholeGroupFixedRole": "Toàn tập đoàn (cố định cho vai trò này)",
-        "groupOnly": "Chỉ Group Rewards, HR Admin, CTRO hoặc Quản trị viên tập đoàn mới có thể cấp vai trò này",
-        "ecOnly": "Chỉ Quản trị viên tập đoàn mới có thể cấp vai trò này",
+        "groupOnly": "Chỉ Group Rewards, HR Admin (Rewards) hoặc CTRO mới có thể cấp vai trò này",
+        "ecOnly": "Chỉ Group Rewards, HR Admin (Rewards) hoặc CTRO mới có thể cấp vai trò này",
         "convertOld": "Khi lưu, quyền này thành Toàn tập đoàn và quyền thiết lập [[legalEntity.oneLower]] cũ kết thúc.",
-        "revokeOld": "Khi lưu, quyền thiết lập [[legalEntity.oneLower]] cũ này kết thúc."
+        "revokeOld": "Khi lưu, quyền thiết lập [[legalEntity.oneLower]] cũ này kết thúc.",
+        "endTitle": "Đặt ngày kết thúc",
+        "revokeTitle": "Thu hồi quyền",
+        "revokeNote": "Lưu sẽ thu hồi quyền Rewards của {name} trong vai trò này.",
+        "logged": "Đã ghi trong Hoạt động. Người này và Group Rewards được thông báo.",
+        "searchEmployee": "Tìm nhân viên đang làm việc theo tên hoặc mã nhân viên",
+        "employeeChosen": "Đã chọn: {name}"
       },
       "errors": {
         "self": "Bạn không thể tự thay đổi quyền của mình. Hãy nhờ quản trị viên khác.",
@@ -42702,12 +42939,49 @@
         "lastHolderGroup": "Bạn là người nắm giữ {role} đang hoạt động cuối cùng. Hãy thêm người nắm giữ khác trước."
       },
       "oldSetupGrant": "(thiết lập cũ)",
-      "fromSecurity": "từ Trung tâm bảo mật",
-      "changeInSecurity": "Thay đổi trong Trung tâm bảo mật",
       "revoke": "Thu hồi",
-      "revokeFor": "Thu hồi quyền thiết lập cũ của {name}"
+      "revokeFor": "Thu hồi quyền của {name}",
+      "pending": "Chờ xác nhận",
+      "actions": "Thao tác",
+      "actionsFor": "Thao tác cho {name}",
+      "setEnd": "Đặt ngày kết thúc",
+      "setEndFor": "Đặt ngày kết thúc quyền của {name}",
+      "keepFor": "Giữ quyền của {name}",
+      "carriedFrom": "Trước đây: {source} (Security Center)",
+      "waitingForGroupRewards": "Chờ Group Rewards",
+      "pendingBanner": "{count, plural, other {# người}} đang chờ xác nhận. Họ không có quyền Rewards cho đến khi Group Rewards giữ lại hoặc thu hồi.",
+      "showPending": "Chỉ hiện những người này",
+      "showAll": "Hiện tất cả",
+      "bootstrap": "Nhóm [[legalEntity.oneLower]] này chưa có người Group Rewards. Với vai trò quản trị hệ thống, bạn có thể chỉ định người Group Rewards đầu tiên một lần (không phải chính bạn). Sau đó, Group Rewards, HR Admin (Rewards) và CTRO quản lý toàn bộ quyền Rewards.",
+      "review": {
+        "last": "Rà soát lần cuối ngày {date} bởi {name}",
+        "never": "Danh sách này chưa được rà soát.",
+        "due": "Đến hạn rà soát: đã qua 90 ngày.",
+        "mark": "Đánh dấu danh sách đã rà soát"
+      },
+      "confirm": {
+        "title": "Xác nhận quyền Rewards — {name}",
+        "source": "Quyền Rewards đến từ Security Center: {source}. Không có quyền nào cho đến khi bạn quyết định.",
+        "keep": "Giữ lại",
+        "revoke": "Thu hồi",
+        "role": "Vai trò Rewards",
+        "revokeNote": "{name} sẽ không có quyền Rewards. Vai trò Security Center của họ không thay đổi.",
+        "logged": "Đã ghi trong Hoạt động. {name} và Group Rewards được thông báo.",
+        "save": "Xác nhận",
+        "from": {
+          "super_admin": "Quản trị hệ thống",
+          "hr_admin_group": "HR Admin (toàn nhóm)",
+          "hr_admin_company": "HR Admin ([[legalEntity.otherLower]])"
+        }
+      }
     },
-    "approvalsOnly": "Chỉ phê duyệt"
+    "approvalsOnly": "Chỉ phê duyệt",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "Cài đặt tệp thanh toán Maybank",
@@ -42726,6 +43000,28 @@
     "resident": "Cư trú",
     "nonResident": "Không cư trú",
     "residencyHelp": "Ghi nhận tình trạng cư trú của người nhận để báo cáo thanh toán, gồm cả chủ tài khoản tùy chỉnh. Thông tin này tách biệt với tình trạng cư trú thuế của nhân viên."
+  },
+  "alliancePayment": {
+    "settings": "Cài đặt tệp Alliance Bank",
+    "settingsHelp": "Dùng cho các tệp Alliance BizSmart tạo từ tài khoản này. Mỗi hạng mục được đặt riêng; thay đổi một hạng mục không thay đổi hạng mục khác.",
+    "salaryFileType": "Loại tệp thanh toán lương",
+    "fileTypeBp": "Lương / Thanh toán hàng loạt",
+    "fileTypeSbp": "Thanh toán đơn lẻ hàng loạt",
+    "category_salary": "Lương",
+    "category_kwsp": "KWSP / EPF",
+    "category_socso": "SOCSO / PERKESO",
+    "category_eis": "SOCSO EIS / SIP",
+    "category_lhdn": "LHDN / PCB",
+    "category_zakat": "Zakat",
+    "output_text": "Văn bản",
+    "output_excel": "Excel",
+    "output_off": "Không tạo",
+    "waitingLayout": "Đang chờ định dạng của ngân hàng",
+    "description": "Nội dung thanh toán lương",
+    "descriptionPlaceholder": "SALARY MMM YYYY",
+    "descriptionHelp": "Tối đa 20 ký tự, hiển thị trên sao kê ngân hàng của từng nhân viên. Để trống để dùng SALARY và tháng được trả, ví dụ SALARY JAN 2027.",
+    "idCheck": "Gửi số CMND/IC hoặc hộ chiếu của từng nhân viên cho ngân hàng để kiểm tra danh tính",
+    "downloadNotice": "Sử dụng tài khoản hạng mục đã cấu hình của [[legalEntity.oneLower]] này. Hãy tải lên thử trong Alliance BizSmart trước khi dùng thực tế; việc tải xuống không ghi nhận thanh toán."
   },
   "attendanceFormula": {
     "retiredHistory": "Lịch sử công thức chấm công",
@@ -43962,7 +44258,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "Gửi yêu cầu thay",
-    "requestHelp": "Chọn nhân viên, sau đó gửi Bất thường chấm công hoặc Tự khai làm thêm giờ cho họ trên các màn hình thông thường. Yêu cầu theo quy trình và người phê duyệt của chính họ.",
+    "requestHelp": "Chọn nhân viên, sau đó gửi Yêu cầu ngoại lệ hoặc Tự khai làm thêm giờ cho họ trên các màn hình thông thường. Yêu cầu theo quy trình và người phê duyệt của chính họ.",
     "approveTitle": "Phê duyệt thay",
     "approveHelp": "Chọn người phê duyệt được chỉ định có các yêu cầu chấm công đang chờ mà bạn cần xử lý.",
     "approveListHelp": "Các yêu cầu đang chờ {name} mà bạn có thể quyết định thay họ.",
@@ -43979,7 +44275,7 @@
     "department": "Phòng ban",
     "changeEmployee": "Đổi nhân viên",
     "chooseCategory": "Bạn muốn gửi loại yêu cầu nào?",
-    "irregularity": "Bất thường chấm công",
+    "irregularity": "Yêu cầu ngoại lệ",
     "irregularityHelp": "Giờ chấm công thiếu hoặc sai, thiếu giờ hoặc vắng mặt, trong các ngày của chính nhân viên.",
     "selfOvertime": "Tự khai làm thêm giờ",
     "selfOvertimeHelp": "Lập kế hoạch hoặc khai làm thêm giờ theo Nhóm lịch và quy tắc làm thêm giờ của chính nhân viên.",

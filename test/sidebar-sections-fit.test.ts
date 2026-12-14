@@ -32,8 +32,8 @@ describe('workspace navigation keeps controls reachable',()=>{
   expect(block).toContain("labelKey:'systemConfiguration',icon:Settings2,children:otherSystemRows");
   expect(block).toContain("labelKey:'securityCenter',icon:ShieldCheck");
   expect(block.indexOf("'systemConfiguration'")).toBeLessThan(block.indexOf("'securityCenter'"));
-  // A single trigger like Payroll: no landing link splitting the row; the overview is breadcrumb-only.
-  expect(block).not.toContain('defaultHref');expect(block).toContain('landingHref:securityLanding');
+  // A single trigger like Payroll: no landing link splitting the row, and (board 7288d2cc) no overview landing at all.
+  expect(block).not.toContain('defaultHref');expect(block).not.toContain('landingHref');expect(source).not.toContain('securityLanding');
   expect(source).toContain('...(administrationRows.length ? [{pinEnd:true,items:administrationRows}] : [])');
   expect(source.match(/gi===firstPinnedGroup&&'mt-auto'/g)).toHaveLength(2);
   expect(source).not.toMatch(/\bsectionNode\b|SectionBody|nav-section-heading|icon:Settings2,pinEnd/);

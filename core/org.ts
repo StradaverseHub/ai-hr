@@ -344,7 +344,7 @@ export function hiredEventPayload(p: Pick<HireParams, 'companyId' | 'departmentI
     costCenterId: p.costCenterId ?? null,
     gradeId: p.gradeId ?? null,
     employmentType: p.employmentType,
-    assignmentStatus: deriveEmploymentStatus({ provisionalEndOn }, p.hiredOn),
+    assignmentStatus: deriveEmploymentStatus({ hiredOn: p.hiredOn, provisionalEndOn }, p.hiredOn),
     provisionalEndOn,
   };
 }
