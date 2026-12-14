@@ -29,7 +29,10 @@ import {isIdentityStatement,observeStatements,type Captured} from './helpers/sta
 
 let b:Base,fixture:ScaleFixture;
 beforeAll(async()=>{
- await migrateTestDb();await resetDb();b=await seedBase();
+ await migrateTestDb();
+ // DIAGNOSTIC ONLY: no autovacuum on person/employment, so the state after the fixture is the state as inserted.
+ await owner.client`alter table person set (autovacuum_enabled=false)`;await owner.client`alter table employment set (autovacuum_enabled=false)`;
+ await resetDb();b=await seedBase();
  fixture=await buildScaleFixture(b,{employments:1000,events:0});
  // 5,000 more fictional employments spread over the operating companies, so a selective search is cheaper by index.
  const companies=fixture.operatingCompanyIds;
@@ -326,6 +329,42 @@ describe('employee search trigram candidates (7320)',()=>{
   expect(costVerdict(row([40,600],[53,1100]),false,500)).toEqual({buffers:null,timing:null,retake:false});
   expect(costVerdict(row([40,600],[40,600]),true,500)).toEqual({buffers:null,timing:null,retake:false});
  });
+ it('DIAG plan inputs',async()=>{
+  await owner.client`create extension if not exists pgstattuple`;
+  const ctx=fixture.personas.group;
+  const observed=await observeStatements(()=>withTenant(ctx,tx=>tx.execute(sql`select 1`)));
+  const identity=observed.statements[0];
+  const [proc]=await owner.client<{src:string}[]>`select prosrc as src from pg_proc where oid='app.employment_search_candidates(text,uuid[],boolean)'::regprocedure`;
+  const search=/\$search\$([\s\S]*?)\$search\$/.exec(proc.src)![1];
+  const constTenant=search.replaceAll('app.current_tenant_id()','$5::uuid');
+  const state=async(label:string)=>{
+   const t=await owner.client`select relname,n_live_tup,n_dead_tup,n_ins_since_vacuum,last_vacuum,last_autovacuum,last_analyze,last_autoanalyze,vacuum_count,autovacuum_count,analyze_count,autoanalyze_count from pg_stat_user_tables where relname in ('person','employment')`;
+   const g=await owner.client`select i::text as index,(pgstatginindex(i)).* from unnest(array['person_full_name_search_trgm','person_primary_email_search_trgm','employment_code_search_trgm']::regclass[]) i`;
+   const c=await owner.client`select relname,relpages,reltuples,relallvisible from pg_class where relname in ('person','employment','person_tenant_idx','person_full_name_search_trgm','person_primary_email_search_trgm','employment_code_search_trgm') order by relname`;
+   const st=await owner.client`select attname,n_distinct,array_length(most_common_vals::text::text[],1) as mcv,most_common_freqs::text as freqs from pg_stats where tablename='person' and attname='tenant_id'`;
+   const [{tenants}]=await owner.client`select count(distinct tenant_id)::int as tenants from person`;
+   console.log('DIAG_STATE '+JSON.stringify({label,tenants,tables:t,gin:g,pg_class:c,stats:st}));
+  };
+  const explain=async(label:string)=>{
+   for(const [variant,text] of [['as installed',search],['tenant as value',constTenant]] as const){
+    await owner.client.begin(async tx=>{
+     await tx.unsafe(identity.sql,identity.params as never[]);
+     const [{read}]=await tx.unsafe(`select app.employment_read_companies() as read`) as unknown as {read:string[]}[];
+     const params=[ '%bulk 01234%',null,true,read,...(variant==='tenant as value'?[b.tenantId]:[])];
+     const rows=await tx.unsafe(`explain (analyze, buffers) ${text}`,params as never[]);
+     console.log('DIAG_PLAN '+label+' / '+variant+'\n'+(rows as unknown as Record<string,string>[]).map(r=>r['QUERY PLAN']).join('\n'));
+    });
+   }
+  };
+  await state('1 as built, never vacuumed');await explain('1 as built, never vacuumed');
+  await owner.client`vacuum person`.simple();await owner.client`vacuum employment`.simple();
+  await state('2 after vacuum (no new analyze)');await explain('2 after vacuum (no new analyze)');
+  await owner.client`with t as (insert into tenant(name,workos_org_id) select 'Fictional Tiny '||n,'org_tiny_'||n||'_'||md5(random()::text) from generate_series(1,3000) n returning id)
+   insert into person(tenant_id,full_name,primary_email) select id,'Fictional Tiny Person','tiny-'||id||'@fixture.test' from t`;
+  await owner.client`vacuum analyze person`.simple();
+  await state('3 plus 3,000 one-person tenants, vacuum analyze');await explain('3 plus 3,000 one-person tenants, vacuum analyze');
+  await owner.client`alter table person reset (autovacuum_enabled)`;await owner.client`alter table employment reset (autovacuum_enabled)`;
+ },300_000);
  it('measures each index build (the migration\'s CREATE INDEX holds a SHARE lock: reads continue, writes wait)',async()=>{
   const [{people,employments}]=await owner.client<{people:number;employments:number}[]>`select (select count(*) from person)::int as people,(select count(*) from employment)::int as employments`;
   for(const index of ['person_full_name_search_trgm','person_primary_email_search_trgm','employment_code_search_trgm',
