@@ -424,6 +424,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12410,version:'7',when:1795495009010,tag:'9010_reward_access_single_owner',breakpoints:true},
  // 6b7f4edf (renumbered from 8790, 14 Dec 2026) — Alliance Bank file settings: one nullable jsonb column and its shape check.
  {idx:12430,version:'7',when:1795495009030,tag:'9030_alliance_payment_settings',breakpoints:true},
+ // Access sweep Part 1.1 — app.access_workforce_company's fast path, installed legacy (no company or tenant key).
+ {idx:12450,version:'7',when:1795495009050,tag:'9050_access_workforce_company_fast_path',breakpoints:true},
  // 14 Dec 2026 (5932fc04 rev 2) — Data Centre › Data sets without a running annual review (one read-only definer, no table).
  {idx:12470,version:'7',when:1795495009070,tag:'9070_reward_data_sets_year',breakpoints:true},
  // 14 Dec 2026 (a8305c22) — error records for Search Error ID (two owner-only tables keyed to the tenant; no company key).
@@ -2013,6 +2015,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_access_owner_state()',app:true},
    // The one-time carry-over (run once by the migration, re-runnable, lists nobody twice) is owner only.
    {fn:'app.reward_access_carryover_populate()',app:false},
+   // 9050 (access-primitive sweep Part 1.1): app.access_workforce_company's previous body and fast branch (the two sides
+   // its body is assembled from), and the step's own comparison, are owner only.
+   {fn:'app.access_workforce_company_legacy(uuid,text)',app:false},
+   {fn:'app.access_workforce_company_fast(uuid,text)',app:false},
+   {fn:'app.workforce_company_access_compare(uuid)',app:false},
    // 9070 (5932fc04 rev 2): the Data Centre's year-scoped Data sets read, asked in the page's one statement.
    {fn:'app.reward_data_sets(integer)',app:true},
    // 9090 (a8305c22): error records; the request's own transaction captures, the person reads back their own page error's
