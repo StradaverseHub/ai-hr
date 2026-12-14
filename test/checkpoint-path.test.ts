@@ -95,6 +95,16 @@ describe('confirm',()=>{
   await expect(confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID())).rejects.toMatchObject({code:'not_yours'});
  });
 
+ it('opens a sealed input far longer than a short text at confirm',async()=>{
+  // A real contract input (ids, dates, a reason) seals to hundreds of characters; the sealed parts are read back to the
+  // pending table's own bounds, not a short-text limit.
+  const prepared=await prepareChange(world.alice.ctx,testServer(k),testOwner(k),personRun(),input(world.alice.employmentId,'f'.repeat(1500)));
+  const [row]=await owner.client<{length:number}[]>`select length(ciphertext) as length from app.ai_change_review_pending where review_id=${prepared.record.id}::uuid`;
+  expect(row.length).toBeGreaterThan(2000);
+  expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),prepared.record.id,randomUUID())).toMatchObject({outcome:'committed'});
+  expect(k.calls.commit).toBe(1);
+ });
+
  it.each([
   ['X','the owner\'s exclusive lock'],
   ['S','the AI control check (the owner\'s lock is shared)'],

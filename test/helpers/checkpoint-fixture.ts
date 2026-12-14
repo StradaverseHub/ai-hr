@@ -92,7 +92,7 @@ export function testOwner(k:OwnerKnobs):ChangeOwnerSteps<TestInput>{
   parseInput(value){
    if(typeof value!=='object'||value===null||Array.isArray(value))throw new TypeError('input');
    const v=value as Record<string,unknown>;
-   if(Object.keys(v).sort().join()!=='employmentId,value'||typeof v.employmentId!=='string'||typeof v.value!=='string'||v.value.length>40)throw new TypeError('input');
+   if(Object.keys(v).sort().join()!=='employmentId,value'||typeof v.employmentId!=='string'||typeof v.value!=='string'||v.value.length>2000)throw new TypeError('input');
    return {employmentId:v.employmentId,value:v.value};
   },
   async lockTx(tx,ctx){

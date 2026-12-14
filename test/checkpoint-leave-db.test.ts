@@ -64,7 +64,9 @@ const cardOf=(reply:FixedToolReply):string=>{
 async function stored(id:string){
  const [row]=await owner.client<{state:string;closed_reason:string|null;contract:string;starter_user_id:string;company_id:string|null;subject_id:string|null;
   subject_employment_id:string|null;receipt_kind:string|null;receipt_target_id:string|null;facts:Record<string,unknown>}[]>`select state::text,closed_reason::text,contract,
-  starter_user_id::text,company_id::text,subject_id::text,subject_employment_id::text,receipt_kind,receipt_target_id::text,facts
+  starter_user_id::text,company_id::text,subject_id::text,subject_employment_id::text,receipt_kind,receipt_target_id::text,
+  jsonb_build_object('undo',undo,'movesMoney',moves_money,'affects',affects,'regulated',regulated,'decision',decision,
+   'changesControls',changes_controls) as facts
   from app.ai_change_review where id=${id}::uuid`;
  return row;
 }

@@ -265,10 +265,12 @@ describe('find',()=>{
   // Every Leave tool has "leave" in its name: the first FIND_LIMIT by name, and a flag that there are more.
   expect(found('leave')).toEqual({matches:leave().slice(0,FIND_LIMIT),more:true});
   expect(FIND_LIMIT).toBe(8);
-  // Name words count twice: decide_request, request_cancellation and team_presence_for_request have "request" in the
-  // name and "approve(d)" in the purpose; balance, own_credit_history and team_away only one purpose word.
-  expect(found('approve leave requests')).toEqual({more:true,matches:['leave.decide_request','leave.request_cancellation','leave.team_presence_for_request',
-   'leave.cancel_own_request','leave.requests_to_decide','leave.balance','leave.own_credit_history','leave.team_away'].map(name=>leave().find(entry=>entry.name===name))});
+  // Name words count twice: decide_request, edit_own_request, request_cancellation and team_presence_for_request have
+  // "request" in the name and "approve(d)/approval" in the purpose; balance, own_credit_history and team_away only one
+  // purpose word, so team_away (last by name) falls past the limit.
+  expect(found('approve leave requests')).toEqual({more:true,matches:['leave.decide_request','leave.edit_own_request','leave.request_cancellation',
+   'leave.team_presence_for_request','leave.cancel_own_request','leave.requests_to_decide','leave.balance','leave.own_credit_history']
+   .map(name=>leave().find(entry=>entry.name===name))});
  });
  it('finds nothing for no words, stop words only, or words no tool has',()=>{
   for(const query of ['','  ','?!','the and for','payslip bonus'])expect(found(query),query).toEqual({matches:[],more:false});

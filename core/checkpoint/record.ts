@@ -73,6 +73,10 @@ const uuid=(v:unknown)=>typeof v==='string'&&UUID.test(v)?v:bad();
 const uuidOrNull=(v:unknown)=>v===null?null:uuid(v);
 const text=(v:unknown)=>typeof v==='string'&&v.length>0&&v.length<=200?v:bad();
 const textOrNull=(v:unknown)=>v===null?null:text(v);
+/** The sealed input's parts, to the bounds app.ai_change_review_pending holds (a contract input seals to far more than
+ * a short text). */
+const bounded=(v:unknown,max:number)=>typeof v==='string'&&v.length>0&&v.length<=max?v:bad();
+const kid=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{16}$/.test(v)?v:bad();
 const flag=(v:unknown)=>typeof v==='boolean'?v:bad();
 const count=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?v:bad();
 /** Instants stay exactly as PostgreSQL wrote them (microseconds and offset), so a keyset cursor round-trips. */
@@ -154,7 +158,8 @@ export async function nominateChangeReviewTx(tx:Tx,id:string):Promise<ChangeRevi
   const sealed=result.sealed===null?null:object(result.sealed);
   return Object.freeze({record:parseRow(result.record),part:oneOf<ChangeReviewPart>(['starter','approver'],result.part),
    approver:parseApprover(result.approver),
-   sealed:sealed===null?null:Object.freeze({formatVersion:1 as const,kid:text(sealed.kid),wrappedDek:text(sealed.wrappedDek),ciphertext:text(sealed.ciphertext)})});
+   sealed:sealed===null?null:Object.freeze({formatVersion:1 as const,kid:kid(sealed.kid),wrappedDek:bounded(sealed.wrappedDek,512),
+    ciphertext:bounded(sealed.ciphertext,65536)})});
  });
 }
 
