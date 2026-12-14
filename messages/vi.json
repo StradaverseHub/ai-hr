@@ -6025,6 +6025,7 @@
     "maSubmittedReversed": "Gửi từ ngày không được sau Gửi đến ngày.",
     "maSubmittedInvalid": "Ngày không hợp lệ đã bị bỏ qua. Hãy chọn lại từ lịch.",
     "maNoRequestsInRange": "Không có đề nghị nào được gửi trong khoảng ngày này.",
+    "maSortedBySubmitted": "Sắp xếp theo ngày gửi, mới nhất trước.",
     "maNoRequests": "Bạn chưa gửi đề nghị chấm công nào.",
     "maExportExcel": "Xuất ra Excel",
     "maExportNone": "Không có bản ghi nào để xuất",

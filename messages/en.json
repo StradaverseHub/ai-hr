@@ -6025,6 +6025,7 @@
     "maSubmittedReversed": "Submitted from cannot be later than Submitted to.",
     "maSubmittedInvalid": "A date that is not a real day was ignored. Pick it again from the calendar.",
     "maNoRequestsInRange": "No requests were submitted in these dates.",
+    "maSortedBySubmitted": "Sorted by submitted date, latest first.",
     "maNoRequests": "You have not filed any attendance requests.",
     "maExportExcel": "Export to Excel",
     "maExportNone": "No records to export",

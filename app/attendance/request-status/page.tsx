@@ -208,7 +208,7 @@ export default async function MyRequestStatusPage({
             {t('maSubmittedTo')}
             <input type="date" name="to" defaultValue={dates.to ?? ''} className={inputCls} />
           </label>
-          <Button type="submit" size="sm" variant="outline">{t('maSubmittedSearch')}</Button>
+          <Button type="submit" size="sm">{t('maSubmittedSearch')}</Button>
           {windowed || dates.problem ? (
             <Link href={clearHref} className="pb-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline">
               {t('maSubmittedClear')}
@@ -288,7 +288,10 @@ export default async function MyRequestStatusPage({
                 </colgroup>
                 <thead className={theadCls}>
                   <tr>
-                    <th className={thCls}>{t('maColSubmitted')}</th>
+                    {/* 99da8d42 — the column the list is sorted by says so (the arrow is decorative; aria-sort carries it). */}
+                    <th className={thCls} aria-sort="descending">
+                      {t('maColSubmitted')} <span aria-hidden="true">↓</span>
+                    </th>
                     <th className={thCls}>{t('maColAttendanceDate')}</th>
                     <th className={thCls}>{t('maColType')}</th>
                     <th className={thCls}>{t('maColAsked')}</th>
@@ -389,6 +392,10 @@ export default async function MyRequestStatusPage({
                 </li>
               ))}
             </ul>
+            {/* 99da8d42 — say the order once, under the list, on both faces (the phone has no column heading). */}
+            <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground" data-testid="ma-sorted-by">
+              {t('maSortedBySubmitted')}
+            </p>
           </>
         )}
       </Card>

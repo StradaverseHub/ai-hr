@@ -6025,6 +6025,7 @@
     "maSubmittedReversed": "提交日期从不能晚于提交日期至。",
     "maSubmittedInvalid": "无效的日期已被忽略。请从日历中重新选择。",
     "maNoRequestsInRange": "在这些日期内没有提交申请。",
+    "maSortedBySubmitted": "按提交日期排序，最新提交的在前。",
     "maNoRequests": "您尚未提交任何考勤申请。",
     "maExportExcel": "导出到 Excel",
     "maExportNone": "没有可导出的记录",

@@ -52,7 +52,7 @@ describe('99da8d42 — "Approval Status" in every language', () => {
       expect(c.nav.myAttendanceRequestStatus, loc).toBe(c.me.myAttendanceRequestStatus);
       for (const old of ['My Request', 'Permohonan Saya', '我的申请', 'Đề nghị của tôi', 'எனது கோரிக்கை', 'คำขอของฉัน'])
         expect(c.nav.myAttendanceRequestStatus, `${loc} still reads ${old}`).not.toBe(old);
-      for (const k of ['maColAttendanceDate', 'maSubmittedFrom', 'maSubmittedTo', 'maSubmittedSearch', 'maSubmittedClear', 'maSubmittedReversed', 'maSubmittedInvalid', 'maNoRequestsInRange'])
+      for (const k of ['maColAttendanceDate', 'maSubmittedFrom', 'maSubmittedTo', 'maSubmittedSearch', 'maSubmittedClear', 'maSubmittedReversed', 'maSubmittedInvalid', 'maNoRequestsInRange', 'maSortedBySubmitted'])
         expect(c.me[k]?.trim(), `${loc}: me.${k}`).toBeTruthy();
       expect(c.me.maTooManyRequests, `${loc}: the refusal still names the ceiling`).toContain('{ceiling}');
     }
@@ -80,7 +80,7 @@ describe('99da8d42 — the screen and the file read the same window, order and c
     expect(PAGE, 'no browser API: the page stays server-rendered').not.toMatch(/\buseState\b|\buseEffect\b|\bmatchMedia\b|\bwindow\./);
   });
   it('Submitted is the first column and Attendance date the second, on screen and in the file', () => {
-    const heads = [...PAGE.matchAll(/<th className=\{thCls\}>\{t\('([^']+)'\)\}<\/th>/g)].map((m) => m[1]);
+    const heads = [...PAGE.matchAll(/<th className=\{thCls\}(?: aria-sort="descending")?>\s*\{t\('([^']+)'\)\}/g)].map((m) => m[1]);
     expect(heads.slice(0, 2)).toEqual(['maColSubmitted', 'maColAttendanceDate']);
     expect(EXPORT).toContain("const COLUMNS = ['Submitted', 'Attendance date', 'Type',");
     expect(EXPORT).toMatch(/shown\.map\(\(r\) => \[\s*dmy\(todayInKualaLumpur\(r\.createdAt\)\),\s*dmy\(r\.attendanceDate\),/);
@@ -90,5 +90,11 @@ describe('99da8d42 — the screen and the file read the same window, order and c
     expect(EXPORT).toContain('...submittedWindowRead(dates)');
     expect(EXPORT).toMatch(/problem === 'reversed'\) return new Response\(t\('maSubmittedReversed'\), \{ status: 400 \}\)/);
     expect(PAGE, 'the export link carries the window').toContain('requestStatusQuery({ status: statusFilter, from: dates.from, to: dates.to })');
+  });
+  it('the sorted column says so, the order is stated under the list, and Search is the primary action', () => {
+    expect(PAGE).toMatch(/<th className=\{thCls\} aria-sort="descending">\s*\{t\('maColSubmitted'\)\} <span aria-hidden="true">↓<\/span>/);
+    expect(PAGE).toContain("{t('maSortedBySubmitted')}");
+    expect(cat('en').me.maSortedBySubmitted).toBe('Sorted by submitted date, latest first.');
+    expect(PAGE).toMatch(/<Button type="submit" size="sm">\{t\('maSubmittedSearch'\)\}<\/Button>/);
   });
 });
