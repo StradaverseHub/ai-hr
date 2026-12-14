@@ -38,6 +38,8 @@ function carrier(script:Script){
   if(text.startsWith(TRANSCRIPT_CALL)){const reported=script.transcripts??{},key=String(query.params[0]);return [{retired:key in reported?reported[key]:0}];}
   if(text.includes('update app.assistant_own_leave_review r set state'))return [{retired:0,erased:0}];
   if(text.includes('delete from public.ai_assistant_answer_evaluation_intent'))return [{removed:script.intents??0}];
+  // The change review expiry (migration 9510) closes records; nothing is due in these fixtures.
+  if(text.includes('update app.ai_change_review target set state'))return [{expired:0}];
   if(text.includes('delete from '))return [{removed:0}];
   if(text.includes('exists(select 1 from oldest)'))return [script.queue??{remaining:false,oldest_age_seconds:null}];
   throw Error('Unscripted maintenance statement');
@@ -147,7 +149,7 @@ describe('AI custody maintenance composition (pure, fake carrier)',()=>{
   const ok=carrier({tenants:[A],transcripts:{[A]:4},queue:{remaining:true,oldest_age_seconds:12.5}});
   const owner={db:{transaction:async(fn:(tx:Tx)=>Promise<unknown>,options?:{isolationLevel?:string})=>{expect(options?.isolationLevel).toBe('read committed');return fn(ok.tx);}}};
   const result=await runAiRetentionTick(owner as unknown as Parameters<typeof runAiRetentionTick>[0]);
-  expect(result).toMatchObject({tenants:1,busy:0,transcripts:4,conversationIntents:0,backlog:true,oldestExpiredAgeSeconds:12.5});
+  expect(result).toMatchObject({tenants:1,busy:0,transcripts:4,conversationIntents:0,changeReviews:0,backlog:true,oldestExpiredAgeSeconds:12.5});
   const skewed=carrier({tenants:[],queue:{remaining:true,oldest_age_seconds:-0.5}});
   await expect(runAiRetentionTick({db:{transaction:async(fn:(tx:Tx)=>Promise<unknown>)=>fn(skewed.tx)}} as unknown as Parameters<typeof runAiRetentionTick>[0])).rejects.toThrow(MAINTENANCE_REFUSAL);
  });

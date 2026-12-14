@@ -143,7 +143,7 @@ describe('letter requests in the chat custody model',()=>{
   for(const id of [declined.body.id,unconfirmed.body.id,open.body.id,theirs.body.id])expect(JSON.stringify(eventsBefore)).not.toContain(id);
   await expire(expiring);
 
-  expect(await tick()).toEqual({...zero,chats:1,tenants:0,busy:0,backlog:false,oldestExpiredAgeSeconds:null});
+  expect(await tick()).toEqual({...zero,chats:1,changeReviews:0,tenants:0,busy:0,backlog:false,oldestExpiredAgeSeconds:null});
   // Chat-linked: the chat and its task memory (the declined card and the never-confirmed one) are gone; nothing else.
   expect(await chatsOf(aina.ctx.userId)).toEqual([live]);expect(await memoryOf(aina.ctx.userId)).toEqual([live]);
   expect(await chatsOf(badrul.ctx.userId)).toEqual([peerChat]);expect(await memoryOf(badrul.ctx.userId)).toEqual([peerChat]);
@@ -152,7 +152,7 @@ describe('letter requests in the chat custody model',()=>{
   // A repeated Confirm of the expired chat's card, and of the live one, is still the same request.
   await sameRequest(aina,declined,declinedId);await sameRequest(aina,open,openId);
   expect(await requests()).toEqual(before);
-  expect(await tick()).toEqual({...zero,chats:0,tenants:0,busy:0,backlog:false,oldestExpiredAgeSeconds:null});
+  expect(await tick()).toEqual({...zero,chats:0,changeReviews:0,tenants:0,busy:0,backlog:false,oldestExpiredAgeSeconds:null});
   expect(await requests()).toEqual(before);
  });
 

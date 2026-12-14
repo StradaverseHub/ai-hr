@@ -1,7 +1,8 @@
 /** AI-native rebuild, slice S2 — the tool session and the five fixed tools, as real fixture users on fictional data.
  *
- *  1. Read budget: opening a session is one transaction with one statement after its identity statement, for five,
- *     nine or eleven tools alike, and none at all when nothing could be offered. find, describe and run send nothing.
+ *  1. Read budget: opening a session is one transaction with one statement after its identity statement, for six,
+ *     ten or twelve tools alike, and none at all when nothing could be offered. find and describe send nothing, and
+ *     run sends nothing before the checkpoint's prepare step (test/checkpoint-leave-db.test.ts runs that end to end).
  *     read sends the kernel's own statements in one read-only snapshot: a balance in 2 transactions where the kernel
  *     alone takes 3 (own) or 4 (a team member's). preview is the kernel's one read-only transaction. Invalid input
  *     sends none.
@@ -10,7 +11,9 @@
  *  3. Isolation: another tenant's administrator, naming this tenant's company, gets an empty session, and the tools
  *     answer it as if no tool existed. So does a context claiming a role its login does not hold.
  *  4. A hidden tool answers exactly as a name that does not exist, for every fixed tool.
- *  5. read runs only reads, preview only previews, run only changes; run changes nothing (rows counted).
+ *  5. read runs only reads, preview only previews, run only changes; run commits nothing (rows counted): a change
+ *     whose steps are not built answers "checkpoint required", a human input from the model is refused, and without
+ *     the Assistant the checkpoint's guard refuses before any record.
  *  6. An input error names the field and the check, never the value or an unknown key.
  *  7. read and preview end to end: the owner's own figures, compared with values worked out independently.
  *  8. A preview saves nothing, by construction: every registered preview runs in the kernel's one REPEATABLE READ READ
@@ -61,7 +64,7 @@ async function rowCounts(){
 const statusOf=async(id:string)=>(await owner.db.select({status:schema.leaveRequest.status}).from(schema.leaveRequest).where(eq(schema.leaveRequest.id,id)))[0]?.status;
 
 // Where each Leave tool sits in the menu, by name. Written out here from the menu, not read from the code under test.
-const LEAVE_OWN=['leave.apply','leave.balance','leave.cancel_own_request','leave.preview_application','leave.request_cancellation'];
+const LEAVE_OWN=['leave.apply','leave.balance','leave.cancel_own_request','leave.edit_own_request','leave.preview_application','leave.request_cancellation'];
 // My Leave › Leave Credit History: offered only with the paid `toil` add-on, which test/env.ts leaves off.
 const LEAVE_CREDIT=['leave.own_credit_history'];
 const LEAVE_TEAM=['leave.team_away'];
@@ -128,7 +131,7 @@ beforeAll(async()=>{
 afterAll(closeAll);
 
 describe('opening a session',()=>{
- it('costs one transaction and one statement, for five, nine or eleven tools alike',async()=>{
+ it('costs one transaction and one statement, for six, ten or twelve tools alike',async()=>{
   const expected:[Login,string[]][]=[[applicant,LEAVE_OWN],[boss,sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS)],[hr,WITHOUT_TOIL]];
   for(const [who,names] of expected){
    const observed=await observeStatements(()=>open(who));
@@ -244,23 +247,35 @@ describe('the fixed tools in a session',()=>{
   }
  });
 
- it('run answers "checkpoint required" and changes nothing',async()=>{
-  const before=await rowCounts();
-  const status=await statusOf(requestId);
-  expect(status).toBe('pending');
+ it('run commits nothing: no steps, a human input from the model, or no Assistant, each answered before any record',async()=>{
+  const before=await rowCounts(),reviews=async()=>(await owner.db.execute<{n:string}>(sql`select count(*)::text as n from app.ai_change_review`))[0]?.n;
+  expect(await statusOf(requestId)).toBe('pending');
+  expect(await reviews()).toBe('0');
+  // A change whose steps are not built yet (slice S3b): the checkpoint is required, and nothing is sent.
+  const admin=await open(hr);
+  const pending=await observeStatements(()=>runTool(admin,{name:'leave.set_team_minimum',input:{companyId:b.companyId,minimum:1}}));
+  expect(pending.result).toEqual({ok:false,tool:'run',name:'leave.set_team_minimum',refusal:{kind:'checkpoint_required',changed:false}});
+  expect(pending.statements).toEqual([]);
+  // The decision is the person's, typed on the card (ADR-0151): sent by a model, it is a key the tool does not take.
+  const decider=await open(boss);
+  const smuggled=await observeStatements(()=>runTool(decider,{name:'leave.decide_request',input:{leaveRequestId:requestId,decision:'approved'}}));
+  expect(smuggled.result).toEqual({ok:false,tool:'run',name:'leave.decide_request',refusal:{kind:'invalid_input',issues:[{path:'',code:'unrecognized_keys'}]}});
+  expect(smuggled.statements).toEqual([]);
+  // These fixture logins hold no Assistant grant: the checkpoint's guard refuses, and no record is made.
   const changes:[Login,string,Record<string,unknown>][]=[
-   [boss,'leave.decide_request',{leaveRequestId:requestId,decision:'approved'}],
+   [boss,'leave.decide_request',{leaveRequestId:requestId}],
    [applicant,'leave.cancel_own_request',{leaveRequestId:requestId}],
+   [applicant,'leave.edit_own_request',{leaveRequestId:requestId,startDate:date,endDate:date}],
+   [applicant,'leave.request_cancellation',{leaveRequestId:requestId,cancelDates:[date]}],
    [colleague,'leave.apply',{employmentId:colleague.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day'}],
   ];
   for(const [who,name,input] of changes){
-   const session=await open(who);
-   const observed=await observeStatements(async()=>runTool(session,{name,input}));
-   expect(observed.result,name).toEqual({ok:false,tool:'run',name,refusal:{kind:'checkpoint_required',changed:false}});
-   expect(observed.statements,name).toEqual([]);
+   const reply=await runTool(await open(who),{name,input});
+   expect(reply,name).toEqual({ok:false,tool:'run',name,refusal:{kind:'checkpoint_unavailable',code:'not_allowed',changed:false}});
   }
   expect(await rowCounts()).toEqual(before);
   expect(await statusOf(requestId)).toBe('pending');
+  expect(await reviews()).toBe('0');
  });
 
  it('reports an input error by field and check, never the value sent or a key it does not declare',async()=>{
@@ -274,7 +289,7 @@ describe('the fixed tools in a session',()=>{
    [adminSession,'read','leave.team_minimums',{[secret]:1},[{path:'',code:'unrecognized_keys'}]],
   ];
   for(const [session,tool,name,input,issues] of cases){
-   const reply=tool==='read'?await readTool(session,{name,input}):runTool(session,{name,input});
+   const reply=tool==='read'?await readTool(session,{name,input}):await runTool(session,{name,input});
    if(reply.ok||!('refusal' in reply)||reply.refusal.kind!=='invalid_input')throw Error('expected invalid_input, got '+JSON.stringify(reply));
    const byPath=[...reply.refusal.issues].sort((x,y)=>x.path<y.path?-1:x.path>y.path?1:0);
    expect(byPath,name).toEqual(issues);
