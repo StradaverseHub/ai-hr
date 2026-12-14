@@ -50,7 +50,8 @@ const measured:Record<string,unknown>={};
 async function measure(key:Key,session:SessionContext,form:FormData){
  state.session=session;
  const {result,statements,transactions}=await observeStatements(()=>setAiStrictDisclosureAction(form).then(value=>({value,thrown:null as unknown}),(thrown:unknown)=>({value:null,thrown})));
- const row={key,transactions,statements:statements.length};
+ // The statement heads (SQL text only, never parameters) name what was counted.
+ const row={key,transactions,statements:statements.length,heads:statements.map(s=>s.sql.trim().replace(/\s+/g,' ').slice(0,72))};
  console.log('S6B_BUDGET '+JSON.stringify(row));measured[key]=row;
  expect(transactions,key).toBeLessThanOrEqual(BUDGETS[key].transactions);
  expect(statements.length,key).toBeLessThanOrEqual(BUDGETS[key].statements);
@@ -72,6 +73,9 @@ describe('S6b: setAiStrictDisclosureAction read budget',()=>{
   const companyAdmin:SessionContext={tenantId:b.tenantId,userId:companyUser,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:b.companyId}],entitlements:groupAdmin.entitlements};
   const forged:SessionContext={...companyAdmin,grants:[{role:'hr_admin',companyId:null}]};
 
+  // Warm the application pool's connection (postgres.js reads the array types on a new connection) and the
+  // per-tenant process caches once, unmeasured, as the other budget tests do. Nothing is written.
+  expect(await readAiStrictDisclosure(groupAdmin)).toBe(false);
   const saved=await measure('setAiStrictDisclosureAction',groupAdmin,formOf('true'));
   expect(saved).toEqual({value:{navigate:SAVED},thrown:null});
   expect(await readAiStrictDisclosure(groupAdmin)).toBe(true);

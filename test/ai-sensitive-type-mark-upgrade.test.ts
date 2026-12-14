@@ -88,7 +88,7 @@ it('marks existing types sensitive exactly where today\'s word list matches a sh
    for(const [key,id] of Object.entries(parents))await tx`insert into claim_type(id,tenant_id,code,name) values(${id},${tenants[key as 't1'|'t2']},'FX_PARENT','Fixture parent')`;
    for(const fixture of fixtures){
     const id=randomUUID(),tenant=tenants[fixture.tenant],v=fixture.values;ids.set(fixture,id);
-    if(fixture.table==='leave_type')await tx`insert into leave_type(id,tenant_id,code,name,i18n) values(${id},${tenant},${v.code as string},${v.name as string},${v.i18n===undefined?null:tx.json(v.i18n as never)})`;
+    if(fixture.table==='leave_type')await tx`insert into leave_type(id,tenant_id,code,name,i18n) values(${id},${tenant},${v.code as string},${v.name as string},${v.i18n===undefined?null:JSON.stringify(v.i18n)}::jsonb)`;
     else if(fixture.table==='claim_type')await tx`insert into claim_type(id,tenant_id,code,name) values(${id},${tenant},${v.code as string},${v.name as string})`;
     else if(fixture.table==='claim_item')await tx`insert into claim_item(id,tenant_id,claim_type_id,code,name) values(${id},${tenant},${parents[fixture.tenant]},${v.code as string},${v.name as string})`;
     else await tx`insert into pay_component(id,tenant_id,code,name,label,kind) values(${id},${tenant},${v.code as string},${v.name as string},${v.label as string|null},'allowance')`;
