@@ -10,7 +10,8 @@
  * way into the markup. Forms work without JavaScript; "Copy link" is a read-only field holding the page address.
  */
 import { NextResponse } from 'next/server';
-import en from '../../messages/en.json';
+import en from '../../i18n/filled/en';
+import { filledCatalogLoaders } from '../../i18n/filled/loaders';
 import { defaultLocale, isLocale, localeNames, locales, type Locale } from '../../i18n/config';
 import { HR_LOCAL_TZ } from '../../lib/hr-date';
 import { careersJobPath, careersPagePath } from '../../lib/careers-route';
@@ -63,7 +64,7 @@ function merge(base: Dict, over: Dict): Dict {
 export async function careersWords(locale: Locale): Promise<{ words: CareersWords; employmentTypes: EmploymentTypes }> {
   const base = { words: en.careersPublic as Dict, types: en.recruitment.job.employmentTypes as Dict };
   if (locale === 'en') return { words: base.words as CareersWords, employmentTypes: base.types as EmploymentTypes };
-  const local = (await import(`../../messages/${locale}.json`)).default as { careersPublic?: Dict; recruitment?: { job?: { employmentTypes?: Dict } } };
+  const local = (await filledCatalogLoaders[locale]()).default as { careersPublic?: Dict; recruitment?: { job?: { employmentTypes?: Dict } } };
   return {
     words: merge(base.words, local.careersPublic ?? {}) as CareersWords,
     employmentTypes: merge(base.types, local.recruitment?.job?.employmentTypes ?? {}) as EmploymentTypes,

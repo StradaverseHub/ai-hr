@@ -2,6 +2,7 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import DurationSequencer from './scripts/test-duration-sequencer.mjs';
+import { filledCatalogsForTests } from './test/stubs/filled-catalogs-plugin';
 
 // One database is stamped per worker in test/global-setup.ts, which reads the same number from
 // VITEST_MAX_WORKERS — keep the two in step. Two cores are left for Postgres itself, which is doing the
@@ -32,6 +33,8 @@ process.env.VITEST_MAX_WORKERS = String(WORKERS);
  * 6013-test suite red on the day it is introduced.
  */
 export default defineConfig({
+  // Board 0364a272: a test that imports a catalog reads it with organisation names filled, as every production reader does.
+  plugins: [filledCatalogsForTests()],
   // Mirror the tsconfig "@/*" → "./*" path alias so tests can import app/ modules that use it
   // (e.g. app/analytics/labels.ts imports '@/core/analytics').
   resolve: {

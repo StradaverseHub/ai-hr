@@ -87,6 +87,7 @@ const SIDEBAR:readonly (readonly [string,string,DestinationAudience,string|null]
  // 82748f92: the six People setup pages are cards on People › Settings now; they stay in the linkable-pages index below.
  ['/admin/settings/people','peopleSettings','admin',null],
  ['/admin/settings/dashboard','dashboardCardConfig','admin',null],
+ ['/admin/settings/organisation-names','organisationNames','admin',null],
  ['/admin/system-settings/approval-delegation','delegations','admin',null],
  ['/admin/holidays','holidays','admin',null],
  ['/admin/settings/login','loginPresentation','admin',null],
@@ -300,7 +301,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/settings','admin',null],['/admin/settings/dashboard','admin',null],['/admin/settings/email','admin',null],
  ['/admin/settings/email-templates','admin',null],['/admin/settings/employee-id','admin',null],['/admin/settings/entra','admin',null],['/admin/settings/hiring-defaults','admin',null],
  ['/admin/settings/login','admin',null],['/admin/settings/movement','admin',null],['/admin/settings/movement/reasons','admin',null],
- ['/admin/settings/movement/types/new','admin',null],['/admin/settings/notifications','admin','notifications'],
+ ['/admin/settings/movement/types/new','admin',null],['/admin/settings/notifications','admin','notifications'],['/admin/settings/organisation-names','admin',null],
  ['/admin/settings/people','admin',null],['/admin/settings/people-general','admin',null],['/admin/settings/profile-options','admin',null],['/admin/settings/profile-requests','admin',null],
  ['/admin/settings/profile-requests/rules','admin',null],['/admin/settings/system-labels','admin',null],
  ['/admin/settings/system-labels/profile-options','admin',null],['/admin/system-explorer','admin','system_explorer'],

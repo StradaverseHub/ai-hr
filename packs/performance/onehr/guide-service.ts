@@ -1,5 +1,5 @@
 import {withAiCentreFunction} from '../../../core/ai-centre-control';
-import en from '../../../messages/en.json';import ms from '../../../messages/ms.json';import zh from '../../../messages/zh.json';import vi from '../../../messages/vi.json';import ta from '../../../messages/ta.json';import th from '../../../messages/th.json';
+import en from '../../../i18n/filled/en';import ms from '../../../i18n/filled/ms';import zh from '../../../i18n/filled/zh';import vi from '../../../i18n/filled/vi';import ta from '../../../i18n/filled/ta';import th from '../../../i18n/filled/th';
 import {withAiAdmissionCheck,preparePrivateAiTask} from '../../../core/ai-governance';
 import type {GenerateArgs} from '../../../lib/ai/types';
 import {bindAiSpendTaskTx} from '../../../core/ai-spend-task';

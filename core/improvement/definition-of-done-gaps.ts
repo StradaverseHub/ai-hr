@@ -147,6 +147,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // arrived via main 50ea2471
  'page:/admin/settings/entra',
  'page:/admin/settings/login',
+ // Board 0364a272 (owner decision, 14 December 2026, "List like siblings"): Organisation names, beside the other
+ // System Settings pages. Its semantic read would be a new AI guidance purpose, which the standing staging approval does not cover.
+ 'page:/admin/settings/organisation-names',
  'page:/admin/settings/movement','page:/admin/settings/movement/reasons','page:/admin/settings/movement/types/new',
  'page:/admin/settings/people-general','page:/admin/settings/profile-options','page:/admin/settings/system-labels',
  'page:/admin/settings/system-labels/profile-options','page:/admin/system-settings/approval-delegation','page:/admin/system-testing/new',
