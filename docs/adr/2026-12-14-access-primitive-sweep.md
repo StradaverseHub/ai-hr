@@ -170,7 +170,7 @@ work. Its benefit compounds, because it reaches every current and future caller.
 
 ## Owner decisions requested
 
-1. ~~Approve the direction (Parts 1–3) and the Phase 0 spike.~~ Approved 14 December 2026. Next: approve building Part 1.1 and Part 3.1.
+1. ~~Approve the direction (Parts 1–3) and the Phase 0 spike.~~ Approved 14 December 2026. Building Part 1.1 (`access_workforce_company` fast path) and Part 3.1 (call ratchet) approved the same day ("Approve both").
 2. A standing approval for the weekly read-only production report (aggregates only), or approval per run.
 3. The fixture scale for Part 3.2.
 4. Whether the open per-screen tasks for Transaction View and the Audit Trail list wait for Parts 1 and 2. The
