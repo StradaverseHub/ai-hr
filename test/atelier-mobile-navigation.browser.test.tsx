@@ -32,8 +32,8 @@ function mount(messages:typeof en|typeof ta=en,defaultCollapsed=false,security=f
 describe('Atelier navigation remains reachable in actual compact CSS',()=>{
  // Board 8fa0a31d (revision 2) — System Configuration (gear) and Security Center (shield) are two ordinary module rows
  // that open their own fly-outs exactly as People and Payroll do. The Security Center overview is no row (it stays the
- // module's breadcrumb landing).
- const securityHrefs=(passwordPolicy:boolean)=>['/admin/users/access','/admin/security-center/roles',...(passwordPolicy?['/admin/security-center/password-policy']:[]),'/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite'];
+ // module's breadcrumb landing). Board a8305c22: Search Error ID is the last page, for group administrators.
+ const securityHrefs=(passwordPolicy:boolean)=>['/admin/users/access','/admin/security-center/roles',...(passwordPolicy?['/admin/security-center/password-policy']:[]),'/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite','/admin/security-center/errors'];
  it.each([false,true].flatMap(dark=>[320,390,768,1280].flatMap(width=>[false,true].map(passwordPolicy=>({dark,width,passwordPolicy})))))(
   'opens the Security Center fly-out with its pages without moving the page at $width px (dark=$dark, policy=$passwordPolicy)',async({dark,width,passwordPolicy})=>{
   await page.viewport(width,900);document.documentElement.classList.toggle('dark',dark);mount(en,false,true,passwordPolicy);
