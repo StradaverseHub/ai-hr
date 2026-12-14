@@ -286,6 +286,25 @@ describe('what the planner reads (S6b policy)',()=>{
   }finally{await setAiStrictDisclosure(group,b.companyId,false);}
   expect((await balanceSeen()).annual.leaveType).toBe('Annual Leave');
  });
+ it('resolves no placeholder on the way back: a withheld type name handed back as an input reaches no owner',async()=>{
+  await owner.client`update public.leave_type set ai_sensitive=true where id=${b.annualLeaveTypeId}::uuid`;
+  try{
+   const day=nextDay();
+   let held='';
+   const p=planner([read('leave.balance',{employmentId:emp.employmentId}),input=>{
+    const last=input.last;
+    if(!last||!('reply' in last)||!last.reply.ok)throw Error('The planner read no reply.');
+    held=String((last.reply.output as readonly Readonly<Record<string,unknown>>[]).find(row=>row.annualLeave===true)?.leaveType);
+    return {tool:'preview',name:'leave.preview_application',input:{...applyFor(emp,day),leaveTypeId:held}};
+   }]);
+   const done=await runOnce(emp,await mandateFor(emp),p);
+   expect(held).toMatch(TEXT);
+   expect(done.steps.map(s=>[s.tool,s.state,s.reason])).toEqual([['read','done',null],['preview','refused','owner_refused']]);
+   expect(p.inputs[2].last).toMatchObject({tool:'preview',reply:{ok:false,refusal:{kind:'invalid_input'}}});
+   expect(JSON.stringify(p.inputs)).not.toContain('Annual Leave');
+   expect(await reviewsOf(done.runId)).toEqual([]);
+  }finally{await owner.client`update public.leave_type set ai_sensitive=false where id=${b.annualLeaveTypeId}::uuid`;}
+ });
  it('the run\'s narrowed grantor cannot change the strict setting, even a group administrator\'s',async()=>{
   const narrowed=narrowedContext(hrGroup.ctx,[{role:'hr_admin',companyId:b.companyId}],hrGroup.personId);
   await expect(setAiStrictDisclosure(narrowed,b.companyId,false)).rejects.toBeInstanceOf(AiDisclosureSettingRefused);

@@ -5,10 +5,11 @@
  * model in S7). It applies the chat's rules (core/harness/disclosure.ts) to the contract's own declared fields, with the
  * chat's ledger and S6b's policy, so there is one policy, one ledger and one set of rules:
  *  - S6b's policy: TurnDisclosure, read once per runner unit under the run's narrowed grantor by the harness's own
- *    readTurnDisclosure (one transaction, two statements, no Access lock). A field screened as a type name (`screen`
- *    'sensitive_label') sends only a name the policy releases, a name no type marked sensitive shows; any other value,
- *    a name the marks do not know included, is the ledger's one placeholder for that name. A strict policy (the run's
- *    company is strict, or a strict company the narrowed grantor administers) releases no type name and withholds
+ *    readTurnDisclosure (one transaction, at most two statements, no Access lock). A field screened as a type name
+ *    (`screen` 'sensitive_label') sends only a name the policy releases, a name no type marked sensitive shows; any
+ *    other value, a name the marks do not know included, is the ledger's one placeholder for that name. While any
+ *    company of the tenant is strict the policy releases no type name at all (S6b follow-up, 15 December 2026). A
+ *    strict policy (the run's company is strict, or a strict company the narrowed grantor administers) also withholds
  *    every `name` field, whatever its class;
  *  - bands: a placeholder for the figure and the band it falls in (bandOf), the exact figure kept in the ledger;
  *  - minimum: withheld (a text placeholder) when the output is about another person (OTHER_PERSON_AUDIENCES) and for
@@ -16,8 +17,11 @@
  *  - every string that leaves is screened for identifiers (screenIdentifiers), as in the chat;
  *  - a value held for another reason (not as declared, an owner's sentence, a record id) stays held: it serialises
  *    only as a marker.
- * Fail closed: no policy, a malformed one or a read that fails is TURN_DISCLOSURE_CLOSED (strict, no type name); a value
- * whose shape is not what the contract declares, and a field it does not declare, is removed.
+ * Fail closed: no policy, a malformed one, a read that fails or a malformed company id is TURN_DISCLOSURE_CLOSED (strict,
+ * no type name); a value whose shape is not what the contract declares, and a field it does not declare, is removed.
+ * The way back: nothing here resolves a placeholder. The runner hands the planner's input to the contract as it came, so
+ * a placeholder the planner returns reaches no owner as a name (no contract of an agent skill declares a type-name
+ * input; the chat's DisclosureLedger.toolArguments is the rule if one ever does).
  *
  * Why not discloseToolOutput itself: it walks a semantic-model entity (terasEntity), while a contract declares its own
  * fields and names no entity; and core/harness is in the provider-data closure, which S4 does not change. Everything
