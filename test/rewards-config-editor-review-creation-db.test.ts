@@ -23,6 +23,7 @@ import {getRewardCreatorSetup,getRewardUnit} from '../packs/rewards/service';
 import {rewardCycleCompanies} from '../packs/rewards/readiness';
 import {rewardNavigation} from '../packs/rewards/access-policy';
 import {saveRewardPatBatch} from '../packs/rewards/pat-inputs';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 type Actor=SessionContext&{userId:string;personId:string};
 let b:Base,bu:string,hq:{companyId:string;deptId:string};
@@ -32,7 +33,7 @@ const pat={targetCents:100000,forecastCents:null,actualCents:120000,targetMonths
 const handlers=[{...rewardPlanReviewsJobHandler,chunkBudgetMs:1}];
 beforeAll(migrateTestDb);afterAll(closeAll);
 beforeEach(async()=>{
- await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await setupChecker(adminCtx(b));
+ await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');await setupChecker(adminCtx(b));await keepCarriedRewardsAdmin(adminCtx(b));
  const[u]=await owner.db.insert(businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'PLAN',name:'Plan Business Unit',label:'Plan Business Unit'}).returning();bu=u.id;
  await setupCompanyStructureFixture(adminCtx(b),[{companyId:b.companyId,businessUnitId:bu}],settings.snapshotDate);
  // Administrators work in an unmapped head office, so no plan company's roster contains them unless a test says so.
@@ -60,6 +61,7 @@ async function hrAdmin(companyId:string|null){
  const p=await hire('Fictional HR Admin '+(companyId?'scoped':'group'));
  const a=await actorFor(p.personId,['employee','hr_admin'],[{role:'employee',companyId:null},{role:'hr_admin',companyId}]);
  await owner.db.insert(roleAssignment).values({tenantId:b.tenantId,appUserId:a.userId,companyId,role:'hr_admin'});
+ await keepCarriedRewardsAdmin(a);
  return a;
 }
 /** An eligible whole-group Group Rewards holder: the person who can reach a review created without a seat. */

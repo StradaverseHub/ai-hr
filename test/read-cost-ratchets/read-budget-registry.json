@@ -31,6 +31,7 @@
  "app/admin/personnel/exports/page.tsx": "test/personnel-details-export-5b6320fd.test.ts",
  "app/admin/personnel/new/actions.ts#removeDraftPhotoAction": "test/employee-draft-photo-7610.test.ts",
  "app/admin/personnel/new/actions.ts#uploadDraftPhotoAction": "test/employee-draft-photo-7610.test.ts",
+ "app/admin/rewards/access/users-actions.ts#markRewardAccessReviewedAction": "test/reward-access-users-read-budget.test.ts",
  "app/admin/rewards/access/users-actions.ts#saveRewardAccessUserAction": "test/reward-access-users-read-budget.test.ts",
  "app/admin/rewards/cycle-readiness/actions.ts#openCompaniesAction": "test/reward-cycle-readiness-read-budget.test.ts",
  "app/admin/rewards/cycle-readiness/actions.ts#openRewardCycleAction": "test/reward-cycle-readiness-read-budget.test.ts",

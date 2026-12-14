@@ -21,6 +21,7 @@ import { defaultPolicy, emptyFacts, type RewardRole } from '../packs/rewards/mod
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import en from '../messages/en.json';
+import { keepCarriedRewardsAdmin } from './helpers/rewards-owner';
 
 beforeAll(migrateRewardMembershipFixture);
 const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
@@ -185,6 +186,7 @@ describe('Rewards approvals board, posting authority and reward calendar', () =>
     });
     it('DR-13: a company HR administrator without the payroll seat is refused on the no-seat path', async () => {
       const hrAdmin = await scopedAccount('company-admin', 'hr_admin');
+      await keepCarriedRewardsAdmin(hrAdmin);
       const id = await unit('DR13B', [{ salary: 5000 }]);
       await setRewardMember(admin, id, (await getRewardUnit(admin, id)).unit.revision, hrAdmin.userId!, 'pbp');
       await submit(id); await approveTo(id, ['bg', 'gr', 'ctro', 'ec']);
