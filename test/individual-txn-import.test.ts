@@ -71,7 +71,7 @@ describe('durable Individual Transaction import',()=>{
   const ctx=adminCtx(base), scopeIds=[base.companyId], id=randomUUID();
   const unknown=['UNKNOWN','','2026-08','IMP','BONUS','2026-08-03','amount','','20','bad'];
   const content=Buffer.from(await buildXlsx([...INDIVIDUAL_IMPORT_HEADERS.monthly],[monthly(),unknown]));
-  const submission={id,name:'monthly.xlsx',content,method:'monthly' as const,scopeIds};
+  const submission={id,name:'monthly.xlsx',content,scopeIds};
   const tick=()=>runIndividualImportTick(owner.client,async session=>({...session,entitlements:ctx.entitlements}));
   expect(await submitIndividualImportJob(ctx,submission)).toBe(id);
   expect(await submitIndividualImportJob(ctx,submission)).toBe(id);
@@ -98,7 +98,7 @@ describe('durable Individual Transaction import',()=>{
   await owner.db.update(schema.payComponent).set({rule:null}).where(eq(schema.payComponent.id,componentId));
   const content=Buffer.from(await buildXlsx([...INDIVIDUAL_IMPORT_HEADERS.daily],
    [[employeeCode,'Import Example','2026-08','IMP','BONUS','2026-08-01','amount','45.50','daily typed']]));
-  await submitIndividualImportJob(ctx,{id,name:'daily.xlsx',content,method:'daily',scopeIds});
+  await submitIndividualImportJob(ctx,{id,name:'daily.xlsx',content,scopeIds});
   const tick=()=>runIndividualImportTick(owner.client,async session=>({...session,entitlements:ctx.entitlements}));
   await tick();
   const ready=await readIndividualImportJob(ctx,id,scopeIds);
@@ -119,7 +119,7 @@ describe('durable Individual Transaction import',()=>{
   await owner.db.update(schema.payComponent).set({rule:{kind:'per_hour',rate:10}}).where(eq(schema.payComponent.id,componentId));
   const content=Buffer.from(await buildXlsx([...PREVIOUS_DAILY_IMPORT_HEADERS],
    [[employeeCode,'Import Example','2026-08','IMP','BONUS','2026-08-01','2','legacy upload']]));
-  const input={name:'previous-daily.xlsx',content,method:'daily' as const,scopeIds};
+  const input={name:'previous-daily.xlsx',content,scopeIds};
   const tick=()=>runIndividualImportTick(owner.client,async session=>({...session,entitlements:ctx.entitlements}));
   await submitIndividualImportJob(ctx,{...input,id:legacyId});
   await owner.client`update payroll_individual_import_job set template_version=1 where id=${legacyId}::uuid`;

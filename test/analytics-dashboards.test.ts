@@ -127,10 +127,11 @@ describe('Reporting & Analytics — dashboards aggregation', () => {
     const active = await hire('Active One');
     const alsoActive = await hire('Leave Two');
     const prob = await hire('Prob Three');
-    // Probation is a LIFECYCLE fact: a confirmation date still ahead of asOf.
+    // Probation is a LIFECYCLE fact: a confirmation date still ahead of asOf. Active is a recorded confirmation on or
+    // before it (7595a9c5: a blank Confirmation Date reads Probation).
     await setEmploymentInfo(a, { employmentId: prob.employmentId, confirmationDate: '2026-12-01' });
-    void active;
-    void alsoActive;
+    await setEmploymentInfo(a, { employmentId: active.employmentId, confirmationDate: '2026-04-10' });
+    await setEmploymentInfo(a, { employmentId: alsoActive.employmentId, confirmationDate: '2026-04-10' });
 
     const d = await workforceDemographics(a, undefined, { asOf: ASOF });
     expect(countFor(d.byEmploymentStatus, 'active')).toBe(2);
@@ -143,7 +144,8 @@ describe('Reporting & Analytics — dashboards aggregation', () => {
   });
 
   it('the Employee Status filter narrows on the derived bucket, and a retired value selects nobody', async () => {
-    await hire('Filter Active');
+    const confirmed = await hire('Filter Active');
+    await setEmploymentInfo(a, { employmentId: confirmed.employmentId, confirmationDate: '2026-04-10' });
     const prob = await hire('Filter Probation');
     await setEmploymentInfo(a, { employmentId: prob.employmentId, confirmationDate: '2026-12-01' });
 

@@ -803,6 +803,27 @@
       "exportXlsx": "导出",
       "exportCurrentPage": "导出当前页信息",
       "exportAllDetails": "导出所有员工详情",
+      "exportAllDetailsHint": "在后台准备，不限员工人数。请在“已准备的导出”中下载。",
+      "exportPrepared": "已准备的导出",
+      "exportsPage": {
+        "title": "已准备的导出",
+        "back": "人事管理",
+        "intro": "您发起的所有员工详情文件。文件就绪后一天内仅您本人可以下载。",
+        "empty": "您尚未准备任何导出。请在人事管理中使用“导出 › 导出所有员工详情”。",
+        "file": "所有员工详情",
+        "employees": "{count, plural, other {# 名员工}}",
+        "preparing": "正在准备…",
+        "download": "下载",
+        "expired": "已过期",
+        "failed": "无法准备此文件。请重新开始；如果再次失败，请缩小筛选范围。",
+        "failedEmpty": "没有符合这些筛选条件的员工。",
+        "failedAccess": "您的访问权限已更改，因此已停止。",
+        "failedChanged": "准备期间您可查看的详情发生了变化。请重新开始。",
+        "cancelled": "已取消",
+        "unavailable": "该导出不可用。",
+        "running": "已有一个导出正在准备。请等待其完成后再开始新的导出。",
+        "installing": "导出功能正在更新。请几分钟后重试。"
+      },
       "exportEmpty": "没有可导出的员工信息",
       "exportAria": "将筛选后的员工列表导出为 Excel",
       "exportTitle": "员工",
@@ -9998,12 +10019,15 @@
         "dailyItemAmountUseMonthly": "此工资项目不支持逐日录入。如需导入金额，请使用每月总额。",
         "cycleAmbiguous": "员工公司的薪资周期缺失或不明确。请选择准确的周期代码或名称。",
         "runAmbiguous": "该周期和月份存在多个可修改的薪资批次，请先解决歧义。",
-        "previewChanged": "预览后薪资项目或计算金额已变更。请重新验证新导入后再确认。"
+        "previewChanged": "预览后薪资项目或计算金额已变更。请重新验证新导入后再确认。",
+        "duplicateInRunDated": "薪资批次中已有该员工于 {date} 按{type, select, amount {金额} qty {数量} hours {小时} days {天数} units {单位} other {{type}}} {value} 录入的 {code}：所有字段都与已保存的交易相同",
+        "duplicateInFileDated": "与本文件第 {row} 行完全重复：所有字段（包括生效日期）都相同"
       },
       "warning": {
         "runAlreadyProcessed": "{period} 的薪资批次已经生成过工资单。此行会被加入，批次将标记为需重新处理 — 在你重新处理之前它不会被发放。",
         "bonusRunExists": "本月存在奖金批次，而 {code} 正被送往工资批次。在“发薪周期”列填写 “bonus” 可将其送往奖金批次。",
-        "employeeNameMismatch": "所填员工姓名与员工编号不符，将以员工编号为准。"
+        "employeeNameMismatch": "所填员工姓名与员工编号不符，将以员工编号为准。",
+        "sameValueOtherDate": "该员工在本批次中已于 {date} 保存了按{type, select, amount {金额} qty {数量} hours {小时} days {天数} units {单位} other {{type}}} {value} 录入的 {code}。请确认此文件未曾导入过。"
       }
     },
     "borang8a": {
@@ -11360,16 +11384,12 @@
       "logHint": "查看个人交易导入批次及各行的原始处理结果。",
       "back": "个人交易",
       "close": "关闭",
-      "workflow": "下载对应模板，验证文件，检查各行，然后确认有效交易。",
-      "choose": "1. 选择输入方式和文件",
+      "workflow": "下载模板，验证文件，检查各行，然后确认有效交易。",
+      "choose": "1. 下载模板并选择文件",
       "method": "输入方式",
       "monthly": "每月总额",
       "daily": "逐日输入",
-      "monthlyTemplate": "下载月度模板",
-      "dailyTemplate": "下载逐日模板",
-      "dailyHint": "每日记录需要输入类型。请在薪资项目工作表中查看所需类型。",
-      "dailyInstructions": "选择工资项目要求的输入类型。按小时或天计算的项目，请在数量中填写小时数或天数。直接输入金额的项目，请选择 amount 并在数量中填写金额。",
-      "downloadNewDailyTemplate": "这是旧版逐日模板。请下载最新版并为每行添加输入类型。",
+      "downloadNewDailyTemplate": "这是没有“输入类型”列的旧版逐日文件。请下载当前模板，并为每个日期填写一行。",
       "file": "文件",
       "working": "处理中…",
       "validate": "验证文件",
@@ -11409,7 +11429,7 @@
       "revertFailed": "无法撤销该批次。请检查记录是否变更或薪资批次是否已关闭。",
       "importAccessDenied": "当前公司权限范围内无法访问此导入。",
       "operationChanged": "上传内容已变更，请重新选择文件并作为新导入进行验证。",
-      "templateMismatch": "列标题与所选输入方式不符。请使用对应模板，且不要修改标题。",
+      "templateMismatch": "列标题与个人交易模板不符。请下载模板，且不要修改列标题。",
       "fileTooLarge": "此文件超过 10 MB，即单次上传的上限。请拆分为较小的文件分别上传。",
       "emptyFile": "数据工作表中没有数据行。",
       "tooManyRows": "此文件包含超过 10,000 笔交易。单次上传最多 10,000 笔。请拆分为较小的文件分别上传。",
@@ -11417,7 +11437,7 @@
       "revertUnavailable": "此批次没有可撤销的已完成导入记录。",
       "importRowsChanged": "导入记录已变更或删除，未撤销任何记录。",
       "confirmProcessedRevert": "请先确认撤销后需要重新计算已处理薪资。",
-      "instructions": "只填写第一个工作表，不要修改列标题。Month with Year 使用 YYYY-MM，Effective Date 使用 YYYY-MM-DD；薪资月份与生效日期独立。Employee ID 和 Pay Item 使用参考表中的代码。Pay Cycle 使用员工所属公司的有效周期代码或完整名称；仅在恰好存在一个有效周期时可留空。员工姓名可选。月度 Input Type 使用 amount、qty、hours、days 或 units，并须符合薪资项目规则。公式金额由系统计算。逐日项目必须按数量计算，每个生效日期保留为独立交易。现有重复检查及薪资控制继续适用。",
+      "instructions": "只填写第一个工作表，不要修改列标题。“月份及年份”使用 YYYY-MM；“生效日期”使用 YYYY-MM-DD，与处理月份无关。员工编号和薪资项目使用参考工作表中的代码。薪资周期可填写员工所属公司已配置的有效周期代码或准确名称；只有在恰好只有一个有效周期时才可留空。员工姓名为选填。输入类型可填写 amount、qty、hours、days 或 units，并须符合薪资项目规则。由公式决定的金额由系统计算。月度总额请为该月填写一行。逐日输入请每个日期填写一行，并填写各自的生效日期；每行都会保存为单独的交易，不会与其他行合并。只有当员工编号、月份及年份、薪资周期、薪资项目、生效日期、输入类型、数量和金额全部相同时，该行才属于完全重复。现有薪资控制依然适用。",
       "downloadErrors": "下载行错误",
       "older": "更早的导入",
       "audit": "导入及撤销历史",
@@ -11454,7 +11474,11 @@
       "pageRows": "第 {from}–{to} 行，共 {total} 行",
       "previousPage": "上一页",
       "nextPage": "下一页",
-      "pending": "尚未导入"
+      "pending": "尚未导入",
+      "template": "下载模板",
+      "templateMonthly": "月度总额：每月一行，填写当月总额。",
+      "templateDaily": "逐日输入：每个日期一行，各有自己的生效日期。每一行都会成为单独的交易。",
+      "oldDailyFiles": "已按“逐日输入”模板准备的文件仍可上传，并按原方式处理。"
     },
     "kwspValidation": {
       "title": "验证警告",
@@ -13232,8 +13256,17 @@
         "edit": "编辑",
         "setUsernamePassword": "设置用户名和密码",
         "sendInvitation": "发送邀请",
-        "unavailableScope": "无法使用重置密码和验证器控制：此账户不在您管理的公司范围内，或没有 HR 登录账户。",
         "unavailableProvider": "无法使用重置密码和验证器控制：本系统的登录由其他提供方管理。",
+        "signIn": {
+          "noLogin": "此用户尚无 HR 登录账户，因此没有可重置的密码，也没有可控制的验证器。请创建一个账户以授予访问权限。",
+          "createLogin": "创建登录账户",
+          "noLoginGroupOnly": "此用户尚无 HR 登录账户。集团级管理员可以为其创建。",
+          "noLoginBlocked": "此用户尚无 HR 登录账户，且无法在此创建：其雇佣已结束、登录已被阻止，或此人有多个登录账户。请先检查其人事记录。",
+          "otherProvider": "此用户通过之前的登录服务商登录，因此无法使用 HR 登录操作。",
+          "outOfScope": "此用户不在您管理的公司范围内：{companies}。",
+          "groupOnly": "只有集团级管理员可以管理此账户。",
+          "loadFailed": "无法加载此账户。请重试。"
+        },
         "accountControls": "账户控制",
         "securityHistory": "安全记录",
         "userTypeColumn": "用户类型",
@@ -13439,7 +13472,8 @@
         "invited": "已邀请",
         "archived": "已归档",
         "preparing": "设置待完成",
-        "pending": "待激活"
+        "pending": "待激活",
+        "noLogin": "无登录账户"
       },
       "statusColumn": "状态",
       "title": "用户与角色",
@@ -43043,6 +43077,20 @@
   },
   "bulkJobs": {
     "notification": {
+      "personnelDetailsExport": {
+        "completed": {
+          "title": "员工详情导出已就绪",
+          "body": "打开“已准备的导出”进行下载。"
+        },
+        "failed": {
+          "title": "员工详情导出已停止",
+          "body": "打开“已准备的导出”查看原因。"
+        },
+        "cancelled": {
+          "title": "员工详情导出已取消",
+          "body": "打开“已准备的导出”查看详情。"
+        }
+      },
       "employeeImport": {
         "completed": {
           "title": "员工导入已完成",

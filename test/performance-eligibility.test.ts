@@ -146,7 +146,8 @@ describe('eligibility engine — integration (createCycle / openCycle)', () => {
     name: string;
     companyId?: string;
     hiredOn?: string;
-    /** The DERIVED bucket to seed. 'probation' sets a future confirmation date; 'active' sets none. */
+    /** The DERIVED bucket to seed. 'probation' sets a future confirmation date; otherwise the employee is confirmed on
+     *  their hire date (7595a9c5: a blank Confirmation Date now reads Probation, so 'active' must record one). */
     status?: 'active' | 'probation';
     employmentType?: 'full_time' | 'part_time' | 'contract' | 'intern';
     terminatedOn?: string | null;
@@ -166,8 +167,8 @@ describe('eligibility engine — integration (createCycle / openCycle)', () => {
         hiredOn: opts.hiredOn ?? '2026-01-01',
         employeeCode: `E-${randomUUID().slice(0, 8)}`,
         terminatedOn: opts.terminatedOn ?? null,
-        // The one input that produces 'probation': a confirmation date still ahead of AS_OF.
-        confirmationDate: opts.status === 'probation' ? '2026-12-01' : null,
+        // 'probation': a confirmation date still ahead of AS_OF; anyone else was confirmed when hired.
+        confirmationDate: opts.status === 'probation' ? '2026-12-01' : opts.hiredOn ?? '2026-01-01',
       })
       .returning({ id: schema.employment.id });
     if (opts.withAssignment !== false) {

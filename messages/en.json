@@ -803,6 +803,27 @@
       "exportXlsx": "Export",
       "exportCurrentPage": "Export Current Page Information",
       "exportAllDetails": "Export All Employee Details",
+      "exportAllDetailsHint": "Prepared in the background for any number of employees. Download it from Prepared exports.",
+      "exportPrepared": "Prepared exports",
+      "exportsPage": {
+        "title": "Prepared exports",
+        "back": "Personnel",
+        "intro": "Files of all employee details you started. Only you can download them, for one day after they are ready.",
+        "empty": "You have not prepared an export yet. Use Export › Export All Employee Details on Personnel.",
+        "file": "All employee details",
+        "employees": "{count, plural, one {# employee} other {# employees}}",
+        "preparing": "Preparing…",
+        "download": "Download",
+        "expired": "Expired",
+        "failed": "This file could not be prepared. Start it again; if it fails again, narrow the filters.",
+        "failedEmpty": "No employees matched these filters.",
+        "failedAccess": "Your access changed, so it was stopped.",
+        "failedChanged": "The details you may see changed while it was prepared. Start it again.",
+        "cancelled": "Cancelled",
+        "unavailable": "That export is not available.",
+        "running": "An export is already being prepared. Wait for it to finish before starting another.",
+        "installing": "Exports are being updated. Try again in a few minutes."
+      },
       "exportEmpty": "No employee information to export",
       "exportAria": "Export the filtered employee list to Excel",
       "exportTitle": "Employees",
@@ -9998,12 +10019,15 @@
         "dailyItemAmountUseMonthly": "This pay item does not support Day-by-Day entry. To import an amount, use One Total for the Month.",
         "cycleAmbiguous": "Pay Cycle is missing or ambiguous for this employee company. Choose its exact configured cycle code or name.",
         "runAmbiguous": "More than one writable run matches this cycle and month. Resolve the run ambiguity before importing.",
-        "previewChanged": "The pay item or calculated amount changed after preview. Validate a new import before confirming."
+        "previewChanged": "The pay item or calculated amount changed after preview. Validate a new import before confirming.",
+        "duplicateInRunDated": "The pay run already has {code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}} {value} for this employee on {date}: every field matches a saved transaction",
+        "duplicateInFileDated": "Exact duplicate of row {row} of this file: every field matches, including the Effective Date"
       },
       "warning": {
         "runAlreadyProcessed": "The {period} pay run has already produced payslips. This row will be added and the run marked for reprocessing — it is not paid until you reprocess it.",
         "bonusRunExists": "This month has a bonus run, and {code} is going to the salary run. Put “bonus” in the Payroll Cycle column to send it to the bonus run instead.",
-        "employeeNameMismatch": "The supplied Employee Name differs from the employee identified by Employee ID. Employee ID will be used."
+        "employeeNameMismatch": "The supplied Employee Name differs from the employee identified by Employee ID. Employee ID will be used.",
+        "sameValueOtherDate": "{code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}} {value} is already saved for this employee on {date} in this run. Check this file has not been imported before."
       }
     },
     "borang8a": {
@@ -11360,16 +11384,12 @@
       "logHint": "Review individual transaction imports and their original row results.",
       "back": "Individual Transaction",
       "close": "Close",
-      "workflow": "Download the matching template, validate the file, review the rows and confirm the valid transactions.",
-      "choose": "1. Choose input method and file",
+      "workflow": "Download the template, validate the file, review the rows and confirm the valid transactions.",
+      "choose": "1. Download the template and choose the file",
       "method": "Input method",
       "monthly": "One Total for the Month",
       "daily": "Day by Day",
-      "monthlyTemplate": "Download monthly template",
-      "dailyTemplate": "Download day-by-day template",
-      "dailyHint": "Daily rows require an Input Type. Check the Pay Items sheet for the required type.",
-      "dailyInstructions": "Choose the Input Type listed for the pay item. Enter the hours or days in Quantity for a calculated item. For a daily item that takes a direct amount, choose amount and enter the money value in Quantity.",
-      "downloadNewDailyTemplate": "This is an older Day-by-Day template. Download the current Day-by-Day template and add an Input Type to each row.",
+      "downloadNewDailyTemplate": "This is an older Day-by-Day file without an Input Type column. Download the current template and enter one row per date.",
       "file": "File",
       "working": "Working…",
       "validate": "Validate file",
@@ -11409,7 +11429,7 @@
       "revertFailed": "The batch could not be reversed. Check for changed records or closed payroll runs.",
       "importAccessDenied": "This import is not available in your current company scope.",
       "operationChanged": "The upload changed. Select the file again and validate it as a new import.",
-      "templateMismatch": "The column headings do not match the selected input method. Use its matching template without changing the headings.",
+      "templateMismatch": "The column headings do not match the Individual Transaction template. Download the template and keep its column headings unchanged.",
       "fileTooLarge": "This file is larger than 10 MB, the most one upload can be. Split it into smaller uploads.",
       "emptyFile": "The data worksheet contains no rows.",
       "tooManyRows": "This file has more than 10,000 transactions. One upload can hold at most 10,000. Split it into smaller uploads.",
@@ -11417,7 +11437,7 @@
       "revertUnavailable": "This batch has no completed imported records to reverse.",
       "importRowsChanged": "An imported record changed or was removed. Nothing was reversed.",
       "confirmProcessedRevert": "Confirm that processed payroll will need recalculation before reversing this batch.",
-      "instructions": "Fill in the first worksheet only. Keep the column headings unchanged. Month with Year uses YYYY-MM; Effective Date uses YYYY-MM-DD and is independent of the processing month. Employee ID and Pay Item use the codes in the reference sheets. Pay Cycle accepts an active configured cycle code or exact name from the employee company; leave blank only when there is exactly one valid cycle. Employee Name is optional. Monthly Input Type accepts amount, qty, hours, days or units and must match the pay item rule. Formula-owned amounts are calculated by the system. Daily rows require a quantity-based daily rule; each effective date remains a separate transaction. Existing duplicate and payroll controls apply.",
+      "instructions": "Fill in the first worksheet only. Keep the column headings unchanged. Month with Year uses YYYY-MM; Effective Date uses YYYY-MM-DD and is independent of the processing month. Employee ID and Pay Item use the codes in the reference sheets. Pay Cycle accepts an active configured cycle code or exact name from the employee company; leave blank only when there is exactly one valid cycle. Employee Name is optional. Input Type accepts amount, qty, hours, days or units and must match the pay item rule. Formula-owned amounts are calculated by the system. For a monthly total, enter one row for the month. For day-by-day entry, enter one row per date with its own Effective Date; each row is saved as a separate transaction and is never combined with another. A row is an exact duplicate only when Employee ID, Month with Year, Pay Cycle, Pay Item, Effective Date, Input Type, Quantity and Amount all match. Existing payroll controls apply.",
       "downloadErrors": "Download row errors",
       "older": "Older imports",
       "audit": "Import and reversal history",
@@ -11454,7 +11474,11 @@
       "pageRows": "Rows {from}–{to} of {total}",
       "previousPage": "Previous",
       "nextPage": "Next",
-      "pending": "Not yet imported"
+      "pending": "Not yet imported",
+      "template": "Download template",
+      "templateMonthly": "Monthly total: one row with the total for the month.",
+      "templateDaily": "Day by day: one row per date, each with its own Effective Date. Each row becomes its own transaction.",
+      "oldDailyFiles": "Files already prepared on the Day by Day template can still be uploaded and are processed as before."
     },
     "kwspValidation": {
       "title": "Validation warnings",
@@ -13232,8 +13256,17 @@
         "edit": "Edit",
         "setUsernamePassword": "Set Username and Password",
         "sendInvitation": "Send Invitation",
-        "unavailableScope": "Reset Password and Authenticator Control are not available: this account is outside the companies you manage, or it has no HR sign-in account.",
         "unavailableProvider": "Reset Password and Authenticator Control are not available: sign-in for this installation is managed by another provider.",
+        "signIn": {
+          "noLogin": "This user has no HR sign-in account yet, so there is no password to reset and no authenticator to control. Create one to give them access.",
+          "createLogin": "Create sign-in account",
+          "noLoginGroupOnly": "This user has no HR sign-in account yet. A group-wide administrator can create one.",
+          "noLoginBlocked": "This user has no HR sign-in account yet, and one cannot be created here: their employment has ended, their login is blocked, or the person has more than one login. Check their Personnel record first.",
+          "otherProvider": "This user signs in through the previous sign-in provider, so HR sign-in actions are not available.",
+          "outOfScope": "This user is outside the companies you manage: {companies}.",
+          "groupOnly": "Only group-wide administrators can manage this account.",
+          "loadFailed": "This account could not be loaded. Try again."
+        },
         "accountControls": "Account controls",
         "securityHistory": "Security history",
         "userTypeColumn": "User Type",
@@ -13439,7 +13472,8 @@
         "invited": "Invited",
         "archived": "Archived",
         "preparing": "Setup pending",
-        "pending": "Pending activation"
+        "pending": "Pending activation",
+        "noLogin": "No sign-in account"
       },
       "statusColumn": "Status",
       "title": "Users & roles",
@@ -43043,6 +43077,20 @@
   },
   "bulkJobs": {
     "notification": {
+      "personnelDetailsExport": {
+        "completed": {
+          "title": "Employee details export ready",
+          "body": "Open Prepared exports to download it."
+        },
+        "failed": {
+          "title": "Employee details export stopped",
+          "body": "Open Prepared exports to see why."
+        },
+        "cancelled": {
+          "title": "Employee details export cancelled",
+          "body": "Open Prepared exports for details."
+        }
+      },
       "employeeImport": {
         "completed": {
           "title": "Employee import finished",

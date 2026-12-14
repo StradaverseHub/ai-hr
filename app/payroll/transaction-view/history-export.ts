@@ -1,14 +1,18 @@
 import type { ProcessedPayslipViewRow } from '@/core/payroll-view';
-import { payrollRunLabel } from '@/core/payslip-cycle-label';
+import { payrollRunLabel, payslipCycleLabel } from '@/core/payslip-cycle-label';
 import type { ColAlign, ReportData } from '@/lib/report-export';
 // 417d4937 — the shared read-time repair for RECORD-line labels. Pure and dependency-free, so this pure
 // builder stays pure; it is the SAME rule history-table.tsx and history-pivot.ts apply, which is what
 // stops the file and the screen naming one item two ways.
-import { recordLineIdentity, type PayItemNames } from '@/core/payslip-earning-lines';
+import {
+  payItemLinesForCategory, payItemLinesReconcile, recordLineIdentity,
+  type NamedPayItemLine, type OtLegKind, type PayItemNames,
+} from '@/core/payslip-earning-lines';
+import { payslipConfiguredContributions } from '@/core/payslip-configured-contributions';
 // 3c88d593 — the ONE rule for which days a payslip claims. Pure and dependency-free, so this pure builder
 // stays pure; the screen and both exports read the same function rather than three copies of the rule.
 import { payslipSegmentOf } from '@/core/payslip-segment';
-import { deriveHistoryBreakdown } from './history-breakdown';
+import { deriveHistoryBreakdown, type HistoryBreakdown } from './history-breakdown';
 
 /**
  * Feedback 0fcb2557 — "Export to Excel" on Transaction View › History.
@@ -56,16 +60,18 @@ const num = (v: unknown) => {
 };
 
 /**
- * A money cell, UNFORMATTED. `toXlsxReport` marks a cell `x:num` only when it parses as a bare number
- * (`/^-?\d+(\.\d+)?$/`), so "RM 5,600.00" would land as text an operator cannot sum — which would defeat
- * the one thing this file exists for. 5600.00, not "RM 5,600.00".
+ * A money cell, UNFORMATTED: a bare decimal the workbook writer (lib/report-xlsx.ts) stores as a NUMBER in a
+ * money column and shows with two decimals. "RM 5,600.00" would land as text an operator cannot sum — which
+ * would defeat the one thing this file exists for. 5600.00, not "RM 5,600.00".
  */
 const money = (v: unknown): string => {
   const x = Number(v ?? 0);
   return Number.isFinite(x) ? x.toFixed(2) : '';
 };
 
-/** The fixed block, in file order. Frozen columns first — see `HISTORY_EXPORT_FREEZE`. */
+/** The fixed block, in file order: who, when and which run. Frozen columns first — see `HISTORY_EXPORT_FREEZE`.
+ *  a74c4ba8 — everything up to and including Status is unchanged; the money columns that followed it are now the
+ *  ordered groups below. */
 const FIXED_COLUMNS: { label: string; align: ColAlign }[] = [
   // ── The frozen block: who and when. Four columns, matching the approved mockup's "the first four
   //    columns stay put" — Excel keeps them on screen while the reader scrolls across the money.
@@ -87,50 +93,6 @@ const FIXED_COLUMNS: { label: string; align: ColAlign }[] = [
   { label: 'Covered From', align: 'left' },
   { label: 'Covered To', align: 'left' },
   { label: 'Status', align: 'left' },
-  // ── Summary + employee-borne deductions. SKBBK, CP38, Zakat and Other Deductions are carried even though
-  //    they are nil on most runs, so the deduction columns visibly reconcile against Total Deductions.
-  //
-  //    ⚠️ 970e4143 — THAT SENTENCE WAS ASSERTED AND WAS NOT TRUE, and it is worth recording why rather than
-  //    quietly editing it. There was NO Other Deductions column at all, so on any run where
-  //    `other_deductions` held something — unpaid leave, a manual deduction, a staff loan, a carry-forward
-  //    recovery — the columns fell SHORT of Total Deductions and the sheet could not be reconciled. And the
-  //    CP38 column carried `statutory.cp38`, the PRE-CLAMP instalment, which on a clamped slip is MORE than
-  //    was deducted. Both are fixed below; the sentence is now checkable, and test/history-export.test.ts
-  //    checks it on kernel-produced figures.
-  { label: 'Gross', align: 'right' },
-  { label: 'EPF', align: 'right' },
-  { label: 'SOCSO', align: 'right' },
-  { label: 'SKBBK', align: 'right' },
-  { label: 'EIS', align: 'right' },
-  { label: 'PCB', align: 'right' },
-  { label: 'CP38', align: 'right' },
-  { label: 'Zakat', align: 'right' },
-  // 970e4143 — the rest of `other_deductions` once the CP38 above is taken out of it. It STILL carries the
-  // unpaid-leave, absence, manual-deduction, loan and carry-forward money as one figure: this sheet prints
-  // no column for any of those, so lumping them here is what makes the block add up. The panel this sheet
-  // is downloaded from names the two absence halves because it has rows for them — same decider
-  // (core/payslip-cp38-line.ts `payslipCp38Carve`), different row set, and `cp38Lumped`/`otherDeductionsLumped`
-  // on the breakdown are the PAIR computed for THIS one — read together, never mixed with `absence.cp38`.
-  { label: 'Other Deductions', align: 'right' },
-  { label: 'Total Deductions', align: 'right' },
-  { label: 'Nett Wage', align: 'right' },
-  // ── The earnings lines from the expanded panel, mirrored line for line.
-  { label: 'Basic Salary', align: 'right' },
-  { label: 'Allowances', align: 'right' },
-  // f3148da1 — the OT excess redirected to a pay item. It is folded inside the stored allowance column, so
-  // `Allowances` above has it taken back out and it stands on its own; together they still make Gross.
-  { label: 'OT Converted From Allowance', align: 'right' },
-  { label: 'Overtime', align: 'right' },
-  { label: 'Bonus', align: 'right' },
-  { label: 'Claim', align: 'right' },
-  // ── Employer side. "Total Employer Contributions" is `employerContributions.total` (EPF + SOCSO + EIS +
-  //    HRDF) — the figure the screen prints. It is NOT `payslip.employerCost`, a different stored number
-  //    that includes wages, so it must not be labelled "Total Employer Cost" like the register's column.
-  { label: 'Employer EPF', align: 'right' },
-  { label: 'Employer SOCSO', align: 'right' },
-  { label: 'Employer EIS', align: 'right' },
-  { label: 'HRDF', align: 'right' },
-  { label: 'Total Employer Contributions', align: 'right' },
 ];
 
 /** English headers of the fixed block, in order — exported so the test can pin them. */
@@ -140,13 +102,42 @@ export const HISTORY_EXPORT_FIXED_COLUMNS: readonly string[] = FIXED_COLUMNS.map
 export const HISTORY_EXPORT_FREEZE = 4;
 
 /**
- * Recorded items get their own headed block so a reader cannot mistake one for an earning.
+ * a74c4ba8 — THE MONEY COLUMNS, IN THE REPORTER'S ORDER, AFTER STATUS:
+ *   Basic Salary (Original) · Pro-Rate Basic Salary · earning items · Total Earning ·
+ *   employee statutory deductions · deduction items · Total Deduction · Net Pay ·
+ *   non-payable items · employer contributions · Total Employer Contribution (last).
  *
- * `recordLines` has been a MIXED population since f1564110 phase 3: non-payable benefits in kind AND named
- * provenance for consumed one-off transactions, the deductions among them carrying a NEGATIVE sign. Merging
- * them into the named-allowance block would put negative deductions and no-cash-impact items into the same
- * columns as allowances — and the two sets can collide on code, so one column would silently hold both.
+ * WHERE THE ITEMS COME FROM — the payslip's OWN stamp, never today's catalogue. Which group a line joins is what
+ * the run declared (its display category and cash bucket, read through the same shared helpers the History panel
+ * uses), so a pay item recategorised in March cannot move January's money to another group. Customised items join
+ * their group exactly like standard ones: nothing here lists a pay-item code.
+ *
+ * NOTHING IS DROPPED, AND THE GROUPS STILL ADD UP. Item lines explain a figure only when they add up to it — the
+ * same reconciliation gate the panel applies (`payItemLinesReconcile`). Money that is not itemised (overtime the
+ * attendance engine recorded without a pay item is itemised by its leg; a payslip calculated before per-item
+ * detail was saved; a loan or carry-forward recovery inside Other deductions) appears in a "(not itemised)" column
+ * of its group, so Total Earning and Total Deduction are always the sum of the columns before them.
+ *
+ * NO FIGURE IS RECALCULATED. Basic Salary (Original) is the salary the run saved (`statutory.salaryBasis`), blank
+ * on payslips calculated before that was saved — never derived. Total Earning, Total Deduction and Net Pay are the
+ * payslip's stored gross, total deductions and net. Total Employer Contribution is the employer columns before it.
  */
+export const HISTORY_EXPORT_TOTAL_COLUMNS = ['Total Earning', 'Total Deduction', 'Net Pay'] as const;
+
+/** Header suffix of a group's "(not itemised)" column. */
+export const NOT_ITEMISED = ' (not itemised)';
+
+/** The English label of an attendance overtime leg — the same words the History panel prints (en.json `otLeg*`).
+ *  Headers stay English (ADR-0047 §9), so they are constants here. */
+const OT_LEG_HEADER: Record<OtLegKind, string> = {
+  workday: 'Overtime — normal working day',
+  rest_day: 'Overtime — rest day',
+  rest_day_excess: 'Overtime — rest day, beyond normal hours',
+  holiday: 'Overtime — public holiday',
+  holiday_excess: 'Overtime — public holiday, beyond normal hours',
+};
+
+/** Kept for compatibility with earlier callers; recorded provenance lines are no longer separate columns. */
 export const RECORDED_ITEM_PREFIX = 'Recorded item: ';
 
 export type HistoryExportInput = {
@@ -157,6 +148,9 @@ export type HistoryExportInput = {
   hrdfRegisteredCompanyIds?: string[];
   /** Pre-translated run-type captions keyed by run type (a computed t() key stays out of this module). */
   cycleLabels?: Record<string, string>;
+  /** a74c4ba8 — payroll cycle id → its configured name, read once per export by the caller. A run opened under
+   *  a cycle prints that name; a run opened under none keeps its run-type caption (`payslipCycleLabel`). */
+  cycleNames?: Record<string, string>;
   /** Pre-translated batch-status captions keyed by status. */
   statusLabels?: Record<string, string>;
   /** Sheet name + heading. Excel truncates the sheet name at 31 characters. */
@@ -172,42 +166,118 @@ export type HistoryExportInput = {
   detailNote?: string | null;
   /**
    * 417d4937 — code → the pay item's CURRENT description, read by the route from the same catalogue the
-   * screen reads. Used ONLY to head a "Recorded:" column with the label the panel shows (see the header
-   * note); the `componentLines` columns keep the payslip's own stamped name, which was never wrong.
-   * Omitted ⇒ stored names stand and the file is exactly what it was.
+   * screen reads. Used ONLY to head a non-payable record line's column with the label the panel shows (see
+   * `recordLineIdentity`); the stamped component lines keep the payslip's own name, which was never wrong.
    */
   payItemNames?: PayItemNames;
 };
 
-/** One dynamic column: the pay-item code it belongs to and the header it prints. */
-type DynamicColumn = { code: string; header: string };
+/** The builder's table plus how each column is formatted in the workbook (index-aligned to `columns`). */
+export type HistoryExportData = ReportData & { format: { money: boolean[]; highlight: boolean[] } };
+
+/** One item line as this file reads it: the key its column is found by, the heading and the amount. */
+type ItemLine = { key: string; header: string; amount: number };
+/** One dynamic column: the key it belongs to and the header it prints. */
+type DynamicColumn = { key: string; header: string };
+
+const itemKey = (code: string | null | undefined, name: string) => (code && code.trim() ? code.trim() : `name:${name}`);
 
 /**
- * Build the dynamic column list for one population of lines: one column per distinct CODE, ordered by
- * code, headed with the item's stored name.
+ * The columns for one group: one per distinct key, ordered by code (pay-item setup order; legs and
+ * name-only lines after the codes), headed with the item's stored name.
  *
  * Two different codes can carry the same name (nothing stops an operator doing that), and two identical
  * headers on a reconciliation sheet is exactly the kind of ambiguity this file exists to remove — so a
  * shared name is disambiguated by its code rather than left to look like a duplicate column.
  */
-function dynamicColumns(names: Map<string, string>, prefix: string): DynamicColumn[] {
-  const codes = [...names.keys()].sort((a, b) => a.localeCompare(b));
-  const baseOf = (code: string) => names.get(code) || code;
+function dynamicColumns(names: Map<string, string>, taken: Set<string>): DynamicColumn[] {
+  const keys = [...names.keys()].sort((a, b) => {
+    const an = a.startsWith('name:') || a.startsWith('leg:'), bn = b.startsWith('name:') || b.startsWith('leg:');
+    return an === bn ? a.localeCompare(b) : an ? 1 : -1;
+  });
+  const baseOf = (key: string) => names.get(key) || key;
   const seen = new Map<string, number>();
-  for (const code of codes) seen.set(baseOf(code), (seen.get(baseOf(code)) ?? 0) + 1);
-  return codes.map((code) => {
-    const base = baseOf(code);
-    const label = (seen.get(base) ?? 0) > 1 && base !== code ? `${base} (${code})` : base;
-    return { code, header: `${prefix}${label}` };
+  for (const key of keys) seen.set(baseOf(key), (seen.get(baseOf(key)) ?? 0) + 1);
+  return keys.map((key) => {
+    const base = baseOf(key);
+    let header = (seen.get(base) ?? 0) > 1 && base !== key && !key.startsWith('name:') ? `${base} (${key})` : base;
+    // A heading that repeats a fixed or another group's heading names its code, so no two columns read the same.
+    if (taken.has(header) && !key.startsWith('name:') && !key.startsWith('leg:')) header = `${base} (${key})`;
+    while (taken.has(header)) header = `${header} `;
+    taken.add(header);
+    return { key, header };
   });
 }
 
-/** Sum a payslip's lines by code. Two lines of one code in one payslip are ADDED, never last-wins — an
+/** Sum a payslip's lines by key. Two lines of one code in one payslip are ADDED, never last-wins — an
  *  export that silently drops half an item is the failure this file must not have. */
-function amountsByCode(lines: { code: string; amount: number }[]): Map<string, number> {
+function amountsByKey(lines: ItemLine[]): Map<string, number> {
   const out = new Map<string, number>();
-  for (const l of lines) out.set(l.code, (out.get(l.code) ?? 0) + num(l.amount));
+  for (const l of lines) out.set(l.key, (out.get(l.key) ?? 0) + num(l.amount));
   return out;
+}
+
+/** A group of item lines that explains `figure`, or nothing when they do not add up to it (the panel's gate).
+ *  Returns the lines and what is left unexplained (the whole figure when the lines do not reconcile). */
+function explain(lines: NamedPayItemLine[], figure: number): { lines: NamedPayItemLine[]; rest: number } {
+  if (payItemLinesReconcile(lines, figure)) return { lines, rest: 0 };
+  return { lines: [], rest: figure };
+}
+
+const lineOf = (l: { code?: string | null; name: string; amount: number; otLeg?: OtLegKind | null }): ItemLine =>
+  l.otLeg
+    ? { key: `leg:${l.otLeg}`, header: OT_LEG_HEADER[l.otLeg], amount: num(l.amount) }
+    : { key: itemKey(l.code, l.name), header: l.name || l.code || '', amount: num(l.amount) };
+
+type SlipColumns = {
+  basicOriginal: number | null;
+  earnings: ItemLine[];
+  earningsRest: { allowances: number; overtime: number; bonus: number; claim: number };
+  cp38: number;
+  unpaidLeave: number | null;
+  absent: number | null;
+  deductions: ItemLine[];
+  deductionsRest: number;
+  nonPayable: ItemLine[];
+  contributions: ItemLine[];
+};
+
+/** Everything one payslip contributes to the money columns. Pure regrouping of stored figures. */
+function slipColumns(row: ProcessedPayslipViewRow, b: HistoryBreakdown, payItemNames?: PayItemNames): SlipColumns {
+  const salaryBasis = (b.st as { salaryBasis?: { basicSalary?: unknown } }).salaryBasis;
+  const original = salaryBasis && salaryBasis.basicSalary != null ? Number(salaryBasis.basicSalary) : null;
+  // Earnings: the panel's OWN lists (each already gated against the figure it explains, empty otherwise), so the
+  // file and the panel cannot itemise one payslip two ways. Claim has no panel list, so it is gated here the same way.
+  const claim = explain(payItemLinesForCategory(b.componentLines, 'claim'), b.claim);
+  const otConvert = b.st.otConvert && b.otConvertAmount
+    ? [{ code: b.st.otConvert.code, name: b.st.otConvert.name, amount: b.otConvertAmount }] : [];
+  // Deductions: the panel's pair — the named absence rows, the CP38 row decided against them, and the items
+  // that explain what is left (`deductionLines`, empty unless they add up to `absence.residual`).
+  const a = b.absence;
+  const residual = a.showResidual ? a.residual : 0;
+  return {
+    basicOriginal: original !== null && Number.isFinite(original) ? original : null,
+    earnings: [...b.allowanceLines, ...otConvert, ...b.overtimeLines, ...b.bonusLines, ...claim.lines].map(lineOf),
+    earningsRest: {
+      allowances: b.allowanceLines.length ? 0 : b.allowanceNet,
+      overtime: b.overtimeLines.length ? 0 : b.overtime,
+      bonus: b.bonusLines.length ? 0 : b.bonus,
+      claim: claim.rest,
+    },
+    cp38: a.cp38.show ? a.cp38.amount : 0,
+    unpaidLeave: a.unpaidLeave ? a.unpaidLeave.amount : null,
+    absent: a.absent ? a.absent.amount : null,
+    deductions: b.deductionLines.map(lineOf),
+    deductionsRest: b.deductionLines.length ? 0 : residual,
+    // Non-payable: what the run stamped non-payable, plus an imported month's own non-payable lines. A recorded
+    // line keeps the label the panel prints (417d4937 `recordLineIdentity`).
+    nonPayable: b.nonPayableLines.map((l) => {
+      const identity = recordLineIdentity(l, payItemNames);
+      return { key: itemKey(l.code, identity.name), header: identity.name || l.code, amount: num(l.amount) };
+    }),
+    // Employer contribution pay items the run recorded (the printed payslip's own list).
+    contributions: payslipConfiguredContributions(row.statutory).map((l) => ({ key: itemKey(l.code, l.name), header: l.name || l.code, amount: l.amount })),
+  };
 }
 
 /**
@@ -216,109 +286,111 @@ function amountsByCode(lines: { code: string; amount: number }[]): Map<string, n
  * `rows` arrive ALREADY scope-guarded from `listProcessedPayslipsAcross` via the route's `scopedAdmin()`;
  * this function introduces no authorisation of its own and must not be handed rows from anywhere else.
  */
-export function buildHistoryExport(input: HistoryExportInput): ReportData {
+export function buildHistoryExport(input: HistoryExportInput): HistoryExportData {
   const rows = input.rows;
   const hrdfRegistered = new Set(input.hrdfRegisteredCompanyIds ?? []);
   const cycleLabels = input.cycleLabels ?? {};
+  const cycleNames = input.cycleNames ?? {};
   const statusLabels = input.statusLabels ?? {};
 
-  // ── Pass 1: which dynamic columns exist across the WHOLE row set, and does any row lack detail? ──
-  // A named item absent from a given payslip leaves that cell EMPTY rather than printing 0: a 0 asserts
-  // "this employee got nothing under this heading this month", which is a different (and usually wrong)
-  // statement from "this heading did not apply".
+  // ── Pass 1: which columns exist across the WHOLE row set, so every employee gets the same columns. ──
   const breakdowns = rows.map((r) => deriveHistoryBreakdown(r));
-  const namedNames = new Map<string, string>();
-  const recordedNames = new Map<string, string>();
-  let anyDetailNotRecorded = false;
-  for (const b of breakdowns) {
-    // 862ed0ad — a run calculated before the per-item stamp existed carries no component lines. Its
-    // summary figures and its Allowances TOTAL are still exact; only the named columns are blank. The
-    // sheet SAYS so at the top rather than leaving the reader to guess why a column is empty.
-    // 6b134681 — a bonus / off-cycle run calculated from that item onward DOES carry lines (its
-    // bonus-bucket subset), so it names its items here like any other run; only the ones calculated
-    // before it still fall in this branch.
-    if (b.detailNotRecorded) anyDetailNotRecorded = true;
-    // Keep the first NON-EMPTY name seen for a code: a later run may name an item an earlier one did not,
-    // and a column headed with a bare code when a name exists somewhere in the file is needless.
-    for (const l of b.componentLines) if (!namedNames.get(l.code)) namedNames.set(l.code, l.name || '');
-    // 417d4937 — the REPAIRED name, which is what the panel prints. `.name` (the description alone), not
-    // `.label`: `dynamicColumns` below already appends the code itself when two items share a description,
-    // and heading a column "Recorded: A0040 · MEAL ALLOWANCE" would state the code twice. A stamped BIK
-    // line is returned untouched by the rule — its stored name is the item's own description, not a remark.
-    // 289634a6 — plus an imported month's Non-Payable items, which the import keeps outside `recordLines`.
-    // Same "Recorded item:" block, so the file agrees with the screen; never in a cash column.
-    for (const l of [...b.recordLines, ...b.importedNonPayableLines]) {
-      if (!recordedNames.get(l.code)) {
-        recordedNames.set(l.code, recordLineIdentity(l, input.payItemNames).name || '');
-      }
-    }
+  const slips = rows.map((r, i) => slipColumns(r, breakdowns[i], input.payItemNames));
+  const anyDetailNotRecorded = breakdowns.some((b) => b.detailNotRecorded);
+  const names = { earnings: new Map<string, string>(), deductions: new Map<string, string>(), nonPayable: new Map<string, string>(), contributions: new Map<string, string>() };
+  const any = { allowances: false, overtime: false, bonus: false, claim: false, unpaidLeave: false, absent: false, deductionsRest: false };
+  for (const s of slips) {
+    // Keep the first NON-EMPTY heading seen for a key: a later run may name an item an earlier one did not.
+    const note = (map: Map<string, string>, lines: ItemLine[]) => { for (const l of lines) if (!map.get(l.key)) map.set(l.key, l.header); };
+    note(names.earnings, s.earnings); note(names.deductions, s.deductions);
+    note(names.nonPayable, s.nonPayable); note(names.contributions, s.contributions);
+    if (s.earningsRest.allowances) any.allowances = true;
+    if (s.earningsRest.overtime) any.overtime = true;
+    if (s.earningsRest.bonus) any.bonus = true;
+    if (s.earningsRest.claim) any.claim = true;
+    if (s.unpaidLeave !== null) any.unpaidLeave = true;
+    if (s.absent !== null) any.absent = true;
+    if (s.deductionsRest) any.deductionsRest = true;
   }
-  const namedCols = dynamicColumns(namedNames, '');
-  const recordedCols = dynamicColumns(recordedNames, RECORDED_ITEM_PREFIX);
+  const taken = new Set<string>([...HISTORY_EXPORT_FIXED_COLUMNS, 'Basic Salary (Original)', 'Pro-Rate Basic Salary',
+    'Total Earning', 'EPF', 'SOCSO', 'SKBBK', 'EIS', 'PCB', 'CP38', 'Zakat', 'Unpaid Leave', 'Absent', 'Total Deduction',
+    'Net Pay', 'Employer EPF', 'Employer SOCSO', 'Employer EIS', 'HRDF', 'Total Employer Contribution']);
+  const earningCols = dynamicColumns(names.earnings, taken);
+  const deductionCols = dynamicColumns(names.deductions, taken);
+  const nonPayableCols = dynamicColumns(names.nonPayable, taken);
+  const contributionCols = dynamicColumns(names.contributions, taken);
 
-  const columns = [
-    ...FIXED_COLUMNS.map((c) => c.label),
-    ...namedCols.map((c) => c.header),
-    ...recordedCols.map((c) => c.header),
+  type Col = { header: string; money: boolean; total?: boolean; cell: (i: number) => string | number | null };
+  const at = (i: number) => slips[i];
+  const items = (cols: DynamicColumn[], pick: (s: SlipColumns) => ItemLine[]): Col[] => cols.map((c) => ({
+    header: c.header, money: true,
+    cell: (i) => { const m = amountsByKey(pick(at(i))); return m.has(c.key) ? money(m.get(c.key)) : ''; },
+  }));
+  const rest = (on: boolean, header: string, value: (s: SlipColumns) => number): Col[] =>
+    on ? [{ header: header + NOT_ITEMISED, money: true, cell: (i) => (value(at(i)) ? money(value(at(i))) : '') }] : [];
+  const emp = (i: number) => breakdowns[i].employerBorne.employee;
+  const moneyCols: Col[] = [
+    { header: 'Basic Salary (Original)', money: true, cell: (i) => (at(i).basicOriginal === null ? '' : money(at(i).basicOriginal)) },
+    { header: 'Pro-Rate Basic Salary', money: true, cell: (i) => money(breakdowns[i].basic) },
+    ...items(earningCols, (s) => s.earnings),
+    ...rest(any.allowances, 'Allowances', (s) => s.earningsRest.allowances),
+    ...rest(any.overtime, 'Overtime', (s) => s.earningsRest.overtime),
+    ...rest(any.bonus, 'Bonus', (s) => s.earningsRest.bonus),
+    ...rest(any.claim, 'Claim', (s) => s.earningsRest.claim),
+    { header: 'Total Earning', money: true, total: true, cell: (i) => money(breakdowns[i].gross) },
+    // 3c473773 issue 2 — the employee-borne figures, NOT the raw blob: what actually came off take-home.
+    { header: 'EPF', money: true, cell: (i) => money(emp(i).epf) },
+    { header: 'SOCSO', money: true, cell: (i) => money(emp(i).socso) },
+    { header: 'SKBBK', money: true, cell: (i) => money(emp(i).skbbk) },
+    { header: 'EIS', money: true, cell: (i) => money(emp(i).eis) },
+    { header: 'PCB', money: true, cell: (i) => money(emp(i).pcb) },
+    // 970e4143 — the APPLIED instalment, read from the same answer as the rows beside it.
+    { header: 'CP38', money: true, cell: (i) => money(at(i).cp38) },
+    { header: 'Zakat', money: true, cell: (i) => money(num(breakdowns[i].st.zakat)) },
+    ...(any.unpaidLeave ? [{ header: 'Unpaid Leave', money: true, cell: (i: number) => (at(i).unpaidLeave === null ? '' : money(at(i).unpaidLeave)) }] : []),
+    ...(any.absent ? [{ header: 'Absent', money: true, cell: (i: number) => (at(i).absent === null ? '' : money(at(i).absent)) }] : []),
+    ...items(deductionCols, (s) => s.deductions),
+    ...rest(any.deductionsRest, 'Other Deductions', (s) => s.deductionsRest),
+    { header: 'Total Deduction', money: true, total: true, cell: (i) => money(breakdowns[i].totalDeductions) },
+    { header: 'Net Pay', money: true, total: true, cell: (i) => money(breakdowns[i].net) },
+    ...items(nonPayableCols, (s) => s.nonPayable),
+    { header: 'Employer EPF', money: true, cell: (i) => money(breakdowns[i].employerContributions.epf) },
+    { header: 'Employer SOCSO', money: true, cell: (i) => money(breakdowns[i].employerContributions.socso) },
+    { header: 'Employer EIS', money: true, cell: (i) => money(breakdowns[i].employerContributions.eis) },
+    // Blank, not 0, for a company outside the HRDF register — the screen says "Not registered" here and
+    // a 0 in a column finance sums would read as a levy that failed to compute (feedback efece4ce).
+    { header: 'HRDF', money: true, cell: (i) => (hrdfRegistered.has(rows[i].companyId) ? money(breakdowns[i].employerContributions.hrdf) : '') },
+    ...items(contributionCols, (s) => s.contributions),
+    // The employer columns before it: the screen's EPF + SOCSO + EIS + HRDF total, plus any contribution pay
+    // item the run recorded (none on most payslips, so this is the screen's own figure).
+    { header: 'Total Employer Contribution', money: true, cell: (i) => money(breakdowns[i].employerContributions.total
+      + at(i).contributions.reduce((t, l) => t + num(l.amount), 0)) },
   ];
-  const align: ColAlign[] = [
-    ...FIXED_COLUMNS.map((c) => c.align),
-    ...namedCols.map((): ColAlign => 'right'),
-    ...recordedCols.map((): ColAlign => 'right'),
-  ];
+
+  const columns = [...FIXED_COLUMNS.map((c) => c.label), ...moneyCols.map((c) => c.header)];
+  const align: ColAlign[] = [...FIXED_COLUMNS.map((c) => c.align), ...moneyCols.map((): ColAlign => 'right')];
 
   // ── Pass 2: one row per payslip, in the read's own order (newest period first, as on screen) ──
   const body: (string | number | null)[][] = rows.map((row, i) => {
-    const b = breakdowns[i];
-    const st = b.st;
-    // 3c473773 issue 2 — the employee-borne figures, NOT the raw blob. See the header note.
-    const emp = b.employerBorne.employee;
-    const named = amountsByCode(b.componentLines);
-    const recorded = amountsByCode([...b.recordLines, ...b.importedNonPayableLines]);
+    const word = cycleLabels[row.runType] ?? row.runType;
+    // a74c4ba8 — the Payroll Cycle name the run was opened under; imported history keeps its "… - By Import"
+    // label (b240c0ff), and a run opened under no cycle keeps its run-type caption.
+    const cycle = row.historyImportAttemptId
+      ? payrollRunLabel(row, word)
+      : payslipCycleLabel({ cycleName: row.payrollCycleId ? cycleNames[row.payrollCycleId] : null, runTypeLabel: word }) ?? word;
+    const seg = payslipSegmentOf(row, row.payPeriod);
     return [
       row.payPeriod,
-      // b240c0ff — imported payroll history is labelled by its Pay Cycle ("Monthly - By Import").
-      payrollRunLabel(row, cycleLabels[row.runType] ?? row.runType),
+      cycle,
       row.employeeCode ?? '',
       row.employeeName,
       row.runSeq,
       row.company,
-      // 3c88d593 — the slip's own coverage record, read through the one rule (`payslipSegmentOf`), so the
-      // file and both screens can never disagree about what a split month covered. Null ⇒ the whole
-      // period ⇒ two empty cells, exactly as this sheet looked before the columns existed.
-      ...(() => {
-        const seg = payslipSegmentOf(row, row.payPeriod);
-        return [seg?.from ?? '', seg?.to ?? ''];
-      })(),
+      // 3c88d593 — the slip's own coverage record. Null ⇒ the whole period ⇒ two empty cells.
+      seg?.from ?? '',
+      seg?.to ?? '',
       statusLabels[row.batchStatus] ?? row.batchStatus,
-      money(b.gross),
-      money(emp.epf),
-      money(emp.socso),
-      money(emp.skbbk),
-      money(emp.eis),
-      money(emp.pcb),
-      // 970e4143 — the APPLIED instalment (0 when it could not be carved out of the column, in which case
-      // its money stays in Other Deductions beside it), never the pre-clamp `st.cp38`.
-      money(b.cp38Lumped.show ? b.cp38Lumped.amount : 0),
-      money(num(st.zakat)),
-      money(b.otherDeductionsLumped),
-      money(b.totalDeductions),
-      money(b.net),
-      money(b.basic),
-      money(b.allowanceNet),
-      money(b.otConvertAmount),
-      money(b.overtime),
-      money(b.bonus),
-      money(b.claim),
-      money(b.employerContributions.epf),
-      money(b.employerContributions.socso),
-      money(b.employerContributions.eis),
-      // Blank, not 0, for a company outside the HRDF register — the screen says "Not registered" here and
-      // a 0 in a column finance sums would read as a levy that failed to compute (feedback efece4ce).
-      hrdfRegistered.has(row.companyId) ? money(b.employerContributions.hrdf) : '',
-      money(b.employerContributions.total),
-      ...namedCols.map((c) => (named.has(c.code) ? money(named.get(c.code)) : '')),
-      ...recordedCols.map((c) => (recorded.has(c.code) ? money(recorded.get(c.code)) : '')),
+      ...moneyCols.map((c) => c.cell(i)),
     ];
   });
 
@@ -335,6 +407,10 @@ export function buildHistoryExport(input: HistoryExportInput): ReportData {
       subtitle: input.filterCaption ?? null,
       description: input.filterDescription ?? null,
       header: anyDetailNotRecorded ? (input.detailNote ?? null) : null,
+    },
+    format: {
+      money: [...FIXED_COLUMNS.map(() => false), ...moneyCols.map((c) => c.money)],
+      highlight: [...FIXED_COLUMNS.map(() => false), ...moneyCols.map((c) => Boolean(c.total))],
     },
   };
 }
