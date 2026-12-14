@@ -1,4 +1,4 @@
--- Board 7595a9c5 / migration 8710 — READ-ONLY pre-release impact report.
+-- Board 7595a9c5 / migration 8920 (was 8710) — READ-ONLY pre-release impact report.
 -- Lists every live employment whose Employee Status changes when Probation starts to follow the recorded Confirmation
 -- Date only. Self-contained (does not need 8710 applied); the old and new rules are both written out below. The only
 -- possible change is Active -> Probation: an employment with no recorded confirmation that the old fallbacks (probation

@@ -1,3 +1,22 @@
+# Board 5b6320fd: Personnel All Employee Details as a background export (renumbered from 8730), 14 December 2026
+
+Reserve `8930_personnel_details_export`, journal index `12330`, timestamp `1795495008930`, SQL SHA-256
+`0da718ed447a75a5e866ff3aa110ef50c8753a89446dcd4b764219c4c4cd19e1` (bytes unchanged from the 8730 reservation).
+Renumbered from `8730_personnel_details_export` (index `12130`, timestamp `1795495008730`, now released) under the
+owner's decision of 8 December 2026 recorded in the 8690 entry. Integrated after 8920 (board 7595a9c5) and before 8940
+(board b390f05c) in one staging candidate on main `013b98211e` (journal ends at `8910`, index `12310`). 8630 added a
+different `bulk_job_kind` row (`company_organisation_publication`); no migration from 8510 to 8910 touches
+`app.access_workforce_projection_company`. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner.
+
+One `bulk_job_kind` row (`personnel_details_export`, creator-exclusive, finalize as the application role), one new table
+`app.personnel_details_export_part` (row security on, no policy, no application grant; 256 KiB parts that expire after one
+day, cascade-deleted with their job) and two definers executable by `ai_hr_app`: `app.personnel_details_export_store`
+(the job's lease holder while finalizing, every job company inside the creator's Workforce view) and
+`app.personnel_details_export_read` (completed job, its creator only, unexpired, every company still inside the reader's
+Workforce view), the 6980 payroll workbook pattern with `app.access_workforce_projection_company`. No existing table,
+column, policy or data change. The export lane now runs this kind beside `payroll_transaction_export`, so the export
+worker must be running the candidate before the kind is used. This entry carries no deployment authority.
 # Board 7595a9c5: Employee Status reads the recorded Confirmation Date only (renumbered from 8710), 14 December 2026
 
 Reserve `8920_employment_status_confirmation`, journal index `12320`, timestamp `1795495008920`, SQL SHA-256

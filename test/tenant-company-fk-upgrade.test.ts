@@ -410,6 +410,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
  // 8 Dec 2026 — Employee Status reads the recorded Confirmation Date only (function bodies; no key or table change).
  {idx:12320,version:'7',when:1795495008920,tag:'8920_employment_status_confirmation',breakpoints:true},
+ // 8 Dec 2026 (5b6320fd) — Personnel All Employee Details export (a job kind and a private parts table; no key).
+ {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1960,6 +1962,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // pure, and the application reads both (the status twin and the review intake count).
    {fn:'app.employment_status_confirmation_date(date,date)',app:true},
    {fn:'app.probation_review_status_on(timestamp with time zone,date,date,date,date,date,date,date,date)',app:true},
+   // 8930 (5b6320fd, renumbered from 8730): the Personnel export's parts, stored by the finalizing job and read by its creator only.
+   {fn:'app.personnel_details_export_read(uuid,integer)',app:true},
+   {fn:'app.personnel_details_export_store(uuid,integer,bytea)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3202,6 +3207,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_company_bonus_structure':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8880 (0015f666): the cycle timeline's items and step names; no application grant (8880 definers only).
    'reward_cycle_timeline_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8930 (5b6320fd, renumbered from 8730): the Personnel export's file parts; no application grant, reached only through the 8930 definers.
+   'app.personnel_details_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);

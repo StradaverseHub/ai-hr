@@ -204,6 +204,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
  // 8 Dec 2026 — Employee Status reads the recorded Confirmation Date only; the probation review population keeps its rule (function bodies).
  {idx:12320,version:'7',when:1795495008920,tag:'8920_employment_status_confirmation',breakpoints:true},
+ // 8 Dec 2026 (5b6320fd) — Personnel All Employee Details as a background export (job kind, private parts table, two definers).
+ {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
