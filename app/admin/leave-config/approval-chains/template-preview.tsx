@@ -44,7 +44,6 @@ export function TemplatePreviewPanel({
   const [pending, start] = useTransition();
   const draftKey = JSON.stringify({ employmentId, levels, cc });
   const stale = result !== null && result.key !== draftKey;
-  const kindLabel = (k: string) => labels.kindLabels[k as LeaveLevelKind] ?? k;
 
   const run = () => {
     if (!employmentId) return;
@@ -80,61 +79,72 @@ export function TemplatePreviewPanel({
       {preview && (
         <div aria-live="polite" className={'space-y-4 ' + (stale ? 'opacity-60' : '')}>
           {stale && <p role="note" className="text-xs text-muted-foreground">{labels.idle}</p>}
-          <ol className="space-y-2">
-            {preview.levels.map((level, i) => (
-              <li key={i} className="rounded-lg border border-border p-3 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{labels.levelTemplate.replace('{n}', String(i + 1))}</span>
-                  {!level.kept && <Badge variant="warning">{labels.skipped}</Badge>}
-                </div>
-                {level.kept ? (
-                  <ul className="mt-1 space-y-0.5">
-                    {level.approvers.map((a, j) => (
-                      <li key={j}>
-                        {j > 0 && <span className="mr-1 text-xs text-muted-foreground">{labels.orLabel}</span>}
-                        {a.person ? (
-                          <>
-                            {labels.goesToTemplate.replace('{name}', a.person.name)}
-                            <span className="ml-1 text-xs text-muted-foreground">({kindLabel(a.kind)})</span>
-                            {a.person.ended && <span className="ml-2 text-xs text-destructive">{labels.left}</span>}
-                          </>
-                        ) : (
-                          <>
-                            {kindLabel(a.kind)} <span className="text-xs text-muted-foreground">{labels.role}</span>
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1 text-muted-foreground">
-                    {level.droppedBecause ? labels.skippedReasons[level.droppedBecause] : labels.unknown}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ol>
-          {!preview.multiStep && preview.levels.length === 1 && (
-            <p className="text-xs text-muted-foreground">{labels.oneLevel}</p>
-          )}
-          <div className="space-y-1 text-sm">
-            <p className="font-medium">{labels.cc}</p>
-            {preview.cc.length === 0 ? (
-              <p className="text-muted-foreground">{labels.noCc}</p>
-            ) : (
-              <ul className="list-inside list-disc">
-                {preview.cc.map((c) => (
-                  <li key={c.person.employmentId}>
-                    {c.person.name}
-                    {c.person.ended && <span className="ml-2 text-xs text-destructive">{labels.left}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {preview.ccWithoutSuperior && <p className="text-xs text-muted-foreground">{labels.ccNoSuperior}</p>}
-          </div>
+          <ApprovalPreviewResult preview={preview} labels={labels} />
         </div>
       )}
     </div>
+  );
+}
+
+/** The levels and CC one employee would get: the Preview section's result, also shown by leave type tab 5's
+ *  "Test an employee" (d2736b4c part 2), so the two can never describe a chain differently. */
+export function ApprovalPreviewResult({ preview, labels }: { preview: ApprovalTemplatePreview; labels: ApprovalPreviewLabels }) {
+  const kindLabel = (k: string) => labels.kindLabels[k as LeaveLevelKind] ?? k;
+  return (
+    <>
+      <ol className="space-y-2">
+        {preview.levels.map((level, i) => (
+          <li key={i} className="rounded-lg border border-border p-3 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{labels.levelTemplate.replace('{n}', String(i + 1))}</span>
+              {!level.kept && <Badge variant="warning">{labels.skipped}</Badge>}
+            </div>
+            {level.kept ? (
+              <ul className="mt-1 space-y-0.5">
+                {level.approvers.map((a, j) => (
+                  <li key={j}>
+                    {j > 0 && <span className="mr-1 text-xs text-muted-foreground">{labels.orLabel}</span>}
+                    {a.person ? (
+                      <>
+                        {labels.goesToTemplate.replace('{name}', a.person.name)}
+                        <span className="ml-1 text-xs text-muted-foreground">({kindLabel(a.kind)})</span>
+                        {a.person.ended && <span className="ml-2 text-xs text-destructive">{labels.left}</span>}
+                      </>
+                    ) : (
+                      <>
+                        {kindLabel(a.kind)} <span className="text-xs text-muted-foreground">{labels.role}</span>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-muted-foreground">
+                {level.droppedBecause ? labels.skippedReasons[level.droppedBecause] : labels.unknown}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+      {!preview.multiStep && preview.levels.length === 1 && (
+        <p className="text-xs text-muted-foreground">{labels.oneLevel}</p>
+      )}
+      <div className="space-y-1 text-sm">
+        <p className="font-medium">{labels.cc}</p>
+        {preview.cc.length === 0 ? (
+          <p className="text-muted-foreground">{labels.noCc}</p>
+        ) : (
+          <ul className="list-inside list-disc">
+            {preview.cc.map((c) => (
+              <li key={c.person.employmentId}>
+                {c.person.name}
+                {c.person.ended && <span className="ml-2 text-xs text-destructive">{labels.left}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {preview.ccWithoutSuperior && <p className="text-xs text-muted-foreground">{labels.ccNoSuperior}</p>}
+      </div>
+    </>
   );
 }

@@ -416,6 +416,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
  // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
  {idx:12370,version:'7',when:1795495008970,tag:'8970_leave_approval_cc',breakpoints:true},
+ // 14 Dec 2026 (d2736b4c part 2) — leave type approval priority rules: two tables, the company retention guard.
+ {idx:12390,version:'7',when:1795495008990,tag:'8990_leave_approval_rules',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1978,6 +1980,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.internal_auth_leave_cc_target(uuid,uuid,text)',app:true},
    {fn:'app.internal_auth_start_leave_cc(uuid,uuid,text,jsonb)',app:true},
    {fn:'app.internal_auth_finish_leave_cc(uuid,uuid,text,text)',app:true},
+   // 8990 (d2736b4c part 2): the company delete panel asks whether a current leave approval rule names the company; the
+   // delete trigger is internal.
+   {fn:'app.leave_approval_rule_company_in_use(uuid)',app:true},
+   {fn:'app.leave_approval_rule_company_delete_guard()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3224,6 +3230,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.personnel_details_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8970 (d2736b4c, renumbered from 8810): the leave approval CC queue; the application reads it (administrators' companies), the definers write it.
    'leave_approval_cc_delivery':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
+   // 8990 (d2736b4c part 2): leave type approval rules and the tenant's cutover; the application reads and inserts
+   // (administrators of the rows' companies), and may only stamp a rule superseded (column grant below). No DELETE.
+   'leave_approval_rule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'leave_approval_rule_cutover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3246,6 +3256,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const approvedColumns=[
    // 8300 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
+   ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
   ];
   expect(afterPerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel)).map(row=>({...row,acl:ownerAcl(row.acl)}))).toEqual(approvedColumns);
@@ -3509,6 +3521,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'reward_company_year_review',name:'reward_config_creation_year_repoint',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())',check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
    // 8970 (d2736b4c): an administrator reads their own companies' CC rows; the company list is one InitPlan (ADR 0181).
    {table:'leave_approval_cc_delivery',name:'leave_approval_cc_admin_read',cmd:'SELECT',role:'public',using:'tenant_id = app.current_tenant_id() AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])',check:null},
+   // 8990 (d2736b4c part 2): every session of the tenant reads the rules (a requester resolves its own chain); an
+   // administrator of every company of a row inserts or supersedes it; the cutover needs an administrator of every
+   // company of the tenant. The company list is one InitPlan per statement (ADR 0181).
+   {table:'leave_approval_rule',name:'leave_approval_rule_read',cmd:'SELECT',role:'public',using:'tenant_id = app.current_tenant_id()',check:null},
+   {table:'leave_approval_rule',name:'leave_approval_rule_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND company_ids <@ (SELECT app.admin_company_ids())'},
+   {table:'leave_approval_rule',name:'leave_approval_rule_supersede',cmd:'UPDATE',role:'public',using:'tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND company_ids <@ (SELECT app.admin_company_ids())',check:'tenant_id = app.current_tenant_id() AND superseded_at IS NOT NULL'},
+   {table:'leave_approval_rule_cutover',name:'leave_approval_rule_cutover_read',cmd:'SELECT',role:'public',using:'tenant_id = app.current_tenant_id()',check:null},
+   {table:'leave_approval_rule_cutover',name:'leave_approval_rule_cutover_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[])))'},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

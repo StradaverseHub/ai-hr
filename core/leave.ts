@@ -39,6 +39,7 @@ import {
   type ApprovalDecisionSource,
   type ApprovalLevel,
 } from './leave-approval-policy';
+import { resolveLeaveRuleDecisionTx } from './leave-approval-rules';
 // r293 phase 3 — "no longer an active employment" is the SAME predicate every screen's status badge
 // derives from; a fixed-approver warning that used its own rule would disagree with the profile it points at.
 import { isEmploymentEnded } from './employment-status';
@@ -4902,7 +4903,13 @@ async function resolveRequestApprovalChain(tx: Tx, employmentId: string, leaveTy
   // PREVIEW has to name WHERE the chain came from (a scoped rule, the org-wide default, or the built-in
   // fallback) and re-resolving to find that out would be a second ranking of the same rows over a
   // different attribute set. The chain below is that decision's own `levels` — the wrapper's whole body.
-  const decision = await resolveApprovalDecision(tx, companyId, leaveTypeId, { ...attr, gradeGroupId, days });
+  //
+  // d2736b4c part 2 — once the tenant's assignments were converted (leave_approval_rule_cutover), the leave type's
+  // priority rules decide (tab 5): first rule that fits, then the organisation default, then the built-in chain.
+  // Before that, `resolveLeaveRuleDecisionTx` answers null and leave_approval_policy routes exactly as before.
+  const decision =
+    (await resolveLeaveRuleDecisionTx(tx, { employmentId, companyId, leaveTypeId, days })) ??
+    (await resolveApprovalDecision(tx, companyId, leaveTypeId, { ...attr, gradeGroupId, days }));
   return { companyId, chain: decision.levels, decision, attr };
 }
 
@@ -5132,6 +5139,16 @@ export function resolveLeaveCcSources(sources: readonly LeaveCcSource[], subject
 }
 
 async function readDecisionCcSourcesTx(tx: Tx, decision: ApprovalDecision): Promise<LeaveCcSource[]> {
+  // d2736b4c part 2 — a priority-rule decision names its template; read its CC directly.
+  if (decision.templateId) {
+    const [row] = await tx
+      .select({ cc: leaveApprovalTemplate.cc })
+      .from(leaveApprovalTemplate)
+      .where(and(eq(leaveApprovalTemplate.id, decision.templateId), eq(leaveApprovalTemplate.active, true)))
+      .limit(1);
+    return storedLeaveCcSources(row?.cc);
+  }
+  if (decision.templateId === null) return [];
   if (decision.source === 'rule' && decision.ruleId) {
     const [row] = await tx
       .select({ cc: leaveApprovalTemplate.cc })
@@ -5281,7 +5298,14 @@ export async function previewApprovalTemplate(
   ctx: SessionContext,
   p: { employmentId: string; levels: readonly ApprovalLevel[]; cc: readonly LeaveCcSource[] },
 ): Promise<ApprovalTemplatePreview | null> {
-  return withTenant(ctx, async (tx) => {
+  return withTenant(ctx, (tx) => previewApprovalTemplateTx(tx, p));
+}
+
+async function previewApprovalTemplateTx(
+  tx: Tx,
+  p: { employmentId: string; levels: readonly ApprovalLevel[]; cc: readonly LeaveCcSource[] },
+): Promise<ApprovalTemplatePreview | null> {
+  {
     const subject = await readApprovalSubjectTx(tx, p.employmentId);
     if (!subject) return null;
     const facts = await resolveChainFacts(tx, p.employmentId, subject, p.levels);
@@ -5319,7 +5343,31 @@ export async function previewApprovalTemplate(
       ccWithoutSuperior: p.cc.some((x) => x.kind === 'direct_manager') && !facts.manager,
       multiStep: requiresApprovalSteps(p.levels),
     };
-  });
+  }
+}
+
+/** d2736b4c part 2 — tab 5 "Test an employee": which rule a request of this employee, leave type and day count would
+ *  follow, and who would approve and be copied — through the SAME resolver and CC read as submission, then the
+ *  template preview above. Read-only. */
+export type LeaveTypeApprovalTest = {
+  source: ApprovalDecisionSource;
+  /** The winning rule's lineage when a priority rule decided (null before the conversion, or for "Everyone else"). */
+  ruleId: string | null;
+  templateId: string | null;
+  preview: ApprovalTemplatePreview;
+};
+export async function previewLeaveTypeApproval(
+  ctx: SessionContext,
+  p: { employmentId: string; leaveTypeId: string; days: number },
+): Promise<LeaveTypeApprovalTest | null> {
+  return withTenant(ctx, async (tx) => {
+    const resolved = await resolveRequestApprovalChain(tx, p.employmentId, p.leaveTypeId, p.days);
+    if (!resolved) return null;
+    const cc = await readDecisionCcSourcesTx(tx, resolved.decision);
+    const preview = await previewApprovalTemplateTx(tx, { employmentId: p.employmentId, levels: resolved.decision.resolvedLevels, cc });
+    if (!preview) return null;
+    return { source: resolved.decision.source, ruleId: resolved.decision.ruleId, templateId: resolved.decision.templateId ?? null, preview };
+  }, { readOnlySnapshot: true });
 }
 
 /** Generate the approval chain for a new request whose resolved chain is multi-step (r79 0322 — the

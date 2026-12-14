@@ -8,14 +8,18 @@ export const criteriaEmployeeLabel=(person:Pick<CriteriaEmployee,'name'|'employe
 /** Board 03cb9b74: the Employee / Employees criterion as a search (Employee ID or name, 50 a page) instead of a list of
  * every employment in scope. The selected ids are the same `employeeIds` values as before; labels of a saved
  * selection arrive with the page, others are learnt from the search and reported to the group summary. */
-export function EmployeeCriteriaPicker({name,label,value,known,companyIds,onChange,onLearn}:{name:string;label:string;value:string[];known:ReadonlyMap<string,CriteriaEmployee>;companyIds:string[];onChange:(ids:string[])=>void;onLearn:(rows:CriteriaEmployee[])=>void}){
+/** The search behind the picker. Attendance's own action unless a caller passes another (d2736b4c: Leave's tab 5 searches
+ * through its own action, so a Leave administrator never needs Attendance's). */
+export type CriteriaEmployeeSearch=(input:{companyIds:string[];query:string;after:{name:string;id:string}|null})=>Promise<{ok:true;value:{rows:CriteriaEmployee[];more:boolean}}|{ok:false;error:string}>;
+export function EmployeeCriteriaPicker({name,label,value,known,companyIds,onChange,onLearn,search}:{name:string;label:string;value:string[];known:ReadonlyMap<string,CriteriaEmployee>;companyIds:string[];onChange:(ids:string[])=>void;onLearn:(rows:CriteriaEmployee[])=>void;search?:CriteriaEmployeeSearch}){
  const t=useTranslations('attendanceWorkflow'),v4=useTranslations('attendanceWorkflow.v4'),choices=useTranslations('admin.leave');
  const id=useId(),labelId=id+'-label',root=useRef<HTMLDivElement>(null),companyKey=companyIds.join(',');
  const [open,setOpen]=useState(false),[query,setQuery]=useState(''),[cursors,setCursors]=useState<({name:string;id:string}|null)[]>([null]);
  const [rows,setRows]=useState<CriteriaEmployee[]>([]),[more,setMore]=useState(false),[pending,setPending]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const learn=useRef(onLearn);learn.current=onLearn;
+ const searchRef=useRef(search);searchRef.current=search;
  const after=cursors[cursors.length-1];
- useEffect(()=>{if(!open||!companyKey)return;let current=true;setPending(true);const timer=setTimeout(async()=>{try{const {searchAttendanceWorkflowEmployeesAction}=await import('./actions');const response=await searchAttendanceWorkflowEmployeesAction({companyIds:companyKey.split(','),query,after});if(!current)return;if(response.ok){setRows(response.value.rows);setMore(response.value.more);learn.current(response.value.rows);setError('');}else{setRows([]);setMore(false);setError(response.error);}}catch{if(current){setRows([]);setError(t('requestFailed'));}}finally{if(current)setPending(false);}},200);return()=>{current=false;clearTimeout(timer);};},[companyKey,query,after,open,retry,t]);
+ useEffect(()=>{if(!open||!companyKey)return;let current=true;setPending(true);const timer=setTimeout(async()=>{try{const request={companyIds:companyKey.split(','),query,after};const response=searchRef.current?await searchRef.current(request):await(await import('./actions')).searchAttendanceWorkflowEmployeesAction(request);if(!current)return;if(response.ok){setRows(response.value.rows);setMore(response.value.more);learn.current(response.value.rows);setError('');}else{setRows([]);setMore(false);setError(response.error);}}catch{if(current){setRows([]);setError(t('requestFailed'));}}finally{if(current)setPending(false);}},200);return()=>{current=false;clearTimeout(timer);};},[companyKey,query,after,open,retry,t]);
  useEffect(()=>{const close=(event:MouseEvent)=>{if(root.current&&!root.current.contains(event.target as Node))setOpen(false);};document.addEventListener('mousedown',close);return()=>document.removeEventListener('mousedown',close);},[]);
  const text=(key:string)=>{const person=known.get(key);return person?criteriaEmployeeLabel(person):t('unavailable',{value:key});};
  return <div ref={root} className="space-y-2" onKeyDown={event=>{if(event.key==='Escape'&&open){setOpen(false);root.current?.querySelector<HTMLButtonElement>('button')?.focus();}}}>

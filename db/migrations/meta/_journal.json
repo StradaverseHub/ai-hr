@@ -8660,6 +8660,13 @@
       "when": 1795495008970,
       "tag": "8970_leave_approval_cc",
       "breakpoints": true
+    },
+    {
+      "idx": 12390,
+      "version": "7",
+      "when": 1795495008990,
+      "tag": "8990_leave_approval_rules",
+      "breakpoints": true
     }
   ]
 }
