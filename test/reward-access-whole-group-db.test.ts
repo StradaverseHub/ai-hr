@@ -60,13 +60,17 @@ it('counts whole-group holders as users, once each, never revoked ones or anothe
  const h=await hireEmployee(otherAdmin,{person:{fullName:'Foreign Example',primaryEmail:`${randomUUID()}@whole-group.test`},companyId:other.companyId,departmentId:other.deptA,employmentType:'full_time',hiredOn:`${year-1}-01-01`});
  const foreign=await createAppUser(other.tenantId,h.personId,'employee');await grant(other.tenantId,foreign,'gr');
  const value=await rewardAccessAdministration(admin,[b.companyId]);
- expect(value.wholeGroup.map(g=>[g.name,g.role,g.active,g.eligible]).sort()).toEqual([['Irwin Example','ctro',true,true],['Irwin Example','ec',true,true],['Revoked Example','gr',false,true],['Wai Example','gr',true,true]].sort());
+ // Board 6b85f06a (9010): the fixture's administrator acts as the whole-group HR Admin (Rewards) the carry-over keeps, so it
+ // is a listed, counted holder too (its person is the helper's 'Fictional Rewards administrator').
+ expect(value.wholeGroup.map(g=>[g.name,g.role,g.active,g.eligible]).sort()).toEqual([['Fictional Rewards administrator','hr_admin',true,true],['Irwin Example','ctro',true,true],['Irwin Example','ec',true,true],['Revoked Example','gr',false,true],['Wai Example','gr',true,true]].sort());
  expect(value.wholeGroup.some(g=>g.userId===foreign)).toBe(false);
- // Seat holders plus Irwin (two whole-group roles, counted once) and Wai; never the revoked or the foreign holder.
+ // Seat holders plus Irwin (two whole-group roles, counted once), Wai and the HR Admin (Rewards); never the revoked or the
+ // foreign holder.
  const seats=new Set(value.members.filter(m=>!m.disabled).map(m=>m.userId));
  expect(seats.has(irwin.userId)||seats.has(wai.userId)||seats.has(gone.userId)).toBe(false);
- expect(rewardActiveAccessUserCount(value.members,value.wholeGroup)).toBe(seats.size+2);
- expect(rewardActiveAccessUserIds(value.members,value.wholeGroup)).toEqual(new Set([...seats,irwin.userId,wai.userId]));
+ const expected=new Set([...seats,irwin.userId,wai.userId,admin.userId!]);
+ expect(rewardActiveAccessUserCount(value.members,value.wholeGroup)).toBe(expected.size);
+ expect(rewardActiveAccessUserIds(value.members,value.wholeGroup)).toEqual(expected);
  // The foreign tenant's administrator sees only their own holder.
  const foreignView=await withTenant(otherAdmin,tx=>tx.execute<{user_id:string}>(sql`select user_id from app.reward_access_group_holders()`));
  expect(foreignView.map(r=>r.user_id)).toEqual([foreign]);
@@ -78,7 +82,8 @@ it('returns the holders only to people who administer Rewards access',async()=>{
  expect(await withTenant(asPlain,tx=>tx.execute(sql`select * from app.reward_access_group_holders()`))).toEqual([]);
  // An old per-review Group Rewards seat holder administers access and sees them.
  await owner.db.insert(s.rewardMember).values({tenantId:b.tenantId,unitId,userId:plain.userId,role:'gr'});
- expect((await withTenant(asPlain,tx=>tx.execute<{user_id:string}>(sql`select user_id from app.reward_access_group_holders()`))).map(r=>r.user_id)).toEqual([irwin.userId]);
+ // 6b85f06a (9010): the administrator's kept whole-group HR Admin (Rewards) grant is a holder too.
+ expect((await withTenant(asPlain,tx=>tx.execute<{user_id:string}>(sql`select user_id from app.reward_access_group_holders()`))).map(r=>r.user_id).sort()).toEqual([irwin.userId,admin.userId!].sort());
  // The application role cannot read the grant table itself.
  await expect(withTenant(asPlain,tx=>tx.execute(sql`select * from reward_group_role_grant`))).rejects.toThrow();
 });
