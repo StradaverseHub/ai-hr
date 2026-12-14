@@ -383,7 +383,12 @@ describe('two real connections on a real Leave owner',()=>{
  },30_000);
 
  it('a stop during a confirm waits for that confirm, which commits; the next confirm is refused as ai_stopped and writes nothing',async()=>{
-  const id=await cardFor(days[8]),next=await cardFor(days[5]),before=await counts();
+  // The next card withdraws a pending request: its preview covers that request only, so the first commit leaves it
+  // current. (Another application by the same person would be stale instead, and stale is checked first: the
+  // commit moves the balance that card showed.)
+  const pending=await own(applicant,days[5],'Fictional day kept through the stop');
+  const id=await cardFor(days[8]),next=cardOf(await runTool(await sessionOf(applicant),{name:'leave.cancel_own_request',input:{leaveRequestId:pending}}));
+  const before=await counts();
   const hold=await holdDependencies();
   const confirming=confirmApply(id,randomUUID());
   let stopping:Promise<unknown>|undefined;
@@ -397,7 +402,10 @@ describe('two real connections on a real Leave owner',()=>{
    expect(await confirming).toMatchObject({outcome:'committed'});
    await stopping;
    expect(Number((await counts()).requests)).toBe(Number(before.requests)+1);
-   expect(await confirmApply(next,randomUUID())).toMatchObject({outcome:'refused',reason:'ai_stopped',recorded:true,record:{state:'refused'}});
+   expect(await confirmContractChange(applicant.ctx,contract('leave.cancel_own_request'),next,randomUUID()))
+    .toMatchObject({outcome:'refused',reason:'ai_stopped',recorded:true,record:{state:'refused'}});
+   expect(await stored(next)).toMatchObject({state:'refused',closed_reason:'ai_stopped',receipt_kind:null});
+   expect((await leaveRow(pending)).status).toBe('pending');
    expect(Number((await counts()).requests)).toBe(Number(before.requests)+1);
   }finally{await stopping?.catch(()=>undefined);await setMandateStopSwitch(hr.ctx,false);}
  },30_000);
