@@ -37,7 +37,8 @@ const leaves = (node: unknown, prefix = '', out: [string, string][] = []): [stri
   return out;
 };
 const CATALOG_FILES = locales.flatMap(locale => [`messages/${locale}.json`, `messages/ai-centre/${locale}.json`, `messages/login-editorial/${locale}.json`]);
-const TOKEN = /\[\[([^\]]*)\]\]/g;
+// The owner's token shape (lib/organisation-names.ts): a literal "[" before a token is text, as in "[[[legalEntity.one]]".
+const TOKEN = /\[\[([A-Za-z.]+)\]\]/g;
 
 describe('default organisation names', () => {
   it('cover every term in every language with a valid plain name', () => {
