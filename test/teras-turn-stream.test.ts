@@ -171,6 +171,41 @@ const measuredShape=(turn:{run:{transactions:number;statements:readonly {sql:str
 const SLOW_REPLY=['Your leave balances are listed on your Leave page.','Open it to see each type.','Each type shows what is left.',
  'Pending requests are listed apart.','Your manager decides each request.','Ask again if anything looks wrong.',
  'The page also shows public holidays.','You can apply from the same page.'].join(' ');
+
+/** PROBE (throwaway branch, never merged): where a slow turn's time goes. Every application transaction of 200 ms or
+ * more (its wait for a pool permit, its hold, its call site), and every 100 ms the database's busy or waiting
+ * backends, with their blockers and the advisory locks those hold. One `PROBE {json}` line per wrapped test. */
+type Frames=string[];
+const framesOf=(stack:string|undefined):Frames=>(stack??'').split('\n').map(line=>line.trim()).filter(line=>/\/(core|app|lib|components)\//.test(line)&&!line.includes('node_modules'))
+ .map(line=>line.replace(/^at /,'').replace(/\(?\/[^ ]*\/(core|app|lib|components)\//,'$1/').replace(/\)$/,'')).slice(0,7);
+async function probed<T>(label:string,work:()=>Promise<T>):Promise<T>{
+ const t0=performance.now(),txs:unknown[]=[],busy=new Map<string,Record<string,unknown>>(),blockers=new Map<string,Record<string,unknown>>();let on=true,samples=0;
+ const g=globalThis as {__aihrPerfBeginTransaction?:(poolMax:number)=>{acquired:()=>void;finished:()=>void}};const prior=g.__aihrPerfBeginTransaction;
+ g.__aihrPerfBeginTransaction=()=>{const start=performance.now(),stack=new Error().stack;let acquired=start;
+  return{acquired(){acquired=performance.now();},finished(){const end=performance.now();
+   if(end-start>=200&&txs.length<400)txs.push({at:Math.round(start-t0),waitMs:Math.round(acquired-start),holdMs:Math.round(end-acquired),frames:framesOf(stack)});}};};
+ const loop=(async()=>{while(on){samples++;
+  const rows=await owner.client`select a.pid,a.state,a.wait_event_type as wtype,a.wait_event as wevent,
+    round(extract(epoch from clock_timestamp()-a.query_start)*1000)::int as ms,round(extract(epoch from clock_timestamp()-a.xact_start)*1000)::int as xact_ms,
+    pg_blocking_pids(a.pid) as blockers,left(regexp_replace(a.query,'\s+',' ','g'),240) as query
+   from pg_stat_activity a where a.datname=current_database() and a.pid<>pg_backend_pid() and a.state<>'idle'
+    and (a.wait_event_type='Lock' or clock_timestamp()-a.query_start>interval '200 milliseconds')`.catch(error=>[{error:String(error)}] as never[]);
+  for(const row of rows as unknown as Record<string,unknown>[]){
+   const key=row.pid+'|'+row.state+'|'+String(row.query).slice(0,120),was=busy.get(key);
+   if(!was||Number(row.ms)>Number(was.ms))busy.set(key,{...row,at:Math.round(performance.now()-t0),firstAt:was?.firstAt??Math.round(performance.now()-t0)});
+   const ids=(row.blockers as number[]|undefined)??[];
+   if(ids.length){const held=await owner.client`select a.pid,a.state,round(extract(epoch from clock_timestamp()-a.xact_start)*1000)::int as xact_ms,
+     round(extract(epoch from clock_timestamp()-a.query_start)*1000)::int as ms,left(regexp_replace(a.query,'\s+',' ','g'),240) as query,
+     (select json_agg(json_build_object('mode',l.mode,'granted',l.granted,'classid',l.classid,'objid',l.objid)) from pg_locks l where l.pid=a.pid and l.locktype='advisory') as advisory
+     from pg_stat_activity a where a.pid = any(${ids})`.catch(error=>[{error:String(error)}] as never[]);
+    for(const blocker of held as unknown as Record<string,unknown>[]){const bkey=blocker.pid+'|'+String(blocker.query).slice(0,120),bwas=blockers.get(bkey);
+     if(!bwas||Number(blocker.xact_ms)>Number(bwas.xact_ms))blockers.set(bkey,{...blocker,blocks:row.pid,at:Math.round(performance.now()-t0)});}}
+  }
+  await new Promise(done=>setTimeout(done,100));}})();
+ try{return await work();}
+ finally{on=false;await loop;g.__aihrPerfBeginTransaction=prior;
+  process.stdout.write('PROBE '+JSON.stringify({label,ms:Math.round(performance.now()-t0),samples,txs,busy:[...busy.values()].slice(0,150),blockers:[...blockers.values()].slice(0,80)})+'\n');}
+}
 const quantile=(values:readonly number[],q:number)=>{const sorted=[...values].sort((x,y)=>x-y),at=(sorted.length-1)*q,low=Math.floor(at),high=Math.ceil(at);
  return Math.round((sorted[low]+(sorted[high]-sorted[low])*(at-low))*10)/10;};
 
@@ -424,7 +459,7 @@ describe('the turn ending early',()=>{
 });
 
 describe('the server\'s time and reads, at the shape of a real group',()=>{
- it('writes the first event and the last word of a simple answer within the proposed limits at p95 over 30 runs',async()=>{
+ it('writes the first event and the last word of a simple answer within the proposed limits at p95 over 30 runs',()=>probed('p95',async()=>{
   await ready();
   const SCENARIOS=[
    {id:'hello.1-step',persona:'employee' as const,question:'Hello',steps:[final('Hello. Ask me about your leave, payslips or how to do something.','social')]},
@@ -453,9 +488,9 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
    expect(row.firstEventP95,id).toBeLessThan(FIRST_EVENT_P95_MS);
    expect(row.simpleAnswerP95,id).toBeLessThan(SIMPLE_ANSWER_P95_MS);
   }
- },600_000);
+ }),600_000);
 
- it('reads no more through the route than the chat command does for the same turn',async()=>{
+ it('reads no more through the route than the chat command does for the same turn',()=>probed('route-vs-command',async()=>{
   await ready();
   const steps=[call('my_leave_balances'),final('Your leave balances are listed on your Leave page.')];
   for(const persona of ['employee','group'] as const){
@@ -475,9 +510,9 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
    expect(streamed.transactions-reads,persona).toBeLessThanOrEqual(command.transactions);
    expect(streamed.statements.length-RECHECK_STATEMENTS*reads,persona).toBeLessThanOrEqual(command.statements.length);
   }
- },300_000);
+ }),300_000);
 
- it('budgets the stop recheck: one indexed read of the stop row at most once a second while words are sent, counted on the trace',async()=>{
+ it('budgets the stop recheck: one indexed read of the stop row at most once a second while words are sent, counted on the trace',()=>probed('stop-recheck-budget',async()=>{
   await ready();
   const question='How much annual leave do I have?';
   const steps=[call('my_leave_balances'),final(SLOW_REPLY)];
@@ -506,7 +541,7 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
   const rest=(turn:typeof fast)=>({transactions:turn.run.transactions-stopRowReads(turn.run),
    statements:turn.run.statements.length-RECHECK_STATEMENTS*stopRowReads(turn.run),controls:controls(turn.run)});
   expect(rest(slow)).toEqual(rest(fast));
- },120_000);
+ }),120_000);
 
  it('shares the stop read among concurrent streams of one tenant: about one read a second in all, not one per open chat',async()=>{
   await ready();
