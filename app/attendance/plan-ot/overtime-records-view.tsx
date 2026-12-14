@@ -136,12 +136,12 @@ export async function OvertimeRecordsView({
                 const a = r.application;
                 return (
                   <tr key={r.id} data-record-date={r.date} data-record-status={r.status}>
-                    <td className="px-3 py-2 tabular-nums">{r.date}</td>
-                    <td className="px-3 py-2">{TYPE_LABEL[r.type]}</td>
-                    <td className="px-3 py-2 tabular-nums text-muted-foreground">
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{r.date}</td>
+                    <td className="whitespace-nowrap px-3 py-2">{TYPE_LABEL[r.type]}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted-foreground">
                       {a?.plannedStart && a.plannedEnd ? `${a.plannedStart} – ${a.plannedEnd}` : '—'}
                     </td>
-                    <td className="px-3 py-2 tabular-nums">
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                       {r.clockIn ? `${r.clockIn} – ${r.clockOut ?? '…'}` : <span className="text-muted-foreground">{t('otRecNoClock')}</span>}
                     </td>
                     <td className="px-3 py-2 tabular-nums">{r.clockedMinutes != null && r.clockIn ? formatMinutesToHM(r.clockedMinutes) : '—'}</td>

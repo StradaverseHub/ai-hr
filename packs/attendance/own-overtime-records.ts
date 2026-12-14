@@ -205,12 +205,12 @@ export function ownOvertimeRecords(ctx: SessionContext, employmentId: string, in
     const total = cappedTotal(seen, listCountCap(page.size), true);
     const rows = sliced.rows;
     const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-    const [formulas, workflows, backdate] = await Promise.all([
-      formulaOvertimeForRowsTx(tx, ctx, rows.filter((r) => r.attendance_id).map((r) => ({employmentId, date: r.day, calcTrace: r.calc_trace}))),
-      attendanceWorkflowsForTx(tx, rows.flatMap((r) => (r.req_id ? [r.req_id] : []))),
-      // Resolved once for the whole page: the submit check re-resolves it for the chosen date.
-      rows.some((r) => r.req_status === 'rejected' || r.req_status === 'cancelled') ? ownOvertimeBackdateLimitTx(tx, ctx, {employmentId, date: yesterday}) : Promise.resolve(null),
-    ]);
+    // One transaction connection: the three page reads run in turn, each set-based over the page's rows.
+    const formulas = await formulaOvertimeForRowsTx(tx, ctx, rows.filter((r) => r.attendance_id).map((r) => ({employmentId, date: r.day, calcTrace: r.calc_trace})));
+    const workflows = await attendanceWorkflowsForTx(tx, rows.flatMap((r) => (r.req_id ? [r.req_id] : [])));
+    // Resolved once for the whole page: the submit check re-resolves it for the chosen date.
+    const backdate = rows.some((r) => r.req_status === 'rejected' || r.req_status === 'cancelled')
+      ? await ownOvertimeBackdateLimitTx(tx, ctx, {employmentId, date: yesterday}) : null;
     return {
       rows: rows.map((r) => toRecord(r, employmentId, today, formulas, workflows, backdate)),
       counts, backdate, total, hasPrev: sliced.hasPrev, hasNext: sliced.hasNext, anchorFound,

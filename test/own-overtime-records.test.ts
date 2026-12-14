@@ -10,19 +10,22 @@
  *  D · Duplicate guards: Apply appears only after a rejection or withdrawal, never beside a pending or approved one,
  *      and Withdraw follows cancelPlannedOvertime's rule.
  *  E · Counts and paging in SQL: 1,000 days read with the same statement count as 3 days; keyset pages do not overlap.
+ *  G · Backdate limit: a rejected date older than the Schedule Group's limit offers "Too late to apply", not Apply.
  *  F · Own employment only (two employees): another person's employment is refused, RLS hides their rows.
  */
 import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
 import {randomUUID} from 'node:crypto';
-import {and, eq} from 'drizzle-orm';
+import {and, eq, sql} from 'drizzle-orm';
 import * as s from '../db/schema';
-import {adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, type Base} from './harness';
+import {adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, setModule, type Base} from './harness';
 import {seedAttendanceSubmissionBase} from './helpers/attendance-submission-fixture';
 import {observeStatements} from './helpers/statement-observer';
 import {resolveEntitlementsTx} from '../core/entitlements';
 import {hireEmployee} from '../core/org';
 import {cancelPlannedOvertime, decideAttendanceCorrection, requestAttendanceCorrection} from '../core/attendance';
-import {ownOvertimeRecords} from '../packs/attendance/service';
+import {ensureStandardRule, ownOvertimeRecords, saveScheduleGroupOvertimeSetting, scheduleGroupOvertimeSetting} from '../packs/attendance/service';
+import {assignDefaultShift, createShift} from '../core/roster';
+import {defaultScheduleOvertimeSetting} from '../lib/schedule-overtime-setting';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {SessionContext} from '../db/client';
 
@@ -167,5 +170,42 @@ describe('F · own employment only', () => {
     expect((await read(a.ctx, a.employmentId)).rows).toHaveLength(1);
     // An administrator (no person of their own on this employment) gets the same refusal: this is a self-service read.
     await expect(read(adminCtx(b), a.employmentId)).rejects.toThrow(/own employment/);
+  });
+});
+
+describe('G · backdate limit', () => {
+  it('a rejected date past the limit in force reads Too late to apply; one within it still offers Apply', async () => {
+    await setModule(b.tenantId, 'attendance', 'active');
+    const admin = adminCtx(b);
+    const ruleId = (await ensureStandardRule(admin)).id;
+    const me = await hire('Backdate Worker');
+    const shiftDef = await createShift(admin, {code: 'OR_' + randomUUID().slice(0, 6), name: 'Fictional 09:00-18:00', startTime: '09:00', endTime: '18:00',
+      breakMinutes: 0, weeklyPattern: [1, 2, 3, 4, 5, 6, 7], ruleId});
+    await assignDefaultShift(admin, {employmentId: me.employmentId, shiftId: shiftDef.id});
+    // Both applications are filed and rejected before any limit exists.
+    for (const date of [shift(-6), shift(-2)]) {
+      const {correctionId} = await file(me.ctx, me.employmentId, date);
+      await decideAttendanceCorrection(admin, {expectedStageIndex: 0, correctionId, decision: 'rejected', rejectReason: 'Fictional'});
+    }
+    let r = await read(me.ctx, me.employmentId);
+    expect(r.rows.map((x) => x.apply)).toEqual(['available', 'available']);
+    // A limit of 3 days, saved through the genuine writer, then its start declared-restored to 10 days ago
+    // (the same fixture restoration as test/overtime-backdate-control-87bd9656.test.ts).
+    const view = await scheduleGroupOvertimeSetting(admin, {ruleId});
+    const saved = await saveScheduleGroupOvertimeSetting(admin, {ruleId, scope: {kind: 'companies', companyIds: [b.companyId]}, effectiveFrom: shift(1),
+      setting: {...defaultScheduleOvertimeSetting(null), approval: 'manual', backdateControl: true, backdateDays: 3}, expectedToken: view.token,
+      reason: 'Fictional overtime records backdate fixture'});
+    const revisionId = saved.revisions[0].id;
+    await owner.db.transaction(async (tx) => {
+      await tx.execute(sql`ALTER TABLE attendance_group_policy_revision DISABLE TRIGGER attendance_group_policy_revision_guard`);
+      const updated = await tx.update(s.attendanceGroupPolicyRevision).set({effectiveFrom: shift(-10)})
+        .where(eq(s.attendanceGroupPolicyRevision.id, revisionId)).returning();
+      expect(updated).toHaveLength(1);
+      await tx.execute(sql`ALTER TABLE attendance_group_policy_revision ENABLE TRIGGER attendance_group_policy_revision_guard`);
+    });
+    r = await read(me.ctx, me.employmentId);
+    const byDate = new Map(r.rows.map((x) => [x.date, x]));
+    expect(byDate.get(shift(-6))).toMatchObject({status: 'rejected', apply: 'tooLate'});
+    expect(byDate.get(shift(-2))).toMatchObject({status: 'rejected', apply: 'available'});
   });
 });
