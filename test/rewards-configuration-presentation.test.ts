@@ -23,7 +23,7 @@ import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,
 import {createApprovedRewardUnit,setupCompanyStructureFixture} from './rewards-setup-fixture';
 import {legacyRewardConfigurationListTx} from './helpers/rewards-configuration-list-legacy';
 import {observeNativeRead} from './helpers/native-read-observer';
-import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
+import {grantRewardsToContext,keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 beforeAll(migrateTestDb);beforeEach(resetDb);afterEach(()=>vi.restoreAllMocks());afterAll(closeAll);
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
@@ -245,8 +245,12 @@ it('rechecks fresh module and native login grants and keeps foreign and seatless
  const [person]=await owner.db.insert(s.person).values({tenantId:f.b.tenantId,fullName:'Fictional seatless operator',primaryEmail:randomUUID()+'@example.invalid'}).returning();
  const userId=await createAppUser(f.b.tenantId,person.id,'hr_admin'),seatless={...f.ctx,userId,personId:person.id};
  // Board 6b85f06a (9010): a Security Center administrator reads and acts in Rewards only through the HR Admin (Rewards) grant the carry-over keeps.
- await keepCarriedRewardsAdmin(seatless);
+ await keepCarriedRewardsAdmin({...seatless,grants:[{role:'hr_admin',companyId:f.b.companyId}]});
+ // A company-scoped HR Admin (Rewards) holds no Rewards role on the review, so it stays metadata-only. A kept whole-group
+ // HR Admin (Rewards) reads review entries without a seat (owner-approved 10 December 2026), asserted below.
  const value=await rewardConfigurationListView(seatless,[f.b.companyId]);expect(value.all[0]).toMatchObject({people:null,verified:null});expect(value).toEqual(await oracle(seatless,[f.b.companyId]));
+ await grantRewardsToContext(seatless,['hr_admin']);
+ const whole=(await rewardConfigurationListView(seatless,[f.b.companyId])).all[0];expect(whole.people).toEqual(expect.any(Number));expect(whole.verified).toEqual(expect.any(Number));
  await setModule(f.b.tenantId,'rewards','disabled');await expect(rewardConfigurationListView(f.ctx,[f.b.companyId])).rejects.toThrow();
  await setModule(f.b.tenantId,'rewards','active');expect((await rewardConfigurationListView(f.ctx,[f.b.companyId])).all.map(u=>u.id)).toEqual([f.unitId]);
  for(const ctx of [{...f.ctx,personId:randomUUID()},{...f.ctx,entitlementsExempt:'platform' as const},{...f.ctx,statutoryOverride:'Fictional refusal control'}])await expect(rewardConfigurationListView(ctx,[f.b.companyId])).rejects.toThrow();

@@ -251,7 +251,11 @@ describe('Rewards two-person access and live People eligibility',()=>{
   const [employee]=await owner.db.select().from(s.employment).where(eq(s.employment.id,hire.employmentId));
   await owner.db.update(s.appUser).set({personId:employee.personId}).where(eq(s.appUser.id,admin.userId!));admin={...admin,personId:employee.personId};
   expect(hq.id).not.toBe(b.companyId);
-  expect(await withTenant(admin,tx=>rewardAccessSuspensionRecipients(tx,unitId))).toEqual([hire.employmentId]);
+  // Board 6b85f06a (9010): the independent checker's Group Rewards seat now belongs to a kept HR Admin (Rewards), and that
+  // grant needs a current employee, so the checker is notified through their own current employment as well.
+  const checkerJobs=await owner.db.select({id:s.employment.id}).from(s.employment).where(eq(s.employment.personId,checker.personId!));
+  expect(checkerJobs).toHaveLength(1);
+  expect((await withTenant(admin,tx=>rewardAccessSuspensionRecipients(tx,unitId))).sort()).toEqual([hire.employmentId,checkerJobs[0].id].sort());
  });
  it('lapses approval when the affected People source changes while the request waits',async()=>{
   const pending=await request({userId:target.userId!,role:'bu'});
