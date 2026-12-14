@@ -10,7 +10,10 @@
  *    the trace, and the failure path. No database, no provider.
  * The independent review of 14 December 2026 added: a name that is also an ordinary word carried to the rest of the
  * turn; every way of hiding a name in Unicode, each either closed or pinned as a declared gap; the work at the size
- * of a full history; and a tool's arguments checked after the name is back in them. */
+ * of a full history; and a tool's arguments checked after the name is back in them.
+ * Its second reading, the same day, added: the send form never gives a number a digit it was not typed with, so the
+ * identifier screen still sees where a number ends; the tools are given the person's words in the form the model saw;
+ * the question word of "Will Siti be back?" is left as a word; and the joiners of Persian and Indic words are kept. */
 import {readFileSync} from 'node:fs';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
@@ -18,10 +21,11 @@ import {HARNESS_SPEC} from '../core/harness/spec';
 import {HARNESS_TEST_ONLY,runTurn,type TurnOptions} from '../core/harness/runner';
 import {InMemoryTaskMemoryStore,emptyMemory,memoryNote} from '../core/harness/memory';
 import {DisclosureLedger} from '../core/harness/disclosure';
+import {screenIdentifiers} from '../core/harness/reply-checks';
 import {restoreFigures} from '../core/harness/restore';
 import {storedTrace} from '../core/harness/trace-persistence';
 import {TypedNameFailure,TypedNames,findTypedNames,mapStrings,sendForm,typedNameKey} from '../core/harness/typed-names';
-import type {ToolRun} from '../core/harness/tools';
+import type {ToolProvider,ToolRun} from '../core/harness/tools';
 import {gateTurn} from '../lib/product-context/request-gate';
 import {ASSISTANT_COMPLEX_BASELINE,ASSISTANT_PARITY_ACTIONS,ASSISTANT_PRODUCTION_BASELINE} from './assistant-production-baseline-corpus';
 import {FICTIONAL,fakeTools} from './harness-ratchet/fake-tools';
@@ -58,7 +62,20 @@ function across(question:string,history:readonly string[]){
 }
 // Characters that cannot be seen, or look like others, are built from their code points so none hides in this file.
 const cp=(...points:number[])=>String.fromCodePoint(...points);
-const ZERO_WIDTH_SPACE=cp(0x200B),ZERO_WIDTH_JOINER=cp(0x200D),SOFT_HYPHEN=cp(0xAD),NO_BREAK_SPACE=cp(0xA0),NARROW_NO_BREAK_SPACE=cp(0x202F),IDEOGRAPHIC_SPACE=cp(0x3000);
+const ZERO_WIDTH_SPACE=cp(0x200B),ZERO_WIDTH_NON_JOINER=cp(0x200C),ZERO_WIDTH_JOINER=cp(0x200D),SOFT_HYPHEN=cp(0xAD),NO_BREAK_SPACE=cp(0xA0),NARROW_NO_BREAK_SPACE=cp(0x202F),IDEOGRAPHIC_SPACE=cp(0x3000);
+// Number forms that are not decimal digits: a footnote mark typed against a number is not one more digit of it.
+const SUPERSCRIPT_ONE=cp(0xB9),SUPERSCRIPT_TWO=cp(0xB2),SUBSCRIPT_TWO=cp(0x2082),CIRCLED_ONE=cp(0x2460),ONE_HALF=cp(0xBD),ROMAN_FOUR=cp(0x2163),TRADE_MARK=cp(0x2122),BOLD_TWO=cp(0x1D7D0);
+// Superscript letters: modifier letters, and the ordinal mark of "1.a", which is a letter of no case. "siti" and
+// "aisyah" written in them.
+const SUPERSCRIPT_A=cp(0x1D43),ORDINAL_A=cp(0xAA),SUPERSCRIPT_SITI=cp(0x2E2,0x2071,0x1D57,0x2071),SUPERSCRIPT_AISYAH=cp(0x1D43,0x2071,0x2E2,0x2B8,0x1D43,0x2B0);
+// Words that a joiner shapes: Persian "mi-khaham" (I want) with its zero-width non-joiner, and a Hindi conjunct that
+// the zero-width joiner keeps in its half form. Built from code points like the rest, marks included.
+const PERSIAN_MI=cp(0x645,0x6CC),PERSIAN_WANT=PERSIAN_MI+ZERO_WIDTH_NON_JOINER+cp(0x62E,0x648,0x627,0x647,0x645),PERSIAN_LEAVE=cp(0x645,0x631,0x62E,0x635,0x6CC);
+const HINDI_CONJUNCT=cp(0x930,0x915,0x94D)+ZERO_WIDTH_JOINER+cp(0x937,0x93E);
+// A Persian given name that is written with the non-joiner between its two halves.
+const PERSIAN_NAME=cp(0x639,0x644,0x6CC)+ZERO_WIDTH_NON_JOINER+cp(0x631,0x636,0x627);
+/** The circled form of every ASCII letter in `text`: symbols to Unicode, not letters. */
+const circled=(text:string)=>[...text].map(char=>/[A-Z]/.test(char)?cp(0x24B6+char.charCodeAt(0)-65):/[a-z]/.test(char)?cp(0x24D0+char.charCodeAt(0)-97):char).join('');
 const COMBINING_ACUTE=cp(0x301),COMBINING_STROKE=cp(0x336),A_ACUTE=cp(0xE1),E_DIAERESIS=cp(0xEB),CYRILLIC_A=cp(0x430),SMALL_CAPITAL_A=cp(0x1D00),SARA_AM=cp(0xE33),ELLIPSIS=cp(0x2026),LETTER_APOSTROPHE=cp(0x2BC);
 /** The full-width form of every ASCII letter, digit and sign in `text`, as an input method in full-width mode types it. */
 const wide=(text:string)=>[...text].map(char=>/[!-~]/.test(char)?cp(char.charCodeAt(0)+0xFEE0):char).join('');
@@ -182,6 +199,9 @@ const UNICODE=labelled([
  ['a zero-width space inside a name',row('Ai'+ZERO_WIDTH_SPACE+'syah is on medical leave','{{T1}} is on medical leave','Aisyah')],
  ['a zero-width space after the first letter',row('A'+ZERO_WIDTH_SPACE+'isyah is on medical leave','{{T1}} is on medical leave','Aisyah')],
  ['a zero-width joiner inside a lower-case name',row('cover for ai'+ZERO_WIDTH_JOINER+'syah tomorrow','cover for {{T1}} tomorrow','aisyah')],
+ // The joiners are kept only between two letters of a script they shape; beside a Latin letter they are removed.
+ ['a zero-width non-joiner inside a name',row('Ai'+ZERO_WIDTH_NON_JOINER+'syah is on medical leave','{{T1}} is on medical leave','Aisyah')],
+ ['a zero-width non-joiner between a Persian letter and a name',row(PERSIAN_MI+ZERO_WIDTH_NON_JOINER+'Aisyah is on leave',PERSIAN_MI+'{{T1}} is on leave','Aisyah')],
  ['a soft hyphen inside a name',row('Thine'+SOFT_HYPHEN+'swaran is on leave','{{T1}} is on leave','Thineswaran')],
  ['a soft hyphen between two names, in a sentence',row('Is Aisyah'+SOFT_HYPHEN+'Rahman on leave?','Is {{T1}} on leave?','AisyahRahman')],
  ['a no-break space between the words of a name',row('Thineswaran'+NO_BREAK_SPACE+'Muthu is on leave','{{T1}} is on leave','Thineswaran Muthu')],
@@ -201,6 +221,8 @@ const UNICODE=labelled([
  ['a name written against Thai text with no space',row(THAI_ASK+'Aisyah'+THAI_CAN,THAI_ASK+'{{T1}}'+THAI_CAN,'Aisyah')],
  ['a letter apostrophe inside a name',row('Is O'+LETTER_APOSTROPHE+'Brien on leave?','Is {{T1}} on leave?','O\'Brien')],
  ['a combining accent already joined to its letter',row('cover for '+A_ACUTE+'isyah tomorrow','cover for {{T1}} tomorrow',A_ACUTE+'isyah')],
+ // Superscript letters are sent as typed, but a word of six letters or more is compared by its plain letters.
+ ['a listed name of six letters in superscript letters',row('leave balance for '+SUPERSCRIPT_AISYAH+' please','leave balance for {{T1}} please',SUPERSCRIPT_AISYAH)],
 ]);
 // The Unicode classes that stay declared gaps (ADR-0169 addendum, PR body), pinned as they behave today.
 const UNICODE_GAPS=labelled([
@@ -208,16 +230,25 @@ const UNICODE_GAPS=labelled([
  ['a listed name of fewer than six letters, in lower case, with an accent',unchanged('cover for zo'+E_DIAERESIS+' tomorrow')],
  ['a look-alike Cyrillic letter inside a lower-case name',unchanged('cover for aisy'+CYRILLIC_A+'h tomorrow')],
  ['a look-alike Latin small capital inside a lower-case name',unchanged('cover for '+SMALL_CAPITAL_A+'isyah tomorrow')],
+ // Circled letters are symbols, not letters, and only letters and decimal digits are written plain (see FOOTNOTED).
+ ['a name in circled letters',unchanged('Is '+circled('Aisyah')+' on leave?')],
+ // Superscript letters are not written plain either: a shorter word is compared as written, like "zoë" above.
+ ['a listed name of fewer than six letters in superscript letters, outside a person frame',unchanged('leave balance for '+SUPERSCRIPT_SITI+' please')],
  // The soft hyphen is removed; what is left is one word on neither list with nothing to show a person.
  ['two names a soft hyphen had joined, with nothing else',row('Aisyah'+SOFT_HYPHEN+'Rahman','AisyahRahman')],
 ]);
-// Everyday text the folding must not touch: other scripts are sent as typed, and a code with a digit is no name.
+// Everyday text the folding must not touch: the letters, marks and punctuation of other scripts are sent as typed, the
+// joiners that shape a Persian or Indic word stay in it, number forms and symbols are not rewritten, and a code with a
+// digit is no name.
 const AS_TYPED=labelled(([
  ['Vietnamese, whose accented words are not the short listed names they resemble','Tôi làm việc tại văn phòng, tổng lương là bao nhiêu?'.normalize('NFC')],
  ['Thai with sara am','ขอท'+SARA_AM+'งานที่บ้าน'],
  ['Chinese with full-width punctuation','我想请假'+wide(',')+'可以吗'+wide('?')],
  ['codes with a digit in them','My EA2025 form and TP3 are ready, the Covid19 rules for B40 staff apply in Q3'],
  ['an ellipsis and curly quotes','I was told'+ELLIPSIS+' '+cp(0x201C)+'wait'+cp(0x201D)+', so I waited'],
+ ['Persian with a zero-width non-joiner inside a word',PERSIAN_WANT+' '+PERSIAN_LEAVE],
+ ['Hindi with a zero-width joiner inside a conjunct',HINDI_CONJUNCT],
+ ['number forms and symbols that are not decimal digits or letters','An area of 20 m'+SUPERSCRIPT_TWO+', H'+SUBSCRIPT_TWO+'O, step '+CIRCLED_ONE+', '+ONE_HALF+' day, part '+ROMAN_FOUR+', the form'+TRADE_MARK],
 ] as const).map(([label,typed])=>[label,unchanged(typed)] as const));
 const LEAKAGE:readonly Row[]=[...ENGLISH,...MALAY];
 
@@ -239,7 +270,7 @@ describe('the typed-name step alone',()=>{
  it.each(AS_TYPED)('sent as typed: $label',({typed,sent,names})=>{const out=leaves(typed);expect(sent).toBe(typed);expect(out.text).toBe(typed);expect(out.names).toEqual(names);
   expect(sendForm(typed)).toBe(typed);});
  it('has a row for every class of hidden name the review listed, closed or declared',()=>{
-  expect(UNICODE.length).toBeGreaterThanOrEqual(20);expect(UNICODE_GAPS).toHaveLength(4);expect(AS_TYPED).toHaveLength(5);
+  expect(UNICODE.length).toBeGreaterThanOrEqual(20);expect(UNICODE_GAPS).toHaveLength(6);expect(AS_TYPED).toHaveLength(8);
   // A closed row names somebody and sends none of the name; a declared row is pinned with what still leaves.
   for(const entry of UNICODE){expect(entry.names.length,entry.label).toBeGreaterThan(0);expect(entry.sent,entry.label).toContain('{{T1}}');
    for(const name of entry.names)expect(entry.sent,entry.label).not.toContain(name);}
@@ -262,6 +293,36 @@ describe('the typed-name step alone',()=>{
   const ledger=new DisclosureLedger('caller');
   expect(ledger.typedName('May','question')).toBe('{{T1}}');
   expect(ledger.text('May 2026','my_payslip_summary','rows[0].payPeriod')).toBe('{{T2}}');expect(ledger.text('MAY','who_is_away','people[0].personName')).toBe('{{T1}}');
+ });
+ it('writes plain only a capital or small letter or a decimal digit: a superscript, a circled digit, a fraction and a symbol stay as typed',()=>{
+  // The second reading, finding 1: folding every character whose compatibility form is a digit turned a footnote mark
+  // into one more digit of the number before it. A superscript letter is a footnote mark in the same way.
+  for(const mark of [SUPERSCRIPT_ONE,SUPERSCRIPT_TWO,SUBSCRIPT_TWO,CIRCLED_ONE,ONE_HALF,ROMAN_FOUR,TRADE_MARK,circled('Aisyah'),SUPERSCRIPT_A,ORDINAL_A,SUPERSCRIPT_SITI])expect(sendForm('x'+mark+'y'),mark).toBe('x'+mark+'y');
+  expect([SUPERSCRIPT_A,ORDINAL_A,SUPERSCRIPT_SITI,SUPERSCRIPT_AISYAH].map(mark=>mark.normalize('NFKC'))).toEqual(['a','a','siti','aisyah']);
+  expect([SUPERSCRIPT_A,ORDINAL_A].some(mark=>/[\p{Lu}\p{Ll}\p{Lt}]/u.test(mark))).toBe(false);
+  expect([SUPERSCRIPT_TWO,SUBSCRIPT_TWO,CIRCLED_ONE,ONE_HALF,ROMAN_FOUR].map(mark=>mark.normalize('NFKC'))).toEqual(['2','2','1','1'+cp(0x2044)+'2','IV']);
+  // A decimal digit in another width or style is a digit, and a letter in another width or style is a letter.
+  expect(sendForm(wide('2026')+' '+BOLD_TWO+' '+wide('Aisyah'))).toBe('2026 2 Aisyah');
+  expect(/^\p{Nd}$/u.test(BOLD_TWO)).toBe(true);expect([SUPERSCRIPT_TWO,CIRCLED_ONE,ONE_HALF,ROMAN_FOUR].some(mark=>/\p{Nd}/u.test(mark))).toBe(false);
+ });
+ it('keeps the joiners that shape a Persian or Indic word, and removes them everywhere else',()=>{
+  // The second reading, finding 4. Kept: between two letters of such a script, the mark on a letter counted with it.
+  expect(sendForm(PERSIAN_WANT)).toBe(PERSIAN_WANT);expect(PERSIAN_WANT).toContain(ZERO_WIDTH_NON_JOINER);
+  expect(sendForm(HINDI_CONJUNCT)).toBe(HINDI_CONJUNCT);expect(HINDI_CONJUNCT).toContain(ZERO_WIDTH_JOINER);
+  // Removed: beside a Latin letter, between two Cyrillic or Greek letters (a name word is read in those scripts), at
+  // the edge of a word, beside another invisible character, and between two emoji.
+  expect(sendForm('Ai'+ZERO_WIDTH_NON_JOINER+'syah')).toBe('Aisyah');expect(sendForm('Ai'+ZERO_WIDTH_JOINER+'syah')).toBe('Aisyah');
+  expect(sendForm(PERSIAN_MI+ZERO_WIDTH_NON_JOINER+'Aisyah')).toBe(PERSIAN_MI+'Aisyah');expect(sendForm('Aisyah'+ZERO_WIDTH_JOINER+PERSIAN_MI)).toBe('Aisyah'+PERSIAN_MI);
+  expect(sendForm(CYRILLIC_A+ZERO_WIDTH_JOINER+CYRILLIC_A)).toBe(CYRILLIC_A+CYRILLIC_A);
+  expect(sendForm(PERSIAN_MI+ZERO_WIDTH_NON_JOINER+' '+PERSIAN_LEAVE)).toBe(PERSIAN_MI+' '+PERSIAN_LEAVE);expect(sendForm(ZERO_WIDTH_JOINER+PERSIAN_MI+ZERO_WIDTH_NON_JOINER)).toBe(PERSIAN_MI);
+  expect(sendForm(PERSIAN_MI+ZERO_WIDTH_NON_JOINER+ZERO_WIDTH_SPACE+PERSIAN_MI)).toBe(PERSIAN_MI+PERSIAN_MI);
+  expect(sendForm(cp(0x1F469)+ZERO_WIDTH_JOINER+cp(0x1F4BB))).toBe(cp(0x1F469,0x1F4BB));
+  // Such a word is still one word to this step, and one key to the ledger, with the joiner in it.
+  expect(findTypedNames(PERSIAN_WANT+' '+PERSIAN_LEAVE)).toEqual({spans:[],propagate:[],capitals:[]});
+  expect(typedNameKey(' '+PERSIAN_WANT+'  '+PERSIAN_LEAVE+' ')).toBe(PERSIAN_WANT+' '+PERSIAN_LEAVE);
+  // A name written with one (found here from how it is used) is replaced whole and comes back whole.
+  const asked=leaves('ask '+PERSIAN_NAME+' about it');
+  expect(asked.text).toBe('ask {{T1}} about it');expect(asked.names).toEqual([PERSIAN_NAME]);expect(PERSIAN_NAME).toContain(ZERO_WIDTH_NON_JOINER);
  });
  it('carries a name that is also an ordinary word to the rest of the turn, wherever it is written with a capital',()=>{
   // Review finding 1, with the reviewer's cases: found once from how it is used, the word was sent as typed elsewhere.
@@ -296,6 +357,21 @@ describe('the typed-name step alone',()=>{
   expect(across('Is May on leave today?',['My leave is from May to June'])).toEqual({question:'Is {{T1}} on leave today?',history:['My leave is from {{T1}} to June'],names:['May']});
   // Declared gap: a short one found with a capital and typed again all in capitals is read as an abbreviation.
   expect(across('Ask Mark to approve.',['MARK approved it'])).toEqual({question:'Ask {{T1}} to approve.',history:['MARK approved it'],names:['Mark']});
+ });
+ it('leaves the question word of "Will Siti be back?" as a word, though Will is somebody elsewhere in the turn',()=>{
+  // The second reading, finding 3: carried as a name, the question word went too and the sentence lost its verb
+  // ("{{T1}} {{T2}} be back?"). At the start of a sentence, before one name and a bare verb, it is the question word.
+  const both=leaves('Is Will on leave? Will Siti be back?');
+  expect(both.text).toBe('Is {{T1}} on leave? Will {{T2}} be back?');expect(both.names).toEqual(['Will','Siti']);expect(both.counts).toEqual({question:2,history:0,memory:0});
+  expect(across('Will Siti be back?',['Is Will on leave?'])).toEqual({question:'Will {{T1}} be back?',history:['Is {{T2}} on leave?'],names:['Siti','Will']});
+  expect(across('Is Will on leave?',['Will Siti Aminah binti Harun be back on Monday?'])).toEqual({question:'Is {{T1}} on leave?',history:['Will {{T2}} be back on Monday?'],names:['Will','Siti Aminah binti Harun']});
+  expect(across('May Aisyah take my shift?',['Is May on leave today?'])).toEqual({question:'May {{T1}} take my shift?',history:['Is {{T2}} on leave today?'],names:['Aisyah','May']});
+  // The same sentence with the name already a placeholder is read the same way, as the step's own final check reads it.
+  expect(across('Is Will on leave?',['Will {{T9}} be back?'])).toEqual({question:'Is {{T1}} on leave?',history:['Will {{T9}} be back?'],names:['Will']});
+  // The safer reading is kept where the sentence does not show a question word (accepted over-replacement): no bare
+  // verb after the name, or the two words already known to the turn as one name.
+  expect(across('Will Siti finish the roster today?',['Is Will on leave?'])).toEqual({question:'{{T1}} finish the roster today?',history:['Is {{T2}} on leave?'],names:['Will Siti','Will']});
+  expect(across('Will Tan be back tomorrow?',['Will Tan is my manager'])).toEqual({question:'{{T1}} be back tomorrow?',history:['{{T1}} is my manager'],names:['Will Tan']});
  });
  it('reports what the rest of a turn would be searched for',()=>{
   expect(findTypedNames('Hari Krishnan asked Grace and Thineswaran')).toEqual({spans:[{start:0,end:13},{start:20,end:25},{start:30,end:41}],
@@ -412,6 +488,60 @@ const sentBytes=(model:ReturnType<typeof scriptedModel>)=>JSON.stringify(model.r
 const toolMessages=(model:ReturnType<typeof scriptedModel>,request:number)=>model.requests[request].messages.filter(message=>message.role==='tool').map(message=>String(message.content));
 const away=(personName:string,inScope:boolean):ToolRun=>({ok:true,...(inScope?{namesInScope:new Set([FICTIONAL.otherEmployment])}:{}),content:{ok:true,from:'2026-11-02',to:'2026-11-08',
  people:[{personName,employeeCode:'FX-0007',employmentIds:[FICTIONAL.otherEmployment],absences:[{leaveType:'Annual Leave',status:'approved',startDate:'2026-11-05',endDate:'2026-11-06',days:2}]}]}});
+
+// The second reading, finding 1: the identifier screen reads the send form, and its rule is that an identifier has no
+// digit beside it. A footnote mark typed against one is not a digit, and the form must not make it one. The reviewer's
+// four cases, with fictional numbers.
+const FOOTNOTED:readonly Readonly<{label:string;typed:string;sent:string;kind:'ic'|'phone'|'passport'}>[]=[
+ {label:'a superscript digit after an IC number',typed:'My IC 880101-14-5678'+SUPERSCRIPT_TWO+' ok',sent:'My IC [ic removed]'+SUPERSCRIPT_TWO+' ok',kind:'ic'},
+ {label:'a superscript digit before an IC number',typed:SUPERSCRIPT_ONE+'880101-14-5678',sent:SUPERSCRIPT_ONE+'[ic removed]',kind:'ic'},
+ {label:'a circled digit after an IC number',typed:'880101-14-5678'+CIRCLED_ONE,sent:'[ic removed]'+CIRCLED_ONE,kind:'ic'},
+ {label:'a superscript digit after a phone number',typed:'012-345 6789'+SUPERSCRIPT_TWO,sent:'[phone removed]'+SUPERSCRIPT_TWO,kind:'phone'},
+ // The same defect with a letter for the mark, found while fixing the four above: the screen takes a passport number
+ // that has no letter after it and a phone number that has none before it, and a superscript letter is not one.
+ {label:'a superscript letter after a passport number',typed:'Passport A1234567'+SUPERSCRIPT_A,sent:'Passport [passport removed]'+SUPERSCRIPT_A,kind:'passport'},
+ {label:'a superscript letter before a phone number',typed:SUPERSCRIPT_A+'012-345 6789',sent:SUPERSCRIPT_A+'[phone removed]',kind:'phone'},
+];
+describe('the send form and the identifier screen',()=>{
+ it.each(FOOTNOTED)('still screens an identifier with $label',({typed,sent,kind})=>{
+  expect(sendForm(typed)).toBe(typed);
+  expect(screenIdentifiers(sendForm(typed))).toEqual({text:sent,count:1,kinds:[kind]});
+ });
+ it('has the reviewer\'s four cases and two with a letter, and screens a number typed all in full-width digits, which it could not read before',()=>{
+  expect(FOOTNOTED.map(entry=>entry.kind)).toEqual(['ic','ic','ic','phone','passport','phone']);
+  const wideNumber='My IC is '+wide('880101-14-5678');
+  expect(screenIdentifiers(wideNumber).count).toBe(0);
+  expect(screenIdentifiers(sendForm(wideNumber))).toEqual({text:'My IC is [ic removed]',count:1,kinds:['ic']});
+ });
+ it('sends neither number in a whole turn, and keeps each footnote mark where it was typed',async()=>{
+  const question='My IC is 880101-14-5678'+SUPERSCRIPT_TWO+' and my phone is 012-345 6789'+SUPERSCRIPT_TWO;
+  const {model,result}=await turn(question);
+  expect(model.requests).toHaveLength(1);
+  expect(model.requests[0].messages.at(-1)).toEqual({role:'user',content:LABEL+'\nMy IC is [ic removed]'+SUPERSCRIPT_TWO+' and my phone is [phone removed]'+SUPERSCRIPT_TWO});
+  expect(sentBytes(model)).not.toMatch(/880101|14-5678|345 6789/);
+  expect(result.trace.screening).toMatchObject({question:2,history:0,memory:0,tools:0,kinds:['ic','phone'],names:{question:0,history:0,memory:0,tools:0,failed:false}});
+  expect(result.personTurn[0]).toEqual({role:'user',content:question});
+ });
+ it('known and not closed here: the screen reads the send form only, so what that form closes up against an identifier hides it',async()=>{
+  // Found while fixing finding 1, and the same kind of defect by another road. An invisible character between an
+  // identifier and a digit is removed, and a full-width digit or letter typed against one is written plain: either
+  // way the screen then reads one longer run and no identifier, where it took the identifier from the words as typed.
+  // It cannot be closed in the send form without giving back what that form is for (a zero-width space inside a name,
+  // a number typed in full-width digits); it needs the screen to read the words as typed first, in the runner. Pinned
+  // as it behaves today so that it stays visible and this test changes when it is closed.
+  const hidden:readonly (readonly [string,string,string])[]=[
+   ['My IC is 880101-14-5678'+ZERO_WIDTH_SPACE+'2 ok','My IC is 880101-14-56782 ok','ic'],
+   ['My IC is 880101-14-5678'+wide('2')+' ok','My IC is 880101-14-56782 ok','ic'],
+   ['My phone is '+wide('x')+'012-345 6789 ok','My phone is x012-345 6789 ok','phone'],
+  ];
+  for(const [typed,sent,kind] of hidden){
+   expect(screenIdentifiers(typed).kinds,typed).toEqual([kind]);
+   const {model,result}=await turn(typed);
+   expect(model.requests[0].messages.at(-1),typed).toEqual({role:'user',content:LABEL+'\n'+sent});
+   expect(result.trace.screening,typed).toMatchObject({question:0,kinds:[]});
+  }
+ });
+});
 
 describe('a turn: what is sent to the model',()=>{
  it.each(LEAKAGE)('sends no name: $typed',async({typed,sent,names})=>{
@@ -548,6 +678,22 @@ describe('a turn: tools',()=>{
    {tool:'suggest_action',input:{action:'leave.apply',details:{reason:'Aisyah binti Rahman covers me',other:'{{T9}} and {{F1}} stay'}}}]);
   expect(sentBytes(model)).not.toMatch(/aisyah|rahman/i);
   expect(result.trace.calls.map(call=>[call.tool,call.status])).toEqual([['product_guidance','ok'],['suggest_action','ok']]);
+  expect(result.reply).toBe('Aisyah binti Rahman is noted as your cover.');
+ });
+ it('gives the tools the person\'s words in the form the model read, so a reason in those words is still the person\'s own',async()=>{
+  // The second reading, finding 2: the tools were given the words as typed, but a name comes back into a tool's
+  // arguments in the send form. With a zero-width space typed inside the name, the reason the model passed on was not
+  // found in the person's own words (core/proposals/suggested.ts keeps a reason only when it is there) and was dropped.
+  const question='Ai'+ZERO_WIDTH_SPACE+'syah binti Rahman will cover for me, please apply my leave',reason='Aisyah binti Rahman will cover for me';
+  const fake=fakeTools(),words:(string|undefined)[]=[];
+  const tools:ToolProvider=async(ctx,scope,actions)=>{words.push(scope.personWords);return fake.provider(ctx,scope,actions);};
+  const {model,result}=await turn(question,[{calls:[{name:'suggest_action',args:{action:'leave.apply',details:{reason:'{{T1}} will cover for me'}}}]},{final:{reply:'{{T1}} is noted as your cover.'}}],{tools});
+  expect(model.requests[0].messages.at(-1)).toEqual({role:'user',content:LABEL+'\n{{T1}} will cover for me, please apply my leave'});
+  expect(fake.dispatched).toEqual([{tool:'suggest_action',input:{action:'leave.apply',details:{reason}}}]);
+  // The words the tools were given hold that reason; the words as typed, with the hidden character, do not.
+  expect(words).toEqual(['Aisyah binti Rahman will cover for me, please apply my leave']);
+  expect(words[0]).toContain(reason);expect(question).not.toContain(reason);
+  expect(result.personTurn[0]).toEqual({role:'user',content:question});
   expect(result.reply).toBe('Aisyah binti Rahman is noted as your cover.');
  });
  it('checks a tool\'s arguments after the name is back in them, so an owner never receives text its schema did not see',async()=>{

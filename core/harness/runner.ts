@@ -169,7 +169,7 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  const fixed=refused||routed;
  const history=options.history??[];
  if(history.some(row=>row?.side!=='model'))throw new PersonSideHistory();
- const candidates=await (options.tools??nativeToolProvider)(ctx,{...scope,personWords:options.question},gate.actions);
+ const candidates=await (options.tools??nativeToolProvider)(ctx,{...scope,personWords:sendForm(options.question)},gate.actions);
 
  // Task memory: loaded for this tenant and user only, then re-authorised against what the caller is offered now.
  const stored=await options.memory.load(ctx.tenantId,ctx.userId??'',options.conversationId)??emptyMemory(ctx,options.conversationId,started);
