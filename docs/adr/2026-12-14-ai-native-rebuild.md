@@ -1543,8 +1543,11 @@ comments in `record.ts` and 9510 are corrected. A non-mandate card keeps S3's gu
     `closeMandateContractChange` with `mandate_ended`, `ai_stopped` or `access_changed` (nothing for a lost lease, whose
     next holder decides).
 14. *Outcome records* are written by the runner after each committed change and once per run (summary), each in its
-    own short transaction under a per-mandate lock with an existence check; the kind's `settle` writes any that are
-    missing, so a crash between the change and its outcome record never loses one.
+    own short transaction under a per-mandate lock with an existence check. Corrected by the runner review (item 4,
+    see 18): the kind's `settle` runs for every job that ends (completed, failed or cancelled) and writes the summary
+    of any ended run that lacks one and the card or change record of any step that lacks one; a run that ends with no
+    unit left to run (stopped while waiting, or before its claim) has its summary written by the stop. An erased run
+    gets none.
 14b. *What the planner reads is disclosed by S6b's policy* (coordinator, 15 December 2026, after S6b merged at
     `a42dd6622d`). A read or preview reply reaches the planner only through `core/tool-catalogue/disclose.ts`, the
     disclosure step the S2 fixed tools left to S4. It uses the chat's own parts: S6b's `TurnDisclosure`, read once per
@@ -1561,11 +1564,75 @@ comments in `record.ts` and 9510 are corrected. A non-mandate card keeps S3's gu
     `core/harness` is in the provider-data closure, which S4 does not change. A narrowed grantor is never a group
     administrator, so a run cannot change the strict setting.
 
-**Open owner questions.** The S4 decisions 1 to 14 above are recommendations until the owner rules. Two more came from
+**Runner and database reviews (15 December 2026).** Changes asked for by the runner and disclosure review and by the
+database and authority review. 9510 and 9520 are applied nowhere, so both were edited in place and re-pinned.
+
+15. *Declared subjects* (runner review, blocker 1). Visibility that is not a grant (the grantor's own records, line
+    reach) can cross companies, so every contract offered to an agent declares in `core/agent-run/subjects.ts` which
+    input and output fields name whose records (an employment, a leave request, a leave cancellation) and how its rows
+    are tied to the run's company. The runner checks every subject an input names before any owner runs, and every
+    subject an output names (held values read) before the planner sees the reply, one statement each; an undeclared
+    field named for a subject is checked by its name, and a value that is not a record id is checked as nobody's
+    record. A contract with no declaration is not offered. `test/agent-run-subjects.test.ts` fails the build for an
+    undeclared id or subject-named field at any depth, a declaration naming a field the contract no longer has, and a
+    read tied by an output field the runner cannot read. `leave.own_credit_history` is dropped from the leave agent's
+    reads: its rows name records through fields the runner could not tie to the run's company. The skill reads
+    `leave.balance` only.
+16. *Request ids are checked against the run's company* (runner review, item 2). A leave request or cancellation id
+    resolves to its employment, which must be the grantor's own in the run's company. A grantor employed in two
+    companies sees nothing of the other, and naming the other company's employment, request or cancellation is refused
+    `subject_outside` before anything runs (`test/agent-run-runner.test.ts`, 11).
+17. *Crash recovery* (runner review, item 3). A change step that began and was never recorded is settled from the
+    record its prepare wrote, found through the run's record index (run, step): it waits on its card, carries its "do
+    it" on, or counts its refusal. Only a step with no record ends the run `uncertain`. A step recorded whose run never
+    reached its wait waits on the same card again, its outcome record written once. Both crash points are tested.
+18. *Settle* (runner review, item 4): as corrected in 14. `app.ai_agent_run_settle` reports what is missing, so the
+    owner's session reads no table itself.
+19. *The grantor's stop* (runner review, item 5): `app.ai_agent_run_cancel`, not the bulk-job cancel, whose semantics
+    are shared and unchanged (a running agent job sits in `finalizing`, which that cancel answers as final). A run not
+    yet claimed or waiting on a card ends `cancelled` at once and its card is declined as the grantor; a running run is
+    marked, and its next planning or step begin refuses `cancelled`; a card it has just prepared is declined by its
+    finish. No open card is left.
+20. *Resume admission* (runner review, item 6; database review, D2). The operation key is the run, the card it waits on
+    and its wake count, so admitting the same wake again returns the same job; the admission moves `resume_after` ten
+    minutes on, so the next tick does not admit it again; the claim that wakes the run counts the wake. Each due row is
+    admitted in its own transaction: one that fails is listed and logged, stays due, and never stops the tick.
+21. *Agent steps are always outside text* (runner review, item 7). `outsideText` is fixed true for every agent step, so
+    phase 0's rule never answers "do it", and the runner's "do it", commit and change-outcome path is **unverified end
+    to end**. It must be tested through the runner before the release gate opens; opening the gate without that test
+    is not allowed.
+22. *The planner holds no run or company id* (runner review, item 8). `PlannerInput` is the skill, the steps (codes),
+    the last reply and how the waited card ended. Handles are not built in S4: **S7 must add per-run opaque handles**
+    (one per record the planner may name, resolved by the runner, valid in that run only) before a model planner is
+    bound, so no raw record id reaches a model. Until then the scripted planner names raw ids, which 15 and 16 bound.
+23. *One lock order for the agent and its mandates* (database review, D1): the agent row first, then the mandate row.
+    The reviewer proposed mandates first; agent first is kept because the grant takes the agent row before it writes a
+    mandate, so a retirement in flight (agent row, then its mandates) finishes first and the grant then sees the agent
+    retired. With mandates first, a grant could add a mandate the retirement never saw. Step begin takes both FOR SHARE
+    in the same order, so a retirement never deadlocks with a step; a concurrency test holds a retirement on the agent
+    row while a step begins.
+24. *Decision guards and the ratchet* (database review, D3). Any write is refused under an acting session to every
+    decision table; to the rows an agent's own leave changes write (the leave request, its per-date rows, its
+    cancellation request, both step tables and the personnel posting) a write is refused when it decides, changes a
+    decision or deletes a decided row. The reporting line (delegate edges hand approval duty on), the leave approval
+    policy and templates, and the notice and payroll check acknowledgements are a person's only, beside the control
+    tables. `test/agent-run-acting.test.ts` scans `public` and `app`: a table whose name or columns look like a decision
+    fails the build until 9520 guards it or the test lists it as not a decision, with the reason.
+25. *Undecided rows are written freely* (database review, D4). An undecided row may be inserted, changed and deleted
+    (an edit rebuilds its approval chain); a decided row may change only where its decision does not (the same status
+    and deciders), and may not be undecided or deleted. Tested with a real agent edit at a company with a two-step
+    chain.
+26. *Attribution and narrowing* (database review, D5 and D6). The acting attribution carries the run's own mandate
+    version. `prepare_acting` and `commit_acting` check again that the session is the grantor narrowed to the run's
+    company, so grants set again inside the acting transaction are refused before anything else.
+27. *A system decision inside an agent's step fails closed.* A cancellation whose leave type approves itself at once,
+    or an edit of a request one approver has already cleared (the edit would undo that decision), is refused by the
+    decided-state guard. The grantor makes those changes on the Leave page.
+
+**Open owner questions.** The S4 decisions 1 to 27 above are recommendations until the owner rules. Two more came from
 the build:
 
-15. A system auto-approval that writes a decided routed step inside an agent's step (for example a leave type that
-    approves itself) is refused by the decided-state guard. Recommendation: accept in phase 0 (it fails closed) and
+28. A system decision inside an agent's step (27) is refused. Recommendation: accept in phase 0 (it fails closed) and
     revisit when a skill needs it.
-16. An agent mandate is renewed by a new grant, not by `renewMandate` (point 3). Recommendation: accept until
+29. An agent mandate is renewed by a new grant, not by `renewMandate` (point 3). Recommendation: accept until
     `core/mandates/*` may change.

@@ -11,7 +11,8 @@
  * nothing twice. A row that fails is listed and the tick goes on.
  *
  * cancelAgentRun: the grantor stops their own run (app.ai_agent_run_cancel). A run not yet claimed or waiting on a card
- * ends cancelled at once, its card declined; a running one is stopped at its next planning or step begin. */
+ * ends cancelled at once, its card declined, and its summary is written here (no unit of it is left to write one); a
+ * running one is stopped at its next planning or step begin, and its runner writes the summary. */
 import {createHash} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import type postgres from 'postgres';
@@ -19,6 +20,7 @@ import {withTenant,type SessionContext} from '../../db/client';
 import {enqueueBulkJobTx} from '../bulk-job';
 import {canonicalChangeJson} from '../checkpoint/path';
 import {AGENT_RUN_JOB_KIND} from './handler';
+import {writeRunOutcome} from './runner';
 
 const GUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export class AgentRunAdmissionError extends Error{
@@ -85,12 +87,31 @@ export async function runAgentResumeTick(owner:postgres.Sql,sessionFor:(due:Agen
 
 export type AgentRunCancelled=Readonly<{state:string;changed:boolean;cancelRequested:boolean}>;
 /** The grantor stops their own run. 'invalid' for a malformed id, 'not_admitted' for a run that is not theirs. */
+type Cancelled=Readonly<{state?:unknown;changed?:unknown;cancelRequested?:unknown;ended?:unknown;runId?:unknown;reason?:unknown;mandateId?:unknown;
+ companyId?:unknown;skillKey?:unknown;stepsDone?:unknown;createdAt?:unknown;finishedAt?:unknown;agentIdentityId?:unknown;principalId?:unknown}>;
+const text=(value:unknown)=>typeof value==='string'&&value!==''?value:null;
 export async function cancelAgentRun(ctx:SessionContext,runId:string):Promise<AgentRunCancelled>{
  if(!GUID.test(runId))throw new AgentRunAdmissionError('invalid');
+ let v:Cancelled|null;
  try{
-  return await withTenant(ctx,async tx=>{
-   const [row]=await tx.execute<{v:{state?:unknown;changed?:unknown;cancelRequested?:unknown}}>(sql`select app.ai_agent_run_cancel(${runId}::uuid) as v`);
-   return Object.freeze({state:String(row?.v?.state),changed:row?.v?.changed===true,cancelRequested:row?.v?.cancelRequested===true});
+  v=await withTenant(ctx,async tx=>{
+   const [row]=await tx.execute<{v:Cancelled}>(sql`select app.ai_agent_run_cancel(${runId}::uuid) as v`);
+   return row?.v??null;
   });
  }catch(error){throw admissionCode(error)??error;}
+ const done=Object.freeze({state:String(v?.state),changed:v?.changed===true,cancelRequested:v?.cancelRequested===true});
+ const claim={runId:text(v?.runId),mandateId:text(v?.mandateId),companyId:text(v?.companyId),skillKey:text(v?.skillKey),
+  agentIdentityId:text(v?.agentIdentityId),principalId:text(v?.principalId)};
+ if(v?.ended===true&&claim.runId&&claim.mandateId&&claim.companyId&&claim.skillKey&&claim.agentIdentityId&&claim.principalId){
+  // The stop has happened: a summary that cannot be written now is logged, never reported as a failed stop.
+  try{
+   await writeRunOutcome(ctx,{runId:claim.runId,mandateId:claim.mandateId,companyId:claim.companyId,skillKey:claim.skillKey,
+    agentIdentityId:claim.agentIdentityId,principalId:claim.principalId},{kind:'summary',state:done.state,reason:text(v.reason),
+    steps:Number(v.stepsDone??0),startedAt:new Date(String(v.createdAt)),finishedAt:new Date(String(v.finishedAt))});
+  }catch(error){
+   const code=(error as {code?:unknown;cause?:{code?:unknown}})?.code??(error as {cause?:{code?:unknown}})?.cause?.code;
+   console.warn('[agent-run] stopped run summary not written',{runId:claim.runId,code:typeof code==='string'?code:'unknown'});
+  }
+ }
+ return done;
 }

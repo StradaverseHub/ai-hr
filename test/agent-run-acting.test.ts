@@ -271,21 +271,43 @@ describe('decision and control tables refuse an acting session (the triggers the
    return 'written';
   }catch(error){return {code:code(error),message:message(error)};}
  }
- it('lists the routed decision tables and refuses every write but an undecided leave step',async()=>{
-  const triggers=await owner.client<{rel:string;mode:string}[]>`select c.oid::regclass::text as rel,
-   encode(substring(t.tgargs from 1 for length(t.tgargs)-1),'escape') as mode
-   from pg_trigger t join pg_class c on c.oid=t.tgrelid where t.tgname='a_ai_agent_no_decision' order by 1`;
-  expect(triggers.map(row=>row.rel).sort()).toEqual([
-   'app.access_profile_value_approval','attendance_workflow_decision','attendance_workflow_participant_decision','contract_shared_approval',
-   'leave_approval_step','leave_cancellation_step','letter_approval_decision','payroll_check_rule_decision','recruitment_approval_step',
-   'recruitment_offer_approval','recruitment_requisition_approval','reward_cycle_readiness_signoff','reward_decision','reward_decision_override',
-   'teras_loop_action_undo','teras_payroll_threshold_decision','teras_policy_approval',
-  ].sort());
+ async function guards(){
+  return owner.client<{rel:string;guard:string;mode:string}[]>`select c.oid::regclass::text as rel,t.tgname as guard,
+   encode(substring(t.tgargs from 1 for greatest(length(t.tgargs)-1,0)),'escape') as mode
+   from pg_trigger t join pg_class c on c.oid=t.tgrelid where t.tgname in ('a_ai_agent_no_decision','a_ai_agent_person_only') order by 1`;
+ }
+ /** Tables that look like a decision and are not one an agent's step could make, each with the reason. A table that
+  * looks like a decision fails the build until it is guarded in 9520 or listed here. */
+ const NOT_A_DECISION:Readonly<Record<string,string>>={
+  'app.ai_change_review':'The checkpoint record itself: 9510 and 9520 definers own every write (prepare_acting, commit_acting, the person paths that '
+   +'refuse an acting session), and the application role has no direct write.',
+ };
+ it('guards every table that looks like a decision (schema scan), or lists it with the reason it is not one',async()=>{
+  const candidates=await owner.client<{rel:string}[]>`select c.oid::regclass::text as rel from pg_class c join pg_namespace n on n.oid=c.relnamespace
+   where n.nspname in ('public','app') and c.relkind in ('r','p') and not c.relispartition
+    and (c.relname ~ '(approval|decision|acknowledg|sign_?off|consent|attest|delegate)'
+     or exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attnum>0 and not a.attisdropped
+      and a.attname ~ '^((decided_by|approved_by|rejected_by|signed_off_by|confirmed_by|acknowledged_by)[a-z_]*|decision)$'))
+   order by 1`;
+  const guarded=new Set((await guards()).map(row=>row.rel));
+  console.info('[decision scan] '+candidates.length+' tables look like a decision: '+candidates.map(row=>row.rel).join(', '));
+  expect(candidates.length).toBeGreaterThan(40);
+  expect(candidates.filter(row=>!guarded.has(row.rel)&&!NOT_A_DECISION[row.rel]).map(row=>row.rel),'unclassified decision tables').toEqual([]);
+  for(const rel of Object.keys(NOT_A_DECISION)){
+   expect(candidates.some(row=>row.rel===rel),rel+' no longer looks like a decision: drop it from the list').toBe(true);
+   expect(guarded.has(rel),rel+' is guarded: drop it from the list').toBe(false);
+  }
+ });
+ it('refuses every write to a decision table, and only a deciding write to the leave and posting rows an agent\'s leave changes write',async()=>{
+  const triggers=(await guards()).filter(row=>row.guard==='a_ai_agent_no_decision');
+  expect(triggers.filter(row=>row.mode==='decided').map(row=>row.rel).sort()).toEqual(['leave_approval_step','leave_cancellation_request',
+   'leave_cancellation_step','leave_request','leave_request_date','personnel_posting']);
+  expect(triggers.length).toBeGreaterThan(55);
   for(const {rel,mode} of triggers){
    if(mode==='decided'){
     const decided=await underActing(`insert into ${rel}(status) values ('approved')`);
     expect(decided,rel).toMatchObject({code:'42501',message:expect.stringMatching(/never decides/)});
-    // An undecided step passes the trigger (it fails later, on the empty row's own constraints).
+    // An undecided row passes the trigger (it fails later, on the empty row's own constraints).
     const undecided=await underActing(`insert into ${rel} default values`);
     expect(undecided,rel).not.toBe('written');
     expect((undecided as {message:string}).message,rel).not.toMatch(/never decides/);
@@ -295,12 +317,42 @@ describe('decision and control tables refuse an acting session (the triggers the
    }
   }
  });
- it('lists the control tables and the legacy own-leave store and refuses every write to them',async()=>{
-  const rels=await owner.client<{rel:string}[]>`select c.oid::regclass::text as rel from pg_trigger t join pg_class c on c.oid=t.tgrelid
-   where t.tgname='a_ai_agent_person_only' order by 1`;
+ it('a decided-state guard lets undecided rows be written and deleted, and refuses deciding, changing or deleting a decision',async()=>{
+  const decider=world.alice.employmentId;
+  const outcomes=await owner.client.begin(async tx=>{
+   await tx`create temp table fictional_decision(id integer primary key,status text,decided_by_employment_id uuid,note text) on commit drop`;
+   await tx`create trigger a_ai_agent_no_decision before insert or update or delete on fictional_decision
+    for each row execute function app.ai_agent_no_decision('decided')`;
+   await tx`insert into fictional_decision values(1,'pending',null,'a'),(2,'approved',${decider}::uuid,'b'),(3,'pending',null,'c'),(4,'rejected',null,'d')`;
+   await tx`select set_config('app.ai_agent_acting','{"v":1}',true)`;
+   const attempt=async(statement:string)=>{
+    await tx`savepoint fictional`;
+    try{await tx.unsafe(statement);await tx`release savepoint fictional`;return 'written';}
+    catch(error){await tx`rollback to savepoint fictional`;return code(error)??message(error);}
+   };
+   return {
+    insertPending:await attempt(`insert into fictional_decision values(5,'pending',null,'e')`),
+    insertApproved:await attempt(`insert into fictional_decision values(6,'approved',null,'f')`),
+    insertDecider:await attempt(`insert into fictional_decision values(7,'pending','${decider}','g')`),
+    editUndecided:await attempt(`update fictional_decision set note='a2',status='cancelled' where id=1`),
+    decide:await attempt(`update fictional_decision set status='approved' where id=3`),
+    stampDecider:await attempt(`update fictional_decision set decided_by_employment_id='${decider}' where id=3`),
+    noteOnDecided:await attempt(`update fictional_decision set note='b2' where id=2`),
+    reverse:await attempt(`update fictional_decision set status='rejected' where id=2`),
+    undecide:await attempt(`update fictional_decision set status='pending',decided_by_employment_id=null where id=2`),
+    undecideRejected:await attempt(`update fictional_decision set status='cancelled' where id=4`),
+    deleteUndecided:await attempt(`delete from fictional_decision where id=3`),
+    deleteDecided:await attempt(`delete from fictional_decision where id=2`),
+   };
+  });
+  expect(outcomes).toEqual({insertPending:'written',insertApproved:'42501',insertDecider:'42501',editUndecided:'written',decide:'42501',stampDecider:'42501',
+   noteOnDecided:'written',reverse:'42501',undecide:'42501',undecideRejected:'42501',deleteUndecided:'written',deleteDecided:'42501'});
+ });
+ it('lists the control tables, the approval routing and acknowledgements, and the legacy own-leave store, and refuses every write to them',async()=>{
+  const rels=(await guards()).filter(row=>row.guard==='a_ai_agent_person_only');
   expect(rels.map(row=>row.rel).sort()).toEqual(['ai_control_policy','app.ai_agent','app.ai_centre_read_control','app.ai_spend_budget',
-   'app.assistant_own_leave_review','probation_delegate','role_assignment','teras_mandate','teras_mandate_control',
-   'teras_mandate_job_type_enablement'].sort());
+   'app.assistant_own_leave_review','leave_approval_policy','leave_approval_template','notice_acknowledgement','payroll_check_acknowledgement',
+   'probation_delegate','reporting_line','role_assignment','teras_mandate','teras_mandate_control','teras_mandate_job_type_enablement'].sort());
   for(const {rel} of rels)
    expect(await underActing(`insert into ${rel} default values`),rel).toMatchObject({code:'42501',message:expect.stringMatching(/Only a person does this/)});
  });
@@ -314,5 +366,64 @@ describe('decision and control tables refuse an acting session (the triggers the
    ['teras_task_memory_not_acting','RESTRICTIVE',['ai_hr_app'],'ALL'],
   ]);
   for(const row of policies)expect(row.rule,row.name).toMatch(/NOT \(?\s*\(?SELECT app\.ai_agent_acting_present\(\)/);
+ });
+});
+
+describe('the acting session stays the narrowed grantor (database review D5, D6)',()=>{
+ it('re-set grants inside the acting transaction are refused at prepare and at commit, before anything else is checked',async()=>{
+  const mandateId=await agentMandateFor(world,world.alice);
+  const widened=JSON.stringify(world.alice.ctx.grants?.map(grant=>({role:grant.role,companyId:null})));
+  const done=await inActingStep(world.alice.ctx,actingStep(mandateId),async step=>{
+   const call=(widen:boolean,statement:ReturnType<typeof sql>)=>acting(step,async tx=>{
+    if(widen)await tx.execute(sql`select set_config('app.grants',${widened},true)`);
+    await tx.execute(statement);
+   });
+   const prepare=sql`select app.ai_change_review_prepare_acting('{}'::jsonb,null,null,null,null)`;
+   const commit=sql`select app.ai_change_review_commit_acting(${randomUUID()}::uuid,${randomUUID()}::uuid,null,'{}'::jsonb)`;
+   // D5: an acting value that claims another mandate version: the attribution carries the run's own.
+   const version=await acting(step,async tx=>{
+    const [row]=await tx.execute<{v:string}>(sql`select current_setting('app.ai_agent_acting') as v`);
+    await tx.execute(sql`select set_config('app.ai_agent_acting',${JSON.stringify({...JSON.parse(row.v),mandateVersion:99})},true)`);
+    await appendEvent(tx,{tenantId:world.base.tenantId,aggregateType:'checkpoint-test',aggregateId:world.alice.employmentId,
+     eventType:'checkpoint-test.version',actor:{type:'user',id:world.alice.userId},payload:{fictional:true}});
+   });
+   return {prepareIntact:await call(false,prepare),prepareWidened:await call(true,prepare),
+    commitIntact:await call(false,commit),commitWidened:await call(true,commit),version};
+  });
+  // Intact, each reaches its own next check (the record's shape; the release gate); widened, each refuses first.
+  expect(done.result).toEqual({prepareIntact:'22023',prepareWidened:'42501',commitIntact:'0A000',commitWidened:'42501',version:'written'});
+  expect(await owner.client`select 1 from app.ai_change_review`).toHaveLength(0);
+  const [event]=await owner.client<{payload:{agentAttribution?:{mandateVersion?:unknown}}}[]>`select payload from public.domain_event
+   where event_type='checkpoint-test.version'`;
+  expect(event.payload.agentAttribution?.mandateVersion).toBe(1);
+ });
+});
+
+describe('one lock order for the agent and its mandates (database review D1)',()=>{
+ it('a retirement holding the agent row never deadlocks a step begin: the step waits, then refuses as retired',async()=>{
+  const mandateId=await agentMandateFor(world,world.alice);
+  const [agent]=await owner.client<{id:string}[]>`select agent_id::text as id from public.teras_mandate where id=${mandateId}::uuid`;
+  const done=await inActingStep(world.alice.ctx,actingStep(mandateId),async step=>{
+   const held:{begin?:Promise<string>}={};
+   // The retirement's own order, in the owner's session: the agent row, then (while a step begin waits) its mandates.
+   await owner.client.begin(async retire=>{
+    await retire`select set_config('app.tenant_id',${world.base.tenantId},true)`;
+    await retire`update app.ai_agent set retired_at=clock_timestamp(),retired_by_user_id=${world.alice.userId}::uuid where id=${agent.id}::uuid`;
+    held.begin=acting(step,async()=>undefined);
+    let waiting=false;
+    for(let i=0;i<100&&!waiting;i++){
+     const [row]=await owner.client<{n:number}[]>`select count(*)::int as n from pg_locks l where not l.granted
+      and l.pid in (select a.pid from pg_stat_activity a where a.datname=current_database() and a.pid<>pg_backend_pid())`;
+     waiting=row.n>0;
+     if(!waiting)await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    expect(waiting,'the step begin waits on the agent row').toBe(true);
+    // With the mandate row taken first by the step (the old order), this update would deadlock with it.
+    await retire`update public.teras_mandate set valid_until=valid_until where agent_id=${agent.id}::uuid`;
+   });
+   return held.begin;
+  });
+  // acting() returns the refusal's code (AgentStepRefused carries it): the step saw the retirement once it could go on.
+  expect(done.result).toBe('agent_retired');
  });
 });

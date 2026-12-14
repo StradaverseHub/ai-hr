@@ -1,4 +1,4 @@
-/** AI-native rebuild, slice S4 — "do it" ships dormant (ADR 2026-12-14, S4 addendum; build adjustment 14). Two switches,
+/** AI-native rebuild, slice S4 — "do it" ships dormant (ADR 2026-12-14, S4 addendum; build adjustment 4). Two switches,
  * both off, and only an owner's change turns either on:
  *  - the code constant AGENT_DO_IT_ENABLED (core/agent-run/agents.ts) is false, and production runs every step at
  *    PHASE_ZERO_DIAL ('ask_first'), whose rule never answers "do it";

@@ -31,7 +31,8 @@
 -- (RESTRICTIVE policies), and, by guard triggers: every decision table (any write, or, where the agent's own leave
 -- changes write undecided rows, any write that decides, deletes a decided row or changes a decision: the leave request,
 -- its per-date rows, its cancellation request, their steps and the personnel posting), the control tables, the
--- reporting line (delegate edges hand approval duty on), and the notice and payroll check acknowledgements.
+-- reporting line (delegate edges hand approval duty on), the leave approval policy and templates (the routing itself),
+-- and the notice and payroll check acknowledgements.
 -- test/agent-run-acting.test.ts scans the schema: a table that looks like a decision fails the build until it is
 -- guarded here or listed there as not a decision, with the reason.
 --
@@ -861,7 +862,8 @@ GRANT EXECUTE ON FUNCTION app.ai_agent_run_resume_admit(uuid) TO ai_hr_app;
 -- (S3's own close: no open card is left). A running run is marked; its next step refuses with 'cancelled' (planning,
 -- step begin or a later claim, app._ai_agent_run_refusal) and the runner ends it cancelled, or, if it has just prepared
 -- a card, its finish declines that card. A run that has ended is returned unchanged. 55P03 while the card is being
--- confirmed.
+-- confirmed. A run it ends at once has no unit left to write its summary (a waiting run's last job has settled), so it
+-- returns what the summary needs, as the settle does, and core/agent-run/admit.ts writes it.
 CREATE FUNCTION app.ai_agent_run_cancel(p_run uuid) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();r app.ai_agent_run%ROWTYPE;waiting uuid;
@@ -880,7 +882,10 @@ BEGIN
  UPDATE app.ai_agent_run SET state='cancelled',outcome_reason='cancelled',cancel_requested_at=clock_timestamp(),waiting_review_id=NULL,
   resume_after=NULL,finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
  IF waiting IS NOT NULL THEN PERFORM app.ai_change_review_close(waiting,'declined',NULL);END IF;
- RETURN jsonb_build_object('state',r.state,'changed',true,'cancelRequested',true);
+ RETURN jsonb_build_object('state',r.state,'changed',true,'cancelRequested',true,'ended',true,'runId',r.id,'reason',r.outcome_reason,
+  'mandateId',r.mandate_id,'companyId',r.company_id,'skillKey',r.skill_key,'stepsDone',r.steps_done,'createdAt',r.created_at,
+  'finishedAt',r.finished_at,'agentIdentityId',(SELECT m.agent_identity_id FROM public.teras_mandate m WHERE m.tenant_id=t AND m.id=r.mandate_id),
+  'principalId',(SELECT p.id FROM app.ai_agent_principal p WHERE p.tenant_id=t));
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.ai_agent_run_cancel(uuid) FROM PUBLIC;
@@ -1277,8 +1282,11 @@ CREATE POLICY teras_task_memory_not_acting ON public.teras_task_memory AS RESTRI
 -- Routed decisions: an acting session never decides. 'any': no write at all. 'decided': the rows the agent's own leave
 -- changes write while they wait (an application, its per-date rows and approval steps, an edit's rebuilt chain, a
 -- cancellation request and its steps): a write is refused when it leaves a row decided that was not, changes the
--- decision of a decided row (its status or a decider column), or deletes a decided row. A row is decided when its status
--- is approved or rejected, or a decider column is filled (runner database review of 15 December 2026, items 3 and 4).
+-- decision of a decided row (its status or a decider column, undeciding it included), or deletes a decided row; an
+-- undecided row is written and deleted freely (an edit rebuilds its chain). A row is decided when its status is approved
+-- or rejected, or a decider column is filled (runner database review of 15 December 2026, items 3 and 4). So a system
+-- decision inside an agent's step is refused too (a cancellation its leave type approves at once; an edit of a request
+-- one approver has already cleared): it fails closed (ADR build adjustment 27).
 CREATE FUNCTION app._ai_agent_row_decided(p_row jsonb) RETURNS boolean
  LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
  SELECT coalesce(p_row->>'status' IN ('approved','rejected'),false)
@@ -1298,8 +1306,11 @@ BEGIN
   IF TG_OP<>'DELETE' THEN n:=to_jsonb(NEW);END IF;
   IF TG_OP='DELETE' THEN
    IF NOT app._ai_agent_row_decided(o) THEN RETURN OLD;END IF;
-  ELSIF NOT app._ai_agent_row_decided(n) THEN RETURN NEW;
-  ELSIF TG_OP='UPDATE' AND app._ai_agent_row_decided(o) AND n->'status' IS NOT DISTINCT FROM o->'status'
+  ELSIF TG_OP='INSERT' THEN
+   IF NOT app._ai_agent_row_decided(n) THEN RETURN NEW;END IF;
+  ELSIF NOT app._ai_agent_row_decided(o) AND NOT app._ai_agent_row_decided(n) THEN RETURN NEW;
+  -- A decided row may change only where its decision does not: the same status and the same deciders.
+  ELSIF app._ai_agent_row_decided(o) AND n->'status' IS NOT DISTINCT FROM o->'status'
    AND NOT EXISTS(SELECT 1 FROM unnest(ARRAY['decided_by_employment_id','decided_by_user_id','decided_by','approved_by','approved_by_user_id',
     'rejected_by']) c WHERE n->c IS DISTINCT FROM o->c) THEN RETURN NEW;
   END IF;
@@ -1480,6 +1491,24 @@ CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON publi
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
 --> statement-breakpoint
 CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.travel_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.contract_shared_preview
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.job_document_review
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.mobile_offline_claim_resolution
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.teras_learning_signal_review
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.teras_outcome_followup
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.tp1_relief
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
 --> statement-breakpoint
 -- Control writes: mandates, agents, enablement and control, AI Centre controls, spend budgets, roles and grants, and

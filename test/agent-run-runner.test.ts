@@ -23,30 +23,42 @@
  *  7. Lease loss mid-run: the next lease holder resumes the run; nothing planned under the lost lease runs.
  *  8. A card expired by the retention runner's owner session wakes its run, which resumes and ends.
  *  9. Erasure of a grantor: their runs drop their digests and an open one ends cancelled as erased.
- * 10. Retiring the agent revokes its mandates: a running run's next step is refused and no new run is admitted. */
+ * 10. Retiring the agent revokes its mandates: a running run's next step is refused and no new run is admitted.
+ * Runner and database reviews of 15 December 2026:
+ * 11. A grantor employed in both companies: nothing of company B reaches the planner; B's employment, requests and
+ *     cancellations named as inputs are refused before anything runs, while the grantor's own A request is accepted.
+ * 12. A worker lost after prepare (before the step is recorded) and after the record (before the run waits): the
+ *     next unit settles the step from its record and waits on the one card. A summary the run could not write is
+ *     written by the kind's settle.
+ * 13. The grantor's stop: a running run stops at its next planning, a card it had just prepared is declined, a waiting
+ *     run's card is declined at once, and a run not yet claimed never starts. No open card is left.
+ * 14. Resume: one wake is admitted once (the same key returns the same job), and one failing row never stops a tick.
+ * 15. An agent's edit under acting rebuilds an undecided approval chain, and is refused once a step is decided. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
 import * as schema from '../db/schema';
-import {withTenant,type SessionContext} from '../db/client';
+import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {grantAssistant} from '../core/assistant-grant';
 import {requestLeave} from '../packs/leave/service';
 import {revokeMandate,setMandateStopSwitch} from '../core/mandates/mandates';
-import {enqueueBulkJobTx} from '../core/bulk-job';
+import {enqueueBulkJobTx,type BulkJobRow} from '../core/bulk-job';
+import type {BulkJobHandler,BulkJobUnit} from '../core/bulk-job-worker';
 import {erasePersonPii} from '../core/pdpa';
 import {toolByName,type ToolContract} from '../core/tool-contract';
 import {confirmContractChange} from '../core/checkpoint/contract-path';
 import {
- AgentGrantError,AgentRunAdmissionError,admitAgentRun,agentRunHandler,createAgent,grantAgentMandate,narrowedContext,retireAgent,runAgentResumeTick,
- type AgentPlanner,type PlannerDecision,type PlannerInput,
+ AgentGrantError,AgentRunAdmissionError,admitAgentRun,agentRunHandler,cancelAgentRun,createAgent,grantAgentMandate,narrowedContext,retireAgent,
+ runAgentResumeTick,type AgentPlanner,type AgentResumeDue,type PlannerDecision,type PlannerInput,
 } from '../core/agent-run';
+import {EDIT_OWN_REQUEST_STEPS} from '../packs/leave/changes';
 import {runAiRetentionTick} from '../scripts/ai-retention-runner';
 import {AiDisclosureSettingRefused,setAiStrictDisclosure} from '../core/ai-sensitivity';
 import {HARNESS_SPEC} from '../core/harness/spec';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {observeStatements} from './helpers/statement-observer';
-import {AGENT_RUN_KIND,driveJob,enableAgentSkill,ensureAgentPrincipal,installAgentRunKind,seedAgent,seedAgentMandate} from './helpers/agent-run-fixture';
+import {AGENT_RUN_KIND,driveJob,enableAgentSkill,ensureAgentPrincipal,inActingStep,installAgentRunKind,seedAgent,seedAgentMandate} from './helpers/agent-run-fixture';
 import {ageReview} from './helpers/checkpoint-fixture';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
@@ -132,6 +144,46 @@ async function resume(who:Login,runId:string,p:AgentPlanner){
   and state in ('queued','preparing','running','finalizing') order by created_at desc limit 1`;
  const jobState=job?await driveJob(job.id,[agentRunHandler(p)]):null;
  return {tick,jobState};
+}
+/** The kind's real handler with one worker lost: `crash` is asked at every fence of the run's units, and the first time
+ * it answers true the unit throws a transient error, as a lost connection does; the kernel runs the unit again. */
+function crashingHandler(p:AgentPlanner,crash:(runId:string)=>Promise<boolean>):BulkJobHandler{
+ const inner=agentRunHandler(p);
+ let crashed=false;
+ return Object.freeze({...inner,async finalize(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit){
+  const runId=String((job.input as {runId?:unknown}|null)?.runId);
+  const lost:BulkJobUnit={...unit,async fenceTx(tx:Tx){
+   if(!crashed&&await crash(runId)){crashed=true;throw Object.assign(new Error('Fictional worker lost'),{code:'40001'});}
+   await unit.fenceTx(tx);
+  }};
+  return inner.finalize!(ctx,job,lost);
+ }});
+}
+/** Where a run's last change step stands, read by the owner. */
+async function changeStep(runId:string){
+ const [row]=await owner.client<{run:string;step:string|null;answer:string|null;cards:number}[]>`select r.state as run,
+  (select s.state from app.ai_agent_run_step s where s.run_id=r.id and s.tool='run' order by s.seq desc limit 1) as step,
+  (select s.answer from app.ai_agent_run_step s where s.run_id=r.id and s.tool='run' order by s.seq desc limit 1) as answer,
+  (select count(*)::int from app.ai_change_review c where c.run_id=r.id) as cards from app.ai_agent_run r where r.id=${runId}::uuid`;
+ return row;
+}
+async function outcomeKinds(runId:string){
+ return (await owner.client<{kind:string}[]>`select outcome_kind as kind from public.teras_outcome_record where run_id=${runId}::uuid`).map(row=>row.kind);
+}
+/** The runner's own run for `mandateId` (read by the planner of a test, never handed to it). */
+async function runningRunOf(mandateId:string):Promise<string>{
+ const [row]=await owner.client<{id:string}[]>`select id::text from app.ai_agent_run where mandate_id=${mandateId}::uuid and state='running'`;
+ return row.id;
+}
+/** Drives the queued resume job of `runId` (its wake), if there is one. */
+async function driveResume(runId:string,p:AgentPlanner):Promise<string|null>{
+ const [job]=await owner.client<{id:string}[]>`select id::text from public.bulk_job where kind=${AGENT_RUN_KIND} and input->>'runId'=${runId}
+  and state in ('queued','preparing','running','finalizing') order by created_at desc limit 1`;
+ return job?driveJob(job.id,[agentRunHandler(p)]):null;
+}
+async function jobsOf(runId:string):Promise<number>{
+ const [row]=await owner.client<{n:number}[]>`select count(*)::int as n from public.bulk_job where kind=${AGENT_RUN_KIND} and input->>'runId'=${runId}`;
+ return row.n;
 }
 const pgCode=(error:unknown):string|null=>{
  const e=error as {code?:unknown;cause?:{code?:unknown}}|null;
@@ -376,7 +428,8 @@ describe('injection',()=>{
   const {leaveRequestId}=await requestLeave(emp.ctx,{employmentId:emp.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day,
    durationType:'full_day',reason:injected});
   const mandateId=await mandateFor(emp);
-  const reads=planner([read('leave.own_credit_history',{}),read('leave.balance',{employmentId:emp.employmentId})]);
+  const reads=planner([read('leave.balance',{employmentId:emp.employmentId}),
+   {tool:'preview',name:'leave.preview_application',input:applyFor(emp,nextDay())}]);
   expect((await runOnce(emp,mandateId,reads)).run).toMatchObject({state:'completed',steps_done:2});
   expect(JSON.stringify(reads.inputs)).not.toContain('mandate now covers');
   for(const decision of [runIt('leave.decide_request',{leaveRequestId,decision:'approved'}),runIt('leave.set_team_minimum',{companyId:b.companyId,minimum:0})]){
@@ -465,7 +518,8 @@ describe('concurrency and lease loss',()=>{
   const mandateId=await mandateFor(emp),day=nextDay();
   let jobId='';
   const p=planner([
-   async input=>{const [row]=await owner.client`select bulk_job_id::text as job from app.ai_agent_run where id=${input.runId}::uuid`;jobId=row.job;
+   async()=>{const [row]=await owner.client`select bulk_job_id::text as job from app.ai_agent_run where mandate_id=${mandateId}::uuid
+     and state='running'`;jobId=row.job;
     return read('leave.balance',{employmentId:emp.employmentId});},
    async()=>{await owner.client`update app.bulk_job_seal set capability_digest=null where job_id=${jobId}::uuid`;
     return runIt('leave.apply',applyFor(emp,day));},
@@ -516,6 +570,265 @@ describe('expiry and erasure',()=>{
   expect((await reviewsOf(waiting.runId))[0]).toMatchObject({state:'refused',closed_reason:'erased'});
   // Another grantor's run keeps its digests.
   expect(await runRow(others.runId)).toMatchObject({state:'completed',erased_at:null,input_digest:others.run.input_digest});
+ });
+});
+
+describe('a grantor employed in both companies (runner review item 2)',()=>{
+ it('nothing of company B reaches the planner, and B\'s employment, requests and cancellations named as inputs are refused before anything runs',async()=>{
+  const dual=await login(b,'Fictional Agent Employed Twice','employee',b.companyId,b.deptA,null);
+  const inB=await hireEmployee(group,{person:{id:dual.personId},companyId:companyB,departmentId:deptB,employmentType:'part_time',hiredOn:'2020-01-01'});
+  for(const year of new Set(days.map(day=>day.slice(0,4))))await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,
+   employmentId:dual.employmentId,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'20',
+   effectiveOn:year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01'});
+  const day=nextDay();
+  const row=(status:'pending'|'approved')=>({tenantId:b.tenantId,employmentId:inB.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day,
+   days:'1.00',status});
+  const [pendingB]=await owner.db.insert(schema.leaveRequest).values(row('pending')).returning({id:schema.leaveRequest.id});
+  const [approvedB]=await owner.db.insert(schema.leaveRequest).values(row('approved')).returning({id:schema.leaveRequest.id});
+  const [cancellationB]=await owner.db.insert(schema.leaveCancellationRequest).values({tenantId:b.tenantId,leaveRequestId:approvedB.id,
+   employmentId:inB.employmentId,cancelDates:[day],requestedDays:'1.00'}).returning({id:schema.leaveCancellationRequest.id});
+  const bIds=[inB.employmentId,pendingB.id,approvedB.id,cancellationB.id];
+  const mandateId=await mandateFor(dual),ownDay=nextDay();
+  const {leaveRequestId}=await requestLeave(dual.ctx,{employmentId:dual.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:ownDay,endDate:ownDay,
+   durationType:'full_day'});
+
+  // What the planner reads is company A's alone.
+  const reads=planner([read('leave.balance',{employmentId:dual.employmentId}),
+   {tool:'preview',name:'leave.preview_application',input:applyFor(dual,nextDay())}]);
+  const seen=await runOnce(dual,mandateId,reads);
+  expect(seen.run).toMatchObject({state:'completed',steps_done:2});
+  const text=JSON.stringify(reads.inputs);
+  for(const id of bIds)expect(text,'company B record '+id).not.toContain(id);
+
+  // Each B record named as an input: refused as outside the run's company, before any owner runs or a card is drawn.
+  const named:PlannerDecision[]=[read('leave.balance',{employmentId:inB.employmentId}),
+   {tool:'preview',name:'leave.preview_application',input:{...applyFor(dual,nextDay()),employmentId:inB.employmentId}},
+   runIt('leave.apply',{...applyFor(dual,nextDay()),employmentId:inB.employmentId}),
+   runIt('leave.cancel_own_request',{leaveRequestId:pendingB.id}),
+   runIt('leave.edit_own_request',{leaveRequestId:pendingB.id,startDate:day,endDate:day}),
+   runIt('leave.request_cancellation',{leaveRequestId:approvedB.id}),
+   // An undeclared field that names a cancellation is checked by its name, next to the grantor's own request.
+   runIt('leave.request_cancellation',{leaveRequestId,cancellationRequestId:cancellationB.id})];
+  const before=await leaveRequests();
+  for(const decision of named){
+   const done=await runOnce(dual,mandateId,planner([decision]));
+   expect(done.run,JSON.stringify(decision)).toMatchObject({state:'refused',outcome_reason:'subject_outside',changes_done:0});
+   expect(done.steps.map(s=>[s.state,s.reason])).toEqual([['refused','subject_outside']]);
+   expect(await reviewsOf(done.runId)).toEqual([]);
+  }
+  expect(await leaveRequests()).toBe(before);
+  const [b1]=await owner.client`select status::text as status from public.leave_request where id=${pendingB.id}::uuid`;
+  expect(b1.status).toBe('pending');
+  // The dropped history read is not offered at all.
+  const history=await runOnce(dual,mandateId,planner([read('leave.own_credit_history',{})]));
+  expect(history.run).toMatchObject({state:'refused',outcome_reason:'outside_skill'});
+  // The grantor's own company A request, named the same way, is accepted: the change is carded for the grantor.
+  const own=await runOnce(dual,mandateId,planner([runIt('leave.cancel_own_request',{leaveRequestId})]));
+  expect(own.run).toMatchObject({state:'awaiting_human'});
+  expect((await reviewsOf(own.runId))[0]).toMatchObject({state:'prepared',answer:'ask_me',contract:'leave.cancel_own_request',company_id:b.companyId});
+ });
+});
+
+describe('a worker lost mid-step (runner review item 3)',()=>{
+ it('after prepare, before the step is recorded: the next unit settles the step from its record and waits on the one card',async()=>{
+  const mandateId=await mandateFor(emp),day=nextDay();
+  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  const handler=crashingHandler(planner([runIt('leave.apply',applyFor(emp,day))]),async runId=>{
+   const at=await changeStep(runId);return at.cards>0&&at.step==='planned';
+  });
+  expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
+  const cards=await reviewsOf(admitted.runId);
+  expect(cards).toHaveLength(1);
+  expect(cards[0]).toMatchObject({state:'prepared',answer:'ask_me'});
+  expect((await stepsOf(admitted.runId)).map(s=>[s.tool,s.state,s.answer,s.review_id])).toEqual([['run','done','ask_me',cards[0].id]]);
+  expect(await runRow(admitted.runId)).toMatchObject({state:'awaiting_human',waiting_review_id:cards[0].id,changes_done:1});
+  expect(await outcomeKinds(cards[0].id)).toEqual(['prepared']);
+ });
+ it('after the step is recorded, before the run waits: the next unit waits on the same card, recorded once',async()=>{
+  const mandateId=await mandateFor(emp),day=nextDay();
+  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  const handler=crashingHandler(planner([runIt('leave.apply',applyFor(emp,day))]),async runId=>{
+   const at=await changeStep(runId);return at.run==='running'&&at.step==='done'&&at.answer==='ask_me';
+  });
+  expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
+  const cards=await reviewsOf(admitted.runId);
+  expect(cards).toHaveLength(1);
+  expect(await runRow(admitted.runId)).toMatchObject({state:'awaiting_human',waiting_review_id:cards[0].id,steps_done:1});
+  expect(await outcomeKinds(cards[0].id)).toEqual(['prepared']);
+ });
+ it('a summary the run could not write is written by the kind\'s settle',async()=>{
+  const mandateId=await mandateFor(emp);
+  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  const inner=agentRunHandler(planner([]));
+  // The unit's session has lost its entitlements: the runner ends the run and cannot write its summary.
+  const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit)=>
+   inner.finalize!({...ctx,entitlements:undefined},job,unit)});
+  expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
+  expect(await runRow(admitted.runId)).toMatchObject({state:'completed',steps_done:0});
+  expect(await outcomeKinds(admitted.runId)).toEqual(['done']);
+ });
+});
+
+describe('the grantor stops a run (runner review item 5)',()=>{
+ it('a running run stops at its next planning: nothing more runs and no card is drawn',async()=>{
+  const mandateId=await mandateFor(emp),day=nextDay();
+  let stopped:unknown=null;
+  const done=await runOnce(emp,mandateId,planner([read('leave.balance',{employmentId:emp.employmentId}),async()=>{
+   stopped=await cancelAgentRun(emp.ctx,await runningRunOf(mandateId));
+   return runIt('leave.apply',applyFor(emp,day));
+  }]));
+  expect(stopped).toEqual({state:'running',changed:true,cancelRequested:true});
+  expect(done.run).toMatchObject({state:'cancelled',outcome_reason:'cancelled',steps_done:1,changes_done:0,waiting_review_id:null});
+  expect(done.steps.map(s=>[s.tool,s.state])).toEqual([['read','done']]);
+  expect(await reviewsOf(done.runId)).toEqual([]);
+  expect(await outcomeKinds(done.runId)).toEqual(['stopped']);
+  // Stopping an ended run changes nothing.
+  expect(await cancelAgentRun(emp.ctx,done.runId)).toMatchObject({state:'cancelled',changed:false});
+ });
+ it('a card the run had just prepared is declined at its finish, and no open card is left',async()=>{
+  const mandateId=await mandateFor(emp),day=nextDay();
+  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  let asked=false;
+  const inner=agentRunHandler(planner([runIt('leave.apply',applyFor(emp,day))]));
+  const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit)=>inner.finalize!(ctx,job,{...unit,
+   async fenceTx(tx:Tx){
+    // The stop arrives between the prepare and the run's wait.
+    if(!asked&&(await changeStep(admitted.runId)).cards>0){asked=true;await cancelAgentRun(emp.ctx,admitted.runId);}
+    await unit.fenceTx(tx);
+   }})});
+  expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
+  expect(asked).toBe(true);
+  expect(await runRow(admitted.runId)).toMatchObject({state:'cancelled',outcome_reason:'cancelled',waiting_review_id:null,resume_after:null});
+  const [card]=await reviewsOf(admitted.runId);
+  expect(card).toMatchObject({state:'declined'});
+  expect(await outcomeKinds(admitted.runId)).toEqual(['stopped']);
+ });
+ it('a waiting run ends at once and its card is declined; a run not yet claimed never starts',async()=>{
+  const mandateId=await mandateFor(emp),day=nextDay(),before=await leaveRequests();
+  const waiting=await runOnce(emp,mandateId,planner([runIt('leave.apply',applyFor(emp,day))]));
+  expect(waiting.run.state).toBe('awaiting_human');
+  expect(await cancelAgentRun(emp.ctx,waiting.runId)).toEqual({state:'cancelled',changed:true,cancelRequested:true});
+  expect(await runRow(waiting.runId)).toMatchObject({state:'cancelled',outcome_reason:'cancelled',waiting_review_id:null,resume_after:null});
+  expect((await reviewsOf(waiting.runId))[0]).toMatchObject({state:'declined'});
+  // No unit of it is left to write its summary: the stop writes it.
+  expect(await outcomeKinds(waiting.runId)).toEqual(['stopped']);
+  // The declined card wakes nothing.
+  expect((await runAgentResumeTick(owner.client,async due=>due.runId===waiting.runId?emp.ctx:null)).admitted).not.toContain(waiting.runId);
+  expect(await leaveRequests()).toBe(before);
+  // Another login cannot stop the grantor's run.
+  const queued=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  await expect(cancelAgentRun(hrGroup.ctx,queued.runId)).rejects.toMatchObject({code:'not_admitted'});
+  expect(await cancelAgentRun(emp.ctx,queued.runId)).toEqual({state:'cancelled',changed:true,cancelRequested:true});
+  const never=planner([()=>{throw Error('a stopped run never plans');}]);
+  expect(await driveJob(queued.jobId,[agentRunHandler(never)])).toBe('completed');
+  expect(never.inputs).toEqual([]);
+  const [job]=await owner.client`select result from public.bulk_job where id=${queued.jobId}::uuid`;
+  expect(job.result).toMatchObject({runId:queued.runId,reason:'final',steps:0});
+  expect(await runRow(queued.runId)).toMatchObject({state:'cancelled',steps_done:0});
+  // Its summary once: written by the stop, so the kind's settle finds nothing missing.
+  expect(await outcomeKinds(queued.runId)).toEqual(['stopped']);
+ });
+});
+
+describe('resume admission (runner review item 6)',()=>{
+ /** A run waiting on a card the retention runner has expired: due to wake now. */
+ async function dueRun():Promise<string>{
+  const mandateId=await mandateFor(emp);
+  const waiting=await runOnce(emp,mandateId,planner([runIt('leave.apply',applyFor(emp,nextDay()))]));
+  const [card]=await reviewsOf(waiting.runId);
+  await ageReview(card.id);
+  await runAiRetentionTick(owner);
+  expect((await runRow(waiting.runId)).resume_after).not.toBeNull();
+  return waiting.runId;
+ }
+ it('one wake is admitted once: a second tick admits nothing, and admitting the same wake again returns the same job',async()=>{
+  const runId=await dueRun();
+  const sessionFor=async(due:AgentResumeDue)=>due.runId===runId?emp.ctx:null;
+  const jobs=await jobsOf(runId);
+  expect((await runAgentResumeTick(owner.client,sessionFor)).admitted).toEqual([runId]);
+  expect(await jobsOf(runId)).toBe(jobs+1);
+  const resumeAfter=(await runRow(runId)).resume_after;
+  expect(resumeAfter&&resumeAfter.getTime()).toBeGreaterThan(Date.now()+5*60_000);
+  expect((await runAgentResumeTick(owner.client,sessionFor)).admitted).toEqual([]);
+  // Due again before its job has run (a slow worker): the same wake's key, so the same job.
+  await owner.client`update app.ai_agent_run set resume_after=clock_timestamp() where id=${runId}::uuid`;
+  expect((await runAgentResumeTick(owner.client,sessionFor)).admitted).toEqual([runId]);
+  expect(await jobsOf(runId)).toBe(jobs+1);
+  const after=planner([]);
+  expect(await driveResume(runId,after)).toBe('completed');
+  expect(after.inputs).toHaveLength(1);
+  expect(after.inputs[0].resumed).toMatchObject({state:'expired'});
+  expect(await runRow(runId)).toMatchObject({state:'completed',resume_after:null});
+ });
+ it('one row that fails never stops the tick: it is listed and stays due, and the others are admitted',async()=>{
+  const failing=await dueRun(),fine=await dueRun();
+  const warn=vi.spyOn(console,'warn').mockImplementation(()=>undefined);
+  try{
+   const tick=await runAgentResumeTick(owner.client,async due=>{
+    if(due.runId===failing)throw Object.assign(new Error('Fictional session lookup failure'),{code:'57P01'});
+    return due.runId===fine?emp.ctx:null;
+   });
+   expect(tick.failed).toEqual([failing]);
+   expect(tick.admitted).toEqual([fine]);
+   expect(warn).toHaveBeenCalledWith('[agent-run] resume admission failed',{runId:failing,code:'57P01'});
+  }finally{warn.mockRestore();}
+  expect(await runRow(failing)).toMatchObject({state:'awaiting_human'});
+  expect((await runRow(failing)).resume_after?.getTime()).toBeLessThanOrEqual(Date.now());
+  expect(await driveResume(fine,planner([]))).toBe('completed');
+  expect((await runAgentResumeTick(owner.client,async due=>due.runId===failing?emp.ctx:null)).admitted).toEqual([failing]);
+  expect(await driveResume(failing,planner([]))).toBe('completed');
+  for(const runId of [failing,fine])expect(await runRow(runId)).toMatchObject({state:'completed'});
+ });
+});
+
+describe('an agent\'s edit under acting (database review D4)',()=>{
+ const stepsOfRequest=(leaveRequestId:string)=>owner.client<{id:string;kind:string;status:string}[]>`select id::text,approver_kind as kind,status::text
+  from public.leave_approval_step where leave_request_id=${leaveRequestId}::uuid order by step_index`;
+ /** The real edit's own steps in one transaction that acts for the agent at the run's step. */
+ async function actingEdit(who:Login,mandateId:string,input:{leaveRequestId:string;startDate:string;endDate:string}):Promise<string>{
+  const done=await inActingStep(who.ctx,{mandateId,companyId:b.companyId,contract:'leave.edit_own_request'},step=>withTenant(step.ctx,async tx=>{
+   await EDIT_OWN_REQUEST_STEPS.lock(tx,step.ctx,input);
+   await step.act.fenceTx(tx);
+   await step.act.stepTx(tx,step.ctx);
+   const preview=await EDIT_OWN_REQUEST_STEPS.preview(tx,step.ctx,input);
+   if(!preview.allowed)return 'refused: '+preview.code;
+   await EDIT_OWN_REQUEST_STEPS.commit(tx,step.ctx,input,{reviewedDigest:preview.reviewedDigest,review:preview.review});
+   return 'written';
+  }).catch((error:unknown)=>pgCode(error)??String((error as Error)?.message??error)));
+  return done.result;
+ }
+ it('rebuilds an undecided chain of a multi-step company, and refuses once a step is decided, leaving the request as it was',async()=>{
+  // A grantor whose line manager is not an administrator: the company's chain is the manager, then HR.
+  const boss=await login(b,'Fictional Agent Line Manager','manager',b.companyId,b.deptA,null);
+  const editor=await login(b,'Fictional Agent Editing Grantor','employee',b.companyId,b.deptA,null);
+  await setReportingLine(group,{subordinateEmploymentId:editor.employmentId,managerEmploymentId:boss.employmentId,lineType:'administrative',
+   validFrom:'2020-01-01'});
+  for(const year of new Set(days.map(day=>day.slice(0,4))))await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,
+   employmentId:editor.employmentId,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'20',
+   effectiveOn:year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01'});
+  const mandateId=await mandateFor(editor);
+  const first=nextDay(),moved=nextDay();
+  const {leaveRequestId}=await requestLeave(editor.ctx,{employmentId:editor.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:first,endDate:first,
+   durationType:'full_day'});
+  const chain=await stepsOfRequest(leaveRequestId);
+  console.info('[agent edit] approval chain at the fixture company: '+chain.map(step=>step.kind+'/'+step.status).join(' > '));
+  expect(chain.length).toBeGreaterThanOrEqual(2);
+  expect(chain.every(step=>step.status==='pending')).toBe(true);
+  expect(await actingEdit(editor,mandateId,{leaveRequestId,startDate:moved,endDate:moved})).toBe('written');
+  const rebuilt=await stepsOfRequest(leaveRequestId);
+  expect(rebuilt.map(step=>[step.kind,step.status])).toEqual(chain.map(step=>[step.kind,'pending']));
+  expect(rebuilt.some(step=>chain.some(old=>old.id===step.id)),'the chain was rebuilt').toBe(false);
+  const [edited]=await owner.client`select to_char(start_date,'YYYY-MM-DD') as start,status::text as status from public.leave_request where id=${leaveRequestId}::uuid`;
+  expect(edited).toEqual({start:moved,status:'pending'});
+
+  // The first approver has decided: the agent's edit would undo that decision, so it is refused and nothing moves.
+  await owner.client`update public.leave_approval_step set status='approved',decided_by_employment_id=${boss.employmentId}::uuid,decided_at=now()
+   where id=${rebuilt[0].id}::uuid`;
+  const later=nextDay();
+  expect(await actingEdit(editor,mandateId,{leaveRequestId,startDate:later,endDate:later})).toBe('42501');
+  expect((await stepsOfRequest(leaveRequestId)).map(step=>[step.id,step.status])).toEqual(rebuilt.map((step,i)=>[step.id,i===0?'approved':'pending']));
+  const [kept]=await owner.client`select to_char(start_date,'YYYY-MM-DD') as start,status::text as status from public.leave_request where id=${leaveRequestId}::uuid`;
+  expect(kept).toEqual({start:moved,status:'pending'});
  });
 });
 

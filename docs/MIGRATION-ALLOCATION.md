@@ -1,7 +1,7 @@
 # AI-native S4: multi-step runner and agent identity (provisional), 15 December 2026
 
 Provisional `9520_ai_agent_runs`, journal index `12920`, timestamp `1795495009520`. SQL written in the S4 build (SHA-256
-`a8825e9b8250db63cfe22370ad1f30af66dbc97e9b9897175c97485ce431bf36`; changes until it is applied anywhere, and again if renumbered).
+`e4e604e35d6a6d693268b12b3eb74523bfe64d2739c054a0e22e8355e8dd8e64`; changes until it is applied anywhere, and again if renumbered).
 Reserved provisionally for branch `claude/ai-native-s4-runner` (built from `claude/ai-native-phase0` at `d862e06f62`,
 whose journal ends at `9510_ai_change_review`, index `12910`). It must stay above 9510; never at 9700 or above.
 Renumber it above whatever has landed at integration, under the owner's decision of 8 December 2026 recorded in the 8690
