@@ -97,6 +97,11 @@ async function counts(){
   (select count(*) from app.ai_change_review)::text as reviews,(select count(*) from public.domain_event)::text as events`;
  return {...row};
 }
+/** Events written about Leave (its requests, steps and cancellations): a switch's own audit event is not one. */
+async function leaveEvents():Promise<string>{
+ const [row]=await owner.client<{n:string}[]>`select count(*)::text as n from public.domain_event where aggregate_type like 'leave%'`;
+ return row.n;
+}
 const own=async(who:Login,day:string,reason:string)=>(await requestLeave(who.ctx,{employmentId:who.employmentId,leaveTypeId:b.annualLeaveTypeId,
  startDate:day,endDate:day,durationType:'full_day',reason})).leaveRequestId;
 
@@ -372,7 +377,7 @@ describe('the path\'s own AI checks, on a real owner whose preview reads no paus
  };
 
  it('refuses ai_stopped at the server\'s AI gate when only the Assistant feature is paused at confirm',async()=>{
-  const {request,id}=await decideCard(days[9]),before=await counts();
+  const {request,id}=await decideCard(days[9]),before=await counts(),leaveBefore=await leaveEvents();
   await setAiFeature(group(),'hr_assistant',false);
   try{
    // Non-vacuity: the Assistant feature alone is paused, the AI Centre runs (the path's own check passes) and the
@@ -385,11 +390,13 @@ describe('the path\'s own AI checks, on a real owner whose preview reads no paus
   }finally{await setAiFeature(group(),'hr_assistant',true);}
   expect(await stored(id)).toMatchObject({state:'refused',closed_reason:'ai_stopped',receipt_kind:null});
   expect((await leaveRow(request)).status).toBe('pending');
-  expect(await counts()).toEqual(before);
+  // Nothing of Leave and no record moved; the only new events are the switch's own audit, off and on again.
+  expect({...await counts(),events:before.events}).toEqual(before);
+  expect(await leaveEvents()).toBe(leaveBefore);
  });
 
  it('refuses ai_stopped at the path\'s own AI Centre check when the AI Centre stopped after prepare',async()=>{
-  const {request,id}=await decideCard(days[10]),before=await counts();
+  const {request,id}=await decideCard(days[10]),before=await counts(),leaveBefore=await leaveEvents();
   await setMandateStopSwitch(hr.ctx,true,{reason:'Fictional stop before a decision'});
   try{
    // Non-vacuity: the AI Centre is stopped, and this owner's preview reads no pause and still says yes, so it is the
@@ -401,7 +408,9 @@ describe('the path\'s own AI checks, on a real owner whose preview reads no paus
   }finally{await setMandateStopSwitch(hr.ctx,false);}
   expect(await stored(id)).toMatchObject({state:'refused',closed_reason:'ai_stopped',receipt_kind:null});
   expect((await leaveRow(request)).status).toBe('pending');
-  expect(await counts()).toEqual(before);
+  // Nothing of Leave and no record moved; the only new events are the switch's own audit, off and on again.
+  expect({...await counts(),events:before.events}).toEqual(before);
+  expect(await leaveEvents()).toBe(leaveBefore);
  });
 });
 
