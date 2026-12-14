@@ -6,7 +6,7 @@
  *  - a withdrawal shows the "checking again" line, and an error ends the turn with its message;
  *  - a route that will not stream (the closed grammar answers 409): the chat action answers with exactly the arguments
  *    it had before S5, and this chat does not try the route again;
- *  - a clarification answer goes through the chat action and does not turn streaming off;
+ *  - a file to import goes through the chat action and does not turn streaming off;
  *  - the floating window: the same, and a dropped stream keeps the continuation it held.
  * Without `streamReplies` both windows use the chat action exactly as before (their own tests). The route is a fake
  * fetch whose events the test sends one at a time; the actions are spies. Fictional values only; no database. */
@@ -59,10 +59,10 @@ describe('Ask with streamed replies',()=>{
   await waitFor(()=>expect(within(log).getByRole('status')).toHaveTextContent(streamCopy.progress.looking_up));
   first.send('text',{text:'Tan Mei Ling is on Annual Leave this week.'});
   expect((await within(log).findByText(/Tan Mei Ling is on Annual Leave this week\./)).closest('[data-teras-provisional]')).not.toBeNull();
-  first.send('done',{card:'tk1.fictional-one',continuation:'continuation-a1',exchangeId:'teras-a1'});
+  first.send('done',{card:'tk2.fictional-one',continuation:'continuation-a1',exchangeId:'teras-a1'});
   await within(log).findByText('Rendered card one');
   expect(log.querySelector('[data-teras-provisional]')).toBeNull();
-  expect(actions.render).toHaveBeenCalledWith({card:'tk1.fictional-one'});
+  expect(actions.render).toHaveBeenCalledWith({card:'tk2.fictional-one'});
   expect(actions.workspace).not.toHaveBeenCalled();
   expect(fetcher.mock.calls[0]![0]).toBe('/api/assistant/turn-stream');
   expect((fetcher.mock.calls[0]![1] as RequestInit).method).toBe('POST');
@@ -95,21 +95,30 @@ describe('Ask with streamed replies',()=>{
   expect(actions.render).not.toHaveBeenCalled();
  });
 
- it('answers a clarification through the chat action and streams the turn after it',async()=>{
+ it('sends a file to import through the chat action and streams the turn after it',async()=>{
   const first=openRoute(),third=openRoute(),fetcher=vi.fn().mockResolvedValueOnce(first.response).mockResolvedValueOnce(third.response);
   vi.stubGlobal('fetch',fetcher);
-  actions.render.mockResolvedValueOnce({ok:true,exchangeId:'teras-c1',clarificationRequired:true,answer:<p>Which leave type?</p>});
-  actions.workspace.mockResolvedValueOnce({ok:true,exchangeId:'teras-c2',conversationToken:'continuation-c2',answer:<p>Annual leave: 12 days</p>});
-  ask();sendOnAsk('My leave');
-  first.send('done',{card:'tk1.fictional-c1',continuation:'continuation-c1',exchangeId:'teras-c1'});
-  await screen.findByText('Which leave type?');
-  sendOnAsk('Annual leave');
-  await screen.findByText('Annual leave: 12 days');
-  expect(actions.workspace).toHaveBeenCalledWith({question:'Annual leave',clarificationExchangeId:'teras-c1'});
+  actions.render.mockResolvedValueOnce({ok:true,exchangeId:'teras-i1',answer:<p>Streamed answer one</p>});
+  actions.workspace.mockResolvedValueOnce({ok:true,exchangeId:'teras-i2',conversationToken:'continuation-i2',answer:<p>Import prepared</p>});
+  const file={name:'fictional-staff.csv',format:'csv',text:'Name\nFictional Person A\n'};
+  // The composer as Ask's paperclip hands it over: the question, and the file to import in the same form.
+  const form=(question:string,importFile?:unknown)=>{const data=new FormData();data.set('question',question);if(importFile)data.set('importFile',JSON.stringify(importFile));return data;};
+  render(<NextIntlClientProvider locale="en" messages={messages as never} timeZone="Asia/Kuala_Lumpur"><WorkspaceConversation tasks={[]} fileImport={false} fullHeight streamReplies
+   composer={({action})=><div><button type="button" onClick={()=>void action(form('Who joined this month?'))}>Ask plainly</button>
+    <button type="button" onClick={()=>void action(form('Import these employees',file))}>Ask with the file</button>
+    <button type="button" onClick={()=>void action(form('And who left?'))}>Ask again</button></div>}/></NextIntlClientProvider>);
+  fireEvent.click(screen.getByRole('button',{name:'Ask plainly'}));
+  first.send('done',{card:'tk2.fictional-i1',continuation:'continuation-i1',exchangeId:'teras-i1'});
+  await screen.findByText('Streamed answer one');
+  fireEvent.click(screen.getByRole('button',{name:'Ask with the file'}));
+  await screen.findByText('Import prepared');
+  // The file goes through the chat action, which alone prepares an import; the route was not asked.
   expect(fetcher).toHaveBeenCalledTimes(1);
-  sendOnAsk('And sick leave?');
+  expect(actions.workspace).toHaveBeenCalledWith({question:'Import these employees',importFile:file,previousExchangeId:'teras-i1',previousConversationToken:'continuation-i1'});
+  // And the next plain question streams again, from the continuation the import turn returned.
+  fireEvent.click(screen.getByRole('button',{name:'Ask again'}));
   await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(2));
-  expect(bodyOf(fetcher,1)).toEqual({question:'And sick leave?',previousConversationToken:'continuation-c2'});
+  expect(bodyOf(fetcher,1)).toEqual({question:'And who left?',previousConversationToken:'continuation-i2'});
   third.end();
   expect(await screen.findByRole('alert')).toHaveTextContent(streamCopy.interrupted);
  });
@@ -131,7 +140,7 @@ describe('the floating window with streamed replies',()=>{
   await waitFor(()=>expect(within(log).getByRole('status')).toHaveTextContent(streamCopy.progress.reading));
   first.send('text',{text:'You have 12 days of Annual Leave left.'});
   await within(log).findByText(/You have 12 days of Annual Leave left\./);
-  first.send('done',{card:'tk1.fictional-l1',continuation:'continuation-l1',exchangeId:'teras-l1',chatId:'0c4a7100-0000-4000-8000-000000000001'});
+  first.send('done',{card:'tk2.fictional-l1',continuation:'continuation-l1',exchangeId:'teras-l1',chatId:'0c4a7100-0000-4000-8000-000000000001'});
   await within(log).findByText('Floating card one');
   expect(screen.getByRole('link',{name:launcherCopy.openInAssistant})).toHaveAttribute('href','/assistant?chat=0c4a7100-0000-4000-8000-000000000001');
   expect(bodyOf(fetcher,0)).toEqual({question:'How much annual leave do I have?'});

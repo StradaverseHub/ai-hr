@@ -3,7 +3,7 @@
  * The question is POSTed with fetch and the response read with a stream reader (EventSource only sends GET). While it
  * arrives the caller is shown a view: the latest progress key, the provisional reply text, and whether the text shown
  * was withdrawn. Provisional text is only ever what the server's release rule let through; the card (prepared changes,
- * links, notices) arrives at the end, as `done`, and is rendered by a server action from its signed card.
+ * links, notices) arrives at the end, as `done`, and is rendered by a server action from its sealed card.
  *
  * Outcomes:
  *  - `done`: the card, the continuation, the display id and the stored chat id;

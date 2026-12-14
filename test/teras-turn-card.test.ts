@@ -1,8 +1,9 @@
-/** AI-native S5 (S5 design §4) — the signed card of a streamed turn (core/teras-wiring/turn-card.ts): what the streamed
+/** AI-native S5 (S5 design §4) — the sealed card of a streamed turn (core/teras-wiring/turn-card.ts): what the streamed
  * route's `done` event carries for the chat command to render the card from. It holds only the renderer's inputs, the
- * privacy notice flag included, never the trace, the model-side turn or the continuation; it is bound to one tenant,
- * one login and one turn, lasts ten minutes and is refused when tampered with, copied to another login or issued
- * without the secret. Every field is checked again on the way in. No database, no provider; fictional values only. */
+ * privacy notice flag included, never the trace, the model-side turn or the continuation. S5 review: the browser can
+ * read none of it (the reply, a proposal's id or token); it is bound to one tenant and one login, lasts ten minutes and
+ * is refused when tampered with, copied to another login or issued without the secret. Every field is checked again
+ * on the way in. No database, no provider; fictional values only. */
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
 import type {ConversationTurn} from '../core/teras-wiring/turn';
@@ -29,10 +30,14 @@ describe('the card a streamed turn ends with',()=>{
  it('carries only what the reply renderer shows, the privacy notice flag included',()=>{
   expect(Object.keys(card()).sort()).toEqual(['caseRoute','crisis','fallback','mode','privacyNotice','proposals','reads','refused','reply','sensitive','slot','suggestion','turnId']);
   const token=issueTurnCard(employee,card(),NOW);
-  expect(token).toMatch(/^tk1\.[\w-]+\.[\w-]+$/);
-  const decoded=Buffer.from(token.split('.')[1],'base64url').toString('utf8');
-  // Never the trace, the model-side turn (its placeholders) or the continuation.
-  expect(decoded).not.toMatch(/fictional-continuation|"trace"|modelTurn|\{\{T\d/);
+  expect(token).toMatch(/^tk2\.[\w-]{16}\.[\w-]+\.[\w-]{22}$/);
+  // Sealed: nothing of the card is readable in the token, in any of its parts.
+  const readable=[token,...token.split('.').map(part=>Buffer.from(part,'base64url').toString('latin1'))].join('\n');
+  expect(readable).not.toMatch(/Fictional Colleague|00000000-0000-4000-8000-0000000000f2|fictional-proposal-token|who_is_away|strict|leave\.apply/);
+  // Two cards of the same turn do not even share their bytes.
+  expect(issueTurnCard(employee,card(),NOW).split('.')[2]).not.toBe(token.split('.')[2]);
+  // Never the trace, the model-side turn (its placeholders) or the continuation, even once opened.
+  expect(JSON.stringify(verifyTurnCard(employee,token,NOW+1))).not.toMatch(/fictional-continuation|"trace"|modelTurn|\{\{T\d/);
   expect(verifyTurnCard(employee,token,NOW+1)).toEqual(card());
   expect(verifyTurnCard(employee,token,NOW+1).privacyNotice).toBe('strict');
   for(const privacyNotice of [null,'unavailable'] as const)expect(verifyTurnCard(employee,issueTurnCard(employee,forged({privacyNotice}),NOW),NOW).privacyNotice).toBe(privacyNotice);
@@ -45,11 +50,13 @@ describe('the card a streamed turn ends with',()=>{
   refused(()=>verifyTurnCard(employee,token,NOW+TURN_CARD_TTL_MS));
   // Issued in the future (a clock set ahead) is not stretched past its ten minutes.
   refused(()=>verifyTurnCard(employee,issueTurnCard(employee,card(),NOW+TURN_CARD_TTL_MS+60_000),NOW));
-  const [prefix,payload,signature]=token.split('.');
-  const changed=Buffer.from(Buffer.from(payload,'base64url').toString('utf8').replace('"strict"','null')).toString('base64url');
-  refused(()=>verifyTurnCard(employee,[prefix,changed,signature].join('.'),NOW));
-  refused(()=>verifyTurnCard(employee,[prefix,payload,signature.slice(1)+'A'].join('.'),NOW));
-  refused(()=>verifyTurnCard(employee,['tk2',payload,signature].join('.'),NOW));
+  const [prefix,iv,sealed,tag]=token.split('.');
+  const flipped=Buffer.from(sealed,'base64url');flipped[10]^=1;
+  refused(()=>verifyTurnCard(employee,[prefix,iv,flipped.toString('base64url'),tag].join('.'),NOW));
+  refused(()=>verifyTurnCard(employee,[prefix,iv,sealed,(tag[0]==='A'?'B':'A')+tag.slice(1)].join('.'),NOW));
+  refused(()=>verifyTurnCard(employee,[prefix,(iv[0]==='A'?'B':'A')+iv.slice(1),sealed,tag].join('.'),NOW));
+  refused(()=>verifyTurnCard(employee,[prefix,iv,sealed].join('.'),NOW));
+  refused(()=>verifyTurnCard(employee,['tk1',iv,sealed,tag].join('.'),NOW));
   refused(()=>verifyTurnCard(employee,token+'.extra',NOW));
   for(const value of [undefined,null,42,'',{token}])refused(()=>verifyTurnCard(employee,value,NOW));
  });
@@ -59,7 +66,7 @@ describe('the card a streamed turn ends with',()=>{
   vi.stubEnv('TERAS_PROPOSAL_SECRET','too-short');refused(()=>verifyTurnCard(employee,token,NOW));
   vi.stubEnv('TERAS_PROPOSAL_SECRET','another-fictional-turn-card-secret-0123456789');refused(()=>verifyTurnCard(employee,token,NOW));
  });
- it('checks every field the renderer reads, even on a card it signed',()=>{
+ it('checks every field the renderer reads, even on a card it sealed',()=>{
   const bad:readonly Partial<Record<keyof TurnCard,unknown>>[]=[
    {turnId:'not-a-turn'},{turnId:42},{reply:42},{reply:'x'.repeat(70_001)},{mode:7},{slot:{}},{caseRoute:'x'.repeat(201)},
    {sensitive:'no'},{refused:null},{crisis:1},{fallback:undefined},

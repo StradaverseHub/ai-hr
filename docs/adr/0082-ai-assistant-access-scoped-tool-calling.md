@@ -637,7 +637,7 @@ screen showed a thinking indicator until the whole reply arrived. AI-native S5
 
 - A POST route (`app/api/assistant/turn-stream/route.ts`) runs the same turn through the same session, scope,
   switch, admission, tools and checks. It sends progress keys first, then reply words as they pass the release rule,
-  then a signed card that the chat renders through a server action.
+  then a sealed card that the chat renders through a server action.
 - Only the `reply` field of the final answer streams. Model content, other tool arguments and tool results never do.
 - The server action stays. The browser uses it whenever the route refuses before streaming (any status but 200), and
   for file imports and clarification answers. The closed grammar (`core/assistant.ts`) is unchanged and never

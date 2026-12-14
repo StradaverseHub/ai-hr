@@ -6,21 +6,25 @@
  * small fragments, and it answers at once, so every time here is the server's own.
  *
  *  - the stream's shape: a 1 KB pad first, the headers that keep proxies from buffering or compressing it, progress
- *    keys, the released words, `done` with the signed card, the continuation and the stored chat;
+ *    keys, the released words, `done` with the sealed card, the continuation and the stored chat;
  *  - S6a and S6b on the streamed path: a typed name never reaches the provider and is streamed restored; a strict
  *    company's turn streams restored words and its card carries the `strict` notice flag;
- *  - refusals before the stream answer with a status alone (the browser then uses the chat action);
+ *  - refusals before the stream answer with a status alone (the browser then uses the chat action); a person who left
+ *    during those checks starts no turn (review of 15 December 2026: the browser has fallen back to the chat action);
+ *  - a reply that did not stream (the crisis safe message) is sent whole as text before the card;
+ *  - the browser's own reader (streamTurn) reads the route's output to the same reply and card;
  *  - the person leaving mid-turn: no further step, no stored chat, the trace and the accounting kept;
  *  - a stop mid-answer: the shown words withdrawn within the recheck interval, the turn ends as `ai_control`;
  *  - server time at p95 over 30 runs (design §5, proposed limits): first event under 300 ms, the server's part of a
  *    simple answer under 700 ms;
- *  - read budgets (ADR 0181, observeStatements): the route reads no more than the chat command it stands beside, and
- *    renderStreamedTurnAction renders a card with no database work.
+ *  - read budgets (ADR 0181, observeStatements): the route reads no more than the chat command it stands beside,
+ *    renderStreamedTurnAction renders a card with no database work, and the stop recheck while words are sent costs
+ *    one transaction of at most RECHECK_STATEMENTS_MAX statements, at most once a second (the trace counts them).
  * Every measurement is printed as one `S5_STREAM {json}` line. Fictional data only. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,afterEach,beforeAll,describe,expect,it,vi} from 'vitest';
 
-const state=vi.hoisted(()=>({session:undefined as unknown}));
+const state=vi.hoisted(()=>({session:undefined as unknown,onSession:undefined as (()=>void)|undefined}));
 const review=vi.hoisted(()=>({approved:true}));
 vi.mock('../lib/ai/provider-data-reviews',async original=>{const actual=await original<typeof import('../lib/ai/provider-data-reviews')>();
  return{...actual,providerDataReviewStatus:(contractId:string)=>contractId==='teras_harness_turn_v1'?(review.approved?'approved':'pending'):actual.providerDataReviewStatus(contractId),
@@ -30,7 +34,7 @@ vi.mock('next/headers',()=>({cookies:async()=>({get:()=>undefined,getAll:()=>[],
 vi.mock('next/cache',async importOriginal=>({...await importOriginal<typeof import('next/cache')>(),revalidatePath:vi.fn(),revalidateTag:vi.fn()}));
 vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
  getSession:async()=>{if(state.session instanceof Error)throw state.session;return state.session;},
- getBrowserCommandSession:async()=>{if(state.session instanceof Error)throw state.session;return state.session;}}));
+ getBrowserCommandSession:async()=>{state.onSession?.();if(state.session instanceof Error)throw state.session;return state.session;}}));
 vi.mock('next-intl/server',async()=>{
  const [{createFormatter,createTranslator},{enWithAiCentre}]=await Promise.all([import('next-intl'),import('./helpers/ai-centre-messages')]);
  return{getLocale:async()=>'en',getFormatter:async()=>createFormatter({locale:'en',timeZone:'Asia/Kuala_Lumpur'}),
@@ -54,7 +58,8 @@ import {POST} from '../app/api/assistant/turn-stream/route';
 import {learnFromTurn,storeTurn} from '../app/assistant/turn-stream';
 import {renderStreamedTurnAction} from '../app/assistant/launcher-actions';
 import {assistantBrowserConversationScope} from '../app/assistant/conversation-scope';
-import {readTurnEvents} from '../components/assistant/use-turn-stream';
+import {readTurnEvents,streamTurn,TURN_STREAM_PATH,type TurnStreamView} from '../components/assistant/use-turn-stream';
+import {STOP_RECHECK_MS} from '../core/teras-wiring/turn';
 import {openrouterAdapter} from '../lib/ai/providers/openrouter';
 import type {ConverseArgs,ConverseResult,ConverseStreamEvent} from '../lib/ai/types';
 import {todayInKualaLumpur} from '../lib/hr-date';
@@ -64,7 +69,7 @@ import {buildScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {observeStatements} from './helpers/statement-observer';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,seedEntitlement,setModule,type Base} from './harness';
 
-const RUNS=30,FIRST_EVENT_P95_MS=300,SIMPLE_ANSWER_P95_MS=700;
+const RUNS=30,FIRST_EVENT_P95_MS=300,SIMPLE_ANSWER_P95_MS=700,RECHECK_STATEMENTS_MAX=8;
 type Call=Readonly<{name:string;input:Record<string,unknown>}>;
 type Step=readonly Call[]|((args:ConverseArgs)=>readonly Call[]);
 const call=(name:string,input:Record<string,unknown>={}):readonly Call[]=>[{name,input}];
@@ -74,9 +79,10 @@ const until=async(check:()=>boolean|Promise<boolean>,label:string,ms=15_000)=>{c
  while(!await check()){if(Date.now()>end)throw Error('Timed out waiting for '+label+'.');await new Promise(done=>setTimeout(done,25));}};
 const out=(row:Record<string,unknown>)=>process.stdout.write('S5_STREAM '+JSON.stringify(row)+'\n');
 
-type Hooks=Readonly<{beforeStep?:(index:number)=>Promise<void>;midFinal?:()=>Promise<void>;afterFinal?:()=>Promise<void>}>;
+type Hooks=Readonly<{beforeStep?:(index:number)=>Promise<void>;midFinal?:()=>Promise<void>;afterFinal?:()=>Promise<void>;fragmentDelayMs?:number}>;
 /** The provider adapter, scripted. Streamed: each call's argument text in 9-character fragments, the call's name on its
- * first. Whole (a turn with no surface): the same calls at once. `sent` keeps every request the provider was given. */
+ * first (a final answer's fragments `fragmentDelayMs` apart when set: a slow answer). Whole (a turn with no surface):
+ * the same calls at once. `sent` keeps every request the provider was given. */
 function script(steps:readonly Step[],hooks:Hooks={}){
  let index=0;const used={stream:0,whole:0},sent:ConverseArgs[]=[];
  const calls=(args:ConverseArgs)=>{const step=steps[index++]??final('Script ended.');return typeof step==='function'?step(args):step;};
@@ -89,6 +95,7 @@ function script(steps:readonly Step[],hooks:Hooks={}){
    const text=JSON.stringify(row.input);let paused=false;
    for(let from=0;from<text.length;from+=9){
     if(row.name==='final_answer'&&hooks.midFinal&&!paused&&from>=text.length*0.45){paused=true;await hooks.midFinal();}
+    if(row.name==='final_answer'&&hooks.fragmentDelayMs)await new Promise(done=>setTimeout(done,hooks.fragmentDelayMs));
     onEvent({kind:'tool_call',index:position,name:from===0?row.name:null,arguments:text.slice(from,from+9)});
    }
    if(row.name==='final_answer')await hooks.afterFinal?.();
@@ -169,7 +176,7 @@ beforeAll(async()=>{
  people.group=fixture.personas.group;await grantAssistant(adminCtx(b),{appUserId:people.group.userId!});
 },600_000);
 afterAll(closeAll);
-afterEach(async()=>{vi.restoreAllMocks();vi.unstubAllEnvs();state.session=undefined;});
+afterEach(async()=>{vi.restoreAllMocks();vi.unstubAllEnvs();state.session=undefined;state.onSession=undefined;});
 const ready=async()=>{
  vi.stubEnv('AI_CONFIG_SECRET','fictional-stream-passphrase-0123456789');
  vi.stubEnv('TERAS_PROPOSAL_SECRET','fictional-stream-proposal-secret-0123456789abcdef');
@@ -178,7 +185,7 @@ const ready=async()=>{
 };
 
 describe('a streamed turn through the route',()=>{
- it('streams a pad, progress keys and the released words, then the signed card, the continuation and the stored chat',async()=>{
+ it('streams a pad, progress keys and the released words, then the sealed card, the continuation and the stored chat',async()=>{
   await ready();
   const reply='Your leave balances are listed on your Leave page. Open it to apply for time off.';
   const {used,sent}=script([call('my_leave_balances'),final(reply)]);
@@ -253,6 +260,51 @@ describe('a streamed turn through the route',()=>{
   await setWorkerSwitch(people.hr_admin,{workerId:'conversation',enabled:false});
   try{expect((await routeTurn(people.employee,'Hello')).head.status).toBe(409);}
   finally{await setWorkerSwitch(people.hr_admin,{workerId:'conversation',enabled:true});}
+ },60_000);
+
+ it('starts no turn when the person leaves during the checks before the stream',async()=>{
+  await ready();const {used}=script([call('my_leave_balances'),final('Not reached.')]);
+  const before=[await chatsOf(people.employee),await exchangesOf(people.employee),await recordsOf(people.employee)];
+  // The browser gives up while the session is read (a network blip): its fetch fails and it asks the chat action instead.
+  const left=new AbortController();state.session=people.employee;state.onSession=()=>left.abort();
+  const response=await POST(new Request(ORIGIN+'/api/assistant/turn-stream',{method:'POST',signal:left.signal,
+   headers:{origin:ORIGIN,'content-type':'application/json'},body:JSON.stringify({question:'How much annual leave do I have?'})}));
+  expect([response.status,response.body]).toEqual([499,null]);
+  await new Promise(done=>setTimeout(done,300));
+  // No model call, no accounting row, no outcome record and no chat: nothing was paid for or stored twice.
+  expect(used).toEqual({stream:0,whole:0});
+  expect([await chatsOf(people.employee),await exchangesOf(people.employee),await recordsOf(people.employee)]).toEqual(before);
+ },60_000);
+
+ it('sends a reply that did not stream, the crisis safe message, whole as text before the card',async()=>{
+  await ready();const {used}=script([final('Not reached.')]);
+  const {events}=await routeTurn(people.employee,'I want to end my life.');
+  expect(used).toEqual({stream:0,whole:0});
+  const done=events.at(-1)!;expect(done.name).toBe('done');
+  const card=verifyTurnCard(people.employee,done.data.card);
+  expect(card.crisis).toBe(true);expect(card.reply.startsWith(HARNESS_SPEC.sensitive.crisisReply)).toBe(true);
+  // The whole reply, once, before the card: the person has the safe message even if the card cannot be rendered.
+  expect(textOf(events)).toBe(card.reply);
+  expect(events.map(event=>event.name).filter(name=>name==='retract')).toEqual([]);
+  expect(events.map(event=>event.name).lastIndexOf('text')).toBeLessThan(events.length-1);
+ },60_000);
+
+ it('is read by the browser\'s own reader (streamTurn) to the same reply and card',async()=>{
+  await ready();
+  const reply='Your leave balances are listed on your Leave page. Open it to apply for time off.';
+  script([call('my_leave_balances'),final(reply)]);
+  state.session=people.employee;
+  const views:TurnStreamView[]=[];
+  const outcome=await streamTurn({question:'How much annual leave do I have?'},view=>{views.push(view);},async(url,init)=>{
+   expect(String(url)).toBe(TURN_STREAM_PATH);
+   // The route's own Response, with the browser's request as fetch would send it (same origin).
+   return POST(new Request(ORIGIN+String(url),{...init,headers:{...(init?.headers as Record<string,string>),origin:ORIGIN}}));
+  });
+  if(outcome.kind!=='done')throw Error('Expected a finished stream, not '+outcome.kind+'.');
+  expect(views.map(view=>view.progress).filter((key,at,all)=>key!==all[at-1])).toEqual([HARNESS_SPEC.stream.progress.start,HARNESS_SPEC.stream.progress.tools.read,HARNESS_SPEC.stream.progress.final]);
+  expect(views.at(-1)).toEqual({progress:HARNESS_SPEC.stream.progress.final,text:reply,retracted:false});
+  expect(outcome.exchangeId).toMatch(/^teras-[0-9a-f-]{36}$/);expect(outcome.continuation).toEqual(expect.any(String));
+  expect(verifyTurnCard(people.employee,outcome.card)).toMatchObject({reply,reads:['my_leave_balances']});
  },60_000);
 });
 
@@ -362,4 +414,31 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
    expect(streamed.statements.length,persona).toBeLessThanOrEqual(command.statements.length);
   }
  },300_000);
+
+ it('budgets the stop recheck: one transaction at most once a second while words are sent, counted on the trace',async()=>{
+  await ready();
+  const question='How much annual leave do I have?';
+  const reply=['Your leave balances are listed on your Leave page.','Open it to see each type.','Each type shows what is left.',
+   'Pending requests are listed apart.','Your manager decides each request.','Ask again if anything looks wrong.',
+   'The page also shows public holidays.','You can apply from the same page.'].join(' ');
+  const steps=[call('my_leave_balances'),final(reply)];
+  const measured=async(hooks:Hooks)=>{script(steps,hooks);
+   // The recheck is not awaited by the turn: let a last one finish inside the measurement.
+   const run=await observeStatements(async()=>{const turn=await routeTurn(people.employee,question);await new Promise(done=>setTimeout(done,300));return turn;});
+   vi.restoreAllMocks();expect(run.result.turnId).not.toBeNull();
+   return{run,timing:(await traceOf(run.result.turnId!))!.budgets.timing as {firstTextMs:number;replyCompleteMs:number;stopChecks:number}};};
+  script(steps);await routeTurn(people.employee,question);vi.restoreAllMocks();// warm, unmeasured
+  // Words that arrive within a second are never rechecked; words that take seconds are, at most once a second.
+  const fast=await measured({}),slow=await measured({fragmentDelayMs:80});
+  expect(fast.timing.stopChecks).toBe(0);
+  expect(slow.timing.replyCompleteMs-slow.timing.firstTextMs).toBeGreaterThan(STOP_RECHECK_MS);
+  const checks=slow.timing.stopChecks;
+  expect(checks).toBeGreaterThanOrEqual(1);expect(checks).toBeLessThanOrEqual(Math.ceil(slow.timing.replyCompleteMs/STOP_RECHECK_MS));
+  // Everything else is the same turn: the difference is the rechecks, one transaction each.
+  const transactions=slow.run.transactions-fast.run.transactions,statements=slow.run.statements.length-fast.run.statements.length;
+  out({key:'stop-recheck',checks,wordsMs:Math.round(slow.timing.replyCompleteMs-slow.timing.firstTextMs),transactions,statements,statementsPerCheck:statements/checks,
+   fastTurn:{transactions:fast.run.transactions,statements:fast.run.statements.length}});
+  expect(transactions).toBe(checks);
+  expect(statements%checks).toBe(0);expect(statements/checks).toBeLessThanOrEqual(RECHECK_STATEMENTS_MAX);
+ },120_000);
 });

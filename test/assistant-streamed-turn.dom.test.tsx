@@ -1,10 +1,12 @@
 /** AI-native S5 (S5 design §4) — a streamed turn on screen:
  *  - while it arrives: the latest progress line in the person's language, then the released words, and after a
  *    withdrawal the fixed "checking again" line until new words arrive;
- *  - at its end: the real ConversationReply rendered from the route's signed card (no trace on it), with the reply's
- *    typed names restored and the S6b privacy notice rendered from the card's `privacyNotice` flag, set apart from the
- *    reply, in the person's language;
- *  - askStreamed's outcomes: the rendered card with the conversation held, a dropped stream, a closed error, and
+ *  - at its end: the real ConversationReply rendered from the route's sealed card (no trace on it), the card's reply
+ *    shown as it is and the S6b privacy notice rendered from the card's `privacyNotice` flag, set apart from the reply,
+ *    in the person's language. The card's reply is already restored by the runner (typed names and type names:
+ *    test/harness-stream-turn.test.ts and, on the database, test/teras-turn-stream.test.ts); nothing here restores;
+ *  - askStreamed's outcomes: the rendered card with the conversation held, the words sent when only the card fails
+ *    (the crisis safe message included), a failure when there are neither, a dropped stream, a closed error, and
  *    `null` (the chat action answers instead) when the route will not stream.
  * The route is a fake fetch, the render action a spy for the flow and the real renderer for the card. Fictional values
  * only; no database. */
@@ -79,13 +81,13 @@ describe('the card a streamed turn ends with', () => {
     sensitive: false, refused: false, crisis: false, fallback: false, caseRoute: null, privacyNotice });
   async function shown(privacyNotice: TurnCard['privacyNotice'], locale: keyof typeof CATALOGUES = 'en') {
     current.locale = locale;
-    // Through the signed card exactly as the render action reads it: no trace on it.
+    // Through the sealed card exactly as the render action reads it: no trace on it.
     const verified = verifyTurnCard(employee, issueTurnCard(employee, card(privacyNotice)));
     expect('trace' in verified).toBe(false);
     render(shell(await ConversationReply({ turn: verified }), locale));
     return { text: document.querySelector('[data-teras-text]') as HTMLElement, notice: document.querySelector('[data-teras-privacy-notice]') as HTMLElement | null };
   }
-  it('renders the strict notice from the card\'s flag, apart from the reply, with the typed names restored', async () => {
+  it('renders the strict notice from the card\'s flag, apart from the reply, and the reply as the card holds it', async () => {
     const { text, notice } = await shown('strict');
     expect(text.textContent).toBe('Tan Mei Ling and Fictional Colleague Raj are away this week.');
     expect(text.textContent).not.toMatch(/\{\{|\}\}/);
@@ -108,22 +110,37 @@ describe('asking through the streamed route', () => {
   const copy = { error: (code: string) => `error:${code}`, dropped: 'The connection dropped. Ask again.' };
   it('renders the card through the chat command and holds the conversation it returned', async () => {
     vi.stubGlobal('fetch', route(sse('progress', { key: 'writing' }) + sse('text', { text: 'Tan Mei Ling is away.' })
-      + sse('done', { card: 'tk1.fictional.card', continuation: 'fictional-continuation-2', exchangeId: 'teras-f1', chatId: '00000000-0000-4000-8000-0000000000f3' })));
+      + sse('done', { card: 'tk2.fictional.card', continuation: 'fictional-continuation-2', exchangeId: 'teras-f1', chatId: '00000000-0000-4000-8000-0000000000f3' })));
     posts.render.mockResolvedValue({ ok: true, exchangeId: 'teras-f1', answer: <p>Rendered card</p> });
     const views: unknown[] = [];
     const result = await askStreamed({ question: 'Is Tan Mei Ling away?', previousConversationToken: 'fictional-continuation-1' }, view => { views.push(view); }, copy);
-    expect(posts.render).toHaveBeenCalledWith({ card: 'tk1.fictional.card' });
+    expect(posts.render).toHaveBeenCalledWith({ card: 'tk2.fictional.card' });
     expect(views).toEqual([{ progress: 'writing', text: '', retracted: false }, { progress: 'writing', text: 'Tan Mei Ling is away.', retracted: false }]);
     expect(result?.dropped).toBe(false);
     expect(result?.reply).toMatchObject({ ok: true, exchangeId: 'teras-f1', conversationToken: 'fictional-continuation-2', chatId: '00000000-0000-4000-8000-0000000000f3' });
   });
   it('keeps the words shown when only the card could not be rendered, and the conversation still goes on', async () => {
-    vi.stubGlobal('fetch', route(sse('text', { text: 'Your balance is on the Leave page.' }) + sse('done', { card: 'tk1.c.s', continuation: 'k2', exchangeId: 'teras-f1' })));
+    vi.stubGlobal('fetch', route(sse('text', { text: 'Your balance is on the Leave page.' }) + sse('done', { card: 'tk2.c.s', continuation: 'k2', exchangeId: 'teras-f1' })));
     posts.render.mockResolvedValue({ ok: false, message: 'error' });
     const result = await askStreamed({ question: 'Leave?' }, () => undefined, copy);
     expect(result?.reply).toMatchObject({ ok: true, exchangeId: 'teras-f1', conversationToken: 'k2' });
     render(shell((result!.reply as { answer: ReactNode }).answer));
     expect(await screen.findByText('Your balance is on the Leave page.')).toBeTruthy();
+  });
+  it('keeps the crisis safe message the route sent whole when the card cannot be rendered, and fails with no words at all', async () => {
+    const safe = 'If you are in danger or thinking about ending your life, contact emergency services now.\n\nPlease contact HR directly.';
+    vi.stubGlobal('fetch', route(sse('progress', { key: 'reading' }) + sse('text', { text: safe }) + sse('done', { card: 'tk2.c.s', continuation: 'k3', exchangeId: 'teras-f2' })));
+    posts.render.mockRejectedValue(Error('Fictional: render failed.'));
+    const result = await askStreamed({ question: 'Fictional crisis question' }, () => undefined, copy);
+    expect(result?.reply).toMatchObject({ ok: true, exchangeId: 'teras-f2', conversationToken: 'k3' });
+    render(shell((result!.reply as { answer: ReactNode }).answer));
+    expect(await screen.findByText(/contact emergency services now/)).toBeTruthy();
+    expect(screen.getByText(/Please contact HR directly/)).toBeTruthy();
+    cleanup();
+    // No words were sent and no card could be shown: the turn failed, it does not pass for an answer.
+    vi.stubGlobal('fetch', route(sse('done', { card: 'tk2.c.s', continuation: 'k4', exchangeId: 'teras-f3' })));
+    posts.render.mockResolvedValue({ ok: false, message: 'error' });
+    expect(await askStreamed({ question: 'Hi' }, () => undefined, copy)).toEqual({ reply: { ok: false, message: 'error:provider_error' }, dropped: false });
   });
   it('reports a dropped stream and a closed error, and returns null when the route will not stream', async () => {
     vi.stubGlobal('fetch', route(sse('text', { text: 'Half' })));

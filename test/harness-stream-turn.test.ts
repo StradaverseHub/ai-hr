@@ -172,6 +172,23 @@ describe('the surface ending the turn',()=>{
   expect(result.trace.budgets.steps).toBe(1);expect(result.trace.outcome.fallback).toBe(true);
   expect(result.trace.budgets.timing).toMatchObject({streamed:true,disconnected:true,stopped:false});
  });
+ it('leaves task memory as it was when the person leaves, even during the last call, as the chat is not stored either',async()=>{
+  const question='How much leave do I have?',reply='Your leave balances are listed on your Leave page.';
+  const script=():ScriptStep[]=>[{calls:[{name:'my_leave_balances'}]},{final:{reply,mode:'answer'}}];
+  const stored=(memory:InMemoryTaskMemoryStore)=>memory.load(employee.tenantId,employee.userId!,'conversation-s5');
+  // Gone once the last call has returned: no check runs after it but the one before task memory is saved.
+  const left=new InMemoryTaskMemoryStore();
+  const gone=await turn(question,script(),{outputs:{my_leave_balances:()=>balances(12)},options:{memory:left},
+   halted:log=>log.filter(event=>event.kind==='call_returned').length>=2?'disconnected':null});
+  expect(gone.result.reply).toBe(reply);expect(gone.result.trace.budgets.timing.disconnected).toBe(true);
+  expect(await stored(left)).toMatchObject({goal:null,pendingQuestion:null,completedReads:[],openProposals:[],turns:0});
+  expect(gone.result.memory.turns).toBe(0);
+  // The same turn with the person still there advances it.
+  const stayed=new InMemoryTaskMemoryStore();
+  const kept=await turn(question,script(),{outputs:{my_leave_balances:()=>balances(12)},options:{memory:stayed}});
+  expect(kept.result.trace.budgets.timing.disconnected).toBe(false);
+  expect(await stored(stayed)).toMatchObject({turns:1,completedReads:[{tool:'my_leave_balances',turn:1}]});
+ });
  it('records a stop the same way, as stopped',async()=>{
   const {result,model}=await turn('How much leave do I have?',[{calls:[{name:'my_leave_balances'}]},{final:{reply:'Not reached.',mode:'answer'}}],
    {halted:log=>log.some(event=>event.kind==='call_returned')?'stopped':null});

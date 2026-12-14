@@ -9,11 +9,15 @@
  * browser asks again through the old action (app/assistant/launcher-actions.ts askFromLauncherAction), which is
  * unchanged: a closed route (409) is the closed grammar, as before. Once the stream starts it carries, as Server-Sent
  * Events: a 1 KB comment first (Safari holds the first 1,024 bytes), `progress` (a spec key, never text), `text`
- * (released reply text, grouped about every 50 ms), `retract`, `error` (a closed code), `done` (the signed card, the
+ * (released reply text, grouped about every 50 ms), `retract`, `error` (a closed code), `done` (the sealed card, the
  * continuation, the display id and the stored chat id) and a comment every 10 s to keep proxies from closing it.
  * More than 64 KB waiting for a slow reader, an aborted request or a cancelled stream counts as the person gone: the
- * call in flight still finishes, nothing further runs, and the turn is not stored in the chat. The chat is stored after
- * the last word is sent and before `done`; a gap is learned from after it. */
+ * call in flight still finishes, nothing further runs, and the turn is not stored in the chat. The request's own abort
+ * signal is read wherever that is decided, so a person who left during the checks above (the browser has already
+ * fallen back to the chat action) starts no turn at all. A reply that did not stream as it is (a fixed or fallback
+ * reply, a routed turn's contact route, the crisis safe message) is sent whole as text before the card, so the person
+ * has it even when the card cannot be rendered. The chat is stored after the last word is sent and before `done`; a
+ * gap is learned from after it. */
 import {randomUUID} from 'node:crypto';
 import {getLocale} from 'next-intl/server';
 import {getBrowserCommandSession} from '@/lib/session';
@@ -97,26 +101,30 @@ export async function handleTurnStream(request:Request):Promise<Response>{
   route=await import('@/core/teras-wiring/switch').then(owner=>owner.conversationRoute(session)).catch(():ConversationRoute=>({route:'closed'}));
  }catch{return new Response(null,{status:401});}
  if(route.route!=='harness')return new Response(null,{status:409});
+ // S5 review: the person left during the checks above. Next does not cancel a stream whose response is already gone, so
+ // nothing may start: the browser has fallen back to the chat action, and a turn here would be a second paid turn.
+ const aborted=()=>request.signal.aborted;
+ if(aborted())return new Response(null,{status:499});
  const harness=route;
  const companyId=(JSON.parse(conversationScope) as unknown[]).find((id):id is string=>typeof id==='string')??'';
  const encoder=new TextEncoder();
- let gone=false,closed=false,pending='',shown=false,flushTimer:ReturnType<typeof setTimeout>|null=null,keepAlive:ReturnType<typeof setInterval>|null=null;
- const abandon=()=>{gone=true;};
+ let gone=false,closed=false,pending='',shown=false,delivered='',flushTimer:ReturnType<typeof setTimeout>|null=null,keepAlive:ReturnType<typeof setInterval>|null=null;
+ const abandon=()=>{gone=true;},isGone=()=>gone||aborted();
  request.signal.addEventListener('abort',abandon,{once:true});
  const stream=new ReadableStream<Uint8Array>({
   // Not awaited: the stream is readable while the turn runs.
   start(controller){void (async()=>{
    const write=(chunk:string)=>{
-    if(closed||gone)return;
+    if(closed||isGone())return;
     try{controller.enqueue(encoder.encode(chunk));if((controller.desiredSize??0)<0)gone=true;}catch{gone=true;}
    };
    const send=(name:string,data:unknown)=>write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
    const flush=()=>{if(flushTimer){clearTimeout(flushTimer);flushTimer=null;}if(pending){send('text',{text:pending});pending='';shown=true;}};
-   const writer:ConversationStream={origin,gone:()=>gone,emit:event=>{
-    if(event.kind==='text'){pending+=event.text;flushTimer??=setTimeout(flush,GROUP_MS);return;}
+   const writer:ConversationStream={origin,gone:isGone,emit:event=>{
+    if(event.kind==='text'){pending+=event.text;delivered+=event.text;flushTimer??=setTimeout(flush,GROUP_MS);return;}
     if(event.kind==='retract'){
      // Text not yet written is simply dropped; text the person saw is withdrawn.
-     pending='';if(flushTimer){clearTimeout(flushTimer);flushTimer=null;}
+     pending='';delivered='';if(flushTimer){clearTimeout(flushTimer);flushTimer=null;}
      if(shown)send('retract',{attempt:event.attempt});shown=false;return;
     }
     flush();send('progress',{key:event.key});
@@ -124,13 +132,17 @@ export async function handleTurnStream(request:Request):Promise<Response>{
    write(PAD);
    keepAlive=setInterval(()=>write(': keep-alive\n\n'),KEEP_ALIVE_MS);
    try{
+    if(isGone())return;
     const {ConversationTurnError,runConversationTurn}=await import('@/core/teras-wiring/turn');
     try{
      const continuation=await withoutDeletedChat(session,token);
      const turn=await runConversationTurn(session,harness,{question,companyId,locale:await getLocale(),...(continuation===undefined?{}:{continuation})},writer);
      flush();
      // A person who left never sees this turn, so it is not stored in the chat; its trace and accounting are kept.
-     if(gone)return;
+     if(isGone())return;
+     // S5 review: the reply as the card shows it, sent whole when it did not stream as it is, so the words (the crisis
+     // safe message above all) reach the person even when the card cannot be rendered.
+     if(delivered!==turn.reply){if(shown)send('retract',{attempt:0});send('text',{text:turn.reply});shown=true;delivered=turn.reply;}
      const {issueTurnCard,turnCardOf}=await import('@/core/teras-wiring/turn-card');
      const chatId=await storeTurn(session,{question,conversationScope,companyId,turn});
      send('done',{card:issueTurnCard(session,turnCardOf(turn)),continuation:turn.continuation,exchangeId:'teras-'+turn.turnId,...(chatId?{chatId}:{})});

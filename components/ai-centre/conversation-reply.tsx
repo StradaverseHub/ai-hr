@@ -21,13 +21,13 @@ import { CHAT_IMPORT_ACTION } from '@/lib/chat-import';
 
 /** AI-native S6b review: the privacy notices a turn may record (the harness runner's privacyNotice, kept in its trace),
  * each a messages key under aiCentre.conversation.privacy. Read as a key only, never as text the turn made: from the
- * turn's own flag, which a streamed turn's signed card carries (AI-native S5), or else from its trace. */
+ * turn's own flag, which a streamed turn's sealed card carries (AI-native S5), or else from its trace. */
 const PRIVACY_NOTICES = ['strict', 'unavailable'] as const;
 function privacyNoticeOf(turn: ReplyTurn): (typeof PRIVACY_NOTICES)[number] | null {
   const notice = turn.privacyNotice !== undefined ? turn.privacyNotice : (turn.trace as { privacy?: { notice?: unknown } } | null | undefined)?.privacy?.notice;
   return PRIVACY_NOTICES.find(key => key === notice) ?? null;
 }
-/** What the reply shows of a turn: the turn itself, or (AI-native S5) the signed card of a streamed turn, which carries
+/** What the reply shows of a turn: the turn itself, or (AI-native S5) the sealed card of a streamed turn, which carries
  * the same fields and no trace. */
 type ReplyTurn = Pick<ConversationTurn, 'turnId' | 'reply' | 'proposals' | 'suggestion' | 'reads' | 'sensitive' | 'refused' | 'crisis' | 'caseRoute'>
   & { privacyNotice?: unknown; trace?: unknown };

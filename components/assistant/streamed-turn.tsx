@@ -2,7 +2,7 @@
 /** AI-native S5 — a streamed chat turn for the floating chat and Ask: the provisional view while it arrives, and the
  * finished reply (the server-rendered card) once it is done. The words shown while it arrives are the server's released
  * text only; links stay plain text until the card arrives. Every answer still comes from the authorized server command:
- * the card is rendered by renderStreamedTurnAction from the route's signed card. */
+ * the card is rendered by renderStreamedTurnAction from the route's sealed card. */
 import {lazy,Suspense} from 'react';
 import {useTranslations} from 'next-intl';
 import {renderStreamedTurnAction,type LauncherReply} from '../../app/assistant/launcher-actions';
@@ -44,6 +44,9 @@ export async function askStreamed(input:Readonly<{question:string;previousConver
  const held={exchangeId:outcome.exchangeId,conversationToken:outcome.continuation,...(outcome.chatId?{chatId:outcome.chatId}:{})};
  const rendered=await renderStreamedTurnAction({card:outcome.card}).catch(()=>null);
  if(rendered?.ok)return{reply:{...rendered,...held},dropped:false};
- // The words were sent and checked; only the card could not be shown. The conversation still goes on.
- return{reply:{ok:true,...held,answer:last?<ProvisionalText text={last}/>:<p role="status">{copy.error('provider_error')}</p>},dropped:false};
+ // Only the card could not be shown. The route sends every reply whole as text before the card when it did not stream
+ // as it is (a fixed or fallback reply, a routed turn's contact route, the crisis safe message), so the words shown are
+ // the whole reply and the conversation still goes on. With no words at all, the turn failed.
+ if(!last)return{reply:{ok:false,message:copy.error('provider_error')},dropped:false};
+ return{reply:{ok:true,...held,answer:<ProvisionalText text={last}/>},dropped:false};
 }

@@ -866,12 +866,17 @@ What was built differs from the design above in these points:
   the model is sent changes. The retract and dropped-connection copy are messages
   (`aiCentre.conversation.stream`), not spec text.
 - **Timing names.** `trace.budgets.timing` holds `streamed`, `firstEventMs`, `firstTextMs`, `replyCompleteMs`,
-  `doneMs`, `disconnected`, `stopped`, `retractions: [{attempt, reason}]`,
+  `doneMs`, `disconnected`, `stopped`, `stopChecks`, `retractions: [{attempt, reason}]`,
   `modelCalls: [{step, startMs, responseMs, firstTokenMs, lastTokenMs, endMs}]` and `tools: [{step, tool, ms}]`.
   Admission and time to first byte are not split: the gateway admits and dispatches inside one call. Both fall
   between `startMs` and `responseMs`. Settlement is the gap from `lastTokenMs` to `endMs`. A turn with no stream still
   records `modelCalls` and `tools`.
-- **No `notice` event.** The privacy notice (S6b) is the `privacyNotice` flag on the signed card. The chat renders it
+- **The card is sealed, not only signed** (review of 15 December 2026). The browser only carries it, and it holds
+  whole proposals (their signatures, authority, subject and record ids) that the chat action kept on the server. It is
+  sealed with AES-256-GCM under a key derived from `TERAS_PROPOSAL_SECRET` for `teras:streamed-turn-card:v2`, with the
+  tenant and the login as associated data, and it still expires after 10 minutes. The render action does no database
+  work.
+- **No `notice` event.** The privacy notice (S6b) is the `privacyNotice` flag on the sealed card. The chat renders it
   from its messages, as for a whole reply. A stop ends with `error` (`ai_control`) and that code's fixed copy.
 - **A stop mid-answer.** The recheck withdraws shown words within about 1 s. The call in flight finishes and is
   accounted for. The gateway's own check after the call then refuses the stopped turn, so it ends as `ai_control`
@@ -885,6 +890,16 @@ What was built differs from the design above in these points:
 - **Where it is on.** The floating window and Ask try the route only when mounted with `streamReplies`, as
   `app/layout.tsx` and the Ask page mount them. Without it, each turn uses the chat action exactly as before.
 - **Not streamed.** A file import and a clarification answer still go through the chat action.
+- **After the review of 15 December 2026.**
+  - A person who leaves during the checks before the stream starts no turn: the route reads the request's abort
+    signal there and wherever it decides that the person has gone. Next does not cancel a stream whose response is
+    already gone, and the browser has by then asked the chat action.
+  - A reply that did not stream as it is (a fixed or fallback reply, a routed turn's contact route, the crisis safe
+    message) is sent whole as text before the card. If the card cannot be rendered, the person still has the words;
+    with no words at all the turn fails rather than passing for an answer.
+  - A turn that ended early does not advance task memory, as it is not stored in the chat either.
+  - Each stop recheck is one transaction, at most one per second of words being sent, counted on the trace as
+    `stopChecks` and budgeted in `test/teras-turn-stream.test.ts`.
 - **CI timing.** The scale test is `test/teras-turn-stream.test.ts`, not an extension of
   `test/teras-turn-timing.test.ts`, because S8 edits that file. It holds the route, the refusals, the closed tab, the
   stop, p95 over 30 runs with the proposed limits, and the read budgets: the route reads no more than the chat

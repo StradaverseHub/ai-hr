@@ -138,7 +138,7 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
    scope:{companyId:input.companyId,locale:input.locale,...(input.importFile?{importFile:input.importFile}:{})},model:gatewayModelClient(admitted.configuration,totals),memory:new PostgresTaskMemoryStore(ctx),
    tools:conversationTools(route.explainers),caseRouteAvailable:()=>privateCaseRouteAvailable(ctx,input.companyId),...(surface?{stream:surface.turn}:{})});
   // S5: the surface's first event and the moment the card is ready join the trace's timing before it is recorded.
-  if(streamed&&surface)result={...result,trace:streamedTrace(result.trace,streamed.firstEventMs,surface.halt(),Math.max(0,Date.now()-streamed.stream.origin))};
+  if(streamed&&surface)result={...result,trace:streamedTrace(result.trace,streamed.firstEventMs,surface.halt(),surface.stopChecks(),Math.max(0,Date.now()-streamed.stream.origin))};
   await persistTurnTrace(ctx,result.trace,{companyId:input.companyId});
   if(surface?.halt()==='stopped')failure='ai_control';
  }catch(error){
@@ -161,13 +161,14 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
 /** AI-native S5: the runner's view of the route's writer. Text is passed on until the turn halts; while text is being sent
  * the stop switch is read again at most once per STOP_RECHECK_MS (a shared-lock read of the controls, never the exclusive
  * Access lock). A stop withdraws everything shown (`retract` with attempt 0: the whole turn) and ends the turn after the
- * call in flight; a person who left ends it the same way. */
+ * call in flight; a person who left ends it the same way. Each recheck is one transaction; the trace counts them
+ * (`stopChecks`), so a turn's reads include them: at most one per second of words being sent. */
 function streamSurface(ctx:SessionContext,stream:ConversationStream){
- let halt:TurnHalt|null=null,checkedAt=Date.now(),checking=false,shown=false;
+ let halt:TurnHalt|null=null,checkedAt=Date.now(),checking=false,shown=false,stopChecks=0;
  const current=()=>halt??(stream.gone()?'disconnected':null);
  const recheck=()=>{
   const now=Date.now();if(checking||now-checkedAt<STOP_RECHECK_MS)return;
-  checking=true;checkedAt=now;
+  checking=true;checkedAt=now;stopChecks++;
   void withTenant(ctx,tx=>assertAiCentreRunningSharedTx(tx,ctx)).then(()=>undefined,error=>{
    // Only a stop ends the turn here; a failed read is left to the gateway's own checks around the next call.
    if(error instanceof AiAllowanceError&&!halt){halt='stopped';if(shown)written(stream,{kind:'retract',attempt:0});}
@@ -178,11 +179,11 @@ function streamSurface(ctx:SessionContext,stream:ConversationStream){
   if(event.kind==='text'){shown=true;recheck();}
   written(stream,event);
  }};
- return{turn,halt:current};
+ return{turn,halt:current,stopChecks:()=>stopChecks};
 }
-function streamedTrace(trace:TurnTrace,firstEventMs:number|null,halt:TurnHalt|null,doneMs:number):TurnTrace{
+function streamedTrace(trace:TurnTrace,firstEventMs:number|null,halt:TurnHalt|null,stopChecks:number,doneMs:number):TurnTrace{
  const timing=trace.budgets.timing;
- return Object.freeze({...trace,budgets:Object.freeze({...trace.budgets,timing:Object.freeze({...timing,firstEventMs,doneMs,
+ return Object.freeze({...trace,budgets:Object.freeze({...trace.budgets,timing:Object.freeze({...timing,firstEventMs,doneMs,stopChecks,
   disconnected:timing.disconnected||halt==='disconnected',stopped:timing.stopped||halt==='stopped'})})});
 }
 

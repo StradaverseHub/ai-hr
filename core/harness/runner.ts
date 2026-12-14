@@ -447,7 +447,11 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // another person) keeps the goal as it was. S6a: so does a turn whose words were not sent. The goal and the model-side
  // question are stored as typed (identifiers screened): names are replaced again, into that turn's ledger, each time
  // they are sent, because a placeholder means nothing outside the turn that issued it.
- const next=gate.privateReads&&!unnamed?advanced:{...advanced,goal:current.goal};
+ const advancedMemory=gate.privateReads&&!unnamed?advanced:{...advanced,goal:current.goal};
+ // AI-native S5 review: a turn that ended early (the person left, or the AI Centre was stopped) is not stored in the
+ // chat, so task memory does not advance either: the re-authorised memory is saved as it was, with none of this turn's
+ // goal, question or proposals. Read once more here, so a person who left during the last call counts.
+ const next=halted()?current:advancedMemory;
  await options.memory.save(next);
  const trace:TurnTrace=Object.freeze({kind:'teras.turn-trace',version:1,turnId:randomUUID(),conversationId:options.conversationId,startedAt:started.toISOString(),finishedAt:finished.toISOString(),
   spec:{version:S.version,digest:harnessSpecDigest()},model:{id:model.modelId},
@@ -457,7 +461,7 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
   privacy:{strict:privacy.strict,failed:privacy.failed,typeNames:privacy.releasedTypeNames.size,notice:privacyNotice},checks,retries,screening:Object.freeze({...screening,kinds:Object.freeze([...screening.kinds]),names:Object.freeze({...names,failed:unnamed})}),
   budgets:{steps,inputTokens,outputTokens,spendUsd:Number(spendUsd.toFixed(6)),wallMs:Date.now()-startedMs,exhausted,refusedCalls,
    timing:{streamed:surface!==null,firstEventMs:null,firstTextMs:timing.firstTextMs,replyCompleteMs:timing.replyCompleteMs,doneMs:null,
-    disconnected:timing.halt==='disconnected',stopped:timing.halt==='stopped',retractions:timing.retractions,modelCalls:timing.modelCalls,tools:timing.tools}},
+    disconnected:timing.halt==='disconnected',stopped:timing.halt==='stopped',stopChecks:0,retractions:timing.retractions,modelCalls:timing.modelCalls,tools:timing.tools}},
   restoration:{restored:restoration.restored,refused:restoration.refused},memory:memoryResult,
   outcome:{mode,slot,suggestion:suggestion?.action??null,openProposals:next.openProposals.length,fallback}});
  return Object.freeze({reply:personReply,personTurn,modelTurn,mode,slot,suggestion,proposals:next.openProposals,reads:Object.freeze(reads),trace,memory:next,caseRoute,privacyNotice});

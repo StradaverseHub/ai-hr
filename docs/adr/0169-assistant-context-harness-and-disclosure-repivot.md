@@ -425,14 +425,15 @@ A retry streams under the same rule. A fixed fallback or budget reply does not s
 trace records each withdrawal with its reason, and the stream's timing, under `budgets.timing`: names and numbers
 only.
 
-**The privacy notice (§12).** A streamed turn's `privacyNotice` is carried on the signed card and rendered by
-`ConversationReply` from its messages, as for a whole reply. It is never streamed text. The card is an HMAC under its
-own domain, bound to the tenant, the login and the turn, and valid for ten minutes. It holds only the renderer's
-inputs: never the trace, the model-side turn or the continuation.
+**The privacy notice (§12).** A streamed turn's `privacyNotice` is carried on the sealed card and rendered by
+`ConversationReply` from its messages, as for a whole reply. It is never streamed text. The card is sealed with
+AES-256-GCM under a key for its own domain, bound to the tenant and the login, and valid for ten minutes, so the
+browser that carries it can read none of it. It holds only the renderer's inputs: never the trace, the model-side turn
+or the continuation.
 
 **The person leaving, or a stop.** The runner checks before every model step and tool call. Once the person has gone,
 or a stop is seen, nothing further runs. The call in flight finishes for exact accounting. A turn the person left is
-not stored in their chat, but its trace and accounting are kept.
+not stored in their chat and does not advance task memory, but its trace and accounting are kept.
 
 **Unchanged.** Gate, offer, disclosure classes, typed names (§11), type marks and strict companies (§12), reply
 checks, budgets and the closed-grammar route. A turn with no stream (the chat action, operator and evaluation paths)
