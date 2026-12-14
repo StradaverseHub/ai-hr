@@ -2,7 +2,7 @@ import {createApprovedRewardUnit,setupCompanyStructureFixture} from './rewards-s
 import {establishRewardMembership,migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
 import {configureRewardFixture,refreshRewardFixtureBudget,changeRewardFixtureInputs,completeRewardFixturePolicy} from './rewards-governance-fixture';
 import {setRewardMember} from './rewards-access-fixture';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -11,11 +11,15 @@ import { setCompensation } from '../core/comp';
 import { cancelRewardReviewTx, cancelRewardReview, createRewardUnit, decideRewardUnit, emptyRewardCalendar, getRewardUnit, listRewardReviewStatus, listRewardUnits, pendingRewardTasks, rewardApprovalsBoard, saveRewardCalendar, saveRewardEntry, saveRewardPolicy } from '../packs/rewards/service';
 import { defaultPolicy, emptyFacts, type RewardRole } from '../packs/rewards/model';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
-import { todayInKualaLumpur } from '../lib/hr-date';
 import { keepCarriedRewardsAdmin } from './helpers/rewards-owner';
+import { createPinnedHrDay } from './helpers/pinned-hr-day';
 
 beforeAll(migrateRewardMembershipFixture);
-const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
+// One HR day per case, read once from the HR date owner (test/helpers/pinned-hr-day.ts): the service reads
+// todayInKualaLumpur() when called, so a day captured at module load is a day behind it after Kuala Lumpur midnight.
+const hrDay = createPinnedHrDay();
+let today: string, year: number;
+afterEach(() => hrDay.release());
 const addDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 describe('Rewards configuration list (7a8102a7) and review cancellation (62e743ed)', () => {
   let b: Base, admin: SessionContext, unitId: string;
@@ -23,6 +27,7 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
   const view = () => getRewardUnit(admin, unitId);
   const row = async (who = admin) => (await listRewardUnits(who, [b.companyId])).find(r => r.id === unitId)!;
   beforeEach(async () => {
+    today = hrDay.pin(); year = Number(today.slice(0, 4));
     await resetDb(); b = await seedBase(); await setModule(b.tenantId, 'rewards', 'active'); admin = await entitledCtx(b);
     const [adminPerson] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Fictional Rewards administrator', primaryEmail: 'administrator@rewards-config.test' }).returning();
     await owner.db.update(schema.appUser).set({ personId: adminPerson.id }).where(eq(schema.appUser.id, admin.userId!));
