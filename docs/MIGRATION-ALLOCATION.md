@@ -1,3 +1,19 @@
+# Board f9b437f4: date first registered with PERKESO for foreign workers' SOCSO category, 15 December 2026
+
+Reserve `9210_perkeso_first_registered`, journal index `12610`, timestamp `1795495009210`, SQL SHA-256
+`ac43f5f0841b11e8b47fffaff35068a839f9334cf18069f17ff70712d7d1a965`. Built on main `78cd1ec7da`, whose journal ends at
+`9110_reward_budget_sharing` (index `12510`). Competing numbers open on other branches when allocated: `9150`, `9170`,
+`9190` and `9500`–`9520`; 9210 sits above the first three and below the last range, so admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after a
+higher one is applied would be silently skipped. Applies as the restricted owner.
+
+One nullable column, `public.employee_statutory_my.perkeso_first_registered_on date` (person-owned, no default, no
+backfill: every existing row reads NULL, so every existing payroll result is unchanged until HR records a date). Covered
+by the table-level grant of 0004 and the column-blind person policies of 0492 and 0683; the generic row guards
+(`app.profile_direct_statutory_guard`, `app._bank_retained_hash`) read the whole row and need no restatement. ADD COLUMN
+without a default under `lock_timeout = 5s`: no rewrite, a brief exclusive lock only for the catalogue change, no lock
+on later reads. No function, view, policy, grant or data change. This entry carries no deployment authority.
+
 # Board 189d139a: budget sharing within a Business Unit, 14 December 2026
 
 Reserve `9110_reward_budget_sharing`, journal index `12510`, timestamp `1795495009110`, SQL SHA-256

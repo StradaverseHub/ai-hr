@@ -428,6 +428,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12470,version:'7',when:1795495009070,tag:'9070_reward_data_sets_year',breakpoints:true},
  // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit (five private tables, definers, two restated readers).
  {idx:12510,version:'7',when:1795495009110,tag:'9110_reward_budget_sharing',breakpoints:true},
+ // 15 Dec 2026 (f9b437f4) — date first registered with PERKESO (one nullable date on employee_statutory_my).
+ {idx:12610,version:'7',when:1795495009210,tag:'9210_perkeso_first_registered',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

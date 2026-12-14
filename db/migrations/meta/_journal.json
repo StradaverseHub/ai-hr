@@ -8702,6 +8702,13 @@
       "when": 1795495009110,
       "tag": "9110_reward_budget_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 12610,
+      "version": "7",
+      "when": 1795495009210,
+      "tag": "9210_perkeso_first_registered",
+      "breakpoints": true
     }
   ]
 }
