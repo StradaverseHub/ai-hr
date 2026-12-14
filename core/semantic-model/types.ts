@@ -112,7 +112,7 @@ export type SemanticInput=Readonly<{name:string;schema:Readonly<Record<string,un
  optional?:true;
  /** S6b follow-up (15 December 2026): the input names a leave, claim or pay item type that the owner looks up by name.
   * A type name the turn withheld comes back from the model as its placeholder, and only in an input marked here does
-  * the harness hand the owner the name instead (core/harness/tools.ts typeNameInputsOf). Never on an input whose text
+  * the harness hand the owner the name instead (the harness tools' typeNameInputsOf). Never on an input whose text
   * selects what the owner returns, such as a handbook topic: the owner would tie its answer to a name the model may not
   * read. Not part of the input's schema, so the model never sees it. */
  typeName?:true}>;
