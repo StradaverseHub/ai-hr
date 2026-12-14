@@ -13,7 +13,7 @@ import {rewriteAssessmentField} from '../packs/performance/onehr/rewrite-service
 import {getAssessmentPerformanceInsight} from '../packs/performance/onehr/insight-service';
 import {readAssessmentFileTexts} from '../packs/performance/onehr/evidence-reading';
 import {anthropicAdapter} from '../lib/ai/providers/anthropic';
-import {encryptSecret} from '../lib/ai/crypto';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {createJobGrade} from '../core/admin';
@@ -34,8 +34,8 @@ beforeEach(async()=>{hooks.draft=undefined;hooks.image=undefined;await resetDb()
  const {cycleId}=await perf.createCycle(a,{name:'Fictional native annual cycle',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`});const policy=defaultPolicy(framework);expect(frameworkFor(policy,'JG12').length).toBeGreaterThan(0);policy.modules.evidence=true;await perf.configureOnehrCycle(a,cycleId,null,policy);await perf.openCycle(a,{cycleId});
  const [review]=await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,cycleId),eq(schema.performanceReview.employmentId,subject.employmentId)));reviewId=review.id;kpiId=randomUUID();
  await perf.saveOnehrKpis(self,reviewId,(await view()).revision,[{id:kpiId,title:'Fictional agreed delivery',description:'',weightBp:10000,unit:'units',scoring:{mechanism:'A',method:'more',rates:[0,50,100,150,200]},moderatorEmploymentId:manager.employmentId}],true);await perf.approveOnehrScorecard(mgr,reviewId,(await view(mgr)).revision,true,'Fictional agreed target');
- // Owner fixtures an existing active provider, not a claimed protocol evaluation or live activation.
- await owner.db.insert(schema.aiProviderConfig).values({tenantId:b.tenantId,provider:'anthropic',model:'fictional-model',apiKeyCiphertext:encryptSecret('fictional-key',b.tenantId),keyLast4:'-key',isActive:true});
+ // AI-native S8: AI HR's operator account (server configuration), not a claimed protocol evaluation or live activation.
+ stubOperatorAiAccount({provider:'anthropic',model:'fictional-model',apiKey:'fictional-key'});
  await owner.db.insert(schema.tenantSetting).values({tenantId:b.tenantId,key:'performance.ai_pm_enabled',value:true,source:'customer'}).onConflictDoUpdate({target:[schema.tenantSetting.tenantId,schema.tenantSetting.key],set:{value:true}});
 });
 afterAll(async()=>{await closeAll();vi.unstubAllEnvs();});

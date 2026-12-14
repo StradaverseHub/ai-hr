@@ -36,7 +36,8 @@ import {HARNESS_SPEC} from '../core/harness/spec';
 import {PRIVATE_CASE_START_PATH,privateCaseRouteAvailable} from '../core/private-case-route';
 import {addPrivateCaseNote,caseHandlerAdmin,designateCaseHandler,handlesPrivateCases,listHandledPrivateCases,listOwnPrivateCases,openPrivateCase,
  privateCaseAad,privateCaseIntake,privateCaseNoteAad,PrivateCaseError,readHandledPrivateCase,readOwnPrivateCase,revokeCaseHandler,setPrivateCaseStatus} from '../core/private-cases';
-import {decryptSecret,encryptSecret} from '../lib/ai/crypto';
+import {decryptSecret} from '../lib/ai/crypto';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 import {openrouterAdapter} from '../lib/ai/providers/openrouter';
 import {adminCtx,closeAll,createAppUser,entitledCtx,eventTypesFor,harnessSnapshot,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
@@ -498,9 +499,9 @@ describe('erasure',()=>{
 });
 
 describe('the sensitive reply',()=>{
+ /** AI-native S8: AI HR's operator account, from server configuration, serves the tenant. */
  async function openRouter(){
-  await owner.db.insert(schema.aiProviderConfig).values({tenantId:b.tenantId,provider:'openrouter',model:'fictional/model',apiKeyCiphertext:encryptSecret('fictional-no-network-key',b.tenantId),keyLast4:'-key',isActive:true,
-   providerOptions:{version:1,routing:{allowedProviders:['azure'],allowFallbacks:false,sort:'latency'}}});
+  stubOperatorAiAccount({provider:'openrouter',model:'fictional/model',apiKey:'fictional-no-network-key',allowedProviders:['azure'],allowFallbacks:false,sort:'latency'});
  }
  it('offers the private case route only where it is set up, leads a crisis with emergency help, calls no model and stores no words',async()=>{
   const switcher=await hire('Fictional Switch Administrator','hr_admin'),author=await hire('Fictional Sensitive Author','employee'),handler=await hire('Fictional Sensitive Handler','employee');
