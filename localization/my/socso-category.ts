@@ -1,6 +1,6 @@
 /**
  * MY SOCSO — which contribution category "Auto" means for one employee-month (board f9b437f4, amending items 156 and
- * a7271737; ADR-0204).
+ * a7271737; docs/adr/2026-12-15-socso-category-by-perkeso-entry-age.md).
  *
  * PERKESO has two categories. The First Category covers Employment Injury AND Invalidity (employer and employee both
  * contribute); the Second Category covers Employment Injury only (employer only). Which one applies is a rule about the
