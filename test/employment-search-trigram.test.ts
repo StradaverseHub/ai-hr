@@ -56,7 +56,11 @@ beforeAll(async()=>{
     'large-'||n||'@fixture.test' from generate_series(1,15000) n returning id,full_name)
   insert into employment(tenant_id,person_id,company_id,employee_code,hired_on)
   select ${other.id}::uuid,p.id,${otherCompany.id}::uuid,'LG-'||lpad((row_number() over(order by p.full_name))::text,6,'0'),'2023-01-01' from people p`;
- await owner.client`analyze person`;await owner.client`analyze employment`;
+ // Statistics for the WHOLE worker database, not only person and employment: the search also reads the row-security
+ // and access tables, whose statistics otherwise survive from whichever file ran before on this worker (TRUNCATE
+ // keeps pg_statistic). Gates 49248489297 and 49256544143 picked person_tenant_idx over the trigram indexes in one
+ // unit grouping only; the same file alone (49256628444) passed. A real installation's autovacuum keeps them current.
+ await owner.client`analyze`;
 },600_000); // The 21,000-employment fixture with 7240's visibility maintenance; hosted runners took >300 s at 46,000.
 afterAll(closeAll);
 
