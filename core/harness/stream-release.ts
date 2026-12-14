@@ -120,7 +120,6 @@ export type ReleaseEnd=Readonly<{retract:boolean;text:string}>;
 export type ReleaseStop='identifier'|'check'|'length';
 
 const DIGIT=/[0-9]/;
-const CLOSING=/\s[^\s0-9]+\s/;
 
 /** One reply attempt. Push decoded reply text as it arrives; each push returns the restored text that may be shown now. */
 export class ReplyRelease{
@@ -153,29 +152,28 @@ export class ReplyRelease{
   if(accepted.startsWith(this.released))return Object.freeze({retract:false,text:accepted.length>this.sent?this.checks.restore(accepted.slice(this.sent)):''});
   return Object.freeze({retract:shown,text:this.checks.restore(accepted)});
  }
- /** The furthest sentence end (rules 1 and 2) that rule 2's digit rule allows, or the text already sent. */
+ /** The furthest sentence end (rule 1) that rule 2 allows, or the text already sent. Linear in the text received.
+  * Rule 2: a token with a digit is closed when a later complete token (one followed by whitespace) has no digit. If the
+  * last digit token before a sentence end is closed, so is every earlier one; so the limit is the start of the first
+  * digit token after the last complete digit-free token, and a sentence end (which is the start of the next token)
+  * may be used only up to it. */
  private boundary():number{
-  const ends:number[]=[];
-  const pattern=new RegExp(SENTENCE_BREAK.source,'g');
-  for(const match of this.text.matchAll(pattern)){const end=(match.index??0)+match[0].length;if(end>this.sent)ends.push(end);}
-  for(let i=ends.length-1;i>=0;i--){
-   const end=ends[i],candidate=this.text.slice(0,end);
-   if(!candidate.trim())continue;
-   if(this.digitsClosed(end))return end;
-  }
-  return this.sent;
- }
- /** True when every token before `end` that contains a digit is followed, somewhere in the text received, by a complete
-  * token without a digit. Only the last such token needs checking: a closing token after it follows all earlier ones. */
- private digitsClosed(end:number):boolean{
-  const tokens=[...this.text.slice(0,end).matchAll(/\S+/g)];
+  const tokens=[...this.text.matchAll(/\S+/g)];
+  let closer=-1;
   for(let i=tokens.length-1;i>=0;i--){
    const token=tokens[i];
-   if(!DIGIT.test(token[0]))continue;
-   const after=(token.index??0)+token[0].length;
-   return CLOSING.test(this.text.slice(after));
+   if((token.index??0)+token[0].length<this.text.length&&!DIGIT.test(token[0])){closer=i;break;}
   }
-  return true;
+  let limit=this.text.length;
+  for(let i=closer+1;i<tokens.length;i++)if(DIGIT.test(tokens[i][0])){limit=tokens[i].index??0;break;}
+  const visible=this.text.search(/\S/);
+  let best=this.sent;
+  for(const match of this.text.matchAll(new RegExp(SENTENCE_BREAK.source,'g'))){
+   const end=(match.index??0)+match[0].length;
+   if(end>limit)break;
+   if(end>best&&visible>=0&&visible<end)best=end;
+  }
+  return best;
  }
 }
 
