@@ -456,7 +456,8 @@ describe('a6fe37fc R4 · tab 5 answers its own title, read-only (IA §2.2)', () 
     expect(policySrc).toContain('export async function loadApprovalRuleSet(');
     // Prepared once at page level, not per leave type: a per-type read is `types × companies × 2`
     // queries on one render.
-    expect(typesPage).toContain('const approvalReadout = await loadLeaveTypeApprovalReadout(s, companyOptions);');
+    // d2736b4c part 2: only until the conversion; afterwards tab 5 is the priority-rule editor and reads nothing here.
+    expect(typesPage).toContain('const approvalReadout = rulesView.active ? null : await loadLeaveTypeApprovalReadout(s, companyOptions);');
     expect((typesPage.match(/loadLeaveTypeApprovalReadout\(/g) ?? []).length).toBe(1);
   });
 

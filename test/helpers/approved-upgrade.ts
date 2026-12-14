@@ -636,6 +636,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12310,when:1795495008910,tag:'8910_overtime_line_quantity'},
  // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
  {idx:12370,when:1795495008970,tag:'8970_leave_approval_cc'},
+ // 14 Dec 2026 (d2736b4c part 2) — leave type approval priority rules: two tables, the company retention guard (no data change).
+ {idx:12390,when:1795495008990,tag:'8990_leave_approval_rules'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -726,6 +728,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
  '8970_leave_approval_cc':'cf1af32fbae3aa699d64891a64af5266cb54a7f0064812bcde5996ce8d5582f0',
+ '8990_leave_approval_rules':'c5852932c49aae9e0d58f969cae4d9668b737ef1891dda4759a070935fc120b9',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
  '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',
