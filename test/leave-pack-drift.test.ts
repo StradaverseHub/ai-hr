@@ -46,6 +46,10 @@ const BOUNDARIES = [
   // stop. This is NOT an entry in pack-drift-allowlist.json, which is audited debt and only ever shrinks.
   'core/leave-approval-consolidation',
   'core/leave-approval-template',
+  // d2736b4c part 2 — leave type tab 5 priority rules. In BOTH lists for the reason every note above gives: as a
+  // BOUNDARY it is guarded like its siblings; in ALWAYS_ALLOWED it may import the pack back. No allowlist entry: its
+  // outside consumers (app/admin/leave-config/) are already always-allowed.
+  'core/leave-approval-rules',
   'core/leave-compute',
   'core/leave-encashment',
   'core/leave-escalation',
@@ -125,6 +129,7 @@ const ALWAYS_ALLOWED = [
   'core/leave-approval-policy.ts',
   'core/leave-approval-consolidation.ts', // r90 241817ef — see the BOUNDARIES note above
   'core/leave-approval-template.ts',
+  'core/leave-approval-rules.ts', // d2736b4c part 2 — see the BOUNDARIES note above
   'core/leave-compute.ts',
   'core/leave-encashment.ts',
   'core/leave-escalation.ts',

@@ -21,9 +21,11 @@ export const notificationEmailRequest = z.discriminatedUnion('op', [
   // No caller-controlled address, content, SMTP configuration or origin crosses this boundary.
   z.object({ op: z.literal('send'), deliveryId: z.uuid(), leaseToken: z.uuid() }).strict(),
   z.object({op:z.literal('attendanceCcSend'),deliveryId:z.uuid(),leaseToken:z.uuid()}).strict(),
+  // d2736b4c — a leased leave CC occurrence; the private database supplies everything else.
+  z.object({op:z.literal('leaveCcSend'),deliveryId:z.uuid(),leaseToken:z.uuid()}).strict(),
 ]);
 export type NotificationEmailRequest = z.infer<typeof notificationEmailRequest>;
-export type NotificationEmailStatus = { version: 1; ready: boolean; assessmentReminders?:boolean;assessmentReminderWords?:boolean;attendanceCc?:boolean;letters?:boolean };
+export type NotificationEmailStatus = { version: 1; ready: boolean; assessmentReminders?:boolean;assessmentReminderWords?:boolean;attendanceCc?:boolean;leaveCc?:boolean;letters?:boolean };
 export type NotificationEmailOutcome = 'sent' | 'retry' | 'failed' | 'skipped' | 'uncertain';
 export const notificationEmailErrors = [
   'relayUnavailable', 'recipientUnavailable', 'recipientChanged', 'notEligible',

@@ -65,7 +65,7 @@ describe('configured bounded history',()=>{
    const c={tenantId:'one',subject:'subject',username:'reader',email:'reader@test.invalid',password:null} as import('../lib/internal-auth/credential').Credential;
    const key=passwordPolicyKey(c.tenantId);records.set(key,encryptRecord({revision:1,policy:policy({...NEW_PASSWORD_REQUIREMENTS,historyEnabled:true,historyCount:1})},key,null));
    await replacePassword(tx,c,'Phrase alpha 1!');await replacePassword(tx,c,'Phrase beta 2!');
-   for(const value of ['Phrase alpha 1!','Phrase beta 2!'])await expect(replacePassword(tx,c,value)).rejects.toMatchObject({code:'passwordPolicy'});
+   for(const value of ['Phrase alpha 1!','Phrase beta 2!'])await expect(replacePassword(tx,c,value)).rejects.toMatchObject({code:'historyReused'});
    await replacePassword(tx,c,'Phrase gamma 3!');await replacePassword(tx,c,'Phrase alpha 1!');
    expect(JSON.stringify([...records])).not.toContain('Phrase alpha 1!');
    records.set(key,encryptRecord({revision:2,policy:policy()},key,null));

@@ -293,7 +293,7 @@ describe('eligibility engine — integration (createCycle / openCycle)', () => {
     expect(ids).not.toContain(terminated);
     expect(ids).toContain(stillHere);
     // The status the screens show for the excluded employee is 'resigned' — the two cannot disagree.
-    expect(deriveEmploymentStatus({ terminatedOn: '2026-05-01' }, AS_OF)).toBe('resigned');
+    expect(deriveEmploymentStatus({ hiredOn: null, terminatedOn: '2026-05-01' }, AS_OF)).toBe('resigned');
   });
 
   it('concurrent employment: one person, two eligible employments ⇒ two independent reviews (documented decision)', async () => {

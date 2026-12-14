@@ -166,7 +166,7 @@ export default async function FeedbackPage({
           </Field>
           <div className="md:col-span-2">
             <Field label={t('attachments')}>
-              <input type="file" name="attachments" multiple className={inputCls} accept="image/*,.pdf,.doc,.docx,.txt" />
+              <input type="file" name="attachments" multiple className={inputCls} accept="image/*,.pdf,.doc,.docx,.txt,.xls,.xlsx" />
             </Field>
             <p className="mt-1 px-1 text-xs text-muted-foreground">{t('attachmentsHint')}</p>
           </div>

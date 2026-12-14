@@ -7,7 +7,7 @@ export function internalManualProvider(): ManualAccountProvider {
   async function translated<T>(operation: () => Promise<T>): Promise<T> {
     try { return await operation(); }
     catch (error) {
-      if (error instanceof InternalAuthError) throw new ManualIdentityError(error.code === 'conflict' ? 'conflict' : error.code === 'passwordPolicy' ? 'invalid' : 'unavailable');
+      if (error instanceof InternalAuthError) throw new ManualIdentityError(error.code === 'conflict' ? 'conflict' : error.code === 'passwordPolicy' || error.code === 'historyReused' ? 'invalid' : 'unavailable');
       throw error;
     }
   }

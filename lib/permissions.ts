@@ -905,7 +905,10 @@ export const SCREENS: readonly ScreenEntry[] = [
     // `routes` moved.
     href: '/admin/leave-config/approval-chains',
     labelKey: 'nav.leaveApproval',
-    guard: 'scopedSession',
+    // d2736b4c — `scopedAdmin` (was `scopedSession`). Every write on this screen already needed an HR admin
+    // (RLS `app.is_admin()`), and the template pages and their Preview read employees, so a non-admin no
+    // longer opens it. `scopedAdmin` keeps the company scope that ROUND 4 below kept this key separate for.
+    guard: 'scopedAdmin',
     // R13 0d147b78: absorbed the standalone /admin/leave-approval into the leave tabs (old route now redirects).
     //
     // a6fe37fc ROUND 4 — `/admin/leave-config/approval-chains` IS THE ONE SCREEN OF THE NEW LEAVE
@@ -930,7 +933,14 @@ export const SCREENS: readonly ScreenEntry[] = [
     // redirect stub with no guard, so it left `routes` in the SAME commit that emptied it —
     // test/function-access.test.ts fails BOTH ways, and the direction that bites here is "no stale
     // routes". The df00b85f / f1b994e3 precedent.
-    routes: ['/admin/leave-config/approval-chains'],
+    // d2736b4c — the template list's Add, View and Edit pages (Copy is Add with ?copyFrom=). Same screen,
+    // same guard; registered with their pages in one commit (test/function-access.test.ts fails both ways).
+    routes: [
+      '/admin/leave-config/approval-chains',
+      '/admin/leave-config/approval-chains/new',
+      '/admin/leave-config/approval-chains/[id]',
+      '/admin/leave-config/approval-chains/[id]/edit',
+    ],
     hasScopeNote: true,
   },
   {

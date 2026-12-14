@@ -62,6 +62,17 @@ export async function rewardReviewCompanyGroups(session: SessionContext, company
   }));
 }
 
+/** Board 6b85f06a: the companies whose Rewards configuration the viewer edits, from Rewards grants only (one statement:
+ *  app.reward_config_editor_companies, the same answer the change-log read rule uses). Replaces the Security Center
+ *  administrator's companies as the fallback of pages such as Earlier plans. */
+export function rewardConfigEditorCompanies(session: SessionContext) {
+  return withRewardsTenant(session, tx => tx.execute<{ id: string; name: string }>(sql`
+    select c.id, c.legal_name as name from company c
+    where c.tenant_id=app.current_tenant_id() and c.id = any(app.reward_config_editor_companies())
+    order by c.legal_name, c.id
+  `));
+}
+
 export function rewardWholeGroupSetupCompanies(session: SessionContext) {
   return withRewardsTenant(session, tx => tx.execute<{ id: string; name: string }>(sql`
     select c.id, c.legal_name as name from company c
@@ -71,16 +82,17 @@ export function rewardWholeGroupSetupCompanies(session: SessionContext) {
   `));
 }
 
-/** Board df0567ea: the people the Access Users form offers for Group Rewards, HR Admin, CTRO and Executive Chairman, and
- *  whether the viewer may grant them. Two bounded statements: the database answers only for a holder of full set-up
- *  rights (Group Rewards, HR Admin or CTRO for the whole group) or a group administrator; everyone else gets no people. */
+/** Board df0567ea: the people the Access Users form offers for Group Rewards, HR Admin (Rewards), CTRO and Executive
+ *  Chairman, and whether the viewer may grant them. Two bounded statements: the database answers only for a holder of full
+ *  set-up rights (Group Rewards, HR Admin (Rewards) or CTRO for the whole group), or (board 6b85f06a) a group administrator
+ *  through the first set-up door while the company group has no current Group Rewards; everyone else gets no people. */
 export function rewardGroupGrantEntry(session: SessionContext) {
   return withRewardsTenant(session, async tx => {
-    const [gate] = await tx.execute<{ full: boolean; groupAdmin: boolean }>(sql`
-      select coalesce(app.reward_full_config_admin(), false) as full, coalesce(app.is_group_admin(), false) as "groupAdmin"`);
-    const people = gate?.full || gate?.groupAdmin
+    const [gate] = await tx.execute<{ full: boolean; bootstrap: boolean }>(sql`
+      select coalesce(app.reward_full_config_admin(), false) as full, coalesce(app.reward_access_bootstrap_allowed(), false) as bootstrap`);
+    const people = gate?.full || gate?.bootstrap
       ? await tx.execute<{ id: string; name: string; email: string | null }>(sql`select user_id as id, name, email from app.reward_group_grant_people()`)
       : [];
-    return { full: !!gate?.full, groupAdmin: !!gate?.groupAdmin, people: [...people] };
+    return { full: !!gate?.full, bootstrap: !!gate?.bootstrap, people: [...people] };
   });
 }

@@ -188,7 +188,7 @@ export function Sidebar({
     setRailKids({});
     setWorkspaceChoice(null);
   }, [pathname, search]);
-  const { destinations, commandEntries, lifecycleNavigation, canSeeChild, securityLanding } = resolveShellNavigation({
+  const { destinations, commandEntries, lifecycleNavigation, canSeeChild } = resolveShellNavigation({
     isAdmin, canConfigureIdentityEmail, canConfigureLoginPresentation, canConfigurePasswordPolicy,
     canPreviewIdentityEmail, canApprove, hasAssignedAttendanceApproval, hasAssignedApproval,
     canReviewProfileChanges, canAdministerAi, canAdministerSecurity, canConfigureAccess,
@@ -230,12 +230,12 @@ export function Sidebar({
   // Board 8fa0a31d (revision 2) — shared administration is two ordinary module rows, System Configuration (gear) and
   // Security Center (shield), in one unlabelled group pinned to the end of the rail under the workspace's modules. Each
   // is a single trigger that opens its own fly-out exactly as Payroll does: no `defaultHref` (that would split the row
-  // into a link and a toggle), and still a module with one visible page. Security Center's overview is not a row; it
-  // is the module's breadcrumb-only landing (`landingHref`) when this viewer may open it.
+  // into a link and a toggle), and still a module with one visible page. Board 7288d2cc: Security Center has no
+  // overview or landing; like Payroll its breadcrumb name is plain text and each page is opened from its fly-out.
   const administrationRows: CollapsibleGroupItem[] = [
     ...(otherSystemRows.length ? [{collapsible:true,activeMatch:'children',labelKey:'systemConfiguration',icon:Settings2,children:otherSystemRows} satisfies CollapsibleGroupItem] : []),
     ...(securityRows.length ? [{collapsible:true,activeMatch:'children',labelKey:'securityCenter',icon:ShieldCheck,
-      ...(securityLanding?{landingHref:securityLanding}:{}),children:securityRows} satisfies CollapsibleGroupItem] : []),
+      children:securityRows} satisfies CollapsibleGroupItem] : []),
   ];
   const groups: Group[] = [
     {items:[...sharedItems,...navigation.unplaced]},
@@ -244,7 +244,6 @@ export function Sidebar({
   ];
   /** The group pinned to the end of the rail takes the free space above it. */
   const firstPinnedGroup = groups.findIndex(group => group.pinEnd);
-  const landingPath = (item: CollapsibleGroupItem) => item.landingHref?.split('?')[0];
   const isWorkspaceKey = (key?:string) => key==='workspaceOps'||key==='workspaceStrata';
   const compactWorkspace = collapsed && !atelier && !monolith;
   const workspaceSwitch = () => availableWorkspaces.length > 1 ? <div role="group" aria-label={t('workspaceSwitch')}
@@ -296,11 +295,9 @@ export function Sidebar({
           : isRowActive(r),
       ),
     )?.labelKey ?? null;
-  /** A module reads as current on one of its pages, or on its breadcrumb-only landing (Security Center's overview),
-   *  which is not a row: on it the module trigger lights up and Monolith opens its pages, as before. */
+  /** A module reads as current on one of its pages. */
   const moduleActive = (item: CollapsibleGroupItem, children: ChildItem[]) =>
-    (item.defaultHref || item.activeMatch === 'children' ? children.some(isRowActive) : isParentActive(pathname, children.flatMap(childPaths)))
-    || landingPath(item) === pathname;
+    item.defaultHref || item.activeMatch === 'children' ? children.some(isRowActive) : isParentActive(pathname, children.flatMap(childPaths));
 
   // Reset only the destination section's manual override on actual navigation (including report
   // categories sharing a pathname). A same-route rerender must retain an explicit collapse.
@@ -332,14 +329,7 @@ export function Sidebar({
         const kids = r.children.filter(canSeeChild).filter((c) => !c.disabled);
         const parent = t(r.labelKey);
         // A grouping heading has no destination unless it declares a real landing page.
-        const parentHref = r.defaultHref ?? r.landingHref ?? null;
-        // A breadcrumb-only landing is findable under its module's own name and is the active entry on its page (the
-        // breadcrumb then reads just "Security Center"). It is never a rail row.
-        if (r.landingHref && kids.length) {
-          const entry = { href: r.landingHref, label: parent, section, parent: null, parentHref: null };
-          navEntries.push(entry);
-          if (!activeEntry && landingPath(r) === pathname) activeEntry = entry;
-        }
+        const parentHref = r.defaultHref ?? null;
         const activeKid = kids.filter((c) => isRowActive(c))
           .sort((a, b) => b.href.split('?')[0].length - a.href.split('?')[0].length)[0];
         for (const c of kids) {
