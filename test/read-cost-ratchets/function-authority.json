@@ -223,6 +223,7 @@
  "app.lc_v9_email_replaceable(uuid,text) | is_admin_for",
  "app.lc_v9_email_retryable(uuid,text) | is_admin_for",
  "app.lc_v9_off_access(uuid) | is_admin_for",
+ "app.leave_approval_cc_claim(uuid,uuid[]) | admin_company_ids",
  "app.leave_payroll_coverage(uuid[]) | can_see_employment",
  "app.leave_payroll_coverage(uuid[]) | payroll_history_effective",
  "app.leave_stage_digests(uuid[],uuid[],boolean) | visible_employment_ids",
