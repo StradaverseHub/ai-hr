@@ -233,7 +233,8 @@ const previewApplication=defineTool({
  purpose:'What a leave application would deduct and leave on the balance, without applying.',
  owner:'packs/leave/service.ts#previewLeaveDeduction',ownerFunction:previewLeaveDeduction,
  input:z.strictObject({employmentId:id,leaveTypeId:id,startDate:date,endDate:date,durationType:dayDuration.optional()}),
- call:(owner,ctx,input)=>owner(ctx,{...input,today:todayInKualaLumpur()}),
+ // The kernel's read-only transaction goes to the owner as its caller-scoped transaction, so nothing can be saved.
+ call:(owner,ctx,input,tx)=>owner(ctx,{...input,today:todayInKualaLumpur()},tx),
  output:{shape:'object',audience:'visible_scope',fields:[
   f('days','number','minimum','Days the application would deduct.'),f('balanceAvailable','number','bands','Recorded balance before.'),
   f('balanceAfter','number','bands','Recorded balance after.'),f('hasHalfScheduleDate','boolean','full','Whether a half working day falls in the range.'),

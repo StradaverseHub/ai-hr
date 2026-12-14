@@ -5,22 +5,27 @@
  * facade export, an input schema that lets unknown keys through, a change with no checkpoint facts, an output field
  * with no disclosure class.
  *
- * A CONTRACT GRANTS NOTHING. It wraps a function the pack already exports, and invokeRead calls it as the caller, so
- * the owner's guards and row-level security decide what is read. Two things are added in front of the owner, and both
- * only ever narrow:
+ * A CONTRACT GRANTS NOTHING. It wraps a function the pack already exports, and invokeRead (a read) or invokePreview (a
+ * preview) calls it as the caller, so the owner's guards and row-level security decide what is read. Two things are
+ * added in front of the owner, and both only ever narrow:
  *  - the calling-login check every AI read path runs (core/ai-principal.ts): in a read-only snapshot of its own,
- *    before the owner, invokeRead confirms that the login is current, holds the roles and grants the context claims,
+ *    before the owner, the invoke confirms that the login is current, holds the roles and grants the context claims,
  *    and is linked to the person the context names. A context with a stale or borrowed `personId` stops here. This
  *    is the one transaction this module opens; it checks no module, subject or field permission;
  *  - the pack's adapter may narrow the subjects to what the product's own callers narrow to (packs/<pack>/tools.ts).
  *
  * The owner function and the adapter that calls it are kept in a map private to this file, not on the contract. The
- * only way to run an owner through a contract is invokeRead below, and it refuses everything that is not a `read`:
- * a `change` throws ToolCheckpointRequiredError before the owner is touched. The checkpoint path is slice S3.
+ * only ways to run an owner through a contract are invokeRead and invokePreview below. Each runs one effect only and
+ * refuses the other with ToolNotInvocableError (`wrong_effect`); a `change` throws ToolCheckpointRequiredError from
+ * both, before the owner is touched. The checkpoint path is slice S3. A preview owner works out what a change would do
+ * and saves nothing, like a read; the two are kept apart so a model asks for each by name. "Saves nothing" is
+ * enforced, not trusted: invokePreview runs the login check and the owner in ONE REPEATABLE READ READ ONLY
+ * transaction and hands it to the adapter, which hands it to the owner, so the database refuses any write in it.
  *
- * Nothing at run time calls this module yet (test/tool-contract-pack-drift.test.ts pins that). */
+ * The catalogue of slice S2 (core/tool-catalogue) is this module's one run-time reader, and nothing at run time calls
+ * the catalogue yet (test/tool-contract-pack-drift.test.ts pins both). */
 import {z} from 'zod';
-import {withTenant,type SessionContext} from '../../db/client';
+import {withTenant,type SessionContext,type Tx} from '../../db/client';
 import type {DatabaseErrorKind} from '../../lib/database-error-token';
 import {isDatabaseError,pgSqlState} from '../../lib/db-error';
 import {databaseErrorKind} from '../../lib/public-error';
@@ -43,8 +48,13 @@ export type ToolDefinition<S extends z.ZodType,O extends ToolOwner>=Readonly<{
  input:S;
  /** Calls the owner as the caller, with the validated input. The one other thing that belongs here is narrowing:
   * where the product's own callers first cut the subjects down to an authorised list, the adapter does the same
-  * before the call. It never widens what the owner would return. */
- call:(owner:O,ctx:SessionContext,input:z.infer<S>)=>unknown;
+  * before the call. It never widens what the owner would return.
+  *
+  * A preview's adapter is always given `tx`: the kernel's REPEATABLE READ READ ONLY transaction, in which the calling
+  * login was just confirmed. It must hand it to the owner, so that the owner works inside it and the database refuses
+  * any write (test/tool-catalogue-db.test.ts runs every registered preview and requires exactly that one transaction
+  * and no changed row). A read's adapter is not given one. */
+ call:(owner:O,ctx:SessionContext,input:z.infer<S>,tx?:Tx)=>unknown;
  /** Required for a `change`, refused for a `read` or `preview`. */
  facts?:ToolFacts;
  output:ToolOutput;
@@ -55,14 +65,15 @@ export class ToolContractError extends Error{
  readonly tool:string;readonly problem:string;
  constructor(tool:string,problem:string){super('Tool contract '+tool+': '+problem);this.name='ToolContractError';this.tool=tool;this.problem=problem;}
 }
-export type ToolNotInvocableReason='checkpoint_required'|'preview_path_not_built';
-/** The contract exists but nothing may run its owner in this slice. The owner was not called. */
+export type ToolNotInvocableReason='checkpoint_required'|'wrong_effect';
+/** The contract exists but this invoke may not run its owner: a change (the checkpoint is not built yet), or a read
+ * given to invokePreview or a preview given to invokeRead. The owner was not called. */
 export class ToolNotInvocableError extends Error{
  readonly tool:string;readonly effect:ToolEffect;readonly kind:ToolNotInvocableReason;
  constructor(tool:string,effect:ToolEffect,kind:ToolNotInvocableReason){
   super(kind==='checkpoint_required'
    ?'Tool '+tool+' changes data. A change runs only through the checkpoint, which is not built yet. Nothing was called.'
-   :'Tool '+tool+' is a preview. Previews run with the checkpoint path, which is not built yet. Nothing was called.');
+   :'Tool '+tool+' is a '+effect+'. Run it with '+(effect==='preview'?'invokePreview':'invokeRead')+'. Nothing was called.');
   this.name='ToolNotInvocableError';this.tool=tool;this.effect=effect;this.kind=kind;
  }
 }
@@ -147,7 +158,7 @@ function frozenCopy<T>(value:T):T{
  return value;
 }
 
-type Sealed=Readonly<{ownerFunction:ToolOwner;call:(ctx:SessionContext,input:unknown)=>Promise<unknown>;refusals:readonly ToolRefusalRule[]}>;
+type Sealed=Readonly<{ownerFunction:ToolOwner;call:(ctx:SessionContext,input:unknown,tx?:Tx)=>Promise<unknown>;refusals:readonly ToolRefusalRule[]}>;
 /** Contract → what runs it. Private to this file on purpose: see the header. */
 const SEALED=new WeakMap<ToolContract,Sealed>();
 
@@ -178,7 +189,7 @@ export function defineTool<S extends z.ZodType,O extends ToolOwner>(definition:T
   facts:d.effect==='change'&&d.facts?frozenCopy(d.facts):null,output:frozenCopy(d.output),refusals:Object.freeze(refusals.map(rule=>rule.code))});
  const {ownerFunction,call}=d;
  SEALED.set(contract,Object.freeze({ownerFunction,refusals:Object.freeze(refusals.map(rule=>Object.freeze({code:rule.code,when:rule.when}))),
-  call:async(ctx:SessionContext,input:unknown)=>call(ownerFunction,ctx,input as z.infer<S>)}));
+  call:async(ctx:SessionContext,input:unknown,tx?:Tx)=>call(ownerFunction,ctx,input as z.infer<S>,tx)}));
  return contract;
 }
 
@@ -201,7 +212,8 @@ const ownerSentence=(error:unknown)=>error instanceof Error&&!isDatabaseError(er
  *
  *  - not a contract                         → throws ToolContractError;
  *  - a `change`                             → throws ToolCheckpointRequiredError, owner not called;
- *  - a `preview`                            → throws ToolNotInvocableError, owner not called;
+ *  - a `preview`                            → throws ToolNotInvocableError (`wrong_effect`), owner not called: use
+ *                                             invokePreview;
  *  - input fails the schema                 → `{ok:false, refusal:{kind:'invalid_input'}}`, owner not called;
  *  - the calling login is not confirmed     → `{ok:false, refusal:{kind:'caller_not_confirmed'}}`, owner not called;
  *  - the check itself could not be run      → throws ToolFailedError (`caller_check`), owner not called;
@@ -209,11 +221,34 @@ const ownerSentence=(error:unknown)=>error instanceof Error&&!isDatabaseError(er
  *                                             sentence sealed;
  *  - the database refuses the caller        → `{ok:false, refusal:{kind:'access_denied'}}`;
  *  - any other failure                      → throws ToolFailedError (safe message, original on `cause`). */
-export async function invokeRead(contract:ToolContract,ctx:SessionContext,input:unknown):Promise<ToolReadResult>{
+export function invokeRead(contract:ToolContract,ctx:SessionContext,input:unknown):Promise<ToolReadResult>{
+ return invokeOwner(contract,ctx,input,'read');
+}
+
+/** Works out a `preview` contract: what a change would do, with nothing saved. Exactly invokeRead's rules, in the same
+ * order: the input is validated, the calling login confirmed, the owner called as the caller, a declared refusal
+ * typed with the owner's sentence sealed, and the output classes applied. One difference, and it is the point: the
+ * login check and the owner share ONE REPEATABLE READ READ ONLY transaction, handed to the owner through the adapter.
+ * A write in it is refused by the database (SQLSTATE 25006), so a preview owner that tries to save something fails
+ * instead of saving it; the retry of a read-only transaction is read-only too. Called inside a request's shared read
+ * snapshot, the transaction joins it and a write is refused before it is sent; the fallback that then reruns it is
+ * withTenant's own for `readOnlySnapshot`, REPEATABLE READ READ ONLY as well (db/client.ts), so it is refused there.
+ *
+ *  - a `read`                               → throws ToolNotInvocableError (`wrong_effect`), owner not called: use
+ *                                             invokeRead;
+ *  - a `change`                             → throws ToolCheckpointRequiredError, owner not called;
+ *  - the owner tries to write               → throws ToolFailedError (the database's read-only refusal), nothing saved;
+ *  - everything else                        → as invokeRead. */
+export function invokePreview(contract:ToolContract,ctx:SessionContext,input:unknown):Promise<ToolReadResult>{
+ return invokeOwner(contract,ctx,input,'preview');
+}
+
+/** invokeRead and invokePreview: one path, so the two can never apply different rules. */
+async function invokeOwner(contract:ToolContract,ctx:SessionContext,input:unknown,effect:'read'|'preview'):Promise<ToolReadResult>{
  const sealed=SEALED.get(contract);
  if(!sealed)throw new ToolContractError(isRecord(contract)&&typeof contract.name==='string'?contract.name:'(unknown)','is not a contract made by defineTool');
  if(contract.effect==='change')throw new ToolCheckpointRequiredError(contract.name);
- if(contract.effect!=='read')throw new ToolNotInvocableError(contract.name,contract.effect,'preview_path_not_built');
+ if(contract.effect!==effect)throw new ToolNotInvocableError(contract.name,contract.effect,'wrong_effect');
  const parsed=contract.input.safeParse(input);
  if(!parsed.success){
   const issues:ToolInputIssue[]=parsed.error.issues.slice(0,MAX_ISSUES).map(issue=>Object.freeze({path:issue.path.map(part=>String(part)).join('.'),
@@ -222,18 +257,44 @@ export async function invokeRead(contract:ToolContract,ctx:SessionContext,input:
  }
  // The same proof assertAiPresentationPrincipalTx runs, in the read-only snapshot it requires. The boolean form is
  // used so that "this login is not confirmed" (a refusal) is not confused with "the check could not be run" (a failure).
+ if(effect==='preview')return previewInOneReadOnlyTransaction(contract,sealed,ctx,parsed.data);
  let confirmed:boolean;
  try{confirmed=await withTenant(ctx,tx=>isAiPresentationPrincipalCurrentTx(tx,ctx),{readOnlySnapshot:true});}
  catch(error){throw new ToolFailedError(contract.name,'caller_check',error);}
  if(confirmed!==true)return refused(contract,{kind:'caller_not_confirmed'});
  let raw:unknown;
  try{raw=await sealed.call(ctx,parsed.data);}
- catch(error){
-  const declared=sealed.refusals.find(rule=>{try{return rule.when(error)===true;}catch{return false;}});
-  if(declared)return refused(contract,{kind:'owner_refused',code:declared.code,message:new HeldValue('owner_sentence',ownerSentence(error))});
-  const sqlState=pgSqlState(error);
-  if(sqlState==='42501')return refused(contract,{kind:'access_denied'});
-  throw new ToolFailedError(contract.name,isDatabaseError(error)?databaseErrorKind(sqlState):'owner',error);
- }
+ catch(error){return ownerFailure(contract,sealed,error);}
  return Object.freeze({ok:true as const,tool:contract.name,output:applyOutputClasses(contract.output,raw)});
+}
+
+const NOT_CONFIRMED:unique symbol=Symbol('caller_not_confirmed');
+/** A preview: the login check, then the owner, in ONE REPEATABLE READ READ ONLY transaction handed to the adapter. */
+async function previewInOneReadOnlyTransaction(contract:ToolContract,sealed:Sealed,ctx:SessionContext,input:unknown):Promise<ToolReadResult>{
+ // Which step a failure came from. Reset at the start of every attempt: a retried transaction runs both again.
+ let step:'caller_check'|'owner'='caller_check';
+ let raw:unknown;
+ try{
+  raw=await withTenant(ctx,async tx=>{
+   step='caller_check';
+   if(await isAiPresentationPrincipalCurrentTx(tx,ctx)!==true)return NOT_CONFIRMED;
+   step='owner';
+   return sealed.call(ctx,input,tx);
+  },{readOnlySnapshot:true});
+ }catch(error){
+  if(step==='caller_check')throw new ToolFailedError(contract.name,'caller_check',error);
+  return ownerFailure(contract,sealed,error);
+ }
+ if(raw===NOT_CONFIRMED)return refused(contract,{kind:'caller_not_confirmed'});
+ return Object.freeze({ok:true as const,tool:contract.name,output:applyOutputClasses(contract.output,raw)});
+}
+
+/** What an owner's failure means: a declared refusal (code, sentence sealed), the database refusing the caller, or a
+ * fault, thrown with a safe message and the original on `cause`. */
+function ownerFailure(contract:ToolContract,sealed:Sealed,error:unknown):ToolReadResult{
+ const declared=sealed.refusals.find(rule=>{try{return rule.when(error)===true;}catch{return false;}});
+ if(declared)return refused(contract,{kind:'owner_refused',code:declared.code,message:new HeldValue('owner_sentence',ownerSentence(error))});
+ const sqlState=pgSqlState(error);
+ if(sqlState==='42501')return refused(contract,{kind:'access_denied'});
+ throw new ToolFailedError(contract.name,isDatabaseError(error)?databaseErrorKind(sqlState):'owner',error);
 }
