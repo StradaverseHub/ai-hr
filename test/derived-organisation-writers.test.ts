@@ -22,6 +22,7 @@ import * as XLSX from 'xlsx';
 import {randomUUID} from 'node:crypto';
 import {previewInformationUpload} from '../core/information-correction-import';
 import {INFORMATION_HEADERS_V2} from '../lib/information-correction';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 let b:Base,ctx:SessionContext,checker:SessionContext,oldBu:string,newBu:string;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4)),hireDate=`${year-2}-01-01`;
 beforeAll(migrateTestDb);afterAll(closeAll);
@@ -74,6 +75,8 @@ it('makes an explicit missing-BU mapping pending, saves Personnel and blocks pay
  // roster is read. Today's corrected mapping must not clear yesterday's pending plan snapshot.
  await publish(today,newBu);
  expect((await preProcessAdvisory(ctx,batchId)).organisationGrouping).toEqual([]);
+ // Board 6b85f06a (9010): Security Center roles give no Rewards access; the HR doer acts in Rewards as the kept HR Admin (Rewards).
+ await keepCarriedRewardsAdmin(ctx);
  expect(await rewardPolicyMemberships(ctx,[b.companyId])).toContainEqual({companyId:b.companyId,businessUnitId:newBu});
  expect(await withTenant(ctx,tx=>employmentOrganisationTagsTx(tx,ctx,{employmentId:next.employmentId,asOf:pendingOn}))).toMatchObject({status:'pending',businessUnitId:null});
  const grChecker=await setupChecker(ctx),{policy,salary,bonus}=await setupRewardLibrariesFixture(ctx,year,undefined,grChecker);

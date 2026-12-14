@@ -32,15 +32,16 @@ describe('Role permissions grid',()=>{
   // Board 44c00a5d: Group Rewards, CTRO and HR Admin are locked to Full on configuration rows, with the agreed tooltip.
   const ctroLimits=screen.getByLabelText(/^CTRO · Budgets & limits and Exemptions: Full\. This role always has full rights$/);
   expect(ctroLimits.getAttribute('title')).toBe('This role always has full rights');expect([...cell(/^Executive Chairman · Budgets & limits and Exemptions$/).options].map(o=>o.value)).toEqual(['view','none']);
-  expect(screen.getAllByText('HR Admin').length).toBeGreaterThan(0);expect(screen.getAllByText('Payroll').length).toBeGreaterThan(0);
+  // Board 6b85f06a: the role is named HR Admin (Rewards) (a Rewards grant, not the Security Center HR Admin).
+  expect(screen.getAllByText('HR Admin (Rewards)').length).toBeGreaterThan(0);expect(screen.getAllByText('Payroll').length).toBeGreaterThan(0);
   const scope=screen.getByText('Companies in scope').closest('tr')!;
   // 5932fc04: the Group ER contact (last column) is a whole-group grant.
   expect([...scope.querySelectorAll('td')].map(td=>td.textContent)).toEqual(['Assigned companies','Assigned Business Units','Whole group','Whole group','Whole group','Assigned companies (view only)','Assigned companies','Assigned Business Units','—','Whole group']);
   // Migration 5600 + board 44c00a5d: CTRO and HR Admin hold Full on Salary structures, Matrices and PAT, locked.
   expect(screen.getByLabelText(/^CTRO · Salary structures: Full\. This role always has full rights$/)).toBeTruthy();
-  expect(screen.getByLabelText(/^HR Admin · PAT inputs: Full\. This role always has full rights$/)).toBeTruthy();
-  expect(screen.getByLabelText(/^HR Admin · Data Centre \(uploads and data check\): Full\. This role always has full rights$/)).toBeTruthy();
-  expect(screen.queryByRole('combobox',{name:/^(CTRO|HR Admin) · (Salary structures|Matrices|PAT inputs|Access \(this page\)|Cycle readiness|Rules)$/})).toBeNull();
+  expect(screen.getByLabelText(/^HR Admin \(Rewards\) · PAT inputs: Full\. This role always has full rights$/)).toBeTruthy();
+  expect(screen.getByLabelText(/^HR Admin \(Rewards\) · Data Centre \(uploads and data check\): Full\. This role always has full rights$/)).toBeTruthy();
+  expect(screen.queryByRole('combobox',{name:/^(CTRO|HR Admin \(Rewards\)) · (Salary structures|Matrices|PAT inputs|Access \(this page\)|Cycle readiness|Rules)$/})).toBeNull();
   expect(screen.getByText(/always have full rights on configuration, data and access rows/)).toBeTruthy();
   expect([...cell(/^BU CEO’s proxy · Approve, return or reject a request$/).options].map(o=>o.textContent)).toEqual(['At their step','—']);
   expect([...cell(/^Executive Chairman · Senior leadership bonus plan amounts$/).options].map(o=>o.value)).toEqual(['view','none']);

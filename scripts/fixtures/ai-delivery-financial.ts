@@ -104,6 +104,11 @@ export async function populateAiDeliveryFinancial(c:AiDeliveryFixtureContext):Pr
  // fictional prerequisites); it reaches this review through that role.
  await c.owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${c.tenantId}::uuid,${checker.userId}::uuid,'gr',true,1)
   on conflict (tenant_id,user_id,role) do update set active=true`);
+ // Board 6b85f06a (9010): Security Center roles give no Rewards access. The two tenant-wide HR Administrators who add the
+ // fixture's seats act through the whole-group HR Admin (Rewards) grant the one-time carry-over keeps for them (fixture-only,
+ // written as the owner like the Group Rewards grant above); that grant is exempt from second-person approval.
+ for(const holder of [accessAdmin,ownSeatAdmin])await c.owner.db.execute(sql`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision) values(${c.tenantId}::uuid,${holder.userId}::uuid,'hr_admin',true,1)
+  on conflict (tenant_id,user_id,role) do update set active=true`);
  const selection={employmentIds:[],adoptLegacy:false},governance=await getRewardUnitGovernance(admin,rewardId),selectionPreview=await previewRewardSeniorMembership(admin,rewardId,governance.revision,selection);
  await saveRewardSeniorMembership(admin,rewardId,governance.revision,selection,selectionPreview.digest);
  await confirmRewardGovernance(checker,rewardId,(await getRewardUnitGovernance(checker,rewardId)).revision,'selection');

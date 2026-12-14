@@ -209,7 +209,9 @@ header comment still says "Allocated 8890"). Renumbered from `8890_reward_access
 14 December builder round (8970 and 8990 for board d2736b4c). The 9001-9995 files on 10-11 November branches are
 unapplied drafts with older timestamps (`17933300...`), replaced by their 5xxx renumbers, and do not compete. Built on
 main `013b98211e` (== alpha), whose journal ends at `8910`. None of 8830, 8850, 8860, 8870, 8880 or 8910 defines a
-function or policy this migration restates, so no body needed regeneration. Admission must recheck both installations'
+function or policy this migration restates, so no body needed regeneration. Merged again with main `fb1623d233`
+(journal ends at `8940_account_access_reasons`, index `12340`); 8920, 8930 and 8940 restate none of its functions
+either. Admission must recheck both installations'
 watermarks and ordered applied hashes and every competing reservation: a lower number arriving after 9010 is applied
 would be silently skipped. Applies as the restricted owner.
 
