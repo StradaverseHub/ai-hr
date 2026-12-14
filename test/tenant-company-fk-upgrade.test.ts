@@ -4057,6 +4057,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'reward_branch_rating', conname: 'reward_branch_rating_company_tenant_fk', convalidated: true, action: 'a' },
    // 8970 (board d2736b4c): the leave approval CC queue's validated NO ACTION company/tenant key.
    { rel: 'leave_approval_cc_delivery', conname: 'leave_approval_cc_delivery_company_tenant_fk', convalidated: true, action: 'a' },
+   // 9090 (board a8305c22): error records' validated NO ACTION company/tenant key (ADR-0174).
+   { rel: 'app.error_record', conname: 'error_record_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
   // 6501 adds only these validated NO ACTION company/tenant keys; every other key stays exact.
