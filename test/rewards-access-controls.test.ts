@@ -1,6 +1,7 @@
 import {createApprovedRewardUnit,setupCompanyStructureFixture} from './rewards-setup-fixture';
 import {setRewardMember as grantCheckedFixtureSeat} from './rewards-access-fixture';
 import {migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {and,asc,eq,sql} from 'drizzle-orm';
@@ -21,7 +22,10 @@ beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);
 async function account(name:string,role:'hr_admin'|'employee'|'super_admin'='employee'){
  const [person]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:name,primaryEmail:randomUUID()+'@access.test'}).returning();
  const userId=await createAppUser(b.tenantId,person.id,role);
- return {...admin,userId,personId:person.id,roles:[role],grants:[{role,companyId:null}]} satisfies SessionContext;
+ const ctx={...admin,userId,personId:person.id,roles:[role],grants:[{role,companyId:null}]} satisfies SessionContext;
+ // Board 6b85f06a (9010): a Security Center administrator acts in Rewards only through the kept HR Admin (Rewards) grant.
+ await keepCarriedRewardsAdmin(ctx);
+ return ctx;
 }
 const revision=async()=>(await getRewardConfiguration(admin,unitId)).unit.revision;
 /** A successful BU read also needs the new, independently checked Senior selection checkpoint. */
@@ -29,9 +33,20 @@ async function confirmBuOpening(){
  await grantCheckedFixtureSeat(admin,unitId,await revision(),checker.userId!,'gr');
  await confirmRewardGovernance(checker,unitId,await revision(),'selection');
 }
+/** Board 6b85f06a (9010, approved plan: Group Rewards, HR Admin (Rewards) and CTRO change access with no second-person
+ *  approval): every person who manages a review's access is now exempt, so a system administrator's request no longer
+ *  waits. A request still waits when a Company CEO nominates their dated proxy or a PBP changes their own seat
+ *  (app.reward_access_change_allowed; the mixed batch in rewards-access-exemptions.test.ts saves one through the service).
+ *  The decision, lapse and independence rules below are exercised on such a waiting request: the requester (a kept HR
+ *  Admin (Rewards)) is previewed through the service, then the request is stored by the owner writer every waiting
+ *  request uses (app.reward_access_request_prepare, the first half of app.reward_access_request_create), without the
+ *  exempt immediate apply. Another actor saves through the service as before. */
 async function request(after:Record<string,unknown>|null,before:Record<string,unknown>|null=null,actor=requester){
  const p=await previewRewardAccessChange(actor,{unitId,revision:await revision(),before,after,reason:'Fictional requested access change'}),{digest,pending:_,...input}=p;
- return saveRewardAccessChange(actor,input,digest);
+ if(actor!==requester)return saveRewardAccessChange(actor,input,digest);
+ const {reason,...change}=input;
+ const [row]=await owner.withTenant(actor,tx=>tx.execute<{id:string}>(sql`select app.reward_access_request_prepare(${JSON.stringify([change])}::jsonb,${reason??'Fictional requested access change'}) as id`));
+ return {requestId:row.id,pending:true,status:'pending'};
 }
 beforeEach(async()=>{
  await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');admin=await entitledCtx(b);
@@ -165,10 +180,13 @@ describe('Rewards two-person access and live People eligibility',()=>{
   // The application role cannot run the sweep.
   await expect(withTenant(admin,tx=>tx.execute(sql`select app.reward_access_lapse_sweep(10)`))).rejects.toThrow();
  });
- it('keeps legacy setters pending and denies direct application-role membership writes',async()=>{
-  const pending=await setRewardMember(requester,unitId,await revision(),target.userId!,'bu');expect(pending.pending).toBe(true);
+ it('applies a kept HR Admin (Rewards) legacy setter at once and denies direct application-role membership writes',async()=>{
+  // 6b85f06a (9010): the kept system administrator is HR Admin (Rewards), an exempt access owner, so the legacy setter
+  // applies without a second approval (it waited before 9010, when a system administrator was not exempt).
   await expect(withTenant(admin,tx=>tx.insert(s.rewardMember).values({tenantId:b.tenantId,unitId,userId:target.userId!,role:'bu'}))).rejects.toThrow();
   expect((await rewardAccessAdministration(admin,[b.companyId])).members.some(m=>m.userId===target.userId)).toBe(false);
+  const applied=await setRewardMember(requester,unitId,await revision(),target.userId!,'bu');expect(applied.pending).toBe(false);
+  expect((await rewardAccessAdministration(admin,[b.companyId])).members.some(m=>m.userId===target.userId)).toBe(true);
  });
  it('does not reactivate bootstrap authority by forging a review timestamp in a later transaction',async()=>{
   await owner.db.delete(s.rewardMember).where(eq(s.rewardMember.unitId,unitId));

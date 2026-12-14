@@ -16,6 +16,7 @@ import {configureRewardFixture,refreshRewardFixtureBudget} from './rewards-gover
 import {createApprovedRewardUnit} from './rewards-setup-fixture';
 import {migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
 import {closeAll,createAppUser,entitledCtx,owner,resetDb,seedBase,setModule} from './harness';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);afterEach(()=>vi.restoreAllMocks());
 it('profiles active and retained seated units with independent financial and privacy expectations',async()=>{
@@ -30,6 +31,8 @@ it('profiles active and retained seated units with independent financial and pri
  };
  const actors={bu:await account('BU reviewer'),bg:await account('BG reviewer'),ctro:await account('CTRO reviewer'),ec:await account('EC reviewer'),payroll:await account('payroll handoff')};
  const seatless=await account('seatless HR',undefined,'hr_admin');
+ // Board 6b85f06a (9010): a Security Center administrator reads and acts in Rewards only through the HR Admin (Rewards) grant the carry-over keeps.
+ await keepCarriedRewardsAdmin(seatless);
  const [grade]=await owner.db.insert(s.jobGrade).values({tenantId:b.tenantId,code:'12',name:'Fictional grade12'}).returning();
  const hire=async(businessUnitId:string,salary:number,companyId=b.companyId,departmentId=b.deptA)=>{
   const employment=await hireEmployee(admin,{person:{fullName:'Fictional Rewards employee '+serial++,primaryEmail:randomUUID()+'@example.invalid'},companyId,departmentId,businessUnitId,employmentType:'full_time',hiredOn:'2020-01-01'});

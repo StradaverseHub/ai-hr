@@ -23,6 +23,7 @@ import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,
 import {createApprovedRewardUnit,setupCompanyStructureFixture} from './rewards-setup-fixture';
 import {legacyRewardConfigurationListTx} from './helpers/rewards-configuration-list-legacy';
 import {observeNativeRead} from './helpers/native-read-observer';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 beforeAll(migrateTestDb);beforeEach(resetDb);afterEach(()=>vi.restoreAllMocks());afterAll(closeAll);
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
@@ -243,6 +244,8 @@ it('rechecks fresh module and native login grants and keeps foreign and seatless
  expect((await rewardConfigurationListView(f.ctx,[foreign.companyId])).all).toEqual([]);
  const [person]=await owner.db.insert(s.person).values({tenantId:f.b.tenantId,fullName:'Fictional seatless operator',primaryEmail:randomUUID()+'@example.invalid'}).returning();
  const userId=await createAppUser(f.b.tenantId,person.id,'hr_admin'),seatless={...f.ctx,userId,personId:person.id};
+ // Board 6b85f06a (9010): a Security Center administrator reads and acts in Rewards only through the HR Admin (Rewards) grant the carry-over keeps.
+ await keepCarriedRewardsAdmin(seatless);
  const value=await rewardConfigurationListView(seatless,[f.b.companyId]);expect(value.all[0]).toMatchObject({people:null,verified:null});expect(value).toEqual(await oracle(seatless,[f.b.companyId]));
  await setModule(f.b.tenantId,'rewards','disabled');await expect(rewardConfigurationListView(f.ctx,[f.b.companyId])).rejects.toThrow();
  await setModule(f.b.tenantId,'rewards','active');expect((await rewardConfigurationListView(f.ctx,[f.b.companyId])).all.map(u=>u.id)).toEqual([f.unitId]);
