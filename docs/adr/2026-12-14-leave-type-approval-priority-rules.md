@@ -48,6 +48,22 @@ same criteria picker Attendance approval workflows use, plus Grade Group. The fi
 
    The policies call `(select app.is_admin())` and `(select app.admin_company_ids())` as InitPlans (ADR 0181). Timing is
    in `test/leave-approval-rules-8990-policy-timing.test.ts`.
+
+   **Owner decision, 14 December 2026 ("Go with A").** Main's read-cost ratchet (PR 475) refuses direct application
+   calls of the per-row access functions, `admin_company_ids` included, and main has no set-based administration-scope
+   reader outside that list yet. So:
+   - The save reads no scope of its own; row security decides. A rule of another administrator's companies is invisible
+     to the supersede, so fewer rows change than were asked for; a new version naming such a company fails the insert's
+     WITH CHECK (42501). Both are the same 'scope' refusal, and the whole save rolls back. The conversion asks the
+     cutover insert policy first, in a savepoint that is always rolled back, so a dry run is refused like a real one.
+   - The employee search, the picker's labels and which rows show as locked read
+     `(select app.access_workforce_companies('workforce.view'))` once per statement: the companies whose staff the
+     administrator may view. An administrator with a Workforce view deny override sees none of that company's staff or
+     labels, and its rows show as locked (row security would still accept their edit). The 7210 reader needs a real
+     role assignment: a session whose administrator grants are claims only (no role assignment) gets an empty set, so
+     it finds no staff and every row shows as locked.
+   - `app.leave_approval_rule_company_in_use` (below) and part 1's `app.leave_approval_cc_claim` keep their exact
+     administration checks and are recorded owner exceptions in `test/read-cost-ratchets/README.md`.
 6. **The conversion proves itself first.** The conversion is an in-app command: Check (a dry run), then Convert now. It
    replays every current employment × leave type × day probe through the old ranking and through the new rules. Convert
    now is offered, and the cutover row is written, only when there are zero differences. How old rules become new ones:

@@ -59,6 +59,10 @@ import { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
 export { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
 /** The built-in chain "Everyone else" ends with, for tab 5's last line (the page reads no old-policy module). */
 export { LEAVE_APPROVAL_FALLBACK_CHAIN } from './leave-approval-policy';
+/** The companies whose staff the session may view, once per statement (7210's set reader; owner decision 14 Dec 2026,
+ *  option A: tab 5 reads no per-row administration function). Used for the employee search, the picker's labels and
+ *  which rows the editor shows as locked. An administrator with a Workforce view deny override gets none of them. */
+const WORKFORCE_VIEW_COMPANIES = sql`app.access_workforce_companies('workforce.view')`;
 import {
   LEAVE_APPROVAL_FALLBACK_CHAIN,
   approvalDecisionOf,
@@ -220,7 +224,8 @@ function decisionFor(rule: Pick<LeaveApprovalRuleRow, 'lineageId' | 'priority' |
 
 export type LeaveTypeRulesView = {
   active: boolean;
-  /** The administrator's companies (a row is editable only when all its companies are among them). */
+  /** The companies whose staff the administrator may view: a row shows as editable only when all its companies are
+   *  among them. Display only; row security decides the save. */
   adminCompanyIds: string[];
   rulesByLeaveType: Map<string, LeaveApprovalRuleRow[]>;
   cutover: { convertedAt: string; report: unknown } | null;
@@ -231,7 +236,9 @@ export async function loadLeaveTypeRulesView(ctx: SessionContext): Promise<Leave
   return withTenant(ctx, async (tx) => {
     const [cut] = await tx.select({ convertedAt: leaveApprovalRuleCutover.convertedAt, report: leaveApprovalRuleCutover.report })
       .from(leaveApprovalRuleCutover).where(sql`${leaveApprovalRuleCutover.tenantId} = app.current_tenant_id()`).limit(1);
-    const [admin] = await tx.execute<{ ids: string[] | null }>(sql`select app.admin_company_ids() as ids`);
+    // Display only (which rows show as locked): the companies whose staff the administrator may view, read once per
+    // statement by the Workforce set reader (owner decision 14 Dec 2026, option A). Row security decides every write.
+    const [admin] = await tx.execute<{ ids: string[] | null }>(sql`select ${WORKFORCE_VIEW_COMPANIES} as ids`);
     const rows = cut ? await readCurrentLeaveRulesTx(tx) : [];
     const rulesByLeaveType = new Map<string, LeaveApprovalRuleRow[]>();
     for (const r of rows) rulesByLeaveType.set(r.leaveTypeId, [...(rulesByLeaveType.get(r.leaveTypeId) ?? []), r]);
@@ -268,9 +275,24 @@ export async function loadLeaveRuleTemplateUsage(ctx: SessionContext): Promise<{
 
 // ──────────────────────────── save ────────────────────────────
 
-async function adminCompanyIdsTx(tx: Tx): Promise<Set<string>> {
-  const [row] = await tx.execute<{ ids: string[] | null }>(sql`select app.admin_company_ids() as ids`);
-  return new Set(row?.ids ?? []);
+/** The SQLSTATE of a database error, through the driver's cause chain (drizzle wraps the postgres error). */
+function sqlStateOf(error: unknown): string | null {
+  for (let depth = 0, value = error; depth < 8 && value && typeof value === 'object'; depth++) {
+    const code = (value as { code?: unknown }).code;
+    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
+    value = (value as { cause?: unknown }).cause;
+  }
+  return null;
+}
+/** Row security is the one owner of the company scope of a rule write (8990: insert and supersede need every company of
+ *  the row in the administrator's companies). Its refusal, a WITH CHECK violation, is the editor's 'scope' refusal. */
+async function underRuleRowSecurity<T>(work: () => Promise<T>, message: string): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (sqlStateOf(error) === '42501') throw new LeaveRuleError('scope', message);
+    throw error;
+  }
 }
 
 /** Check every id a list names against the database under the administrator's own row security, in one read per
@@ -329,31 +351,32 @@ export async function saveLeaveApprovalRules(ctx: SessionContext, p: { leaveType
     const byLineage = new Map(current.map((r) => [r.lineageId, r]));
     for (const d of drafts) if (d.lineageId && !byLineage.has(d.lineageId)) throw new LeaveRuleError('stale', 'Someone changed these rules. Reload before saving.');
     await assertReferencesTx(tx, drafts);
-    const admin = await adminCompanyIdsTx(tx);
-    const mine = (companyIds: readonly string[]) => companyIds.every((id) => admin.has(id));
+    // No scope read here: row security decides (owner decision 14 Dec 2026, option A). A rule of another administrator's
+    // companies is invisible to the supersede, so fewer rows change than were asked for; a new version naming such a
+    // company fails the insert's WITH CHECK. Either is the 'scope' refusal, and the transaction rolls back.
     const kept = new Set<string>(), supersede: LeaveApprovalRuleRow[] = [], insert: { draft: LeaveRuleDraft; prior: LeaveApprovalRuleRow | null }[] = [];
-    drafts.forEach((d, index) => {
+    drafts.forEach((d) => {
       const prior = d.lineageId ? byLineage.get(d.lineageId)! : null;
       if (prior && sameLeaveRule(prior, d)) { kept.add(prior.lineageId); return; }
-      if ((prior && !mine(prior.companyIds)) || !mine(d.companyIds))
-        throw new LeaveRuleError('scope', 'You can change only rules whose companies you look after.', index + 1);
       if (prior) { kept.add(prior.lineageId); supersede.push(prior); }
       insert.push({ draft: d, prior });
     });
-    for (const r of current) if (!kept.has(r.lineageId)) {
-      if (!mine(r.companyIds)) throw new LeaveRuleError('scope', 'You can remove only rules whose companies you look after.');
-      supersede.push(r);
-    }
+    for (const r of current) if (!kept.has(r.lineageId)) supersede.push(r);
     if (!supersede.length && !insert.length) return { changed: 0 };
-    if (supersede.length)
-      await tx.update(leaveApprovalRule).set({ supersededAt: sql`now()`, supersededBy: ctx.userId ?? null })
-        .where(and(anyUuid(leaveApprovalRule.id, supersede.map((r) => r.id)), isNull(leaveApprovalRule.supersededAt)));
+    const scopeMessage = 'You can change only rules whose companies you look after.';
+    if (supersede.length) {
+      const superseded = await underRuleRowSecurity(() => tx.update(leaveApprovalRule).set({ supersededAt: sql`now()`, supersededBy: ctx.userId ?? null })
+        .where(and(anyUuid(leaveApprovalRule.id, supersede.map((r) => r.id)), isNull(leaveApprovalRule.supersededAt)))
+        .returning({ id: leaveApprovalRule.id }), scopeMessage);
+      // Under the advisory lock and the stale check every listed row is current, so a shortfall is row security's.
+      if (superseded.length !== supersede.length) throw new LeaveRuleError('scope', scopeMessage);
+    }
     if (insert.length)
-      await tx.insert(leaveApprovalRule).values(insert.map(({ draft, prior }) => ({
+      await underRuleRowSecurity(() => tx.insert(leaveApprovalRule).values(insert.map(({ draft, prior }) => ({
         tenantId: ctx.tenantId, lineageId: prior?.lineageId ?? randomUUID(), version: (prior?.version ?? 0) + 1, leaveTypeId,
         companyIds: draft.companyIds, priority: draft.priority, criteria: draft.criteria, minDays: draft.minDays, maxDays: draft.maxDays,
         templateId: draft.templateId, createdBy: ctx.userId ?? null,
-      })));
+      }))), scopeMessage);
     const summary = (r: LeaveRuleDraft) => ({ priority: r.priority, companyIds: r.companyIds, criteria: r.criteria, minDays: r.minDays, maxDays: r.maxDays, templateId: r.templateId });
     const reason = typeof p.reason === 'string' && p.reason.trim() ? p.reason.replace(/\s+/g, ' ').trim().slice(0, 500) : undefined;
     await appendEvent(tx, {
@@ -435,6 +458,8 @@ class ConversionRolledBack extends Error { constructor(readonly report: LeaveRul
  *  4. only with zero differences and `apply`, write the rules, the cutover row (with this report) and an event.
  * Otherwise everything rolls back and the report says what would differ.
  */
+class CutoverProbeRolledBack extends Error {}
+
 export async function convertLeaveApprovalRules(ctx: SessionContext, p: { apply: boolean }): Promise<LeaveRuleConversionReport> {
   try {
     return await withTenant(ctx, async (tx) => {
@@ -442,9 +467,14 @@ export async function convertLeaveApprovalRules(ctx: SessionContext, p: { apply:
       await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
       if (await leaveApprovalRulesActiveTx(tx)) throw new LeaveRuleError('invalid', 'The assignments were already converted.');
       const companies = await tx.select({ id: company.id }).from(company);
-      const admin = await adminCompanyIdsTx(tx);
-      if (!companies.length || companies.some((c) => !admin.has(c.id)))
-        throw new LeaveRuleError('scope', 'Only an HR administrator of every company can convert the assignments.');
+      // Who may convert is row security's answer (8990's cutover insert needs an administrator of every company). Ask it
+      // before the replay, in a savepoint that is always rolled back, so a dry run is refused exactly as the real one is.
+      const scopeMessage = 'Only an HR administrator of every company can convert the assignments.';
+      if (!companies.length) throw new LeaveRuleError('scope', scopeMessage);
+      await underRuleRowSecurity(() => tx.transaction(async (probe) => {
+        await probe.insert(leaveApprovalRuleCutover).values({ tenantId: ctx.tenantId, convertedBy: ctx.userId ?? null, report: {} });
+        throw new CutoverProbeRolledBack();
+      }).catch((error: unknown) => { if (!(error instanceof CutoverProbeRolledBack)) throw error; }), scopeMessage);
       const report = await buildAndProveTx(tx, ctx, companies.map((c) => c.id));
       if (!p.apply || report.differences > 0) throw new ConversionRolledBack(report);
       // leave_approval_policy becomes history: its rows stop counting as assignments (template guards, old screens).
@@ -637,7 +667,7 @@ export async function searchLeaveRuleEmployees(ctx: SessionContext, input: { com
     const rows = Array.from(await tx.execute<LeaveRuleEmployee>(sql`select e.id, p.full_name as name, e.employee_code as "employeeCode",
        co.legal_name as company, e.terminated_on as "terminatedOn"
      from employment e join person p on p.id = e.person_id join company co on co.id = e.company_id
-     where e.company_id = any(${uuidArrayParam(companyIds)}) and e.company_id = any((select app.admin_company_ids())::uuid[])
+     where e.company_id = any(${uuidArrayParam(companyIds)}) and e.company_id = any((select ${WORKFORCE_VIEW_COMPANIES})::uuid[])
       ${query ? sql`and (p.full_name ilike ${pattern} or e.employee_code ilike ${pattern})` : sql``}
       ${after ? sql`and (p.full_name, e.id) > (${after.name}::text, ${after.id}::uuid)` : sql``}
      order by p.full_name, e.id limit ${LEAVE_RULE_EMPLOYEE_PAGE + 1}`));
@@ -673,12 +703,13 @@ export type LeaveRuleCatalogue = {
 /** The option lists of the "Who it applies to" picker: the same lists, from the same owners, as the Attendance
  *  workflow form (core/attendance-workflow.ts attendanceWorkflowCatalogueTx — the attendance pack's implementation,
  *  which Leave may not import), plus grade groups. The companies are the tenant's; labels are those any of the
- *  administrator's companies may use. Eight reads whatever the number of leave types. */
+ *  companies whose staff the administrator may view may use. Eight reads whatever the number of leave types. */
 export async function leaveRuleCatalogue(ctx: SessionContext): Promise<LeaveRuleCatalogue> {
   return withTenant(ctx, async (tx) => {
     const companies = await tx.select({ id: company.id, name: company.legalName }).from(company).orderBy(asc(company.legalName), asc(company.id));
-    const [admin] = await tx.execute<{ ids: string[] | null }>(sql`select app.admin_company_ids() as ids`);
-    const ids = admin?.ids?.length ? admin.ids : companies.map((c) => c.id);
+    const [admin] = await tx.execute<{ ids: string[] | null }>(sql`select ${WORKFORCE_VIEW_COMPANIES} as ids`);
+    // An administrator whose Workforce view is denied gets no labels, as the employee search gives no staff.
+    const ids = admin?.ids ?? [];
     const departments = await tx.select({ id: department.id, name: department.name }).from(department)
       .where(and(isNull(department.archivedAt), visibleLabelIdsCondition(department, 'department', ids))).orderBy(asc(department.name));
     const businessUnits = await tx.select({ id: businessUnit.id, name: businessUnit.name }).from(businessUnit)

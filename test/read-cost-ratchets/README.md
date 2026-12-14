@@ -42,3 +42,11 @@ converted, and is then removed like any other entry.
   built, and no set-based admin-scope reader outside the primitive list exists yet (access-primitive sweep, Part 1
   point 2). Owner decision, 14 December 2026: "Go with A" (option A of the d2736b4c ratchet fix). Convert it when the
   memoised administration scope lands.
+
+- `function-authority.json`: `app.leave_approval_rule_company_in_use(uuid) | is_admin_for` (board d2736b4c part 2,
+  migration 8990, PR 481). The company-reference check of `core/company-refs.ts`, called once for one company by the
+  company delete panel, in the same form as the `*_company_in_use` functions already listed (for example
+  `app.ai_assistance_company_in_use`). Main gained this ratchet (PR 475) on 14 December 2026 after the function was
+  built, and no set-based admin-scope reader outside the primitive list exists yet (access-primitive sweep, Part 1
+  point 2). Owner decision, 14 December 2026: "Go with A" (option A of the d2736b4c ratchet fix). Convert it with
+  its siblings when the memoised administration scope lands.

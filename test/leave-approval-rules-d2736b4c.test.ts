@@ -28,7 +28,9 @@ import {
 } from '../core/leave-approval-template';
 import { createLeaveApprovalRule } from '../core/leave-approval-policy';
 import { ASSIGNMENTS_MOVED_MESSAGE } from '../core/leave-approval-cutover';
-import { LeaveRuleError, convertLeaveApprovalRules, saveLeaveApprovalRules } from '../core/leave-approval-rules';
+import { LeaveRuleError, convertLeaveApprovalRules, leaveRuleCatalogue, loadLeaveTypeRulesView, saveLeaveApprovalRules, searchLeaveRuleEmployees } from '../core/leave-approval-rules';
+import { accessConfigurationStore } from '../core/access-configuration-store';
+import { previewAccessConfiguration, saveAccessConfiguration } from '../core/access-configuration';
 import type { LeaveRuleDraft } from '../lib/leave-approval-rules';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
@@ -200,10 +202,18 @@ describe('d2736b4c part 2 — the list checks and the company scope', () => {
     expect(added.changed).toBe(3);
     const afterB = await currentRules();
     expect(afterB.map((r) => r.priority)).toEqual([1, 2, 3, 4]);
+    // Row security decides the scope (owner decision 14 Dec 2026, option A); the service reads no admin scope itself.
+    // Supersede path: company A's rule is invisible to B's update, so fewer rows change than were asked for.
     const changeA = asDrafts(afterB).map((d, i) => (i === 0 ? { ...d, criteria: { departmentIds: [b.deptB] } } : d));
     expect((await refusal(save(onlyB, changeA, basisOf(afterB)))).code).toBe('scope');
     const removeA = asDrafts(afterB).slice(1);
     expect((await refusal(save(onlyB, removeA, basisOf(afterB)))).code).toBe('scope');
+    // Insert path: a new rule naming company A fails the insert's WITH CHECK (42501).
+    const addA = [...asDrafts(afterB), { ...rule(5, [b.companyId], { departmentIds: [b.deptB] }) }];
+    expect((await refusal(save(onlyB, addA, basisOf(afterB)))).code).toBe('scope');
+    const addBoth = [...asDrafts(afterB), { ...rule(5, [b.companyId, companyB], { departmentIds: [deptB1] }) }];
+    expect((await refusal(save(onlyB, addBoth, basisOf(afterB)))).code).toBe('scope');
+    expect(await currentRules(), 'every refused save rolled back').toEqual(afterB);
     // Row security refuses the same write made directly.
     const refused = await withTenant(onlyB, (tx) => tx.update(schema.leaveApprovalRule).set({ supersededAt: sql`now()` })
       .where(eq(schema.leaveApprovalRule.lineageId, afterB[0].lineageId)).returning({ id: schema.leaveApprovalRule.id }));
@@ -227,5 +237,37 @@ describe('d2736b4c part 2 — the list checks and the company scope', () => {
       value = (value as { cause?: unknown }).cause;
     }
     expect(message).toMatch(/retained by a leave approval rule/);
+  }, 120_000);
+});
+
+describe('d2736b4c part 2 — the employee search, picker labels and lock read Workforce view (owner decision 14 Dec 2026, option A)', () => {
+  const restore = () => owner.db.execute(sql`update access_capability set supported=false,bindings='[]'::jsonb where id='workforce.view'`);
+  afterAll(restore);
+  it('an administrator whose Workforce view is denied gets no staff, no labels and only locked rows', async () => {
+    await restore();
+    await convertLeaveApprovalRules(ctx(), { apply: true });
+    const staff = await hire('Fictional Searchable', b.companyId, b.deptA);
+    const other = await hire('Fictional Other Company Staff', companyB, deptB1);
+    const admin = (): SessionContext => ({ ...adminCtx(b), grants: [{ role: 'hr_admin', companyId: null }] });
+    const search = async () => (await searchLeaveRuleEmployees(admin(), { companyIds: [b.companyId, companyB], query: 'Fictional', after: null })).rows.map((r) => r.id).sort();
+    const deny = async (companyId: string) => {
+      const before = await withTenant(admin(), (tx) => accessConfigurationStore.loadCurrent(tx, admin()));
+      const edit = { expectedRevision: before.snapshot.revision, command: { kind: 'setOverride' as const, userId: b.adminUserId, capabilityId: 'workforce.view', companyId, effect: 'deny' as const } };
+      const preview = await previewAccessConfiguration(admin(), edit, accessConfigurationStore);
+      await saveAccessConfiguration(admin(), { ...edit, previewFingerprint: preview.fingerprint }, accessConfigurationStore);
+    };
+    expect(await search(), 'non-vacuous before the override').toEqual([staff.employmentId, other.employmentId].sort());
+    expect((await loadLeaveTypeRulesView(admin())).adminCompanyIds).toEqual([b.companyId, companyB].sort());
+    expect((await leaveRuleCatalogue(admin())).departments.length).toBeGreaterThan(0);
+
+    await owner.db.execute(sql`update access_capability set supported=true,bindings='[{"owner":"canonical-photo-independent-purpose-fixture","operation":"read"}]'::jsonb where id='workforce.view'`);
+    await deny(b.companyId);
+    expect(await search(), 'one company denied: its staff are gone').toEqual([other.employmentId]);
+    expect((await loadLeaveTypeRulesView(admin())).adminCompanyIds, 'its rows show as locked').toEqual([companyB]);
+    await deny(companyB);
+    expect(await search(), 'every company denied: nothing').toEqual([]);
+    expect((await loadLeaveTypeRulesView(admin())).adminCompanyIds).toEqual([]);
+    expect((await leaveRuleCatalogue(admin())).departments, 'no labels').toEqual([]);
+    await restore();
   }, 120_000);
 });
