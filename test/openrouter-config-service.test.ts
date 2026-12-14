@@ -1,50 +1,68 @@
-/** Real config/RLS controls authored UNRUN; requires coordinated options migration. No provider calls. */
+/** Real config/RLS controls authored UNRUN. No provider calls.
+ * AI-native S8 (ADR-0023 addendum): the OpenRouter account, its approved routes and model are AI HR's operator settings
+ * (server configuration). A company's OpenRouter key and routes are refused on the server and never used. */
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { getAiConfigView, resolveActiveAiConfig, saveAiProviderConfig, setActiveProvider } from '../core/ai-config';
-import { activateSyntheticCandidate } from './provider-evaluation-fixture';
+import { encryptSecret } from '../lib/ai/crypto';
 import { readOpenRouterOptions } from '../lib/ai/providers/openrouter-configuration';
+import { clearOperatorAiAccount, stubOperatorAiAccount } from './helpers/operator-ai-account';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 let b:Base;
-beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-local-options-test-passphrase');await migrateTestDb();});
-beforeEach(async()=>{await resetDb();b=await seedBase();});afterAll(async()=>{await closeAll();vi.unstubAllEnvs();});
+beforeAll(async()=>{await migrateTestDb();});
+beforeEach(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-local-options-test-passphrase');clearOperatorAiAccount();await resetDb();b=await seedBase();});
+afterEach(()=>{vi.unstubAllEnvs();});afterAll(async()=>{await closeAll();});
 const options=()=>readOpenRouterOptions({version:1,routing:{allowedProviders:['approved-a','approved-b'],allowFallbacks:false,sort:'latency'}});
-const key='fixture-openrouter-key-XYZ9';
-describe('tenant OpenRouter configuration ownership',()=>{
- it('stores a write-only tenant key and explicit routes, stays inactive until requested, and resolves the frozen v2 config',async()=>{
-  const ctx=adminCtx(b);await saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/model',apiKey:key,providerOptions:options()});
-  const view=await getAiConfigView(ctx), row=view.providers.find(p=>p.provider==='openrouter');
-  expect(row).toMatchObject({configured:true,isActive:false,keyLast4:'XYZ9',providerOptions:options()});expect(JSON.stringify(view)).not.toContain(key);
-  await expect(setActiveProvider(ctx,{provider:'openrouter'})).rejects.toThrow();
-  await activateSyntheticCandidate(ctx);
-  const resolved=await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx));expect(resolved?.provider).toBe('openrouter');expect(resolved?.apiKey).toBe(key);expect(resolved?.providerOptions).toEqual(options());
-  const other=await seedBase();const foreign=await withTenant(adminCtx(other),tx=>tx.execute(sql`select provider from app.ai_active_provider_config_v2()`));expect(foreign).toHaveLength(0);
+const key='fixture-openrouter-key-XYZ9',operatorKey='fictional-operator-openrouter-key';
+const operator=(model='fictional/model')=>stubOperatorAiAccount({provider:'openrouter',model,apiKey:operatorKey,allowedProviders:['approved-a','approved-b']});
+const events=()=>owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.tenantId,b.tenantId)).orderBy(schema.domainEvent.id);
+describe('OpenRouter configuration ownership after S8',()=>{
+ it('refuses a company OpenRouter key and routes, and resolves AI HR’s operator account with its approved routes for every company',async()=>{
+  const ctx=adminCtx(b);operator();
+  await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/model',apiKey:key,providerOptions:options()})).rejects.toMatchObject({reason:'operator_account'});
+  await expect(setActiveProvider(ctx,{provider:'openrouter'})).rejects.toMatchObject({reason:'operator_account'});
+  const view=await getAiConfigView(ctx);
+  expect(view).toEqual({operator:{provider:'openrouter',label:'OpenRouter',model:'fictional/model',chatAvailable:true},legacyKeyStored:false});expect(JSON.stringify(view)).not.toContain(operatorKey);
+  const resolved=await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx));
+  expect(resolved).toMatchObject({provider:'openrouter',model:'fictional/model',apiKey:operatorKey});expect(resolved?.providerOptions).toEqual(options());
+  const other=await seedBase(),theirs=await withTenant(adminCtx(other),tx=>resolveActiveAiConfig(tx,adminCtx(other)));
+  expect(theirs).toMatchObject({provider:'openrouter',model:'fictional/model',apiKey:operatorKey});expect(theirs?.providerOptions).toEqual(options());
+  // A key one company stored before S8 stays invisible to another company's restricted resolver.
+  await owner.db.insert(schema.aiProviderConfig).values({tenantId:b.tenantId,provider:'openrouter',model:'fictional/legacy',providerOptions:options() as unknown as Record<string,unknown>,
+   apiKeyCiphertext:encryptSecret(key,b.tenantId),keyLast4:'XYZ9',isActive:true});
+  const foreign=await withTenant(adminCtx(other),tx=>tx.execute(sql`select provider from app.ai_active_provider_config_v2()`));expect(foreign).toHaveLength(0);
+  expect(await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx))).toMatchObject({model:'fictional/model',apiKey:operatorKey});
  });
- it('saves narrow :free syntax as an inactive unevaluated candidate without asserting live route capability',async()=>{
-  const ctx=adminCtx(b);await saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/model:free',apiKey:key,providerOptions:options()});
-  const before=await getAiConfigView(ctx);expect(before.providers.find(p=>p.provider==='openrouter')).toMatchObject({configured:true,isActive:false});
-  await expect(setActiveProvider(ctx,{provider:'openrouter'})).rejects.toThrow();
-  for(const model of ['fictional/model:online','fictional/model:nitro','fictional/model:free:online','openrouter/free'])await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model})).rejects.toThrow();
-  expect(await getAiConfigView(ctx)).toEqual(before);expect(await withTenant(ctx,tx=>tx.execute(sql`select id from public.ai_provider_config where tenant_id=${b.tenantId}::uuid and provider='openrouter' and is_active`))).toHaveLength(0);
+ it('accepts the narrow :free operator model syntax, and treats an automatic or suffixed router model as AI unavailable',async()=>{
+  const ctx=adminCtx(b);operator('fictional/model:free');
+  expect(await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx))).toMatchObject({provider:'openrouter',model:'fictional/model:free'});
+  for(const model of ['fictional/model:online','fictional/model:nitro','fictional/model:free:online','openrouter/free','openrouter/auto']){
+   operator(model);
+   expect(await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx))).toBeNull();
+   expect(await getAiConfigView(ctx)).toEqual({operator:null,legacyKeyStored:false});
+   await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model})).rejects.toMatchObject({reason:'operator_account'});
+  }
+  expect(await withTenant(ctx,tx=>tx.execute(sql`select id from public.ai_provider_config where tenant_id=${b.tenantId}::uuid and provider='openrouter'`))).toHaveLength(0);
  });
- it('preserves the existing key/routes on model-only saves and refuses malformed routing without a write/event',async()=>{
-  const ctx=adminCtx(b);await saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/model',apiKey:key,providerOptions:options()});
-  await activateSyntheticCandidate(ctx);
-  await saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/new-model'});
-  await activateSyntheticCandidate(ctx);
-  const before=await getAiConfigView(ctx), events=await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.tenantId,b.tenantId)).orderBy(schema.domainEvent.id);
-  await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/new-model',providerOptions:{version:2,routing:options().routing}})).rejects.toThrow();
-  await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model:'openrouter/auto'})).rejects.toThrow();
-  expect(await getAiConfigView(ctx)).toEqual(before);
-  expect(await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.tenantId,b.tenantId)).orderBy(schema.domainEvent.id)).toEqual(events);
-  const resolved=await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx));expect(resolved?.apiKey).toBe(key);expect(resolved?.providerOptions).toEqual(options());
-  expect(JSON.stringify(events)).not.toContain(key);expect(JSON.stringify(events)).not.toContain('api_key_ciphertext');
+ it('refuses model-only and malformed-routing company saves without a write or event; malformed operator routing makes AI unavailable',async()=>{
+  const ctx=adminCtx(b);operator();const before=await events();
+  await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/new-model'})).rejects.toMatchObject({reason:'operator_account'});
+  await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model:'fictional/new-model',providerOptions:{version:2,routing:options().routing}})).rejects.toMatchObject({reason:'operator_account'});
+  await expect(saveAiProviderConfig(ctx,{provider:'openrouter',model:'openrouter/auto'})).rejects.toMatchObject({reason:'operator_account'});
+  expect(await events()).toEqual(before);
+  expect(await owner.db.select().from(schema.aiProviderConfig).where(eq(schema.aiProviderConfig.tenantId,b.tenantId))).toEqual([]);
+  const resolved=await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx));expect(resolved?.apiKey).toBe(operatorKey);expect(resolved?.providerOptions).toEqual(options());
+  for(const [name,value] of [['AI_OPENROUTER_ALLOW_FALLBACKS','sometimes'],['AI_OPENROUTER_SORT','fastest'],['AI_OPENROUTER_ALLOWED_PROVIDERS',''],['AI_OPENROUTER_ALLOWED_PROVIDERS','Not A Slug!'],['AI_OPENROUTER_MODEL','']] as const){
+   operator();vi.stubEnv(name,value);
+   expect(await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx))).toBeNull();
+  }
+  expect(JSON.stringify(await events())).not.toContain(key);expect(JSON.stringify(await events())).not.toContain(operatorKey);
  });
  it('refuses stale revoked group authority and company-scoped HR authority despite posted/retained admin roles',async()=>{
-  const ctx=adminCtx(b);await owner.db.delete(schema.roleAssignment).where(and(eq(schema.roleAssignment.tenantId,b.tenantId),eq(schema.roleAssignment.appUserId,b.adminUserId)));
+  const ctx=adminCtx(b);operator();await owner.db.delete(schema.roleAssignment).where(and(eq(schema.roleAssignment.tenantId,b.tenantId),eq(schema.roleAssignment.appUserId,b.adminUserId)));
   const command={provider:'openrouter',model:'fictional/model',apiKey:key,providerOptions:options()};
   await expect(saveAiProviderConfig(ctx,command)).rejects.toThrow();
   await expect(withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx))).rejects.toThrow();
