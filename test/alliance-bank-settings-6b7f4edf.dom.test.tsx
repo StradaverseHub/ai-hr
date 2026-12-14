@@ -4,7 +4,7 @@ import {describe,it,expect,vi,afterEach} from 'vitest';
 import {render,cleanup} from '@testing-library/react';
 import {NextIntlClientProvider} from 'next-intl';
 import {CompanyPanel,type PanelCompany,type PanelBankProfile} from '../components/company-panel';
-import {captureAiReviewScreenshots} from './helpers/ai-review-screenshots';
+import {aiReviewDomHtml,captureAiReviewScreenshots} from './helpers/ai-review-screenshots';
 import en from '../messages/en.json';import ms from '../messages/ms.json';import zh from '../messages/zh.json';import viLocale from '../messages/vi.json';import ta from '../messages/ta.json';import th from '../messages/th.json';
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh(){},push(){},replace(){}}),usePathname:()=>'/admin/organization/fictional',useSearchParams:()=>new URLSearchParams()}));
 const company:PanelCompany={id:'fictional-company',name:'Fictional Manufacturing Sdn Bhd',country:'MY',currency:'MYR',registrationNo:null,companyLabel:'FICT',industry:null,website:null,businessType:null,addressLine1:null,addressLine2:null,addressLine3:null,city:null,state:null,addressCountry:null,postcode:null,phone:null,fax:null,archivedAt:null,deleteBlockedBy:null,canDelete:true,parentId:null,hasLogo:false,defaultPayrollCycle:'Monthly'};
@@ -28,7 +28,8 @@ describe('Alliance Bank file settings (6b7f4edf)',()=>{
   expect(fieldset!.querySelector<HTMLInputElement>('input[name="requirePayeeIdCheck"]')?.checked).toBe(false);
   expect(container.querySelector('input[name="maybankSettingsPresent"]')).toBeNull();
   expect(errors).toEqual([]);
-  await captureAiReviewScreenshots(container.innerHTML,locale,'alliance-settings','Real company panel; fictional values; Alliance settings defaults; no bank upload or installed journey');
+  // aiReviewDomHtml keeps the live select values (the Alliance bank, each category's output) in the captured page.
+  await captureAiReviewScreenshots(aiReviewDomHtml(container),locale,'alliance-settings','Real company panel; fictional values; Alliance settings defaults; no bank upload or installed journey');
  },120000);
  it('shows the saved choices of this account',()=>{
   const errors:unknown[]=[];const {container}=panel('en',en,{...base,requirePayeeIdCheck:true,alliancePaymentSettings:{version:1,salaryFileType:'sbp',description:'WAGES',formats:{salary:'text',kwsp:null,socso:null,eis:null,lhdn:null,zakat:null}}},errors);
