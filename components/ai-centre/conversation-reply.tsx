@@ -19,7 +19,7 @@ import { ReplyMarkdown, type ReplyLinks } from './reply-markdown';
 import { ImportProposalCard } from './import-proposal-card';
 import { CHAT_IMPORT_ACTION } from '@/lib/chat-import';
 
-/** AI-native S6b review: the privacy notices a turn may record (core/harness/runner.ts privacyNotice, kept in its trace),
+/** AI-native S6b review: the privacy notices a turn may record (the harness runner's privacyNotice, kept in its trace),
  * each a messages key under aiCentre.conversation.privacy. Read from the trace as a key only, never as text the turn made. */
 const PRIVACY_NOTICES = ['strict', 'unavailable'] as const;
 function privacyNoticeOf(turn: ConversationTurn): (typeof PRIVACY_NOTICES)[number] | null {

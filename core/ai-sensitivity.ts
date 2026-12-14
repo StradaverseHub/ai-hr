@@ -152,7 +152,7 @@ export async function readAiTypeNameMarksTx(tx: Tx, tenantId: string): Promise<r
  * Part B review (blocker 2), for the AI turn: whether a turn in `companyId`'s chat must send no names. Strict when the
  * chat's company is strict, or when a strict company is one the caller administers by app.is_admin_for: an hr_admin or
  * super_admin grant on that company, on an ancestor of it, or group-wide. That is the predicate that decides whose names
- * an administrator's turn may send (core/harness/tools.ts administeredEmployments, review M15), so the turn is strict
+ * an administrator's turn may send (the harness tools' administeredEmployments, review M15), so the turn is strict
  * wherever it could name someone of a strict company, and an employee's or a manager's grant widens nothing. ONE
  * statement in the caller's transaction (none when the id is malformed, which counts as strict); a failed or malformed
  * answer throws, and the harness treats that as strict.
