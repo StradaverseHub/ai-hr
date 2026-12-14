@@ -53,9 +53,10 @@ const text = (value: string | undefined, max: number) => {
   return trimmed ? trimmed.slice(0, max) : null;
 };
 /** Filters as the definer parameters. ILIKE wildcards in typed text match literally. */
+// Dates go as ISO text: the driver does not serialise a Date parameter (run 49273161528 failed on the date filter).
 function params(f: ErrorRecordFilters) {
   const literal = (value: string | null) => value?.replace(/[\\%_]/g, m => `\\${m}`) ?? null;
-  return sql`${f.search ?? null}::text, ${f.from ?? null}::timestamptz, ${f.to ?? null}::timestamptz,
+  return sql`${f.search ?? null}::text, ${f.from?.toISOString() ?? null}::timestamptz, ${f.to?.toISOString() ?? null}::timestamptz,
     ${f.module && /^[a-z][a-z0-9-]{0,39}$/.test(f.module) ? f.module : null}::text,
     ${literal(text(f.route, 200))}::text,
     ${f.kind && (ERROR_KINDS as readonly string[]).includes(f.kind) ? f.kind : null}::text,

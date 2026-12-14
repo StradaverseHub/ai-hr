@@ -50,8 +50,8 @@ error object. Administrators had nowhere to look up what a person saw.
 - **Retention.** The plan proposes 12 months, then automatic deletion with the record's notes. No deletion job is built
   until the owner confirms the period.
 - **Raw database error object in the log.** Removed per the plan. Confirm no operator procedure relied on it.
-- **Definition of done.** The page ships with its guide link; its semantic read and corpus turn are listed as a gap
-  beside Role / User Groups, pending the owner's decision.
+- **Definition of done (decided 14 December 2026, "List like siblings").** The page ships with its guide link; its
+  semantic read and corpus turn are listed as a gap beside Role / User Groups, so no new AI purpose is added.
 
 ## Consequences
 

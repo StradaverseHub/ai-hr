@@ -54,7 +54,7 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // change (361/350/232/4/344 then). See docs/adr/2026-12-04-business-unit-owned-by-organization-page.md, "Reversed".
 // Board a9cfdca9 (Role / User Groups page, pending owner decision): page:/admin/security-center/roles, +1 entry
 // (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside the other Security Center pages.
-// Board a8305c22 (Search Error ID, pending owner decision): page:/admin/security-center/errors, +1 entry (semantic, corpus;
+// Board a8305c22 (Search Error ID, owner exception 14 Dec 2026, "List like siblings"): page:/admin/security-center/errors, +1 entry (semantic, corpus;
 // its guide gap is closed by admin-users-roles-audit) beside Role / User Groups.
 const CEILING={entries:364,semantic:353,guide:232,readiness:4,corpus:347} as const;
 
