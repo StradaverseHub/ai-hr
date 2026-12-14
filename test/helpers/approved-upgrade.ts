@@ -729,7 +729,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
  '8940_account_access_reasons':'67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1',
- '9090_error_record':'667605048e04977e4fe9659dbe734b69cbac55e03550b7e4311ef0e8e48ffbaf',
+ '9090_error_record':'57c1dc1f242742349a7ada704c1a86e5cbda75733b5d87a7c435f8391141f00b',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -42,6 +42,8 @@ create index error_record_tenant_legacy on app.error_record(tenant_id,legacy_ref
 --> statement-breakpoint
 create index error_record_own_digest on app.error_record(tenant_id,user_id,digest_hash,last_seen_at desc) where digest_hash is not null;
 --> statement-breakpoint
+create index error_record_tenant_company on app.error_record(tenant_id,company_id) where company_id is not null;
+--> statement-breakpoint
 alter table app.error_record enable row level security;
 --> statement-breakpoint
 revoke all on app.error_record from public,ai_hr_app;
@@ -129,6 +131,18 @@ $$;
 revoke all on function app.error_record_own_id(text) from public;
 --> statement-breakpoint
 grant execute on function app.error_record_own_id(text) to ai_hr_app;
+--> statement-breakpoint
+-- Company delete (core/company-refs.ts): whether an error record names the company. Only the boolean, never the record.
+-- A company with records always has employments too (the company is the account's employment's), so this refuses
+-- nothing the employee check would allow.
+create function app.error_record_company_in_use(p_company uuid) returns boolean
+language sql stable security definer set search_path=pg_catalog,public,pg_temp as $$
+ select exists(select 1 from app.error_record r where r.tenant_id=app.current_tenant_id() and r.company_id=p_company)
+$$;
+--> statement-breakpoint
+revoke all on function app.error_record_company_in_use(uuid) from public;
+--> statement-breakpoint
+grant execute on function app.error_record_company_in_use(uuid) to ai_hr_app;
 --> statement-breakpoint
 -- Search Error ID is for the tenant's group administrators (the people who manage Password Policy).
 create function app.error_record_reader_assert() returns void

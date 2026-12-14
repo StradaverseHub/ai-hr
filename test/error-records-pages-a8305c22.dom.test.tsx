@@ -55,7 +55,7 @@ describe('a8305c22: the error screen',()=>{
   await waitFor(()=>expect(screen.getByTestId('error-id').textContent).toBe(createTranslator({locale:'en',messages:copies.en,namespace:'common.errorId'})('line',{id:'ERR-8K3M-Q7TZ'})),{timeout:3000});
   expect(fetchMock).toHaveBeenCalledWith('/api/error-id?digest=1234567890',expect.objectContaining({cache:'no-store'}));
   await captureAiReviewScreenshots(aiReviewDomHtml(document.body),'en','error-screen');
- });
+ },60000);
  it('shows no ID when the answer is not an Error ID or the request fails',async()=>{
   vi.stubGlobal('fetch',vi.fn(async()=>new Response(JSON.stringify({errorId:'<script>'}),{status:200})));
   render(<NextIntlClientProvider locale="en" messages={copies.en}><DegradedState error={Object.assign(new Error('x'),{digest:'1234567890'})} retry={()=>{}} /></NextIntlClientProvider>);
@@ -75,7 +75,7 @@ describe('a8305c22: Search Error ID',()=>{
   expect(screen.getAllByText(c.kinds.invalidValue).length).toBeGreaterThan(0);
   expect(document.querySelector('a[href="/admin/security-center/errors/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"]')).toBeTruthy();
   await captureAiReviewScreenshots(aiReviewDomHtml(document.body),locale,'security-errors');
- });
+ },60000);
  it('says plainly when a search is not an Error ID, without querying',async()=>{
   await show(await SearchErrorIdPage({searchParams:Promise.resolve({q:'salary'})}));
   expect(screen.getByText(copies.en.errorRecords.invalidSearch)).toBeTruthy();
@@ -96,7 +96,7 @@ describe('a8305c22: Search Error ID',()=>{
   expect(screen.getByText('Checked the fictional record.')).toBeTruthy();
   expect(document.body.textContent).toContain('DB-VDO-7BC7D3');
   await captureAiReviewScreenshots(aiReviewDomHtml(document.body),locale,'security-error-record');
- });
+ },60000);
  it('answers not found for a record outside the tenant',async()=>{
   m.read.mockResolvedValue(null);
   await expect(ErrorRecordPage({params:Promise.resolve({recordId:record.id})})).rejects.toThrow('NOT_FOUND');

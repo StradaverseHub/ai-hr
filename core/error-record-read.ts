@@ -75,7 +75,7 @@ const toRow = (r: RawRow): ErrorRecordRow => ({
 });
 
 /** One keyset page (newest first) with a capped count: two statements in one transaction. */
-export function searchErrorRecords(session: SessionContext, f: ErrorRecordFilters,
+export async function searchErrorRecords(session: SessionContext, f: ErrorRecordFilters,
   q: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>): Promise<{rows: ErrorRecordRow[]} & KeysetRead> {
   assertReader(session);
   if (!Number.isSafeInteger(q.limit) || q.limit < 1 || q.limit > 200) throw new RangeError('Invalid error record page');
@@ -102,14 +102,14 @@ export function searchErrorRecords(session: SessionContext, f: ErrorRecordFilter
 }
 
 /** The modules that have records (Module filter). */
-export function errorRecordModules(session: SessionContext): Promise<string[]> {
+export async function errorRecordModules(session: SessionContext): Promise<string[]> {
   assertReader(session);
   return withTenant(session, async tx => Array.from(await tx.execute<{module: string}>(sql`select module from app.error_record_modules()`)).map(r => r.module),
     {readOnlySnapshot: true});
 }
 
 /** One record by its row id or its Error ID / legacy reference, with its notes oldest first; null when not the tenant's. */
-export function readErrorRecord(session: SessionContext, key: {id?: string; search?: string}): Promise<{record: ErrorRecordDetail; notes: ErrorRecordNote[]} | null> {
+export async function readErrorRecord(session: SessionContext, key: {id?: string; search?: string}): Promise<{record: ErrorRecordDetail; notes: ErrorRecordNote[]} | null> {
   assertReader(session);
   const id = key.id && UUID.test(key.id) ? key.id : null;
   const search = key.search ?? null;

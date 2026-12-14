@@ -143,9 +143,11 @@ export type CaptureRow = {errorId: string; legacyRef: string | null; source: Err
 export type CaptureWriter = (subject: SessionContext, row: CaptureRow, occurrences: number) => Promise<void>;
 const defaultWriter: CaptureWriter = async (subject, row, occurrences) => {
   const [{withTenant}, {sql}] = await Promise.all([import('../db/client'), import('drizzle-orm')]);
+  // Roles are closed names (checked when the row is built), so a plain array literal is safe; drizzle would expand a JS
+  // array into a row of parameters.
   await withTenant(subject, tx => tx.execute(sql`select app.error_record_capture(${row.errorId}, ${row.legacyRef}, ${row.source}, ${row.kind},
     ${row.reason}, ${row.module}, ${row.route}, ${row.action}, ${row.digestHash}, ${row.fingerprint}, ${row.appVersion},
-    ${row.roles}::text[], ${occurrences}::integer)`));
+    ${`{${row.roles.join(',')}}`}::text[], ${occurrences}::integer)`));
 };
 let writer: CaptureWriter = defaultWriter;
 /** Tests only: swap the database write (restore with no argument). */

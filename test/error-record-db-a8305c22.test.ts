@@ -59,9 +59,11 @@ type Key='page'|'detail'|'reviewErrorRecordAction';
 /** Recorded budgets: the largest (transactions, statements) measured over every case below. Budgets only go down;
  * raising one needs an ADR note. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- page:{transactions:4,statements:24},
- detail:{transactions:2,statements:14},
- reviewErrorRecordAction:{transactions:1,statements:8},
+ // Measured on the CI runner (alpha-focused-checks run 49268862255): the list is 3 transactions and 7 statements
+ // (modules, the company list, one page and its capped count); one record 1 and 3; a review 1 and 2.
+ page:{transactions:3,statements:7},
+ detail:{transactions:1,statements:3},
+ reviewErrorRecordAction:{transactions:1,statements:2},
 };
 const RECORDS=3000;
 let b:Base,fixture:ScaleFixture,otherTenant:string,otherRecord:{id:string;errorId:string};
@@ -218,7 +220,7 @@ async function measure<T>(key:Key,label:string,session:SessionContext,work:()=>P
 /** The rendered list's Error IDs, in order (each row links to its record). */
 function renderedIds(tree:unknown):string[]{
  const json=JSON.stringify(tree);
- return [...json.matchAll(/ERR-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}/g)].map(m=>m[0]).filter((id,i,all)=>all.indexOf(id)===i);
+ return [...json.matchAll(/ERR-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}/g)].map(m=>m[0]).filter((id,i,all)=>id!=='ERR-8K3M-Q7TZ'&&all.indexOf(id)===i); // the search box's example is not a row
 }
 
 describe('a8305c22: read budgets at group scale',()=>{

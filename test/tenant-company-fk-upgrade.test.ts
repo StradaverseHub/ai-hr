@@ -1982,6 +1982,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.error_record_detail(uuid,text)',app:true},
    {fn:'app.error_record_notes(uuid)',app:true},
    {fn:'app.error_record_review(uuid,text,text,text)',app:true},
+   {fn:'app.error_record_company_in_use(uuid)',app:true},
    {fn:'app.error_record_guard()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
