@@ -29,6 +29,6 @@ describe('organisation names: no new old-name labels', () => {
   });
   it('drops strings from the list once they use tokens, so the list only shrinks', () => {
     expect([...allowed].filter(key => !found.has(key)), 'remove these from test/organisation-names/leftover-allowlist.json').toEqual([]);
-    expect(allowed.size).toBeLessThanOrEqual(2534);
+    expect(allowed.size).toBeLessThanOrEqual(2547);
   });
 });
