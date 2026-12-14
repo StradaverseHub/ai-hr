@@ -1,7 +1,7 @@
 # ADR access-primitive sweep Part 1.1: precomputed fast path inside `app.access_workforce_company`, 14 December 2026
 
 Reserve `9170_access_workforce_company_fast_path`, journal index `12570`, timestamp `1795495009170`, SQL SHA-256
-`b3d9a5323ed2d2840cc2ee4e9956b5c9a64ac63e5e05c7cfab3a4bff392cb9bc`. Number given by the staging release coordinator on
+`84afdb6135611d6012927e81734a6a3a486835e3e22ae180ac649f6dc25cfe04`. Number given by the staging release coordinator on
 14 December 2026 (free in history, open branches and this file). It replaces two reservations, neither installed and
 both released: `9050_access_workforce_company_fast_path` (index `12450`, timestamp `1795495009050`, SHA-256
 `80375567f7b0d90efddd825417ef7061d18f74ddb5398bc60cd51b06bd5255ef`) and `9130_access_workforce_company_fast_path`

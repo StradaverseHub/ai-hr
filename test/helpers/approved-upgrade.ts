@@ -764,7 +764,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8880_reward_cycle_timeline':'b94372b477e38aee753db139e491f87c665abba5a51a7660c89700e987269879',
  '8910_overtime_line_quantity':'2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5',
  '9010_reward_access_single_owner':'4b915e9004835dd7606289570f8151acf801f1be4d083698ab3268aa71ca06cf',
- '9170_access_workforce_company_fast_path':'b3d9a5323ed2d2840cc2ee4e9956b5c9a64ac63e5e05c7cfab3a4bff392cb9bc',
+ '9170_access_workforce_company_fast_path':'84afdb6135611d6012927e81734a6a3a486835e3e22ae180ac649f6dc25cfe04',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

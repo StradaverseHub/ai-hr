@@ -17,8 +17,11 @@
 -- STABLE, COST 100, ROWS, PARALLEL UNSAFE, the search_path setting, the owner and the grants stay as installed (checked
 -- below), so every caller, plan and planner estimate is unchanged by construction: the function was never inlinable
 -- (SECURITY DEFINER with SET), stays opaque and is still called once per row. The new body is PL/pgSQL:
+--   IF NOT coalesce(capability check, true) THEN RETURN false; END IF;
 --   IF <the step serves this session> THEN RETURN capability check AND (<fast>); END IF;
 --   RETURN capability check AND (<the previous body, unchanged>);
+-- (the first line keeps the previous function's short cut: any other capability is false before anything is read; a
+-- NULL capability still goes through, so its answer is the previous one, NULL or false)
 -- PL/pgSQL rather than one SQL statement (amended 14 December 2026, before any installation): many callers reach this
 -- function from inside a per-row policy or helper whose own SQL executor is rebuilt for each row (personnel_posting's
 -- read rule through app.access_workforce_employment, for one), so an SQL body is planned again on every such call. A
@@ -230,12 +233,15 @@ BEGIN
  IF md5(legacy_src) IS DISTINCT FROM '553170b575b843a2cc2aae888eeeec2d' THEN
   RAISE EXCEPTION 'access_workforce_company_legacy is not the reviewed predecessor' USING ERRCODE='55000';
  END IF;
+ IF md5(fast_src) IS DISTINCT FROM '931291777dc717e54bdbb977ad5122ae' THEN
+  RAISE EXCEPTION 'access_workforce_company_fast is not the reviewed fast branch' USING ERRCODE='55000';
+ END IF;
  IF left(legacy_src,length(head))<>head OR left(fast_src,length(head))<>head OR right(legacy_src,2)<>E';\n' OR right(fast_src,2)<>E';\n' THEN
   RAISE EXCEPTION 'Unexpected access_workforce_company helper shape' USING ERRCODE='55000';
  END IF;
  legacy_rest:=substr(legacy_src,length(head)+1,length(legacy_src)-length(head)-2);
  fast_rest:=substr(fast_src,length(head)+1,length(fast_src)-length(head)-2);
- body:=E'\nBEGIN\n IF '||serves||E' THEN\n  RETURN'||check_expr||fast_rest||E');\n END IF;\n RETURN'||check_expr||legacy_rest||E');\nEND\n';
+ body:=E'\nBEGIN\n IF NOT coalesce(p_capability IN (''workforce.view'',''workforce.maintain''),true) THEN RETURN false; END IF;\n IF '||serves||E' THEN\n  RETURN'||check_expr||fast_rest||E');\n END IF;\n RETURN'||check_expr||legacy_rest||E');\nEND\n';
  SELECT * INTO before FROM pg_catalog.pg_proc x WHERE x.oid='app.access_workforce_company(uuid,text)'::regprocedure;
  EXECUTE format('CREATE OR REPLACE FUNCTION app.access_workforce_company(p_company uuid,p_capability text) RETURNS boolean '
   'LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS %L',body);

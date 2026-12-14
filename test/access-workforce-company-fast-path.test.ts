@@ -46,9 +46,10 @@ const SERVES=`app.current_user_id() IS NOT NULL
     AND x.computed_for<=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
     AND (x.valid_until IS NULL OR (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date<x.valid_until))`;
 const UNKNOWN=randomUUID();
+let installedDef='';
 const CHECK=" p_capability IN ('workforce.view','workforce.maintain') AND (";
 /** The installed PL/pgSQL body: the serving test, then each branch behind the capability check. */
-const bodyOf=(fast:string,legacy:string)=>`\nBEGIN\n IF ${SERVES} THEN\n  RETURN${CHECK}${fast});\n END IF;\n RETURN${CHECK}${legacy});\nEND\n`;
+const bodyOf=(fast:string,legacy:string)=>`\nBEGIN\n IF NOT coalesce(p_capability IN ('workforce.view','workforce.maintain'),true) THEN RETURN false; END IF;\n IF ${SERVES} THEN\n  RETURN${CHECK}${fast});\n END IF;\n RETURN${CHECK}${legacy});\nEND\n`;
 const md5=(t:string)=>createHash('md5').update(t).digest('hex');
 
 let targets:(string|null)[]=[];
@@ -120,6 +121,7 @@ async function retrust(){
 }
 
 beforeAll(async()=>{
+ installedDef=(await owner.client<{def:string}[]>`select pg_get_functiondef('app.access_workforce_company(uuid,text)'::regprocedure) as def`)[0].def;
  await buildFixture();
  allB=(await owner.client<{id:string}[]>`select id::text as id from company where tenant_id=${b.tenantId}::uuid order by id`).map(r=>r.id);
  targets=[...allB,other.companyId,null,UNKNOWN];
@@ -136,7 +138,12 @@ beforeAll(async()=>{
  actors['session with no user']={...adminCtx(b),userId:undefined,roles:[],grants:[]} as SessionContext;
  actors['other tenant administrator']={...adminCtx(other),roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]} as SessionContext;
 },600_000);
-afterAll(async()=>{try{await setStep('legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
+afterAll(async()=>{try{
+ await setStep('legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;
+ // The cost test swaps bodies and restores the installed one; restore it here too if a failure left another in place.
+ const[now]=await owner.client<{def:string}[]>`select pg_get_functiondef('app.access_workforce_company(uuid,text)'::regprocedure) as def`;
+ if(installedDef&&now.def!==installedDef)await owner.client.unsafe(installedDef).simple();
+}finally{await teardownFixture();}});
 
 describe('access_workforce_company fast path (9170)',()=>{
  it('installs inert, keeps every attribute callers and the planner see, and assembles the body from the reviewed branches',async()=>{

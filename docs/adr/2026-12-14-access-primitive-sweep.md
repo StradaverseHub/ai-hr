@@ -163,8 +163,9 @@ so the function's SQL body is planned on every call. One statement holding both 
 
 Fix (approved 14 December 2026 under the owner's standing staging approval, within this direction): the public function
 keeps its signature, SECURITY DEFINER, pinned search_path, STABLE, COST, ROWS, owner and grants, and becomes PL/pgSQL
-with the same two reviewed branches inline: `IF <step serves> THEN RETURN check AND (<fast>); END IF; RETURN check AND
-(<previous body>);`. PL/pgSQL plans only the branch it runs and keeps that plan for the session (generic after five
+with the same two reviewed branches inline: `IF NOT coalesce(check, true) THEN RETURN false; END IF; IF <step serves>
+THEN RETURN check AND (<fast>); END IF; RETURN check AND (<previous body>);` (the first line keeps the previous short
+cut for other capabilities; independent security review: pass with notes, all three notes taken). PL/pgSQL plans only the branch it runs and keeps that plan for the session (generic after five
 executions, as the application's prepared reads force). Callers cannot tell: the function was never inlinable.
 
 Per call, µs, test fixture (70 companies), PostgreSQL 16. "Cached" is one statement calling the function per row, so
