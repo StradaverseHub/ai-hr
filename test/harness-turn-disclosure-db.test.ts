@@ -16,13 +16,16 @@
  *    setup_readiness screen their type names by it;
  *  - one tenant transaction of two statements per turn, the same for 3 types as for 300 and for any number of grants
  *    (one while a company is strict: the type names are then not read), and the type-name read is planned on the
- *    tenant indexes, not a scan of every tenant's types; the strict answer is one statement with app.is_admin_for run
- *    against every strict company of a 70-company group, timed;
+ *    tenant indexes, not a scan of every tenant's types; the strict answer is one set-based statement (the read-cost
+ *    ratchet: no per-company app.is_admin_for), tried against every strict company of a 70-company group, timed, and
+ *    the same answer as app.is_admin_for for every grant shape and chat company;
  *  - any read failure, more names than a turn reads, or a chat company id that is empty or not well formed, is the
  *    closed policy: strict, no type name, the 'unavailable' notice, never the 'strict' one.
  * Fictional data only. */
+import {readFileSync} from 'node:fs';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {eq,sql} from 'drizzle-orm';
+import {PgDialect} from 'drizzle-orm/pg-core';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {createClaimItem,createClaimType} from '../core/claims';
@@ -36,6 +39,7 @@ import {nativeToolProvider,type ToolProvider,type ToolRun} from '../core/harness
 import {FICTIONAL,fakeTools} from './harness-ratchet/fake-tools';
 import {scriptedModel} from './harness-ratchet/scripted-model';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {accessPrimitiveSites} from './helpers/read-cost-ratchet';
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 
 const failure=vi.hoisted(()=>({names:false,strict:false,overCap:false}));
@@ -286,10 +290,10 @@ describe('the read budget',()=>{
   }
   expect(released(large.result,'Fictional Bulk Leave 1')).toBe(true);expect(released(large.result,'Fictional Bulk Leave 2')).toBe(false);
  },120_000);
- it('answers strict in one statement that runs app.is_admin_for against every strict company of a 70-company group',async()=>{
+ it('answers strict in one set-based statement tried against every strict company of a 70-company group',async()=>{
   // Ten parent companies with six subsidiaries each (70). The subsidiaries of the first six parents are strict (36).
   // The caller holds company grants on the last four parents and on two of their subsidiaries: no strict company is
-  // theirs, so the answer has to try app.is_admin_for, ancestors included, against all 36 before it says not strict.
+  // theirs, so the answer has to try every grant, ancestors included, against all 36 before it says not strict.
   const parents=await owner.db.insert(schema.company).values(Array.from({length:10},(_,index)=>({tenantId:b.tenantId,legalName:'Fictional Parent '+index}))).returning({id:schema.company.id});
   const children:string[][]=[];
   for(const [index,parent] of parents.entries())
@@ -319,6 +323,48 @@ describe('the read budget',()=>{
   const turn=await observeStatements(()=>readTurnDisclosure(caller,{companyId:chat}));
   expect(turn.statements.filter(statement=>!isIdentityStatement(statement.sql))).toHaveLength(1);
   expect(turn.result).toMatchObject({strict:false,failed:false});expect(turn.result.releasedTypeNames.size).toBe(0);
+
+  // The ratchet fix (15 December 2026): the statement is set-based, and its answer is app.is_admin_for's. Over the same
+  // group, with a root above the first parent (a grant two levels up), every grant shape and chat company gives the
+  // answer the per-company predicate gives, computed here the old way, beside an expected value set out by hand.
+  expect(accessPrimitiveSites('core/ai-sensitivity.ts',readFileSync('core/ai-sensitivity.ts','utf8'))).toEqual([]);
+  const sqlText=new PgDialect().sqlToQuery(turnStrictnessQuery(chat)).sql;
+  expect(sqlText).toContain('app.current_grants()');expect(sqlText).toContain('app.is_company_descendant(s.id, a.company_id)');
+  const [root]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Group Root'}).returning({id:schema.company.id});
+  await owner.db.update(schema.company).set({parentCompanyId:root.id}).where(eq(schema.company.id,parents[0].id));
+  const shape=async(grants:SessionContext['grants'],roles:string[]):Promise<SessionContext>=>({...adminCtx(b),userId:await createAppUser(b.tenantId,null,'employee'),roles,grants} as SessionContext);
+  const shapes:Record<string,SessionContext>={
+   companyGrantsOutside:caller,
+   parentOfStrict:parentGrant,
+   rootTwoLevelsUp:await shape([{role:'hr_admin',companyId:root.id}],['hr_admin']),
+   onStrictChild:await shape([{role:'hr_admin',companyId:children[3][2]}],['hr_admin']),
+   groupWide:await shape([{role:'hr_admin',companyId:null}],['hr_admin']),
+   superAdminOnParent:await shape([{role:'super_admin',companyId:parents[4].id}],['super_admin']),
+   superAdminOutside:await shape([{role:'super_admin',companyId:parents[9].id}],['super_admin']),
+   employeeOnly:await shape([{role:'employee',companyId:null}],['employee']),
+   employeePlusAdminOfStrict:await shape([{role:'employee',companyId:null},{role:'hr_admin',companyId:children[5][5]}],['employee','hr_admin']),
+   employeePlusAdminOutside:await shape([{role:'employee',companyId:null},{role:'hr_admin',companyId:parents[8].id}],['employee','hr_admin']),
+   otherRolesOnStrict:await shape([{role:'manager',companyId:children[0][0]},{role:'payroll_partner',companyId:parents[1].id},{role:'employee',companyId:parents[2].id}],['manager','payroll_partner','employee']),
+   noGrants:await shape([],['employee']),
+  };
+  // Strict for parents[7]'s chat (not strict itself, and no strict company beneath it).
+  const expected:Record<string,boolean>={companyGrantsOutside:false,parentOfStrict:true,rootTwoLevelsUp:true,onStrictChild:true,groupWide:true,
+   superAdminOnParent:true,superAdminOutside:false,employeeOnly:false,employeePlusAdminOfStrict:true,employeePlusAdminOutside:false,otherRolesOnStrict:false,noGrants:false};
+  const chats=[parents[7].id,children[0][0],parents[0].id,root.id,b.companyId];
+  let compared=0;
+  for(const [name,ctx] of Object.entries(shapes))for(const companyId of chats){
+   const [answer,legacy]=await withTenant(ctx,async tx=>{
+    const now=await readTurnStrictnessTx(tx,companyId);
+    const [row]=await tx.execute<{strict:boolean}>(sql`select exists(select 1 from unnest(app.ai_strict_disclosure_companies(null::uuid[])) as s(id)
+     where s.id = ${companyId}::uuid or app.is_admin_for(s.id) is true) as strict`);
+    return [now,row?.strict] as const;});
+   expect(typeof legacy,name).toBe('boolean');
+   expect(answer,`${name} in ${companyId}`).toEqual({strict:legacy,anyStrict:true});
+   if(companyId===parents[7].id)expect(answer.strict,name).toBe(expected[name]);
+   if(companyId===children[0][0])expect(answer.strict,name).toBe(true);
+   compared++;
+  }
+  expect(compared).toBe(Object.keys(expected).length*chats.length);
  },300_000);
  it('reads leave types and claim items on their tenant indexes, not by scanning every tenant\'s types',async()=>{
   // Another tenant with many types, as a shared installation has: 20,000 leave types and 20,000 claim items.

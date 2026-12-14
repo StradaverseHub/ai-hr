@@ -12,7 +12,8 @@
  * - Each company's strict disclosure setting: when on, a turn about that company sends no name of any kind and the chat
  *   says what does leave. Off unless a group administrator turns it on in the AI Centre controls (no row means off). An
  *   AI turn counts as strict when its chat's company is strict, or when a strict company is one the caller administers
- *   by app.is_admin_for: the same predicate that decides whose names an administrator's turn may send (review M15), so
+ *   by app.is_admin_for's predicate, read set-based: the same predicate that decides whose names an administrator's turn
+ *   may send (review M15), so
  *   an administrator of a parent company is strict for a strict subsidiary, and a grant that releases no name (an
  *   employee's or a manager's) widens nothing. The same statement also says whether any company of the tenant is
  *   strict: a turn reads records of other companies than its chat's (who is away, a delegated decision, the person's own
@@ -151,15 +152,22 @@ export async function readAiTypeNameMarksTx(tx: Tx, tenantId: string): Promise<r
   return marks.length > AI_TYPE_NAMES_MAX ? null : Object.freeze(marks);
 }
 
-/** The one statement readTurnStrictnessTx runs, for the caller's tenant session, exported so a test can plan it. The
- * tenant's strict companies come from the 9500 definer once; app.is_admin_for runs at most once per strict company, and
- * stops at the first that makes the turn strict. Throws RangeError for a chat company id that is not well formed. */
+/** The one statement readTurnStrictnessTx runs, for the caller's tenant session, exported so a test can plan it.
+ * Set-based (the read-cost ratchet, docs/adr/2026-12-14-access-primitive-sweep.md): the tenant's strict companies come
+ * from the 9500 definer once and the session's administrator grants from app.current_grants() once, and the two sets
+ * are joined. The join condition is app.is_admin_for's own body (migration 2303) word for word: a group-wide grant, a
+ * grant on the company, or a grant on an ancestor of it (app.is_company_descendant, the tree owner app.is_admin_for
+ * itself calls), so the answer is the per-company function's without calling it per company. The chat's own company
+ * is checked first, and each EXISTS stops at its first match. test/harness-turn-disclosure-db.test.ts compares it with
+ * app.is_admin_for over every grant shape. Throws RangeError for a chat company id that is not well formed. */
 export function turnStrictnessQuery(companyId: string) {
   if (typeof companyId !== 'string' || !UUID.test(companyId)) throw new RangeError('A chat company id is required to read the strict setting.');
   return sql`
-    select exists(
+    select exists(select 1 from unnest(c.ids) as s(id) where s.id = ${companyId.toLowerCase()}::uuid)
+           or exists(
              select 1 from unnest(c.ids) as s(id)
-              where s.id = ${companyId.toLowerCase()}::uuid or app.is_admin_for(s.id) is true) as strict,
+              join (select g.company_id from app.current_grants() as g where g.role in ('hr_admin', 'super_admin')) as a
+                on a.company_id is null or a.company_id = s.id or app.is_company_descendant(s.id, a.company_id)) as strict,
            cardinality(c.ids) > 0 as any_strict
       from (select app.ai_strict_disclosure_companies(null::uuid[]) as ids) as c`;
 }
@@ -176,8 +184,8 @@ export type TurnStrictness = Readonly<{
  * Part B review (blocker 2) and its follow-up (15 December 2026), for the AI turn, in ONE statement in the caller's
  * transaction:
  * - `strict`: a turn in `companyId`'s chat must send no names. True when the chat's company is strict, or when a strict
- *   company is one the caller administers by app.is_admin_for: an hr_admin or super_admin grant on that company, on an
- *   ancestor of it, or group-wide. That is the predicate that decides whose names an administrator's turn may send (the
+ *   company is one the caller administers by app.is_admin_for's predicate (read set-based, turnStrictnessQuery): an
+ *   hr_admin or super_admin grant on that company, on an ancestor of it, or group-wide. That is the predicate that decides whose names an administrator's turn may send (the
  *   harness tools' administeredEmployments, review M15), so the turn is strict wherever it could name someone of a
  *   strict company, and an employee's or a manager's grant widens nothing;
  * - `anyStrict`: any company of the tenant is strict. Reads that are not an administrator's also cross companies (who
