@@ -559,7 +559,7 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/organization/[companyId]/view',
     ],
   },
-  {screenKey:'workforceRecords',href:'/admin/personnel',labelKey:'accessConfiguration.capabilities.workforceView',guard:'requireWorkforceAccess',routes:['/admin/personnel','/admin/personnel/[employmentId]'],hasScopeNote:true},
+  {screenKey:'workforceRecords',href:'/admin/personnel',labelKey:'accessConfiguration.capabilities.workforceView',guard:'requireWorkforceAccess',routes:['/admin/personnel','/admin/personnel/[employmentId]','/admin/personnel/exports'],hasScopeNote:true},
   {screenKey:'profileChanges',href:'/admin/personnel/profile-changes',labelKey:'nav.profileChanges',guard:'requireAdmin',routes:['/admin/personnel/profile-changes'],hasScopeNote:true},
   {
     screenKey: 'personnelAdmin',

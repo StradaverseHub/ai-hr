@@ -160,6 +160,21 @@ describe('Personnel to probation reconciliation',()=>{
   const other=await seedBase();await setModule(other.tenantId,'lifecycle','active');
   expect((await probationPersonnelDiscrepancies(adminCtx(other))).rows.map(r=>r.companyId)).not.toContain(b.companyId);
  });
+ // 7595a9c5 / 8710 — Employee Status now reads a blank Confirmation Date as Probation. The review population keeps R81's
+ // rule (app.probation_review_status_on), so long-serving staff loaded without a Confirmation Date are not enrolled.
+ it('does not enrol a long-serving employee with a blank Confirmation Date, while Employee Status shows Probation',async()=>{
+  await publish('settings');await publish('form');await publish('route');await activate();
+  const hired=await hireEmployee(admin,{person:{fullName:'Fictional long-serving employee',primaryEmail:randomUUID()+'@reconciliation.example.test'},companyId:b.companyId,departmentId:b.deptA,positionId:b.positionId,employmentType:'full_time',hiredOn:addDaysIso(today,-3000),gradeId:grade});
+  const id=hired.employmentId;
+  const[status]=await owner.db.execute<{s:string;r:string}>(sql`select app.employment_status_on(e.blacklisted_at::timestamptz,e.resignation_date,e.last_working_date,e.terminated_on,e.final_confirmation_date,e.confirmation_date,e.probation_end_date,e.provisional_end_on,${today}::date) s,app.probation_review_status_on(e.blacklisted_at::timestamptz,e.resignation_date,e.last_working_date,e.terminated_on,e.final_confirmation_date,e.confirmation_date,e.probation_end_date,e.provisional_end_on,${today}::date) r from employment e where e.id=${id}::uuid`);
+  expect(status).toEqual({s:'probation',r:'active'});
+  await drain();expect(await cases(id)).toHaveLength(0);
+  expect((await read()).rows.find(r=>r.employmentId===id)).toBeUndefined();
+  for(const fn of ['app.probation_reconciliation_population(uuid,uuid)','app.probation_reconciliation_schedule_tick()']){
+   const[src]=await owner.db.execute<{src:string}>(sql`select prosrc src from pg_proc where oid=to_regprocedure(${fn})`);
+   expect(src.src,fn).toContain('app.probation_review_status_on(');expect(src.src,fn).not.toContain('app.employment_status_on(');
+  }
+ });
  it('warns on the actual PM BU identity under both organisation mappings',()=>{
   expect(probationBusinessUnitMissing({businessGroupId:b.companyId,businessUnitId:null})).toBe(true);
   expect(probationBusinessUnitMissing({organisationMapping:'personnel-v2',businessGroupId:null,businessUnitId:b.companyId})).toBe(true);

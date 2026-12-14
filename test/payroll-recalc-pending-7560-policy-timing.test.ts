@@ -121,8 +121,10 @@ describe('7560 payroll_recalc_pending rules at group scale (71 companies, 1,000 
   const singleIdentity=statementOf(await observeStatements(()=>withTenant(single,tx=>tx.execute(sql`select 1`))),/^select 1$/i).identity;
   const inserted=await explainRolledBack(singleIdentity,insert);
   expectBounded('insert','insert | company-scoped administrator, own company',inserted,1);
-  // The rule refuses a row for an employment of another company the saver cannot see.
-  const foreign=staff.find(e=>e.companyId!==companyId)!;
+  // The rule refuses a row for an employment of another company the saver cannot see. Not the group company: the
+  // persona's own employment is there and visible to it, so a random-UUID first pick could land on it (gate 49233506750).
+  const foreign=staff.find(e=>e.companyId!==companyId&&e.companyId!==b.companyId)!;
+  expect(foreign).toBeDefined();
   await expect(withTenant(single,tx=>tx.insert(schema.payrollRecalcPending).values({tenantId:b.tenantId,employmentId:foreign.id,categories:['zakat'],requestedBy:single.userId})))
    .rejects.toSatisfy((e:unknown)=>/row-level security/i.test(`${String(e)} ${String((e as {cause?:unknown})?.cause??'')}`));
  },300_000);

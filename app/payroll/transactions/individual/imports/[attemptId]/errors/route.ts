@@ -1,6 +1,7 @@
 import {getTranslations} from 'next-intl/server';
 import {toCsv} from '@/lib/csv';
 import {scopedAdmin} from '@/lib/scope';
+import {withDmyDate} from '@/lib/date-display';
 import {listIndividualImportFailures} from '@/packs/payroll/service';
 
 /** The refused rows with their uploaded values. 0ec0ee00 — only those rows are read, filtered in SQL. */
@@ -19,7 +20,7 @@ export async function GET(_request: Request, {params}: {params: Promise<{attempt
       row.rowNum, [row.employeeId, row.employeeName].filter(Boolean).join(' · '),
       row.payItemCode, input?.__pay_period, input?.__configured_cycle, row.effectiveFrom,
       row.inputType ?? input?.__input_unit, row.inputValue == null ? input?.quantity : String(row.inputValue), input?.amount ?? row.amount,
-      old.has(key as never) ? old(key as never, (row.detail ?? {}) as never) : t('failed'),
+      old.has(key as never) ? old(key as never, withDmyDate(row.detail) as never) : t('failed'),
     ];
   })]);
   return new Response('﻿' + csv, {headers: {

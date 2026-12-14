@@ -2,6 +2,18 @@ import {INDIVIDUAL_IMPORT_MAX_CSV_BYTES,INDIVIDUAL_IMPORT_MAX_RECORDS} from './i
 import {parseCsv,parseCsvRecords} from './csv';
 import {INDIVIDUAL_IMPORT_HEADERS,PREVIOUS_DAILY_IMPORT_HEADERS,type IndividualImportMethod} from './payroll-txn-import-schema';
 
+/**
+ * 6e53dd5f — which layout a file uses, read from its heading row. One Total for the Month is the single template now
+ * offered; files prepared on the withdrawn Day by Day template (current or previous headings) are still recognised and
+ * processed with the Day by Day rules. Null when the headings match neither, which parseIndividualImport refuses.
+ */
+export function detectIndividualImportMethod(csv:string):IndividualImportMethod|null {
+ const headers=parseCsv(csv)[0]?.map(h=>h.trim().toLowerCase().replace(/\s+/g,'_'))??[];
+ const matches=(captions:readonly string[])=>headers.length===captions.length&&headers.every((h,i)=>h===captions[i].toLowerCase().replace(/\s+/g,'_'));
+ if(matches(INDIVIDUAL_IMPORT_HEADERS.monthly))return 'monthly';
+ return matches(INDIVIDUAL_IMPORT_HEADERS.daily)||matches(PREVIOUS_DAILY_IMPORT_HEADERS)?'daily':null;
+}
+
 export function parseIndividualImport(csv:string,method:IndividualImportMethod, options: {allowPreviousDaily?: boolean} = {}):Record<string,string>[] {
  if(method!=='monthly'&&method!=='daily')throw new Error('templateMismatch');
  if(new TextEncoder().encode(csv).byteLength>INDIVIDUAL_IMPORT_MAX_CSV_BYTES)throw new Error('contentTooLarge');

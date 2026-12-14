@@ -6,7 +6,8 @@ timestamp `1795495008790`, SHA-256 `aaa27e91bc1a4ae8811f84b28a3bcf5dea4ce5274a86
 main or alpha and is released: main `013b98211e` has landed `8830` to `8910`, and a lower number arriving after them would
 be silently skipped. Only the header comment changed. Claimed in the builder round of 14 December 2026; a scan of every
 origin branch that day found `8920`, `8930`, `8940` (staging release batch) and `8970` in use, and the round's claims
-list holds `8970`, `8990` and `9010`, so 9030 applies after all of them. Admission must recheck both installations'
+list holds `8970`, `8990` and `9010`, so 9030 applies after all of them. Main `fb1623d233` has since landed `8920`, `8930` and `8940` (journal index
+`12340`), all below 9030. Admission must recheck both installations'
 watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
 
 One nullable column, `company_bank_profile.alliance_payment_settings` (jsonb), and its shape check
@@ -16,6 +17,64 @@ no policy or index change. Brief lock on a small configuration table, bounded by
 writer, `core/bank-profile.ts`, clears the value whenever the account's bank is not Alliance. This entry carries no
 deployment authority.
 
+# Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
+
+Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256
+`67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1` (bytes unchanged from the 8750 reservation).
+Renumbered from `8750_account_access_reasons` (index `12150`, timestamp `1795495008750`, now released) under the owner's
+decision of 8 December 2026 recorded in the 8690 entry. Integrated last, after 8920 (board 7595a9c5) and 8930 (board
+5b6320fd), in one staging candidate on main `013b98211e` (journal ends at `8910`, index `12310`). 8830 restates two
+Access configuration functions but not `app.account_management_subject` or `app.manual_identity_target`, which this
+definer mirrors. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+One new read-only definer, `app.account_access_reasons(uuid[],text)` (application), set-based over the requested
+logins: `ok`, `out_of_scope` (with the legal names of the companies the caller does not administer), `other_provider`
+or `no_login`, and whether `app.manual_identity_target` would admit creating that person's login. It uses 2106's scope
+predicate without changing `app.account_management_subject`, which remains the only admission for account actions.
+No table, column, policy, grant change to existing objects, index or data change; no Access configuration lock and no
+row locks. This entry carries no deployment authority.
+# Board 5b6320fd: Personnel All Employee Details as a background export (renumbered from 8730), 14 December 2026
+
+Reserve `8930_personnel_details_export`, journal index `12330`, timestamp `1795495008930`, SQL SHA-256
+`0da718ed447a75a5e866ff3aa110ef50c8753a89446dcd4b764219c4c4cd19e1` (bytes unchanged from the 8730 reservation).
+Renumbered from `8730_personnel_details_export` (index `12130`, timestamp `1795495008730`, now released) under the
+owner's decision of 8 December 2026 recorded in the 8690 entry. Integrated after 8920 (board 7595a9c5) and before 8940
+(board b390f05c) in one staging candidate on main `013b98211e` (journal ends at `8910`, index `12310`). 8630 added a
+different `bulk_job_kind` row (`company_organisation_publication`); no migration from 8510 to 8910 touches
+`app.access_workforce_projection_company`. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner.
+
+One `bulk_job_kind` row (`personnel_details_export`, creator-exclusive, finalize as the application role), one new table
+`app.personnel_details_export_part` (row security on, no policy, no application grant; 256 KiB parts that expire after one
+day, cascade-deleted with their job) and two definers executable by `ai_hr_app`: `app.personnel_details_export_store`
+(the job's lease holder while finalizing, every job company inside the creator's Workforce view) and
+`app.personnel_details_export_read` (completed job, its creator only, unexpired, every company still inside the reader's
+Workforce view), the 6980 payroll workbook pattern with `app.access_workforce_projection_company`. No existing table,
+column, policy or data change. The export lane now runs this kind beside `payroll_transaction_export`, so the export
+worker must be running the candidate before the kind is used. This entry carries no deployment authority.
+# Board 7595a9c5: Employee Status reads the recorded Confirmation Date only (renumbered from 8710), 14 December 2026
+
+Reserve `8920_employment_status_confirmation`, journal index `12320`, timestamp `1795495008920`, SQL SHA-256
+`001651d87ff01bcab893edb4eb0b2741aaedc1880bbb36b3aaea4dd179909770` (bytes unchanged from the 8710 reservation; the header
+comment still says "Allocated 8710"). Renumbered from `8710_employment_status_confirmation` (index `12110`, timestamp
+`1795495008710`, now released) under the owner's decision of 8 December 2026 recorded in the 8690 entry: gated
+reservations are renumbered above whatever has landed. Integrated with boards 5b6320fd (8930) and b390f05c (8940) in one
+staging candidate on main `013b98211e`, whose journal ends at `8910_overtime_line_quantity` (index `12310`); staging's
+applied ledger had 1,233 entries ending at `1795495008910` on 14 December 2026, and no origin branch or registered
+worktree held a timestamp above it. No migration from 8510 to 8910 restates `app.employment_status_on`,
+`app.probation_reconciliation_population` or `app.probation_reconciliation_schedule_tick`, so the prosrc guards still
+hold. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+
+Function bodies only. New immutable `app.employment_status_confirmation_date(date,date)` (final ?? confirmation) and
+`app.probation_review_status_on` (0698's `app.employment_status_on` body, unchanged), both executable by `ai_hr_app`.
+`app.probation_reconciliation_population(uuid,uuid)` and `app.probation_reconciliation_schedule_tick()` are repointed to
+the review function at one exact anchor each, guarded by the SHA-256 of their installed prosrc (6600, read from staging on
+8 December 2026), so the probation review population does not change. `app.employment_status_on` is replaced in place
+(guarded by its 0698 prosrc; same signature, owner and grants): Probation when the recorded confirmation is blank or in
+the future. No table, column, index, policy or data change; no Access-exclusive lock on a table. Before release, run
+`scripts/probation-status-impact.sql` read-only on the target and hand the result to the reporter. This entry carries no
+deployment authority.
 # Board a9cfdca9: Security Center Role / User Groups delete guard (renumbered from 8530), 10 December 2026
 
 Reserve `8830_access_role_group_delete_guard`, journal index `12230`, timestamp `1795495008830`, SQL SHA-256
