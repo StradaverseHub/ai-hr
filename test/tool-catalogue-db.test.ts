@@ -219,10 +219,14 @@ describe('the fixed tools in a session',()=>{
  });
 
  it('read returns what the kernel\'s own read returns, with the same statements in one snapshot',async()=>{
-  const reads=(statements:readonly {sql:string}[])=>statements.map(statement=>statement.sql).filter(text=>!isIdentityStatement(text));
+  // The driver's own array-type lookup, sent once on each connection the pool newly opens, is connection set-up and
+  // not part of any read: whether it appears depends on the pool, not on the work observed.
+  const driverSetUp=(text:string)=>/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
+  const reads=(statements:readonly {sql:string}[])=>statements.map(statement=>statement.sql).filter(text=>!isIdentityStatement(text)&&!driverSetUp(text));
   // The caller's own balance. The kernel alone: the login check, the own-employment proof and the owner, each in a
   // transaction of its own. Through the fixed tool the two checks share one snapshot; the owner requires a Read
-  // Committed transaction of its own (core/my-leave.ts), so it keeps one, and nothing is sent twice.
+  // Committed transaction of its own (core/my-leave.ts), so it keeps one, and nothing is sent twice. The snapshot is
+  // committed as the owner falls back, so the owner's BEGIN may overlap that COMMIT and the pool open a connection.
   const session=await open(applicant);
   const input={employmentId:applicant.employmentId};
   const direct=await observeStatements(()=>invokeRead(contract('leave.balance'),applicant.ctx,input));

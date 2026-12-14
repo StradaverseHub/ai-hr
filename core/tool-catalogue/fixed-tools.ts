@@ -20,8 +20,9 @@
  * for a team member's balance). Every check still runs, as the same statement, as the same caller, and the login is
  * now proved in the same snapshot the proofs read. An owner whose transaction contract a snapshot cannot honour (a
  * Read Committed probe, a lock, a write) keeps its own transaction exactly as before: the guard refuses its statement
- * before it is sent and that owner alone reruns. Measured (test/tool-catalogue-db.test.ts): leave.balance 2 (its owner
- * requires Read Committed), leave.preview_application 1. Invalid input sends nothing.
+ * before it is sent, the snapshot is committed, and that owner alone reruns in its own transaction. Measured
+ * (test/tool-catalogue-db.test.ts): leave.balance 2 transactions (its owner requires Read Committed),
+ * leave.preview_application 1. Invalid input sends nothing.
  *  - run(name,input)      a change contract: the input is checked and the answer is "checkpoint required". Nothing
  *                         runs and nothing changes. The checkpoint (slice S3) and the runner (S4) replace this answer.
  *
