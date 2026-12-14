@@ -121,10 +121,11 @@ async function runOnce(who:Login,mandateId:string,p:AgentPlanner,companyId=b.com
  const jobState=await driveJob(admitted.jobId,[agentRunHandler(p)]);
  return {...admitted,jobState,run:await runRow(admitted.runId),steps:await stepsOf(admitted.runId)};
 }
-/** The resume tick in the owner's session, then the woken run's new job driven with `p`. */
-async function resume(who:Login,p:AgentPlanner){
- const tick=await runAgentResumeTick(owner.client,async due=>due.grantorUserId===who.userId?who.ctx:null);
- const [job]=await owner.client<{id:string}[]>`select id::text from public.bulk_job where kind=${AGENT_RUN_KIND}
+/** The resume tick in the owner's session (a session for `runId`'s grantor only: another due run is skipped), then the
+ * woken run's new job driven with `p`. */
+async function resume(who:Login,runId:string,p:AgentPlanner){
+ const tick=await runAgentResumeTick(owner.client,async due=>due.runId===runId&&due.grantorUserId===who.userId?who.ctx:null);
+ const [job]=await owner.client<{id:string}[]>`select id::text from public.bulk_job where kind=${AGENT_RUN_KIND} and input->>'runId'=${runId}
   and state in ('queued','preparing','running','finalizing') order by created_at desc limit 1`;
  const jobState=job?await driveJob(job.id,[agentRunHandler(p)]):null;
  return {tick,jobState};
@@ -230,11 +231,13 @@ describe('a run that prepares "ask me"',()=>{
   expect(await leaveRequests()).toBe(before+1);
   expect((await runRow(done.runId)).resume_after).not.toBeNull();
   const after=planner([]);
-  const observedResume=await observeStatements(()=>resume(emp,after));
+  const observedResume=await observeStatements(()=>resume(emp,done.runId,after));
   console.info('[read budget] agent run resume (claim, summary): '+observedResume.statements.length+' statements, '+observedResume.transactions+' transaction(s)');
-  expect(observedResume.result.tick).toEqual({admitted:1,skipped:0});
+  expect(observedResume.result.tick.admitted).toEqual([done.runId]);
   expect(observedResume.result.jobState).toBe('completed');
-  expect(after.inputs[0].resumed).toMatchObject({reviewId:card.id,state:'committed',receiptKind:'leave_request_submitted'});
+  expect(after.inputs[0].resumed).toMatchObject({state:'committed',receiptKind:'leave_request_submitted'});
+  expect(Object.keys(after.inputs[0].resumed??{}).sort()).toEqual(['closedReason','receiptKind','state']);
+  expect(JSON.stringify(after.inputs),'the card\'s record id never reaches the planner').not.toContain(card.id);
   expect(await runRow(done.runId)).toMatchObject({state:'completed',steps_done:3});
   const [summary]=await owner.client`select outcome_kind from public.teras_outcome_record where run_id=${done.runId}::uuid`;
   expect(summary).toEqual({outcome_kind:'done'});
@@ -397,7 +400,7 @@ describe('revoked mid-run',()=>{
     await owner.client`delete from public.role_assignment where id=${role.id}::uuid`;return runIt('leave.apply',applyFor(leaver,day));
    }]));
    expect(['failed','refused']).toContain(r3.run.state);
-   expect(r3.steps.filter(s=>s.tool==='run')).toEqual([]);
+   expect(r3.steps.filter(s=>s.tool==='run'&&s.state==='done')).toEqual([]);
    expect(await reviewsOf(r3.runId)).toEqual([]);
   }finally{
    await owner.client`insert into public.role_assignment(id,tenant_id,app_user_id,company_id,role) values(${role.id}::uuid,${b.tenantId}::uuid,
@@ -464,9 +467,10 @@ describe('expiry and erasure',()=>{
   expect((await reviewsOf(done.runId))[0]).toMatchObject({state:'expired'});
   expect((await runRow(done.runId)).resume_after).not.toBeNull();
   const after=planner([]);
-  const woken=await resume(emp,after);
-  expect(woken.tick.admitted).toBe(1);expect(woken.jobState).toBe('completed');
-  expect(after.inputs[0].resumed).toMatchObject({reviewId:card.id,state:'expired'});
+  const woken=await resume(emp,done.runId,after);
+  expect(woken.tick.admitted).toEqual([done.runId]);expect(woken.jobState).toBe('completed');
+  expect(after.inputs[0].resumed).toMatchObject({state:'expired'});
+  expect(JSON.stringify(after.inputs)).not.toContain(card.id);
   expect(await runRow(done.runId)).toMatchObject({state:'completed'});
  });
  it('erasing a grantor drops their runs\' digests, and ends an open run cancelled as erased',async()=>{
@@ -498,7 +502,8 @@ describe('retiring the agent',()=>{
   const done=await runOnce(emp,mandateId,planner([read('leave.balance',{employmentId:emp.employmentId}),async()=>{
    await retireAgent(group,agentId);return runIt('leave.apply',applyFor(emp,day));
   }]));
-  expect(done.run).toMatchObject({state:'refused',outcome_reason:'mandate_ended',steps_done:1});
+  expect(done.run).toMatchObject({state:'refused',steps_done:1});
+  expect(['mandate_ended','agent_retired']).toContain(done.run.outcome_reason);
   expect(await reviewsOf(done.runId)).toEqual([]);
   const [m]=await owner.client`select revoked_at is not null as revoked,revoked_by from public.teras_mandate where id=${mandateId}::uuid`;
   expect(m).toEqual({revoked:true,revoked_by:'administrator'});

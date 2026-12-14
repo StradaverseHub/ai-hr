@@ -11,5 +11,5 @@ export {AGENTS,AGENT_DO_IT_ENABLED,NEVER_AN_AGENT_SKILL,agentByKey,agentSkill,sk
 export {AgentGrantError,createAgent,grantAgentMandate,retireAgent,type AgentMandateGrant} from './grant';
 export {AgentRunAdmissionError,admitAgentRun,runAgentResumeTick,type AgentResumeDue,type AgentRunAdmission,type AgentRunAdmitted} from './admit';
 export {AgentRunFault,AgentStepRefused,agentCommitKey,narrowedContext,runAgentUnit,writeRunOutcome,type AgentPlanner,type AgentRunOptions,
- type AgentRunResult,type AgentRunUnit,type PlannerDecision,type PlannerInput} from './runner';
+ type AgentRunResult,type AgentRunUnit,type PlannerDecision,type PlannerInput,type PlannerResumed} from './runner';
 export {AGENT_RUN_JOB_KIND,agentRunHandler} from './handler';

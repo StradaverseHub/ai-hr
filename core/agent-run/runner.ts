@@ -46,11 +46,14 @@ export class AgentRunFault extends Error{constructor(message:string){super(messa
 
 export type AgentStepView=Readonly<{seq:number;tool:string;contract:string|null;state:string;answer:string|null;reason:string|null}>;
 export type ResumedCard=Readonly<{reviewId:string;state:string;closedReason:string|null;receiptKind:string|null}>;
+/** How the run's card ended, as the planner reads it: codes only. The card's record id is the product's, never the
+ * planner's (the semantic model's rule for record ids; a fixed tool holds it as `record_id`). */
+export type PlannerResumed=Readonly<{state:string;closedReason:string|null;receiptKind:string|null}>;
 /** What the planner sees: codes and its own last reply this unit, disclosed (figures banded, personal facts and type
  * names not released as placeholders, other held values held), never a stored output. */
 export type PlannerInput=Readonly<{runId:string;skill:string;companyId:string;steps:readonly AgentStepView[];
  last:Readonly<{tool:'read'|'preview';name:string;reply:DisclosedReply}>|Readonly<{tool:'run';name:string;answer:string|null;refused:string|null}>|null;
- resumed:ResumedCard|null}>;
+ resumed:PlannerResumed|null}>;
 export type PlannerDecision=Readonly<{tool:'read'|'preview'|'run';name:string;input:Readonly<Record<string,unknown>>}>|Readonly<{tool:'finish'}>;
 /** The planner port. It proposes; it never decides, writes or carries authority. */
 export type AgentPlanner=Readonly<{next(input:PlannerInput):Promise<PlannerDecision>}>;
@@ -193,7 +196,8 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
  // 3-5. Plan, run and record, step by step, until the run waits, ends or needs its next unit.
  let previous:PlannerInput['last']=null,refusedInRow=0;
  const view=()=>Object.freeze(steps.map(({seq,tool,contract,state,answer,reason})=>Object.freeze({seq,tool,contract,state,answer,reason})));
- const resumed=claim.resumed&&typeof claim.resumed.reviewId==='string'?claim.resumed:null;
+ const resumed:PlannerResumed|null=claim.resumed&&typeof claim.resumed.reviewId==='string'
+  ?Object.freeze({state:String(claim.resumed.state),closedReason:claim.resumed.closedReason??null,receiptKind:claim.resumed.receiptKind??null}):null;
  for(;;){
   const decision=await planner.next(Object.freeze({runId,skill:skill.key,companyId:claim.companyId,steps:view(),last:previous,resumed}));
   if(decision.tool==='finish')return finish('completed',null);
