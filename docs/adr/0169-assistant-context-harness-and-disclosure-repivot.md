@@ -289,3 +289,51 @@ A company with nobody in it reads `no_people` and protects nothing.
 - Results compared across dates, months or callers with different scopes can be differenced.
 - A manager's team is today's team, so its overtime months cover today's members, not those of each month.
 - Overtime on a day an overtime pattern calculated is read only where the caller can read the recorded duration. Otherwise the day counts as not calculated.
+
+## 11. Addendum (14 December 2026): names in the person's own words (AI-native S6a)
+
+**Why.** §2.5 governs what a tool returns. The words a person types were only screened for identifiers, so "Aisyah is on medical leave, who covers her?" left as written. From harness spec v32 a name in those words leaves as a text placeholder and is restored for that person in the reply.
+
+**What runs.** One deterministic step, `core/harness/typed-names.ts`, after the pre-read gate and the identifier screen and before any model call. No model is involved. It reads the typed question, the conversation goal, the task-memory note and the kept history, and replaces each name with a `{{T#}}` placeholder from the turn's own disclosure ledger: the same machinery, restoration and trace as a withheld tool value, with the source `@person-words`. One name has one placeholder for the whole turn, whatever its letter case, spacing or invisible characters. A tool value that is that name gets the same placeholder, whether the semantic model withheld it or kept it. A placeholder in a tool call's arguments goes back to the words the person typed before the owner runs, and the arguments are checked against the tool's schema after that, so an owner never receives text its schema did not see.
+
+**The form that is sent.** Before the identifier screen and this step read them, the words are written in one form (`sendForm`): invisible characters are removed (zero-width characters, the soft hyphen, direction marks), every kind of space becomes a plain space, and a character whose compatibility form is a Latin letter or a digit is written as that letter or digit (full-width letters, a letter followed by its combining accent). That is the form the model receives. Text in other scripts is sent as typed. This is narrower than normalising the whole text to NFKC, which would also rewrite Thai sara am and Chinese full-width punctuation for no gain here. A word is compared with its accent removed when it has six letters or more or carries a stray combining mark; a shorter accented word is compared as written, because Vietnamese "làm", "tại" and "tổng" are ordinary words and not the listed names Lam, Tai and Tong. A digit ends a word, so "Aisyah2" is Aisyah and a 2.
+
+**Detection reads text only.** It takes no session and makes no read: 0 statements, 0 transactions. Its work is a fixed number of passes over at most 200,000 characters (`typedNames.maxChars`), each linear in the text: the words are cut once and looked up in maps, and no pattern is built from the names found. A ceiling of 2 seconds (`typedNames.maxMillis`) stands over it; past the ceiling the turn fails closed. A test holds the step to that ceiling on a full history of 120,000 characters with 8,580 different names. It never asks whether a person exists or whether the caller may see them. The same words are replaced for every caller, and a made-up name exactly like a colleague's, so neither the request nor the reply shows whether such a person exists. The caller's own name is replaced like any other.
+
+**The rule** (`typedNames.rule` 1; the header of the module states it in full). A word is part of a name when:
+1. a marker joins it: binti, bte, ibni always; a/l, a/p, s/o, d/o, bin, bt, anak when a neighbour looks like a name;
+2. it follows a title (Encik, Puan, Cik, Dr, Mr, Kak and so on); the title stays. A title at the end of a line takes a listed or capitalised word at the start of the next;
+3. it is on the built-in list of common Malay, Chinese, Indian and English given and family names, in any letter case;
+4. it is a capitalised word that is not on the ordinary-word list: always inside a sentence; as a sentence's first word only when it is used as a person;
+5. it is on both lists (May, Rose, Sunny, Will, Mark, Hari): only with a capital and used as a person;
+6. it is in lower case and on neither list, only in a person frame ("epul's", "ask epul", "is epul on leave").
+
+Adjacent name words, their markers and initials are one name. Once found, a name is replaced wherever else it appears in the turn, in any letter case.
+
+**Words that are also names or dates.** A month word (May, June, April, Mei, Jun) is a name only after "ask" and the like, or in "May is on leave", "Is May on leave", "Mei cuti". A number beside it ("15 May", "May 2027"), a pronoun after it ("Will I", "Mark my"), a capitalised ordinary word after it ("Hari Raya", "May Day", "Long Service") or lower case never makes it a name. So "Can I take leave in May?" is sent unchanged, and "May is on medical leave, who covers her?" is not.
+
+Once such a word is found as a name, it is replaced in the rest of the turn wherever it is written with a capital: "Can Grace cover my shift?" also replaces "Grace" in an earlier "Grace approved my claim". It is never carried in lower case, and it is left where it is plainly the ordinary word: a month beside a number or after a date word ("15 May", "in May"), a question word that opens a sentence before a pronoun ("May I", "Mark my"), or before a capitalised ordinary word ("Hari Raya", "Grace Period").
+
+**Unchanged.** The pre-read gate (revision 4) reads the words as typed, before this step, and decides exactly as before. The person's own transcript keeps the words exactly as typed. Stored history and the stored goal keep the words too, in the send form with identifiers screened: names are replaced again each time they are sent, into that turn's ledger, because a placeholder means nothing outside the turn that issued it. No instruction line, budget, offer or disclosure class changes. One sentence (`typedNames.note`) joins the system message on a turn that carries a placeholder.
+
+**Failure.** If the step cannot vouch for its output (the text is over the bound, the work passes the time ceiling, or a name it found is still in what it would send) the turn makes no model call. The last check cuts what is about to be sent into words again and looks for every name the turn knows, the capitalised words above included. The person gets a fixed plain reply, the later history carries a marker instead of the words, and the goal is not set from them. A tool result the step cannot vouch for is withheld like a failed source. The trace counts replacements per part and records the failure; it never holds a name.
+
+**Declared gaps.** Each is pinned as it behaves today in `test/harness-typed-names.test.ts`:
+- a name on neither list typed in lower case outside a person frame ("leave balance for thineswaran please"), or in fewer than five capitals ("ZAIM is on leave"), or as a sentence's first word with no person cue;
+- a name that is also an ordinary word, typed in lower case or with no person cue ("low wei jie" keeps "low"; "Is June covering the front desk?");
+- a name word that is an ordinary word and is not on the name list at all: it stays as typed while the rest of the name is replaced ("Tan Kok How" keeps "How");
+- names not written in Latin letters;
+- a short name that is also an ordinary word, found with a capital and typed again all in capitals ("MARK" after "Mark"): fewer than five capitals are read as an abbreviation, as in rule 4;
+- a listed name of fewer than six letters typed in lower case with an accent ("zoë");
+- a look-alike letter inside a lower-case name (the Cyrillic letter U+0430, or a Latin small capital, typed for an "a" of "aisyah"). With a capital the word is on neither list and rule 4 replaces it;
+- two names joined into one word with nothing else to show a person: a soft hyphen between them is removed and leaves "AisyahRahman". Inside a sentence rule 4 replaces that word.
+
+These still meet the identifier screen and the semantic-model disclosure. None is claimed as covered.
+
+**Accepted over-replacement.** A capitalised word on neither list that is not a person (a company name, an unusual leave type) is replaced too. Once a word that is also an ordinary word is found as a name, its capitalised form is replaced wherever it is not plainly the ordinary word as described above ("Hari ini" after "Hari Krishnan", "from May to June" after a person called May). A name with a digit written against it is replaced up to the digit, so a code that starts with a name the turn knows ("TAN001" after "Tan") carries the placeholder too. The reply restores each of these, and a tool that returns it shows the same placeholder.
+
+**Lists.** The ordinary-word list and the name list are denylists in protected source, kept in that one module. A change to either, or to the rule, raises `typedNames.rule` and the spec version. `test/harness-spec-v32.test.ts` pins a sha256 of every word list beside rule 1, so a word cannot be added, removed or moved without a new rule number.
+
+**Where it runs.** In the harness turn (`core/harness/runner.ts`) only. An independent review of this slice found no path in the harness turn that skips the step. The closed-grammar route in `core/assistant.ts`, which answers when the harness switch is off, is not changed by this slice and does not run the step. Its one provider call sends a closed catalogue of intent, module and field codes, ordinals and flags (`capturePrivateAssistantTask` in `lib/ai/provider-assistant-policy.ts`), not the person's words; `test/assistant-private-input.test.ts` and `test/provider-assistant-policy.test.ts` hold that. This addendum claims the typed-name gap closed for the harness turn and makes no claim for any other route.
+
+**Provider-data contract.** The step changes the bytes of `teras_harness_turn_v1`. The source manifest and the owner approval are re-bound by the release coordinator, not here. Proposed wording for the contract's source sentence, not approved by this addendum: "after its pre-read gate, offer policy, semantic-model disclosure, identifier screen, typed-name placeholders, untrusted-data fence and model-side history".

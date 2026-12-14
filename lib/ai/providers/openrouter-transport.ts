@@ -3,7 +3,7 @@ import {consumeOpenRouterProviderEgress} from '../provider-egress';
  * here. The gateway owner must freshly authorize/redact every field BEFORE calling it and settle
  * actual usage honestly. No arbitrary endpoint, enabled plugins, retries, tool execution or persistent key. */
 import { z } from 'zod';
-import { AiGatewayError, type ConverseArgs } from '../types';
+import { AiGatewayError, type ConverseArgs, type ConverseStreamEvent } from '../types';
 import { buildOpenRouterRoutingPolicy } from './openrouter-policy';
 import { readOpenRouterCompletion } from './openrouter-completion';
 import { readOpenRouterAccounting,type OpenRouterAccounting } from './openrouter-accounting';
@@ -11,6 +11,7 @@ import {observeOpenRouterSpendTerminal} from '../spend-receipt';
 import {enforceReviewedMeteredBody,consumeReviewedMeteredPost} from './openrouter-fixed-metered-carrier';
 import {enforceReviewedFreeBody,consumeReviewedFreePost} from './openrouter-fixed-free-carrier';
 import {readOpenRouterOptions} from './openrouter-configuration';
+import {OPENROUTER_STREAM_LIMITS,readOpenRouterEventStream,type OpenRouterStreamLimits} from './openrouter-stream';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -63,8 +64,9 @@ const Arguments = z.object({
 
 /** Constructs only explicitly supported fields. No key, routing override, user identifier, cache
  * hint, opaque reasoning state, server tool or plugin is copied into the body by a generic spread.
- * History correlation is protocol integrity; it is NOT fresh data/tool authorization. */
-export function buildOpenRouterRequest(configuration: unknown, argumentsValue: unknown): string {
+ * History correlation is protocol integrity; it is NOT fresh data/tool authorization.
+ * `delivery` (AI-native S5) only sets `stream`; a reviewed carrier admits it only under a profile reviewed for it. */
+export function buildOpenRouterRequest(configuration: unknown, argumentsValue: unknown, delivery: 'whole' | 'stream' = 'whole'): string {
   try {
     const cfg = Configuration.parse(configuration), args = Arguments.parse(argumentsValue);
     const tools = new Set(args.tools.map(tool => tool.name));
@@ -96,7 +98,7 @@ export function buildOpenRouterRequest(configuration: unknown, argumentsValue: u
       }
     }
     if (pending.size) throw unavailable();
-    const body = JSON.stringify(enforceReviewedMeteredBody(cfg,argumentsValue as ConverseArgs,enforceReviewedFreeBody(cfg,argumentsValue as ConverseArgs,{ model: cfg.model, messages, stream: false,
+    const body = JSON.stringify(enforceReviewedMeteredBody(cfg,argumentsValue as ConverseArgs,enforceReviewedFreeBody(cfg,argumentsValue as ConverseArgs,{ model: cfg.model, messages, stream: delivery === 'stream',
       max_completion_tokens: args.maxTokens ?? 2048, provider: buildOpenRouterRoutingPolicy(cfg.routing),
       plugins: DISABLED_PROCESSORS.map(id=>({id,enabled:false})),
       ...(args.tools.length ? { tools: args.tools.map(tool => ({ type: 'function', function: {
@@ -138,14 +140,17 @@ export async function readOpenRouterJsonResponse(response: Response, signal: Abo
  * holds no credentials or tenant state. Exactly one fixed-endpoint request, no redirect or retry.
  * Deadline/cancellation covers headers AND bounded body reading, even if a test transport stalls. */
 export type OpenRouterTerminalObservation=Readonly<{accounting:OpenRouterAccounting;elapsedMs:number}>;
+/** AI-native S5: deliver the exchange as a stream. The same single POST, egress, carrier, accounting and completion
+ * checks apply; only the body's `stream`, the reader and the generation record's `streamed` differ. */
+export type OpenRouterStreamDelivery=Readonly<{onEvent:(event:ConverseStreamEvent)=>void;limits?:OpenRouterStreamLimits}>;
 export function createOpenRouterTransport(fetcher: typeof fetch) {
-  return async (configuration: unknown, args: ConverseArgs, signal?: AbortSignal,onTerminal?:(observation:OpenRouterTerminalObservation)=>void) => {
+  return async (configuration: unknown, args: ConverseArgs, signal?: AbortSignal,onTerminal?:(observation:OpenRouterTerminalObservation)=>void,delivery?:OpenRouterStreamDelivery) => {
     if (signal?.aborted) throw diagnosticFailure('cancelled', null);
     let cfg: z.infer<typeof OpenRouterTransportConfiguration>, body: string;
     let phase: FailurePhase = 'configuration', httpStatus: number | null = null;
     try {
       cfg = OpenRouterTransportConfiguration.parse(configuration);
-      phase = 'request'; body = buildOpenRouterRequest({ model: cfg.model, routing: cfg.routing }, args);
+      phase = 'request'; body = buildOpenRouterRequest({ model: cfg.model, routing: cfg.routing }, args, delivery ? 'stream' : 'whole');
     } catch { throw diagnosticFailure(phase, null); }
     const controller = new AbortController(), timeoutMs = args.timeoutMs ?? 30_000, started = performance.now();
     const abort = () => controller.abort();
@@ -169,18 +174,25 @@ export function createOpenRouterTransport(fetcher: typeof fetch) {
           headers: { Authorization: 'Bearer ' + cfg.apiKey, 'Content-Type': 'application/json' },
           body, signal: controller.signal });
         phase = 'response'; httpStatus = response.status;
-        let raw='';
+        let raw='',value:unknown;
         const expired=()=>performance.now()-started>=timeoutMs;
-        const value = await readOpenRouterJsonResponse(response, controller.signal,expired,text=>{raw=text;});
+        if (delivery) {
+          // Both limits sit inside the call's own timeout; a missed one aborts through this call's controller.
+          const limits = delivery.limits ?? OPENROUTER_STREAM_LIMITS;
+          const bounded = (value: number) => Math.max(1, Math.min(timeoutMs, Number.isSafeInteger(value) ? value : timeoutMs));
+          const streamed = await readOpenRouterEventStream(response, controller.signal, expired, abort,
+            { firstTokenMs: bounded(limits.firstTokenMs), idleMs: bounded(limits.idleMs) }, delivery.onEvent);
+          value = streamed.value; raw = streamed.usageRaw ?? '';
+        } else value = await readOpenRouterJsonResponse(response, controller.signal,expired,text=>{raw=text;});
         if (controller.signal.aborted || performance.now() - started >= timeoutMs) throw unavailable();
         phase = 'accounting';
         const usage = value && typeof value === 'object' ? (value as Record<string, unknown>).usage : undefined;
         const accounting=readOpenRouterAccounting(usage),elapsedMs=performance.now()-started;
-        // Complete bounded HTTP200 JSON may report a charge even when choices/error fields refuse
+        // Complete bounded HTTP200 JSON (or a complete stream) may report a charge even when choices/error fields refuse
         // completion. Observe exactly once BEFORE content parsing; never expose the body/cause.
         // Official: /docs/cookbook/administration/usage-accounting and /docs/api_reference/errors-and-debugging.
         onTerminal?.(Object.freeze({accounting,elapsedMs}));
-        await observeOpenRouterSpendTerminal(raw,{provider:'openrouter',model:cfg.model,apiKey:cfg.apiKey,providerOptions:readOpenRouterOptions({version:1,routing:cfg.routing})},controller.signal,expired,fetcher,async metadataResponse=>{let text='';await readOpenRouterJsonResponse(metadataResponse,controller.signal,expired,raw=>{text=raw;});return text;});
+        await observeOpenRouterSpendTerminal(raw,{provider:'openrouter',model:cfg.model,apiKey:cfg.apiKey,providerOptions:readOpenRouterOptions({version:1,routing:cfg.routing})},controller.signal,expired,fetcher,async metadataResponse=>{let text='';await readOpenRouterJsonResponse(metadataResponse,controller.signal,expired,raw=>{text=raw;});return text;},delivery!==undefined);
         phase = 'completion';
         const completion = readOpenRouterCompletion(value);
         // Some approved endpoints support tools but not the optional parallel_tool_calls parameter.

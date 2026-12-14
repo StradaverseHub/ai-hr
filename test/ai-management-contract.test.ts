@@ -13,8 +13,10 @@ const coreCallers:Record<string,string>={'core/assistant.ts':'hr_assistant','cor
 // literal resolveActiveAiConfig: the snapshot-governed module agent flows (governedAiConfig in the release
 // owner, handed only to the two synthetic harnesses, which admit every call under that same feature) and the
 // personnel import header assistant (resolveActiveAiConfig through its FEATURE constant). Every entry names
-// registered features and must show each listed seam; an unregistered caller still fails above.
-const governedCallers:Record<string,{features:readonly string[];seams:readonly RegExp[];issuedBy?:string;issuerImport?:string;issuerSeams?:readonly RegExp[]}>={
+// registered features and must show each listed seam; an unregistered caller still fails above. `refusals` are seams
+// in the owners that refuse part of a path (AI-native S8); `uncalled` names an entry point that nothing scanned may call,
+// for a helper whose issuer was retired; wiring one again means registering its issuer and seams here.
+const governedCallers:Record<string,{features:readonly string[];seams:readonly RegExp[];issuedBy?:string;issuerImport?:string;issuerSeams?:readonly RegExp[];refusals?:readonly {file:string;seam:RegExp}[];uncalled?:string}>={
  // Shared closed analysis entrypoint: config feature stays server-issued; projection and native replay bind exact bytes.
  'core/ai-payroll-comparison-analysis.ts':{features:['payroll_explanation'],seams:[/resolveActiveAiConfig\(tx,ctx,'payroll_explanation'\)/,/executePayrollComparisonTx\(tx,current,/,/generatePrivateAiAnalysis\(configuration,/]},
  'core/ai-domain-analysis.ts':{features:['report_insight'],seams:[/resolveActiveAiConfig\(tx,await authorizeSourceTx\(tx,ctx,selected\),'report_insight'\)/,/generatePrivateAiTaskAnalysis\(configuration,'aggregate_snapshot_analysis_v1',/,/await authorizeSourceTx\(tx,current,selected\)/,/return domainAnalysisProjection\(selected.domain,source\)/]},
@@ -40,18 +42,35 @@ const governedCallers:Record<string,{features:readonly string[];seams:readonly R
   /task\.operation !== 'draft'/,/generateDraft\(task\.configuration, task\.args\)/,/task\?\.dispose\(\)/,
  ]},
  'core/assistant-import.ts':{features:['hr_assistant'],seams:[/const FEATURE\s*=\s*'hr_assistant'/,/resolveActiveAiConfig\(tx,\s*ctx,\s*FEATURE\)/,/withAiAdmissionCheck\(cfg,FEATURE/]},
- 'lib/ai/provider-protocol.ts':{features:['provider_evaluation'],seams:[/if \(configuration\.provider !== 'openrouter' \|\| !configuration\.governance\) return unavailable\(\);/,/import \{preparePrivateAiTask,withAiRunObserver\} from '\.\.\/\.\.\/core\/ai-governance';/,/const cfg=withAiRunObserver\(configuration,\{/,/return preparePrivateAiTask\(cfg,id,async\(\)=>source\)/,/preparedCall\('synthetic_protocol_echo_v1',\{marker\}\)/,/preparedCall\('synthetic_protocol_tools_v1',\{marker,stage:'first',callId:null\}\)/,/preparedCall\('synthetic_protocol_tools_v1',\{marker,stage:'final',callId:call.id\}\)/],issuedBy:'core/ai-provider-readiness.ts',issuerImport:"from '../lib/ai/provider-protocol'"},
+ // AI-native S8 (ADR-0023 addendum, 14 December 2026): a company's candidate key is never used for a model call, so
+ // nothing issues this fixed synthetic protocol a configuration any more. It keeps its own fail-closed seams; the
+ // candidate evaluation owner checks the consent and refuses on the server (and refuses activation), importing this
+ // module for its summary type only; the candidate snapshot owner refuses too; and nothing scanned calls the protocol.
+ 'lib/ai/provider-protocol.ts':{features:['provider_evaluation'],seams:[/if \(configuration\.provider !== 'openrouter' \|\| !configuration\.governance\) return unavailable\(\);/,/import \{preparePrivateAiTask,withAiRunObserver\} from '\.\.\/\.\.\/core\/ai-governance';/,/const cfg=withAiRunObserver\(configuration,\{/,/return preparePrivateAiTask\(cfg,id,async\(\)=>source\)/,/preparedCall\('synthetic_protocol_echo_v1',\{marker\}\)/,/preparedCall\('synthetic_protocol_tools_v1',\{marker,stage:'first',callId:null\}\)/,/preparedCall\('synthetic_protocol_tools_v1',\{marker,stage:'final',callId:call.id\}\)/],
+  uncalled:'runProviderProtocolEvaluation',refusals:[
+   {file:'core/ai-provider-readiness.ts',seam:/^import type \{ ProviderProtocolSummary \} from '\.\.\/lib\/ai\/provider-protocol';$/m},
+   {file:'core/ai-provider-readiness.ts',seam:/const unavailable = \(\): never => \{ throw new AiProviderReadinessError\('unavailable'\); \};/},
+   {file:'core/ai-provider-readiness.ts',seam:/async function evaluateProviderCandidateActivity\(_ctx: SessionContext, input: ProviderEvaluationConsent\): Promise<ProviderEvaluationResult> \{\s*if \(!Consent\.safeParse\(input\)\.success\) throw new AiProviderReadinessError\('consent_required'\);\s*return unavailable\(\);\s*\}/},
+   {file:'core/ai-provider-readiness.ts',seam:/export async function activateOpenRouterCandidateTx\([^)]*\): Promise<\{ rowId: string; evaluationId: string \}> \{\s*return unavailable\(\);\s*\}/},
+   {file:'core/ai-provider-snapshot.ts',seam:/export async function resolveAiProviderCandidateSnapshotTx\([^)]*\): Promise<AiProviderSnapshot> \{\s*return refuse\(\);\s*\}/},
+  ]},
  'core/assistant-conversation-harness.ts':{features:['module_agent_evaluation'],seams:[/withAiAdmissionLifecycle\(cfg,\s*'module_agent_evaluation'/],issuedBy:'core/module-agent-releases.ts'},
  'core/module-agent-prompt-harness.ts':{features:['module_agent_evaluation'],seams:[/withAiAdmissionLifecycle\(cfg,\s*'module_agent_evaluation'/],issuedBy:'core/module-agent-releases.ts'},
  'core/module-agent-releases.ts':{features:['module_agent_evaluation','module_agent_planning'],seams:[/governedAiConfig\([^()]*'module_agent_evaluation'\)/,/governedAiConfig\([^()]*'module_agent_planning'\)/,/withAiAdmissionLifecycle\([^,()]*,\s*'module_agent_planning'/]},
- // Dormant WP14 helper remains source-scanned; no mounted acceptance/activation authority is restored.
- 'core/ai-provider-baseline.ts':{features:['provider_evaluation'],seams:[/governedAiConfig\(ctx,\s*snapshot,\s*'provider_evaluation'\)/,/bindStrictAiSpendRoot\(governedAiConfig/]},
+ // Dormant WP14 helper remains source-scanned; no mounted acceptance/activation authority is restored. AI-native S8:
+ // its snapshot owner evaluates only AI HR's operator account (the environment target) and refuses a company's pending
+ // key or saved candidate, so the provider_evaluation configuration this helper issues is always the operator's.
+ 'core/ai-provider-baseline.ts':{features:['provider_evaluation'],seams:[/snapshot = await resolveAiProviderBaselineSnapshotTx\(tx, ctx, target\)/,/governedAiConfig\(ctx,\s*snapshot,\s*'provider_evaluation'\)/,/bindStrictAiSpendRoot\(governedAiConfig/],
+  refusals:[
+   {file:'core/ai-provider-snapshot.ts',seam:/export async function resolveAiProviderBaselineSnapshotTx\(tx: Tx, ctx: SessionContext, target: AiProviderBaselineTarget\): Promise<AiProviderSnapshot> \{\s*if \(!target \|\| typeof target !== 'object'\) return refuse\(\);\s*if \(target\.kind !== 'environment'\) return refuse\(\);/},
+   {file:'core/ai-provider-snapshot.ts',seam:/const binding = readOperatorProviderBinding\(ctx\);\s*if \(!binding\) return refuse\(\);\s*const configuration = binding\.configuration, fingerprint = digest\(\['environment-baseline-v1'/},
+  ]},
  'core/personnel-import-assistance.ts':{features:['personnel_import_mapping'],seams:[/const FEATURE\s*=\s*'personnel_import_mapping'/,/resolveActiveAiConfig\(tx,\s*ctx,\s*FEATURE\)/]},
  // Noveri conversation turns (ADR-0169 §5.1): the turn owner resolves the hr_assistant configuration, binds it to the
  // Assistant question root and hands it only to the gateway model client, which prepares every call under the reviewed
  // teras_harness_turn_v1 contract before the shared converse gateway. issuerSeams replaces the governedAiConfig default.
  'core/teras-wiring/model-client.ts':{features:['hr_assistant'],issuedBy:'core/teras-wiring/turn.ts',issuerImport:"from './model-client'",
-  seams:[/preparePrivateAiTask\(observed,TERAS_HARNESS_CONTRACT,/,/if\(prepared\.operation!=='conversation'\)throw/,/converse\(prepared\.configuration,prepared\.args\)/],
+  seams:[/preparePrivateAiTask\(observed,TERAS_HARNESS_CONTRACT,/,/if\(prepared\.operation!=='conversation'\)throw/,/converse\(prepared\.configuration,prepared\.args\)/,/converseStream\(prepared\.configuration,prepared\.args,/],
   issuerSeams:[/const cfg=await resolveActiveAiConfig\(tx,ctx,'hr_assistant'\)/,/bindAiSpendTaskTx\(tx,ctx,cfg,\{kind:'assistant_question'\}\)/,/model:gatewayModelClient\(admitted\.configuration,totals\)/]},
 };
 // Shared Performance provider seam: it resolves no configuration of its own and admits every call under the
@@ -170,7 +189,7 @@ const protectedOwners:Record<string,Record<string,string>>={
  'packs/recruitment/match-summary.ts':{suggestMatchSummary:'generateDraft'},
 };
 const analysisCalls=['generatePrivateAiAnalysis','generatePrivateAiTaskAnalysis'];
-const workloadCalls=['generateDraft','readImage','converse',...analysisCalls,...performanceSeam.calls];
+const workloadCalls=['generateDraft','readImage','converse','converseStream',...analysisCalls,...performanceSeam.calls];
 const importOwner=(file:string,specifier:string)=>{
  const path=normalize(specifier.startsWith('@/')?specifier.slice(2):specifier.startsWith('.')?join(dirname(file),specifier):specifier);
  return path==='lib/ai'||path==='lib/ai/index'?'lib/ai/index.ts':/\.[cm]?[jt]sx?$/.test(path)?path:path+'.ts';
@@ -240,6 +259,11 @@ function assertWorkloadOwner(file:string,src:string){
    }
    for(const feature of governed.features)expect(AI_FEATURES.some(f=>f.id===feature),`${file}:${feature}`).toBe(true);
    for(const seam of governed.seams)expect(src,`${file} ${seam}`).toMatch(seam);
+   for(const {file:owner,seam} of governed.refusals??[])expect(read(owner),`${owner} refuses for ${file}: ${seam}`).toMatch(seam);
+   if(governed.uncalled){
+    expect(src,`${file} still defines ${governed.uncalled}`).toMatch(new RegExp(`export async function ${governed.uncalled}\\(`));
+    expect(governed.issuedBy,`${file} names no issuer while ${governed.uncalled} has no caller`).toBeUndefined();
+   }
    if(governed.issuedBy){const issuer=read(governed.issuedBy);expect(issuer,`${governed.issuedBy} issues ${file}`).toContain(governed.issuerImport??`from './${file.slice('core/'.length,-'.ts'.length)}'`);
     if(governed.issuerSeams)for(const seam of governed.issuerSeams)expect(issuer,`${governed.issuedBy} ${seam}`).toMatch(seam);
     else for(const feature of governed.features)expect(issuer).toMatch(new RegExp(`governedAiConfig\\([^()]*'${feature}'\\)`));}
@@ -259,11 +283,16 @@ describe('complete AI management inventory and boundary',()=>{
  // Explicit timeout: measured 22.2 s against the global 30 s in gate 42958137526.
  it('registers every production AI workload caller and keeps providers behind the shared gateway',()=>{
   const coreFound:string[]=[],packFound:Record<string,number>={};let packCalls=0;
+  const uncalled=Object.entries(governedCallers).flatMap(([file,g])=>g.uncalled?[{file,entry:g.uncalled,pattern:new RegExp(`\\b${g.uncalled}\\b`)}]:[]),callers:string[]=[];
+  expect(uncalled.map(u=>u.entry)).toEqual(['runProviderProtocolEvaluation']);
   for(const file of [...walk('core'),...walk('packs'),...walk('app'),...walk('lib'),...walk('scripts')]){
-   const found=assertWorkloadOwner(file,read(file));
+   const src=read(file),found=assertWorkloadOwner(file,src);
+   for(const u of uncalled)if(file!==u.file&&u.pattern.test(src))callers.push(`${file} names ${u.entry}`);
    if(found.kind==='core')coreFound.push(file);
    if(found.kind==='pack'){packFound[file]=found.count;packCalls+=found.count;}
   }
+  // AI-native S8: a helper whose issuer was retired stays uncalled until its issuer and seams are registered again.
+  expect(callers).toEqual([]);
   expect(coreFound.sort()).toEqual([...Object.keys(coreCallers),...Object.keys(governedCallers)].sort());expect(packCalls).toBeGreaterThan(15);
   expect(packFound).toEqual(performanceCallers);expect(Object.keys(packFound)).toHaveLength(18);expect(packCalls).toBe(20);
   // Check the concrete named caller body too, so keeping a file/import while dropping its supported

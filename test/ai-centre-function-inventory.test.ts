@@ -44,7 +44,7 @@ describe('complete AI centre function inventory',()=>{
 });
 
 const gatewaySeeds=new Map<string,ReadonlySet<string>>([
- ['lib/ai',new Set(['generateDraft','readImage','converse'])],
+ ['lib/ai',new Set(['generateDraft','readImage','converse','converseStream'])],
  ['core/ai-governance',new Set(['generatePrivateAiAnalysis','generatePrivateAiTaskAnalysis'])],
  ['packs/performance/onehr/provider-source-draft',new Set(['generatePerformanceNativeOutline','generatePerformanceSourceDraft'])],
  ['core/module-agent-prompt-harness',new Set(['executePromptHoldout'])],
