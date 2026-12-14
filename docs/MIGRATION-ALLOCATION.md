@@ -1,10 +1,11 @@
 # Board 7595a9c5 cut-over: the blank-Confirmation-Date rule only from a Group Join Date of 1 January 2027, 14 December 2026
 
-Reserve `9040_employment_status_join_cutover`, journal index `12440`, timestamp `1795495009040`, renumbered from
-`8950` (index `12350`, timestamp `1795495008950`), whose bytes were never applied on any installation. Owner, 14 December
-2026, in the Building status items chat: "Renumber, go after". It installs as its own release after the combined
-release that carries 8970, 8990, 9010 and 9030, so it must sit above 9030; 9050, 9070 and 9090 keep their numbers.
-Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+Reserve `8950_employment_status_join_cutover`, journal index `12350`, timestamp `1795495008950`: returned to 8950,
+goes first (owner, 14 December 2026, about 19:05 MYT: "Cut-over first at 8950 (Recommended)", replacing the earlier
+"Renumber, go after" and its interim 9040 / `12440` / `1795495009040`, which never left a branch). Allocated above the
+8940 watermark on main `fb1623d233` (staging's ledger ends at `1795495008940`) and below the combined release's 8970,
+8990, 9010 and 9030, which build on top of it; 9050, 9070 and 9090 keep their numbers. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
 
 Owner decision, 14 December 2026, after the staging impact report listed 950 existing employments reading Probation
 under 8920: "Should not change old data", then "Use 1 Jan 2027". Two new pure functions executable by `ai_hr_app`:

@@ -243,7 +243,7 @@ describe('18103ba4 · the DERIVED axes, computed as at the date rather than stor
     expect(await resolve({ employmentStatuses: ['active'] })).toEqual([e]);
   });
 
-  // 7595a9c5 cut-over (9040, owner 14 Dec 2026): a blank Confirmation Date is Probation only from a Group Join Date of
+  // 7595a9c5 cut-over (8950, owner 14 Dec 2026): a blank Confirmation Date is Probation only from a Group Join Date of
   // 1 January 2027; the axis and the status filter read the same rule-5 owner on both sides of it.
   it('a joiner from 1 January 2027 with NO confirmation date recorded reads as probation; one a day earlier does not', async () => {
     const before = await hire('NeverConfirmed 2026', { hiredOn: '2026-12-31' });

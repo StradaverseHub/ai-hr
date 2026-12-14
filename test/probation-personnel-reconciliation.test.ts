@@ -161,7 +161,7 @@ describe('Personnel to probation reconciliation',()=>{
   expect((await probationPersonnelDiscrepancies(adminCtx(other))).rows.map(r=>r.companyId)).not.toContain(b.companyId);
  });
  // 7595a9c5 / 8920 — Employee Status reads a blank Confirmation Date as Probation for a Group Join Date from 1 January 2027
- // (9040 cut-over); earlier joiners keep R81, so a long-serving employee loaded without one reads Active on both readers.
+ // (8950 cut-over); earlier joiners keep R81, so a long-serving employee loaded without one reads Active on both readers.
  // The review population keeps R81's rule (app.probation_review_status_on) for everyone, so they are not enrolled.
  it('does not enrol a long-serving employee with a blank Confirmation Date, and Employee Status still shows Active',async()=>{
   await publish('settings');await publish('form');await publish('route');await activate();

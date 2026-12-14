@@ -343,7 +343,7 @@ describe('§5 Probation until confirmed — the rule that was not working', () =
     expect(deriveEmploymentStatus(d!, '2026-01-05')).toBe('active');
   });
 
-  // 7595a9c5 cut-over (9040, owner 14 Dec 2026): the hires above joined in 2026 and keep R81. From a Group Join Date of
+  // 7595a9c5 cut-over (8950, owner 14 Dec 2026): the hires above joined in 2026 and keep R81. From a Group Join Date of
   // 1 January 2027, Probation lasts until a Confirmation Date is RECORDED and reached — through the real read path, and
   // the SQL twin agrees.
   it('a hire joining from 1 January 2027 reads Probation until a Confirmation Date is recorded and reached, TS and SQL alike', async () => {

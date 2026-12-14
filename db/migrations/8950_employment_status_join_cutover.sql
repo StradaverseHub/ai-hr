@@ -1,5 +1,5 @@
 -- Board 7595a9c5 cut-over: "a blank Confirmation Date means Probation" (8920) applies only to employments whose Group Join
--- Date (hired_on) is on or after 1 January 2027 (14 December 2026). Allocated 9040 / idx 12440 / when 1795495009040
+-- Date (hired_on) is on or after 1 January 2027 (14 December 2026). Allocated 8950 / idx 12350 / when 1795495008950
 -- (docs/MIGRATION-ALLOCATION.md). Function bodies, two new pure functions and one more column on the Personnel typed
 -- facts: no table, column, index, policy, grant change on an existing object, or data change. No Access-exclusive lock
 -- on any table.

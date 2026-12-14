@@ -72,7 +72,7 @@ describe('Employee Status sync — one derived status across every payload (5afc
     await setEmploymentInfo(adminCtx(b), { employmentId: probation.employmentId, confirmationDate: '2026-12-01' });
     expected.set(probation.employmentId, 'probation');
 
-    // 7595a9c5 cut-over (9040, owner 14 Dec 2026: "Should not change old data"): joined in 2026 with NO Confirmation
+    // 7595a9c5 cut-over (8950, owner 14 Dec 2026: "Should not change old data"): joined in 2026 with NO Confirmation
     // Date, and with a passed probation end — both keep R81 and read Active on every payload.
     const unconfirmed = await hire('Vector Unconfirmed');
     expected.set(unconfirmed.employmentId, 'active');
@@ -172,7 +172,7 @@ describe('Employee Status sync — one derived status across every payload (5afc
   it('the analytics Employee Status chart tallies the same buckets (no retired stored values)', async () => {
     const d = await workforceDemographics(adminCtx(b), undefined, { asOf: TODAY });
     const counts = new Map(d.byEmploymentStatus.map((r) => [r.name, r.count]));
-    // One employee per bucket, except Active's three vectors (7595a9c5's two, which its 9040 cut-over keeps Active).
+    // One employee per bucket, except Active's three vectors (7595a9c5's two, which its 8950 cut-over keeps Active).
     for (const bucket of DB_REACHABLE_STATUSES) {
       expect(counts.get(bucket), `chart bucket ${bucket}`).toBe([...expected.values()].filter((value) => value === bucket).length);
     }

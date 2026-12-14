@@ -31,7 +31,7 @@ export const STATUS_CONFIRMATION_CUTOVER = '2027-01-01';
  * Rule 5 of the Employee Status ladder, alone: is the employment within its probation on `day`? Joined before the
  * cut-over (or join date unknown): R81 — on probation only before a known confirmation/probation-end date. Joined on or
  * after: the recorded Confirmation Date only — blank, or still in the future, is Probation. SQL twin:
- * app.employment_status_probation_on (9040).
+ * app.employment_status_probation_on (8950).
  */
 export function statusOnProbation(source: EmploymentConfirmationDates & { hiredOn: string | null | undefined }, day: string): boolean {
   if (!source.hiredOn || source.hiredOn < STATUS_CONFIRMATION_CUTOVER) {
