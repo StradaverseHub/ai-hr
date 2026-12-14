@@ -158,8 +158,13 @@ describe('isolated combined release: actual shell CSS and controls',()=>{
   document.documentElement.setAttribute('data-ui-theme',theme);await page.viewport(1440,900);
   // Continuing to a workspace enables public Microsoft availability discovery. Keep the real
   // watcher, but permit only its credential-free request, never a credential submission.
-  const publicDiscovery=vi.fn<typeof fetch>(async()=>Response.json({microsoft:false}));vi.stubGlobal('fetch',publicDiscovery);
+  // Board 9a318f96: Continue also checks the Organization Code alone (a code-only POST, no credentials).
+  const publicDiscovery=vi.fn<typeof fetch>(async()=>Response.json({microsoft:false}));
+  const organizationCheck=vi.fn<typeof fetch>(async()=>Response.json({known:true}));
+  vi.stubGlobal('fetch',(input:RequestInfo|URL,init?:RequestInit)=>String(input)==='/login/api/organization'?organizationCheck(input,init):publicDiscovery(input,init));
   const expectOnlyPublicDiscovery=()=>{
+   expect(organizationCheck).toHaveBeenCalledOnce();
+   expect(JSON.parse(String(organizationCheck.mock.calls[0][1]?.body))).toEqual({organization:'fictional-workspace'});
    expect(publicDiscovery).toHaveBeenCalled();
    for(const call of publicDiscovery.mock.calls)expect(call).toEqual([
     '/login/entra/options?organization=fictional-workspace',
@@ -178,8 +183,9 @@ describe('isolated combined release: actual shell CSS and controls',()=>{
   fireEvent.click(within(story).getByRole('button',{name:editorial.stop}));
   expect(screen.queryByLabelText(en.internalAuth.password)).toBeNull();
   fireEvent.change(screen.getByLabelText(editorial.workspaceLabel),{target:{value:'fictional-workspace'}});
-  expect(publicDiscovery).not.toHaveBeenCalled();
+  expect(publicDiscovery).not.toHaveBeenCalled();expect(organizationCheck).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button',{name:editorial.continueLabel}));
+  await screen.findByLabelText(en.internalAuth.password);
   // Exercise the watcher's real focus refresh instead of racing its 250ms initial timer.
   fireEvent.focus(window);await waitFor(expectOnlyPublicDiscovery);
   await page.viewport(390,844);await tick();const button=screen.getByRole('button',{name:en.internalAuth.signIn});expect(box(button).left).toBeGreaterThanOrEqual(0);expect(box(button).right).toBeLessThanOrEqual(390);expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
