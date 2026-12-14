@@ -18,9 +18,13 @@ const leaves = (node: unknown, prefix = '', out: [string, string][] = []): [stri
   else if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) leaves(v, prefix ? `${prefix}.${k}` : k, out);
   return out;
 };
+/** Lower it as strings move onto tokens; never raise it. 2,534 at part 1; 60 after part 2’s catalog conversion (argument names are no longer counted). */
+const LIST_CEILING = 60;
+/** The words a reader sees: tokens and ICU argument names (`{company}`, `{companies, plural, …}`) are not text. */
+const shown = (text: string) => text.replace(/\[\[[^\]]*\]\]/g, '').replace(/\{\s*[A-Za-z_][\w]*/g, '{');
 const allowed = new Set(read('test/organisation-names/leftover-allowlist.json') as string[]);
 const found = new Set(['messages/en.json', 'messages/ai-centre/en.json'].flatMap(file =>
-  leaves(read(file)).filter(([, text]) => OLD.test(text.replace(/\[\[[^\]]*\]\]/g, ''))).map(([key]) => `${file}:${key}`)));
+  leaves(read(file)).filter(([, text]) => OLD.test(shown(text))).map(([key]) => `${file}:${key}`)));
 
 describe('organisation names: no new old-name labels', () => {
   it('names organisation levels with tokens in every new English string', () => {
@@ -29,6 +33,6 @@ describe('organisation names: no new old-name labels', () => {
   });
   it('drops strings from the list once they use tokens, so the list only shrinks', () => {
     expect([...allowed].filter(key => !found.has(key)), 'remove these from test/organisation-names/leftover-allowlist.json').toEqual([]);
-    expect(allowed.size).toBeLessThanOrEqual(2534);
+    expect(allowed.size).toBeLessThanOrEqual(LIST_CEILING);
   });
 });
