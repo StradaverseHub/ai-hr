@@ -34,7 +34,7 @@ const caller=(roles:string[],over:Partial<Ctx>&{snapshot?:Record<string,unknown>
 const names=(ctx:Ctx,companyId=COMPANY)=>callerToolCandidates(ctx,companyId).map(entry=>entry.name);
 
 // Where each Leave tool sits in the menu, by name. Written out here from the menu, not read from the code under test.
-const LEAVE_OWN=['leave.apply','leave.balance','leave.cancel_own_request','leave.preview_application','leave.request_cancellation'];
+const LEAVE_OWN=['leave.apply','leave.balance','leave.cancel_own_request','leave.edit_own_request','leave.preview_application','leave.request_cancellation'];
 // My Leave › Leave Credit History: an own page too, offered only with the paid `toil` add-on.
 const LEAVE_CREDIT=['leave.own_credit_history'];
 const LEAVE_TEAM=['leave.team_away'];
@@ -69,7 +69,7 @@ describe('the catalogue',()=>{
   expect(JSON.parse(JSON.stringify(toolCatalogue('leave')))).toEqual(JSON.parse(pinned));
   // Key order too: the same contracts give the same bytes.
   expect(JSON.stringify(toolCatalogue('leave'),null,1)+'\n').toBe(pinned);
-  expect(JSON.parse(pinned)).toHaveLength(12);
+  expect(JSON.parse(pinned)).toHaveLength(13);
  });
 
  it('is deterministic, sorted by name, frozen and built once per contract',()=>{
@@ -114,13 +114,27 @@ describe('the catalogue',()=>{
   expect(balance?.output.fields.find(field=>field.path==='leaveType')).toEqual({path:'leaveType',disclosure:'full',screen:'sensitive_label'});
  });
 
- it('carries the checkpoint facts of a change, and none for a read or a preview',()=>{
+ it('carries the checkpoint facts of a change with its revision and human inputs, and none for a read or a preview',()=>{
   for(const entry of toolCatalogue('leave')){
    const contract=toolByName(entry.name) as ToolContract;
-   if(entry.effect==='change')expect(entry.checkpoint,entry.name).toEqual(contract.facts);
-   else expect(entry.checkpoint,entry.name).toBeNull();
+   if(entry.effect==='change'){
+    expect(entry.checkpoint,entry.name).toEqual({...contract.facts,revision:contract.change?.revision,humanInputs:contract.change?.humanInputs});
+    // One key order for every change, whatever order its contract declares the facts in.
+    expect(Object.keys(entry.checkpoint??{}),entry.name).toEqual(['undo','movesMoney','affects','regulated','alwaysAPerson','changesControls','decision',
+     'revision','humanInputs']);
+    // A human input is the person's: the model's input schema does not offer it.
+    for(const key of contract.change?.humanInputs??[]){
+     expect(Object.keys(entry.input.properties),entry.name+' '+key).not.toContain(key);
+     expect(entry.input.required,entry.name+' '+key).not.toContain(key);
+    }
+   }else expect(entry.checkpoint,entry.name).toBeNull();
   }
-  expect(toolCatalogue('leave').find(entry=>entry.name==='leave.decide_request')?.checkpoint).toMatchObject({movesMoney:true,affects:'others',regulated:true,undo:{possible:false}});
+  expect(toolCatalogue('leave').find(entry=>entry.name==='leave.decide_request')?.checkpoint).toMatchObject({movesMoney:true,affects:'others',regulated:true,
+   undo:{possible:false},changesControls:false,decision:true,revision:1,humanInputs:['decision','rejectReason']});
+  expect(toolCatalogue('leave').find(entry=>entry.name==='leave.decide_request')?.input).toEqual({type:'object',
+   properties:{leaveRequestId:{type:'string',format:'uuid'}},required:['leaveRequestId'],additionalProperties:false});
+  expect(toolCatalogue('leave').filter(entry=>entry.checkpoint?.decision).map(entry=>entry.name)).toEqual(['leave.decide_request']);
+  expect(toolCatalogue('leave').filter(entry=>entry.checkpoint?.changesControls).map(entry=>entry.name)).toEqual([]);
  });
 
  it('refuses a look-alike that defineTool did not make',()=>{
@@ -251,10 +265,12 @@ describe('find',()=>{
   // Every Leave tool has "leave" in its name: the first FIND_LIMIT by name, and a flag that there are more.
   expect(found('leave')).toEqual({matches:leave().slice(0,FIND_LIMIT),more:true});
   expect(FIND_LIMIT).toBe(8);
-  // Name words count twice: decide_request, request_cancellation and team_presence_for_request have "request" in the
-  // name and "approve(d)" in the purpose; balance, own_credit_history and team_away only one purpose word.
-  expect(found('approve leave requests')).toEqual({more:true,matches:['leave.decide_request','leave.request_cancellation','leave.team_presence_for_request',
-   'leave.cancel_own_request','leave.requests_to_decide','leave.balance','leave.own_credit_history','leave.team_away'].map(name=>leave().find(entry=>entry.name===name))});
+  // Name words count twice: decide_request, edit_own_request, request_cancellation and team_presence_for_request have
+  // "request" in the name and "approve(d)/approval" in the purpose; balance, own_credit_history and team_away only one
+  // purpose word, so team_away (last by name) falls past the limit.
+  expect(found('approve leave requests')).toEqual({more:true,matches:['leave.decide_request','leave.edit_own_request','leave.request_cancellation',
+   'leave.team_presence_for_request','leave.cancel_own_request','leave.requests_to_decide','leave.balance','leave.own_credit_history']
+   .map(name=>leave().find(entry=>entry.name===name))});
  });
  it('finds nothing for no words, stop words only, or words no tool has',()=>{
   for(const query of ['','  ','?!','the and for','payslip bonus'])expect(found(query),query).toEqual({matches:[],more:false});
@@ -280,7 +296,7 @@ describe('the fixed tools in an empty session',()=>{
     expect(describeTool(session,{name})).toEqual({...unknown,tool:'describe'});
     expect(await readTool(session,{name,input:{}})).toEqual({...unknown,tool:'read'});
     expect(await previewTool(session,{name})).toEqual({...unknown,tool:'preview'});
-    expect(runTool(session,{name,input:{}})).toEqual({...unknown,tool:'run'});
+    expect(await runTool(session,{name,input:{}})).toEqual({...unknown,tool:'run'});
    }
    expect(await callFixedTool(session,'delete_everything',{name:'leave.balance'})).toEqual({...unknown,tool:null});
   }

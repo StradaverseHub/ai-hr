@@ -3,7 +3,8 @@
  *  - ./catalogue.ts    the catalogue generated from the registered contracts;
  *  - ./menu.ts         the menu area each tool belongs to, and the menu's role rule for each area;
  *  - ./caller.ts       the session: the catalogue one caller may see this turn, at most one query;
- *  - ./fixed-tools.ts  find, describe, read, preview and run, and their provider-facing definitions.
+ *  - ./fixed-tools.ts  find, describe, read, preview and run, and their provider-facing definitions. run reaches the
+ *                      checkpoint's prepare step (core/checkpoint/contract-path.ts), the one importer of core/checkpoint.
  *
  * This entry point loads the converted packs' contracts (the tools wiring below), so whoever opens a session sees
  * every registered pack. It is server-only for that reason: a tools file loads its pack's service facade. The
@@ -13,8 +14,8 @@
  * S4 is its first caller. */
 import '../../packs/register-tools';
 
-export {ToolCatalogueError,catalogueEntry,inputJsonSchema,toolCatalogue,type CatalogueEntry,type CatalogueField,type CatalogueInputSchema} from './catalogue';
+export {ToolCatalogueError,catalogueEntry,inputJsonSchema,toolCatalogue,type CatalogueCheckpoint,type CatalogueEntry,type CatalogueField,type CatalogueInputSchema} from './catalogue';
 export {MENU_AREA_RULES,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,TOOL_MODULES,menuOffers,toolModule,type MenuArea} from './menu';
-export {ToolSessionError,callerToolCandidates,openToolSession,packInMenu,type ToolSession,type ToolSessionScope} from './caller';
+export {ToolSessionError,callerToolCandidates,openToolSession,packInMenu,type ToolSession,type ToolSessionRun,type ToolSessionScope} from './caller';
 export {FIND_LIMIT,FIXED_TOOLS,FIXED_TOOL_NAMES,callFixedTool,describeTool,findTool,previewTool,readTool,runTool,searchCatalogue,type FindMatch,type FixedIssue,
  type FixedRefusal,type FixedToolDefinition,type FixedToolName,type FixedToolReply} from './fixed-tools';

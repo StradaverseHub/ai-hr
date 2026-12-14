@@ -29,6 +29,27 @@ group administrator acting as a person, never an agent; inserts the row with ON 
 updates it only if it differs, and returns the value it found). No policy, existing grant, index or other data change;
 no Access configuration lock (the four ADD COLUMNs hold their tables' ACCESS EXCLUSIVE locks until commit, briefly, as
 before). This entry carries no deployment authority.
+Competing reservation since 15 December 2026: `9510_ai_change_review` (index `12910`, timestamp `1795495009510`, AI-native
+S3), merged into `claude/ai-native-phase0` and so into this branch; 9500 orders before it. If 9510 is applied anywhere
+first, 9500 must be renumbered above it rather than left with the lower timestamp.
+# AI-native S3: checkpoint and one change path (provisional), 14 December 2026
+
+Provisional `9510_ai_change_review`, journal index `12910`, timestamp `1795495009510`. SQL written in S3a part 1 (SHA-256
+`edceee2250c502b9d0371d2e31b04dab923e41aa08f9b0899f0a8cc18f59168d`; changes until it is applied anywhere, and again if renumbered).
+Reserved provisionally for branch `claude/ai-native-s3-checkpoint` (built from `claude/ai-native-phase0` at
+`e6cece5dc0`, whose journal ends at `8940_account_access_reasons`, index `12340`). Renumber it above whatever has landed
+at integration, under the owner's decision of 8 December 2026 recorded in the 8690 entry. Competing reservation: the
+S6b worktree holds an uncommitted `9500_ai_sensitive_type_mark` at index `12900`. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Planned content (design in the S3 addendum of `docs/adr/2026-12-14-ai-native-rebuild.md`): three new tables,
+`app.ai_change_review`, `app.ai_change_review_pending` (sealed input, deleted at the terminal state) and
+`app.ai_change_review_approver`, each with row security enabled and forced, a tenant policy, `REVOKE ALL` from `PUBLIC`
+and `ai_hr_app`, and access only through owner-only definers executable by `ai_hr_app`. One restatement of
+`app.assistant_action_outcome_summary` (0674) with a second arm over the new record, guarded by the current body's hash.
+One erasure definer. No existing table, column, policy, grant or data change. The name has the word `ai`, so the file
+is in the agent source scope and the release coordinator regenerates the agent source manifest. This entry carries no
+deployment authority.
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256

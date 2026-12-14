@@ -119,9 +119,12 @@ function createGovernedAiConfig(ctx:SessionContext,snapshot:AiProviderSnapshot,f
  if(isTemplateOnlyAiFeature(feature))throw new AiGatewayError('This feature makes no model call.');
  let resolved:ResolvedAiConfig=Object.freeze({...cfg,governance:Object.freeze({async run<T>(request:AiAdmission,call:(record:(usage:AiUsage)=>void,observe?:(observation:AiRunObservation)=>void)=>Promise<T>,outgoing:ResolvedAiConfig=cfg):Promise<T>{
   const capturedRequest=Object.freeze({operation:request.operation,reservedTokens:request.reservedTokens,
-   ...(request.inputDigest===undefined?{}:{inputDigest:request.inputDigest})});
+   ...(request.inputDigest===undefined?{}:{inputDigest:request.inputDigest}),
+   // AI-native S5: a streamed conversation stays marked, so its reviewed spend carrier must be the streamed one.
+   ...(request.delivery===undefined?{}:{delivery:request.delivery})});
   if(!['draft','conversation','image'].includes(capturedRequest.operation)||!Number.isSafeInteger(capturedRequest.reservedTokens)||capturedRequest.reservedTokens<0||capturedRequest.reservedTokens>1000000000||
-   (capturedRequest.inputDigest!==undefined&&!/^[a-f0-9]{64}$/.test(capturedRequest.inputDigest)))throw new AiAdmissionRefusal('request_invalid','The prepared AI request could not be confirmed.');
+   (capturedRequest.inputDigest!==undefined&&!/^[a-f0-9]{64}$/.test(capturedRequest.inputDigest))||
+   (capturedRequest.delivery!==undefined&&(capturedRequest.delivery!=='stream'||capturedRequest.operation!=='conversation')))throw new AiAdmissionRefusal('request_invalid','The prepared AI request could not be confirmed.');
   const preparedAdmission=await withTenant(ctx,async tx=>{
    // Each untyped refusal below names its step with a closed code (lib/ai/admission-refusal); type and message are unchanged.
    await admissionStep('provider_configuration_changed',()=>assertCurrentAiProviderSnapshotTx(tx,ctx,snapshot,outgoing));

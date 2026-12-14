@@ -30,16 +30,6 @@
       "half_day_am",
       "half_day_pm"
      ]
-    },
-    "reason": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 500
-    },
-    "employeeRemark": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 500
     }
    },
    "required": [
@@ -128,7 +118,14 @@
    "movesMoney": false,
    "affects": "others",
    "regulated": true,
-   "alwaysAPerson": null
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": [
+    "reason",
+    "employeeRemark"
+   ]
   }
  },
  {
@@ -216,7 +213,11 @@
    "movesMoney": false,
    "affects": "self",
    "regulated": false,
-   "alwaysAPerson": null
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": []
   }
  },
  {
@@ -230,23 +231,10 @@
     "leaveRequestId": {
      "type": "string",
      "format": "uuid"
-    },
-    "decision": {
-     "type": "string",
-     "enum": [
-      "approved",
-      "rejected"
-     ]
-    },
-    "rejectReason": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 500
     }
    },
    "required": [
-    "leaveRequestId",
-    "decision"
+    "leaveRequestId"
    ],
    "additionalProperties": false
   },
@@ -271,7 +259,77 @@
    "movesMoney": true,
    "affects": "others",
    "regulated": true,
-   "alwaysAPerson": null
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": true,
+   "revision": 1,
+   "humanInputs": [
+    "decision",
+    "rejectReason"
+   ]
+  }
+ },
+ {
+  "name": "leave.edit_own_request",
+  "pack": "leave",
+  "effect": "change",
+  "purpose": "Move the dates of the caller's own pending full-day leave request, on the same leave type, while it waits for approval.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "leaveRequestId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "startDate": {
+     "type": "string",
+     "format": "date"
+    },
+    "endDate": {
+     "type": "string",
+     "format": "date"
+    }
+   },
+   "required": [
+    "leaveRequestId",
+    "startDate",
+    "endDate"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "leaveRequestId",
+     "disclosure": "never"
+    },
+    {
+     "path": "days",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": true,
+    "onlyBy": "affected_person",
+    "how": "Edit the request again with the earlier dates while it is still pending.",
+    "with": [
+     "leave.edit_own_request"
+    ]
+   },
+   "movesMoney": false,
+   "affects": "self",
+   "regulated": true,
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": [
+    "reason",
+    "employeeRemark"
+   ]
   }
  },
  {
@@ -572,11 +630,6 @@
       "type": "string",
       "format": "date"
      }
-    },
-    "reason": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 500
     }
    },
    "required": [
@@ -614,7 +667,13 @@
    "movesMoney": true,
    "affects": "self",
    "regulated": true,
-   "alwaysAPerson": null
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": [
+    "reason"
+   ]
   }
  },
  {
@@ -767,7 +826,11 @@
    "movesMoney": false,
    "affects": "many",
    "regulated": false,
-   "alwaysAPerson": null
+   "alwaysAPerson": null,
+   "changesControls": false,
+   "decision": false,
+   "revision": 1,
+   "humanInputs": []
   }
  },
  {

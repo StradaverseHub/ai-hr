@@ -644,6 +644,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // 14 Dec 2026 (AI-native S6b, PROVISIONAL number) — whether a type's name is kept from the AI: one NOT NULL column on
  // each of four type tables, derived from each existing type's names; one private strict-setting table and two definers.
  {idx:12900,when:1795495009500,tag:'9500_ai_sensitive_type_mark'},
+ // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record: three new forced-RLS tables with no
+ // application grant, their definers and a retention tick (additive and dormant; no existing object changes).
+ {idx:12910,when:1795495009510,tag:'9510_ai_change_review'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -732,6 +735,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
  '8940_account_access_reasons':'67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1',
  '9500_ai_sensitive_type_mark':'a362930ff94a1114ed665cac4fcc34b191a1c888df01665ab5f3eb264090bff5',
+ '9510_ai_change_review':'edceee2250c502b9d0371d2e31b04dab923e41aa08f9b0899f0a8cc18f59168d',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

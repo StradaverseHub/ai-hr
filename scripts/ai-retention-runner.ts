@@ -4,6 +4,7 @@ import {createMaintenanceDb,type MaintenanceDatabase} from '../db/maintenance-cl
 import { sql } from 'drizzle-orm';
 import { retireExpiredAiCustodyTx,expiredAiCustodyQueueSql } from '../core/ai-retention-maintenance';
 import {expiredTerasChatQueueSql,retireExpiredTerasChatsTx} from '../core/teras-chat-expiry';
+import {expiredChangeReviewQueueSql,retireExpiredChangeReviewsTx} from '../core/checkpoint/expiry';
 
 export async function runAiRetentionTick(owner: MaintenanceDatabase) {
   return owner.db.transaction(async tx => {
@@ -13,15 +14,19 @@ export async function runAiRetentionTick(owner: MaintenanceDatabase) {
     // AI Centre stored chats (migration 0952): expired chats are hard-deleted with their turns and task memory, in this
     // same owner transaction and after the custody tick. Their backlog joins the same signal.
     const chats = await retireExpiredTerasChatsTx(tx as unknown as Tx);
+    // AI change review records (migration 9510, ADR 2026-12-14 AI-native rebuild, S3): prepared records past their
+    // expiry close as expired and their sealed input goes, in this same owner transaction. Records stay as audit.
+    const changeReviews = await retireExpiredChangeReviewsTx(tx as unknown as Tx);
     const [queue] = await tx.execute<{ remaining: boolean; oldest_age_seconds: number | null }>(sql`with oldest as (
       ${expiredAiCustodyQueueSql()}
       union all ${expiredTerasChatQueueSql()}
+      union all ${expiredChangeReviewQueueSql()}
     ) select exists(select 1 from oldest) as remaining,
       extract(epoch from now()-min(expires_at))::float8 as oldest_age_seconds from oldest`);
     if (!queue || typeof queue.remaining !== 'boolean' ||
       (queue.oldest_age_seconds !== null && (!Number.isFinite(queue.oldest_age_seconds) || queue.oldest_age_seconds < 0)) ||
       queue.remaining !== (queue.oldest_age_seconds !== null)) throw new Error('AI retention maintenance could not be confirmed.');
-    return Object.freeze({ ...result, chats, backlog: queue.remaining, oldestExpiredAgeSeconds: queue.oldest_age_seconds });
+    return Object.freeze({ ...result, chats, changeReviews, backlog: queue.remaining, oldestExpiredAgeSeconds: queue.oldest_age_seconds });
   }, { isolationLevel: 'read committed' });
 }
 async function main() {

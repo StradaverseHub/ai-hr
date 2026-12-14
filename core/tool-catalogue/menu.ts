@@ -44,6 +44,7 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  'leave.apply':'own_record',
  'leave.balance':'own_record',
  'leave.cancel_own_request':'own_record',
+ 'leave.edit_own_request':'own_record',
  'leave.own_credit_history':'own_record',
  'leave.preview_application':'own_record',
  'leave.request_cancellation':'own_record',
@@ -66,6 +67,7 @@ export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
  'leave.preview_application':'/leave',
  // My Leave › Leave Request Status: the person's own requests.
  'leave.cancel_own_request':'/leave/history',
+ 'leave.edit_own_request':'/leave/history',
  'leave.request_cancellation':'/leave/history',
  // My Leave › Leave Credit History.
  'leave.own_credit_history':'/leave/credit',
