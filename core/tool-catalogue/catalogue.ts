@@ -83,7 +83,11 @@ function outputFields(fields:readonly SemanticField[],prefix:string,out:Catalogu
 const ENTRIES=new WeakMap<ToolContract,CatalogueEntry>();
 /** The catalogue entry of one contract. */
 export function catalogueEntry(contract:ToolContract):CatalogueEntry{
- if(!isToolContract(contract))throw new ToolCatalogueError(isRecord(contract)&&typeof contract.name==='string'?contract.name:'(unknown)','is not a contract made by defineTool');
+ if(!isToolContract(contract)){
+  // The guard narrows a refused value to never: read its name as the unknown value it is.
+  const value:unknown=contract;
+  throw new ToolCatalogueError(isRecord(value)&&typeof value.name==='string'?value.name:'(unknown)','is not a contract made by defineTool');
+ }
  const known=ENTRIES.get(contract);
  if(known)return known;
  const entry:CatalogueEntry=deepFreeze({name:contract.name,pack:contract.pack,effect:contract.effect,purpose:contract.purpose,input:inputJsonSchema(contract),
