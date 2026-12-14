@@ -1,6 +1,12 @@
 import type {Locale} from './config';
 import en from '../messages/en.json';
 import aiCentreEn from '../messages/ai-centre/en.json';
+import {
+  fillOrganisationCatalog,
+  ORGANISATION_NAME_DEFAULTS,
+  organisationTermsKey,
+  type OrganisationTerms,
+} from '../lib/organisation-names';
 
 type Dict = Record<string, unknown>;
 
@@ -22,11 +28,12 @@ function withFallback(base: Dict, over: Dict): Dict {
 // Catalogs are static for the lifetime of a build. Cache only the merged messages,
 // while each request independently resolves its explicit locale or cookie.
 const englishMessages = withFallback(en as Dict, aiCentreEn as Dict) as typeof en;
-const englishCatalog = Promise.resolve(englishMessages);
-const catalogs = new Map<Locale, Promise<typeof en>>([['en', englishCatalog]]);
+const rawCatalogs = new Map<Locale, Promise<typeof en>>([['en', Promise.resolve(englishMessages)]]);
 
-export function messagesForLocale(locale: Locale): Promise<typeof en> {
-  const cached = catalogs.get(locale);
+/** The merged catalog exactly as written, organisation-name tokens (`[[legalEntity.one]]`) still in place. Only the
+ *  token parity test and the fillers below read this; everything that shows text reads `messagesForLocale`. */
+export function rawMessagesForLocale(locale: Locale): Promise<typeof en> {
+  const cached = rawCatalogs.get(locale);
   if (cached) return cached;
 
   const loading = Promise.all([
@@ -35,9 +42,44 @@ export function messagesForLocale(locale: Locale): Promise<typeof en> {
   ]).then(([messages, aiCentre]) =>
     withFallback(englishMessages, withFallback(messages, aiCentre)) as typeof en,
   ).catch(error => {
-    catalogs.delete(locale);
+    rawCatalogs.delete(locale);
     throw error;
   });
-  catalogs.set(locale, loading);
+  rawCatalogs.set(locale, loading);
   return loading;
+}
+
+/**
+ * Board 0364a272 — the catalog with organisation names filled in, once per (locale, names). The installation-default
+ * catalog of each language is kept for the life of the process; tenant-renamed variants share a small bounded cache,
+ * because a tenant rename is rare and each variant costs one catalog's worth of changed strings.
+ */
+const FILLED_VARIANT_LIMIT = 24;
+const filledCatalogs = new Map<string, Promise<typeof en>>();
+const defaultCatalogs = new Map<Locale, Promise<typeof en>>();
+
+/** The catalog to render with: organisation names filled with `overrides` over the language's default names. */
+export function messagesForLocale(locale: Locale, overrides: Partial<OrganisationTerms> = {}): Promise<typeof en> {
+  const key = organisationTermsKey(overrides);
+  if (!key) {
+    const cached = defaultCatalogs.get(locale);
+    if (cached) return cached;
+    const filling = rawMessagesForLocale(locale).then(raw => fillOrganisationCatalog(raw, ORGANISATION_NAME_DEFAULTS[locale]));
+    filling.catch(() => defaultCatalogs.delete(locale));
+    defaultCatalogs.set(locale, filling);
+    return filling;
+  }
+  const variant = `${locale}\u0000${key}`;
+  const cached = filledCatalogs.get(variant);
+  if (cached) {
+    filledCatalogs.delete(variant);
+    filledCatalogs.set(variant, cached);
+    return cached;
+  }
+  const terms = {...ORGANISATION_NAME_DEFAULTS[locale], ...overrides};
+  const filling = rawMessagesForLocale(locale).then(raw => fillOrganisationCatalog(raw, terms));
+  filling.catch(() => filledCatalogs.delete(variant));
+  filledCatalogs.set(variant, filling);
+  while (filledCatalogs.size > FILLED_VARIANT_LIMIT) filledCatalogs.delete(filledCatalogs.keys().next().value!);
+  return filling;
 }
