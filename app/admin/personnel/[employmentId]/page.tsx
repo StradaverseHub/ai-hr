@@ -2936,7 +2936,10 @@ export default async function EmployeePage({
                 socsoNumber: statutory?.socsoNumber,
                 socsoCategory: statutory?.socsoCategory,
                 eisCategory: statutory?.eisCategory,
+                perkesoFirstRegisteredOn: statutory?.perkesoFirstRegisteredOn,
               }}
+              // Board f9b437f4 — the PERKESO entry date that decides a foreign worker's Auto SOCSO category.
+              perkesoFirstRegistered
               icNumber={statutory?.icNumber}
               nationality={emp.nationality}
               // This page already resolves its pack as packFor('MY') at the top; passing the same

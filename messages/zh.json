@@ -976,6 +976,8 @@
       "icNumber": "身份识别号码 (NRIC)",
       "epfNumber": "EPF 号码",
       "socsoNumber": "SOCSO 号码",
+      "perkesoFirstRegisteredOnLabel": "首次在 PERKESO 注册日期",
+      "perkesoFirstRegisteredOnHint": "适用于选择自动模式的外籍员工：其首次加入社险的日期。员工在该日期的年龄决定类别（未满 55 岁：第一类别）。留空则按其最早的入职日期估算。",
       "taxNumber": "税号",
       "taxNumberSharedTitle": "{count, plural, other {该所得税参考号已登记在其他员工名下：{names}。请在申报前更正登记错误的一方 —— CP39 会打印每位员工名下所存的号码。}}",
       "pcbCategory": "PCB 类别",

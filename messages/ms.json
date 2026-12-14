@@ -976,6 +976,8 @@
       "icNumber": "No. Identiti (NRIC)",
       "epfNumber": "Nombor EPF",
       "socsoNumber": "Nombor SOCSO",
+      "perkesoFirstRegisteredOnLabel": "Tarikh pertama berdaftar dengan PERKESO",
+      "perkesoFirstRegisteredOnHint": "Bagi pekerja asing dengan pilihan Auto: tarikh mereka mula-mula menyertai PERKESO. Umur pada tarikh ini menentukan kategori (bawah 55 tahun: Kategori Pertama). Biarkan kosong untuk menganggarkannya daripada tarikh mula bekerja yang terawal.",
       "taxNumber": "Nombor cukai",
       "taxNumberSharedTitle": "{count, plural, other {Nombor rujukan cukai pendapatan ini sudah didaftarkan kepada pekerja lain: {names}. Betulkan rekod yang salah sebelum anda memfailkan — CP39 mencetak apa yang tersimpan bagi setiap pekerja.}}",
       "pcbCategory": "Kategori PCB",

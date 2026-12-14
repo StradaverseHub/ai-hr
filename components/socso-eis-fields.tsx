@@ -33,6 +33,11 @@
  *   mode: 'form'        → `name`d inputs read out of FormData by setStatutoryAction (the Personnel card).
  *   mode: 'controlled'  → value/onChange bound to the wizard's draft state, and NO `name` at all.
  *
+ * Board f9b437f4 — "Date first registered with PERKESO" sits beside the number. For a foreign worker on Auto it decides
+ * the SOCSO category (First Category when they first entered PERKESO before 55); blank, the payroll estimates it from
+ * the earliest hire date and a payroll check lists them. It is OPT-IN (`perkesoFirstRegistered`): the Personnel card
+ * and the Create Employee wizard render it; any other caller of this group keeps exactly the inputs it had.
+ *
  * LABELS ARE READ WHERE THEY LIVE — `people.detail.*`, the Personnel card's own keys. The wizard's
  * `fields.socsoNumber` and `fields.eisEligible` are retired with this change. Checked first, per the trap
  * that nearly cost three keys in r159: `missingByTab` never returns either name, so the Review step's
@@ -54,7 +59,10 @@ export type SocsoEisValue = {
   socsoNumber?: string | null;
   socsoCategory?: string | null;
   eisCategory?: string | null;
+  perkesoFirstRegisteredOn?: string | null;
 };
+
+const PERKESO_FIRST_REGISTERED = 'bank_statutory.socso_eis_and_others_statutory.perkesofirstregisteredon';
 
 type Common = {
   /** Drives the Malaysian-IC default for a blank number; both screens pass what they know. */
@@ -62,6 +70,8 @@ type Common = {
   nationality?: string | null;
   /** ISO alpha-2 of the employing company, so the default comes from that country's pack, not a guess. */
   country?: string | null;
+  /** Board f9b437f4 — render "Date first registered with PERKESO" after the number (opt-in). */
+  perkesoFirstRegistered?: boolean;
 };
 
 export function SocsoEisFields(
@@ -72,7 +82,7 @@ export function SocsoEisFields(
     | (Common & {
         mode: 'controlled';
         value: SocsoEisValue;
-        onChange: (patch: { socsoNumber?: string; socsoCategory?: string; eisCategory?: string }) => void;
+        onChange: (patch: { socsoNumber?: string; socsoCategory?: string; eisCategory?: string; perkesoFirstRegisteredOn?: string }) => void;
       }),
 ) {
   const t = useTranslations('people.detail');
@@ -108,6 +118,22 @@ export function SocsoEisFields(
           />
         )}
       </PersonnelField>
+
+      {props.perkesoFirstRegistered ? (
+        <PersonnelField fieldId={PERKESO_FIRST_REGISTERED} mode={mode}>
+          {props.mode === 'form' ? (
+            <input {...personnelInput(PERKESO_FIRST_REGISTERED,mode)} defaultValue={current.perkesoFirstRegisteredOn ?? ''} title={t('perkesoFirstRegisteredOnHint')} className={inputCls} />
+          ) : (
+            <input {...personnelInput(PERKESO_FIRST_REGISTERED,mode)}
+              value={current.perkesoFirstRegisteredOn ?? ''}
+              onChange={(e) => props.onChange({ perkesoFirstRegisteredOn: e.target.value })}
+              title={t('perkesoFirstRegisteredOnHint')}
+              className={inputCls}
+              aria-label={label(PERKESO_FIRST_REGISTERED)}
+            />
+          )}
+        </PersonnelField>
+      ) : null}
 
       <PersonnelField fieldId="bank_statutory.socso_eis_and_others_statutory.socsocategory" mode={mode}>
         {props.mode === 'form' ? (
