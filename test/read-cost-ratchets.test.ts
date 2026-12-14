@@ -124,30 +124,6 @@ END`;
   expect(rc.functionBodyPrimitiveCalls(body)).toEqual(['can_admin_payroll_for','is_admin_for','payroll_history_effective','payroll_history_self_issued']);
   expect(rc.functionBodyPrimitiveCalls(null)).toEqual([]);
  });
- it('treats the private previous body of an access function as its own only while no request path or reader can reach it',()=>{
-  const legacyBody="SELECT app.has_role_for('hr_admin',p) AND app.access_scope_covers(NULL,p,t)";
-  const fn=(sig:string,src:string,requestCallable=false):rc.DatabaseFunction=>
-   ({sig,schema:sig.slice(0,sig.indexOf('.')),name:sig.slice(sig.indexOf('.')+1,sig.indexOf('(')),src,requestCallable});
-  const base=[
-   fn('app.access_workforce_company(uuid,text)',`CASE WHEN x THEN y ELSE ${legacyBody} END`,true),
-   fn('app.access_workforce_company_legacy(uuid,text)',legacyBody),
-   // Its comparison: owner only, no access function of its own (the _legacy name is not a call of the primitive).
-   fn('app.step_compare(uuid)','SELECT app.access_workforce_company_legacy(c,v) IS DISTINCT FROM app.access_workforce_company_fast(c,v)'),
-  ];
-  expect([...rc.privateLegacyBodies(base,[])]).toEqual(['app.access_workforce_company_legacy(uuid,text)']);
-  expect(rc.functionBodyPrimitiveCalls(base[2].src)).toEqual([]);
-  // Each failing condition lists it again.
-  const listed=(fns:rc.DatabaseFunction[],policies:string[]=[])=>rc.privateLegacyBodies(fns,policies).size;
-  expect(listed([base[0],fn('app.access_workforce_company_legacy(uuid,text)',legacyBody,true),base[2]]),'executable by a request').toBe(0);
-  expect(listed([...base,fn('app.payslip_reader(uuid)','SELECT app.access_workforce_company_legacy(c,v) FROM x',true)]),'a request-callable caller').toBe(0);
-  expect(listed([...base,fn('app.other_compare(uuid)','SELECT app.access_workforce_company_legacy(c,v) AND app.is_admin_for(c)')]),'a caller that calls an access function').toBe(0);
-  expect(listed(base,['(app.access_workforce_company_legacy(company_id, \'workforce.view\'::text))']),'called by a policy').toBe(0);
-  expect(listed([...base.slice(0,1),fn('app.is_admin_for_old(uuid)',legacyBody),base[2]]),'not <primitive>_legacy').toBe(0);
-  expect(listed([fn('public.access_workforce_company_legacy(uuid,text)',legacyBody)]),'not in app').toBe(0);
-  expect(listed([fn('app.audit_filter_types_legacy()',legacyBody)]),'not an access function').toBe(0);
-  // A comment naming it is not a call.
-  expect(listed([...base,fn('app.noted(uuid)','-- app.access_workforce_company_legacy(c,v) is the reference\nSELECT app.is_admin_for(c)',true)])).toBe(1);
- });
  it('reports growth with sites and no replacement list, and a shrink with the lowered list',()=>{
   const sites:rc.Site[]=[{key:'a.ts',file:'a.ts',line:3,text:'x'},{key:'a.ts',file:'a.ts',line:9,text:'y'}];
   const grown=rc.compareCounts(rc.countSites(sites),{'a.ts':1,'b.ts':2});

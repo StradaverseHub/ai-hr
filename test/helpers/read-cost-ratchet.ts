@@ -468,40 +468,6 @@ export function functionBodyPrimitiveCalls(src:string|null):string[]{
  return [...new Set([...text.matchAll(re)].map(m=>m[1].toLowerCase()))].sort();
 }
 
-/** Whether a function body or policy expression calls the database function `name` (schema-qualified or not), SQL
- * comments ignored and string literals kept, as functionBodyPrimitiveCalls reads them. */
-export function bodyCallsFunction(src:string|null,name:string):boolean{
- if(!src)return false;
- const text=src.replace(/--[^\n]*/g,' ').replace(/\/\*[\s\S]*?\*\//g,' ');
- return new RegExp(`(?<![\\w$"])(?:"?app"?\\s*\\.\\s*)?"?${name.replace(/[^\w]/g,'')}"?\\s*\\(`,'i').test(text);
-}
-
-export type DatabaseFunction={sig:string;schema:string;name:string;src:string|null;
- /** ai_hr_app or PUBLIC holds EXECUTE. */ requestCallable:boolean};
-
-/** An access function's private previous body (sweep ADR Part 3.1, 14 December 2026): a read-switch step keeps the
- * access function's previous body byte for byte in `app.<access function>_legacy` as the reference side of its
- * comparison. That body is the access function's own, which this ratchet does not list, so the helper is not listed
- * either, but only while ALL of these hold:
- *  1. it is `app.<name>_legacy` and `<name>` is in ACCESS_PRIMITIVES;
- *  2. neither ai_hr_app nor PUBLIC can execute it, so no request path calls it;
- *  3. no policy calls it, and every function that calls it is the access function itself or an owner-only function
- *     (rule 2) that calls no access function (its comparison).
- * Otherwise it is a caller like any other. Returns the excluded helpers' signatures. */
-export function privateLegacyBodies(functions:readonly DatabaseFunction[],policyExpressions:readonly string[]):Set<string>{
- const primitives=new Set<string>(ACCESS_PRIMITIVES);
- const out=new Set<string>();
- for(const f of functions){
-  if(f.schema!=='app'||!f.name.endsWith('_legacy'))continue;
-  const primitive=f.name.slice(0,-'_legacy'.length);
-  if(!primitives.has(primitive)||f.requestCallable)continue;
-  if(policyExpressions.some(e=>bodyCallsFunction(e,f.name)))continue;
-  const callers=functions.filter(g=>g.sig!==f.sig&&bodyCallsFunction(g.src,f.name));
-  if(callers.every(g=>(g.schema==='app'&&g.name===primitive)||(!g.requestCallable&&functionBodyPrimitiveCalls(g.src).length===0)))out.add(f.sig);
- }
- return out;
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Comparison and reporting
 
