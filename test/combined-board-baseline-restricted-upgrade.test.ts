@@ -218,6 +218,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12410,version:'7',when:1795495009010,tag:'9010_reward_access_single_owner',breakpoints:true},
  // 6b7f4edf (renumbered from 8790, 14 Dec 2026) — Alliance Bank file settings: one nullable jsonb column and its shape check.
  {idx:12430,version:'7',when:1795495009030,tag:'9030_alliance_payment_settings',breakpoints:true},
+ // Access sweep Part 1.1 — app.access_workforce_company's fast path, installed legacy (function bodies, one control row).
+ {idx:12450,version:'7',when:1795495009050,tag:'9050_access_workforce_company_fast_path',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

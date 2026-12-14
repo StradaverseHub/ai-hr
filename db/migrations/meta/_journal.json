@@ -8688,6 +8688,13 @@
       "when": 1795495009030,
       "tag": "9030_alliance_payment_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 12450,
+      "version": "7",
+      "when": 1795495009050,
+      "tag": "9050_access_workforce_company_fast_path",
+      "breakpoints": true
     }
   ]
 }

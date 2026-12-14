@@ -1,3 +1,27 @@
+# ADR access-primitive sweep Part 1.1: precomputed fast path inside `app.access_workforce_company`, 14 December 2026
+
+Reserve `9050_access_workforce_company_fast_path`, journal index `12450`, timestamp `1795495009050`, SQL SHA-256
+`80375567f7b0d90efddd825417ef7061d18f74ddb5398bc60cd51b06bd5255ef`. Built on main `70789c6d90`, whose journal ends at
+`8910_overtime_line_quantity` (index `12310`). Competing reservations on other open branches: `8920` to `8970`, `9001` to
+`9006`, `9010` and `9030`; 9050 sits above all of them. Rebased 14 December 2026 onto the seven-item staging release `f325e26836`, whose journal ends at
+`9030_alliance_payment_settings` (index `12430`); 9050 applies after it, and `9070` / `9090` follow 9050. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation: a lower number arriving after 9050 is applied would be silently skipped.
+Applies as the restricted owner.
+
+Installs inert. Adds the 7460 read-switch step `workforce_company_access` in mode `legacy` and rewrites only the body of
+`app.access_workforce_company(uuid, text)` (signature, SECURITY DEFINER, STABLE, COST, owner and grants asserted
+unchanged): it answers from 7210's `access_effective_company` only when the step is `precomputed`, the tenant has a
+trusted row for the step from a clean comparison in the last two days, and 7210's own control is `precomputed` with its
+state trusted and in its window; otherwise it runs the previous body, kept as owner-only
+`app.access_workforce_company_legacy`. Owner-only helpers `app.access_workforce_company_fast` and
+`app.workforce_company_access_compare` (runs 7210's verification, then compares the two branches for every
+administrator under each sign-in shape; a difference distrusts the step and 7210 for the tenant). One line added to the
+generic `app.payroll_read_access_compare` hands this step to its own comparison, so the generic re-trust and the nightly
+check work unchanged. A predecessor guard pins the previous body, the 7210 / 7460 functions, the live rules 7210 mirrors,
+its maintenance trigger functions and its 36 statement triggers (present and enabled). No table, column, policy or data
+change apart from the one control row; no lock beyond the catalogue lock of CREATE OR REPLACE. Switching the step to
+`shadow` or `precomputed` is a separate config-only window. This entry carries no deployment authority.
+
 # Board d2736b4c part 2: leave type approval priority rules, 14 December 2026
 
 Reserve `8990_leave_approval_rules`, journal index `12390`, timestamp `1795495008990`, SQL SHA-256
