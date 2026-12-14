@@ -62,7 +62,7 @@ export interface AiAdapter {
 
 /** AI-native S5: hints from one streamed exchange, in arrival order. A hint is never a checked or settled value: the
  *  exchange's ConverseResult stays authoritative. Content text is never carried, only that some arrived; a tool call's
- *  argument text is carried so the caller can release a reply field it checks itself (core/harness/stream-release.ts).
+ *  argument text is carried so the caller can release a reply field it checks itself (the harness's streamed release, which only the Teras wiring connects).
  *  `name` is set on the fragment that first names the call, and null after it. */
 export type ConverseStreamEvent=Readonly<
  |{kind:'response'}
