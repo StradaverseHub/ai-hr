@@ -15,9 +15,16 @@
  *
  * An area only hides. Every call still goes through the owner's guard and row-level security as the caller.
  *
+ * Each contract also names the one menu row it is reached from (TOOL_MENU_ENTRIES, the row's href as the shell
+ * inventory spells it), and the module that row needs beyond the contract's own pack (TOOL_MODULES). My Leave ›
+ * Leave Credit History is a core Leave row, yet the menu offers it only with the paid `toil` add-on
+ * (lib/navigation/shell-inventory.ts MODULE_OF_HREF), so leave.own_credit_history needs `toil` as well as `leave`.
+ *
  * A contract with no area is never offered, and test/tool-catalogue.test.ts fails until it is placed, so a new
- * contract can neither appear unplaced nor vanish unnoticed. The place for this fact is the contract itself; until a
- * contract can declare it, this table is its one owner. */
+ * contract can neither appear unplaced nor vanish unnoticed. The same test reads the shell inventory: every entry must
+ * be a real menu row whose role rule matches the area, and every row the inventory gates behind a module must have
+ * that module declared here. The place for these facts is the contract itself; until a contract can declare them,
+ * these tables are their one owner. */
 import type {SessionContext} from '../../db/client';
 import {hasTeamAccess,isAdmin} from '../../lib/authz-model';
 
@@ -50,6 +57,38 @@ export const TOOL_MENU_AREAS:Readonly<Record<string,MenuArea>>=Object.freeze({
  'leave.set_team_minimum':'admin',
  'leave.team_minimums':'admin',
 });
+
+/** The menu row each registered contract is reached from: its href, exactly as the shell inventory spells it. */
+export const TOOL_MENU_ENTRIES:Readonly<Record<string,string>>=Object.freeze({
+ // My Leave › Leave Request: the balance cards, the apply form and its preview.
+ 'leave.apply':'/leave',
+ 'leave.balance':'/leave',
+ 'leave.preview_application':'/leave',
+ // My Leave › Leave Request Status: the person's own requests.
+ 'leave.cancel_own_request':'/leave/history',
+ 'leave.request_cancellation':'/leave/history',
+ // My Leave › Leave Credit History.
+ 'leave.own_credit_history':'/leave/credit',
+ // My Team.
+ 'leave.team_away':'/manage/my-team',
+ // Approvals.
+ 'leave.decide_request':'/approvals',
+ 'leave.requests_to_decide':'/approvals',
+ 'leave.team_presence_for_request':'/approvals',
+ // Leave configuration › Leave Settings (company rules).
+ 'leave.set_team_minimum':'/admin/leave-config/settings',
+ 'leave.team_minimums':'/admin/leave-config/settings',
+});
+
+/** The module a contract's menu row needs beyond the contract's own pack, by name. Absent: none. */
+export const TOOL_MODULES:Readonly<Record<string,string>>=Object.freeze({
+ 'leave.own_credit_history':'toil',
+});
+
+/** The extra module the contract named `name` needs, or undefined. */
+export function toolModule(name:string):string|undefined{
+ return Object.prototype.hasOwnProperty.call(TOOL_MODULES,name)?TOOL_MODULES[name]:undefined;
+}
 
 /** Whether the caller's menu offers the area of the contract named `name`. False for a contract with no area. */
 export function menuOffers(ctx:SessionContext,name:string):boolean{

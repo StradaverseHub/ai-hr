@@ -14,7 +14,7 @@
 import '../../packs/register-tools';
 
 export {ToolCatalogueError,catalogueEntry,inputJsonSchema,toolCatalogue,type CatalogueEntry,type CatalogueField,type CatalogueInputSchema} from './catalogue';
-export {MENU_AREA_RULES,TOOL_MENU_AREAS,menuOffers,type MenuArea} from './menu';
+export {MENU_AREA_RULES,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,TOOL_MODULES,menuOffers,toolModule,type MenuArea} from './menu';
 export {ToolSessionError,callerToolCandidates,openToolSession,packInMenu,type ToolSession,type ToolSessionScope} from './caller';
 export {FIND_LIMIT,FIXED_TOOLS,FIXED_TOOL_NAMES,callFixedTool,describeTool,findTool,previewTool,readTool,runTool,searchCatalogue,type FindMatch,type FixedIssue,
  type FixedRefusal,type FixedToolDefinition,type FixedToolName,type FixedToolReply} from './fixed-tools';

@@ -1,28 +1,36 @@
 /** AI-native rebuild, slice S2 — the tool session and the five fixed tools, as real fixture users on fictional data.
  *
- *  1. Read budget: opening a session is one transaction with one statement after its identity statement, for six, ten
- *     or twelve tools alike, and none at all when nothing could be offered. find, describe and run send nothing. read
- *     and preview send the kernel's own statements in one read-only snapshot: a balance in 2 transactions where the
- *     kernel alone takes 3 (own) or 4 (a team member's), a preview in 1 where it takes 2. Invalid input sends none.
- *  2. Each role sees the Leave tools its menu leads to; a switched-off module hides them all.
+ *  1. Read budget: opening a session is one transaction with one statement after its identity statement, for five,
+ *     nine or eleven tools alike, and none at all when nothing could be offered. find, describe and run send nothing.
+ *     read sends the kernel's own statements in one read-only snapshot: a balance in 2 transactions where the kernel
+ *     alone takes 3 (own) or 4 (a team member's). preview is the kernel's one read-only transaction. Invalid input
+ *     sends none.
+ *  2. Each role sees the Leave tools its menu leads to; a switched-off module hides them all, and Leave Credit History
+ *     needs the paid `toil` add-on, which these fixture tenants do not have until a test switches it on.
  *  3. Isolation: another tenant's administrator, naming this tenant's company, gets an empty session, and the tools
  *     answer it as if no tool existed. So does a context claiming a role its login does not hold.
  *  4. A hidden tool answers exactly as a name that does not exist, for every fixed tool.
  *  5. read runs only reads, preview only previews, run only changes; run changes nothing (rows counted).
  *  6. An input error names the field and the check, never the value or an unknown key.
- *  7. read and preview end to end: the owner's own figures, compared with values worked out independently. */
+ *  7. read and preview end to end: the owner's own figures, compared with values worked out independently.
+ *  8. A preview saves nothing, by construction: every registered preview runs in the kernel's one REPEATABLE READ READ
+ *     ONLY transaction and leaves every row as it was, and a preview owner that tries to write is refused by the
+ *     database. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,describe,expect,it} from 'vitest';
+import {z} from 'zod';
 import * as schema from '../db/schema';
-import type {SessionContext} from '../db/client';
+import type {SessionContext,Tx} from '../db/client';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {myCurrentLeaveCards,requestLeave} from '../packs/leave/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
-import {invokePreview,invokeRead,revealInProduct,toolByName,type ToolContract} from '../core/tool-contract';
+import {ToolFailedError,defineTool,invokePreview,invokeRead,listTools,revealInProduct,toolByName,type ToolContract,type ToolDefinition,
+ type ToolOwner} from '../core/tool-contract';
+import {pgSqlState} from '../lib/db-error';
 import {describeTool,findTool,openToolSession,previewTool,readTool,runTool,type FixedToolReply,type ToolSession} from '../core/tool-catalogue';
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
-import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
 type Role='employee'|'manager'|'hr_admin';
 type Login={employmentId:string;personId:string;ctx:SessionContext};
@@ -53,13 +61,51 @@ async function rowCounts(){
 const statusOf=async(id:string)=>(await owner.db.select({status:schema.leaveRequest.status}).from(schema.leaveRequest).where(eq(schema.leaveRequest.id,id)))[0]?.status;
 
 // Where each Leave tool sits in the menu, by name. Written out here from the menu, not read from the code under test.
-const LEAVE_OWN=['leave.apply','leave.balance','leave.cancel_own_request','leave.own_credit_history','leave.preview_application','leave.request_cancellation'];
+const LEAVE_OWN=['leave.apply','leave.balance','leave.cancel_own_request','leave.preview_application','leave.request_cancellation'];
+// My Leave › Leave Credit History: offered only with the paid `toil` add-on, which test/env.ts leaves off.
+const LEAVE_CREDIT=['leave.own_credit_history'];
 const LEAVE_TEAM=['leave.team_away'];
 const LEAVE_APPROVALS=['leave.decide_request','leave.requests_to_decide','leave.team_presence_for_request'];
 const LEAVE_ADMIN=['leave.set_team_minimum','leave.team_minimums'];
 const sorted=(...lists:string[][])=>lists.flat().sort();
-const ALL_LEAVE=sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN);
+const WITHOUT_TOIL=sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN);
 const EMPTY={companyId:null,tools:[]};
+// The driver's own array-type lookup, sent once on each connection the pool newly opens, is connection set-up and not
+// part of any read: whether it appears depends on the pool, not on the work observed.
+const driverSetUp=(text:string)=>/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
+
+/** Every table the owner connection reads without row security deciding what it sees: its row count and its newest
+ * row version (xmin), so an insert, an update and a delete all show. Read on the owner connection, as rowCounts is. */
+async function databaseFingerprint():Promise<Record<string,string>>{
+ const tables=await owner.db.execute<{name:string}>(sql`select format('%I.%I',n.nspname,c.relname) as name
+  from pg_class c join pg_namespace n on n.oid=c.relnamespace join pg_roles r on r.rolname=current_user
+  where c.relkind='r' and n.nspname not in ('information_schema') and left(n.nspname,3)<>'pg_'
+   and has_table_privilege(c.oid,'select')
+   and (r.rolsuper or r.rolbypassrls or not c.relrowsecurity or (c.relowner=r.oid and not c.relforcerowsecurity))
+  order by 1`);
+ const names=[...tables].map(table=>table.name);
+ if(!names.length)return {};
+ const literal=(text:string)=>"'"+text.replace(/'/g,"''")+"'";
+ const rows=await owner.db.execute<{name:string;n:string;m:string|null}>(sql.raw(names.map(name=>
+  'select '+literal(name)+' as name,count(*)::text as n,max(xmin::text::bigint)::text as m from '+name).join(' union all ')));
+ return Object.fromEntries([...rows].map(row=>[row.name,row.n+'/'+(row.m??'-')]));
+}
+
+// A fictional preview whose owner tries to save a row through the transaction it is handed. Declared, never registered.
+async function writingPreviewOwner(_ctx:SessionContext,_input:unknown,tx?:Tx){
+ if(!tx)throw Error('a preview owner is always handed the kernel\'s transaction');
+ await tx.execute(sql`insert into domain_event default values`);
+ return {label:'Fictional label'};
+}
+const WRITING_PREVIEW=defineTool({name:'leave.fixture_writing_preview',pack:'leave',effect:'preview',purpose:'A fictional preview that tries to save a row.',
+ owner:'packs/leave/service.ts#writingPreviewOwner',ownerFunction:writingPreviewOwner,input:z.strictObject({}),
+ call:(owner:typeof writingPreviewOwner,ctx:SessionContext,input:unknown,tx?:Tx)=>owner(ctx,input,tx),
+ output:{shape:'object',audience:'self',fields:[{name:'label',type:'label',disclosure:'full',meaning:'A fictional label.'}]}} as unknown as ToolDefinition<z.ZodType,ToolOwner>);
+
+// One caller and one valid input for every registered preview. A new preview fails the test below until it has one.
+const PREVIEW_CASES:Record<string,()=>[Login,Record<string,unknown>]>={
+ 'leave.preview_application':()=>[colleague,{employmentId:colleague.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:weekdayAfter(date),endDate:weekdayAfter(date)}],
+};
 
 const killBefore=process.env.MODULE_KILL;
 afterEach(()=>{if(killBefore===undefined)delete process.env.MODULE_KILL;else process.env.MODULE_KILL=killBefore;});
@@ -82,8 +128,8 @@ beforeAll(async()=>{
 afterAll(closeAll);
 
 describe('opening a session',()=>{
- it('costs one transaction and one statement, for six, ten or twelve tools alike',async()=>{
-  const expected:[Login,string[]][]=[[applicant,LEAVE_OWN],[boss,sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS)],[hr,ALL_LEAVE]];
+ it('costs one transaction and one statement, for five, nine or eleven tools alike',async()=>{
+  const expected:[Login,string[]][]=[[applicant,LEAVE_OWN],[boss,sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS)],[hr,WITHOUT_TOIL]];
   for(const [who,names] of expected){
    const observed=await observeStatements(()=>open(who));
    expect(toolNames(observed.result)).toEqual(names);
@@ -110,7 +156,7 @@ describe('opening a session',()=>{
 
  it('gives another tenant\'s administrator nothing of this tenant\'s company',async()=>{
   // The same login sees its own company's tools: the emptiness below is the company check, not a broken login.
-  expect(toolNames(await openToolSession(foreignAdmin.ctx,{companyId:otherTenant.companyId}))).toEqual(ALL_LEAVE);
+  expect(toolNames(await openToolSession(foreignAdmin.ctx,{companyId:otherTenant.companyId}))).toEqual(WITHOUT_TOIL);
   for(const ctx of [foreignAdmin.ctx,adminCtx(otherTenant)]){
    const session=await openToolSession(ctx,{companyId:b.companyId});
    expect(session).toEqual(EMPTY);
@@ -122,6 +168,21 @@ describe('opening a session',()=>{
   expect(await openToolSession(hr.ctx,{companyId:randomUUID()})).toEqual(EMPTY);
  });
 
+ it('offers Leave Credit History once the tenant has the toil add-on, in the same one statement',async()=>{
+  expect(toolNames(await open(applicant))).not.toContain('leave.own_credit_history');
+  await setModule(b.tenantId,'toil','active');
+  try{
+   // A session made after the grant, as a real sign-in would be: its snapshot is resolved from the tenant's rows.
+   const withToil={...applicant.ctx,entitlements:(await entitledCtx(b,['employee'])).entitlements} as SessionContext;
+   const observed=await observeStatements(()=>openToolSession(withToil,{companyId:b.companyId}));
+   expect(toolNames(observed.result)).toEqual(sorted(LEAVE_OWN,LEAVE_CREDIT));
+   expect(observed.transactions).toBe(1);
+   expect(observed.statements).toHaveLength(2);
+   const found=findTool(observed.result,{query:'credit history'});
+   expect(found.ok&&'matches' in found?found.matches.map(match=>match.name):null).toContain('leave.own_credit_history');
+  }finally{await setModule(b.tenantId,'toil',null);}
+ });
+
  it('gives nothing to a context that claims a role its login does not hold',async()=>{
   const claimed={...applicant.ctx,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]} as SessionContext;
   expect(await openToolSession(claimed,{companyId:b.companyId})).toEqual(EMPTY);
@@ -131,7 +192,7 @@ describe('opening a session',()=>{
 describe('the fixed tools in a session',()=>{
  it('answer a hidden tool exactly as a tool that does not exist, and reach no owner for either',async()=>{
   const session=await open(applicant);
-  const hidden=[...LEAVE_TEAM,...LEAVE_APPROVALS,...LEAVE_ADMIN];
+  const hidden=[...LEAVE_CREDIT,...LEAVE_TEAM,...LEAVE_APPROVALS,...LEAVE_ADMIN];
   for(const name of hidden)expect(toolNames(session)).not.toContain(name);
   const ask=async(tool:'describe'|'read'|'preview'|'run',name:string):Promise<FixedToolReply>=>
    tool==='describe'?describeTool(session,{name}):tool==='read'?readTool(session,{name,input:{}}):tool==='preview'?previewTool(session,{name,input:{}}):runTool(session,{name,input:{}});
@@ -146,7 +207,11 @@ describe('the fixed tools in a session',()=>{
    }
   }
   // find never lists them either. "team" and "minimum" are in the names of four of them; of this employee's tools,
-  // only the balance has one of the words, "team", in its purpose.
+  // only the balance has one of the words, "team", in its purpose. And Leave Credit History, without the add-on, is
+  // not found by its own words (the add-on test below finds it by the same query).
+  const credit=findTool(session,{query:'credit history'});
+  if(!credit.ok||!('matches' in credit))throw Error('expected matches, got '+JSON.stringify(credit));
+  expect(credit.matches.map(match=>match.name)).not.toContain('leave.own_credit_history');
   const found=findTool(session,{query:'team minimum'});
   expect(found.ok&&'matches' in found?found.matches.map(match=>match.name):null).toEqual(['leave.balance']);
  });
@@ -219,9 +284,6 @@ describe('the fixed tools in a session',()=>{
  });
 
  it('read returns what the kernel\'s own read returns, with the same statements in one snapshot',async()=>{
-  // The driver's own array-type lookup, sent once on each connection the pool newly opens, is connection set-up and
-  // not part of any read: whether it appears depends on the pool, not on the work observed.
-  const driverSetUp=(text:string)=>/^\s*select b\.oid, b\.typarray\s+from pg_catalog\.pg_type\b/i.test(text);
   const reads=(statements:readonly {sql:string}[])=>statements.map(statement=>statement.sql).filter(text=>!isIdentityStatement(text)&&!driverSetUp(text));
   // The caller's own balance. The kernel alone: the login check, the own-employment proof and the owner, each in a
   // transaction of its own. Through the fixed tool the two checks share one snapshot; the owner requires a Read
@@ -287,14 +349,46 @@ describe('the fixed tools in a session',()=>{
   if(!reply.ok||!('output' in reply))throw Error('expected a result, got '+JSON.stringify(reply));
   if(!direct.result.ok)throw Error('expected a result, got '+JSON.stringify(direct.result.refusal));
   expect(revealInProduct(reply.output.value)).toEqual(revealInProduct(direct.result.output.value));
-  // The kernel alone: the login check and the owner, a transaction each. The fixed tool: one snapshot for both.
-  expect(direct.transactions).toBe(2);
+  // The kernel's one READ ONLY transaction holds the login check and the owner, whether called directly or through the
+  // fixed tool, and the two send the same statements.
+  expect(direct.transactions).toBe(1);
   expect(observed.transactions).toBe(1);
+  const reads=(statements:readonly {sql:string}[])=>statements.map(statement=>statement.sql).filter(text=>!isIdentityStatement(text)&&!driverSetUp(text));
+  expect(reads(observed.statements)).toEqual(reads(direct.statements));
   expect(reply).toMatchObject({ok:true,tool:'preview',name:'leave.preview_application'});
   // One weekday, a full day: one day off a balance of `recorded`.
   expect(revealInProduct(reply.output.value)).toMatchObject({days:1,balanceAvailable:recorded,balanceAfter:recorded-1});
   expect(reply.output.removed.map(removal=>removal.path)).not.toContain('days');
   expect(JSON.parse(JSON.stringify(reply.output.value))).toMatchObject({days:{held:'minimum'},balanceAvailable:{held:'bands'},balanceAfter:{held:'bands'}});
+  expect(await rowCounts()).toEqual(before);
+ });
+});
+
+describe('a preview saves nothing',()=>{
+ it('runs every registered preview in the kernel\'s one read-only transaction, and leaves every row as it was',async()=>{
+  const previews=listTools().filter(contract=>contract.effect==='preview').map(contract=>contract.name);
+  expect(previews.length).toBeGreaterThan(0);
+  expect(Object.keys(PREVIEW_CASES).sort()).toEqual(previews);
+  for(const name of previews){
+   const [who,input]=PREVIEW_CASES[name]();
+   const before=await databaseFingerprint();
+   expect(Object.keys(before).length).toBeGreaterThan(20);
+   const observed=await observeStatements(()=>invokePreview(contract(name),who.ctx,input));
+   expect(observed.result.ok,name).toBe(true);
+   // One transaction: the owner worked in the one it was handed and opened none of its own.
+   expect(observed.transactions,name).toBe(1);
+   expect(observed.statements.filter(statement=>/^\s*(insert|update|delete|merge)\b/i.test(statement.sql)),name).toEqual([]);
+   expect(await databaseFingerprint(),name).toEqual(before);
+  }
+ });
+
+ it('refuses, through the database, a preview owner that tries to write',async()=>{
+  const before=await rowCounts();
+  let error:unknown;
+  try{await invokePreview(WRITING_PREVIEW,applicant.ctx,{});}catch(caught){error=caught;}
+  expect(error).toBeInstanceOf(ToolFailedError);
+  // 25006: "cannot execute INSERT in a read-only transaction".
+  expect(pgSqlState((error as Error).cause)).toBe('25006');
   expect(await rowCounts()).toEqual(before);
  });
 });

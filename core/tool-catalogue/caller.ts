@@ -10,9 +10,11 @@
  *     tenant's snapshot, a suspended tenant's paid module) hides the pack: fail closed. MODULE_KILL hides it too.
  *  2. The caller's menu offers the area the tool belongs to (./menu.ts): their own pages, My Team, Approvals or the
  *     administration menus, each by the role rule the menu itself applies. A contract placed in no area is never
- *     offered. The owner's guard and row-level security still decide every call; this only keeps a tool out of sight
- *     of someone whose menu does not lead to it.
- *  3. The calling login is current, and the company belongs to its tenant. ONE statement, in one read-only snapshot,
+ *     offered. Where the tool's menu row also needs a module beyond the pack (My Leave › Leave Credit History needs
+ *     the paid `toil` add-on), that module is asked exactly as the pack is in step 1. The owner's guard and row-level
+ *     security still decide every call; this only keeps a tool out of sight of someone whose menu does not lead to it.
+ *  3. The calling login is current, and the company belongs to its tenant (membership only: not the caller's company
+ *     scope, which this never checks; see ToolSession). ONE statement, in one read-only snapshot,
  *     answers both: the company row under the caller's tenant isolation, and the calling-login proof the AI's
  *     presentation reads use (core/ai-principal.ts: the login is not archived or blocked, and its person, roles and
  *     grants are the ones on record).
@@ -21,9 +23,9 @@
  * pack. Steps 1 and 2 read only the session's own entitlement snapshot and roles; step 3 is one statement whatever
  * the number of tools. When steps 1 and 2 leave nothing, the company id is malformed, or the login cannot be proved
  * (no login, an exempt context), no query is sent at all. Of the fixed tools, find, describe and run send none; read
- * and preview send the statements the kernel's invokeRead and invokePreview send (their calling-login check, the
- * adapter's proofs and the owner's reads) in one read-only snapshot per call (./fixed-tools.ts, READ BUDGET), and
- * test/tool-catalogue-db.test.ts counts them.
+ * sends the statements the kernel's invokeRead sends (its calling-login check, the adapter's proofs and the owner's
+ * reads) in one read-only snapshot per call, and preview is the kernel's one read-only transaction (./fixed-tools.ts,
+ * READ BUDGET). test/tool-catalogue-db.test.ts counts them.
  *
  * The session is bound to the caller who opened it: the fixed tools take the session, never a context, and always
  * run as that caller. A tool outside the session answers exactly as a name that does not exist. */
@@ -33,11 +35,15 @@ import {aiPresentationPrincipalSql} from '../ai-principal';
 import {EntitlementError,isModuleEnabled} from '../entitlements';
 import {listTools} from '../tool-contract';
 import {catalogueEntry,type CatalogueEntry} from './catalogue';
-import {menuOffers} from './menu';
+import {menuOffers,toolModule} from './menu';
 
 export type ToolSessionScope=Readonly<{companyId:string}>;
 /** What one caller may see this turn. `companyId` is null when the company or the login could not be confirmed;
- * the session then lists nothing. */
+ * the session then lists nothing.
+ *
+ * `companyId` IS TENANT MEMBERSHIP ONLY: the company exists in the caller's tenant. It is not the caller's company
+ * scope (a grant for that company, an employment in it), and nothing here checks that. Never use it to decide what
+ * the caller may see or change in that company: every owner decides that itself, as the caller. */
 export type ToolSession=Readonly<{companyId:string|null;tools:readonly CatalogueEntry[]}>;
 type Bound=Readonly<{ctx:SessionContext;byName:ReadonlyMap<string,CatalogueEntry>}>;
 
@@ -59,9 +65,10 @@ export function packInMenu(ctx:SessionContext,pack:string,companyId:string):bool
  * (openToolSession) adds step 3; nothing may offer these to a model without it. */
 export function callerToolCandidates(ctx:SessionContext,companyId:string):readonly CatalogueEntry[]{
  const open=new Map<string,boolean>();
+ const inMenu=(code:string)=>{if(!open.has(code))open.set(code,packInMenu(ctx,code,companyId));return open.get(code)===true;};
  return Object.freeze(listTools().filter(contract=>{
-  if(!open.has(contract.pack))open.set(contract.pack,packInMenu(ctx,contract.pack,companyId));
-  return open.get(contract.pack)===true&&menuOffers(ctx,contract.name);
+  const extra=toolModule(contract.name);
+  return inMenu(contract.pack)&&(extra===undefined||inMenu(extra))&&menuOffers(ctx,contract.name);
  }).map(catalogueEntry));
 }
 
@@ -79,6 +86,7 @@ export async function openToolSession(ctx:SessionContext,scope:ToolSessionScope)
  const candidates=callerToolCandidates(ctx,companyId);
  const proof=aiPresentationPrincipalSql(ctx);
  if(!candidates.length||proof===null)return bind(ctx,null,[]);
+ // Company: tenant membership only, not the caller's company scope (see ToolSession).
  const [row]=await withTenant(ctx,tx=>tx.execute<{company:boolean;principal:boolean}>(sql`select
    exists(select 1 from public.company c where c.id=${companyId}::uuid and c.tenant_id=${ctx.tenantId}::uuid) as company,
    ${proof} as principal`),{readOnlySnapshot:true});
