@@ -307,8 +307,15 @@ to these tables is traceable to the exact runs it affects.
   <https://www.perkeso.gov.my/images/lindung/lindung-24-jam/NewContributionRateIncludingSKBBK.pdf> ·
   Pekeliling Majikan Bil. 02/2026 · Lindung-24-Jam FAQ.
   **🔴 Sign-off before go-live:** (1) Phase-1 0.75% still current / no Phase-2 date inside the first run;
-  (2) category by **entry age** (Cat 1 entered <55; Cat 2 entered 55+ / reached 60) — we currently select
-  by *current* age ≥60 + non-citizen (approximation; confirm against Chin Hin's records); (3) payslip
+  (2) category by **entry age** (Cat 1 entered <55; Cat 2 entered 55+ / reached 60) — **as built (board
+  f9b437f4, 15 Dec 2026; [ADR](../adr/2026-12-15-socso-category-by-perkeso-entry-age.md))**: a non-citizen on
+  Auto is judged by the full years from date of birth to "Date first registered with PERKESO"
+  (`perkeso_first_registered_on`), or to their earliest hire in the tenant when that is blank — Cat 1 when that
+  entry age is <55 and current age <60, else Cat 2; no date of birth keeps Cat 2. Citizens and PRs are
+  unchanged (Cat 2 from 60). The basis is in the statutory trace, and payroll checks list estimated or unknown
+  entry ages; the leaf is `localization/my/socso-category.ts`, golden test
+  `test/socso-non-citizen-entry-age-f9b437f4.test.ts`. Still to confirm against the customer's PERKESO records:
+  the recorded dates themselves; (3) payslip
   shows the SKBBK line (circular 5.8) — **display line still TODO**; (4) new combined SOCSO+EIS textfile
   (mandatory 1 Oct 2026) — Phase P (#73).
   - **(4) as built (r296).** The cutover is encoded ONCE, as `PERKESO_SKBBK_MANDATORY_FROM` in
