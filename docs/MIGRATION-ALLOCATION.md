@@ -1,3 +1,19 @@
+# Board 5932fc04 rev 2: Data Centre › Data sets without a running annual review, 14 December 2026
+
+Reserve `9070_reward_data_sets_year`, journal index `12470`, timestamp `1795495009070`, SQL SHA-256
+`ce373a92e8a11707d15e086384fc413ddb7fe9b8b2ff236cf3f245a1b0a44810`. Built on main `fb1623d233`, whose journal ends at `8940_account_access_reasons`
+(index `12340`). Competing reservations on open branches when allocated: `8950` (probation cut-over), `8970` and `8990`
+(leave approval), `9010` (PR 459, Rewards access), `9030` (Alliance Bank) and `9050` (PR 477, access workforce fast
+path); all are below 9070, so whichever lands first, 9070 stays above them. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation: a lower number arriving after 9070 is applied would
+be silently skipped. Applies as the restricted owner.
+
+One new read-only definer, `app.reward_data_sets(integer)` (executable by `ai_hr_app`): the Data sets tab's year-scoped
+read, admitted by Cycle readiness, the whole-group full set-up authority or the Salary structures row at Manage, and not
+by any annual review. The year is the one asked for when it is this year or one of the 2 previous years (Kuala Lumpur),
+else this year; ratings are counts over the year's live annual reviews. `app.reward_data_check` and the salary
+structure writers are unchanged. No table, column, policy, grant change to existing objects, index or data change; no
+lock. This entry carries no deployment authority.
 # Board d2736b4c part 2: leave type approval priority rules, 14 December 2026
 
 Reserve `8990_leave_approval_rules`, journal index `12390`, timestamp `1795495008990`, SQL SHA-256
