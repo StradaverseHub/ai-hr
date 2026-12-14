@@ -643,6 +643,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record: three new forced-RLS tables with no
  // application grant, their definers and a retention tick (additive and dormant; no existing object changes).
  {idx:12910,when:1795495009510,tag:'9510_ai_change_review'},
+ // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — named agents, agent mandates, the runner's run and step records,
+ // the acting session, its event attribution and the person-only refusals (dormant: the release gate is off).
+ {idx:12920,when:1795495009520,tag:'9520_ai_agent_runs'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -730,7 +733,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
  '8940_account_access_reasons':'67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1',
- '9510_ai_change_review':'edceee2250c502b9d0371d2e31b04dab923e41aa08f9b0899f0a8cc18f59168d',
+ '9510_ai_change_review':'43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884',
+ '9520_ai_agent_runs':'8987a09ff134586c1c01029d2063941092f1899489ea1e3d5c4c6d913a0d4b46',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

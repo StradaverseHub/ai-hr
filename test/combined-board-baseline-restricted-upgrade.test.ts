@@ -210,6 +210,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
  // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record (three new tables and definers).
  {idx:12910,version:'7',when:1795495009510,tag:'9510_ai_change_review',breakpoints:true},
+ // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — agents, agent mandates, agent runs and the acting session.
+ {idx:12920,version:'7',when:1795495009520,tag:'9520_ai_agent_runs',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
