@@ -70,7 +70,7 @@ describe('setEmploymentBlacklist', () => {
     expect(await eventTypesFor(b.tenantId, hire.employmentId)).toContain('employment.blacklisted');
 
     // The derived status now returns 'blacklisted', overriding the date-based bucket.
-    expect(deriveEmploymentStatus(row, '2026-07-15')).toBe('blacklisted');
+    expect(deriveEmploymentStatus({ hiredOn: null, ...row }, '2026-07-15')).toBe('blacklisted');
   });
 
   it('clearing removes the flag and audits employment.blacklist.cleared', async () => {

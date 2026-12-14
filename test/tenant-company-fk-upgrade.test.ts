@@ -414,6 +414,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
  // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable (one read-only definer, no table).
  {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
+ // 14 Dec 2026 (7595a9c5) — blank-means-Probation only for Group Join Dates from 1 Jan 2027 (function bodies, typed facts column; no key or table change).
+ {idx:12350,version:'7',when:1795495008950,tag:'8950_employment_status_join_cutover',breakpoints:true},
  // 6b7f4edf (renumbered from 8790, 14 Dec 2026) — Alliance Bank file settings: one nullable jsonb column and its shape check.
  {idx:12430,version:'7',when:1795495009030,tag:'9030_alliance_payment_settings',breakpoints:true},
 ];
@@ -1971,6 +1973,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.personnel_details_export_store(uuid,integer,bytea)',app:true},
    // 8940 (b390f05c, renumbered from 8750): the reason a login's account actions are unavailable; a read the account page and Users list make.
    {fn:'app.account_access_reasons(uuid[],text)',app:true},
+   // 8950 (7595a9c5 cut-over): rule 5 of Employee Status alone, and the ladder with the Group Join Date; both pure and read by the application.
+   {fn:'app.employment_status_probation_on(date,date,date,date,date,date)',app:true},
+   {fn:'app.employment_status_on(timestamp with time zone,date,date,date,date,date,date,date,date,date)',app:true},
+   // 8950: the narrow Personnel overview relation plus the Group Join Date its status column reads.
+   {fn:'app.personnel_overview_filter_fields_hired(date,uuid[])',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
