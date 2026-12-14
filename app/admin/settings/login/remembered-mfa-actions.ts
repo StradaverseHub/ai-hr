@@ -6,9 +6,11 @@ export type RememberedMfaResult = { status: 'idle' | 'saved' | 'invalid' | 'conf
 export async function saveRememberedMfaAction(_previous: RememberedMfaResult, form: FormData): Promise<RememberedMfaResult> {
   const ctx = await getSession();
   try {
-    const raw = form.get('rememberDays'), revision = form.get('revision');
+    const raw = form.get('rememberDays'), revision = form.get('revision'), enabled = form.get('enabled');
     if (typeof raw !== 'string' || !/^\d{1,2}$/.test(raw) || typeof revision !== 'string' || !/^\d+$/.test(revision)) throw new Error('invalid');
-    const saved = await saveRememberedMfaPolicy(ctx, { rememberDays: Number(raw) }, Number(revision));
+    if (enabled !== null && enabled !== 'on') throw new Error('invalid');
+    // An unticked checkbox is absent from the form: absent means remembering devices is off.
+    const saved = await saveRememberedMfaPolicy(ctx, { enabled: enabled === 'on', rememberDays: Number(raw) }, Number(revision));
     revalidatePath('/admin/security-center/password-policy');
     return { status: 'saved', revision: saved.revision };
   } catch (error) {

@@ -1027,17 +1027,30 @@ describe('remembered authenticator verification — server-owned device proofs',
   it('invalidates all older device proofs on any administrator policy change, including disable and re-enable', async () => {
     const { signedIn } = await enroll(false, true);
     const input = { organization: 'alpha', username: 'owner', password: final, native: false, rememberedDevice: signedIn.remembered_device_token };
-    expect(await readRememberedMfaPolicyEditor(ctx())).toEqual({ policy: { rememberDays: 30 }, revision: 0 });
-    await saveRememberedMfaPolicy(ctx(), { rememberDays: 7 }, 0);
+    expect(await readRememberedMfaPolicyEditor(ctx())).toEqual({ policy: { enabled: true, rememberDays: 30 }, revision: 0 });
+    await saveRememberedMfaPolicy(ctx(), { enabled: true, rememberDays: 7 }, 0);
     expect((await startLogin(input)).step).toBe('mfa');
-    await expect(saveRememberedMfaPolicy(ctx(), { rememberDays: 30 }, 0)).rejects.toThrow('conflict');
-    await saveRememberedMfaPolicy(ctx(), { rememberDays: 0 }, 1);
+    await expect(saveRememberedMfaPolicy(ctx(), { enabled: true, rememberDays: 30 }, 0)).rejects.toThrow('conflict');
+    await expect(saveRememberedMfaPolicy(ctx(), { rememberDays: 0 }, 1)).rejects.toThrow('invalid');
+    await saveRememberedMfaPolicy(ctx(), { enabled: false, rememberDays: 7 }, 1);
     const next = await startLogin(input), c = (await credentialByLogin('alpha', 'owner'))!;
+    expect(next).not.toHaveProperty('rememberDays');
     const result = completed(await verifyMfa(challenge(next), await nextCode(c), false, true));
     expect(result.remembered_device_token).toBeUndefined();
-    await saveRememberedMfaPolicy(ctx(), { rememberDays: 30 }, 2);
+    expect(await readRememberedMfaPolicyEditor(ctx())).toEqual({ policy: { enabled: false, rememberDays: 7 }, revision: 2 });
+    await saveRememberedMfaPolicy(ctx(), { enabled: true, rememberDays: 7 }, 2);
     expect((await startLogin(input)).step).toBe('mfa');
-    await expect(saveRememberedMfaPolicy({ ...ctx(), grants: [] }, { rememberDays: 30 }, 3)).rejects.toThrow('forbidden');
+    await expect(saveRememberedMfaPolicy({ ...ctx(), grants: [] }, { enabled: true, rememberDays: 30 }, 3)).rejects.toThrow('forbidden');
+  });
+  it.each([[0, { enabled: false, rememberDays: 30 }], [14, { enabled: true, rememberDays: 14 }]] as const)(
+    'reads a policy saved before the switch existed (rememberDays %s) without rewriting it', async (legacyDays, expected) => {
+    const key = `remembered-mfa-policy:${base.tenantId}`;
+    await writeRecord(client, key, { policy: { rememberDays: legacyDays }, revision: 4 }, null);
+    expect(await readRememberedMfaPolicyEditor(ctx())).toEqual({ policy: expected, revision: 4 });
+    const { signedIn } = await enroll(false, true);
+    if (expected.enabled) expect(signedIn.remembered_device_expires_in).toBe(14 * 86400);
+    else expect(signedIn.remembered_device_token).toBeUndefined();
+    expect(await readRecord(client, key)).toEqual({ policy: { rememberDays: legacyDays }, revision: 4 });
   });
   it.each([false, true])('enforces current password lockout before an otherwise valid remembered proof (native=%s)', async native => {
     const { signedIn } = await enroll(native, true);
@@ -1075,9 +1088,9 @@ describe('remembered authenticator verification — server-owned device proofs',
 
 it('refuses remembered-MFA policy edits from forged tenant context and revoked administrator authority', async () => {
   const ctx = { ...adminCtx(base), grants: [{ role: 'hr_admin' as const, companyId: null }] };
-  await expect(saveRememberedMfaPolicy({ ...ctx, tenantId: randomUUID() }, { rememberDays: 7 }, 0)).rejects.toThrow();
+  await expect(saveRememberedMfaPolicy({ ...ctx, tenantId: randomUUID() }, { enabled: true, rememberDays: 7 }, 0)).rejects.toThrow();
   await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId, base.adminUserId));
-  await expect(saveRememberedMfaPolicy(ctx, { rememberDays: 7 }, 0)).rejects.toThrow();
+  await expect(saveRememberedMfaPolicy(ctx, { enabled: true, rememberDays: 7 }, 0)).rejects.toThrow();
   await expect(readRememberedMfaPolicyEditor(ctx)).rejects.toThrow();
   expect(await readRecord(client, `remembered-mfa-policy:${base.tenantId}`)).toBeNull();
 });
@@ -1086,20 +1099,20 @@ it('refuses remembered-MFA policy edits from forged tenant context and revoked a
 it('commits authorized remembered-MFA policy and audit together, and rolls policy back when real audit append fails', async () => {
   const ctx = { ...adminCtx(base), grants: [{ role: 'hr_admin', companyId: null }] };
   const credential = await credentialByLogin('alpha', 'owner');
-  await saveRememberedMfaPolicy(ctx, { rememberDays: 7 }, 0);
-  expect(await readRememberedMfaPolicyEditor(ctx)).toEqual({ policy: { rememberDays: 7 }, revision: 1 });
+  await saveRememberedMfaPolicy(ctx, { enabled: true, rememberDays: 7 }, 0);
+  expect(await readRememberedMfaPolicyEditor(ctx)).toEqual({ policy: { enabled: true, rememberDays: 7 }, revision: 1 });
   const before = await owner.client`select payload from domain_event where tenant_id=${base.tenantId}::uuid and event_type='remembered-mfa-policy.updated' order by id`;
-  expect(before).toHaveLength(1); expect(before[0].payload).toMatchObject({ rememberDays: 7, revision: 1, source: 'security-center-password' });
+  expect(before).toHaveLength(1); expect(before[0].payload).toMatchObject({ enabled: true, rememberDays: 7, revision: 1, source: 'security-center-password' });
   await owner.client.unsafe("CREATE FUNCTION app.test_remembered_mfa_audit_refusal() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.event_type='remembered-mfa-policy.updated' THEN RAISE EXCEPTION 'fictional remembered MFA audit refusal' USING ERRCODE='P0001'; END IF; RETURN NEW; END $$");
   await owner.client.unsafe('CREATE TRIGGER test_remembered_mfa_audit_refusal BEFORE INSERT ON domain_event FOR EACH ROW EXECUTE FUNCTION app.test_remembered_mfa_audit_refusal()');
   let failure: unknown;
-  try { await saveRememberedMfaPolicy(ctx, { rememberDays: 30 }, 1); } catch (error) { failure = error; }
+  try { await saveRememberedMfaPolicy(ctx, { enabled: true, rememberDays: 30 }, 1); } catch (error) { failure = error; }
   finally {
     await owner.client.unsafe('DROP TRIGGER test_remembered_mfa_audit_refusal ON domain_event');
     await owner.client.unsafe('DROP FUNCTION app.test_remembered_mfa_audit_refusal()');
   }
   expect(pgSqlState(failure)).toBe('P0001');
-  expect(await readRememberedMfaPolicyEditor(ctx)).toEqual({ policy: { rememberDays: 7 }, revision: 1 });
+  expect(await readRememberedMfaPolicyEditor(ctx)).toEqual({ policy: { enabled: true, rememberDays: 7 }, revision: 1 });
   expect(await credentialByLogin('alpha', 'owner')).toEqual(credential);
   const after = await owner.client`select payload from domain_event where tenant_id=${base.tenantId}::uuid and event_type='remembered-mfa-policy.updated' order by id`;
   expect(after).toEqual(before);
@@ -1117,7 +1130,7 @@ it('refuses remembered-MFA settings when actual administrator authority is revok
     await tx`delete from role_assignment where tenant_id=${base.tenantId}::uuid and app_user_id=${base.adminUserId}::uuid`;
   });
   await started;
-  const writing = saveRememberedMfaPolicy(ctx, { rememberDays: 7 }, 0);
+  const writing = saveRememberedMfaPolicy(ctx, { enabled: true, rememberDays: 7 }, 0);
   void writing.catch(() => undefined);
   try {
     let waiting = false;
@@ -1142,7 +1155,7 @@ it.each([7, 90])('never remembers longer than the challenge offered when policy 
   await enroll();
   const login = await startLogin({ organization: 'alpha', username: 'owner', password: final, native: false });
   expect(login).toMatchObject({ step: 'mfa', rememberDays: 30 });
-  await saveRememberedMfaPolicy({ ...adminCtx(base), grants: [{ role: 'hr_admin', companyId: null }] }, { rememberDays }, 0);
+  await saveRememberedMfaPolicy({ ...adminCtx(base), grants: [{ role: 'hr_admin', companyId: null }] }, { enabled: true, rememberDays }, 0);
   const c = (await credentialByLogin('alpha', 'owner'))!;
   const signedIn = completed(await verifyMfa(challenge(login), await nextCode(c), false, true));
   expect(signedIn.remembered_device_expires_in).toBe(Math.min(30, rememberDays) * 86400);

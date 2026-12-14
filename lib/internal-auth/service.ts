@@ -2,6 +2,7 @@ import {observeAccountExpiry,observeStoredAccountExpiry} from './account-expiry'
 import {accountAvailable,temporaryPasswordAvailable} from './account-state';
 import {settleRecoveryExemption,consumeRecoveryExemption} from './recovery-exemption';
 import { readRememberedMfaPolicy, rememberedFactorValid, rememberVerifiedFactor } from './remembered-mfa';
+import { effectiveRememberDays } from '../remembered-mfa-policy';
 import { passwordChangeRequired, replacePassword, effectivePasswordPolicy } from './password-policy';
 import { passwordRulesView, type PasswordRulesView } from '../password-policy';
 import {admitPasswordAttempt} from './login-lockout';
@@ -163,7 +164,7 @@ export async function startLogin(input: { organization: string; username: string
       }
       await writeRecord(tx,credentialKey(current.subject),current,current.subject);
     }
-    const rememberDays = (await readRememberedMfaPolicy(tx, current.tenantId)).policy.rememberDays;
+    const rememberDays = effectiveRememberDays((await readRememberedMfaPolicy(tx, current.tenantId)).policy);
     const raw = opaque();
     const phase = current.totpSecret ? 'mfa' : requirements?.firstResetVerification ? 'enroll' : await passwordChangeRequired(tx, current) ? 'password' : 'enroll';
     const challenge: Challenge = { subject: current.subject, version: current.version, phase, attempts: 0, native: input.native, rememberDays, expiresAt: Date.now() + CHALLENGE_LIFE,
