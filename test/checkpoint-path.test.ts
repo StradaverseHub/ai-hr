@@ -192,11 +192,10 @@ describe('confirm',()=>{
   expect(k.calls.lock).toBe(0);expect(k.calls.commit).toBe(0);
  });
  it('records a typed guard refusal (a pause as ai_stopped) and throws any other guard failure without recording it',async()=>{
-  const paused=await prepareAlice();
+  const paused=await prepareAlice(),faulted=await prepareAlice(),fault=new Error('Fictional statement timeout');
   k.guardError=new ChangeGuardRefusal('ai_stopped');
   expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),paused,randomUUID())).toMatchObject({outcome:'refused',reason:'ai_stopped',recorded:true});
   // A fault (a statement timeout, a lost connection) is not the guard's answer: the card stays open for a retry.
-  const faulted=await prepareAlice(),fault=new Error('Fictional statement timeout');
   k.guardError=fault;
   await expect(confirmChange(world.alice.ctx,testServer(k),testOwner(k),faulted,randomUUID())).rejects.toBe(fault);
   expect(await storedReview(faulted)).toMatchObject({state:'prepared',pending:1});
