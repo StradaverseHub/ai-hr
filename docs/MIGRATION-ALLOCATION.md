@@ -59,6 +59,25 @@ no policy or index change. Brief lock on a small configuration table, bounded by
 writer, `core/bank-profile.ts`, clears the value whenever the account's bank is not Alliance. This entry carries no
 deployment authority.
 
+# Board 7595a9c5 cut-over: the blank-Confirmation-Date rule only from a Group Join Date of 1 January 2027, 14 December 2026
+
+Reserve `8950_employment_status_join_cutover`, journal index `12350`, timestamp `1795495008950`: returned to 8950,
+goes first (owner, 14 December 2026, about 19:05 MYT: "Cut-over first at 8950 (Recommended)", replacing the earlier
+"Renumber, go after" and its interim 9040 / `12440` / `1795495009040`, which never left a branch). Allocated above the
+8940 watermark on main `fb1623d233` (staging's ledger ends at `1795495008940`) and below the combined release's 8970,
+8990, 9010 and 9030, which build on top of it; 9050, 9070 and 9090 keep their numbers. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Owner decision, 14 December 2026, after the staging impact report listed 950 existing employments reading Probation
+under 8920: "Should not change old data", then "Use 1 Jan 2027". Two new pure functions executable by `ai_hr_app`:
+`app.employment_status_probation_on(date,date,date,date,date,date)` (rule 5 alone: R81 for a `hired_on` before
+2027-01-01 or unknown, the recorded Confirmation Date only from that day) and the ten-argument
+`app.employment_status_on(...,hired_on,day)`. The nine-argument ladder now delegates with an unknown join date (R81),
+guarded by its 8920 prosrc hash. `app.information_document_metadata(uuid)`, its only database reader, passes
+`e.hired_on` (prosrc hash and one-anchor guard). `app.access_workforce_list_facts()` gains `hired_on` as its last
+column (DROP and CREATE of the installed body, prosrc hash guarded; owner, security definer, search path and grants
+unchanged). No table, column, index, policy, data or Access configuration change; no row locks. This entry carries no
+deployment authority.
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256

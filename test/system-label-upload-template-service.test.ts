@@ -121,7 +121,7 @@ describe('Labels template scope and initial state through canonical writers',()=
     const [person]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:'Fictional named Head',primaryEmail:'fictional-head@example.invalid'}).returning();
     const [employment]=await owner.db.insert(s.employment).values({tenantId:b.tenantId,personId:person.id,companyId:b.companyId,employeeCode:'000_HEAD_PERSON',hiredOn:day(-30)}).returning();
     await bulkSaveLabels(adminCtx(b),'department',{creates:[{key:'head-sample',companyId:b.companyId,name:'000_HEAD_SAMPLE',headEmploymentId:employment.id,companyIds:[b.companyId]}],updates:[]});
-    const cases:{name:string;fields:EmploymentStatusInput;employed:boolean;futureHire?:boolean}[]=[
+    const cases:{name:string;fields:Omit<EmploymentStatusInput,'hiredOn'>;employed:boolean;futureHire?:boolean}[]=[
       {name:'confirmed',fields:{},employed:true},
       {name:'probation',fields:{probationEndDate:day(30)},employed:true},
       {name:'serving notice',fields:{resignationDate:day(30)},employed:true},
@@ -133,7 +133,7 @@ describe('Labels template scope and initial state through canonical writers',()=
     ];
     for(const [index,testCase]of cases.entries()){
       const fields={resignationDate:null,lastWorkingDate:null,terminatedOn:null,blacklistedAt:null,probationEndDate:null,provisionalEndOn:null,confirmationDate:null,finalConfirmationDate:null,...testCase.fields};
-      const status=deriveEmploymentStatus(fields,today);
+      const status=deriveEmploymentStatus({...fields,hiredOn:day(testCase.futureHire?1:-30)},today);
       expect(!testCase.futureHire&&['active','active_serving_notice','probation'].includes(status),testCase.name).toBe(testCase.employed);
       await owner.db.update(s.employment).set({...fields,hiredOn:day(testCase.futureHire?1:-30)}).where(eq(s.employment.id,employment.id));
       const wb=XLSX.read(await downloadSystemLabelTemplate(adminCtx(b),[b.companyId]),{type:'buffer'}),sample=XLSX.utils.sheet_to_json<string[]>(wb.Sheets.Sample,{header:1,raw:false});
