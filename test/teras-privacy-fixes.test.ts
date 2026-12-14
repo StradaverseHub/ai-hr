@@ -98,7 +98,8 @@ describe('defect 4: identifiers are screened on the way in',()=>{
   const second=await turn('And passport a12345678?',[{final:{reply:'Ok.'}}],{memory,history:first.result.modelTurn});
   for(const model of [first.model,second.model])for(const value of values)expect(sent(model),value).not.toContain(value);
   expect((await memory.load(employee.tenantId,employee.userId!,'conversation-p'))?.goal).toBe('My IC is [ic removed] and phone [phone removed]: how much leave do I have?');
-  expect(first.result.trace.screening).toEqual({question:2,history:0,memory:0,tools:2,kinds:['ic','phone','email','epf']});
+  // S6a (spec v32): the trace also counts typed names replaced by placeholders; these words name nobody.
+  expect(first.result.trace.screening).toEqual({question:2,history:0,memory:0,tools:2,kinds:['ic','phone','email','epf'],names:{question:0,history:0,memory:0,tools:0,failed:false}});
   expect(second.result.trace.screening).toMatchObject({question:1,history:0,memory:0});
   for(const value of values)expect(JSON.stringify([first.result.trace,second.result.trace]),value).not.toContain(value);
  });
