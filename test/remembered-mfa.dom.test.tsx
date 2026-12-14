@@ -41,6 +41,8 @@ describe('remembered MFA controls', () => {
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
     const off = (saved.mock.calls[0] as unknown as [unknown, FormData])[1];
     expect(off.get('enabled')).toBeNull(); expect(off.getAll('rememberDays')).toEqual(['45']); expect(off.get('revision')).toBe('2');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(copy.saved));
+    expect(toggle).not.toBeChecked(); expect(days).toBeDisabled(); expect(days).toHaveValue(45);
     await user.click(toggle);
     expect(toggle).toBeChecked(); expect(days).toBeEnabled(); expect(days).toHaveValue(45);
   });

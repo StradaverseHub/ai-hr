@@ -1,7 +1,7 @@
 'use client';
 import { ActionButton } from '@/components/ui/action-button';
 import { Switch } from '@/components/monolith/field';
-import { useActionState, useState } from 'react';
+import { startTransition, useActionState, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { inputCls, btnPrimary } from '@/components/ui';
 import { rememberedMfaCopy } from '@/lib/remembered-mfa-copy';
@@ -17,7 +17,10 @@ export function RememberedMfaForm({ policy, revision }: RememberedMfaPolicyState
   const [enabled, setEnabled] = useState(policy.enabled);
   const [rememberDays, setRememberDays] = useState(String(policy.rememberDays));
   const [state, action, pending] = useActionState(saveRememberedMfaAction, { status: 'idle' } as RememberedMfaResult);
-  return <form action={action} className="space-y-5" aria-labelledby="remembered-mfa-title">
+  // Submitted through onSubmit, not <form action>: React resets a form after an action, which would put the
+  // switch's DOM state back to its first render while the component state says otherwise.
+  return <form onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); startTransition(() => action(data)); }}
+    className="space-y-5" aria-labelledby="remembered-mfa-title">
     <header className="space-y-2"><h2 id="remembered-mfa-title" className="text-lg font-semibold">{copy.title}</h2><p className="text-sm text-muted-foreground">{copy.description}</p></header>
     <input type="hidden" name="revision" value={state.revision ?? revision}/>
     <Switch name="enabled" value="on" checked={enabled} onCheckedChange={setEnabled} aria-describedby="remembered-mfa-switch-help" className="max-w-sm"
