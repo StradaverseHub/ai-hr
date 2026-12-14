@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest';
 import { createTranslator, IntlErrorCode } from 'next-intl';
 import { locales, type Locale } from '../i18n/config';
 import { messagesForLocale } from '../i18n/catalogs';
+// The plain Node reader the browser checks and performance probes use.
+import { organisationNameDefaults, readFilledCatalog } from '../scripts/organisation-names/filled-catalog.mjs';
 import {
   DECIDED_ORGANISATION_NAMES,
   fillOrganisationCatalog,
@@ -106,6 +108,16 @@ describe('filling tokens', () => {
     expect(fillOrganisationCatalog({ a: { b: 'One [[legalEntity.one]]', c: 'plain' } }, { ...ORGANISATION_NAME_DEFAULTS.en, 'legalEntity.one': 'Entity' }))
       .toEqual({ a: { b: 'One Entity', c: 'plain' } });
     expect(await messagesForLocale('en', {})).toBe(await messagesForLocale('en'));
+  });
+});
+
+describe('the plain Node catalog reader (scripts/organisation-names/filled-catalog.mjs)', () => {
+  it('reads the same default names as the application, from the owner itself', () => {
+    expect(organisationNameDefaults()).toEqual(ORGANISATION_NAME_DEFAULTS);
+  });
+  it('fills a catalog file exactly as the application fills it', async () => {
+    for (const locale of locales) expect(readFilledCatalog(new URL(`../messages/${locale}.json`, import.meta.url)), locale)
+      .toEqual(fillOrganisationCatalog(read(`messages/${locale}.json`), ORGANISATION_NAME_DEFAULTS[locale]));
   });
 });
 

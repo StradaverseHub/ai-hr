@@ -1,10 +1,10 @@
 /** Opt-in fictional Attendance action. It never contributes samples to the 500 HTTP action mix. */
 import assert from 'node:assert/strict';
 import {driverErrorFact} from './driver-shutdown.mjs';
-import {readFileSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
 import {setTimeout as pause} from 'node:timers/promises';
 import {performanceFixtureCalendar} from './fixture-workload.mjs';
+import { readFilledCatalog } from '../organisation-names/filled-catalog.mjs';
 
 const timeout=90000;
 export const attendanceRejectionProbeEnabled=process.env.PERF_ATTENDANCE_REJECTION_BROWSER==='1'||
@@ -24,7 +24,7 @@ export function attendanceCorrectionForm(page){
 }
 
 export async function prepareAttendanceRejection({context,withContext,closeContext,notePrimary,noteEvidence,visit,fixture,db,report,save,phase}){
- const {attendanceHistory,components}=JSON.parse(readFileSync(new URL('../../messages/en.json',import.meta.url),'utf8'));
+ const {attendanceHistory,components}=readFilledCatalog(new URL('../../messages/en.json',import.meta.url));
  const subject=attendanceRejectionSubjects(fixture.users)[phase==='loaded'?1:0];
  const approver=fixture.users.find(user=>user.tenant===subject.tenant&&user.company===subject.company&&['companyHR','groupHR'].includes(user.role));
  assert(approver,'Missing fictional Attendance participant');

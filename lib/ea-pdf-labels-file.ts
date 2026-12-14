@@ -15,14 +15,18 @@
 import { readFileSync } from 'node:fs';
 
 import type { EaPdfLabels } from './ea-pdf';
+import { isLocale } from '../i18n/config';
+import { fillOrganisationCatalog, ORGANISATION_NAME_DEFAULTS } from './organisation-names';
 
 /** Every caption the printed C.P.8A needs, read straight out of `messages/<locale>.json`. */
 export function eaPdfLabelsFromCatalogue(locale: string): EaPdfLabels {
   // Resolved against THIS MODULE, not the process's cwd: the script is run from wherever somebody
   // happens to be standing, and a silently-missing catalogue would read as a missing caption.
-  const messages = JSON.parse(
+  // Board 0364a272: a catalog names organisation levels with tokens; fill them as every other reader does.
+  const terms = isLocale(locale) ? ORGANISATION_NAME_DEFAULTS[locale] : ORGANISATION_NAME_DEFAULTS.en;
+  const messages = fillOrganisationCatalog(JSON.parse(
     readFileSync(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'),
-  ) as Record<string, unknown>;
+  ) as Record<string, unknown>, terms);
   const L = (key: string): string => {
     let node: unknown = (messages as { payroll?: { ea?: unknown } }).payroll?.ea;
     for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];

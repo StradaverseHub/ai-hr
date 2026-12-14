@@ -106,6 +106,11 @@ function* stringLines(lines) {
 }
 const lineOf = (entry, value) => `${entry.indent}"${entry.rawKey}": ${JSON.stringify(value)}${entry.comma}`;
 
+/** Other words a language's catalogs already use for a level, beside the owner's previous name (converted the same way). */
+const EXTRA_WORDS = { zh: { businessGroup: ['业务单元'] } };
+/** Suffixes written onto a noun (Malay -nya: "syarikatnya" is "its company"); the token keeps the suffix after it. */
+const SUFFIXES = { ms: ['nya'] };
+
 const report = { converted: {}, untouchedOldWords: [], untranslatedForms: [], unparsable: [] };
 function convertFile(path, locale, englishTerms) {
   const raw = readFileSync(path, 'utf8');
@@ -133,6 +138,7 @@ function convertFile(path, locale, englishTerms) {
       const variants = [];
       for (const level of levels) {
         const words = new Set([previous[`${level}.one`], previous[`${level}.other`], previous[`${level}.oneLower`], previous[`${level}.otherLower`]]);
+        for (const extra of EXTRA_WORDS[locale]?.[level] ?? []) words.add(extra);
         for (const word of [...words]) { words.add(word[0].toUpperCase() + word.slice(1)); words.add(word[0].toUpperCase() + word.slice(1).toLowerCase()); words.add(word.toLowerCase()); }
         for (const word of words) variants.push([level, word]);
       }
@@ -151,7 +157,8 @@ function convertFile(path, locale, englishTerms) {
       const result = rewriteLiterals(entry.value, text => {
         // Languages written without spaces (zh, th) have no word boundary to test; elsewhere a match must be a whole word.
         const bounded = !['zh', 'th'].includes(locale);
-        const wordRe = word => new RegExp(bounded ? `(?<![\\p{L}\\p{M}\\[.])${escapeRe(word)}(?![\\p{L}\\p{M}\\]])` : `(?<!\\[\\[[^\\]]*)${escapeRe(word)}`, 'gu');
+        const suffix = (SUFFIXES[locale] ?? []).map(x => `${x}(?![\\p{L}\\p{M}])|`).join('');
+        const wordRe = word => new RegExp(bounded ? `(?<![\\p{L}\\p{M}\\[.])${escapeRe(word)}(?=${suffix}(?![\\p{L}\\p{M}\\]]))` : `(?<!\\[\\[[^\\]]*)${escapeRe(word)}`, 'gu');
         let out = text;
         // Role titles first: a translated title can contain an English one ("Proksi BU CEO").
         for (const [level, word] of variants.filter(([level]) => level.startsWith('role.'))) out = out.replace(wordRe(word), () => `[[${pick(level, word)}]]`);
@@ -161,7 +168,14 @@ function convertFile(path, locale, englishTerms) {
       });
       if (result.unparsable) { report.unparsable.push(`${path}:${entry.key}`); continue; }
       next = result.text;
-      const missing = terms.filter(term => !next.includes(`[[${term.replace(/Lower$/, '')}`) && !next.includes(`[[${term}]]`));
+      // A language with one word for both numbers (ms, zh, th, vi) writes an English plural with the singular token.
+      const samePlural = level => previous[`${level}.one`] === previous[`${level}.other`];
+      const present = term => {
+        if (next.includes(`[[${term.replace(/Lower$/, '')}`) || next.includes(`[[${term}]]`)) return true;
+        const [level, form] = term.split('.');
+        return !term.startsWith('role.') && samePlural(level) && next.includes(`[[${level}.${form.replace(/^other/, 'one')}`);
+      };
+      const missing = terms.filter(term => !present(term));
       if (missing.length && entry.value !== '') report.untranslatedForms.push(`${path}:${entry.key}: needs ${[...new Set(missing)].join(', ')} — ${entry.value}`);
     }
     if (next !== entry.value) { lines[entry.i] = lineOf(entry, next); changed++; }
