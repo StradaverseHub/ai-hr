@@ -18,7 +18,8 @@
 -- 3. One strict-disclosure setting per company (the decision record says per company; coordinator ruling, 14 December
 --    2026), keyed (tenant_id, company_id): no row means off (ruling 2). A turn counts as strict when its chat's company is
 --    strict or a strict company is one the caller administers by app.is_admin_for, the predicate that decides whose
---    names an administrator's turn may send (core/ai-sensitivity.ts strictDisclosureForChatTx).
+--    names an administrator's turn may send (core/ai-sensitivity.ts readTurnStrictnessTx). The same read says whether
+--    any company of the tenant is strict; while one is, no turn sends a type's name.
 --    The setting lives in a private table with no application grant, read and written through two definers: anyone in
 --    the tenant reads which companies are strict (the AI turn needs it); only a current group administrator, as a
 --    person (never an agent), changes it.
