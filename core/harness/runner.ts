@@ -177,7 +177,7 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  const fixed=refused||routed;
  const history=options.history??[];
  if(history.some(row=>row?.side!=='model'))throw new PersonSideHistory();
- const candidates=await (options.tools??nativeToolProvider)(ctx,{...scope,personWords:options.question},gate.actions);
+ const candidates=await (options.tools??nativeToolProvider)(ctx,{...scope,personWords:sendForm(options.question)},gate.actions);
  // S6b (spec v33): which type names this turn may send and whether it sends no names, read once with the caller's tools;
  // anything missing or malformed is the closed policy (no type name, strict).
  const privacy=turnDisclosureOf(candidates.disclosure);
@@ -192,11 +192,32 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
 
  // Identifiers never leave: the question, the history and the memory note are screened before any model call.
  const screening={question:0,history:0,memory:0,tools:0,kinds:[] as string[]};
- // S6a: the words are first put in the form they are sent in (./typed-names.ts sendForm: no invisible characters, one
- // kind of space, full-width and accented Latin letters and digits folded), so this screen and the name step below
- // both read exactly what would leave.
- const screened=(text:string,part:'question'|'history'|'memory')=>{const result=screenIdentifiers(sendForm(text));screening[part]+=result.count;
-  for(const kind of result.kinds)if(!screening.kinds.includes(kind))screening.kinds.push(kind);return result.text;};
+ // S6a: the words leave in the send form (./typed-names.ts sendForm: no invisible characters, one kind of space,
+ // full-width and accented Latin letters and digits folded), and the name step below reads that form. The screen
+ // reads the words twice, because either form can hide an identifier from the other: first as typed, where the send
+ // form would close a digit or letter up against it (an invisible character stood between them, or a full-width
+ // digit was typed after it), then in the send form, where an invisible character inside it or full-width digits hid
+ // it as typed. Between the two readings, the run of letters, digits and address characters that the send form brings
+ // against an identifier already taken goes with it, whole: as far as anyone can tell it is the rest of that number
+ // or address (the first half of an account number typed with a zero-width space in it), and it is never sent as a
+ // piece. A stray digit or word joined to an identifier in that way goes too (ADR-0169 section 11). Words that are
+ // already in the send form are screened once, exactly as before.
+ const screened=(text:string,part:'question'|'history'|'memory')=>{
+  const typed=screenIdentifiers(text),joins=/[A-Za-z0-9._%+-]/;
+  // How many letters, digits and address characters of `words` stand directly against the mark after them (step -1)
+  // or before them (step 1). One character at a time from that end, so a long run costs its length and no more.
+  const against=(words:string,step:1|-1)=>{let count=0;for(let at=step===1?0:words.length-1;at>=0&&at<words.length&&joins.test(words.charAt(at));at+=step)count++;return count;};
+  const sent=typed.count===0?sendForm(text):typed.text.split(/(\[[a-z_]+ removed\])/).map((piece,index,pieces)=>{
+   if(index%2===1)return piece;
+   // The words between two marks. More against a mark in the send form than as typed is what that form brought there.
+   let form=sendForm(piece);
+   const lead=index>0?against(form,1):0;if(lead>against(piece,1))form=form.slice(lead);
+   const tail=index+1<pieces.length?against(form,-1):0;if(tail>against(piece,-1))form=form.slice(0,form.length-tail);
+   return form;}).join('');
+  const again=sent===typed.text?null:screenIdentifiers(sent);
+  screening[part]+=typed.count+(again?again.count:0);
+  for(const kind of [...typed.kinds,...(again?again.kinds:[])])if(!screening.kinds.includes(kind))screening.kinds.push(kind);
+  return again?again.text:sent;};
  const question=screened(options.question,'question'),nonce=fenceNonce();
  const gateNote=gate.privateReads?null:TURN_GATE_NOTE[gate.reason],rawNote=memoryNote(current),note=rawNote?screened(rawNote,'memory'):null;
  // A turn about another person closes every private read; a caller with payroll access is told where they already see pay.
