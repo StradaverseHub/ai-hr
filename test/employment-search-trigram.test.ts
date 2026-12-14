@@ -335,7 +335,7 @@ describe('employee search trigram candidates (7320)',()=>{
   const observed=await observeStatements(()=>withTenant(ctx,tx=>tx.execute(sql`select 1`)));
   const identity=observed.statements[0];
   const [proc]=await owner.client<{src:string}[]>`select prosrc as src from pg_proc where oid='app.employment_search_candidates(text,uuid[],boolean)'::regprocedure`;
-  const search=/\$search\$([\s\S]*?)\$search\$/.exec(proc.src)![1];
+  const search=/\$search\$([\s\S]*?)\$search\$/.exec(proc.src)![1].replaceAll('LIKE $1','LIKE $1::text').replaceAll('WHERE $3','WHERE $3::boolean').replace('$2 IS NULL','$2::uuid[] IS NULL').replace('ANY ($2)','ANY ($2::uuid[])').replaceAll('ANY ($4)','ANY ($4::uuid[])');
   const constTenant=search.replaceAll('app.current_tenant_id()','$5::uuid');
   const state=async(label:string)=>{
    const t=await owner.client`select relname,n_live_tup,n_dead_tup,n_ins_since_vacuum,last_vacuum,last_autovacuum,last_analyze,last_autoanalyze,vacuum_count,autovacuum_count,analyze_count,autoanalyze_count from pg_stat_user_tables where relname in ('person','employment')`;
