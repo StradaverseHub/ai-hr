@@ -21,6 +21,8 @@ import {inspect} from 'node:util';
 import {describe,expect,it} from 'vitest';
 import {z} from 'zod';
 import * as kernel from '../core/tool-contract';
+import {invokeChangeTx} from '../core/tool-contract/contract';
+import type {Tx} from '../db/client';
 import {ALWAYS_A_PERSON,HeldValue,TOOL_ID_LIST_MAX,ToolCheckpointRequiredError,ToolContractError,ToolNotInvocableError,ToolRegistryError,
  applyOutputClasses,defineTool,facadeFunctions,invokePreview,invokeRead,isToolContract,listTools,packTools,registerPackTools,revealHeld,revealInProduct,toolByName,
  toolCoverage,toolCoverageReport,toolOwnerIs,toolPacks,type ToolContract,type ToolDefinition,type ToolFacts,type ToolInternalRule,type ToolOutput,
@@ -38,11 +40,20 @@ const THING:Thing={id:'11111111-1111-4111-8111-111111111111',label:'Fictional la
 const calls:{ctx:Ctx;input:unknown}[]=[];
 async function readThing(caller:Ctx,input:{id:string}):Promise<Thing>{calls.push({ctx:caller,input});return {...THING,id:input.id};}
 const OUTPUT:ToolOutput={shape:'object',audience:'self',fields:[f('id','id','never'),f('label','label','full'),f('figure','number','bands'),f('note','text','never')]};
-const FACTS:ToolFacts={undo:{possible:false,why:'A fictional change that stays.'},movesMoney:false,affects:'self',regulated:false,alwaysAPerson:null};
+const FACTS:ToolFacts={undo:{possible:false,why:'A fictional change that stays.'},movesMoney:false,affects:'self',regulated:false,alwaysAPerson:null,
+ changesControls:false,decision:false};
 const base=()=>({name:'fixture.read_thing',pack:'fixture',effect:'read',purpose:'Reads one fictional thing.',owner:'packs/fixture/service.ts#readThing',
  ownerFunction:readThing,input:z.strictObject({id:z.guid()}),call:(owner:typeof readThing,caller:Ctx,input:{id:string})=>owner(caller,input),output:OUTPUT});
-/** The valid declaration with some parts replaced. Cast on purpose: most cases below are declarations the types forbid. */
-const declare=(over:Record<string,unknown>={}):ToolContract=>defineTool({...base(),...over} as unknown as ToolDefinition<z.ZodType,ToolOwner>);
+/** The valid declaration with some parts replaced. Cast on purpose: most cases below are declarations the types forbid.
+ * A change has no call and declares its revision (slice S3a): a case that sets either itself keeps its own. */
+const declare=(over:Record<string,unknown>={}):ToolContract=>{
+ const definition:Record<string,unknown>={...base(),...over};
+ if(definition.effect==='change'){if(!('call' in over))delete definition.call;if(!('revision' in over))definition.revision=1;}
+ return defineTool(definition as unknown as ToolDefinition<z.ZodType,ToolOwner>);
+};
+/** Fictional checkpoint steps: never run here (core/checkpoint runs them, in test/checkpoint-leave-db.test.ts). */
+const STEPS={lock:async()=>{},preview:async()=>({allowed:false,code:'fictional',companyId:null,subject:null}),
+ commit:async()=>{throw Error('never committed here');},reconcile:async()=>null};
 const inPack=(pack:string,what:string,over:Record<string,unknown>={})=>declare({pack,name:pack+'.'+what,owner:'packs/'+pack+'/service.ts#readThing',...over});
 const rejection=(promise:Promise<unknown>)=>promise.then(()=>{throw Error('expected a rejection');},(error:unknown)=>error);
 const hasFunction=(value:unknown):boolean=>typeof value==='function'||(typeof value==='object'&&value!==null&&Object.values(value).some(hasFunction));
@@ -50,8 +61,9 @@ const hasFunction=(value:unknown):boolean=>typeof value==='function'||(typeof va
 describe('declaring a contract',()=>{
  it('returns a frozen description that carries no function outside its input schema',()=>{
   const read=declare(),change=declare({name:'fixture.change_thing',effect:'change',facts:FACTS,refusals:[{code:'not_yours',when:()=>false}]});
-  expect(Object.keys(change).sort()).toEqual(['effect','facts','input','name','output','owner','pack','purpose','refusals']);
-  expect(read).toMatchObject({name:'fixture.read_thing',pack:'fixture',effect:'read',owner:'packs/fixture/service.ts#readThing',facts:null,refusals:[]});
+  expect(Object.keys(change).sort()).toEqual(['change','effect','facts','input','name','output','owner','pack','purpose','refusals']);
+  expect(read).toMatchObject({name:'fixture.read_thing',pack:'fixture',effect:'read',owner:'packs/fixture/service.ts#readThing',facts:null,change:null,refusals:[]});
+  expect(change.change).toEqual({revision:1,humanInputs:[],steps:'pending',unusualVersion:null,approvers:false});
   expect(change.facts).toEqual(FACTS);
   expect(change.refusals).toEqual(['not_yours']);
   for(const contract of [read,change]){
@@ -121,8 +133,10 @@ describe('declaring a contract',()=>{
   expect(change({...FACTS,movesMoney:undefined})).toThrow(/movesMoney must be true or false/);
   expect(change({...FACTS,affects:'everyone'})).toThrow(/affects must be self, others or many/);
   expect(change({...FACTS,regulated:'yes'})).toThrow(/regulated must be true or false/);
+  expect(change({...FACTS,changesControls:undefined})).toThrow(/changesControls must be true or false/);
+  expect(change({...FACTS,decision:'yes'})).toThrow(/decision must be true or false/);
   // Always-a-person is answered every time: left out is refused, and so is an entry the list does not have.
-  expect(change({undo:FACTS.undo,movesMoney:false,affects:'self',regulated:false})).toThrow(/always-a-person list/);
+  expect(change({undo:FACTS.undo,movesMoney:false,affects:'self',regulated:false,changesControls:false,decision:false})).toThrow(/always-a-person list/);
   expect(change({...FACTS,alwaysAPerson:'anything_risky'})).toThrow(/always-a-person list/);
   expect(change({...FACTS,alwaysAPerson:'toString'})).toThrow(/always-a-person list/);
   for(const entry of Object.keys(ALWAYS_A_PERSON))expect(declare({name:'fixture.change_thing',effect:'change',facts:{...FACTS,alwaysAPerson:entry}}).facts?.alwaysAPerson).toBe(entry);
@@ -319,6 +333,28 @@ describe('reading through a contract, up to the owner',()=>{
   expect(calls.length).toBe(before);
  });
 
+ it('declares a change\'s terms: no call, a revision, human inputs that are optional keys of its input, and its steps',()=>{
+  const input=z.strictObject({id:z.guid(),reason:z.string().max(20).optional(),decision:z.enum(['yes','no']).optional()});
+  const change=(over:Record<string,unknown>)=>()=>declare({name:'fixture.change_thing',effect:'change',facts:FACTS,input,...over});
+  expect(change({call:(owner:typeof readThing,caller:Ctx,value:{id:string})=>owner(caller,value)})).toThrow(/a change has no call/);
+  for(const revision of [undefined,0,1.5,1_000_001,'1'])expect(change({revision}),String(revision)).toThrow(/must declare its revision/);
+  expect(change({humanInputs:'reason'})).toThrow(/humanInputs must list input keys/);
+  expect(change({humanInputs:['reason','reason']})).toThrow(/names a key twice/);
+  expect(change({humanInputs:['note']})).toThrow(/humanInputs.note is not a key of the input/);
+  expect(change({humanInputs:['id']})).toThrow(/humanInputs.id must be optional/);
+  expect(change({steps:{...STEPS,commit:undefined}})).toThrow(/steps.commit must be a function/);
+  expect(change({steps:{...STEPS,undo:async()=>{}}})).toThrow(/a step the checkpoint does not know/);
+  expect(change({steps:{...STEPS,unusual:{version:'Not A Version',read:async()=>false}}})).toThrow(/carry its version and its reader/);
+  expect(change({steps:{...STEPS,approvers:async()=>[]}})).toThrow(/belongs to a decision contract/);
+  const bound=declare({name:'fixture.change_thing',effect:'change',facts:{...FACTS,decision:true},input,revision:3,humanInputs:['reason','decision'],
+   steps:{...STEPS,unusual:{version:'fixture.unusual:v1',read:async()=>false},approvers:async()=>[]}});
+  expect(bound.change).toEqual({revision:3,humanInputs:['reason','decision'],steps:'bound',unusualVersion:'fixture.unusual:v1',approvers:true});
+  expect(Object.isFrozen(bound.change)).toBe(true);
+  for(const [key,value] of Object.entries(bound))if(key!=='input')expect(hasFunction(value),key).toBe(false);
+  // A read or a preview has none of these.
+  for(const extra of [{revision:1},{humanInputs:[]},{steps:STEPS}])expect(()=>declare(extra),JSON.stringify(Object.keys(extra))).toThrow(/only a change declares a revision/);
+ });
+
  it('cannot invoke a change: the typed checkpoint refusal, before anything is validated or called',async()=>{
   const change=declare({name:'fixture.change_thing',effect:'change',facts:FACTS}),before=calls.length;
   for(const input of [{id:THING.id},{nonsense:true},undefined]){
@@ -333,6 +369,29 @@ describe('reading through a contract, up to the owner',()=>{
   expect(calls.length).toBe(before);
   // The module offers two ways to run an owner, the read path and the preview path; neither runs a change.
   expect(Object.keys(kernel).filter(name=>/invoke|call|run|execute|perform|apply(?!OutputClasses)/i.test(name))).toEqual(['invokePreview','invokeRead']);
+ });
+
+ it('reaches a change\'s steps only through invokeChangeTx, which checks the input before any step and the login before a preview',async()=>{
+  // No database here: every case below is answered before the login check, which is the first statement.
+  const tx={} as Tx,locked:unknown[]=[];
+  const steps={...STEPS,lock:async(_tx:Tx,_ctx:Ctx,input:unknown)=>{locked.push(input);}};
+  const bound=declare({name:'fixture.change_thing',effect:'change',facts:FACTS,steps});
+  expect(()=>invokeChangeTx(declare(),tx,ctx)).toThrow(ToolNotInvocableError);
+  expect(()=>invokeChangeTx(declare(),tx,ctx)).toThrow(/is a read/);
+  const pending=declare({name:'fixture.change_thing',effect:'change',facts:FACTS});
+  expect(()=>invokeChangeTx(pending,tx,ctx)).toThrow(/has no checkpoint steps yet/);
+  expect(()=>invokeChangeTx({...bound},tx,ctx)).toThrow(ToolContractError);
+  const invocation=invokeChangeTx(bound,tx,ctx);
+  for(const bad of [{},{id:'not-a-guid'},{id:THING.id,extra:true}]){
+   await expect(invocation.lock(bad)).rejects.toBeInstanceOf(kernel.ToolChangeInputError);
+   await expect(invocation.preview(bad)).rejects.toBeInstanceOf(kernel.ToolChangeInputError);
+  }
+  expect(locked).toEqual([]);
+  // The lock is the owner's own and comes first at confirm: it gets the checked input and needs no login check.
+  await invocation.lock({id:THING.id});
+  expect(locked).toEqual([{id:THING.id}]);
+  // The only way in: the module exports no other runner of a change.
+  expect(Object.keys(kernel)).not.toContain('invokeChangeTx');
  });
 
  it('runs a read only as a read and a preview only as a preview, and refuses an object that only looks like a contract',async()=>{

@@ -414,6 +414,9 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
  // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable (one read-only definer, no table).
  {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
+ // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record (three tenant-keyed tables; the
+ // company is a nominal id with no key, so no company/tenant key changes).
+ {idx:12910,version:'7',when:1795495009510,tag:'9510_ai_change_review',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1969,6 +1972,24 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.personnel_details_export_store(uuid,integer,bytea)',app:true},
    // 8940 (b390f05c, renumbered from 8750): the reason a login's account actions are unavailable; a read the account page and Users list make.
    {fn:'app.account_access_reasons(uuid[],text)',app:true},
+   // 9510 (AI-native rebuild S3): the change review record. Prepare, nomination, the row lock, completion, closing, an
+   // approver's opening, the four readers and person erasure are the application's; the record guard trigger, the
+   // person check and the two part helpers are private.
+   {fn:'app.ai_change_review_guard()',app:false},
+   {fn:'app._ai_change_review_person()',app:false},
+   {fn:'app._ai_change_review_part(app.ai_change_review,uuid)',app:false},
+   {fn:'app._ai_change_review_approver_json(uuid,uuid,uuid)',app:false},
+   {fn:'app.ai_change_review_prepare(jsonb,text,text,text,jsonb)',app:true},
+   {fn:'app.ai_change_review_nominate(uuid)',app:true},
+   {fn:'app.ai_change_review_lock(uuid)',app:true},
+   {fn:'app.ai_change_review_complete(uuid,uuid,text,jsonb)',app:true},
+   {fn:'app.ai_change_review_close(uuid,text,text)',app:true},
+   {fn:'app.ai_change_review_approver_open(uuid,text)',app:true},
+   {fn:'app.ai_change_review_mine(boolean,timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.ai_change_review_to_approve(timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.ai_change_review_admin(uuid,timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.ai_change_review_card(uuid)',app:true},
+   {fn:'app.ai_change_review_redact(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3213,6 +3234,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_cycle_timeline_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8930 (5b6320fd, renumbered from 8730): the Personnel export's file parts; no application grant, reached only through the 8930 definers.
    'app.personnel_details_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9510 (AI-native rebuild S3): the change review record, its sealed input and its approvers; forced row security and
+   // no application grant, reached only through the 9510 definers and the retention runner's own session.
+   'app.ai_change_review':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_change_review_pending':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_change_review_approver':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3496,6 +3522,19 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8430 (6ea6a6fc): a new review takes over the company-year row of a cancelled one, owner only, bounded by the
    // creation lease's company (7710's INSERT form).
    {table:'reward_company_year_review',name:'reward_config_creation_year_repoint',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())',check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
+   // 9510 (AI-native rebuild S3): the definers (the physical owner as current user, the session's tenant) and the
+   // retention runner's own session (expired rows only). No policy calls a function with a column of the row.
+   {table:'app.ai_change_review',name:'ai_change_review_definer_read',cmd:'SELECT',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:null},
+   {table:'app.ai_change_review',name:'ai_change_review_definer_insert',cmd:'INSERT',role:'public',using:null,check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_change_review',name:'ai_change_review_definer_update',cmd:'UPDATE',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_change_review',name:'ai_change_review_expired_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review'::regclass)) AND expires_at<=now()",check:null},
+   {table:'app.ai_change_review',name:'ai_change_review_expired_owner_close',cmd:'UPDATE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review'::regclass)) AND state='prepared' AND expires_at<=now()",check:"state='expired' AND expires_at<=now()"},
+   {table:'app.ai_change_review_pending',name:'ai_change_review_pending_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_pending'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_pending'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_change_review_pending',name:'ai_change_review_pending_expired_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_pending'::regclass)) AND expires_at<=now()",check:null},
+   {table:'app.ai_change_review_pending',name:'ai_change_review_pending_expired_owner_delete',cmd:'DELETE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_pending'::regclass)) AND expires_at<=now()",check:null},
+   {table:'app.ai_change_review_approver',name:'ai_change_review_approver_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_change_review_approver',name:'ai_change_review_approver_expired_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND expires_at<=now()",check:null},
+   {table:'app.ai_change_review_approver',name:'ai_change_review_approver_expired_owner_close',cmd:'UPDATE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND state='open' AND expires_at<=now()",check:"state='stale' AND expires_at<=now()"},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

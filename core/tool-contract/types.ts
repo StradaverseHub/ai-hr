@@ -9,13 +9,16 @@
  *  - its effect: `read`, `preview` (works out what a change would do, writes nothing) or `change`;
  *  - a run-time schema for its input (zod), so nothing unchecked reaches the owner;
  *  - for a change, the facts the checkpoint decides on (slice S3): can it be undone and how, does it move money, who
- *    is affected, is it regulated, is it on the always-a-person list;
+ *    is affected, is it regulated, is it on the always-a-person list, does it change controls, is it a decision on
+ *    someone else's request; and its terms: a revision, the inputs only a person may give, and the steps the
+ *    checkpoint runs (lock, preview, commit, reconcile), bound to a transaction and sealed in ./contract.ts;
  *  - a disclosure class for every output field. The classes are the semantic model's (`DisclosureClass`: never, bands,
  *    minimum, full — the ADR's never, range, placeholder, open) and the field shape is the semantic model's
  *    `SemanticField`, so there is one vocabulary. A field with no class is removed (fail closed).
  *
  * Types and frozen constants only: no session, read or effect. Nothing at run time uses this module yet. */
 import type {z} from 'zod';
+import type {SessionContext,Tx} from '../../db/client';
 import type {Audience,OwnerAnchor,SemanticField} from '../semantic-model/types';
 import type {HeldValue} from './output';
 
@@ -56,10 +59,70 @@ export type ToolUndo=
  |Readonly<{possible:true;how:string;with?:readonly string[];onlyBy?:'affected_person'}>
  |Readonly<{possible:false;why:string}>;
 
-/** What the checkpoint decides on. Declared for every `change`; a `read` or `preview` changes nothing and has none. */
-export type ToolFacts=Readonly<{undo:ToolUndo;movesMoney:boolean;affects:ToolAffects;regulated:boolean;
+/** What the checkpoint decides on. Declared for every `change`; a `read` or `preview` changes nothing and has none.
+ * Each declared fact is the contract's ceiling for every input: the owner's preview may only tighten it for one change
+ * (ToolLiveFacts), never loosen it. */
+export type ToolFacts=Readonly<{undo:ToolUndo;movesMoney:boolean;
+ /** Who can be affected, at most. A preview may raise it for one input (others to many), never lower it. */
+ affects:ToolAffects;regulated:boolean;
  /** Null, or the entry of the always-a-person list this change falls under. */
- alwaysAPerson:AlwaysAPerson|null}>;
+ alwaysAPerson:AlwaysAPerson|null;
+ /** It changes roles, approvers, delegates, or any AI switch, dial, mandate or spend limit. No agent may ever make it. */
+ changesControls:boolean;
+ /** It records a decision on another person's request. */
+ decision:boolean}>;
+
+/** What a change adds to its facts (slice S3): the contract's revision, the inputs only a person may give, and whether
+ * its checkpoint steps are bound yet. */
+export type ToolChangeTerms=Readonly<{
+ /** A whole number, raised whenever the inputs, the effect or the facts change. A review prepared under another
+  * revision is refused at confirm. */
+ revision:number;
+ /** Optional input keys a model never supplies: a person types them on the card (a reason, a decision). The model's
+  * input schema leaves them out and a model input that carries one is refused. */
+ humanInputs:readonly string[];
+ /** `bound`: the change runs through the checkpoint (core/checkpoint). `pending`: its steps are not built yet, so it
+  * cannot be prepared at all. */
+ steps:'bound'|'pending';
+ /** The version of the pack's "is this unusual" reader, or null when the change has none (it then counts as unusual
+  * wherever that matters: fail closed). */
+ unusualVersion:string|null;
+ /** Whether the contract resolves the people who decide it natively (a decision contract), for a mandate run. */
+ approvers:boolean}>;
+
+/** The record a change is about, as its owner's preview resolves it. `id` is null for a record the change creates. */
+export type ToolChangeSubject=Readonly<{kind:string;id:string|null;employmentId:string|null}>;
+/** What one change's preview adds to the declared facts. Each may only tighten them. */
+export type ToolLiveFacts=Readonly<{cannotUndo?:true;movesMoney?:true;affects?:ToolAffects}>;
+/** A change's preview under one person: what it would do, its digest and its subject, or the owner's refusal by code.
+ * `review` is for the person's card; `reviewedDigest` covers everything the card shows except what only the person
+ * types. */
+export type ToolChangePreview=
+ |Readonly<{allowed:true;review:unknown;reviewedDigest:string;companyId:string;subject:ToolChangeSubject|null;
+  /** The subject is the caller's own (an undo that only the affected person may make is theirs). */
+  subjectIsCaller:boolean;live?:ToolLiveFacts}>
+ |Readonly<{allowed:false;code:string;companyId:string|null;subject:ToolChangeSubject|null}>;
+/** What a committed change leaves: the record it wrote, its event when the owner returns one, and its subject. */
+export type ToolChangeReceipt=Readonly<{kind:string;targetId:string;eventId:string|null;subject:ToolChangeSubject}>;
+/** One person who decides a change natively, from the owner's own resolver. */
+export type ToolChangeApprover=Readonly<{userId:string;source:'step_approver'|'delegate';stepId:string}>;
+/** A change's steps, bound to the caller's transaction. Only core/checkpoint runs them, through invokeChangeTx
+ * (./contract.ts), which checks the input and confirms the calling login first. Each step reads or writes as the
+ * caller, through the owner's own functions. */
+export type ToolChangeSteps<I>=Readonly<{
+ /** The owner's own lock, in the owner's mode. Confirm takes it before anything else. */
+ lock:(tx:Tx,ctx:SessionContext,input:I)=>Promise<void>;
+ /** What the change would do, under this caller. Reads only. */
+ preview:(tx:Tx,ctx:SessionContext,input:I)=>Promise<ToolChangePreview>;
+ /** The owner's write, after the checkpoint compared a fresh preview with the reviewed digest in this transaction. */
+ commit:(tx:Tx,ctx:SessionContext,input:I,
+  reviewed:Readonly<{reviewedDigest:string;review:unknown}>)=>Promise<ToolChangeReceipt>;
+ /** The outcome of a receipt now, read back through the owner, for a card whose response was lost. */
+ reconcile:(tx:Tx,ctx:SessionContext,receipt:ToolChangeReceipt)=>Promise<unknown>;
+ /** Is this change unusual for the company, with the reader's own version. Read only when "do it" is otherwise possible. */
+ unusual?:Readonly<{version:string;read:(tx:Tx,ctx:SessionContext,input:I)=>Promise<boolean>}>;
+ /** A decision contract's native deciders for this input, from the owner's resolver. */
+ approvers?:(tx:Tx,ctx:SessionContext,input:I)=>Promise<readonly ToolChangeApprover[]>}>;
 
 /** What the owner returns: one object or a list of rows, who the rows are about relative to the caller (it decides
  * how a `minimum` field may leave), and a class for every field, however deep. */
@@ -83,6 +146,8 @@ export type ToolContract=Readonly<{
  /** A zod object schema that refuses unknown keys. */
  input:z.ZodType;
  facts:ToolFacts|null;
+ /** A change's revision, human inputs and step status; null for a read or a preview. */
+ change:ToolChangeTerms|null;
  output:ToolOutput;
  /** The codes of the owner refusals this contract recognises. */
  refusals:readonly string[]}>;

@@ -25,7 +25,10 @@ export type HeldReason='bands'|'minimum'|'sensitive_label'
  |'not_as_declared'
  /** The sentence an owner refused with (./contract.ts). It was written for the person, so it can name or quote
   * anything the person may see. */
- |'owner_sentence';
+ |'owner_sentence'
+ /** A record id the product keeps (a change review's card, core/checkpoint): the runner draws the card with it, and
+  * a model never reads it (the semantic model's rule for record ids). */
+ |'record_id';
 type Scalar=string|number|boolean;
 const EXACT=new WeakMap<HeldValue,Scalar>();
 

@@ -29,6 +29,7 @@
  *
  * The session is bound to the caller who opened it: the fixed tools take the session, never a context, and always
  * run as that caller. A tool outside the session answers exactly as a name that does not exist. */
+import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
 import {aiPresentationPrincipalSql} from '../ai-principal';
@@ -37,7 +38,14 @@ import {listTools} from '../tool-contract';
 import {catalogueEntry,type CatalogueEntry} from './catalogue';
 import {menuOffers,toolModule} from './menu';
 
-export type ToolSessionScope=Readonly<{companyId:string}>;
+/** The run a session belongs to, as the runner (slice S4) knows it: its id, the step its first change call takes (each
+ * run call in the session for a change it has not asked for yet takes the next one; asking again for the same change
+ * with the same input reuses its step, so the checkpoint returns the same record), and whether the run has read an
+ * uploaded file or other outside text. The model supplies none of it. Without it (no runner yet) a session is a run of
+ * its own, from step 0. Outside text fails closed: the run counts as having read some unless the runner says
+ * `outsideText: false` for a run it names. */
+export type ToolSessionRun=Readonly<{runId:string;firstStep?:number;outsideText?:boolean}>;
+export type ToolSessionScope=Readonly<{companyId:string;run?:ToolSessionRun}>;
 /** What one caller may see this turn. `companyId` is null when the company or the login could not be confirmed;
  * the session then lists nothing.
  *
@@ -45,7 +53,10 @@ export type ToolSessionScope=Readonly<{companyId:string}>;
  * scope (a grant for that company, an employment in it), and nothing here checks that. Never use it to decide what
  * the caller may see or change in that company: every owner decides that itself, as the caller. */
 export type ToolSession=Readonly<{companyId:string|null;tools:readonly CatalogueEntry[]}>;
-type Bound=Readonly<{ctx:SessionContext;byName:ReadonlyMap<string,CatalogueEntry>}>;
+/** The run, with the step the next change call takes and the step each change already asked for this turn took
+ * (by contract name and canonical input). */
+type BoundRun={readonly runId:string;readonly outsideText:boolean;nextStep:number;readonly asked:Map<string,number>};
+type Bound=Readonly<{ctx:SessionContext;byName:ReadonlyMap<string,CatalogueEntry>;run:BoundRun}>;
 
 /** A value that is not a session made by openToolSession. A wiring fault, never an answer for the model. */
 export class ToolSessionError extends Error{
@@ -73,9 +84,16 @@ export function callerToolCandidates(ctx:SessionContext,companyId:string):readon
 }
 
 const SESSIONS=new WeakMap<ToolSession,Bound>();
-function bind(ctx:SessionContext,companyId:string|null,tools:readonly CatalogueEntry[]):ToolSession{
+const RUN_STEP_MAX=100_000;
+function runOf(run:ToolSessionRun|undefined):BoundRun{
+ const valid=typeof run?.runId==='string'&&GUID.test(run.runId);
+ const first=valid&&Number.isInteger(run?.firstStep)&&(run?.firstStep as number)>=0&&(run?.firstStep as number)<=RUN_STEP_MAX?run?.firstStep as number:0;
+ return {runId:valid?(run?.runId as string).toLowerCase():randomUUID(),outsideText:!(valid&&run?.outsideText===false),nextStep:first,
+  asked:new Map()};
+}
+function bind(ctx:SessionContext,companyId:string|null,tools:readonly CatalogueEntry[],run?:ToolSessionRun):ToolSession{
  const session:ToolSession=Object.freeze({companyId,tools:Object.freeze(tools.slice())});
- SESSIONS.set(session,Object.freeze({ctx,byName:new Map(tools.map(entry=>[entry.name,entry]))}));
+ SESSIONS.set(session,Object.freeze({ctx,byName:new Map(tools.map(entry=>[entry.name,entry])),run:runOf(run)}));
  return session;
 }
 
@@ -90,10 +108,10 @@ export async function openToolSession(ctx:SessionContext,scope:ToolSessionScope)
  const [row]=await withTenant(ctx,tx=>tx.execute<{company:boolean;principal:boolean}>(sql`select
    exists(select 1 from public.company c where c.id=${companyId}::uuid and c.tenant_id=${ctx.tenantId}::uuid) as company,
    ${proof} as principal`),{readOnlySnapshot:true});
- return row?.company===true&&row.principal===true?bind(ctx,companyId,candidates):bind(ctx,null,[]);
+ return row?.company===true&&row.principal===true?bind(ctx,companyId,candidates,scope.run):bind(ctx,null,[]);
 }
 
-/** The caller a session was opened for, and its tools by name. For the fixed tools only. */
+/** The caller a session was opened for, its tools by name and its run. For the fixed tools only. */
 export function boundSession(session:ToolSession):Bound{
  const bound=typeof session==='object'&&session!==null?SESSIONS.get(session):undefined;
  if(!bound)throw new ToolSessionError();
