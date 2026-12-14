@@ -17,15 +17,16 @@
  *    the replacement list; check it in with the conversion.
  * Regenerating a list is never the way to make this pass.
  *
- * ADDITIVE. Nothing at run time imports core/tool-contract, a pack's tools file or packs/register-tools.ts yet. The
- * first reader arrives with the catalogue (slice S2), which will change that check on purpose.
+ * ADDITIVE. The catalogue of slice S2 (core/tool-catalogue) is the one run-time reader of core/tool-contract, a pack's
+ * tools file and packs/register-tools.ts, and nothing at run time imports the catalogue yet. The harness, the Teras
+ * wiring and the app import none of them: the runner of slice S4 is where the live chat first reaches a tool.
  *
  * No database: contracts are declarations, and the refusals checked here happen before any owner is called. */
-import {readFileSync} from 'node:fs';
+import {readFileSync,statSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {describe,expect,it} from 'vitest';
 import {z} from 'zod';
-import {TOOL_ID_LIST_MAX,ToolCheckpointRequiredError,ToolNotInvocableError,invokeRead,listTools,packTools,toolByName,toolCoverage,toolCoverageReport,toolPacks,
+import {TOOL_ID_LIST_MAX,ToolCheckpointRequiredError,ToolNotInvocableError,invokePreview,invokeRead,listTools,packTools,toolByName,toolCoverage,toolCoverageReport,toolPacks,
  type ToolContract} from '../core/tool-contract';
 import {modulePackById} from '../packs/registry';
 import '../packs/register-all';
@@ -138,28 +139,37 @@ describe('registered contracts',()=>{
   }
  });
 
- it('a change cannot be invoked, and neither can a preview: the typed refusal, before any input is looked at',async()=>{
+ it('a change cannot be invoked, and each other effect only through its own invoke: the typed refusal, before any input is looked at',async()=>{
   const changes=listTools().filter(contract=>contract.effect==='change'),previews=listTools().filter(contract=>contract.effect==='preview');
+  const reads=listTools().filter(contract=>contract.effect==='read');
   expect(changes.length).toBeGreaterThan(0);
+  expect(previews.length).toBeGreaterThan(0);
   for(const contract of changes){
-   for(const input of [{},{anything:true}]){
-    const error=await rejection(invokeRead(contract,nobody,input));
+   for(const invoke of [invokeRead,invokePreview])for(const input of [{},{anything:true}]){
+    const error=await rejection(invoke(contract,nobody,input));
     expect(error,contract.name).toBeInstanceOf(ToolCheckpointRequiredError);
     expect(error,contract.name).toMatchObject({tool:contract.name,effect:'change',kind:'checkpoint_required'});
    }
   }
-  for(const contract of previews){
-   const error=await rejection(invokeRead(contract,nobody,{}));
-   expect(error,contract.name).toBeInstanceOf(ToolNotInvocableError);
-   expect(error,contract.name).toMatchObject({tool:contract.name,effect:'preview',kind:'preview_path_not_built'});
+  for(const [contracts,wrong,effect] of [[previews,invokeRead,'preview'],[reads,invokePreview,'read']] as const){
+   for(const contract of contracts){
+    const error=await rejection(wrong(contract,nobody,{}));
+    expect(error,contract.name).toBeInstanceOf(ToolNotInvocableError);
+    expect(error,contract.name).not.toBeInstanceOf(ToolCheckpointRequiredError);
+    expect(error,contract.name).toMatchObject({tool:contract.name,effect,kind:'wrong_effect'});
+   }
   }
  });
 
- it('a read refuses input its schema does not declare, without reaching its owner',async()=>{
+ it('a read or a preview refuses input its schema does not declare, without reaching its owner',async()=>{
   const reads=listTools().filter(contract=>contract.effect==='read');
   expect(reads.length).toBeGreaterThan(0);
   for(const contract of reads){
    const result=await invokeRead(contract,nobody,{notAnInput:true});
+   expect(result,contract.name).toMatchObject({ok:false,tool:contract.name,refusal:{kind:'invalid_input'}});
+  }
+  for(const contract of listTools().filter(contract=>contract.effect==='preview')){
+   const result=await invokePreview(contract,nobody,{notAnInput:true});
    expect(result,contract.name).toMatchObject({ok:false,tool:contract.name,refusal:{kind:'invalid_input'}});
   }
  });
@@ -254,15 +264,35 @@ describe('the Leave pilot',()=>{
 
 describe('the slice is additive',()=>{
  const scan=['app','components','core','db','i18n','lib','localization','middleware.ts','packs','scripts'];
- const own=(file:string)=>file.startsWith('core/tool-contract/')||file==='packs/register-tools.ts'||packs.some(pack=>file==='packs/'+pack+'/tools.ts');
- it('nothing at run time imports the kernel, a tools file or the tools wiring yet',()=>{
-  for(const boundary of ['core/tool-contract','packs/register-tools',...packs.map(pack=>'packs/'+pack+'/tools')]){
+ const tools=['core/tool-contract','packs/register-tools',...packs.map(pack=>'packs/'+pack+'/tools')];
+ // Slice S2: the catalogue is the kernel's first reader, on purpose. It is the only one.
+ const catalogue=(file:string)=>file.startsWith('core/tool-catalogue/');
+ const own=(file:string)=>file.startsWith('core/tool-contract/')||catalogue(file)||file==='packs/register-tools.ts'||packs.some(pack=>file==='packs/'+pack+'/tools.ts');
+ it('nothing at run time imports the kernel, a tools file or the tools wiring, except the catalogue',()=>{
+  for(const boundary of tools){
    const result=runImportRatchet({root,scan,boundary,allowedImporters:own,allowlist:[]});
-   expect(result.violations,boundary+' gained a run-time importer. The first reader is the catalogue of slice S2; change this check with it.').toEqual([]);
+   expect(result.violations,boundary+' gained a run-time importer outside core/tool-catalogue. Reach tools through the catalogue.').toEqual([]);
+  }
+ });
+ it('nothing at run time imports the catalogue yet: its first caller is the runner of slice S4',()=>{
+  const result=runImportRatchet({root,scan,boundary:'core/tool-catalogue',allowedImporters:catalogue,allowlist:[]});
+  expect(result.violations,'core/tool-catalogue gained a run-time importer. The runner of slice S4 is the first; change this check with it.').toEqual([]);
+ });
+ it('the harness, the Teras wiring and the app import none of them',()=>{
+  const live=['core/harness','core/teras-wiring','app'];
+  for(const entry of live)expect(statSync(new URL('../'+entry,import.meta.url)).isDirectory(),entry+' is where the live chat runs').toBe(true);
+  for(const boundary of [...tools,'core/tool-catalogue']){
+   const result=runImportRatchet({root,scan:live,boundary,allowedImporters:()=>false,allowlist:[]});
+   expect(result.importers,boundary+' is imported by the live chat').toEqual([]);
   }
  });
  it('the kernel imports no pack: packs hand their contracts to it',()=>{
   const result=runImportRatchet({root,scan:['core/tool-contract'],boundary:'packs',allowedImporters:()=>false,allowlist:[]});
   expect(result.importers).toEqual([]);
+ });
+ it('the catalogue loads the packs\' contracts through the tools wiring alone, in its entry point',()=>{
+  const result=runImportRatchet({root,scan:['core/tool-catalogue'],boundary:'packs',allowedImporters:()=>false,allowlist:[]});
+  expect(result.importers).toEqual(['core/tool-catalogue/index.ts']);
+  expect(readFileSync(new URL('../core/tool-catalogue/index.ts',import.meta.url),'utf8').match(/\.\.\/\.\.\/packs\/[^'"]+/g)).toEqual(['../../packs/register-tools']);
  });
 });

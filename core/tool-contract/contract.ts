@@ -5,20 +5,23 @@
  * facade export, an input schema that lets unknown keys through, a change with no checkpoint facts, an output field
  * with no disclosure class.
  *
- * A CONTRACT GRANTS NOTHING. It wraps a function the pack already exports, and invokeRead calls it as the caller, so
- * the owner's guards and row-level security decide what is read. Two things are added in front of the owner, and both
- * only ever narrow:
+ * A CONTRACT GRANTS NOTHING. It wraps a function the pack already exports, and invokeRead (a read) or invokePreview (a
+ * preview) calls it as the caller, so the owner's guards and row-level security decide what is read. Two things are
+ * added in front of the owner, and both only ever narrow:
  *  - the calling-login check every AI read path runs (core/ai-principal.ts): in a read-only snapshot of its own,
- *    before the owner, invokeRead confirms that the login is current, holds the roles and grants the context claims,
+ *    before the owner, the invoke confirms that the login is current, holds the roles and grants the context claims,
  *    and is linked to the person the context names. A context with a stale or borrowed `personId` stops here. This
  *    is the one transaction this module opens; it checks no module, subject or field permission;
  *  - the pack's adapter may narrow the subjects to what the product's own callers narrow to (packs/<pack>/tools.ts).
  *
  * The owner function and the adapter that calls it are kept in a map private to this file, not on the contract. The
- * only way to run an owner through a contract is invokeRead below, and it refuses everything that is not a `read`:
- * a `change` throws ToolCheckpointRequiredError before the owner is touched. The checkpoint path is slice S3.
+ * only ways to run an owner through a contract are invokeRead and invokePreview below. Each runs one effect only and
+ * refuses the other with ToolNotInvocableError (`wrong_effect`); a `change` throws ToolCheckpointRequiredError from
+ * both, before the owner is touched. The checkpoint path is slice S3. A preview owner works out what a change would do
+ * and saves nothing, like a read; the two are kept apart so a model asks for each by name.
  *
- * Nothing at run time calls this module yet (test/tool-contract-pack-drift.test.ts pins that). */
+ * The catalogue of slice S2 (core/tool-catalogue) is this module's one run-time reader, and nothing at run time calls
+ * the catalogue yet (test/tool-contract-pack-drift.test.ts pins both). */
 import {z} from 'zod';
 import {withTenant,type SessionContext} from '../../db/client';
 import type {DatabaseErrorKind} from '../../lib/database-error-token';
@@ -55,14 +58,15 @@ export class ToolContractError extends Error{
  readonly tool:string;readonly problem:string;
  constructor(tool:string,problem:string){super('Tool contract '+tool+': '+problem);this.name='ToolContractError';this.tool=tool;this.problem=problem;}
 }
-export type ToolNotInvocableReason='checkpoint_required'|'preview_path_not_built';
-/** The contract exists but nothing may run its owner in this slice. The owner was not called. */
+export type ToolNotInvocableReason='checkpoint_required'|'wrong_effect';
+/** The contract exists but this invoke may not run its owner: a change (the checkpoint is not built yet), or a read
+ * given to invokePreview or a preview given to invokeRead. The owner was not called. */
 export class ToolNotInvocableError extends Error{
  readonly tool:string;readonly effect:ToolEffect;readonly kind:ToolNotInvocableReason;
  constructor(tool:string,effect:ToolEffect,kind:ToolNotInvocableReason){
   super(kind==='checkpoint_required'
    ?'Tool '+tool+' changes data. A change runs only through the checkpoint, which is not built yet. Nothing was called.'
-   :'Tool '+tool+' is a preview. Previews run with the checkpoint path, which is not built yet. Nothing was called.');
+   :'Tool '+tool+' is a '+effect+'. Run it with '+(effect==='preview'?'invokePreview':'invokeRead')+'. Nothing was called.');
   this.name='ToolNotInvocableError';this.tool=tool;this.effect=effect;this.kind=kind;
  }
 }
@@ -201,7 +205,8 @@ const ownerSentence=(error:unknown)=>error instanceof Error&&!isDatabaseError(er
  *
  *  - not a contract                         → throws ToolContractError;
  *  - a `change`                             → throws ToolCheckpointRequiredError, owner not called;
- *  - a `preview`                            → throws ToolNotInvocableError, owner not called;
+ *  - a `preview`                            → throws ToolNotInvocableError (`wrong_effect`), owner not called: use
+ *                                             invokePreview;
  *  - input fails the schema                 → `{ok:false, refusal:{kind:'invalid_input'}}`, owner not called;
  *  - the calling login is not confirmed     → `{ok:false, refusal:{kind:'caller_not_confirmed'}}`, owner not called;
  *  - the check itself could not be run      → throws ToolFailedError (`caller_check`), owner not called;
@@ -209,11 +214,28 @@ const ownerSentence=(error:unknown)=>error instanceof Error&&!isDatabaseError(er
  *                                             sentence sealed;
  *  - the database refuses the caller        → `{ok:false, refusal:{kind:'access_denied'}}`;
  *  - any other failure                      → throws ToolFailedError (safe message, original on `cause`). */
-export async function invokeRead(contract:ToolContract,ctx:SessionContext,input:unknown):Promise<ToolReadResult>{
+export function invokeRead(contract:ToolContract,ctx:SessionContext,input:unknown):Promise<ToolReadResult>{
+ return invokeOwner(contract,ctx,input,'read');
+}
+
+/** Works out a `preview` contract: what a change would do, with nothing saved. Exactly invokeRead's rules, in the same
+ * order: the input is validated, the calling login confirmed in its own read-only snapshot, the owner called as the
+ * caller, a declared refusal typed with the owner's sentence sealed, and the output classes applied.
+ *
+ *  - a `read`                               → throws ToolNotInvocableError (`wrong_effect`), owner not called: use
+ *                                             invokeRead;
+ *  - a `change`                             → throws ToolCheckpointRequiredError, owner not called;
+ *  - everything else                        → as invokeRead. */
+export function invokePreview(contract:ToolContract,ctx:SessionContext,input:unknown):Promise<ToolReadResult>{
+ return invokeOwner(contract,ctx,input,'preview');
+}
+
+/** invokeRead and invokePreview: one path, so the two can never apply different rules. */
+async function invokeOwner(contract:ToolContract,ctx:SessionContext,input:unknown,effect:'read'|'preview'):Promise<ToolReadResult>{
  const sealed=SEALED.get(contract);
  if(!sealed)throw new ToolContractError(isRecord(contract)&&typeof contract.name==='string'?contract.name:'(unknown)','is not a contract made by defineTool');
  if(contract.effect==='change')throw new ToolCheckpointRequiredError(contract.name);
- if(contract.effect!=='read')throw new ToolNotInvocableError(contract.name,contract.effect,'preview_path_not_built');
+ if(contract.effect!==effect)throw new ToolNotInvocableError(contract.name,contract.effect,'wrong_effect');
  const parsed=contract.input.safeParse(input);
  if(!parsed.success){
   const issues:ToolInputIssue[]=parsed.error.issues.slice(0,MAX_ISSUES).map(issue=>Object.freeze({path:issue.path.map(part=>String(part)).join('.'),

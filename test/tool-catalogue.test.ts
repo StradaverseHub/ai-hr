@@ -1,0 +1,258 @@
+/** AI-native rebuild, slice S2 — the tool catalogue, the caller filter's rules and the five fixed tools, with no
+ * database.
+ *
+ *  1. The Leave catalogue is generated from the registered contracts and pinned: test/tool-catalogue/leave-catalogue.json.
+ *     Same input, same bytes, sorted by name; an input schema is a closed JSON Schema object.
+ *  2. The fixed tools' definitions are what a provider's tool-calling interface takes, with short descriptions.
+ *  3. The caller filter, without its one query: a pack must be active and in the menu, and the caller's menu must
+ *     offer the tool's area. The billable Claims module shows the entitlement rules (it registers no tools yet); the
+ *     Leave pack shows the menu areas. Every registered contract has an area. Every doubt hides.
+ *  4. find: words, not a model; deterministic; at most FIND_LIMIT matches.
+ *  5. The fixed tools in an empty session: everything is unknown, nothing echoes what was sent.
+ *
+ * The session's query, the read budget, tenant isolation and the tools as real fixture users are in
+ * test/tool-catalogue-db.test.ts. */
+import {readFileSync} from 'node:fs';
+import {afterEach,describe,expect,it} from 'vitest';
+import {z} from 'zod';
+import {FIND_LIMIT,FIXED_TOOLS,FIXED_TOOL_NAMES,TOOL_MENU_AREAS,ToolCatalogueError,ToolSessionError,callFixedTool,callerToolCandidates,catalogueEntry,
+ describeTool,findTool,inputJsonSchema,openToolSession,packInMenu,previewTool,readTool,runTool,searchCatalogue,toolCatalogue,type ToolSession} from '../core/tool-catalogue';
+import {defineTool,listTools,toolByName,toolPacks,type ToolContract,type ToolDefinition,type ToolOwner} from '../core/tool-contract';
+
+type Ctx=Parameters<typeof callerToolCandidates>[0];
+const TENANT='00000000-0000-4000-8000-00000000c0a1',OTHER_TENANT='00000000-0000-4000-8000-00000000c0a2';
+const COMPANY='00000000-0000-4000-8000-00000000c0b1',OTHER_COMPANY='00000000-0000-4000-8000-00000000c0b2';
+const USER='00000000-0000-4000-8000-00000000c0c1',PERSON='00000000-0000-4000-8000-00000000c0d1';
+const snapshot=(over:Record<string,unknown>={})=>({tenantId:TENANT,enabledModules:[] as string[],scopedModules:{} as Record<string,string[]>,settings:{},tenantStatus:'active',...over});
+const caller=(roles:string[],over:Partial<Ctx>&{snapshot?:Record<string,unknown>}={}):Ctx=>{
+ const {snapshot:snap,...rest}=over;
+ return {tenantId:TENANT,userId:USER,personId:PERSON,roles,grants:roles.map(role=>({role,companyId:null})),entitlements:snapshot(snap) as Ctx['entitlements'],...rest} as Ctx;
+};
+const names=(ctx:Ctx,companyId=COMPANY)=>callerToolCandidates(ctx,companyId).map(entry=>entry.name);
+
+// Where each Leave tool sits in the menu, by name. Written out here from the menu, not read from the code under test.
+const LEAVE_OWN=['leave.apply','leave.balance','leave.cancel_own_request','leave.own_credit_history','leave.preview_application','leave.request_cancellation'];
+const LEAVE_TEAM=['leave.team_away'];
+const LEAVE_APPROVALS=['leave.decide_request','leave.requests_to_decide','leave.team_presence_for_request'];
+const LEAVE_ADMIN=['leave.set_team_minimum','leave.team_minimums'];
+const sorted=(...lists:string[][])=>lists.flat().sort();
+const ALL_LEAVE=sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN);
+
+// A contract for the schema checks only: declared, never registered, its owner never called.
+async function fixtureOwner(){return {label:'Fictional claim label'};}
+
+const killBefore=process.env.MODULE_KILL;
+afterEach(()=>{if(killBefore===undefined)delete process.env.MODULE_KILL;else process.env.MODULE_KILL=killBefore;});
+
+describe('the catalogue',()=>{
+ it('matches the pinned Leave catalogue, byte for byte',()=>{
+  const pinned=readFileSync(new URL('./tool-catalogue/leave-catalogue.json',import.meta.url),'utf8');
+  expect(JSON.parse(JSON.stringify(toolCatalogue('leave')))).toEqual(JSON.parse(pinned));
+  // Key order too: the same contracts give the same bytes.
+  expect(JSON.stringify(toolCatalogue('leave'),null,1)+'\n').toBe(pinned);
+  expect(JSON.parse(pinned)).toHaveLength(12);
+ });
+
+ it('is deterministic, sorted by name, frozen and built once per contract',()=>{
+  const first=JSON.stringify(toolCatalogue()),again=JSON.stringify(toolCatalogue());
+  expect(again).toBe(first);
+  const all=toolCatalogue();
+  expect(toolPacks()).toEqual(['leave']);
+  expect(all.map(entry=>entry.name)).toEqual(ALL_LEAVE);
+  expect(all.map(entry=>entry.name)).toEqual(listTools().map(contract=>contract.name));
+  for(const entry of all){
+   expect(Object.isFrozen(entry)).toBe(true);
+   expect(Object.isFrozen(entry.input.properties)).toBe(true);
+   expect(Object.isFrozen(entry.output.fields)).toBe(true);
+   expect(catalogueEntry(toolByName(entry.name) as ToolContract)).toBe(entry);
+  }
+ });
+
+ it('writes each input as a closed object, with a format instead of its pattern',()=>{
+  for(const entry of toolCatalogue('leave')){
+   expect(entry.input.type,entry.name).toBe('object');
+   expect(entry.input.additionalProperties,entry.name).toBe(false);
+   for(const key of entry.input.required)expect(Object.keys(entry.input.properties),entry.name).toContain(key);
+   expect(JSON.stringify(entry.input),entry.name).not.toContain('pattern');
+   expect(JSON.stringify(entry.input),entry.name).not.toContain('$schema');
+  }
+  const balance=toolCatalogue('leave').find(entry=>entry.name==='leave.balance');
+  expect(balance?.input).toEqual({type:'object',properties:{employmentId:{type:'string',format:'uuid'}},required:['employmentId'],additionalProperties:false});
+  // A property that happens to be called "pattern" is a property, not a keyword.
+  const named=defineTool({name:'claims.fixture_pattern',pack:'claims',effect:'read',purpose:'A fictional read with a field named pattern.',
+   owner:'packs/claims/service.ts#fixtureOwner',ownerFunction:fixtureOwner,input:z.strictObject({pattern:z.string().max(5),format:z.string().regex(/^a+$/).optional()}),
+   call:(owner:typeof fixtureOwner)=>owner(),output:{shape:'object',audience:'self',fields:[{name:'label',type:'label',disclosure:'full',meaning:'A fictional label.'}]}} as unknown as ToolDefinition<z.ZodType,ToolOwner>);
+  expect(inputJsonSchema(named)).toEqual({type:'object',properties:{pattern:{type:'string',maxLength:5},format:{type:'string',pattern:'^a+$'}},required:['pattern'],additionalProperties:false});
+ });
+
+ it('lists every output field by path with its class, and nothing inside a never field',()=>{
+  const preview=toolCatalogue('leave').find(entry=>entry.name==='leave.preview_application');
+  expect(preview?.output.fields.map(field=>field.path+':'+field.disclosure)).toEqual(['days:minimum','balanceAvailable:bands','balanceAfter:bands',
+   'hasHalfScheduleDate:full','isEmergencySplit:full','availableBalance:bands','availableAfter:bands','unpaidDays:bands','holidayWarnings:full',
+   'holidayWarnings.country:full','holidayWarnings.state:full','holidayWarnings.year:full','holidayWarnings.loaded:full','holidayWarnings.required:full',
+   'dayRows:never','overrides:never']);
+  const balance=toolCatalogue('leave').find(entry=>entry.name==='leave.balance');
+  expect(balance?.output.fields.find(field=>field.path==='leaveType')).toEqual({path:'leaveType',disclosure:'full',screen:'sensitive_label'});
+ });
+
+ it('carries the checkpoint facts of a change, and none for a read or a preview',()=>{
+  for(const entry of toolCatalogue('leave')){
+   const contract=toolByName(entry.name) as ToolContract;
+   if(entry.effect==='change')expect(entry.checkpoint,entry.name).toEqual(contract.facts);
+   else expect(entry.checkpoint,entry.name).toBeNull();
+  }
+  expect(toolCatalogue('leave').find(entry=>entry.name==='leave.decide_request')?.checkpoint).toMatchObject({movesMoney:true,affects:'others',regulated:true,undo:{possible:false}});
+ });
+
+ it('refuses a look-alike that defineTool did not make',()=>{
+  expect(()=>catalogueEntry({...toolByName('leave.balance')} as ToolContract)).toThrow(ToolCatalogueError);
+ });
+});
+
+describe('the fixed tools\' definitions',()=>{
+ it('are the five, each a closed object schema with a short description',()=>{
+  expect(FIXED_TOOLS.map(tool=>tool.name)).toEqual(['find','describe','read','preview','run']);
+  expect(FIXED_TOOL_NAMES).toEqual(['find','describe','read','preview','run']);
+  for(const tool of FIXED_TOOLS){
+   expect(Object.keys(tool)).toEqual(['name','description','inputSchema']);
+   expect(tool.description.length,tool.name).toBeLessThanOrEqual(120);
+   expect(tool.inputSchema.type).toBe('object');
+   expect(tool.inputSchema.additionalProperties).toBe(false);
+   for(const key of tool.inputSchema.required)expect(Object.keys(tool.inputSchema.properties)).toContain(key);
+   // Plain data: what is sent to a provider is exactly this.
+   expect(JSON.parse(JSON.stringify(tool))).toEqual(tool);
+   expect(Object.isFrozen(tool)&&Object.isFrozen(tool.inputSchema)).toBe(true);
+  }
+  expect(FIXED_TOOLS[0].inputSchema).toEqual({type:'object',properties:{query:{type:'string',minLength:1,maxLength:200,description:'Words to look for.'}},required:['query'],additionalProperties:false});
+  for(const tool of FIXED_TOOLS.slice(2))expect(Object.keys(tool.inputSchema.properties)).toEqual(['name','input']);
+  // Sent on every turn: about 1,700 characters for all five.
+  expect(JSON.stringify(FIXED_TOOLS).length).toBeLessThan(2000);
+ });
+});
+
+describe('the caller filter, before its query',()=>{
+ it('places every registered contract in a menu area, and names no other',()=>{
+  expect(Object.keys(TOOL_MENU_AREAS).sort()).toEqual(listTools().map(contract=>contract.name));
+  expect(Object.isFrozen(TOOL_MENU_AREAS)).toBe(true);
+ });
+
+ it('offers each role the Leave tools its menu leads to',()=>{
+  expect(names(caller(['employee']))).toEqual(LEAVE_OWN);
+  expect(names(caller(['manager']))).toEqual(sorted(LEAVE_OWN,LEAVE_TEAM,LEAVE_APPROVALS));
+  for(const role of ['hr_admin','super_admin'])expect(names(caller([role])),role).toEqual(ALL_LEAVE);
+  // A login with no person record has no pages of its own: an administrator still has the rest.
+  expect(names(caller(['employee'],{personId:undefined}))).toEqual([]);
+  expect(names(caller(['hr_admin'],{personId:undefined}))).toEqual(sorted(LEAVE_TEAM,LEAVE_APPROVALS,LEAVE_ADMIN));
+  // Roles the menu does not know offer nothing beyond the person's own pages.
+  expect(names(caller(['auditor']))).toEqual(LEAVE_OWN);
+ });
+
+ it('hides an employee\'s Leave tools when the Leave module is switched off',()=>{
+  process.env.MODULE_KILL='leave';
+  expect(names(caller(['employee']))).toEqual([]);
+  expect(names(caller(['hr_admin']))).toEqual([]);
+  // Leave needs Employees: switching that off takes Leave with it, as it does in the menu.
+  process.env.MODULE_KILL='employees';
+  expect(names(caller(['employee']))).toEqual([]);
+  process.env.MODULE_KILL='claims';
+  expect(names(caller(['employee']))).toEqual(LEAVE_OWN);
+ });
+
+ it('opens a billable pack only when it is active for the tenant, as the menu does',()=>{
+  const open=(ctx:Ctx,companyId=COMPANY)=>packInMenu(ctx,'claims',companyId);
+  expect(open(caller(['employee']))).toBe(false);
+  expect(open(caller(['employee'],{snapshot:{enabledModules:['claims']}}))).toBe(true);
+  expect(open(caller(['employee'],{snapshot:{enabledModules:['claims'],tenantStatus:'trial'}}))).toBe(true);
+  // Bought for this one company only: active there, but not in the menu, which lists tenant-wide modules.
+  expect(open(caller(['employee'],{snapshot:{scopedModules:{claims:[COMPANY]}}}))).toBe(false);
+  expect(open(caller(['employee'],{snapshot:{scopedModules:{claims:[OTHER_COMPANY]}}}))).toBe(false);
+  for(const tenantStatus of ['suspended','closed'])expect(open(caller(['employee'],{snapshot:{enabledModules:['claims'],tenantStatus}})),tenantStatus).toBe(false);
+  process.env.MODULE_KILL='claims';
+  expect(open(caller(['employee'],{snapshot:{enabledModules:['claims']}}))).toBe(false);
+  // A code no module has is never open.
+  expect(packInMenu(caller(['hr_admin']),'no-such-pack',COMPANY)).toBe(false);
+ });
+
+ it('hides what it cannot decide: no snapshot, an exempt context, or another tenant\'s snapshot',()=>{
+  // No snapshot, or an exemption marker: a paid module cannot be confirmed. Leave is a core module and needs neither.
+  for(const over of [{entitlements:undefined},{entitlements:undefined,entitlementsExempt:'seeding'}] as Partial<Ctx>[]){
+   expect(packInMenu(caller(['employee'],over),'claims',COMPANY)).toBe(false);
+   expect(names(caller(['employee'],over))).toEqual(LEAVE_OWN);
+  }
+  // A snapshot of another tenant on this context: nothing at all, Leave included.
+  expect(packInMenu(caller(['hr_admin'],{snapshot:{tenantId:OTHER_TENANT,enabledModules:['claims']}}),'claims',COMPANY)).toBe(false);
+  expect(names(caller(['hr_admin'],{snapshot:{tenantId:OTHER_TENANT}}))).toEqual([]);
+ });
+});
+
+describe('find',()=>{
+ const leave=()=>toolCatalogue('leave');
+ const found=(query:string)=>searchCatalogue(leave(),query);
+ it('matches words in the name first, then in the purpose, then by name',()=>{
+  expect(found('balance').matches.map(entry=>entry.name)).toEqual(['leave.balance','leave.preview_application']);
+  expect(found('Who is away?').matches.map(entry=>entry.name)).toEqual(['leave.team_away']);
+  // Every Leave tool has "leave" in its name: the first FIND_LIMIT by name, and a flag that there are more.
+  expect(found('leave')).toEqual({matches:leave().slice(0,FIND_LIMIT),more:true});
+  expect(FIND_LIMIT).toBe(8);
+  // Name words count twice: decide_request, request_cancellation and team_presence_for_request have "request" in the
+  // name and "approve(d)" in the purpose; balance, own_credit_history and team_away only one purpose word.
+  expect(found('approve leave requests')).toEqual({more:true,matches:['leave.decide_request','leave.request_cancellation','leave.team_presence_for_request',
+   'leave.cancel_own_request','leave.requests_to_decide','leave.balance','leave.own_credit_history','leave.team_away'].map(name=>leave().find(entry=>entry.name===name))});
+ });
+ it('finds nothing for no words, stop words only, or words no tool has',()=>{
+  for(const query of ['','  ','?!','the and for','payslip bonus'])expect(found(query),query).toEqual({matches:[],more:false});
+ });
+});
+
+describe('the fixed tools in an empty session',()=>{
+ const leaveAdmin=caller(['hr_admin']);
+ // A malformed company, and a context with no login: both give an empty session without a query.
+ const sessions=async()=>[await openToolSession(leaveAdmin,{companyId:'not-a-company'}),await openToolSession({...leaveAdmin,userId:undefined},{companyId:COMPANY})];
+
+ it('opens empty, without asking the database, when the company or the login cannot be confirmed',async()=>{
+  for(const session of await sessions())expect(session).toEqual({companyId:null,tools:[]});
+  process.env.MODULE_KILL='leave,claims';
+  expect(await openToolSession(leaveAdmin,{companyId:COMPANY})).toEqual({companyId:null,tools:[]});
+ });
+
+ it('answers a known tool, a hidden tool and no tool at all the same way',async()=>{
+  for(const session of await sessions()){
+   const unknown={ok:false,refusal:{kind:'unknown_tool'}};
+   expect(findTool(session,{query:'leave balance'})).toEqual({ok:true,tool:'find',matches:[],more:false});
+   for(const name of ['leave.balance','leave.set_team_minimum','leave.no_such_tool']){
+    expect(describeTool(session,{name})).toEqual({...unknown,tool:'describe'});
+    expect(await readTool(session,{name,input:{}})).toEqual({...unknown,tool:'read'});
+    expect(await previewTool(session,{name})).toEqual({...unknown,tool:'preview'});
+    expect(runTool(session,{name,input:{}})).toEqual({...unknown,tool:'run'});
+   }
+   expect(await callFixedTool(session,'delete_everything',{name:'leave.balance'})).toEqual({...unknown,tool:null});
+  }
+ });
+
+ it('checks its own arguments and reports only the declared path and the check',async()=>{
+  const [session]=await sessions();
+  const secret='Fictional-Secret-4471';
+  const cases:[string,unknown,{path:string;code:string}[]][]=[
+   ['describe',{name:'leave.balance',smuggledKey:secret},[{path:'',code:'unrecognized_keys'}]],
+   ['describe',{name:42},[{path:'name',code:'invalid_type'}]],
+   ['describe',{},[{path:'name',code:'invalid_type'}]],
+   ['find',{query:secret.repeat(20)},[{path:'query',code:'too_big'}]],
+   ['read',{name:'',input:{}},[{path:'name',code:'too_small'}]],
+   ['run',{name:'leave.apply',input:secret},[{path:'input',code:'invalid_type'}]],
+   ['preview',null,[{path:'',code:'invalid_type'}]],
+  ];
+  for(const [tool,args,issues] of cases){
+   const reply=await callFixedTool(session,tool,args);
+   expect(reply,tool+' '+JSON.stringify(args)).toEqual({ok:false,tool,refusal:{kind:'invalid_arguments',issues}});
+   for(const leak of [secret,'smuggledKey','42'])expect(JSON.stringify(reply)).not.toContain(leak);
+  }
+ });
+
+ it('refuses a session it did not make',()=>{
+  const forged={companyId:COMPANY,tools:toolCatalogue('leave')} as unknown as ToolSession;
+  expect(()=>findTool(forged,{query:'leave'})).toThrow(ToolSessionError);
+  expect(()=>describeTool(forged,{name:'leave.balance'})).toThrow(ToolSessionError);
+  expect(()=>runTool(forged,{name:'leave.apply'})).toThrow(ToolSessionError);
+  return expect(readTool(forged,{name:'leave.balance'})).rejects.toThrow(ToolSessionError);
+ });
+});
