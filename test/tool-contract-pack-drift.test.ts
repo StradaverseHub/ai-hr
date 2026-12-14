@@ -295,12 +295,16 @@ describe('the slice is additive',()=>{
   expect(steps.importers,'core/tool-contract/contract (invokeChangeTx) gained an importer outside the kernel and the checkpoint').toEqual(['core/checkpoint/contract-path.ts']);
   // The run tool, and the retention tick, which reaches the record's expiry alone (slice S3a part 1).
   const path=runImportRatchet({root,scan,boundary:'core/checkpoint',allowedImporters:checkpoint,allowlist:[]});
-  expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
+  // Slice S4: the agent runner prepares, commits and closes a mandate run's changes (core/agent-run/runner.ts) and digests
+  // a run's input with the checkpoint's canonical JSON (core/agent-run/admit.ts).
+  expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/agent-run/admit.ts','core/agent-run/runner.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
   expect(readFileSync(root+'scripts/ai-retention-runner.ts','utf8').match(/core\/checkpoint\/[a-z-]+/g)).toEqual(['core/checkpoint/expiry']);
  });
- it('nothing at run time imports the catalogue yet: its first caller is the runner of slice S4',()=>{
-  const result=runImportRatchet({root,scan,boundary:'core/tool-catalogue',allowedImporters:catalogue,allowlist:[]});
-  expect(result.violations,'core/tool-catalogue gained a run-time importer. The runner of slice S4 is the first; change this check with it.').toEqual([]);
+ it('the catalogue\'s only run-time caller is the agent runner of slice S4',()=>{
+  const runner=(file:string)=>file.startsWith('core/agent-run/');
+  const result=runImportRatchet({root,scan,boundary:'core/tool-catalogue',allowedImporters:file=>catalogue(file)||runner(file),allowlist:[]});
+  expect(result.violations,'core/tool-catalogue gained a run-time importer other than the agent runner (core/agent-run).').toEqual([]);
+  expect(result.importers.filter(runner).sort(),'the agent runner reaches the catalogue from its runner and its grant only').toEqual(['core/agent-run/grant.ts','core/agent-run/runner.ts']);
  });
  it('the harness, the Teras wiring and the app import none of them',()=>{
   const live=['core/harness','core/teras-wiring','app'];

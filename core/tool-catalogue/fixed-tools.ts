@@ -202,6 +202,12 @@ function resolve(byName:ReadonlyMap<string,CatalogueEntry>,name:string):Resolved
  const entry=byName.get(name),contract=entry?toolByName(name):undefined;
  return entry&&contract?{entry,contract}:null;
 }
+/** A contract the session's caller may use, by name, with its catalogue entry; null when it is not in that caller's
+ * catalogue this turn. For the agent runner (core/agent-run, slice S4), which prepares a change through the
+ * checkpoint's mandate path and so needs the contract a session already admitted, never one looked up by name alone. */
+export function sessionTool(session:ToolSession,name:string):Resolved|null{
+ return typeof name==='string'?resolve(boundSession(session).byName,name):null;
+}
 const USE:Readonly<Record<ToolEffect,'read'|'preview'|'run'>>=Object.freeze({read:'read',preview:'preview',change:'run'});
 
 export function findTool(session:ToolSession,args:unknown):FixedToolReply{

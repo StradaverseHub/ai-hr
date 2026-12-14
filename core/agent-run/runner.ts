@@ -1,0 +1,298 @@
+/** AI-native rebuild, slice S4 — the multi-step runner (docs/adr/2026-12-14-ai-native-rebuild.md, S4 addendum,
+ * sections 3 and 4, and its build adjustments 10 to 14).
+ *
+ * One call is one bounded unit of an `ai_agent_run` bulk job (finalize-driven; core/agent-run/handler.ts). Every
+ * transaction the run writes in is fenced on the job's lease (unit.fenceTx), so a worker that lost its lease writes
+ * nothing. In order:
+ *  1. claim the run (app.ai_agent_run_claim): the run, the grantor's grants narrowed to the run's company, the frozen
+ *     contracts, the recorded steps and, for a woken run, how its card ended. Two runners never both run it;
+ *  2. recover a step a lost lease left planned; carry out a prepared "do it" as the run's own `commit` step;
+ *  3. ask the planner (a port: scripted in tests, a model in S7) for the next step, and refuse at once a tool the
+ *     skill does not declare, an input that names someone else, or a change outside the narrowed caller's catalogue;
+ *  4. plan the step (app.ai_agent_step_plan) before anything runs, then run it: a read or preview through the fixed
+ *     tools under the narrowed grantor, its output's subjects checked before the planner sees it (fail closed); a
+ *     change through the checkpoint's mandate path, whose step guard makes that one transaction act for the agent;
+ *  5. record the step (codes and ids only), and end the run, or leave it waiting on its card.
+ * Models propose; the checkpoint, the owners and the database decide. Nothing the planner returns is stored. */
+import {createHash} from 'node:crypto';
+import {sql} from 'drizzle-orm';
+import {withTenant,type Grant,type SessionContext,type Tx} from '../../db/client';
+import {AiAllowanceError} from '../../lib/ai/types';
+import {agentContext} from '../agent-principal';
+import {writeOutcomeRecordTx} from '../outcome-record/record';
+import {ChangeGuardRefusal,PHASE_ZERO_DIAL,closeMandateContractChange,commitMandateContractChange,prepareMandateContractChange,
+ type MandateAct,type MandateRun} from '../checkpoint/contract-path';
+import {canonicalChangeJson} from '../checkpoint/path';
+import {ChangeReviewError,type ChangeReviewRefusal} from '../checkpoint/record';
+import {openToolSession,previewTool,readTool,sessionTool,type FixedToolReply,type ToolSession} from '../tool-catalogue';
+import {agentSkill,skillUse,type AgentSkill} from './agents';
+
+type Contract=Parameters<typeof prepareMandateContractChange>[1];
+const GUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CODE=/^[a-z][a-z0-9_]{0,39}$/;
+
+/** What a unit needs from the bulk-job kernel: the lease fence. */
+export type AgentRunUnit=Readonly<{fenceTx(tx:Tx):Promise<void>}>;
+/** The run step's own refusal from app.ai_agent_step_begin (a revoked mandate, a retired agent, a stop, a limit, a
+ * grantor no longer authorised, a lost lease). Never a record refusal: see build adjustment 13. */
+export class AgentStepRefused extends Error{
+ constructor(readonly code:string){super('The agent step cannot act now.');this.name='AgentStepRefused';}
+}
+/** A wiring fault the runner refuses to continue past (malformed job input, a definer's unexpected answer). */
+export class AgentRunFault extends Error{constructor(message:string){super(message);this.name='AgentRunFault';}}
+
+export type AgentStepView=Readonly<{seq:number;tool:string;contract:string|null;state:string;answer:string|null;reason:string|null}>;
+export type ResumedCard=Readonly<{reviewId:string;state:string;closedReason:string|null;receiptKind:string|null}>;
+/** What the planner sees: codes and its own last reply this unit (held values stay held), never a stored output. */
+export type PlannerInput=Readonly<{runId:string;skill:string;companyId:string;steps:readonly AgentStepView[];
+ last:Readonly<{tool:'read'|'preview';name:string;reply:FixedToolReply}>|Readonly<{tool:'run';name:string;answer:string|null;refused:string|null}>|null;
+ resumed:ResumedCard|null}>;
+export type PlannerDecision=Readonly<{tool:'read'|'preview'|'run';name:string;input:Readonly<Record<string,unknown>>}>|Readonly<{tool:'finish'}>;
+/** The planner port. It proposes; it never decides, writes or carries authority. */
+export type AgentPlanner=Readonly<{next(input:PlannerInput):Promise<PlannerDecision>}>;
+export type AgentRunResult=Readonly<{runId:string;state:string;reason:string|null;steps:number}>;
+/** `dial` is for tests only (test/agent-run-dormancy.test.ts fails any other caller): production runs every step at
+ * PHASE_ZERO_DIAL, whose rule never answers "do it". */
+export type AgentRunOptions=Readonly<{dial?:MandateRun['dial'];now?:()=>Date}>;
+
+type Claimed=Readonly<{runId:string;state:string;refusal:string|null;mandateId:string;mandateVersion:number;agentId:string;companyId:string;
+ skillKey:string;agentKey:string;principalId:string;grants:readonly Grant[];agentIdentityId:string;personId:string|null;contracts:readonly string[];
+ resumed:ResumedCard|null;steps:readonly (AgentStepView&Readonly<{reviewId:string|null;began:boolean}>)[]}>;
+
+/** Ends of a run that a step refusal forces at once (an authority refusal); any other refusal counts towards two in a row. */
+const AUTHORITY_REFUSALS=new Set(['no_authority','mandate_ended','mandate_outside','agent_retired','job_type_off','ai_stopped','outside_skill',
+ 'subject_outside','not_in_catalogue','access_changed','lease_lost','step_limit','change_limit','gate_closed']);
+/** A step guard's refusal, as the reason its prepared record is closed with (null: leave it to the next lease holder). */
+function closeReason(code:string):ChangeReviewRefusal|null{
+ if(code==='lease_lost')return null;
+ if(code==='ai_stopped')return 'ai_stopped';
+ if(code==='mandate_ended'||code==='agent_retired'||code==='job_type_off')return 'mandate_ended';
+ return 'access_changed';
+}
+
+const digest=(value:unknown)=>createHash('sha256').update(canonicalChangeJson(value)).digest('hex');
+/** The run step's commit key: the same on every retry of that step. */
+export function agentCommitKey(runId:string,seq:number,reviewId:string):string{
+ const h=createHash('sha256').update(`ai-agent-commit:${runId}:${seq}:${reviewId}`).digest('hex');
+ return `${h.slice(0,8)}-${h.slice(8,12)}-4${h.slice(13,16)}-a${h.slice(17,20)}-${h.slice(20,32)}`;
+}
+/** The grantor narrowed to the run's company: exactly the grants the database returned, their roles and nothing else. */
+export function narrowedContext(ctx:SessionContext,grants:readonly Grant[],personId:string|null):SessionContext{
+ const copy=grants.map(grant=>({role:grant.role,companyId:grant.companyId}));
+ return {...ctx,personId:personId??ctx.personId??null,roles:[...new Set(copy.map(grant=>grant.role))].sort(),grants:copy};
+}
+/** Every employment id a value names in plain sight (keys that end in employmentId(s)); held values are not read. */
+export function namedEmployments(value:unknown,out:Set<string>=new Set(),key=''):Set<string>{
+ if(typeof value==='string'){if(/employmentids?$/i.test(key)&&GUID.test(value))out.add(value.toLowerCase());return out;}
+ if(Array.isArray(value)){for(const item of value)namedEmployments(item,out,key);return out;}
+ if(typeof value==='object'&&value!==null&&Object.getPrototypeOf(value)===Object.prototype)
+  for(const [k,v] of Object.entries(value))namedEmployments(v,out,k);
+ return out;
+}
+async function one<T>(tx:Tx,query:ReturnType<typeof sql>):Promise<T>{
+ const [row]=await tx.execute<{v:T}>(query);
+ return row?.v as T;
+}
+/** The subjects a step names are the grantor's own employments in the run's company (one statement). */
+async function subjectsOwnTx(tx:Tx,skill:AgentSkill,ids:ReadonlySet<string>,personId:string|null,companyId:string):Promise<boolean>{
+ if(!ids.size)return true;
+ if(skill.subject!=='self'||!personId)return false;
+ const list=[...ids];
+ const [row]=await tx.execute<{own:number}>(sql`select count(*)::int as own from public.employment e
+  where e.id=any(${`{${list.join(',')}}`}::uuid[]) and e.person_id=${personId}::uuid and e.company_id=${companyId}::uuid`);
+ return row?.own===list.length;
+}
+
+/** One bounded unit of an agent run. Returns 'more' when a prepared "do it" waits for the run's next unit. */
+export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;input:unknown}>,unit:AgentRunUnit,planner:AgentPlanner,
+ options:AgentRunOptions={}):Promise<'more'|AgentRunResult>{
+ const input=job.input as {runId?:unknown;companyId?:unknown}|null;
+ if(!input||typeof input.runId!=='string'||!GUID.test(input.runId)||typeof input.companyId!=='string'||!GUID.test(input.companyId))
+  throw new AgentRunFault('Agent run input malformed.');
+ const runId=input.runId,now=options.now??(()=>new Date()),startedAt=now();
+ const raw=await withTenant(ctx,async tx=>{
+  await unit.fenceTx(tx);
+  return one<Record<string,unknown>>(tx,sql`select app.ai_agent_run_claim(${runId}::uuid,${job.id}::uuid) as v`);
+ });
+ if(typeof raw?.refused==='string')return Object.freeze({runId,state:String(raw.state),reason:raw.refused,steps:0});
+ const claim=raw as unknown as Claimed;
+ const skill=agentSkill(claim.skillKey),narrowed=narrowedContext(ctx,claim.grants,claim.personId);
+ const fenced=<T>(fn:(tx:Tx)=>Promise<T>)=>withTenant(narrowed,async tx=>{await unit.fenceTx(tx);return fn(tx);});
+ const steps:(AgentStepView&{reviewId:string|null;began:boolean})[]=claim.steps.map(step=>({...step}));
+ const out=(state:string,reason:string|null)=>Object.freeze({runId,state,reason,steps:steps.length});
+ const finish=async(state:'completed'|'refused'|'failed'|'uncertain'|'awaiting_human',reason:string|null,review:string|null=null)=>{
+  await fenced(tx=>one(tx,sql`select app.ai_agent_run_finish(${runId}::uuid,${state},${reason},${review}::uuid) as v`));
+  if(state!=='awaiting_human')await writeRunOutcome(ctx,claim,{kind:'summary',state,reason,steps:steps.length,startedAt,finishedAt:now()});
+  return out(state,reason);
+ };
+ const record=(seq:number,state:'done'|'refused'|'failed',answer:string|null,reason:string|null,review:string|null,receipt:{kind:string;targetId:string}|null=null)=>
+  fenced(async tx=>{await one(tx,sql`select app.ai_agent_step_record(${runId}::uuid,${seq}::integer,${state},${answer},${reason},${review}::uuid,
+   ${receipt?.kind??null},${receipt?.targetId??null}::uuid) as v`);});
+ if(claim.refusal)return finish('refused',claim.refusal);
+ // The skill must be the run's own agent's: an agent never runs another agent's skill.
+ if(!skill||skill.key.split('.')[0]!==claim.agentKey)return finish('refused','outside_skill');
+ let session:ToolSession|null=null;
+ const toolSession=async()=>session??=await openToolSession(narrowed,{companyId:claim.companyId,run:{runId,firstStep:0,outsideText:true}});
+ const act=(seq:number):MandateAct=>Object.freeze({fenceTx:unit.fenceTx,async stepTx(tx:Tx){
+  const answer=await one<{refused?:string}|null>(tx,sql`select app.ai_agent_step_begin(${runId}::uuid,${seq}::integer) as v`);
+  if(!answer||typeof answer.refused==='string')throw new AgentStepRefused(answer?.refused??'unavailable');
+ }});
+
+ /** The run's own "do it" commit step for a prepared record. */
+ const commit=async(seq:number,contractName:string,reviewId:string):Promise<'more'|AgentRunResult|null>=>{
+  const contract=sessionTool(await toolSession(),contractName)?.contract;
+  if(!contract){await record(seq,'refused',null,'not_in_catalogue',reviewId);return finish('refused','not_in_catalogue');}
+  let done:Awaited<ReturnType<typeof commitMandateContractChange>>;
+  try{done=await commitMandateContractChange(narrowed,contract,reviewId,agentCommitKey(runId,seq,reviewId),act(seq));}
+  catch(error){
+   if(!(error instanceof AgentStepRefused))throw error;
+   if(error.code==='lease_lost')throw error;
+   const reason=closeReason(error.code);
+   if(reason)await closeMandateContractChange(narrowed,contract,reviewId,reason,act(seq));
+   await record(seq,'refused',null,error.code,reviewId);
+   return finish('refused',error.code);
+  }
+  if(done.outcome==='busy')return 'more';
+  if(done.outcome==='committed'){
+   const receipt=done.record.receiptKind&&done.record.receiptTargetId?{kind:done.record.receiptKind,targetId:done.record.receiptTargetId}:null;
+   await record(seq,'done','do_it',null,reviewId,receipt);
+   steps[steps.length-1]={...steps[steps.length-1],state:'done',answer:'do_it'};
+   await writeRunOutcome(ctx,claim,{kind:'change',reviewId,contract:contractName,receiptKind:receipt?.kind??null,startedAt,finishedAt:now()});
+   return null;
+  }
+  const reason=done.outcome==='gate_closed'?'gate_closed':done.outcome==='try_later'?'try_later':done.outcome==='refused'?done.reason:'closed';
+  await record(seq,'refused',null,reason,reviewId);
+  return finish('refused',reason);
+ };
+
+ // 2a. A step a lost lease left planned.
+ const open=steps.at(-1);
+ if(open&&open.state==='planned'){
+  if(open.tool==='commit'&&open.reviewId&&open.contract){const ended=await commit(open.seq,open.contract,open.reviewId);if(ended)return ended;}
+  else if(open.tool==='run'&&open.began)return finish('uncertain','interrupted');
+  else{await record(open.seq,'failed',null,'interrupted',null);steps[steps.length-1]={...open,state:'failed',reason:'interrupted'};}
+ }
+ // 2b. A prepared "do it" is carried out by the run's own next step, never by the planner.
+ const last=steps.at(-1);
+ if(last&&last.tool==='run'&&last.state==='done'&&last.answer==='do_it'&&last.reviewId&&last.contract){
+  const seq=last.seq+1;
+  const planned=await fenced(tx=>one<{planned?:boolean;refused?:string}>(tx,sql`select app.ai_agent_step_plan(${runId}::uuid,${seq}::integer,'commit',
+   ${last.contract},null,${last.reviewId}::uuid,true) as v`));
+  if(planned?.refused)return finish('refused',planned.refused);
+  steps.push({seq,tool:'commit',contract:last.contract,state:'planned',answer:null,reason:null,reviewId:last.reviewId,began:false});
+  const ended=await commit(seq,last.contract,last.reviewId);
+  if(ended)return ended;
+ }
+
+ // 3-5. Plan, run and record, step by step, until the run waits, ends or needs its next unit.
+ let previous:PlannerInput['last']=null,refusedInRow=0;
+ const view=()=>Object.freeze(steps.map(({seq,tool,contract,state,answer,reason})=>Object.freeze({seq,tool,contract,state,answer,reason})));
+ const resumed=claim.resumed&&typeof claim.resumed.reviewId==='string'?claim.resumed:null;
+ for(;;){
+  const decision=await planner.next(Object.freeze({runId,skill:skill.key,companyId:claim.companyId,steps:view(),last:previous,resumed}));
+  if(decision.tool==='finish')return finish('completed',null);
+  const seq=(steps.at(-1)?.seq??0)+1;
+  const name=typeof decision.name==='string'?decision.name:'';
+  const stepInput=typeof decision.input==='object'&&decision.input!==null&&!Array.isArray(decision.input)?decision.input:{};
+  const use=skillUse(skill,name),tool=decision.tool;
+  const contractCode=/^[a-z][a-z0-9_]{0,39}(\.[a-z][a-z0-9_]{0,39}){1,3}$/.test(name)?name:null;
+  let callDigest:string|null=null;
+  try{callDigest=digest({tool,name,input:stepInput});}catch{callDigest=null;}
+  // Plan first (the step exists before anything runs), with the refusals the runner owns.
+  const refusal=use!==tool||!contractCode||callDigest===null?'outside_skill':null;
+  // The session (its own read-only transaction) before the fenced one, never inside it.
+  const revision=tool==='run'&&!refusal?sessionTool(await toolSession(),name)?.contract.change?.revision??0:0;
+  const planned=await fenced(async tx=>{
+   const answer=await one<{planned?:boolean;refused?:string}>(tx,sql`select app.ai_agent_step_plan(${runId}::uuid,${seq}::integer,${tool},
+    ${tool==='run'||contractCode?contractCode??'unknown.contract':null},${callDigest},null,true) as v`);
+   if(answer?.refused||refusal)return {answer,own:refusal,covers:null as string|null};
+   const own=await subjectsOwnTx(tx,skill,namedEmployments(stepInput),claim.personId,claim.companyId)?null:'subject_outside';
+   const covers=tool==='run'&&!own?await one<string>(tx,sql`select app.ai_agent_mandate_covers(${claim.mandateId}::uuid,${name},${revision}::integer) as v`):null;
+   return {answer,own,covers};
+  });
+  if(planned.answer?.refused)return finish('refused',planned.answer.refused);
+  steps.push({seq,tool,contract:contractCode??'unknown.contract',state:'planned',answer:null,reason:null,reviewId:null,began:false});
+  const refuseStep=async(code:string)=>{
+   await record(seq,'refused',null,code,null);
+   steps[steps.length-1]={...steps[steps.length-1],state:'refused',reason:code};
+   previous=tool==='run'?{tool:'run',name,answer:null,refused:code}:{tool,name,reply:Object.freeze({ok:false as const,tool,name,refusal:{kind:'unknown_tool'}}) as unknown as FixedToolReply};
+   refusedInRow++;
+   if(AUTHORITY_REFUSALS.has(code)||refusedInRow>=2)return finish('refused',code);
+   return null;
+  };
+  if(planned.own){const ended=await refuseStep(planned.own);if(ended)return ended;continue;}
+  if(tool==='read'||tool==='preview'){
+   const reply=tool==='read'?await readTool(await toolSession(),{name,input:stepInput}):await previewTool(await toolSession(),{name,input:stepInput});
+   // The output's subjects and the step's record in one fenced transaction; a read whose check or record fails is
+   // withheld from the planner.
+   const kept=await fenced(async tx=>{
+    const own=reply.ok?await subjectsOwnTx(tx,skill,namedEmployments((reply as {output?:unknown}).output),claim.personId,claim.companyId):true;
+    await one(tx,sql`select app.ai_agent_step_record(${runId}::uuid,${seq}::integer,${own?(reply.ok?'done':'refused'):'refused'},null,
+     ${own?(reply.ok?null:'owner_refused'):'subject_outside'},null::uuid,null,null::uuid) as v`);
+    return own;
+   });
+   if(!kept){steps[steps.length-1]={...steps[steps.length-1],state:'refused',reason:'subject_outside'};return finish('refused','subject_outside');}
+   steps[steps.length-1]={...steps[steps.length-1],state:reply.ok?'done':'refused',reason:reply.ok?null:'owner_refused'};
+   previous={tool,name,reply};
+   refusedInRow=reply.ok?0:refusedInRow+1;
+   if(refusedInRow>=2)return finish('refused','owner_refused');
+   continue;
+  }
+  // A change: through the checkpoint's mandate path under the narrowed grantor, acting for the agent at this step.
+  const contract:Contract|undefined=sessionTool(await toolSession(),name)?.contract;
+  if(!contract){const ended=await refuseStep('not_in_catalogue');if(ended)return ended;continue;}
+  const run:MandateRun={runId,step:seq,outsideText:true,mandateId:claim.mandateId,
+   mandate:planned.covers==='covers'||planned.covers==='outside'?planned.covers:'ended',dial:options.dial??PHASE_ZERO_DIAL};
+  let prepared:Awaited<ReturnType<typeof prepareMandateContractChange>>;
+  try{prepared=await prepareMandateContractChange(narrowed,contract,run,stepInput,act(seq));}
+  catch(error){
+   const code=error instanceof AgentStepRefused?error.code:error instanceof ChangeGuardRefusal?(error.code==='ai_stopped'?'ai_stopped':'no_authority')
+    :error instanceof AiAllowanceError?'ai_stopped':error instanceof ChangeReviewError?(error.code==='admission'?'admission':error.code==='busy'?'busy':'unavailable'):null;
+   if(code===null)throw error;
+   if(code==='lease_lost')throw error;
+   const ended=await refuseStep(code);if(ended)return ended;continue;
+  }
+  const {answer,reason}=prepared.record.decision,reviewId=prepared.record.id;
+  await record(seq,answer==='refuse'?'refused':'done',answer,answer==='refuse'?(CODE.test(reason)?reason:'refused'):null,reviewId);
+  steps[steps.length-1]={...steps[steps.length-1],state:answer==='refuse'?'refused':'done',answer,reason:answer==='refuse'?reason:null,reviewId,began:true};
+  if(answer==='ask_me'||answer==='send_to_approver'){
+   await writeRunOutcome(ctx,claim,{kind:'card',reviewId,contract:name,startedAt,finishedAt:now()});
+   return finish('awaiting_human',null,reviewId);
+  }
+  if(answer==='do_it')return 'more';
+  previous={tool:'run',name,answer,refused:reason};
+  refusedInRow++;
+  if(AUTHORITY_REFUSALS.has(reason)||reason.startsWith('mandate_')||refusedInRow>=2)return finish('refused',CODE.test(reason)?reason:'refused');
+ }
+}
+
+type OutcomeEvent=
+ |Readonly<{kind:'summary';state:string;reason:string|null;steps:number;startedAt:Date;finishedAt:Date}>
+ |Readonly<{kind:'change'|'card';reviewId:string;contract:string;receiptKind?:string|null;startedAt:Date;finishedAt:Date}>;
+/** The run's outcome records, as the tenant's agent principal under the mandate (0924's policy): one per committed or
+ * carded change (run id = the change review's id) and one summary per run. Idempotent: a per-mandate lock and an
+ * existence check, so a retry or the kind's settle writes only what is missing. */
+export async function writeRunOutcome(ctx:SessionContext,claim:Pick<Claimed,'runId'|'mandateId'|'companyId'|'principalId'|'agentIdentityId'|'skillKey'>&{grantorUserId?:string},
+ event:OutcomeEvent):Promise<boolean>{
+ if(!ctx.entitlements||!claim.principalId)return false;
+ const agent=agentContext(ctx.tenantId,claim.principalId,ctx.entitlements);
+ const recordRun=event.kind==='summary'?claim.runId:event.reviewId;
+ return withTenant(agent,async tx=>{
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'ai-agent-outcome:'+ctx.tenantId+':'+claim.mandateId},0))`);
+  const [state]=await tx.execute<{exists:boolean;version:number|null;grantor:string|null}>(sql`select
+   exists(select 1 from public.teras_outcome_record o where o.tenant_id=${ctx.tenantId}::uuid and o.run_id=${recordRun}::uuid) as exists,
+   (select m.version from public.teras_mandate m where m.tenant_id=${ctx.tenantId}::uuid and m.id=${claim.mandateId}::uuid) as version,
+   (select m.grantor_user_id::text from public.teras_mandate m where m.tenant_id=${ctx.tenantId}::uuid and m.id=${claim.mandateId}::uuid) as grantor`);
+  if(!state||state.exists||state.version===null||!state.grantor)return false;
+  const outcome:Record<string,string|number|boolean|null>=event.kind==='summary'
+   ?{runId:claim.runId,skill:claim.skillKey,state:event.state,reason:event.reason,steps:event.steps}
+   :{runId:claim.runId,skill:claim.skillKey,reviewId:event.reviewId,contract:event.contract,receipt:event.kind==='change'?event.receiptKind??null:null};
+  await writeOutcomeRecordTx(tx,agent,{runId:recordRun,runKind:'mandate_run',companyId:claim.companyId,startedAt:event.startedAt,finishedAt:event.finishedAt,
+   authority:{kind:'mandate',mandateId:claim.mandateId,mandateVersion:state.version,grantorUserId:state.grantor},
+   agentIdentity:'mandate-agent:'+claim.agentIdentityId,reads:[],checks:[],
+   replay:{model:null,provider:null,instructionSet:null,specVersion:null,specDigest:null,toolCatalogue:null},
+   outcomeKind:event.kind==='summary'?(event.state==='completed'?'done':event.state==='refused'?'refused':'stopped'):event.kind==='change'?'done':'prepared',
+   outcome,humanInvolvement:event.kind==='card'?'reviewed':'none',notice:'not_applicable'});
+  return true;
+ });
+}

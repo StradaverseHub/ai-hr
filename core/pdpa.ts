@@ -88,6 +88,11 @@ export async function erasePersonPiiTx(tx:Tx,ctx:SessionContext,p:ErasePersonPii
     // logins drops its digests, a waiting one is refused as erased and its sealed input deleted. The closed codes stay.
     const [changeReviews]=await tx.execute<{cleared:number}>(sql`select app.ai_change_review_redact(${p.subjectEmploymentId}::uuid) as cleared`);
     if(!changeReviews||!Number.isSafeInteger(changeReviews.cleared)||changeReviews.cleared<0)throw new Error('AI change review erasure unavailable.');
+    // Agent runs (migration 9520, S4) join the same admitted erasure: runs about the person's employments or granted by
+    // the person's logins drop their input digests and subjects, every step drops its call digest, and an open run ends
+    // cancelled as erased. Codes and ids stay as audit.
+    const [agentRuns]=await tx.execute<{cleared:number}>(sql`select app.ai_agent_run_redact(${p.subjectEmploymentId}::uuid) as cleared`);
+    if(!agentRuns||!Number.isSafeInteger(agentRuns.cleared)||agentRuns.cleared<0)throw new Error('AI agent run erasure unavailable.');
 
     // Source-owned original effect-subject links cover HR/bulk actions where actor PERSON differs
     // from the subject. This joins the existing admitted erasure and exact deferred pii.erased audit,

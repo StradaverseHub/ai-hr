@@ -1450,7 +1450,7 @@ comments in `record.ts` and 9510 are corrected. A non-mandate card keeps S3's gu
 
 **Migration 9520.**
 
-1. *Mandate companies* are a `company_ids uuid[]` column on `teras_mandate` (1 to 71 entries, CHECKed with the
+1. *Mandate companies* are a `company_ids uuid[]` column on `teras_mandate` (1 to 50 entries, CHECKed with the
    contracts), not a `public.teras_mandate_company` table. A run reads its mandate in one row; erasure is unchanged.
 2. *No `bulk_job_kind` row, handler registration or lane change.* `core/bulk-job-lanes.ts` is in the provider-data
    closure, and the resume tick needs a scheduler that S7 owns. The `ai_agent_run` handler, admission and resume tick
