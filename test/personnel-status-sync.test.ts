@@ -51,7 +51,7 @@ const TODAY = '2026-07-15';
 const DB_REACHABLE_STATUSES = EMPLOYMENT_STATUSES.filter((s) => s !== 'withhold');
 const HIRED_ON = '2026-02-01';
 
-const hire = (name: string) =>
+const hire = (name: string, provisionalEndOn: string | null = null) =>
   hireEmployee(adminCtx(b), {
     person: { fullName: name, primaryEmail: `ess_${randomUUID().slice(0, 8)}@t.local` },
     companyId: b.companyId,
@@ -59,6 +59,7 @@ const hire = (name: string) =>
     positionId: b.positionId,
     employmentType: 'full_time',
     hiredOn: HIRED_ON,
+    provisionalEndOn,
   });
 
 describe('Employee Status sync — one derived status across every payload (5afcda91)', () => {
@@ -70,6 +71,15 @@ describe('Employee Status sync — one derived status across every payload (5afc
     const probation = await hire('Vector Probation');
     await setEmploymentInfo(adminCtx(b), { employmentId: probation.employmentId, confirmationDate: '2026-12-01' });
     expected.set(probation.employmentId, 'probation');
+
+    // 7595a9c5 — probation: NO Confirmation Date recorded. Before, a blank date with no other dates read Active.
+    const unconfirmed = await hire('Vector Unconfirmed');
+    expected.set(unconfirmed.employmentId, 'probation');
+
+    // 7595a9c5 — probation: the probation end written at hire has passed, but nobody recorded a confirmation.
+    // Before, the past provisional end stood in for a confirmation and read Active.
+    const lapsed = await hire('Vector Lapsed Probation', '2026-05-01');
+    expected.set(lapsed.employmentId, 'probation');
 
     // active — confirmed in the past, no resignation.
     const active = await hire('Vector Active');
@@ -162,9 +172,11 @@ describe('Employee Status sync — one derived status across every payload (5afc
   it('the analytics Employee Status chart tallies the same buckets (no retired stored values)', async () => {
     const d = await workforceDemographics(adminCtx(b), undefined, { asOf: TODAY });
     const counts = new Map(d.byEmploymentStatus.map((r) => [r.name, r.count]));
+    // One employee per bucket, except Probation's three vectors (7595a9c5 adds the unconfirmed and lapsed ones).
     for (const bucket of DB_REACHABLE_STATUSES) {
-      expect(counts.get(bucket), `chart bucket ${bucket}`).toBe(1);
+      expect(counts.get(bucket), `chart bucket ${bucket}`).toBe([...expected.values()].filter((value) => value === bucket).length);
     }
+    expect(counts.get('probation')).toBe(3);
     expect(counts.get('withhold')).toBeUndefined();
     // Nothing outside the derived buckets may reach the chart.
     expect(d.byEmploymentStatus.every((r) => (EMPLOYMENT_STATUSES as readonly string[]).includes(r.name))).toBe(true);

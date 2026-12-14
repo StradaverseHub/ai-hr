@@ -39,6 +39,7 @@
  "app.access_workforce_related_read(uuid) | access_workforce_company",
  "app.access_workforce_service_info_update() | access_workforce_company",
  "app.access_workforce_structure_write() | access_workforce_company",
+ "app.account_access_reasons(uuid[],text) | is_admin_for",
  "app.account_management_subject(uuid,text) | is_admin_for",
  "app.active_delegate_employments(uuid,text,text,uuid[]) | is_admin_for",
  "app.ai_assistance_company_in_use(uuid) | is_admin_for",

@@ -35,6 +35,12 @@ failure message asks for.
 Each entry here was added by an explicit owner decision, not by regenerating a list. It stays until the caller is
 converted, and is then removed like any other entry.
 
+- `function-authority.json`: `app.account_access_reasons(uuid[],text) | is_admin_for` (board b390f05c, migration 8940,
+  PR 467). The function predates this ratchet: it was built on 9 December 2026 and mirrors the scope predicate of
+  `app.account_management_subject` (2106, already listed), set-based over the requested logins. Main gained the ratchet
+  (PR 475) on 14 December 2026 while it was gated for staging, and no set-based admin-scope reader outside the
+  primitive list exists yet (ADR access-primitive sweep, Part 1 point 2). Owner decision, 14 December 2026: "Grant 467
+  exception". Convert it with `app.account_management_subject` when the memoised administration scope lands.
 - `function-authority.json`: `app.leave_approval_cc_claim(uuid,uuid[]) | admin_company_ids` (board d2736b4c part 1,
   migration 8970, PR 476). The CC delivery sweep reads the dispatcher's administered companies once per call, not
   once per row, and keeps the exact `is_admin_for` answer for the dispatcher session's grants (the 7210 Workforce
