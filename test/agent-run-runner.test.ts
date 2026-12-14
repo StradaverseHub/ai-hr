@@ -814,8 +814,11 @@ describe('an agent\'s edit under acting (database review D4)',()=>{
    effectiveOn:year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01'});
   const mandateId=await mandateFor(editor);
   const first=nextDay(),moved=nextDay();
+  // requestLeave refuses an employee a date in a leave year after today's (LeaveYearNotOpenError); the fixture's
+  // request is filed as of 1 January of its own year when it falls in a later one. The edit has no such rule.
+  const filedOn=first.slice(0,4)>todayInKualaLumpur().slice(0,4)?first.slice(0,4)+'-01-01':undefined;
   const {leaveRequestId}=await requestLeave(editor.ctx,{employmentId:editor.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:first,endDate:first,
-   durationType:'full_day'});
+   durationType:'full_day',...(filedOn?{today:filedOn}:{})});
   const chain=await stepsOfRequest(leaveRequestId);
   console.info('[agent edit] approval chain at the fixture company: '+chain.map(step=>step.kind+'/'+step.status).join(' > '));
   expect(chain.length).toBeGreaterThanOrEqual(2);
