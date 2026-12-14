@@ -150,8 +150,13 @@ export const HARNESS_SPEC=freeze({
   * administrator/module gates, unchanged disclosure fields, no business records and no new standalone tool or action.
   * 32: AI-native S6a (owner decision, 14 December 2026; ADR-0169 addendum of that date): names in the person's own
   * words leave as text placeholders. The new typedNames section below is the whole change: no instruction line, gate
-  * pattern, budget, offer or disclosure class differs from v31. */
- version:32,
+  * pattern, budget, offer or disclosure class differs from v31.
+  * 33: AI-native S6b part B (owner decision, 14 December 2026; ADR-0169 addendum of that date): each turn reads its
+  * disclosure policy once. A type's name leaves only when no type marked sensitive shows it (the type's own mark, no
+  * word list), and a company set to strict sends no names at all, with a plain notice to the person. The new
+  * disclosurePolicy section below is the whole change: no instruction line, gate pattern, budget, offer, disclosure
+  * class or typedNames entry differs from v32. */
+ version:33,
  /** The pre-read gate's pattern revision (lib/product-context/request-gate.ts). The gate is code outside this
   * spec, so a pattern change raises this and the spec version, and the trace's spec version names both. 2: step 3
   * sensitive topics, harms rule and named-possessive statutory records (step 4's run 41308136839). 3: review B2 and
@@ -381,6 +386,27 @@ export const HARNESS_SPEC=freeze({
   /** The model-side history row of such a turn, in place of the words that were not sent. */
   unsentQuestion:'[The person\'s message could not be prepared safely; it was not sent.]',
  },
+ /** v33, AI-native S6b part B: what one turn may send of type names and of people's names, read once at its start
+  * (core/harness/turn-disclosure.ts) and applied by the disclosure step (core/harness/disclosure.ts) to every tool
+  * result. A field the semantic model screens as a leave type, claim type, claim item or pay item name sends a name
+  * only when no type of the tenant marked sensitive shows it; any other value, a name the read did not return included,
+  * leaves as a text placeholder, the same one for that name throughout the turn. A strict turn (a company in its scope
+  * is set to send no names) sends no name field at all, in the administered scope or not; names the person typed are
+  * placeholders already (typedNames). A read that fails counts as strict and releases no type name. */
+ disclosurePolicy:{
+  /** The revision of the rule in those two files; a change there raises this and the spec version. */
+  rule:1,
+  /** What decides whether a type's name may be sent: the type's own sensitive mark (core/ai-sensitivity.ts). */
+  typeNames:'ai_sensitive_mark',
+  /** Distinct type names one turn reads (core/ai-sensitivity.ts AI_TYPE_NAMES_MAX); past it the read counts as failed. */
+  maxTypeNames:20_000,
+  /** A failed or malformed read: the turn is strict and no type name is released. */
+  onReadFailure:'strict_no_type_names',
+  /** Joins the system text on a strict turn. */
+  strictNote:'No person\'s name is sent to you in this turn: every name, in the person\'s words or in what a tool returns, is a placeholder such as {{T1}}. Write the same placeholder wherever you refer to that person, and never ask for or guess the name.',
+  /** Shown to the person under the reply of a strict turn that reached the model. English, as every fixed reply. */
+  strictNotice:'Strict privacy is on for your company, so no names were sent to the AI service. It received your question and the record details needed to answer, with each person\'s name replaced by a placeholder. The names you see here were filled back in on this screen only.',
+ },
 } as const);
 export type HarnessSpec=typeof HARNESS_SPEC;
 export type ReplyCheckName=HarnessSpec['replyChecks']['order'][number];
@@ -431,6 +457,8 @@ export const HARNESS_SPEC_DIGESTS:Readonly<Record<number,string>>=Object.freeze(
  31:'72e606d0853616c03d0c406fa0c8478996caa31de90c571ee32103758d308246',
  // AI-native S6a: the typedNames section (names in the person's own words leave as text placeholders).
  32:'d0e596b148e39b7bb35bba5bddac101a34fe8073fa90da402256be1502f1bfb7',
+ // AI-native S6b part B: the disclosurePolicy section (type names by each type's sensitive mark; strict sends no names).
+ 33:'0c340abca64ddd84b4763c9bec029fc1ec0cfe8600b303877573e128186d0842',
 });
 
 /** Parallel v24 deployed before the histories converged. Its number also identifies main's payroll-learning spec. */

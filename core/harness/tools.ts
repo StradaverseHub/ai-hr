@@ -52,6 +52,8 @@ import {LEAVE_APPLY_FORM_ROUTE} from '../proposals/leave-apply';
 import {requestDates,requestDatesView} from '../proposals/request-dates';
 import type {Proposal} from '../proposals/proposal';
 import {HARNESS_SPEC} from './spec';
+import type {TurnDisclosure} from './disclosure';
+import {readTurnDisclosure} from './turn-disclosure';
 import {PRODUCT_CAPABILITIES_SPEC,productCapabilities} from '../product-context/capability-catalogue';
 import {chatImportKindsFor} from '../chat-import/kinds';
 import {PREPARE_IMPORT_TOOL,prepareImportSpec,runPrepareImport} from '../chat-import/tool';
@@ -80,7 +82,10 @@ export type ToolCandidates=Readonly<{bindings:readonly ToolBinding[];
  /** Review routes the caller's catalogue names; replies may link to the one suggested this turn. */
  reviewRoutes:readonly string[];
  /** Product paths this caller has (the destination registry), for the link check. */
- destinations:readonly string[]}>;
+ destinations:readonly string[];
+ /** S6b: which type names this turn may send and whether it sends no names (./turn-disclosure.ts), read once with the
+  * caller's tools. The runner treats a missing or malformed value as the closed policy. */
+ disclosure:TurnDisclosure}>;
 export type ToolProvider=(ctx:SessionContext,scope:ToolScope,actions:boolean)=>Promise<ToolCandidates>;
 
 const SUGGEST_DESCRIPTION='Point the person to the page where they complete and confirm one change. For leave.apply, details may carry leaveType, startDate and endDate, durationType (full_day, half_day_am or half_day_pm) and reason, each only from the person\'s own words; leave out what they did not say. Nothing is submitted.'
@@ -175,6 +180,8 @@ export async function approvalQueueWithLeaveRequests(ctx:SessionContext,companyI
   ...(options.decide?{decide:'approvals.leave.decide'}:{}),note:options.decide?QUEUE_DECIDE_NOTE:QUEUE_PAGE_NOTE});
 }
 export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
+ // S6b: the turn's disclosure policy, one transaction beside the reads below; it never throws (fail closed).
+ const disclosure=readTurnDisclosure(ctx,scope);
  const owners=new Map(toolsFor(ctx).map(tool=>[tool.spec.name,tool]));
  const reads=contextToolSpecs().filter(spec=>owners.has(spec.name)).map((spec):ToolBinding=>{
   const declared=SEMANTIC_READS.find(read=>read.name===spec.name)!,owner=owners.get(spec.name)!;
@@ -265,7 +272,7 @@ export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
   });}
  }));
  return Object.freeze({bindings:Object.freeze(bindings),reviewRoutes:Object.freeze(catalogue.map(row=>row.reviewRoute)),
-  destinations:linkablePathsFor(ctx,visibleModuleCodes(ctx)??undefined)});
+  destinations:linkablePathsFor(ctx,visibleModuleCodes(ctx)??undefined),disclosure:await disclosure});
 };
 
 const TOPIC_NOT_PERMITTED='This topic is not available to this person here. Do not call it again; say so in one line and give the next step in the product.';

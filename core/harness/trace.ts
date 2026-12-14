@@ -28,6 +28,9 @@ export type TurnTrace=Readonly<{
  offered:readonly string[];
  calls:readonly TraceCall[];
  disclosure:readonly DisclosureApplied[];
+ /** S6b (spec v33): the turn's disclosure policy (./turn-disclosure.ts), booleans and a count only: whether the turn sent
+  * no names, whether its read failed (strict, no type name released) and how many type names it could release. */
+ privacy:Readonly<{strict:boolean;failed:boolean;typeNames:number}>;
  checks:readonly Readonly<{attempt:number;results:readonly ReplyCheckResult[]}>[];
  retries:readonly TraceRetry[];
  screening:TraceScreening;

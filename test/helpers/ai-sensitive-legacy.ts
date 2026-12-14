@@ -1,7 +1,7 @@
 /** AI-native S6b (migration 9500): what "existing types keep today's behaviour" means, frozen for the tests.
  *
  * Before 9500 the AI disclosure step decided whether a type's name reached the model with one fixed word list,
- * SENSITIVE_LABEL in core/harness/disclosure.ts. 9500 copies that decision into a stored mark: an existing type is
+ * SENSITIVE_LABEL in core/harness/disclosure.ts (retired by part B, spec v33: the mark decides there now). 9500 copies that decision into a stored mark: an existing type is
  * marked sensitive exactly when a name the application shows for it matches the list (coordinator ruling 1,
  * 14 December 2026). The list below is that expression as it stood on 14 December 2026. It is frozen here on purpose:
  * part B retires the live list, and the populated-upgrade fixtures must keep proving the backfill against the

@@ -46,8 +46,9 @@ beforeEach(async()=>{
  vi.stubEnv('AI_CONFIG_SECRET','fictional-lifecycle-storage-master-key');
  vi.stubEnv('TERAS_PROPOSAL_SECRET','fictional-proposal-signing-secret-0123456789abcdef');
  await resetDb();base=await seedBase();await setModule(base.tenantId,'assistant','active');
- // A second type on the menu, so a leave type the model leaves out or garbles is a real choice.
- const [type]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'COMPASSIONATE',name:'Compassionate Leave',paid:true,allowNegativeBalance:true})
+ // A second type on the menu, so a leave type the model leaves out or garbles is a real choice. AI-native S6b: its sensitive
+ // mark is cleared, so the menu the model reads names it (a marked type would be a placeholder there).
+ const [type]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'COMPASSIONATE',name:'Compassionate Leave',paid:true,allowNegativeBalance:true,aiSensitive:false})
   .returning({id:schema.leaveType.id});compassionateId=type.id;
  applicant=await hire('Fictional Chat Applicant');colleague=await hire('Fictional Chat Colleague');
  date=weekdayAfter(todayInKualaLumpur());nextDate=weekdayAfter(date);

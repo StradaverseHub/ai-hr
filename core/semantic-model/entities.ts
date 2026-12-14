@@ -34,7 +34,7 @@ const MODULE_ROW_FIELDS:readonly SemanticField[]=[
  f('lineType','enum','full','Kind of reporting line.'),
  // Own leave (leave, approvals, toil).
  screened('leaveType','minimum','Leave type name.'),f('accrued','number','bands','Days accrued.'),f('taken','number','bands','Days taken.'),f('pending','number','bands','Days awaiting approval.'),
- f('balance','number','bands','Recorded balance.'),f('available','number','bands','Days available.'),f('sharedPoolName','label','minimum','Leave type whose pool a balance draws from.'),
+ f('balance','number','bands','Recorded balance.'),f('available','number','bands','Days available.'),screened('sharedPoolName','minimum','Leave type whose pool a balance draws from.'),
  f('notShown','list','full','Fields of a leave balance row not shown to the person, by name; every figure present is real.'),f('startDate','date','minimum','First day.'),f('endDate','date','minimum','Last day.'),
  f('days','number','minimum','Day quantity of an own request.'),f('hours','number','minimum','Hour quantity of an own request.'),f('durationType','enum','full','Full day, half day or hours.'),
  f('hasRejectedDates','boolean','full','Whether some dates were rejected.'),
@@ -73,10 +73,10 @@ export const SEMANTIC_ENTITIES:readonly SemanticEntity[]=freeze([
   module:'leave',sensitivity:'ordinary',audience:'self',rls:'own_employment',owners:['core/read.ts#myEmployments','core/read.ts#leaveBalances','core/assistant-leave-projection.ts#projectMineLeaveBalance'],
   ruleVersion:null,relations:[{to:'leave_entitlement',kind:'one_to_many',via:'leaveTypeId'}],page:'/leave',
   fields:[f('employmentId','id','never','Handle of the caller\'s employment.'),company,
-   f('leaveTypeId','id','never','Handle of the leave type, for the entitlement explainer.'),f('leaveType','label','full','Leave type name.'),
+   f('leaveTypeId','id','never','Handle of the leave type, for the entitlement explainer.'),screened('leaveType','full','Leave type name.'),
    f('accrued','number','bands','Days accrued this cycle.'),f('taken','number','bands','Days taken.'),f('pending','number','bands','Days awaiting approval.'),
    f('balance','number','bands','Recorded balance.'),f('available','number','bands','Days the caller can still apply for.'),
-   f('sharedPoolName','label','minimum','Leave type whose pool this balance draws from.'),
+   screened('sharedPoolName','minimum','Leave type whose pool this balance draws from.'),
    f('notShown','list','full','Fields of this row not shown to the person, by name (ESS visibility); every figure present is real.')]},
  {id:'leave_request',label:'Leave request',meaning:'One leave application by the caller, with its status and covered dates.',
   module:'leave',sensitivity:'ordinary',audience:'self',rls:'own_employment',owners:['core/read.ts#myEmployments','core/read.ts#leaveRequestsFor'],
@@ -94,7 +94,7 @@ export const SEMANTIC_ENTITIES:readonly SemanticEntity[]=freeze([
   // Entitlement tables are versioned lineages (core/entitlement-template.ts), but the breakdown does not
   // yet return the version it resolved; the proposal and outcome record cannot cite it until it does.
   ruleVersion:null,relations:[{to:'leave_balance',kind:'many_to_one',via:'leaveTypeId'}],page:'/leave',
-  fields:[f('employmentId','id','never','Handle of the caller\'s employment.'),company,f('leaveType','label','full','Leave type name.'),
+  fields:[f('employmentId','id','never','Handle of the caller\'s employment.'),company,screened('leaveType','full','Leave type name.'),
    f('cycleStart','date','minimum','Start of the current cycle.'),f('entitlementStatus','enum','full','Whether an eligibility rule matched.'),
    f('entitlementTemplateName','label','minimum','Entitlement table that applied.'),f('eligibility','object','minimum','Which rule did not match, when none did.'),
    f('displayEntitlementDays','number','bands','Entitlement for the cycle.'),f('broughtForward','number','bands','Days carried in.'),

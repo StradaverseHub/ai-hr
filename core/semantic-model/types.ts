@@ -33,7 +33,8 @@ export type SemanticField=Readonly<{name:string;type:FieldType;disclosure:Disclo
  /** Closed vocabulary for `enum` fields. */values?:readonly string[];
  /** Row shape for `list`/`object` fields; each nested field carries its own class. An undeclared child is
   * removed (fail closed), however deep. */of?:readonly SemanticField[];
- /** A label whose values may be health-, religion- or similar-indicative (a leave, claim or pay item name). */
+ /** The value names a leave type, claim type, claim item or pay item, whose name may be health-, religion- or similar-
+  * indicative. In an AI turn it leaves only when no type marked sensitive shows that name (core/harness/disclosure.ts, S6b). */
  screen?:'sensitive_label'}>;
 export type Sensitivity='ordinary'|'pay'|'identity';
 /** Who the entity is about, relative to the caller. Never a grant: the owner's own guard decides. */

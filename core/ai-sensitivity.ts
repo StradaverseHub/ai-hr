@@ -5,19 +5,21 @@
  * the type screens:
  *
  * - The sensitive mark (`ai_sensitive`, migration 9500) on each leave type, claim type, claim item and pay item. True
- *   keeps that type's name from the model: the record stays usable, but the turn names it "a withheld leave type"
- *   with a stable placeholder per type (the harness's job, part B). A new type starts sensitive until an
- *   administrator clears the mark on the type's own settings screen, under that screen's existing permission.
+ *   keeps that type's name from the model: the record stays usable, but the turn sends a text placeholder in place of
+ *   the name, the same one for that name throughout the turn, and the person sees the name again in the reply (part B,
+ *   core/harness/disclosure.ts). A new type starts sensitive until an administrator clears the mark on the type's own
+ *   settings screen, under that screen's existing permission.
  * - Each company's strict disclosure setting: when on, a turn about that company sends no name of any kind and the chat
  *   says what does leave. Off unless a group administrator turns it on in the AI Centre controls (no row means off). A
  *   turn counts as strict when any company in its scope is strict. Privacy when unsure: a turn whose scope is not known
  *   counts as strict when any company of the tenant is, and one whose scope is not well formed counts as strict.
  *
- * Read budget, per AI turn (ADR 0181): `readTypeSensitivityTx` is ONE statement for every type the turn touches,
- * whatever their number and kind (one primary-key probe per id in its own table, at most 4 index scans), inside the
- * caller's transaction; `strictDisclosureForTurnTx` is ONE statement for the whole scope (a primary-key read through a
- * definer), and none when the scope is malformed. Neither loops per row or per company, and neither takes the Access
- * lock. Pages that show the marks or the settings use the same readers once.
+ * Read budget, per AI turn (ADR 0181): `readAiTypeNameMarksTx` is ONE statement for the tenant's whole type catalogue,
+ * by name, because a tool result names a type without its id (bounded by AI_TYPE_NAMES_MAX);
+ * `strictDisclosureForTurnTx` is ONE statement for the whole scope (a primary-key read through a definer), and none
+ * when the scope is malformed. `readTypeSensitivityTx` is ONE statement for any set of type ids (one primary-key probe
+ * per id in its own table, at most 4 index scans), for a page that shows the marks. None loops per row or per company,
+ * and none takes the Access lock.
  *
  * Fail closed: an id the reader cannot see under the caller's tenant (another tenant's, deleted, malformed) is
  * reported sensitive, so a missing answer can never release a name.
@@ -90,6 +92,48 @@ export async function readTypeSensitivityTx(tx: Tx, refs: readonly AiSensitiveTy
 /** `readTypeSensitivityTx` in its own tenant transaction, for a page that shows the marks. */
 export function readTypeSensitivity(ctx: SessionContext, refs: readonly AiSensitiveTypeRef[]): Promise<TypeSensitivity> {
   return withTenant(ctx, (tx) => readTypeSensitivityTx(tx, refs));
+}
+
+/** Distinct type names one turn reads. A tenant's catalogue is far smaller; past it the turn sends no type or person name. */
+export const AI_TYPE_NAMES_MAX = 20_000;
+
+/** One name a type shows, and whether any type of the tenant that shows exactly this name is marked sensitive. */
+export type AiTypeNameMark = Readonly<{ name: string; sensitive: boolean }>;
+
+/**
+ * Part B, for the AI turn: every name the caller's tenant's types show, each with its mark, in ONE statement in the
+ * caller's transaction. A tool result names a type by what the person sees, mostly without its id, so the turn needs
+ * the marks by name: a leave type's name and each localized name (`i18n.<locale>.name`, string values only, as 9500
+ * reads them); a claim type's and a claim item's name; a pay item's code, name and payslip label. Archived types are
+ * included, because past records still name them. A name shown by a sensitive type and by one that is not counts as
+ * sensitive. Row security applies on top: a type the caller cannot read is not returned, so its name is never released.
+ * Null when the tenant shows more than AI_TYPE_NAMES_MAX names: the turn is then closed (core/harness/turn-disclosure.ts).
+ */
+export async function readAiTypeNameMarksTx(tx: Tx): Promise<readonly AiTypeNameMark[] | null> {
+  const tenant = sql`(select app.current_tenant_id())`;
+  const rows = await tx.execute<{ name: string; sensitive: boolean }>(sql`
+    select n.name, bool_or(n.sensitive) as sensitive from (
+      select t.name, t.ai_sensitive as sensitive from public.leave_type t where t.tenant_id = ${tenant}
+      union all
+      select e.value->>'name', t.ai_sensitive from public.leave_type t
+       cross join lateral jsonb_each(case when jsonb_typeof(t.i18n) = 'object' then t.i18n else '{}'::jsonb end) as e(locale, value)
+       where t.tenant_id = ${tenant} and jsonb_typeof(e.value) = 'object' and jsonb_typeof(e.value->'name') = 'string'
+      union all
+      select t.name, t.ai_sensitive from public.claim_type t where t.tenant_id = ${tenant}
+      union all
+      select t.name, t.ai_sensitive from public.claim_item t where t.tenant_id = ${tenant}
+      union all
+      select t.code, t.ai_sensitive from public.pay_component t where t.tenant_id = ${tenant}
+      union all
+      select t.name, t.ai_sensitive from public.pay_component t where t.tenant_id = ${tenant}
+      union all
+      select t.label, t.ai_sensitive from public.pay_component t where t.tenant_id = ${tenant} and t.label is not null
+    ) n
+    where n.name is not null and btrim(n.name) <> ''
+    group by n.name
+    limit ${AI_TYPE_NAMES_MAX + 1}`);
+  const marks = [...rows].map((row) => Object.freeze({ name: String(row.name), sensitive: row.sensitive !== false }));
+  return marks.length > AI_TYPE_NAMES_MAX ? null : Object.freeze(marks);
 }
 
 /** Company ids one strict read may ask about. A turn's scope is far smaller; a tenant has far fewer companies. */

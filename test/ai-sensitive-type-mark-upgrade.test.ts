@@ -4,7 +4,8 @@
  * non-ASCII letters that only a locale-aware lower() would fold), localized leave names and payslip labels, in two
  * tenants. It then migrates through 9500 and proves, in PostgreSQL itself:
  *  - each row is marked sensitive exactly when today's word list matches a name the application shows for it (the
- *    hand-decided value, today's SENSITIVE_LABEL and the frozen copy all agree), and the reported counts;
+ *    hand-decided value and the frozen copy of the list, retired from the harness by part B, agree), and the reported
+ *    counts;
  *  - nothing else in any row changes, and no leave type's rule version moves (the replaced 0925 trigger skips a change
  *    to only the mark, and otherwise behaves exactly as before: an edit moves the version, a supplied version is
  *    overwritten);
@@ -22,7 +23,6 @@ import postgres from 'postgres';
 import {drizzle} from 'drizzle-orm/postgres-js';
 import {migrate} from 'drizzle-orm/postgres-js/migrator';
 import {expect,it} from 'vitest';
-import {SENSITIVE_LABEL} from '../core/harness/disclosure';
 import {AI_SENSITIVE_TABLES,NAME_FIXTURES,legacyAiSensitive,type AiSensitiveTable} from './helpers/ai-sensitive-legacy';
 
 type Row=Record<string,unknown>;
@@ -118,7 +118,6 @@ it('marks existing types sensitive exactly where today\'s word list matches a sh
     const expected=fixture?fixture.expected:false;
     expect(mark,`${table} ${JSON.stringify(original.name)} ${JSON.stringify(original.i18n??original.label??null)}`).toBe(expected);
     expect(legacyAiSensitive(table,original),'the frozen list').toBe(expected);
-    expect(legacyAiSensitive(table,original,SENSITIVE_LABEL),'today\'s SENSITIVE_LABEL').toBe(expected);
     if(mark===true)marked[table]++;
    }
   }

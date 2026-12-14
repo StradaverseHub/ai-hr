@@ -8,7 +8,10 @@
  *     spec's fixed safe message and the contact route, and every other sensitive topic with the contact route,
  *     all without a model call;
  *  3. offer: the caller's candidate tools (./tools.ts), filtered by the gate, the spec's offer policy and the
- *     caller's own narrowing; fixed for the turn, so nothing a tool returns can widen it;
+ *     caller's own narrowing; fixed for the turn, so nothing a tool returns can widen it. With them (spec v33, S6b)
+ *     the turn's disclosure policy (./turn-disclosure.ts): which type names may be sent, by each type's sensitive
+ *     mark, and whether a company in the turn's scope sends no names (strict); a failed read is strict and releases
+ *     no type name;
  *  4. task memory loaded and re-authorised for the current caller (./memory.ts); the question, the history (the
  *     model-side transcript only) and the memory note screened for identifiers before anything is sent; then (spec
  *     v32, S6a) every name in those words replaced by a text placeholder of this turn's ledger (./typed-names.ts),
@@ -17,10 +20,12 @@
  *  5. bounded loop: step, token, wall-time and spend budgets; identical calls never re-run; the last step
  *     offers only final_answer; one retry for a blank, unreadable or cut-off final answer;
  *  6. each call: offered? arguments valid? handles issued to this caller this turn? then run by its owner
- *     AS THE CALLER, disclosed under the semantic model (./disclosure.ts) and fenced as untrusted (./fence.ts);
+ *     AS THE CALLER, disclosed under the semantic model and the turn's disclosure policy (./disclosure.ts) and fenced
+ *     as untrusted (./fence.ts);
  *  7. reply checks (./reply-checks.ts), one corrective retry, then the spec's fixed fallback: never blank;
  *  8. exact figures restored only for values this caller may see (./restore.ts); a sensitive-topic turn then
- *     gets the spec's contact route after the reply and keeps its words out of task memory;
+ *     gets the spec's contact route after the reply and keeps its words out of task memory; a strict turn that
+ *     reached the model gets the spec's notice of what was sent under the reply, on the person's side only;
  *  9. a trace (./trace.ts) for the outcome record, and the turn twice over: as the person saw it (restored) and as
  *     the model may see it again (modelTurn: bands and markers, never a restored value), which is the only
  *     history a later turn accepts.
@@ -38,7 +43,7 @@ import {chatImportFileInput} from '../../lib/chat-import';
 import {chatImportKindsFor} from '../chat-import/kinds';
 import {destinationLabel} from '../product-context/tools';
 import {canonicalJson,type Proposal} from '../proposals/proposal';
-import {DisclosureLedger,discloseToolOutput,type DisclosureApplied} from './disclosure';
+import {DisclosureLedger,discloseToolOutput,turnDisclosureOf,type DisclosureApplied} from './disclosure';
 import {fenceNonce,fenceUntrusted} from './fence';
 import {advanceMemory,authorityKey,emptyMemory,memoryGoal,memoryNote,reauthoriseMemory,type TaskMemory,type TaskMemoryStore} from './memory';
 import type {HarnessMessage,HarnessToolDeclaration,ModelClient,ModelResponse} from './model-client';
@@ -170,6 +175,9 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  const history=options.history??[];
  if(history.some(row=>row?.side!=='model'))throw new PersonSideHistory();
  const candidates=await (options.tools??nativeToolProvider)(ctx,{...scope,personWords:options.question},gate.actions);
+ // S6b (spec v33): which type names this turn may send and whether it sends no names, read once with the caller's tools;
+ // anything missing or malformed is the closed policy (no type name, strict).
+ const privacy=turnDisclosureOf(candidates.disclosure);
 
  // Task memory: loaded for this tenant and user only, then re-authorised against what the caller is offered now.
  const stored=await options.memory.load(ctx.tenantId,ctx.userId??'',options.conversationId)??emptyMemory(ctx,options.conversationId,started);
@@ -210,7 +218,9 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // Review H2: the goal (the person's earlier words) travels fenced in the person's own message, never in system text.
  const rawGoal=memoryGoal({...current,goal:named?.goal??null},value=>fenceUntrusted('conversation_goal',value,nonce));
  const nameNote=names.question+names.history+names.memory>0?[S.typedNames.note]:[];
- const system=[S.instructions.join(' ').replace('{today}',todayInKualaLumpur(started)),roleNoteFor(ctx),...(gateNote?[gateNote]:[]),...(payNote?[payNote]:[]),...nameNote,...(named?.note?[named.note]:[])].join(' ');
+ // S6b: on a strict turn the model is told that every name it sees is a placeholder.
+ const strictNote=privacy.strict?[S.disclosurePolicy.strictNote]:[];
+ const system=[S.instructions.join(' ').replace('{today}',todayInKualaLumpur(started)),roleNoteFor(ctx),...(gateNote?[gateNote]:[]),...(payNote?[payNote]:[]),...nameNote,...strictNote,...(named?.note?[named.note]:[])].join(' ');
  const messages:HarnessMessage[]=[{role:'system',content:system},...kept.map((row,index)=>({role:row.role,content:named?.history[index]??''}) as HarnessMessage),
   {role:'user',content:(rawGoal?rawGoal+'\n\n':'')+asked}];
  const declarations:HarnessToolDeclaration[]=[...offered.map(binding=>({name:binding.name,description:binding.spec.description,parameters:binding.spec.inputSchema as Record<string,unknown>})),finalDeclaration];
@@ -299,7 +309,7 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
    // Reads and suggest_action are disclosed under their declared entity; context tools (no entity) are swept. Spec v23: a
    // topic tool's result is disclosed under the entity of the topic its validated input names.
    const entity=binding.entityOf?binding.entityOf(resolved):binding.entity;
-   const disclosed=discloseToolOutput(binding.name,entity,run.content,ledger,{namesInScope:run.namesInScope});disclosure.push(disclosed.applied);
+   const disclosed=discloseToolOutput(binding.name,entity,run.content,ledger,{namesInScope:run.namesInScope,disclosure:privacy});disclosure.push(disclosed.applied);
    screening.tools+=disclosed.applied.identifiers;for(const kind of disclosed.applied.identifierKinds)if(!screening.kinds.includes(kind))screening.kinds.push(kind);
    // S6a: a name the person typed keeps its placeholder in what the tool returned. If that cannot be done, the result
    // is withheld like a failed source, before it counts as a read or brings a suggestion or a proposal.
@@ -320,12 +330,15 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // case route is asked about only now, on a routed turn; a failure keeps the contact route alone.
  const caseRoute=routed&&options.caseRouteAvailable?await options.caseRouteAvailable().then(value=>value===true,()=>false):false;
  const shownReply=routed?[restoration.reply,routeReply(caseRoute)].filter(Boolean).join('\n\n'):restoration.reply;
- // The two transcripts part here: the person sees shownReply; a later model call may only see modelTurn.
+ // S6b: a strict turn that reached the model says plainly, under the reply, what was sent. The person's side only: the
+ // model-side transcript below keeps the reply alone.
+ const personReply=privacy.strict&&!fixed&&!unnamed?shownReply+'\n\n'+S.disclosurePolicy.strictNotice:shownReply;
+ // The two transcripts part here: the person sees personReply; a later model call may only see modelTurn.
  const modelTurn:readonly ModelHistoryMessage[]=Object.freeze([
   Object.freeze({role:'user' as const,content:routed?S.history.routedQuestion:reason==='instruction_override'?S.history.overrideQuestion:refused?S.history.refusedQuestion
    :unnamed?S.typedNames.unsentQuestion:question,side:'model' as const}),
   Object.freeze({role:'assistant' as const,content:fallback||fixed?shownReply:modelSide(shown,ledger),side:'model' as const})]);
- const personTurn=Object.freeze([Object.freeze({role:'user' as const,content:options.question}),Object.freeze({role:'assistant' as const,content:shownReply})]);
+ const personTurn=Object.freeze([Object.freeze({role:'user' as const,content:options.question}),Object.freeze({role:'assistant' as const,content:personReply})]);
  const finished=clock();
  // Proposals issued this turn join the open ones, newest first; each is re-verified at the next turn's start.
  // The person's words on a routed or refused turn never become the conversation goal in task memory; any other
@@ -341,9 +354,10 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
   spec:{version:S.version,digest:harnessSpecDigest()},model:{id:model.modelId},
   caller:{tenantId:ctx.tenantId,userId:ctx.userId??null,personId:ctx.personId??null,roles:[...(ctx.roles??[])],authorityKey:callerKey},
   gate:{privateReads:gate.privateReads,actions:gate.actions,reason},
-  offered:[...offeredNames],calls,disclosure,checks,retries,screening:Object.freeze({...screening,kinds:Object.freeze([...screening.kinds]),names:Object.freeze({...names,failed:unnamed})}),
+  offered:[...offeredNames],calls,disclosure,
+  privacy:{strict:privacy.strict,failed:privacy.failed,typeNames:privacy.releasedTypeNames.size},checks,retries,screening:Object.freeze({...screening,kinds:Object.freeze([...screening.kinds]),names:Object.freeze({...names,failed:unnamed})}),
   budgets:{steps,inputTokens,outputTokens,spendUsd:Number(spendUsd.toFixed(6)),wallMs:Date.now()-startedMs,exhausted,refusedCalls},
   restoration:{restored:restoration.restored,refused:restoration.refused},memory:memoryResult,
   outcome:{mode,slot,suggestion:suggestion?.action??null,openProposals:next.openProposals.length,fallback}});
- return Object.freeze({reply:shownReply,personTurn,modelTurn,mode,slot,suggestion,proposals:next.openProposals,reads:Object.freeze(reads),trace,memory:next,caseRoute});
+ return Object.freeze({reply:personReply,personTurn,modelTurn,mode,slot,suggestion,proposals:next.openProposals,reads:Object.freeze(reads),trace,memory:next,caseRoute});
 }

@@ -1,10 +1,10 @@
-/** AI-native S6b (migration 9500) — the backfill's word list is today's list, and its SQL pattern decides every name
- * the way the JavaScript expression does (coordinator ruling 1, 14 December 2026: existing types keep today's
- * behaviour). No database: the migration text is read and its pattern rebuilt exactly as its DO block builds it.
- * The same fixtures run through PostgreSQL in test/ai-sensitive-type-mark-upgrade.test.ts. Fictional names only. */
+/** AI-native S6b (migration 9500) — the backfill's word list is the list the harness used until part B retired it, and
+ * its SQL pattern decides every name the way that JavaScript expression did (coordinator ruling 1, 14 December 2026:
+ * existing types keep the behaviour they had). No database: the migration text is read and its pattern rebuilt exactly
+ * as its DO block builds it. The same fixtures run through PostgreSQL in test/ai-sensitive-type-mark-upgrade.test.ts.
+ * Fictional names only. */
 import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
-import {SENSITIVE_LABEL} from '../core/harness/disclosure';
 import {FROZEN_SENSITIVE_LABEL,seededLeaveTypeAiSensitive,seededPayItemAiSensitive} from '../core/ai-sensitive-names';
 import {LEGACY_SENSITIVE_LABEL,NAME_FIXTURES,legacyAiSensitive} from './helpers/ai-sensitive-legacy';
 
@@ -22,11 +22,11 @@ const translate=(name:string)=>[...name].map(ch=>{const at=upper.indexOf(ch);ret
 const sqlDecides=(name:string)=>pattern.test(translate(name));
 
 describe('9500 sensitive-mark backfill: today\'s word list, decided the way the code decides it',()=>{
- it('copies SENSITIVE_LABEL\'s alternatives byte for byte, and the frozen test copy is the same expression',()=>{
-  expect(new RegExp('\\b(?:'+words+')\\b','i').source).toBe(SENSITIVE_LABEL.source);
-  expect(SENSITIVE_LABEL.flags).toBe('i');
-  expect(LEGACY_SENSITIVE_LABEL.source).toBe(SENSITIVE_LABEL.source);
-  expect(LEGACY_SENSITIVE_LABEL.flags).toBe(SENSITIVE_LABEL.flags);
+ it('copies the retired SENSITIVE_LABEL\'s alternatives byte for byte, as the frozen test copy keeps them',()=>{
+  // Part B (spec v33) removed the live list from core/harness/disclosure.ts: the type's own mark decides there now
+  // (test/harness-type-marks.test.ts). The frozen copy below is the expression as it stood on 14 December 2026.
+  expect(new RegExp('\\b(?:'+words+')\\b','i').source).toBe(LEGACY_SENSITIVE_LABEL.source);
+  expect(LEGACY_SENSITIVE_LABEL.flags).toBe('i');
   // The product's frozen copy, which marks the standard types it seeds (core/ai-sensitive-names.ts), is the same
   // expression: a new tenant's catalogue is marked exactly as 9500 marked an existing tenant's.
   expect(FROZEN_SENSITIVE_LABEL.source).toBe(LEGACY_SENSITIVE_LABEL.source);
@@ -49,7 +49,7 @@ describe('9500 sensitive-mark backfill: today\'s word list, decided the way the 
   expect(code).not.toMatch(/~\*/);
  });
  it.each(NAME_FIXTURES)('decides %j as %s, as the code does',(name,expected)=>{
-  expect(SENSITIVE_LABEL.test(name),'today\'s expression').toBe(expected);
+  expect(LEGACY_SENSITIVE_LABEL.test(name),'the retired expression').toBe(expected);
   expect(sqlDecides(name),'the 9500 pattern over translate()').toBe(expected);
   expect(seededPayItemAiSensitive(name),'the product\'s seeding rule').toBe(expected);
   expect(seededLeaveTypeAiSensitive(name,null),'the product\'s seeding rule').toBe(expected);
