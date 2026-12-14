@@ -15,8 +15,9 @@ row security enabled and forced, a tenant policy and `REVOKE ALL` from `PUBLIC` 
 and `contracts` on `public.teras_mandate`, and the `agent_skill` job type in its CHECK and the enablement table's; one
 `bulk_job_kind` row; owner-only definers, including four acting-only record definers on `app.ai_change_review`;
 triggers on `domain_event` (attribution), `app.assistant_own_leave_review` (refuses acting sessions),
-`app.ai_change_review` (marks a run resumable), routed approval decision tables and control tables; three additive
-RESTRICTIVE policies; one erasure definer. If 9510 has been applied by then, 9520 also widens its do_it CHECKs and
+`app.ai_change_review` (an owner-only definer that marks a run resumable, with a retention-session policy on
+`app.ai_agent_run` limited to `resume_after`), decided-state guards on 17 existing decision tables, and control tables;
+three additive RESTRICTIVE policies; one erasure definer. If 9510 has been applied by then, 9520 also widens its do_it CHECKs and
 restates `_ai_change_review_person()` behind body-hash guards. The name has the word `ai`, so the release coordinator
 regenerates the agent source manifest. This entry carries no deployment authority.
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
