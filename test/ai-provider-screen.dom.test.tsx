@@ -27,7 +27,6 @@ vi.mock('next-intl/server', () => ({
 }));
 vi.mock('../lib/authz', () => ({ requireAdmin: async () => ({ tenantId: 'fixture-tenant', userId: 'fixture-user', personId: null, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: null }] }) }));
 vi.mock('../core/ai-config', () => ({ getAiConfigView: async (session: unknown) => { state.read(session); return state.view; } }));
-vi.mock('../core/entitlements', () => ({ isModuleEnabledOrFalse: () => false }));
 import { AiProviderScreen } from '../app/admin/ai/provider-screen';
 
 const available: AiConfigView = { operator: { provider: 'openrouter', label: 'OpenRouter', model: 'fictional/operator-model' }, legacyKeyStored: false };
