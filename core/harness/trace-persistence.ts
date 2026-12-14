@@ -40,8 +40,8 @@ export function storedTrace(trace:TurnTrace):Record<string,unknown>{
   screening:{question:trace.screening.question,history:trace.screening.history,memory:trace.screening.memory,tools:trace.screening.tools,kinds:[...trace.screening.kinds],
    names:{...trace.screening.names},
    // S6b: whether the turn sent no names and whether its disclosure read failed, under the closed screening group
-   // (core/outcome-record/record.ts TRACE_GROUPS); booleans and a count, never a name.
-   privacy:{strict:trace.privacy.strict,failed:trace.privacy.failed,typeNames:trace.privacy.typeNames}},
+   // (core/outcome-record/record.ts TRACE_GROUPS); booleans, a count and the notice key shown, never a name.
+   privacy:{strict:trace.privacy.strict,failed:trace.privacy.failed,typeNames:trace.privacy.typeNames,notice:trace.privacy.notice}},
   budgets:trace.budgets,
   restoration:{restored:trace.restoration.restored,refused:count(trace.restoration.refused,row=>row.reason)},
   memory:{authorityChanged:trace.memory.authorityChanged,droppedReads:trace.memory.droppedReads.length,droppedSelections:trace.memory.droppedSelections.length,

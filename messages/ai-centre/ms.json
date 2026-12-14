@@ -1012,7 +1012,11 @@
         "protected_input": "Soalan ini tidak dapat dihantar dengan selamat. Cuba tanya dengan cara lain.",
         "provider_error": "Pusat AI tidak dapat menjawab sekarang. Sila cuba lagi."
       },
-      "letterRequestTitle": "Permohonan {letterType}"
+      "letterRequestTitle": "Permohonan {letterType}",
+      "privacy": {
+        "strict": "“Jangan hantar sebarang nama kepada AI” dihidupkan, jadi tiada nama dihantar kepada AI untuk jawapan ini: nama orang dan nama jenis cuti, tuntutan dan item gaji telah digantikan dengan pemegang tempat. Nama yang dipaparkan di sini diisi semula pada skrin ini sahaja.",
+        "unavailable": "Tetapan privasi tidak dapat disemak, jadi tiada nama dihantar kepada AI untuk jawapan ini: nama orang dan nama jenis cuti, tuntutan dan item gaji telah digantikan dengan pemegang tempat. Nama yang dipaparkan di sini diisi semula pada skrin ini sahaja."
+      }
     },
     "autonomy": {
       "levels": {
@@ -2344,7 +2348,7 @@
       "strictTitle": "Jangan hantar sebarang nama kepada AI",
       "strictOn": "Hidup. Tiada nama dihantar kepada AI: bukan nama orang, dan bukan nama jenis cuti, jenis tuntutan atau item gaji. Sembang memberitahu pengguna apabila nama ditahan.",
       "strictOff": "Mati. Nama mengikut peraturan data biasa, dan mana-mana jenis cuti, tuntutan atau item gaji yang ditanda supaya namanya dirahsiakan daripada AI kekal dirahsiakan.",
-      "strictHelp": "Ditetapkan bagi setiap syarikat. Perbualan tentang syarikat yang menghidupkannya tidak menghantar sebarang nama; apabila tidak jelas syarikat mana yang dibincangkan, tiada nama dihantar jika mana-mana syarikat menghidupkannya. AI masih boleh membantu, tetapi ia merujuk kepada orang dan jenis secara umum.",
+      "strictHelp": "Ditetapkan bagi setiap syarikat. Perbualan dalam syarikat yang menghidupkannya tidak menghantar sebarang nama, begitu juga perbualan pentadbir yang boleh menunjukkan orang dari syarikat sedemikian. AI masih boleh membantu, tetapi ia merujuk kepada orang dan jenis secara umum.",
       "strictNoCompanies": "Tiada syarikat aktif untuk ditetapkan.",
       "strictTurnOn": "Hidupkan",
       "strictTurnOff": "Matikan"

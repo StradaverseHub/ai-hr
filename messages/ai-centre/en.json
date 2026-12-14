@@ -1012,7 +1012,11 @@
         "protected_input": "This question could not be sent safely. Try asking it another way.",
         "provider_error": "The AI Centre could not answer just now. Please try again."
       },
-      "letterRequestTitle": "{letterType} request"
+      "letterRequestTitle": "{letterType} request",
+      "privacy": {
+        "strict": "“Send no names to the AI” is on, so no names were sent to the AI for this answer: people's names and the names of leave, claim and pay item types were replaced by placeholders. The names shown here were filled back in on this screen only.",
+        "unavailable": "The privacy settings could not be checked, so no names were sent to the AI for this answer: people's names and the names of leave, claim and pay item types were replaced by placeholders. The names shown here were filled back in on this screen only."
+      }
     },
     "autonomy": {
       "levels": {
@@ -2344,7 +2348,7 @@
       "strictTitle": "Send no names to the AI",
       "strictOn": "On. The AI is sent no names: not people's names, and not the names of leave types, claim types or pay items. The chat tells people when names were held back.",
       "strictOff": "Off. Names follow the usual data rules, and any leave, claim or pay item type marked to keep its name from the AI stays withheld.",
-      "strictHelp": "Set for each company. A conversation about a company that has it on sends no names; when it is not clear which company a conversation is about, it sends none if any company has it on. The AI can still help, but it refers to people and types in general terms.",
+      "strictHelp": "Set for each company. A conversation in a company that has it on sends no names, and neither does an administrator's conversation that can show people of such a company. The AI can still help, but it refers to people and types in general terms.",
       "strictNoCompanies": "There are no active companies to set this for.",
       "strictTurnOn": "Turn on",
       "strictTurnOff": "Turn off"

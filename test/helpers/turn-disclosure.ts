@@ -7,5 +7,6 @@ import {releasedTypeNamesFrom,type TurnDisclosure} from '../../core/harness/disc
 export function openDisclosure(...names:readonly string[]):TurnDisclosure{
  return Object.freeze({releasedTypeNames:releasedTypeNamesFrom(names.map(name=>({name,sensitive:false}))),strict:false,failed:false});
 }
-/** As openDisclosure, with a company in the turn's scope set to send no names. */
+/** As openDisclosure, on a strict turn (its chat's company, or a strict company the caller administers): no name is sent,
+ * the named types' included. */
 export function strictDisclosure(...names:readonly string[]):TurnDisclosure{return Object.freeze({...openDisclosure(...names),strict:true});}

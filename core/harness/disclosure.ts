@@ -13,18 +13,21 @@
  *             as placeholders, and nobody outside that scope is named. S6a (ADR-0169 addendum, 14 December 2026): a
  *             withheld value that is a name the person typed this turn keeps the placeholder that name already has;
  *  - full:    kept.
- * S6b (spec v33, ADR-0169 addendum of 14 December 2026): a field marked `screen` names a leave type, claim type, claim
- * item or pay item. It sends only a name this turn's marks release (TurnDisclosure, read once at the turn's start from
- * each type's `ai_sensitive` mark, core/ai-sensitivity.ts): a name shown by no type marked sensitive. Any other value,
- * a name the marks do not know included, becomes a text placeholder whatever its class, the same placeholder for that
- * name throughout the turn, so the model can still count and group by it. No word list is consulted. On a strict turn
- * (a company in the turn's scope sends no names) every `name` field becomes a placeholder, in the administered scope or
- * not; names in the person's own words already are (S6a). Undeclared keys are removed (fail closed), at any depth,
- * unless they are spec envelope keys or containers, whose children are judged in turn; every removal is listed for the
- * trace. Context tools have no entity: their product vocabulary passes. In every case a string that is an internal
+ * S6b (spec v33, ADR-0169 addendum of 14 December 2026): a field marked `screen` may carry a leave type, claim type,
+ * claim item or pay item name. It sends only a name this turn's marks release (TurnDisclosure, read once at the turn's
+ * start from each type's `ai_sensitive` mark, core/ai-sensitivity.ts): a name shown by no type marked sensitive. Any
+ * other value, a name the marks do not know included, becomes a text placeholder whatever its class, the same
+ * placeholder for that name throughout the turn, so the model can still count and group by it. No word list is
+ * consulted. On a strict turn (the chat's company, or a strict company the caller administers, sends no names) no type
+ * name is released and every `name` field becomes a placeholder, in the administered scope or not; names in the
+ * person's own words already are (S6a). Undeclared keys are removed (fail closed), at any depth, unless they are spec
+ * envelope keys or containers, whose children are judged in turn; every removal is listed for the trace. Context tools
+ * have no entity: their product vocabulary passes, except the paths the semantic model lists as type names
+ * (CONTEXT_TYPE_NAME_PATHS), which are screened like a `screen` field. In every case a string that is an internal
  * record id becomes a handle, and every string that reaches the model is screened for identifiers (./reply-checks.ts
  * screenIdentifiers), counted for the trace and never recorded. Pure apart from the ledger it writes. */
 import {terasEntity} from '../semantic-model/generate';
+import {CONTEXT_TYPE_NAME_PATHS} from '../semantic-model/entities-setup';
 import {OTHER_PERSON_AUDIENCES,type DisclosureClass,type EntityId,type SemanticField} from '../semantic-model/types';
 import {screenIdentifiers} from './reply-checks';
 import {HARNESS_SPEC} from './spec';
@@ -40,7 +43,7 @@ export function typeNameKey(value:string):string{return value.normalize('NFKC').
 export type TurnDisclosure=Readonly<{
  /** typeNameKey of each name a field screened as a type name may send: a name that no type marked sensitive shows. */
  releasedTypeNames:ReadonlySet<string>;
- /** A company in the turn's scope sends no names: every name field leaves as a placeholder. */
+ /** The turn sends no names: every name field and every type name leaves as a placeholder. */
  strict:boolean;
  /** The read failed or returned more than it may: no type name is released on its word. */
  failed:boolean}>;
@@ -73,6 +76,8 @@ export class DisclosureLedger{
  private readonly byName=new Map<string,string>();
  /** S6b: type names withheld this turn, by typeNameKey, each with its placeholder. */
  private readonly byTypeName=new Map<string,string>();
+ /** S6b review: the placeholders `typeName` issued, which a tool call's arguments may hand back. */
+ private readonly typeNamePlaceholders=new Set<string>();
  constructor(readonly callerKey:string){}
  figure(value:number,tool:string,path:string):string{
   const key=HARNESS_SPEC.disclosure.placeholder.replace('#',String(this.figures.size+1));
@@ -103,12 +108,15 @@ export class DisclosureLedger{
   * records by it. The value kept is the name as first returned, restored for the caller like any text placeholder. */
  typeName(value:string,tool:string,path:string):string{
   const key=typeNameKey(value),known=this.byTypeName.get(key);if(known)return known;
-  const placeholder=this.text(value,tool,path);this.byTypeName.set(key,placeholder);return placeholder;
+  const placeholder=this.text(value,tool,path);this.byTypeName.set(key,placeholder);this.typeNamePlaceholders.add(placeholder);return placeholder;
  }
- /** S6a: typed-name placeholders in a tool call's arguments, back to the words the person typed. A placeholder a tool
-  * issued, or one this turn never issued, is left as it is. */
+ /** S6a: typed-name placeholders in a tool call's arguments, back to the words the person typed. S6b review: a type
+  * name's placeholder goes back to the name a tool returned this turn, so a follow-up read (explain_leave_entitlement for
+  * a marked leave type) receives the type's name; its owner runs as the caller, who already saw it. Any other placeholder
+  * a tool issued, or one this turn never issued, is left as it is. */
  typedText(text:string):string{
-  return text.replace(TEXT_PLACEHOLDER,key=>{const row=this.texts.get(key);return row&&row.tool===HARNESS_SPEC.typedNames.source?row.value:key;});
+  return text.replace(TEXT_PLACEHOLDER,key=>{const row=this.texts.get(key);
+   return row&&(row.tool===HARNESS_SPEC.typedNames.source||this.typeNamePlaceholders.has(key))?row.value:key;});
  }
  resolveHandle(key:string):string|null{return this.handles.get(key)?.value??null;}
 }
@@ -129,13 +137,14 @@ export function bandOf(value:number):string{
 const ENVELOPE:ReadonlySet<string>=new Set<string>(HARNESS_SPEC.disclosure.envelopeKeys);
 const fieldMap=(fields:readonly SemanticField[])=>new Map(fields.map(field=>[field.name,field]));
 const REMOVED=Symbol('removed');
+const NO_TYPE_NAMES:ReadonlySet<string>=Object.freeze(new Set<string>());
 
 type Walk={tool:string;ledger:DisclosureLedger;removed:string[];banded:string[];undeclared:string[];withheld:string[];handles:number;identifiers:number;identifierKinds:string[];
  /** The entity is about another person: its minimum fields are withheld. */
  others:boolean;
  /** Review M15: employments whose person the caller administers; a row naming only these keeps its name. */
  namesInScope:ReadonlySet<string>;
- /** S6b: the turn's type names that may be sent (typeNameKey), and whether it sends no names at all. */
+ /** S6b: the turn's type names that may be sent (typeNameKey; none on a strict turn), and whether it sends no names. */
  released:ReadonlySet<string>;strict:boolean};
 /** True when every employment a row carries is in the caller's administered scope (and it carries one). */
 function rowInScope(row:Record<string,unknown>,walk:Walk):boolean{
@@ -169,6 +178,14 @@ function typeNames(value:unknown,path:string,walk:Walk,rest:(item:unknown,at:str
  if(Array.isArray(value))return value.map((item,index)=>typeNames(item,path+'['+index+']',walk,rest));
  if(typeof value==='object')return Object.fromEntries(Object.entries(value).map(([key,child])=>[key,typeNames(child,path+'.'+key,walk,rest)]));
  return holdTypeName(String(value),path,walk);
+}
+/** S6b review: a context tool's output. Identifiers are swept as for any context tool, and each path the semantic model
+ * lists as a type name for this tool (CONTEXT_TYPE_NAME_PATHS, `[]` for any list index) is screened as a type name. */
+function sweepContext(value:unknown,path:string,walk:Walk,screened:ReadonlySet<string>):unknown{
+ if(screened.has(path.replace(/\[\d+\]/g,'[]').replace(/^\./,'')))return typeNames(value,path,walk,(item,at)=>sweep(item,at,walk));
+ if(Array.isArray(value))return value.map((item,index)=>sweepContext(item,path+'['+index+']',walk,screened));
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([key,child])=>[key,sweepContext(child,path+'.'+key,walk,screened)]));
+ return sweep(value,path,walk);
 }
 /** Applies one class to a whole value (a declared leaf, or a declared list/object without its own row shape). */
 function apply(disclosure:DisclosureClass,field:SemanticField,value:unknown,path:string,walk:Walk,inScope=false):{keep:boolean;value?:unknown}{
@@ -220,14 +237,15 @@ function walkObject(value:unknown,fields:ReadonlyMap<string,SemanticField>,path:
  }
  return out;
 }
-/** Discloses one tool result. `entity` null means a context tool: identifiers swept, vocabulary kept. S6b: `disclosure` is
- * the turn's policy (./turn-disclosure.ts); without one, no type name is released and the turn counts as strict. */
+/** Discloses one tool result. `entity` null means a context tool: identifiers swept, vocabulary kept, its listed type-name
+ * paths screened. S6b: `disclosure` is the turn's policy (./turn-disclosure.ts); without one, no type name is released
+ * and the turn counts as strict. A strict turn releases no type name either. */
 export function discloseToolOutput(tool:string,entity:EntityId|null,output:unknown,ledger:DisclosureLedger,
  options:Readonly<{namesInScope?:ReadonlySet<string>;disclosure?:TurnDisclosure}>={}):Readonly<{value:unknown;applied:DisclosureApplied}>{
  const declared=entity===null?null:terasEntity(entity),policy=turnDisclosureOf(options.disclosure);
  const walk:Walk={tool,ledger,removed:[],banded:[],undeclared:[],withheld:[],handles:0,identifiers:0,identifierKinds:[],others:declared!==null&&OTHER_PERSON_AUDIENCES.includes(declared.audience),
-  namesInScope:options.namesInScope??new Set(),released:policy.releasedTypeNames,strict:policy.strict};
- const walked=declared===null?sweep(output,'',walk):walkObject(output,fieldMap(declared.fields),'',walk);
+  namesInScope:options.namesInScope??new Set(),released:policy.strict?NO_TYPE_NAMES:policy.releasedTypeNames,strict:policy.strict};
+ const walked=declared===null?sweepContext(output,'',walk,new Set(CONTEXT_TYPE_NAME_PATHS[tool]??[])):walkObject(output,fieldMap(declared.fields),'',walk);
  const value=walked===REMOVED?null:walked;
  return Object.freeze({value,applied:Object.freeze({tool,entity,removed:Object.freeze(walk.removed),banded:Object.freeze(walk.banded),handles:walk.handles,undeclared:Object.freeze(walk.undeclared),
   withheld:Object.freeze(walk.withheld),identifiers:walk.identifiers,identifierKinds:Object.freeze(walk.identifierKinds)})});

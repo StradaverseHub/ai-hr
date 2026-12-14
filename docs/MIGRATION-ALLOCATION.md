@@ -2,7 +2,7 @@
 
 PROVISIONAL reservation, confirmed by the release coordinator on 14 December 2026: `9500_ai_sensitive_type_mark`,
 journal index `12900`, timestamp `1795495009500`, SQL SHA-256
-`f96962f12bc19d25cd201c72ab46b51c4859ab630e8e8d6e5e02d3b1a7a20a3e`, on branch `claude/ai-native-s6b-sensitive-mark` (base
+`a362930ff94a1114ed665cac4fcc34b191a1c888df01665ab5f3eb264090bff5`, on branch `claude/ai-native-s6b-sensitive-mark` (base
 `claude/ai-native-phase0`, whose journal ends at `8940_account_access_reasons`, index `12340`). Under the owner's decision of
 8 December 2026 recorded in the 8690 entry it is renumbered above whatever has landed when it is integrated; it never takes
 9700 or above. Admission must recheck both installations' watermarks, ordered applied hashes and every competing

@@ -8964,6 +8964,8 @@ export const claimItem = pgTable(
   },
   (t) => [
     index('claim_item_type_idx').on(t.claimTypeId),
+    // AI-native S6b (migration 9500): the AI turn reads every item of the tenant, archived ones included.
+    index('claim_item_tenant_idx').on(t.tenantId),
     // One live code per (type) — mirrors claim_type's partial-unique (archived rows may re-use a code).
     uniqueIndex('claim_item_type_code_uq').on(t.tenantId, t.claimTypeId, t.code).where(sql`archived_at IS NULL`),
   ],

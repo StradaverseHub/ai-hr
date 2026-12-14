@@ -26,7 +26,8 @@ const MODULE_ROW_FIELDS:readonly SemanticField[]=[
  // Identifiers and other people (employees, org, payroll, claims, performance, rewards, toil, notifications, system_testing).
  f('employmentId','id','never','Handle of the caller\'s employment.'),f('payslipId','id','never','Handle of a payslip.'),f('id','id','never','Handle of a record.'),
  f('employeeCode','code','never','Employee code.'),
- // A `name` is always withheld as a placeholder (another person's name in org rows, a pay item name in typed pay rows).
+ // A `name` is always withheld as a placeholder (another person's name in org rows, a pay item name in typed pay rows):
+ // module_work never sends a name field, so it needs no type-name screen (test/harness-type-name-catalogue.test.ts).
  f('name','name','minimum','A manager\'s name (org) or a pay item name (typed_pay_components).'),screened('code','minimum','A pay item code.'),f('leaveTypeId','id','never','Handle of a leave type.'),f('reviewId','id','never','Handle of a review.'),f('planId','id','never','Handle of a plan.'),
  f('assignmentId','id','never','Handle of a test assignment.'),f('caseId','id','never','Handle of a test case.'),f('versionId','id','never','Handle of a test case version.'),f('executionId','id','never','Handle of a test execution.'),
  // The caller's own work record (employees, org, leave, approvals, attendance).

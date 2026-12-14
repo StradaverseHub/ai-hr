@@ -153,9 +153,10 @@ export const HARNESS_SPEC=freeze({
   * pattern, budget, offer or disclosure class differs from v31.
   * 33: AI-native S6b part B (owner decision, 14 December 2026; ADR-0169 addendum of that date): each turn reads its
   * disclosure policy once. A type's name leaves only when no type marked sensitive shows it (the type's own mark, no
-  * word list), and a company set to strict sends no names at all, with a plain notice to the person. The new
-  * disclosurePolicy section below is the whole change: no instruction line, gate pattern, budget, offer, disclosure
-  * class or typedNames entry differs from v32. */
+  * word list), and a strict turn (its chat's company, or a strict company the caller administers, is set to send no
+  * names) sends no person's or type's name. The person's notice under the reply is a translated messages key, not part
+  * of this spec. The new disclosurePolicy section below is the whole change: no instruction line, gate pattern,
+  * budget, offer, disclosure class or typedNames entry differs from v32. */
  version:33,
  /** The pre-read gate's pattern revision (lib/product-context/request-gate.ts). The gate is code outside this
   * spec, so a pattern change raises this and the spec version, and the trace's spec version names both. 2: step 3
@@ -390,9 +391,10 @@ export const HARNESS_SPEC=freeze({
   * (core/harness/turn-disclosure.ts) and applied by the disclosure step (core/harness/disclosure.ts) to every tool
   * result. A field the semantic model screens as a leave type, claim type, claim item or pay item name sends a name
   * only when no type of the tenant marked sensitive shows it; any other value, a name the read did not return included,
-  * leaves as a text placeholder, the same one for that name throughout the turn. A strict turn (a company in its scope
-  * is set to send no names) sends no name field at all, in the administered scope or not; names the person typed are
-  * placeholders already (typedNames). A read that fails counts as strict and releases no type name. */
+  * leaves as a text placeholder, the same one for that name throughout the turn. A strict turn (its chat's company, or
+  * a strict company the caller administers by app.is_admin_for, is set to send no names) releases no type name and
+  * sends no name field at all, in the administered scope or not; names the person typed are placeholders already
+  * (typedNames). A read that fails counts as strict and releases no type name. */
  disclosurePolicy:{
   /** The revision of the rule in those two files; a change there raises this and the spec version. */
   rule:1,
@@ -402,10 +404,12 @@ export const HARNESS_SPEC=freeze({
   maxTypeNames:20_000,
   /** A failed or malformed read: the turn is strict and no type name is released. */
   onReadFailure:'strict_no_type_names',
+  /** Which companies make a turn strict: its chat's company, and any company the caller administers (app.is_admin_for). */
+  strictScope:'chat_company_or_administered',
+  /** A strict turn releases no type name, whatever its mark. */
+  strictTypeNames:'none',
   /** Joins the system text on a strict turn. */
-  strictNote:'No person\'s name is sent to you in this turn: every name, in the person\'s words or in what a tool returns, is a placeholder such as {{T1}}. Write the same placeholder wherever you refer to that person, and never ask for or guess the name.',
-  /** Shown to the person under the reply of a strict turn that reached the model. English, as every fixed reply. */
-  strictNotice:'Strict privacy is on for your company, so no names were sent to the AI service. It received your question and the record details needed to answer, with each person\'s name replaced by a placeholder. The names you see here were filled back in on this screen only.',
+  strictNote:'No name is sent to you in this turn: every person\'s name, in the person\'s words or in what a tool returns, and every leave, claim or pay item type\'s name a tool returns is a placeholder such as {{T1}}. Write the same placeholder wherever you refer to that name, and never ask for or guess it.',
  },
 } as const);
 export type HarnessSpec=typeof HARNESS_SPEC;
@@ -458,7 +462,7 @@ export const HARNESS_SPEC_DIGESTS:Readonly<Record<number,string>>=Object.freeze(
  // AI-native S6a: the typedNames section (names in the person's own words leave as text placeholders).
  32:'d0e596b148e39b7bb35bba5bddac101a34fe8073fa90da402256be1502f1bfb7',
  // AI-native S6b part B: the disclosurePolicy section (type names by each type's sensitive mark; strict sends no names).
- 33:'0c340abca64ddd84b4763c9bec029fc1ec0cfe8600b303877573e128186d0842',
+ 33:'412b14b85e603ce813254b471006bcc7dd65ca3053df4587ff45551c9de2f2fb',
 });
 
 /** Parallel v24 deployed before the histories converged. Its number also identifies main's payroll-learning spec. */

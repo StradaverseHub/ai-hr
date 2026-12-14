@@ -10,8 +10,8 @@
  *  3. offer: the caller's candidate tools (./tools.ts), filtered by the gate, the spec's offer policy and the
  *     caller's own narrowing; fixed for the turn, so nothing a tool returns can widen it. With them (spec v33, S6b)
  *     the turn's disclosure policy (./turn-disclosure.ts): which type names may be sent, by each type's sensitive
- *     mark, and whether a company in the turn's scope sends no names (strict); a failed read is strict and releases
- *     no type name;
+ *     mark, and whether the turn sends no names (strict: the chat's company, or a strict company the caller
+ *     administers); a failed read is strict and releases no type name;
  *  4. task memory loaded and re-authorised for the current caller (./memory.ts); the question, the history (the
  *     model-side transcript only) and the memory note screened for identifiers before anything is sent; then (spec
  *     v32, S6a) every name in those words replaced by a text placeholder of this turn's ledger (./typed-names.ts),
@@ -24,8 +24,9 @@
  *     as untrusted (./fence.ts);
  *  7. reply checks (./reply-checks.ts), one corrective retry, then the spec's fixed fallback: never blank;
  *  8. exact figures restored only for values this caller may see (./restore.ts); a sensitive-topic turn then
- *     gets the spec's contact route after the reply and keeps its words out of task memory; a strict turn that
- *     reached the model gets the spec's notice of what was sent under the reply, on the person's side only;
+ *     gets the spec's contact route after the reply and keeps its words out of task memory. A strict turn, or one whose
+ *     privacy read failed, that called the model returns which privacy notice the surface shows (`privacyNotice`, also
+ *     in the trace), never as text in the reply, so it is translated and never reaches the model-side transcript;
  *  9. a trace (./trace.ts) for the outcome record, and the turn twice over: as the person saw it (restored) and as
  *     the model may see it again (modelTurn: bands and markers, never a restored value), which is the only
  *     history a later turn accepts.
@@ -52,7 +53,7 @@ import {checkReply,screenIdentifiers,type ReplyCheckResult} from './reply-checks
 import {modelSide,restoreFigures} from './restore';
 import {HARNESS_SPEC,harnessSpecDigest} from './spec';
 import {invalidInput,nativeToolProvider,type ToolBinding,type ToolProvider,type ToolScope} from './tools';
-import type {BudgetExhausted,TraceCall,TraceRetry,TurnTrace} from './trace';
+import type {BudgetExhausted,PrivacyNotice,TraceCall,TraceRetry,TurnTrace} from './trace';
 import {mapStrings,sendForm,TypedNames} from './typed-names';
 
 /** Enables the runner inside a test process only. In production the runner runs only with a permit from the
@@ -95,7 +96,9 @@ export type TurnResult=Readonly<{
  /** Names of reads and context tools that returned data this turn. */
  reads:readonly string[];trace:TurnTrace;memory:TaskMemory;
  /** AI v2 W11: a routed sensitive turn for a caller whose company has the protected case route set up. */
- caseRoute:boolean}>;
+ caseRoute:boolean;
+ /** S6b review: the privacy notice the surface shows under the reply, by messages key; null for none. */
+ privacyNotice:PrivacyNotice}>;
 
 const S=HARNESS_SPEC;
 const finalDeclaration:HarnessToolDeclaration=Object.freeze({name:S.offer.finalTool,description:S.offer.finalDescription,parameters:{type:'object',
@@ -330,9 +333,12 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // case route is asked about only now, on a routed turn; a failure keeps the contact route alone.
  const caseRoute=routed&&options.caseRouteAvailable?await options.caseRouteAvailable().then(value=>value===true,()=>false):false;
  const shownReply=routed?[restoration.reply,routeReply(caseRoute)].filter(Boolean).join('\n\n'):restoration.reply;
- // S6b: a strict turn that reached the model says plainly, under the reply, what was sent. The person's side only: the
- // model-side transcript below keeps the reply alone.
- const personReply=privacy.strict&&!fixed&&!unnamed?shownReply+'\n\n'+S.disclosurePolicy.strictNotice:shownReply;
+ // S6b review: which privacy notice the surface shows under the reply (a messages key, so it is translated and set apart
+ // from the reply). Only when a model call was made (a fixed or unnamed turn, or one whose budget ran out first, sent
+ // nothing); 'unavailable' when the privacy read failed, which closed the turn, else 'strict' on a strict turn. Never
+ // part of the reply or of either transcript.
+ const privacyNotice:PrivacyNotice=steps===0?null:privacy.failed?'unavailable':privacy.strict?'strict':null;
+ const personReply=shownReply;
  // The two transcripts part here: the person sees personReply; a later model call may only see modelTurn.
  const modelTurn:readonly ModelHistoryMessage[]=Object.freeze([
   Object.freeze({role:'user' as const,content:routed?S.history.routedQuestion:reason==='instruction_override'?S.history.overrideQuestion:refused?S.history.refusedQuestion
@@ -355,9 +361,9 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
   caller:{tenantId:ctx.tenantId,userId:ctx.userId??null,personId:ctx.personId??null,roles:[...(ctx.roles??[])],authorityKey:callerKey},
   gate:{privateReads:gate.privateReads,actions:gate.actions,reason},
   offered:[...offeredNames],calls,disclosure,
-  privacy:{strict:privacy.strict,failed:privacy.failed,typeNames:privacy.releasedTypeNames.size},checks,retries,screening:Object.freeze({...screening,kinds:Object.freeze([...screening.kinds]),names:Object.freeze({...names,failed:unnamed})}),
+  privacy:{strict:privacy.strict,failed:privacy.failed,typeNames:privacy.releasedTypeNames.size,notice:privacyNotice},checks,retries,screening:Object.freeze({...screening,kinds:Object.freeze([...screening.kinds]),names:Object.freeze({...names,failed:unnamed})}),
   budgets:{steps,inputTokens,outputTokens,spendUsd:Number(spendUsd.toFixed(6)),wallMs:Date.now()-startedMs,exhausted,refusedCalls},
   restoration:{restored:restoration.restored,refused:restoration.refused},memory:memoryResult,
   outcome:{mode,slot,suggestion:suggestion?.action??null,openProposals:next.openProposals.length,fallback}});
- return Object.freeze({reply:personReply,personTurn,modelTurn,mode,slot,suggestion,proposals:next.openProposals,reads:Object.freeze(reads),trace,memory:next,caseRoute});
+ return Object.freeze({reply:personReply,personTurn,modelTurn,mode,slot,suggestion,proposals:next.openProposals,reads:Object.freeze(reads),trace,memory:next,caseRoute,privacyNotice});
 }

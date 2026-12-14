@@ -22,7 +22,7 @@ import * as schema from '../db/schema';
 import {createLeaveType,updateLeaveType} from '../core/admin';
 import {createClaimItem,createClaimType,updateClaimItem,updateClaimType} from '../core/claims';
 import {createPayComponent,seedPayComponentCatalog,STATUTORY_RELEVANT_FIELDS,updatePayComponent,type PayComponentInput} from '../core/pay-components';
-import {AI_SENSITIVITY_MAX_REFS,AiDisclosureSettingRefused,readCompanyStrictDisclosure,readStrictDisclosureCompaniesTx,readTypeSensitivity,setAiStrictDisclosure,strictDisclosureForTurn,type AiSensitiveTypeRef} from '../core/ai-sensitivity';
+import {AI_SENSITIVITY_MAX_REFS,AiDisclosureSettingRefused,readCompanyStrictDisclosure,readStrictDisclosureCompaniesTx,readTypeSensitivity,setAiStrictDisclosure,strictDisclosureForChat,type AiSensitiveTypeRef} from '../core/ai-sensitivity';
 import {seededLeaveTypeAiSensitive,seededPayItemAiSensitive} from '../core/ai-sensitive-names';
 import {seedTenantCatalogs} from '../db/provision';
 import {legacyAiSensitive} from './helpers/ai-sensitive-legacy';
@@ -225,22 +225,21 @@ describe('S6b: the strict disclosure setting, per company',()=>{
   const employeeUser=await createAppUser(b.tenantId,null,'employee');
   const employee:SessionContext={tenantId:b.tenantId,userId:employeeUser,roles:['employee'],grants:[{role:'employee',companyId:null}],entitlements:groupAdmin.entitlements};
   expect(await strictOf(groupAdmin,null)).toEqual([]);
-  expect(await strictDisclosureForTurn(employee,[b.companyId])).toBe(false);
-  expect(await strictDisclosureForTurn(employee,null)).toBe(false);
+  expect(await strictDisclosureForChat(employee,b.companyId)).toBe(false);
+  expect(await strictDisclosureForChat(employee,second)).toBe(false);
   expect(await readCompanyStrictDisclosure(groupAdmin)).toEqual([
    {companyId:b.companyId,name:'Acme Sdn Bhd',strict:false},{companyId:second,name:'Fictional Second Sdn Bhd',strict:false}]);
 
   expect(await setAiStrictDisclosure(groupAdmin,b.companyId,true)).toEqual({previous:false,strict:true});
   expect(await strictOf(groupAdmin,null)).toEqual([b.companyId]);
-  // A turn is strict when any company in its scope is; the AI turn reads it for whoever is asking.
-  expect(await strictDisclosureForTurn(employee,[b.companyId])).toBe(true);
-  expect(await strictDisclosureForTurn(employee,[second])).toBe(false);
-  expect(await strictDisclosureForTurn(employee,[second,b.companyId])).toBe(true);
-  expect(await strictDisclosureForTurn(employee,[b.companyId.toUpperCase()])).toBe(true);
-  // Unsure is private: no scope, an empty scope or a malformed id counts as strict when any company is.
-  expect(await strictDisclosureForTurn(employee,null)).toBe(true);
-  expect(await strictDisclosureForTurn(employee,[])).toBe(true);
-  expect(await strictDisclosureForTurn(employee,[second,'not-a-company'])).toBe(true);
+  // Part B review: a chat is strict when its company is, or when the caller administers a strict company
+  // (app.is_admin_for). An employee's tenant-wide grant releases no name, so it widens nothing.
+  expect(await strictDisclosureForChat(employee,b.companyId)).toBe(true);
+  expect(await strictDisclosureForChat(employee,second)).toBe(false);
+  expect(await strictDisclosureForChat(employee,b.companyId.toUpperCase())).toBe(true);
+  expect(await strictDisclosureForChat(groupAdmin,second)).toBe(true);
+  // Unsure is private: a malformed chat company counts as strict.
+  expect(await strictDisclosureForChat(employee,'not-a-company')).toBe(true);
   expect(await readCompanyStrictDisclosure(groupAdmin)).toEqual([
    {companyId:b.companyId,name:'Acme Sdn Bhd',strict:true},{companyId:second,name:'Fictional Second Sdn Bhd',strict:false}]);
   expect(await latestEventPayload(b.tenantId,b.companyId,'ai-disclosure.strict-changed')).toEqual({companyId:b.companyId,before:{strict:false},after:{strict:true}});
@@ -254,15 +253,15 @@ describe('S6b: the strict disclosure setting, per company',()=>{
 
   // Another tenant is untouched, and cannot see this tenant's companies.
   const other=await seedBase();const otherAdmin:SessionContext={...adminCtx(other),grants:[{role:'hr_admin',companyId:null}]};
-  expect(await strictDisclosureForTurn(otherAdmin,null)).toBe(false);
+  expect(await strictDisclosureForChat(otherAdmin,other.companyId)).toBe(false);
   expect(await strictOf(otherAdmin,[b.companyId])).toEqual([]);
 
   // A setting whose company no longer exists is ignored (there is no company key, on purpose).
   await owner.db.insert(schema.aiDisclosureSetting).values({tenantId:other.tenantId,companyId:randomUUID(),strict:true,changedByUserId:other.adminUserId});
-  expect(await strictDisclosureForTurn(otherAdmin,null)).toBe(false);
+  expect(await strictDisclosureForChat(otherAdmin,other.companyId)).toBe(false);
 
   expect(await setAiStrictDisclosure(groupAdmin,b.companyId,false)).toEqual({previous:true,strict:false});
-  expect(await strictDisclosureForTurn(employee,null)).toBe(false);
+  expect(await strictDisclosureForChat(employee,b.companyId)).toBe(false);
   expect(await latestEventPayload(b.tenantId,b.companyId,'ai-disclosure.strict-changed')).toEqual({companyId:b.companyId,before:{strict:true},after:{strict:false}});
   expect(await strictEvents(b.tenantId)).toBe(2);
  },120_000);

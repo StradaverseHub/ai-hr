@@ -5,14 +5,17 @@
  *    leaves as one placeholder per name for the whole turn, so the model can still count and group, and the person
  *    reads the name again;
  *  - a type whose mark is cleared is sent as before;
- *  - a strict turn sends no name field at all (an administrator's in-scope names included), tells the model so, and
- *    shows the person a plain notice of what left; a turn that sent nothing shows none;
- *  - a missing or malformed policy is the closed one (strict, no type name);
+ *  - a strict turn sends no name at all (an administrator's in-scope names and released type names included), tells
+ *    the model so, and returns the privacy notice the surface shows (`privacyNotice`, never text in the reply); a turn
+ *    that made no model call returns none;
+ *  - a missing or malformed policy is the closed one (strict, no type name), with the 'unavailable' notice;
+ *  - the context tools company_setup and setup_readiness screen their type names (CONTEXT_TYPE_NAME_PATHS);
+ *  - a type name's placeholder handed back in a tool call's arguments reaches the tool's owner as the name;
  *  - no word list is consulted on this path.
  * The database read is test/harness-turn-disclosure-db.test.ts; the notice on screen is
  * test/ai-centre-strict-notice.dom.test.tsx. Fictional data only. */
 import {readFileSync} from 'node:fs';
-import {describe,expect,it} from 'vitest';
+import {afterEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
 import * as disclosureModule from '../core/harness/disclosure';
 import {DisclosureLedger,discloseToolOutput,releasedTypeNamesFrom,TURN_DISCLOSURE_CLOSED,turnDisclosureOf,typeNameKey,type TurnDisclosure} from '../core/harness/disclosure';
@@ -20,7 +23,8 @@ import {HARNESS_SPEC} from '../core/harness/spec';
 import {HARNESS_TEST_ONLY,routeReply,runTurn,type TurnOptions} from '../core/harness/runner';
 import {InMemoryTaskMemoryStore} from '../core/harness/memory';
 import type {ModelRequest} from '../core/harness/model-client';
-import type {ToolProvider,ToolRun} from '../core/harness/tools';
+import type {ToolBinding,ToolProvider,ToolRun} from '../core/harness/tools';
+import {CONTEXT_TYPE_NAME_PATHS} from '../core/semantic-model/entities-setup';
 import {storedTrace} from '../core/harness/trace-persistence';
 import {OutcomeTrace} from '../core/outcome-record/record';
 import {FICTIONAL,fakeTools} from './harness-ratchet/fake-tools';
@@ -30,7 +34,6 @@ import {openDisclosure,strictDisclosure} from './helpers/turn-disclosure';
 const employee:SessionContext={tenantId:'00000000-0000-4000-8000-0000000000aa',userId:'00000000-0000-4000-8000-0000000000bb',personId:'00000000-0000-4000-8000-0000000000cc',
  roles:['employee'],grants:[{role:'employee',companyId:null}]};
 const SCOPE={companyId:'00000000-0000-4000-8000-0000000000dd',locale:'en'};
-const NOTICE=HARNESS_SPEC.disclosurePolicy.strictNotice;
 type Outputs=Partial<Record<string,(input:Record<string,unknown>)=>ToolRun>>;
 
 async function turn(question:string,script:readonly ScriptStep[],extra:{outputs?:Outputs;disclosure?:TurnDisclosure;provider?:ToolProvider;options?:Partial<TurnOptions>}={}){
@@ -53,6 +56,7 @@ const away=(people:readonly Readonly<{name:string;leaveType:string;employmentId?
  content:{ok:true,from:'2026-11-02',to:'2026-11-08',people:people.map(person=>({personName:person.name,employeeCode:'FX-0007',employmentIds:[person.employmentId??FICTIONAL.otherEmployment],
   absences:[{leaveType:person.leaveType,status:'approved',startDate:'2026-11-05',endDate:'2026-11-05',days:1}]}))}});
 const PLACEHOLDER=/^\{\{T\d+\}\}$/;
+afterEach(()=>{vi.restoreAllMocks();});
 
 describe('a type marked sensitive',()=>{
  it('never reaches the model: its name leaves as a placeholder, and the person reads it again',async()=>{
@@ -65,7 +69,7 @@ describe('a type marked sensitive',()=>{
   expect(rows[0].leaveType).toMatch(PLACEHOLDER);expect(rows[1].leaveType).toBe('Annual Leave');
   expect(result.reply).toBe('Your Fictional Wellbeing Leave and Annual Leave balances are shown above.');
   expect(result.trace.disclosure[0].withheld).toContain('employments[0].balances[0].leaveType');
-  expect(result.trace.privacy).toEqual({strict:false,failed:false,typeNames:expect.any(Number)});
+  expect(result.trace.privacy).toEqual({strict:false,failed:false,typeNames:expect.any(Number),notice:null});expect(result.privacyNotice).toBeNull();
   // The model-side transcript keeps the placeholder, never the restored name.
   expect(JSON.stringify(result.modelTurn)).not.toMatch(/wellbeing/i);
  });
@@ -108,52 +112,64 @@ describe('a type whose mark is cleared',()=>{
 describe('a strict turn',()=>{
  const inScope=new Set([FICTIONAL.otherEmployment]);
  const script:ScriptStep[]=[{calls:[{name:'who_is_away',args:{from:'2026-11-02',to:'2026-11-08'}}]},{final:{reply:'One colleague is away this week.',mode:'answer'}}];
- it('sends no name at all, even one the caller administers, and says so to the model and the person',async()=>{
+ it('sends no name at all, an administered person\'s or a released type\'s, says so to the model and flags the notice',async()=>{
   const outputs={who_is_away:()=>away([{name:'Fictional Colleague Mei',leaveType:'Annual Leave'}],inScope)};
   const open=await turn('Who is away this week?',script,{outputs,disclosure:openDisclosure('Annual Leave')});
-  // Not strict: the administrator's in-scope name is sent (review M15), and no notice is added.
-  expect(sent(open.model)).toContain('Fictional Colleague Mei');expect(open.result.reply).toBe('One colleague is away this week.');
+  // Not strict: the administrator's in-scope name and the released type name are sent (review M15), and no notice is flagged.
+  expect(sent(open.model)).toContain('Fictional Colleague Mei');expect(sent(open.model)).toContain('Annual Leave');
+  expect(open.result.reply).toBe('One colleague is away this week.');expect(open.result.privacyNotice).toBeNull();
   expect(system(open.model)).not.toContain(HARNESS_SPEC.disclosurePolicy.strictNote);
   const strict=await turn('Who is away this week?',script,{outputs,disclosure:strictDisclosure('Annual Leave')});
-  expect(sent(strict.model)).not.toContain('Fictional Colleague Mei');expect(sent(strict.model)).toContain('Annual Leave');
-  const person=(lastToolResult(strict.model.requests[1]).people as {personName:string}[])[0].personName;expect(person).toMatch(PLACEHOLDER);
+  expect(sent(strict.model)).not.toContain('Fictional Colleague Mei');expect(sent(strict.model)).not.toContain('Annual Leave');
+  const row=(lastToolResult(strict.model.requests[1]).people as {personName:string;absences:{leaveType:string}[]}[])[0];
+  expect(row.personName).toMatch(PLACEHOLDER);expect(row.absences[0].leaveType).toMatch(PLACEHOLDER);
   expect(system(strict.model)).toContain(HARNESS_SPEC.disclosurePolicy.strictNote);
-  // The person reads the reply, then the notice; the model-side transcript keeps the reply alone.
-  expect(strict.result.reply).toBe('One colleague is away this week.\n\n'+NOTICE);
-  expect(strict.result.personTurn[1].content).toBe(strict.result.reply);
-  expect(strict.result.modelTurn[1].content).toBe('One colleague is away this week.');expect(JSON.stringify(strict.result.modelTurn)).not.toContain(NOTICE);
-  expect(strict.result.trace.privacy).toEqual({strict:true,failed:false,typeNames:1});
+  // The reply is the model's reply alone, on both sides; the notice is a flag the surface renders in the person's language.
+  expect(strict.result.reply).toBe('One colleague is away this week.');expect(strict.result.privacyNotice).toBe('strict');
+  expect(strict.result.personTurn[1].content).toBe('One colleague is away this week.');
+  expect(strict.result.modelTurn[1].content).toBe('One colleague is away this week.');
+  expect(strict.result.trace.privacy).toEqual({strict:true,failed:false,typeNames:1,notice:'strict'});
  });
  it('withholds every name field of every record, the caller\'s own included, and restores them for the person',async()=>{
   const people=[{name:'Fictional Colleague Mei',leaveType:'Annual Leave',employmentId:FICTIONAL.otherEmployment},{name:'Fictional Colleague Raj',leaveType:'Annual Leave',employmentId:FICTIONAL.ownEmployment}];
   const {result,model}=await turn('Who is away this week?',[{calls:[{name:'who_is_away',args:{from:'2026-11-02',to:'2026-11-08'}}]},request=>{
-   const names=(lastToolResult(request).people as {personName:string}[]).map(person=>person.personName);
-   return{final:{reply:`${names.join(' and ')} are away.`,mode:'answer'}};}],
+   const rows=lastToolResult(request).people as {personName:string;absences:{leaveType:string}[]}[];
+   return{final:{reply:`${rows.map(row=>row.personName).join(' and ')} are on ${rows[0].absences[0].leaveType}.`,mode:'answer'}};}],
    {outputs:{who_is_away:()=>away(people,new Set([FICTIONAL.otherEmployment,FICTIONAL.ownEmployment]))},disclosure:strictDisclosure('Annual Leave')});
-  expect(sent(model)).not.toMatch(/Fictional Colleague/);
-  expect(result.reply).toBe('Fictional Colleague Mei and Fictional Colleague Raj are away.\n\n'+NOTICE);
+  expect(sent(model)).not.toMatch(/Fictional Colleague|Annual Leave/);
+  expect(result.reply).toBe('Fictional Colleague Mei and Fictional Colleague Raj are on Annual Leave.');expect(result.privacyNotice).toBe('strict');
  });
- it('adds no notice to a turn that sent nothing',async()=>{
-  const {result,model}=await turn('I was diagnosed with depression last month.',[{final:{reply:'Not used.'}}],{disclosure:strictDisclosure()});
-  expect(model.requests).toEqual([]);expect(result.reply).toBe(routeReply());expect(result.reply).not.toContain(NOTICE);
+ it('flags no notice on a turn that made no model call: a routed turn, or one whose time ran out first',async()=>{
+  const routed=await turn('I was diagnosed with depression last month.',[{final:{reply:'Not used.'}}],{disclosure:strictDisclosure()});
+  expect(routed.model.requests).toEqual([]);expect(routed.result.reply).toBe(routeReply());
+  expect(routed.result.privacyNotice).toBeNull();expect(routed.result.trace.privacy.notice).toBeNull();
+  // The wall-time budget is spent while the tools are prepared, so the loop stops before its first model call.
+  const base=fakeTools({disclosure:strictDisclosure()}).provider,now=Date.now();
+  const provider:ToolProvider=async(ctx,scope,actions)=>{const prepared=await base(ctx,scope,actions);
+   vi.spyOn(Date,'now').mockReturnValue(now+HARNESS_SPEC.budgets.maxWallMs+60_000);return prepared;};
+  const late=await turn('How much leave do I have?',[{final:{reply:'Not used.'}}],{provider});
+  expect(late.model.requests).toEqual([]);expect(late.result.trace.budgets.exhausted).toBe('time');
+  expect(late.result.reply).toBe(HARNESS_SPEC.replyChecks.budgetReply);
+  expect(late.result.privacyNotice).toBeNull();expect(late.result.trace.privacy).toEqual({strict:true,failed:false,typeNames:0,notice:null});
  });
- it('has a notice that names what was sent and what was not, and a note that shows the placeholder\'s shape',()=>{
-  expect(NOTICE).toMatch(/no names were sent/i);expect(NOTICE).toMatch(/placeholder/i);expect(NOTICE).not.toMatch(/\{\{|\/[a-z]/);
+ it('tells the model the placeholder\'s shape, for people and for types',()=>{
   expect(HARNESS_SPEC.disclosurePolicy.strictNote).toContain(HARNESS_SPEC.disclosure.textPlaceholder.replace('#','1'));
+  expect(HARNESS_SPEC.disclosurePolicy.strictNote).toMatch(/person's name/);expect(HARNESS_SPEC.disclosurePolicy.strictNote).toMatch(/leave, claim or pay item type/);
  });
 });
 
 describe('fail closed',()=>{
  const script:ScriptStep[]=[{calls:[{name:'my_leave_balances'}]},{final:{reply:'Your balances are shown above.',mode:'answer'}}];
- it('treats a provider without a policy, or with a malformed one, as strict with no type name released',async()=>{
+ it('treats a provider without a policy, or with a malformed one, as strict with no type name released, and flags it as unavailable',async()=>{
   const base=fakeTools({outputs:{my_leave_balances:()=>balances(['Annual Leave',13.25])}}).provider;
   const malformed:readonly unknown[]=[undefined,null,{releasedTypeNames:['annual leave'],strict:false,failed:false},{releasedTypeNames:new Set(['annual leave']),strict:'no',failed:false}];
   for(const disclosure of malformed){
    const provider:ToolProvider=async(ctx,scope,actions)=>({...await base(ctx,scope,actions),disclosure:disclosure as TurnDisclosure});
    const {result,model}=await turn('How much leave do I have?',script,{provider});
    expect(sent(model),JSON.stringify(disclosure)).not.toContain('Annual Leave');
-   expect(result.trace.privacy,JSON.stringify(disclosure)).toEqual({strict:true,failed:true,typeNames:0});
-   expect(result.reply).toBe('Your balances are shown above.\n\n'+NOTICE);
+   expect(result.trace.privacy,JSON.stringify(disclosure)).toEqual({strict:true,failed:true,typeNames:0,notice:'unavailable'});
+   // Never "strict is on" for a read that failed, and never text in the reply.
+   expect(result.reply).toBe('Your balances are shown above.');expect(result.privacyNotice).toBe('unavailable');
   }
  });
  it('gives a disclosure with no policy the closed one',()=>{
@@ -161,6 +177,67 @@ describe('fail closed',()=>{
   expect(TURN_DISCLOSURE_CLOSED).toMatchObject({strict:true,failed:true});expect(TURN_DISCLOSURE_CLOSED.releasedTypeNames.size).toBe(0);
   const text=JSON.stringify(discloseToolOutput('my_leave_balances','leave_balance',balances(['Annual Leave',13.25]).content,new DisclosureLedger('me')).value);
   expect(text).not.toContain('Annual Leave');
+ });
+});
+
+describe('the context tools\' type names',()=>{
+ const setup={companies:[{name:'Fictional Ceria Sdn Bhd'}],leaveTypes:[{code:'FIC_OPEN',name:'Annual Leave',paid:true},{code:'FIC_HELD',name:'Fictional Wellbeing Leave',paid:true}],
+  attendance:{scheduleGroups:[{name:'Fictional Office Hours',isDefault:true}]},pages:{companies:'/admin/organization',leaveTypes:'/admin/leave-config/types',scheduleGroups:'/admin/attendance/schedule'}};
+ const readiness={payroll:null,records:null,modules:{leave:{types:[{name:'Annual Leave',status:'ready',findings:[],configuredDays:null},
+  {name:'Fictional Wellbeing Leave',status:'warning',findings:['no_entitlement_table'],configuredDays:{min:1,max:3}}],blocked:0,warning:1,ready:1,publicHolidays:[],
+  pages:{balanceHealth:'/admin/leave-config/balance-health',holidays:'/admin/holidays'}},attendance:null,onboarding:null}};
+ it('are listed by the semantic model, for exactly these two tools',()=>{
+  expect(CONTEXT_TYPE_NAME_PATHS).toEqual({company_setup:['leaveTypes[].code','leaveTypes[].name'],setup_readiness:['modules.leave.types[].name']});
+ });
+ it('send a released name, withhold a marked one (its code too) and keep the rest of the product vocabulary',()=>{
+  const ledger=new DisclosureLedger('me'),disclosure=openDisclosure('Annual Leave','FIC_OPEN');
+  const company=discloseToolOutput('company_setup',null,setup,ledger,{disclosure}),ready=discloseToolOutput('setup_readiness',null,readiness,ledger,{disclosure});
+  const sentText=JSON.stringify([company.value,ready.value]);
+  expect(sentText).not.toMatch(/wellbeing|FIC_HELD/i);
+  for(const kept of ['Annual Leave','FIC_OPEN','Fictional Ceria Sdn Bhd','Fictional Office Hours','/admin/leave-config/types','no_entitlement_table'])expect(sentText).toContain(kept);
+  // A context tool's paths are written as its identifier sweep writes them, from the root with a leading dot.
+  expect(company.applied.withheld).toEqual(['.leaveTypes[1].code','.leaveTypes[1].name']);expect(ready.applied.withheld).toEqual(['.modules.leave.types[1].name']);
+  // One placeholder per name across both tools.
+  const held=(company.value as typeof setup).leaveTypes[1].name;expect(held).toMatch(PLACEHOLDER);
+  expect((ready.value as typeof readiness).modules.leave.types[1].name).toBe(held);
+ });
+ it('withhold every type name on a strict turn, and the same paths of another context tool are not touched',()=>{
+  const ledger=new DisclosureLedger('me');
+  const strict=JSON.stringify(discloseToolOutput('company_setup',null,setup,ledger,{disclosure:strictDisclosure('Annual Leave','FIC_OPEN')}).value);
+  expect(strict).not.toMatch(/Annual Leave|FIC_OPEN|wellbeing|FIC_HELD/i);
+  const other=JSON.stringify(discloseToolOutput('product_destinations',null,setup,new DisclosureLedger('me'),{disclosure:openDisclosure()}).value);
+  expect(other).toContain('Fictional Wellbeing Leave');
+ });
+});
+
+describe('a type name\'s placeholder in a tool call',()=>{
+ it('reaches the tool\'s owner as the name, so a follow-up read works, and the model still sees the placeholder',async()=>{
+  const received:Record<string,unknown>[]=[];
+  const base=fakeTools({outputs:{my_leave_balances:()=>balances(['Fictional Wellbeing Leave',4])},disclosure:openDisclosure('Annual Leave')}).provider;
+  const explain:ToolBinding={name:'explain_leave_entitlement',kind:'read',entity:'entitlement_explanation',identifierInputs:[],
+   spec:{name:'explain_leave_entitlement',description:'Fictional entitlement explainer.',inputSchema:{type:'object',properties:{leave_type:{type:'string',maxLength:120}},
+    required:['leave_type'],additionalProperties:false} as ToolBinding['spec']['inputSchema']},
+   async run(input){received.push({...input});return{ok:true,content:{ok:true,leaveType:input.leave_type,asOf:'2026-11-02',employments:[]}};}};
+  const provider:ToolProvider=async(ctx,scope,actions)=>{const prepared=await base(ctx,scope,actions);return{...prepared,bindings:[...prepared.bindings,explain]};};
+  let first='',again='';
+  const {result,model}=await turn('Why do I have this much leave?',[{calls:[{name:'my_leave_balances'}]},request=>{
+   first=(lastToolResult(request).employments as {balances:{leaveType:string}[]}[])[0].balances[0].leaveType;
+   return{calls:[{name:'explain_leave_entitlement',args:{leave_type:first}}]};},request=>{
+   again=String(lastToolResult(request).leaveType);return{final:{reply:`Your ${first} is explained above.`,mode:'answer'}};}],{provider});
+  expect(first).toMatch(PLACEHOLDER);
+  expect(received).toEqual([{leave_type:'Fictional Wellbeing Leave'}]);
+  // The explainer's answer names the type again: the model reads the same placeholder, never the name.
+  expect(again).toBe(first);
+  expect(result.trace.calls.map(call=>[call.tool,call.status])).toEqual([['my_leave_balances','ok'],['explain_leave_entitlement','ok']]);
+  expect(sent(model)).not.toMatch(/wellbeing/i);
+  expect(result.reply).toBe('Your Fictional Wellbeing Leave is explained above.');
+ });
+ it('resolves only placeholders this turn issued for a type name or a typed name: a person\'s placeholder from a tool stays',()=>{
+  const ledger=new DisclosureLedger('me');
+  const typeHeld=ledger.typeName('Fictional Wellbeing Leave','my_leave_balances','employments[0].balances[0].leaveType');
+  const personHeld=ledger.text('Fictional Colleague Mei','who_is_away','people[0].personName');
+  expect(ledger.typedText(`about ${typeHeld}`)).toBe('about Fictional Wellbeing Leave');
+  expect(ledger.typedText(personHeld)).toBe(personHeld);expect(ledger.typedText('{{T99}}')).toBe('{{T99}}');
  });
 });
 
@@ -193,7 +270,7 @@ describe('the policy\'s parts',()=>{
   const {result}=await turn('How much leave do I have?',[{calls:[{name:'my_leave_balances'}]},{final:{reply:'Shown above.',mode:'answer'}}],
    {outputs:{my_leave_balances:()=>balances(['Fictional Wellbeing Leave',4])},disclosure:strictDisclosure('Annual Leave','Basic')});
   const stored=storedTrace(result.trace) as {screening:{privacy:unknown}};
-  expect(stored.screening.privacy).toEqual({strict:true,failed:false,typeNames:2});
+  expect(stored.screening.privacy).toEqual({strict:true,failed:false,typeNames:2,notice:'strict'});
   expect(JSON.stringify(stored)).not.toMatch(/wellbeing|annual/i);
   expect(OutcomeTrace.safeParse(stored).success).toBe(true);
  });

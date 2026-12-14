@@ -10,16 +10,19 @@
  *   the harness disclosure step). A new type starts sensitive until an administrator clears the mark on the type's own
  *   settings screen, under that screen's existing permission.
  * - Each company's strict disclosure setting: when on, a turn about that company sends no name of any kind and the chat
- *   says what does leave. Off unless a group administrator turns it on in the AI Centre controls (no row means off). A
- *   turn counts as strict when any company in its scope is strict. Privacy when unsure: a turn whose scope is not known
- *   counts as strict when any company of the tenant is, and one whose scope is not well formed counts as strict.
+ *   says what does leave. Off unless a group administrator turns it on in the AI Centre controls (no row means off). An
+ *   AI turn counts as strict when its chat's company is strict, or when a strict company is one the caller administers
+ *   by app.is_admin_for: the same predicate that decides whose names an administrator's turn may send (review M15), so
+ *   an administrator of a parent company is strict for a strict subsidiary, and a grant that releases no name (an
+ *   employee's or a manager's) widens nothing. A chat company id that is not well formed counts as strict.
  *
  * Read budget, per AI turn (ADR 0181): `readAiTypeNameMarksTx` is ONE statement for the tenant's whole type catalogue,
- * by name, because a tool result names a type without its id (bounded by AI_TYPE_NAMES_MAX);
- * `strictDisclosureForTurnTx` is ONE statement for the whole scope (a primary-key read through a definer), and none
- * when the scope is malformed. `readTypeSensitivityTx` is ONE statement for any set of type ids (one primary-key probe
- * per id in its own table, at most 4 index scans), for a page that shows the marks. None loops per row or per company,
- * and none takes the Access lock.
+ * by name, because a tool result names a type without its id (bounded by AI_TYPE_NAMES_MAX). It reads each of the four
+ * type tables once through its plain tenant index (9500 adds the ones leave_type and claim_item lacked).
+ * `strictDisclosureForChatTx` is ONE statement (the tenant's strict companies through a definer, each tested against
+ * the chat's company and the caller's grants), and none when the chat company id is malformed. `readTypeSensitivityTx`
+ * is ONE statement for any set of type ids (one primary-key probe per id in its own table, at most 4 index scans), for
+ * a page that shows the marks. None loops per row or per company in the application, and none takes the Access lock.
  *
  * Fail closed: an id the reader cannot see under the caller's tenant (another tenant's, deleted, malformed) is
  * reported sensitive, so a missing answer can never release a name.
@@ -101,39 +104,67 @@ export const AI_TYPE_NAMES_MAX = 20_000;
 export type AiTypeNameMark = Readonly<{ name: string; sensitive: boolean }>;
 
 /**
- * Part B, for the AI turn: every name the caller's tenant's types show, each with its mark, in ONE statement in the
- * caller's transaction. A tool result names a type by what the person sees, mostly without its id, so the turn needs
- * the marks by name: a leave type's name and each localized name (`i18n.<locale>.name`, string values only, as 9500
- * reads them); a claim type's and a claim item's name; a pay item's code, name and payslip label. Archived types are
- * included, because past records still name them. A name shown by a sensitive type and by one that is not counts as
- * sensitive. Row security applies on top: a type the caller cannot read is not returned, so its name is never released.
- * Null when the tenant shows more than AI_TYPE_NAMES_MAX names: the harness then closes the turn (its turn-disclosure read).
+ * Part B, for the AI turn: every name the caller's tenant's types show, each with its mark, as ONE statement. A tool
+ * result names a type by what the person sees, mostly without its id, so the turn needs the marks by name: a leave
+ * type's name, code and each localized name (`i18n.<locale>.name`, string values only, as 9500 reads them); a claim
+ * type's and a claim item's name; a pay item's code, name and payslip label. Archived types are included, because past
+ * records still name them. A name shown by a sensitive type and by one that is not counts as sensitive. Each table is
+ * read once, filtered by the tenant id as a bound value so the planner uses its tenant index (test: the plan at a
+ * realistic row count); row security applies on top, so a type the caller cannot read is never released.
  */
-export async function readAiTypeNameMarksTx(tx: Tx): Promise<readonly AiTypeNameMark[] | null> {
-  const tenant = sql`(select app.current_tenant_id())`;
-  const rows = await tx.execute<{ name: string; sensitive: boolean }>(sql`
+export function aiTypeNameMarksQuery(tenantId: string) {
+  return sql`
     select n.name, bool_or(n.sensitive) as sensitive from (
-      select t.name, t.ai_sensitive as sensitive from public.leave_type t where t.tenant_id = ${tenant}
+      select v.name, t.ai_sensitive as sensitive from public.leave_type t
+       cross join lateral (
+         select t.name union all select t.code
+         union all
+         select e.value->>'name' from jsonb_each(case when jsonb_typeof(t.i18n) = 'object' then t.i18n else '{}'::jsonb end) as e(locale, value)
+          where jsonb_typeof(e.value) = 'object' and jsonb_typeof(e.value->'name') = 'string') as v(name)
+       where t.tenant_id = ${tenantId}::uuid
       union all
-      select e.value->>'name', t.ai_sensitive from public.leave_type t
-       cross join lateral jsonb_each(case when jsonb_typeof(t.i18n) = 'object' then t.i18n else '{}'::jsonb end) as e(locale, value)
-       where t.tenant_id = ${tenant} and jsonb_typeof(e.value) = 'object' and jsonb_typeof(e.value->'name') = 'string'
+      select t.name, t.ai_sensitive from public.claim_type t where t.tenant_id = ${tenantId}::uuid
       union all
-      select t.name, t.ai_sensitive from public.claim_type t where t.tenant_id = ${tenant}
+      select t.name, t.ai_sensitive from public.claim_item t where t.tenant_id = ${tenantId}::uuid
       union all
-      select t.name, t.ai_sensitive from public.claim_item t where t.tenant_id = ${tenant}
-      union all
-      select t.code, t.ai_sensitive from public.pay_component t where t.tenant_id = ${tenant}
-      union all
-      select t.name, t.ai_sensitive from public.pay_component t where t.tenant_id = ${tenant}
-      union all
-      select t.label, t.ai_sensitive from public.pay_component t where t.tenant_id = ${tenant} and t.label is not null
+      select v.name, t.ai_sensitive from public.pay_component t
+       cross join lateral (values (t.code), (t.name), (t.label)) as v(name)
+       where t.tenant_id = ${tenantId}::uuid
     ) n
     where n.name is not null and btrim(n.name) <> ''
     group by n.name
-    limit ${AI_TYPE_NAMES_MAX + 1}`);
+    limit ${AI_TYPE_NAMES_MAX + 1}`;
+}
+
+/**
+ * `aiTypeNameMarksQuery` for `tenantId` (the caller's, as the transaction is bound to it) in the caller's transaction.
+ * Null when the tenant shows more than AI_TYPE_NAMES_MAX names: the harness then closes the turn (its turn-disclosure
+ * read). A tenant id that is not well formed throws, which the harness also treats as closed.
+ */
+export async function readAiTypeNameMarksTx(tx: Tx, tenantId: string): Promise<readonly AiTypeNameMark[] | null> {
+  if (typeof tenantId !== 'string' || !UUID.test(tenantId)) throw new RangeError('A tenant id is required to read the type marks.');
+  const rows = await tx.execute<{ name: string; sensitive: boolean }>(aiTypeNameMarksQuery(tenantId.toLowerCase()));
   const marks = [...rows].map((row) => Object.freeze({ name: String(row.name), sensitive: row.sensitive !== false }));
   return marks.length > AI_TYPE_NAMES_MAX ? null : Object.freeze(marks);
+}
+
+/**
+ * Part B review (blocker 2), for the AI turn: whether a turn in `companyId`'s chat must send no names. Strict when the
+ * chat's company is strict, or when a strict company is one the caller administers by app.is_admin_for: an hr_admin or
+ * super_admin grant on that company, on an ancestor of it, or group-wide. That is the predicate that decides whose names
+ * an administrator's turn may send (core/harness/tools.ts administeredEmployments, review M15), so the turn is strict
+ * wherever it could name someone of a strict company, and an employee's or a manager's grant widens nothing. ONE
+ * statement in the caller's transaction (none when the id is malformed, which counts as strict); a failed or malformed
+ * answer throws, and the harness treats that as strict.
+ */
+export async function strictDisclosureForChatTx(tx: Tx, companyId: string): Promise<boolean> {
+  if (typeof companyId !== 'string' || !UUID.test(companyId)) return true;
+  const [row] = await tx.execute<{ strict: unknown }>(sql`
+    select exists(
+      select 1 from unnest(app.ai_strict_disclosure_companies(null::uuid[])) as s(id)
+       where s.id = ${companyId.toLowerCase()}::uuid or app.is_admin_for(s.id) is true) as strict`);
+  if (typeof row?.strict !== 'boolean') throw new TypeError('The strict read returned no answer.');
+  return row.strict;
 }
 
 /** Company ids one strict read may ask about. A turn's scope is far smaller; a tenant has far fewer companies. */
@@ -159,21 +190,9 @@ function parseUuidList(value: string[] | string | null | undefined): string[] {
   return value.replace(/^\{|\}$/g, '').split(',').map((id) => id.trim().toLowerCase()).filter(Boolean);
 }
 
-/**
- * Whether a turn over `scope` (the companies it may name or read) must send no names. Strict when any company in the
- * scope is strict. When unsure, privacy: a null or empty scope counts as strict when any company of the tenant is, and
- * a malformed id makes the turn strict without a read. One statement at most, in the caller's transaction; a failed read
- * throws, and the caller treats that as strict (see `strictDisclosureForTurn`).
- */
-export async function strictDisclosureForTurnTx(tx: Tx, scope: readonly string[] | null): Promise<boolean> {
-  if (scope !== null && scope.some((id) => typeof id !== 'string' || !UUID.test(id))) return true;
-  const companies = scope === null || scope.length === 0 ? null : scope;
-  return (await readStrictDisclosureCompaniesTx(tx, companies)).size > 0;
-}
-
-/** `strictDisclosureForTurnTx` in its own tenant transaction; a failed read answers strict. */
-export function strictDisclosureForTurn(ctx: SessionContext, scope: readonly string[] | null): Promise<boolean> {
-  return withTenant(ctx, (tx) => strictDisclosureForTurnTx(tx, scope)).catch(() => true);
+/** `strictDisclosureForChatTx` in its own tenant transaction; a failed read answers strict. */
+export function strictDisclosureForChat(ctx: SessionContext, companyId: string): Promise<boolean> {
+  return withTenant(ctx, (tx) => strictDisclosureForChatTx(tx, companyId)).catch(() => true);
 }
 
 export type CompanyStrictDisclosure = Readonly<{ companyId: string; name: string; strict: boolean }>;

@@ -10,6 +10,9 @@ import type {DisclosureApplied} from './disclosure';
 import type {MemoryReauthorisation} from './memory';
 import type {ReplyCheckResult} from './reply-checks';
 
+/** S6b review: the privacy notice the chat shows under a reply, as a messages key (aiCentre.conversation.privacy.*):
+ * strict (the turn sent no names) or unavailable (the privacy settings could not be read, so the turn sent none). */
+export type PrivacyNotice='strict'|'unavailable'|null;
 export type TraceCallStatus='ok'|'refused'|'not_offered'|'invalid_input'|'unknown_handle'|'repeat'|'error';
 export type TraceCall=Readonly<{step:number;tool:string;status:TraceCallStatus;argumentsDigest:string;refusal?:string}>;
 export type TraceRetry=Readonly<{step:number;reason:'truncated'|'blank'|ReplyCheckResult['check']}>;
@@ -28,9 +31,11 @@ export type TurnTrace=Readonly<{
  offered:readonly string[];
  calls:readonly TraceCall[];
  disclosure:readonly DisclosureApplied[];
- /** S6b (spec v33): the turn's disclosure policy (./turn-disclosure.ts), booleans and a count only: whether the turn sent
-  * no names, whether its read failed (strict, no type name released) and how many type names it could release. */
- privacy:Readonly<{strict:boolean;failed:boolean;typeNames:number}>;
+ /** S6b (spec v33): the turn's disclosure policy (./turn-disclosure.ts), booleans, a count and a key only: whether the turn
+  * sent no names, whether its read failed (strict, no type name released), how many type names the marks release (a
+  * strict turn sends none of them), and
+  * which privacy notice the person was shown under the reply (none when no model call was made). */
+ privacy:Readonly<{strict:boolean;failed:boolean;typeNames:number;notice:PrivacyNotice}>;
  checks:readonly Readonly<{attempt:number;results:readonly ReplyCheckResult[]}>[];
  retries:readonly TraceRetry[];
  screening:TraceScreening;

@@ -16,8 +16,9 @@
 --    Upper-case ASCII letters are translated to lower case (translate, never lower(), which also folds other
 --    letters), and \b and \w are spelled with explicit ASCII classes (PostgreSQL's \y and \w follow the locale).
 -- 3. One strict-disclosure setting per company (the decision record says per company; coordinator ruling, 14 December
---    2026), keyed (tenant_id, company_id): no row means off (ruling 2). A turn counts as strict when any company in its
---    scope is strict and, when its scope is not known, when any company of the tenant is strict (core/ai-sensitivity.ts).
+--    2026), keyed (tenant_id, company_id): no row means off (ruling 2). A turn counts as strict when its chat's company is
+--    strict or a strict company is one the caller administers by app.is_admin_for, the predicate that decides whose
+--    names an administrator's turn may send (core/ai-sensitivity.ts strictDisclosureForChatTx).
 --    The setting lives in a private table with no application grant, read and written through two definers: anyone in
 --    the tenant reads which companies are strict (the AI turn needs it); only a current group administrator, as a
 --    person (never an agent), changes it.
@@ -29,17 +30,22 @@
 --    columns the function itself ignores) changed. For every update that leaves ai_sensitive alone the outcome is
 --    exactly as before: when the condition is false the row's other columns, rule_version included, are unchanged, which
 --    is what the function would have kept. The shared function and every other table's trigger are untouched.
+-- 5. leave_type and claim_item get a plain tenant index. The AI turn reads every type of the caller's tenant, archived
+--    ones included (past records still name them), and both tables had only partial tenant indexes (live rows only), so
+--    every turn would have scanned them whole. claim_type and pay_component already have a plain tenant index.
 --
 -- Small catalogue tables only: each ADD COLUMN with a constant default is a catalogue change (no table rewrite) that
 -- holds its table's ACCESS EXCLUSIVE lock until commit, as any ADD COLUMN does; replacing the trigger in place (CREATE OR
 -- REPLACE, same name, so the same firing order) needs no wider lock than that. The backfill updates only the matching
--- rows (the new trigger condition keeps their rule versions). The Access configuration lock is not taken.
+-- rows (the new trigger condition keeps their rule versions). Each new index is built in the transaction, holding a SHARE
+-- lock on its small table while it builds. The Access configuration lock is not taken.
 DO $guard$
 BEGIN
  IF EXISTS(SELECT 1 FROM pg_attribute a
    WHERE a.attrelid IN ('public.leave_type'::regclass,'public.claim_type'::regclass,'public.claim_item'::regclass,'public.pay_component'::regclass)
     AND a.attname='ai_sensitive' AND NOT a.attisdropped)
   OR to_regclass('app.ai_disclosure_setting') IS NOT NULL
+  OR to_regclass('public.leave_type_tenant_idx') IS NOT NULL OR to_regclass('public.claim_item_tenant_idx') IS NOT NULL
   OR to_regprocedure('app.ai_strict_disclosure_companies(uuid[])') IS NOT NULL
   OR to_regprocedure('app.ai_strict_disclosure_set(uuid,boolean)') IS NOT NULL THEN
   RAISE EXCEPTION '9500: the AI sensitivity mark or the strict disclosure setting already exists' USING ERRCODE='55000';
@@ -66,6 +72,10 @@ ALTER TABLE public.claim_type ADD COLUMN ai_sensitive boolean NOT NULL DEFAULT f
 ALTER TABLE public.claim_item ADD COLUMN ai_sensitive boolean NOT NULL DEFAULT false;
 --> statement-breakpoint
 ALTER TABLE public.pay_component ADD COLUMN ai_sensitive boolean NOT NULL DEFAULT false;
+--> statement-breakpoint
+CREATE INDEX leave_type_tenant_idx ON public.leave_type USING btree (tenant_id);
+--> statement-breakpoint
+CREATE INDEX claim_item_tenant_idx ON public.claim_item USING btree (tenant_id);
 --> statement-breakpoint
 -- 0925's trigger, skipped when only the mark (or a column the function ignores) changed.
 CREATE OR REPLACE TRIGGER leave_type_rule_version BEFORE UPDATE ON public.leave_type FOR EACH ROW
