@@ -40,6 +40,25 @@ relay's target/start/finish with `internal_auth_*` wrappers for the embedded log
 needs its installation grant step re-run before it reports the capability; until then rows stay pending. No data
 change. This entry carries no deployment authority.
 
+# Board 6b7f4edf: Alliance Bank file settings (renumbered from 8790), 14 December 2026
+
+Reserve `9030_alliance_payment_settings`, journal index `12430`, timestamp `1795495009030`, SQL SHA-256
+`3fa312c34c1b334361ed3cd9abe761a444029ef46b2249a187f5171d2c80f1fa`. Renumbered from the 9 December reservation `8790_alliance_payment_settings` (index `12190`,
+timestamp `1795495008790`, SHA-256 `aaa27e91bc1a4ae8811f84b28a3bcf5dea4ce5274a8666024c6433584f8ec562`), which was never on
+main or alpha and is released: main `013b98211e` has landed `8830` to `8910`, and a lower number arriving after them would
+be silently skipped. Only the header comment changed. Claimed in the builder round of 14 December 2026; a scan of every
+origin branch that day found `8920`, `8930`, `8940` (staging release batch) and `8970` in use, and the round's claims
+list holds `8970`, `8990` and `9010`, so 9030 applies after all of them. Main `fb1623d233` has since landed `8920`, `8930` and `8940` (journal index
+`12340`), all below 9030. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One nullable column, `company_bank_profile.alliance_payment_settings` (jsonb), and its shape check
+`alliance_payment_settings_shape`, which admits a value only on an `alliance_bank` account, mirroring 3702's Maybank
+settings. Existing rows stay NULL (not configured); no data change, no new grant (0072's table grant covers the column),
+no policy or index change. Brief lock on a small configuration table, bounded by a 5-second lock timeout. The only
+writer, `core/bank-profile.ts`, clears the value whenever the account's bank is not Alliance. This entry carries no
+deployment authority.
+
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256

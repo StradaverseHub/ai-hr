@@ -1,4 +1,5 @@
 'use server';
+import {ALLIANCE_FILE_CATEGORIES,type AlliancePaymentSettings} from '@/lib/alliance-payment-settings';
 import { LeavePayrollBusyError, LeavePayrollClosedError } from '@/packs/payroll/service';
 
 import { publicErrorMessage } from '@/lib/public-error';
@@ -542,6 +543,10 @@ export async function setCompanyBankProfileAction(formData: FormData) {
       swiftCode: (formData.get('swiftCode') as string) || null,
       currency: (formData.get('currency') as string) || null,
       ...(formData.get('maybankSettingsPresent')==='1'?{maybankPaymentSettings:formData.get('maybankVersion')==='7.4'?{version:'7.4' as const,hashMode:String(formData.get('maybankHashMode')??'not-required') as 'unconfirmed'|'not-required',zakatClassification:String(formData.get('maybankZakatClass')??'1') as '1'|'2'|'3'|'4'|'5'}:null,fileContactName:String(formData.get('fileContactName')??''),fileContactPhone:String(formData.get('fileContactPhone')??''),fileStateCode:String(formData.get('fileStateCode')??'')}:{}),
+      // 6b7f4edf: Alliance BizSmart settings. An output left blank means that category is not produced for this account.
+      ...(formData.get('allianceSettingsPresent')==='1'?{alliancePaymentSettings:{version:1 as const,salaryFileType:formData.get('allianceSalaryFileType')==='sbp'?'sbp' as const:'bp' as const,description:String(formData.get('allianceDescription')??'').trim()||null,
+        formats:Object.fromEntries(ALLIANCE_FILE_CATEGORIES.map(category=>{const value=String(formData.get('allianceFormat_'+category)??'');return [category,value==='text'||value==='excel'?value:null];})) as AlliancePaymentSettings['formats']},
+        fileContactName:String(formData.get('fileContactName')??''),fileContactPhone:String(formData.get('fileContactPhone')??''),requirePayeeIdCheck:formData.get('requirePayeeIdCheck')==='on'}:{}),
       ...(formData.get('bankFileSettingsPresent')==='1'?{fileContactName:String(formData.get('fileContactName')??''),fileContactPhone:String(formData.get('fileContactPhone')??''),fileStateCode:String(formData.get('fileStateCode')??''),requirePayeeIdCheck:formData.get('requirePayeeIdCheck')==='on'}:{}),
       isPrimary: formData.get('isPrimary') === 'on' || formData.get('isPrimary') === 'true',
     });
