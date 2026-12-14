@@ -186,10 +186,11 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // reads the words twice, because either form can hide an identifier from the other: first as typed, where the send
  // form would close a digit or letter up against it (an invisible character stood between them, or a full-width
  // digit was typed after it), then in the send form, where an invisible character inside it or full-width digits hid
- // it as typed. Between the two readings, a letter or digit that the send form brings against an identifier already
- // taken goes with it: as far as anyone can tell it is the rest of that number or address (the first half of an
- // account number typed with a zero-width space in it), and it is never sent as a piece. Words that are already in
- // the send form are screened once, exactly as before.
+ // it as typed. Between the two readings, the run of letters, digits and address characters that the send form brings
+ // against an identifier already taken goes with it, whole: as far as anyone can tell it is the rest of that number
+ // or address (the first half of an account number typed with a zero-width space in it), and it is never sent as a
+ // piece. A stray digit or word joined to an identifier in that way goes too (ADR-0169 section 11). Words that are
+ // already in the send form are screened once, exactly as before.
  const screened=(text:string,part:'question'|'history'|'memory')=>{
   const typed=screenIdentifiers(text),joins=/[A-Za-z0-9._%+-]/;
   // How many letters, digits and address characters of `words` stand directly against the mark after them (step -1)
