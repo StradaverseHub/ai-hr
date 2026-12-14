@@ -660,7 +660,8 @@
     "rewardDeskEligibility": "Điều kiện & ngày",
     "rewardDeskExemptions": "Miễn trừ",
     "rewardDeskApprovalMatrix": "Ma trận phê duyệt",
-    "payrollExclusion": "Loại trừ khỏi bảng lương"
+    "payrollExclusion": "Loại trừ khỏi bảng lương",
+    "organisationNames": "Tên tổ chức"
   },
   "dashboard": {
     "viewAll": "Xem tất cả"
@@ -13493,7 +13494,8 @@
         "rewardsHistoryUpload": "Phải bật Rewards. Tải lịch sử thưởng trước đây lên cần vai trò Group Rewards có hiệu lực cùng quyền thiết lập hiện hành cho toàn tập đoàn và công ty đã chọn. Riêng tư cách quản trị viên nhân sự không cấp quyền tải lên.",
         "batchInvitation": "Chỉ quản trị viên cấp tập đoàn.",
         "duplicateLogins": "Chỉ quản trị viên cấp tập đoàn. Gộp chỉ gộp tài khoản đăng nhập; Hồ sơ nhân sự và dữ liệu nhân sự không thay đổi.",
-        "loginActivation": "Chỉ quản trị viên cấp tập đoàn, cho người chưa có tài khoản đăng nhập."
+        "loginActivation": "Chỉ quản trị viên cấp tập đoàn, cho người chưa có tài khoản đăng nhập.",
+        "organisationNames": "Quản trị viên có thể xem các tên này. Chỉ quản trị viên toàn tập đoàn mới có thể thay đổi, vì tên hiển thị trên màn hình của mọi công ty."
       },
       "scopedTo": "Phạm vi đến {company} và các công ty con của nó",
       "screen": {
@@ -52669,6 +52671,53 @@
       "saved": "Đã lưu YER Branch.",
       "savedQueued": "Đã lưu YER Branch. Các đợt xét đang mở dùng giá trị này đang được tính lại và người phê duyệt đã được thông báo.",
       "copied": "Đã sao chép {count, plural, other {# người}} từ năm trước."
+    }
+  },
+  "organisationNames": {
+    "title": "Tên tổ chức",
+    "description": "Tên mà mọi màn hình, email, thông báo, tệp xuất và mẫu tải lên dùng cho các cấp tổ chức và người đứng đầu của chúng.",
+    "wordsOnly": "Chỉ thay đổi từ ngữ. Mã, liên kết giữa các cấp, quyền truy cập, quy trình phê duyệt, ngân sách và số liệu giữ nguyên. Để trống một ô để dùng tên hiển thị màu xám.",
+    "readOnly": "Hiện chỉ có thể xem các tên này, chưa thể thay đổi. Chức năng sửa sẽ mở khi mọi mô-đun đều đọc tên từ trang này, để không màn hình nào hiển thị lẫn tên cũ và mới.",
+    "viewOnly": "Bạn có thể xem các tên này. Chỉ quản trị viên hệ thống toàn tập đoàn mới có thể thay đổi.",
+    "levels": {
+      "groupRoot": {
+        "title": "Cấp cao nhất",
+        "help": "Toàn bộ tập đoàn, ở trên các nhóm công ty. Mô-đun Khen thưởng hiển thị cấp này ở trên cùng của tổ chức."
+      },
+      "businessGroup": {
+        "title": "Nhóm công ty",
+        "help": "Một nhóm pháp nhân, chẳng hạn CHBM, CHCE hoặc FIAMMA. Mã của nhóm giữ nguyên."
+      },
+      "legalEntity": {
+        "title": "Pháp nhân",
+        "help": "Một chủ lao động đã đăng ký. Tên đăng ký và cách diễn đạt theo luật định không thay đổi."
+      }
+    },
+    "forms": {
+      "one": "Tên",
+      "other": "Số nhiều",
+      "oneLower": "Trong câu",
+      "otherLower": "Số nhiều trong câu",
+      "short": "Tên viết tắt"
+    },
+    "roles": {
+      "title": "Chức danh",
+      "help": "Mỗi chức danh theo cấp mà người đó đứng đầu. Người giữ vai trò và quyền hạn của họ không thay đổi.",
+      "legalEntityCeo": "Người đứng đầu pháp nhân",
+      "businessGroupCeo": "Người đứng đầu nhóm công ty",
+      "businessGroupCeoProxy": "Người được người đứng đầu nhóm công ty ủy quyền",
+      "businessGroupHead": "Trưởng nhóm trong phê duyệt nghỉ phép"
+    },
+    "save": "Lưu tên",
+    "saving": "Đang lưu…",
+    "result": {
+      "saved": "Đã lưu tên. Đang tải lại để mọi màn hình dùng tên mới…",
+      "unchanged": "Không có thay đổi.",
+      "invalid": "Mỗi tên phải là một dòng văn bản thuần, tối đa 60 ký tự, không chứa dấu ngoặc nhọn, dấu ngoặc góc hoặc dấu ngoặc vuông kép.",
+      "stale": "Người khác đã lưu các tên này sau khi bạn mở trang. Hãy tải lại và thử lại.",
+      "forbidden": "Chỉ quản trị viên hệ thống toàn tập đoàn mới có thể thay đổi các tên này.",
+      "readOnly": "Chưa thể thay đổi các tên này.",
+      "unavailable": "Không thể lưu tên. Hãy thử lại."
     }
   }
 }

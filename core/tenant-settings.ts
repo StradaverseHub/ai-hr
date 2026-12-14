@@ -1,6 +1,7 @@
 import {isProfileRoutingPolicy,PROFILE_ROUTING_KEY,type ProfileRoutingPolicy} from '../lib/profile-routing-policy';
 import {isProfileEditPolicyValue,isProfileVisibilityPolicyValue,type ProfileEditPolicyValue,type ProfileVisibilityPolicyValue} from '../lib/profile-edit-policy-value';
 import {lockProfileEditPolicyTx} from './profile-edit-policy';
+import {isOrganisationNamesSetting,ORGANISATION_NAMES_KEY,type OrganisationNamesSetting} from '../lib/organisation-names';
 /**
  * ADR-0084 — THE APP'S FIRST WRITER OF `tenant_setting`, and the switchboard for the unattended agents.
  *
@@ -76,7 +77,7 @@ const catalogEntry = (key: string) => SETTING_CATALOG.find((s) => s.key === key)
  * the writer now carries the same four value types the catalog and the `setting_definition_value_type`
  * CHECK have carried since 0313 — no policy changes, no migration.
  */
-export type TenantSettingValue = boolean | number | string | readonly string[] | ProfileEditPolicyValue | ProfileVisibilityPolicyValue | ProfileRoutingPolicy;
+export type TenantSettingValue = boolean | number | string | readonly string[] | ProfileEditPolicyValue | ProfileVisibilityPolicyValue | ProfileRoutingPolicy | OrganisationNamesSetting;
 
 /**
  * The catalog `valueType` a value would satisfy. Arrays and the bounded versioned ESS policy are json:
@@ -86,7 +87,7 @@ export type TenantSettingValue = boolean | number | string | readonly string[] |
  * same typed `wrong_type` a mistyped boolean has always produced.
  */
 function settingValueType(v: TenantSettingValue): string {
-  return Array.isArray(v)||isProfileEditPolicyValue(v)||isProfileVisibilityPolicyValue(v)||isProfileRoutingPolicy(v) ? 'json' : typeof v;
+  return Array.isArray(v)||isProfileEditPolicyValue(v)||isProfileVisibilityPolicyValue(v)||isProfileRoutingPolicy(v)||isOrganisationNamesSetting(v) ? 'json' : typeof v;
 }
 
 /**
@@ -112,7 +113,7 @@ export async function setTenantSetting(
   if (entry.scope !== 'tenant') throw new TenantSettingError('not_tenant_scoped');
   if (!entry.customerVisible) throw new TenantSettingError('not_customer_visible');
   if (settingValueType(p.value) !== entry.valueType) throw new TenantSettingError('wrong_type');
-  if(p.value!==null&&typeof p.value==='object'&&!Array.isArray(p.value)&&!(p.key==='ess.profile_change_fields'&&(isProfileEditPolicyValue(p.value)||isProfileVisibilityPolicyValue(p.value))||p.key===PROFILE_ROUTING_KEY&&isProfileRoutingPolicy(p.value)))throw new TenantSettingError('wrong_type');
+  if(p.value!==null&&typeof p.value==='object'&&!Array.isArray(p.value)&&!(p.key==='ess.profile_change_fields'&&(isProfileEditPolicyValue(p.value)||isProfileVisibilityPolicyValue(p.value))||p.key===PROFILE_ROUTING_KEY&&isProfileRoutingPolicy(p.value)||p.key===ORGANISATION_NAMES_KEY&&isOrganisationNamesSetting(p.value)))throw new TenantSettingError('wrong_type');
 
   const run=async (tx:Tx) => {
     // Fresh carrier/login/principal binding owns Access before profile-policy/setting locks. Existing

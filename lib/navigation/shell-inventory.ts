@@ -308,6 +308,8 @@ const SYSTEM_SETTINGS_NODE: CollapsibleGroupItem = {
       searchAliases: PEOPLE_SETTINGS_SECTIONS.map(({ href, labelKey, gate }) => ({ href, labelKey, gate })) },
     // HR-Admin Dashboard Card Master (feedback 1586d2f5): configurable employee-dashboard card catalog.
     { href: '/admin/settings/dashboard', labelKey: 'dashboardCardConfig', icon: LayoutDashboard, adminOnly: true },
+    // Board 0364a272: the names of the organisation levels and their heads, read by every screen.
+    { href: '/admin/settings/organisation-names', labelKey: 'organisationNames', icon: Building2, adminOnly: true },
     { href: '/admin/system-settings/approval-delegation', labelKey: 'delegations', icon: ArrowLeftRight, adminOnly: true },
     // 4509d2b8: Holidays. The row MOVED here from the Attendance settings node (packs/attendance/index.ts)
     // — nav placement only. Nothing about the screen changed: same URL (/admin/holidays, so bookmarks keep

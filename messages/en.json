@@ -660,7 +660,8 @@
     "rewardDeskEligibility": "Eligibility & dates",
     "rewardDeskExemptions": "Exemptions",
     "rewardDeskApprovalMatrix": "Approval Matrix",
-    "payrollExclusion": "Payroll Exclusion"
+    "payrollExclusion": "Payroll Exclusion",
+    "organisationNames": "Organisation names"
   },
   "dashboard": {
     "viewAll": "View all"
@@ -13493,7 +13494,8 @@
         "rewardsHistoryUpload": "Rewards must be enabled. Uploading earlier reward history requires an effective Group Rewards role and current group-wide and selected-company setup authority. HR administrator status alone does not grant upload access.",
         "batchInvitation": "Group-wide administrators only.",
         "duplicateLogins": "Group-wide administrators only. A merge combines login accounts only; Personnel Profiles and HR records never change.",
-        "loginActivation": "Group-wide administrators only, for a person who has no login yet."
+        "loginActivation": "Group-wide administrators only, for a person who has no login yet.",
+        "organisationNames": "Administrators can view the names. Only a full-group administrator can change them, because a name shows on every company’s screens."
       },
       "scopedTo": "Scoped to {company} and its sub-companies",
       "screen": {
@@ -52669,6 +52671,53 @@
       "saved": "YER Branch saved.",
       "savedQueued": "YER Branch saved. Open reviews that use it are being recalculated and their approvers told.",
       "copied": "{count, plural, one {# person} other {# people}} copied from last year."
+    }
+  },
+  "organisationNames": {
+    "title": "Organisation names",
+    "description": "The names every screen, email, notification, export and upload template uses for your organisation levels and their heads.",
+    "wordsOnly": "Only the words change. Codes, links between levels, access, approval routes, budgets and figures stay exactly as they are. Leave a field blank to use the name shown in grey.",
+    "readOnly": "These names can be viewed but not changed yet. Editing opens once every module reads its names from this page, so no screen shows a mix of old and new names.",
+    "viewOnly": "You can view these names. Only a full-group system administrator can change them.",
+    "levels": {
+      "groupRoot": {
+        "title": "Top level",
+        "help": "The whole group, above the groups of companies. Rewards shows it at the top of the organisation."
+      },
+      "businessGroup": {
+        "title": "Group of companies",
+        "help": "A group of legal entities, such as CHBM, CHCE or FIAMMA. Its codes stay the same."
+      },
+      "legalEntity": {
+        "title": "Legal entity",
+        "help": "One registered employer. Its registered name and statutory wording do not change."
+      }
+    },
+    "forms": {
+      "one": "Name",
+      "other": "Plural",
+      "oneLower": "In a sentence",
+      "otherLower": "Plural in a sentence",
+      "short": "Short form"
+    },
+    "roles": {
+      "title": "Role titles",
+      "help": "Each title follows the level it heads. Who holds the role and what they may do do not change.",
+      "legalEntityCeo": "Head of a legal entity",
+      "businessGroupCeo": "Head of a group of companies",
+      "businessGroupCeoProxy": "Proxy for the head of a group of companies",
+      "businessGroupHead": "Group head in leave approvals"
+    },
+    "save": "Save names",
+    "saving": "Saving…",
+    "result": {
+      "saved": "Names saved. Reloading so every screen uses them…",
+      "unchanged": "Nothing changed.",
+      "invalid": "Each name must be one line of plain text, up to 60 characters, without curly braces, angle brackets or double square brackets.",
+      "stale": "Someone else saved these names since you opened this page. Reload and try again.",
+      "forbidden": "Only a full-group system administrator can change these names.",
+      "readOnly": "These names cannot be changed yet.",
+      "unavailable": "The names could not be saved. Try again."
     }
   }
 }

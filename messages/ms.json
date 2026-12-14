@@ -660,7 +660,8 @@
     "rewardDeskEligibility": "Kelayakan & tarikh",
     "rewardDeskExemptions": "Pengecualian",
     "rewardDeskApprovalMatrix": "Matriks Kelulusan",
-    "payrollExclusion": "Pengecualian Gaji"
+    "payrollExclusion": "Pengecualian Gaji",
+    "organisationNames": "Nama organisasi"
   },
   "dashboard": {
     "viewAll": "Lihat semua"
@@ -13493,7 +13494,8 @@
         "rewardsHistoryUpload": "Rewards mesti didayakan. Muat naik sejarah ganjaran terdahulu memerlukan peranan Group Rewards yang berkuat kuasa serta kuasa persediaan semasa bagi seluruh kumpulan dan syarikat yang dipilih. Status pentadbir HR sahaja tidak memberikan akses muat naik.",
         "batchInvitation": "Pentadbir seluruh kumpulan sahaja.",
         "duplicateLogins": "Pentadbir seluruh kumpulan sahaja. Penggabungan hanya menggabungkan akaun log masuk; Profil Kakitangan dan rekod HR tidak berubah.",
-        "loginActivation": "Pentadbir seluruh kumpulan sahaja, untuk orang yang belum mempunyai log masuk."
+        "loginActivation": "Pentadbir seluruh kumpulan sahaja, untuk orang yang belum mempunyai log masuk.",
+        "organisationNames": "Pentadbir boleh melihat nama ini. Hanya pentadbir seluruh kumpulan boleh mengubahnya, kerana nama dipaparkan pada skrin setiap syarikat."
       },
       "scopedTo": "Diskopkan kepada {company} dan anak syarikatnya",
       "screen": {
@@ -52669,6 +52671,53 @@
       "saved": "YER Branch disimpan.",
       "savedQueued": "YER Branch disimpan. Semakan terbuka yang menggunakannya sedang dikira semula dan pelulusnya dimaklumkan.",
       "copied": "{count, plural, other {# orang}} disalin dari tahun lepas."
+    }
+  },
+  "organisationNames": {
+    "title": "Nama organisasi",
+    "description": "Nama yang digunakan oleh setiap skrin, e-mel, pemberitahuan, eksport dan templat muat naik bagi peringkat organisasi anda dan ketuanya.",
+    "wordsOnly": "Hanya perkataan yang berubah. Kod, pautan antara peringkat, akses, laluan kelulusan, bajet dan angka kekal sama. Biarkan medan kosong untuk menggunakan nama berwarna kelabu.",
+    "readOnly": "Nama ini boleh dilihat tetapi belum boleh diubah. Penyuntingan dibuka setelah setiap modul membaca namanya dari halaman ini, supaya tiada skrin memaparkan campuran nama lama dan baharu.",
+    "viewOnly": "Anda boleh melihat nama ini. Hanya pentadbir sistem seluruh kumpulan boleh mengubahnya.",
+    "levels": {
+      "groupRoot": {
+        "title": "Peringkat teratas",
+        "help": "Seluruh kumpulan, di atas kumpulan syarikat. Ganjaran memaparkannya di bahagian atas organisasi."
+      },
+      "businessGroup": {
+        "title": "Kumpulan syarikat",
+        "help": "Sekumpulan entiti sah, seperti CHBM, CHCE atau FIAMMA. Kodnya kekal sama."
+      },
+      "legalEntity": {
+        "title": "Entiti sah",
+        "help": "Satu majikan berdaftar. Nama berdaftar dan perkataan berkanunnya tidak berubah."
+      }
+    },
+    "forms": {
+      "one": "Nama",
+      "other": "Jamak",
+      "oneLower": "Dalam ayat",
+      "otherLower": "Jamak dalam ayat",
+      "short": "Bentuk ringkas"
+    },
+    "roles": {
+      "title": "Gelaran peranan",
+      "help": "Setiap gelaran mengikut peringkat yang diketuainya. Siapa yang memegang peranan dan apa yang boleh dilakukan tidak berubah.",
+      "legalEntityCeo": "Ketua entiti sah",
+      "businessGroupCeo": "Ketua kumpulan syarikat",
+      "businessGroupCeoProxy": "Proksi ketua kumpulan syarikat",
+      "businessGroupHead": "Ketua kumpulan dalam kelulusan cuti"
+    },
+    "save": "Simpan nama",
+    "saving": "Menyimpan…",
+    "result": {
+      "saved": "Nama disimpan. Memuat semula supaya setiap skrin menggunakannya…",
+      "unchanged": "Tiada perubahan.",
+      "invalid": "Setiap nama mesti satu baris teks biasa, hingga 60 aksara, tanpa tanda kurung kerinting, kurungan sudut atau kurungan siku berganda.",
+      "stale": "Orang lain telah menyimpan nama ini sejak anda membuka halaman ini. Muat semula dan cuba lagi.",
+      "forbidden": "Hanya pentadbir sistem seluruh kumpulan boleh mengubah nama ini.",
+      "readOnly": "Nama ini belum boleh diubah.",
+      "unavailable": "Nama tidak dapat disimpan. Cuba lagi."
     }
   }
 }

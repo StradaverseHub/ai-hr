@@ -7,10 +7,10 @@ import {PERFORMANCE_AREA_TABS} from '../packs/performance/onehr/tab-model';
 describe('composed application navigation declarations, not permission or execution proof',()=>{
  it('preserves every existing shell identity and composes published owner references',()=>{
   const app=declaredApplicationNavigationCatalogue(),shell=declaredNavigationCatalogue();
-  // The combined inventory contains 228 durable identities (board a9cfdca9 adds Role / User Groups as a shell row and a submenu;
+  // The combined inventory contains 229 durable identities (board 0364a272 adds Organisation names; board a9cfdca9 adds Role / User Groups as a shell row and a submenu;
   // board 6c833a14 adds Payroll Exclusion; board 8fa0a31d retired the duplicate Security Center overview row; board f25224d0's
   // Reward Desk v42 menu has 15 Rewards lines, as there were before), including Contract and Offboarding postings, Recruitment and employee referrals.
-  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(228);
+  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(229);
   expect(app.declarations.slice(0,shell.declarations.length)).toEqual(shell.declarations);
   // Board 8fa0a31d: the overview row's binding is retired; the moved Security Center rows keep their identities, in the
   // revision-2 menu order.
@@ -26,8 +26,8 @@ describe('composed application navigation declarations, not permission or execut
   for(const registry of MODULE_SUBMENU_REGISTRIES)sources.push(...registry.items);
   expect(sources).toHaveLength(60);
   for(const descriptor of sources)expect(app.declarations.filter(row=>row.descriptor===descriptor)).toHaveLength(1);
-  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(228);
-  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(228);
+  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(229);
+  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(229);
   // Board f25224d0 (Reward Desk v42): the menu's own lines; earlier rows became owned subpaths and Quick actions entries.
   expect(app.declarations.find(row=>row.id==='shell.rewardDeskHome')).toMatchObject({
    sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardDeskHome',declaredHref:'/rewards',

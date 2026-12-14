@@ -308,6 +308,9 @@ export const SETTING_CATALOG: SettingCatalogEntry[] = [
   { key: 'assistant.launcher_enabled', moduleCode: 'assistant', scope: 'tenant', valueType: 'boolean', defaultValue: false, defaultOnInstall: null, customerVisible: true, description: 'Show the floating Assistant button on other pages.', sortOrder: 310 },
   { key: 'assistant.launcher_position', moduleCode: 'assistant', scope: 'tenant', valueType: 'string', defaultValue: 'bottom-right', defaultOnInstall: null, customerVisible: true, description: 'Corner of the floating Assistant button: bottom-right or bottom-left.', sortOrder: 311 },
   { key: 'assistant.launcher_hidden_areas', moduleCode: 'assistant', scope: 'tenant', valueType: 'string', defaultValue: '', defaultOnInstall: null, customerVisible: true, description: 'Areas where the floating Assistant button is hidden.', sortOrder: 312 },
+  // Board 0364a272: what each organisation level and its head are called on screen (lib/organisation-names.ts). Only the
+  // names an administrator changed are stored; an absent row reads the installation defaults. Words only, never access.
+  { key: 'organisation.names', moduleCode: 'org', scope: 'tenant', valueType: 'json', defaultValue: { version: 1, revision: '00000000-0000-0000-0000-000000000000', names: {} }, defaultOnInstall: null, customerVisible: true, description: 'Display names of the organisation levels and their role titles, per language. Labels only; codes, access and routes are unchanged.', sortOrder: 330 },
 ];
 
 /*
@@ -513,6 +516,8 @@ export const LEGACY_SETTING_ENV_GATES: Readonly<Record<string, string | null>> =
   'assistant.launcher_enabled': null,
   'assistant.launcher_position': null,
   'assistant.launcher_hidden_areas': null,
+  // New with board 0364a272; never a deployment flag. An absent row reads the installation default names.
+  'organisation.names': null,
 };
 
 /**
