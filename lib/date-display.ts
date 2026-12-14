@@ -92,3 +92,8 @@ export function formatDmyTime(value: string | Date | null | undefined): string {
 export function formatDmyInText(text: string): string {
   return text.replace(/\b\d{4}-\d{2}-\d{2}\b(?![T ]\d{2}:)/g, (iso) => dmyFromIsoDay(iso) ?? iso);
 }
+
+/** 6e53dd5f — an import row message's details with its `date` (a yyyy-mm-dd Effective Date) drawn as DD-MMM-YYYY. */
+export function withDmyDate(detail: Record<string, string | number> | null | undefined): Record<string, string | number> {
+  return detail && typeof detail.date === 'string' ? {...detail, date: formatDmy(detail.date)} : {...(detail ?? {})};
+}
