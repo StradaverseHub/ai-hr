@@ -609,6 +609,7 @@ const typedFieldValue=<T>(key:string):SQL<T>=>sql<T>`workforce_row.${sql.identif
 const typedWorkforceFieldAccess={value:typedFieldValue,date:(key:string)=>sql<string|null>`(${typedFieldValue(key)})::date`,uuid:(key:string)=>sql<string>`(${typedFieldValue(key)})::uuid`};
 function workforceListColumns(asOf=todayInKualaLumpur(),read=workforceFieldAccess): EmployeeListColumns {
   const status: EmploymentStatusColumns = {
+    hiredOn: read.date('hiredOn'),
     finalConfirmationDate: read.date('finalConfirmationDate'), confirmationDate: read.date('confirmationDate'),
     probationEndDate: read.date('probationEndDate'), provisionalEndOn: read.date('provisionalEndOn'),
     resignationDate: read.date('resignationDate'), lastWorkingDate: read.date('lastWorkingDate'),
@@ -1208,6 +1209,7 @@ export function countEmployeesByStatus(
 /** Typed fields for the same listing filters/status owner; full JSON is built only after paging. */
 function personnelFactColumns():EmployeeListColumns{
   const dates:EmploymentStatusColumns={
+    hiredOn:sql`workforce_row.hired_on`,
     finalConfirmationDate:sql`workforce_row.final_confirmation_date`,confirmationDate:sql`workforce_row.confirmation_date`,
     probationEndDate:sql`workforce_row.probation_end_date`,provisionalEndOn:sql`workforce_row.provisional_end_on`,
     resignationDate:sql`workforce_row.resignation_date`,lastWorkingDate:sql`workforce_row.last_working_date`,

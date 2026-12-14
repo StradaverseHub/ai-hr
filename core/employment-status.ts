@@ -1,4 +1,4 @@
-import { employmentStatusConfirmationDate } from '../lib/employment-confirmation';
+import { statusOnProbation } from '../lib/employment-confirmation';
 /**
  * Employee Status — System-Controlled Lifecycle Management (R43 c26c3ce5).
  *
@@ -37,8 +37,14 @@ import { employmentStatusConfirmationDate } from '../lib/employment-confirmation
  * hire-time dates say; today or a past date means Active; a future date means Probation until that day, with no job
  * and no manual step. R81's fallback to `probationEndDate` / `provisionalEndOn` made an unconfirmed employee with
  * neither date read Active, and a contract employee read Probation until the contract ended. Those dates still feed
- * the probation REVIEW population (app.probation_review_status_on, 8710), which keeps whom it reviews, and the
+ * the probation REVIEW population (app.probation_review_status_on, 8920), which keeps whom it reviews, and the
  * letters / V9 matching rules (lib/employment-confirmation.ts `employmentConfirmationDate`).
+ *
+ * 7595a9c5 CUT-OVER (14 December 2026, owner: "Should not change old data", "Use 1 Jan 2027"): the rule above applies
+ * only to employments whose Group Join Date (`hiredOn`) is on or after 1 January 2027. Earlier joiners keep R81's
+ * fallbacks (a known confirmation or probation end date in the future = Probation; otherwise Active), so the 950
+ * existing staging employments the 8920 impact report listed read as they did before. `hiredOn` is therefore a
+ * REQUIRED input: a caller that does not know it must say so with null, which reads as an early joiner.
  *
  * WITHHOLD IS INERT TODAY, BY DESIGN. Payroll has no salary-hold field yet, so `payrollHoldAt` is modelled
  * as a derivation INPUT that no caller can currently populate — never a column, and never a box anyone can
@@ -68,14 +74,19 @@ export const EMPLOYMENT_STATUSES: readonly EmploymentStatus[] = [
   'withhold',
 ] as const;
 
-/** The lifecycle inputs the deriver reads. All optional/nullable — a field that is not captured is ignored. */
+/** The lifecycle inputs the deriver reads. Optional/nullable except `hiredOn`, which must be stated (null allowed). */
 export type EmploymentStatusInput = {
+  /**
+   * Group Join Date — decides which probation rule applies (7595a9c5 cut-over, `STATUS_CONFIRMATION_CUTOVER`). Required so
+   * no reader silently derives a 2027 joiner with the old rule; null/undefined reads as a joiner from before the cut-over.
+   */
+  hiredOn: string | null | undefined;
   /** Effective confirmation date (extended ?? normal). Preferred; falls back to `confirmationDate`. */
   finalConfirmationDate?: string | null;
   confirmationDate?: string | null;
   /**
-   * NOT READ BY THE STATUS LADDER SINCE 7595a9c5 — kept on the input type because the same rows feed the probation
-   * review population and the letter rules, which still use them. The R81 history follows.
+   * READ BY THE STATUS LADDER ONLY FOR EMPLOYMENTS THAT JOINED BEFORE 1 JANUARY 2027 (7595a9c5 cut-over); the same rows
+   * also feed the probation review population and the letter rules. The R81 history follows.
    *
    * R81 — THE PROBATION FALLBACKS, AND THE BUG THEY FIX. Rule 1 is "Probation until confirmed", but the
    * only inputs this deriver read were the two confirmation dates above, and NOTHING WRITES THOSE AT HIRE:
@@ -146,11 +157,11 @@ export function deriveEmploymentStatus(
   // 4. Active — Serving Notice: a resignation/last-working/termination is on the books but still in the future.
   if (ended && today < ended) return 'active_serving_notice';
 
-  // 5. Probation — no recorded confirmation, or before the effective (extended ?? normal) confirmation date (7595a9c5).
-  const confirmation = employmentStatusConfirmationDate(emp);
-  if (!confirmation || today < confirmation) return 'probation';
+  // 5. Probation — joined from 1 Jan 2027: no recorded confirmation, or before it (7595a9c5); earlier joiners: before
+  //    the R81 effective confirmation date (statusOnProbation).
+  if (statusOnProbation(emp, today)) return 'probation';
 
-  // 6. Active — on or after the recorded confirmation date, no resignation, not blacklisted.
+  // 6. Active — past confirmation (by the rule that applies to the join date), no resignation, not blacklisted.
   return 'active';
 }
 
