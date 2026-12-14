@@ -61,7 +61,8 @@ describe('request boundaries',()=>{
       const logged=log.mock.calls.flatMap(args=>args.map(value=>String(value)+' '+JSON.stringify(value))).join(' ');
       expect(logged).not.toContain(secret);expect(response.status).toBe(stage==='session'||stage==='admission'?503:500);
       const reference=response.headers.get('x-aihr-support-id');expect(reference).toMatch(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
-      expect(log.mock.calls).toEqual([['[mobile-api]',{event:'request_failed',stage,supportId:reference}]]);
+      const errorId=response.headers.get('x-aihr-error-id');expect(errorId).toMatch(/^ERR-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+      expect(log.mock.calls).toEqual([['[mobile-api]',{event:'request_failed',stage,supportId:reference,errorId}]]);
       expect(logged).toContain(reference!);expect(await response.json()).toEqual({error:stage==='session'||stage==='admission'?'unavailable':'internal'});
     }finally{log.mockRestore();}
   });

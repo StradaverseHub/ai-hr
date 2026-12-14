@@ -59,6 +59,12 @@ Use archive/revocation controls for existing accounts when appropriate and verif
 
 [Audit trail](/admin/audit) records supported changes with actor and context. Use it to investigate who changed access or configuration and when. [Data privacy](/admin/privacy) provides the implemented privacy workflows. Review their scope before confirming an irreversible operation.
 
+## Search an Error ID
+
+When something fails unexpectedly, the person sees a short **Error ID** such as ERR-8K3M-Q7TZ on the message or error screen. Group administrators open **System Configuration → Security Center → [Search Error ID](/admin/security-center/errors)** and enter the ID (an older reference such as DB-S-7F3A2C also works). The record shows who saw the error, the company and employee, the page and action, when it happened and how often it repeated, a plain explanation with suggested steps, and who can fix it: an HR administrator, a system administrator, or the development team.
+
+The list can also be filtered by date, module, page, error type, status, company, user and employee. Set the status to Investigating, Resolved or Not a fault and add notes as you work; notes and status changes are kept as history and cannot be edited later. Technical logs, stack traces and the request's contents are never stored here, because they can contain passwords, salaries or personal details: support finds them in the server log with the same Error ID.
+
 ## Knowledge-base publishing
 
 HR administrators can create articles and upload files in [Knowledge Base](/knowledge-base). Audience filters restrict readers: employees cannot deep-link into manager or HR-only guides. Keep company policies in company-authored articles; bundled system guides refresh during deployment.

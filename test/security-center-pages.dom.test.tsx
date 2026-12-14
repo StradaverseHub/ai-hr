@@ -13,7 +13,7 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {captureAiReviewScreenshots,aiReviewDomHtml} from './helpers/ai-review-screenshots';
 const copies=typedCatalogues({en,ms,zh,vi:viCopy,ta,th});
-const m=vi.hoisted(()=>({locale:'en' as keyof typeof copies,access:{admin:true,configure:true,provision:true,passwordPolicy:true},load:vi.fn(),guard:vi.fn(),replace:vi.fn(),enabled:true}));
+const m=vi.hoisted(()=>({locale:'en' as keyof typeof copies,access:{admin:true,configure:true,provision:true,passwordPolicy:true,errors:true} as Record<string,boolean>,load:vi.fn(),guard:vi.fn(),replace:vi.fn(),enabled:true}));
 vi.mock('next/link',()=>({default:({children,...props}:any)=><a {...props}>{children}</a>}));
 vi.mock('next/navigation',()=>({redirect:(path:string)=>{throw new Error('REDIRECT '+path);},useRouter:()=>({replace:m.replace,refresh:vi.fn()})}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>m.locale,getTranslations:async(namespace:any)=>createTranslator({locale:m.locale,messages:copies[m.locale],namespace})}));
@@ -43,7 +43,7 @@ async function serverTree(node:ReactNode):Promise<ReactNode>{
  return cloneElement(node,{},...children);
 }
 async function show(node:ReactNode){return render(<NextIntlClientProvider locale={m.locale} messages={copies[m.locale]} onError={error=>{throw error;}}>{await serverTree(node)}</NextIntlClientProvider>);}
-beforeEach(()=>{vi.clearAllMocks();m.locale='en';m.enabled=true;m.access={admin:true,configure:true,provision:true,passwordPolicy:true};m.guard.mockResolvedValue({tenantId:'fictional'});m.load.mockResolvedValue({rows:[],groupAdmin:true,companies:[],roleOptions:['employee'],assistantGranted:new Set(),peopleOptions:[person],pendingEmployees:[person],manualEnrollments:[]});window.history.replaceState(null,'','/admin/users');});
+beforeEach(()=>{vi.clearAllMocks();m.locale='en';m.enabled=true;m.access={admin:true,configure:true,provision:true,passwordPolicy:true,errors:true};m.guard.mockResolvedValue({tenantId:'fictional'});m.load.mockResolvedValue({rows:[],groupAdmin:true,companies:[],roleOptions:['employee'],assistantGranted:new Set(),peopleOptions:[person],pendingEmployees:[person],manualEnrollments:[]});window.history.replaceState(null,'','/admin/users');});
 afterEach(cleanup);
 describe('independent Security Center pages',()=>{
  // Board 7288d2cc — no overview page of tiles: the old address opens the first page this viewer may use, in menu order.
@@ -53,6 +53,8 @@ describe('independent Security Center pages',()=>{
   [{admin:true,configure:false,provision:true,passwordPolicy:true},'/admin/security-center/password-policy'],
   [{admin:true,configure:false,provision:true,passwordPolicy:false},'/admin/users'],
   [{admin:true,configure:false,provision:false,passwordPolicy:false},'/admin/users'],
+  // Board a8305c22: Search Error ID is last in the menu, so it is never where the old address forwards a group administrator.
+  [{admin:true,configure:false,provision:true,passwordPolicy:false,errors:true},'/admin/users'],
  ] as const)('forwards the old overview address for %j to %s without rendering tiles or reading user data',async(access,expected)=>{
   m.access={...access};await expect(Hub()).rejects.toMatchObject({message:`REDIRECT ${expected}`});expect(m.load).not.toHaveBeenCalled();
  });
@@ -60,7 +62,7 @@ describe('independent Security Center pages',()=>{
   for(const copy of Object.values(copies)){
    const center=copy.securityCenter as Record<string,unknown>;
    expect(center.description).toBeUndefined();expect(center.back).toBeUndefined();
-   for(const key of ['permissions','roles','functions','create','invite','users','passwordPolicy'])expect(Object.keys(center[key] as object)).toEqual(['title']);
+   for(const key of ['permissions','roles','functions','create','invite','users','passwordPolicy','errors'])expect(Object.keys(center[key] as object)).toEqual(['title']);
   }
  });
  it.each(Object.keys(copies) as (keyof typeof copies)[])('%s: top-level pages have no Back link; a person page goes back to Users',async locale=>{
