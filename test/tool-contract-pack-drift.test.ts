@@ -50,7 +50,7 @@ type Converted=Readonly<{facade:object;
 const CONVERTED:Readonly<Record<string,Converted>>={
  leave:{facade:leaveFacade,pending:leavePending,pendingFile:'test/tool-contract-coverage/leave-pending.json',
   internal:leaveInternal,internalFile:'test/tool-contract-coverage/leave-internal.json',
-  toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date','../../db/client',
+  toolsImports:['zod','./service','./changes','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date','../../db/client',
    '../../core/my-team-scope','../../core/employee-home']},
 };
 const sorted=(names:readonly string[])=>names.slice().sort();
@@ -199,10 +199,20 @@ describe('the Leave pilot',()=>{
   expect(tool('leave.cancel_own_request').facts).toMatchObject({affects:'self',undo:{possible:false}});
   // Asking for approved dates back can take effect at once and give back unpaid days, and it is bound to payroll months.
   expect(tool('leave.request_cancellation').facts).toMatchObject({affects:'self',movesMoney:true,regulated:true,alwaysAPerson:null,undo:{possible:false}});
-  // Every change of the pilot, in one place, so that a fact cannot change without this line changing.
-  expect(Object.fromEntries(listTools('leave').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,contract.facts?.affects]])))
-   .toEqual({'leave.apply':[false,true,'others'],'leave.cancel_own_request':[false,false,'self'],'leave.decide_request':[true,true,'others'],
-    'leave.request_cancellation':[true,true,'self'],'leave.set_team_minimum':[false,false,'many']});
+  // Every change of the pilot, in one place, so that a fact cannot change without this line changing: money,
+  // regulated, who is affected, controls, a decision, the revision, the human inputs and whether its steps are bound.
+  expect(Object.fromEntries(listTools('leave').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,
+   contract.facts?.affects,contract.facts?.changesControls,contract.facts?.decision,contract.change?.revision,contract.change?.humanInputs,contract.change?.steps]])))
+   .toEqual({'leave.apply':[false,true,'others',false,false,1,['reason','employeeRemark'],'bound'],
+    'leave.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
+    'leave.decide_request':[true,true,'others',false,true,1,['decision','rejectReason'],'bound'],
+    'leave.edit_own_request':[false,false,'self',false,false,1,['reason','employeeRemark'],'bound'],
+    'leave.request_cancellation':[true,true,'self',false,false,1,['reason'],'bound'],
+    'leave.set_team_minimum':[false,false,'many',false,false,1,[],'pending']});
+  // ADR-0151: a decision on another person's leave is the person's, never the model's.
+  expect(tool('leave.decide_request').input.safeParse({leaveRequestId:GUID}).success).toBe(true);
+  // Editing one's own pending request is undone by editing it again, by that person only.
+  expect(tool('leave.edit_own_request').facts?.undo).toMatchObject({possible:true,onlyBy:'affected_person',with:['leave.edit_own_request']});
  });
 
  it('the team reads and the balance name My Team\'s refusal as their own, so it is a typed answer',()=>{
@@ -264,15 +274,29 @@ describe('the Leave pilot',()=>{
 
 describe('the slice is additive',()=>{
  const scan=['app','components','core','db','i18n','lib','localization','middleware.ts','packs','scripts'];
- const tools=['core/tool-contract','packs/register-tools',...packs.map(pack=>'packs/'+pack+'/tools')];
- // Slice S2: the catalogue is the kernel's first reader, on purpose. It is the only one.
+ const tools=['core/tool-contract','packs/register-tools',...packs.map(pack=>'packs/'+pack+'/tools'),'packs/leave/changes'];
+ // Slice S2: the catalogue is the kernel's first reader, on purpose. Slice S3a: the checkpoint runs a change's steps
+ // through the kernel (core/checkpoint/contract-path.ts), and a pack's change steps (packs/leave/changes.ts) use its
+ // types and refusals. Nothing else.
  const catalogue=(file:string)=>file.startsWith('core/tool-catalogue/');
- const own=(file:string)=>file.startsWith('core/tool-contract/')||catalogue(file)||file==='packs/register-tools.ts'||packs.some(pack=>file==='packs/'+pack+'/tools.ts');
- it('nothing at run time imports the kernel, a tools file or the tools wiring, except the catalogue',()=>{
+ const checkpoint=(file:string)=>file.startsWith('core/checkpoint/');
+ const own=(file:string)=>file.startsWith('core/tool-contract/')||catalogue(file)||checkpoint(file)||file==='packs/register-tools.ts'
+  ||packs.some(pack=>file==='packs/'+pack+'/tools.ts')||file==='packs/leave/changes.ts';
+ it('nothing at run time imports the kernel, a tools file or the tools wiring, except the catalogue and the checkpoint',()=>{
   for(const boundary of tools){
    const result=runImportRatchet({root,scan,boundary,allowedImporters:own,allowlist:[]});
-   expect(result.violations,boundary+' gained a run-time importer outside core/tool-catalogue. Reach tools through the catalogue.').toEqual([]);
+   expect(result.violations,boundary+' gained a run-time importer outside core/tool-catalogue and core/checkpoint. Reach tools through the catalogue.').toEqual([]);
   }
+ });
+ it('only the checkpoint reaches a change\'s steps, and only the catalogue\'s run tool reaches the checkpoint',()=>{
+  // The kernel's own module (invokeChangeTx lives there; its index does not export it): imported by the kernel and,
+  // outside it, by the checkpoint's contract path alone.
+  const steps=runImportRatchet({root,scan,boundary:'core/tool-contract/contract',allowedImporters:file=>file.startsWith('core/tool-contract/'),allowlist:[]});
+  expect(steps.importers,'core/tool-contract/contract (invokeChangeTx) gained an importer outside the kernel and the checkpoint').toEqual(['core/checkpoint/contract-path.ts']);
+  // The run tool, and the retention tick, which reaches the record's expiry alone (slice S3a part 1).
+  const path=runImportRatchet({root,scan,boundary:'core/checkpoint',allowedImporters:checkpoint,allowlist:[]});
+  expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
+  expect(readFileSync(root+'scripts/ai-retention-runner.ts','utf8').match(/core\/checkpoint\/[a-z-]+/g)).toEqual(['core/checkpoint/expiry']);
  });
  it('nothing at run time imports the catalogue yet: its first caller is the runner of slice S4',()=>{
   const result=runImportRatchet({root,scan,boundary:'core/tool-catalogue',allowedImporters:catalogue,allowlist:[]});
@@ -281,7 +305,7 @@ describe('the slice is additive',()=>{
  it('the harness, the Teras wiring and the app import none of them',()=>{
   const live=['core/harness','core/teras-wiring','app'];
   for(const entry of live)expect(statSync(new URL('../'+entry,import.meta.url)).isDirectory(),entry+' is where the live chat runs').toBe(true);
-  for(const boundary of [...tools,'core/tool-catalogue']){
+  for(const boundary of [...tools,'core/tool-catalogue','core/checkpoint']){
    const result=runImportRatchet({root,scan:live,boundary,allowedImporters:()=>false,allowlist:[]});
    expect(result.importers,boundary+' is imported by the live chat').toEqual([]);
   }

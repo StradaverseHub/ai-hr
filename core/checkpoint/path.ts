@@ -11,10 +11,17 @@
  * Then the server's guards under the confirmer's fresh session, the versions, the owner's preview again (its digest
  * must equal the one reviewed), the rule again, the owner's write and the receipt, all in that one transaction. Any
  * refusal rolls it back; a second short transaction records the refusal (ADR-0084). "Busy" and "not yours" are not
- * recorded. Prepare holds Access shared only and never takes it exclusively. */
+ * recorded. Prepare holds Access shared only and never takes it exclusively: it takes the shared lock first, so every
+ * later check (the server's guard, the owner's preview) joins it.
+ *
+ * Human inputs (a reason, a decision) are never part of what the model asks for: prepare refuses an input that carries
+ * one, the intent digest covers the model's input only, and the person types them on the card. Confirm merges them in,
+ * checks the whole input with the contract's own schema, and hands it to the owner's preview and write; the owner's
+ * reviewed digest leaves them out. */
 import {createHash,randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {withTenant,type SessionContext,type Tx} from '../../db/client';
+import {lockAccessConfigurationTx} from '../access-configuration-lock';
 import {assertAiCentreRunningSharedTx,assertAiCentreRunningTx} from '../ai-centre-control';
 import {AiAllowanceError} from '../../lib/ai/types';
 import {createReviewEnvelope} from '../assistant-actions/review-envelope';
@@ -36,14 +43,24 @@ export type ChangeStaticFacts=Readonly<{undo:boolean;movesMoney:boolean;affects:
 export type ChangeLiveFacts=Readonly<{cannotUndo?:true;movesMoney?:true;affects?:CheckpointAffects}>;
 export type ChangeSubject=Readonly<{kind:string;id:string|null;employmentId:string|null}>;
 /** The owner's preview under one person. `allowed` false is the owner's refusal for that person (no authority). */
-export type ChangePreview=Readonly<{allowed:true;reviewedDigest:string;companyId:string;subject:ChangeSubject|null;live?:ChangeLiveFacts}>
- |Readonly<{allowed:false;companyId:string|null;subject:ChangeSubject|null}>;
+export type ChangePreview=Readonly<{allowed:true;reviewedDigest:string;companyId:string;subject:ChangeSubject|null;live?:ChangeLiveFacts;
+  /** What the card shows; the record never stores it. */
+  review?:unknown}>
+ |Readonly<{allowed:false;companyId:string|null;subject:ChangeSubject|null;
+  /** The owner's refusal, by its code, when it named one. Returned to the caller of prepare; the record says no_authority. */
+  code?:string|null}>;
+/** The owner refused at commit, by its code (for a contract, a declared refusal). Confirm records it as owner_refused. */
+export class ChangeOwnerRefusal extends Error{
+ constructor(readonly code:string){super('The owner refused the change.');this.name='ChangeOwnerRefusal';}
+}
 
 /** The contract's owner, as the path sees it. Every step runs in the path's transaction under the given session. */
 export interface ChangeOwnerSteps<I>{
  readonly contract:string;
  readonly revision:number;
  readonly facts:ChangeStaticFacts;
+ /** Optional input keys only a person gives, on the card. A prepared input never carries them. */
+ readonly humanInputs:readonly string[];
  /** Strict input check: throws on anything that is not this contract's input. */
  parseInput(value:unknown):I;
  /** Confirm step 1: the owner's own lock, in the owner's mode (for Leave, lockLeaveRequestDependenciesTx). */
@@ -55,7 +72,8 @@ export interface ChangeOwnerSteps<I>{
  readonly unusualVersion?:string;
  /** A decision contract's native deciders for this input (the owner's resolver, one statement). */
  approversTx?(tx:Tx,ctx:SessionContext,input:I):Promise<readonly ChangeReviewApproverInput[]>;
- /** The owner's write under the confirmer, after every check, in the confirm transaction. */
+ /** The owner's write under the confirmer, after every check, in the confirm transaction. Throws ChangeOwnerRefusal
+  * for a refusal the owner names. */
  commitTx(tx:Tx,ctx:SessionContext,input:I,preview:Extract<ChangePreview,{allowed:true}>):Promise<ChangeReviewReceipt>;
 }
 
@@ -108,15 +126,21 @@ function tightened(base:ChangeStaticFacts,live:ChangeLiveFacts|undefined){
 }
 const runState=(run:ChangeRun):CheckpointRun=>run.kind==='person'?'person':run.mandate==='covers'?'mandate_covers':run.mandate==='outside'?'mandate_outside':'mandate_ended';
 
-export type ChangePrepared=Readonly<{record:ChangeReviewRecord;replayed:boolean}>;
+export type ChangePrepared=Readonly<{record:ChangeReviewRecord;replayed:boolean;
+ /** The owner's refusal code when its preview refused the starter; null otherwise. */
+ ownerCode:string|null}>;
+const carriesHumanInput=(steps:Readonly<{humanInputs:readonly string[]}>,value:unknown)=>
+ typeof value==='object'&&value!==null&&steps.humanInputs.some(key=>Object.prototype.hasOwnProperty.call(value,key));
 /** Prepare: one transaction, Access shared only. The server's guard, the AI control check, the input check, the
  * owner's preview as the starter, live facts, approvers when needed, the rule, then the record (and, for "ask me" and
  * "send to approver", the sealed input). "Do it" is not carried out in S3 and throws `not_enabled`. */
 export async function prepareChange<I>(ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,run:ChangeRun,
  rawInput:unknown,options:Readonly<{undoesReviewId?:string|null}>={}):Promise<ChangePrepared>{
+ if(carriesHumanInput(steps,rawInput))throw new ChangeReviewError('malformed');
  return withTenant(ctx,async tx=>{
-  await server.guardTx(tx,ctx);
+  // Access shared first: the guard and the owner's preview join it, and nothing here takes it exclusively.
   const generation=await assertAiCentreRunningSharedTx(tx,ctx);
+  await server.guardTx(tx,ctx);
   const input=steps.parseInput(rawInput);
   const preview=await steps.previewTx(tx,ctx,input);
   const live=tightened(steps.facts,preview.allowed?preview.live:undefined);
@@ -142,7 +166,8 @@ export async function prepareChange<I>(ctx:SessionContext,server:ChangePathServe
    subjectId:subject?.id??null,subjectEmploymentId:subject?.employmentId??null,facts:final,decision,intentDigest,
    reviewedDigest:decision.answer==='ask_me'&&preview.allowed?preview.reviewedDigest:null,aiGeneration:generation,
    undoesReviewId:options.undoesReviewId??null},sealed,approvers:decision.answer==='send_to_approver'?approvers:null});
-  return Object.freeze({record:publicChangeReview(prepared.record),replayed:prepared.replayed});
+  return Object.freeze({record:publicChangeReview(prepared.record),replayed:prepared.replayed,
+   ownerCode:preview.allowed?null:typeof preview.code==='string'?preview.code:null});
  });
 }
 
@@ -164,19 +189,24 @@ function settled(record:ChangeReviewCustody,ctx:SessionContext,confirmKey:string
 }
 
 /** Confirm a prepared record as its starter ("ask me") or an open approver ("send to approver"). `confirmKey` is the
- * random id the card drew: the same key again returns the same receipt. */
+ * random id the card drew: the same key again returns the same receipt. `human` holds what the person typed on the card,
+ * only keys of the contract's human inputs (anything else is `malformed`). */
 export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,
- reviewId:string,confirmKey:string):Promise<ChangeConfirmed>{
+ reviewId:string,confirmKey:string,human:Readonly<Record<string,unknown>>={}):Promise<ChangeConfirmed>{
+ if(typeof human!=='object'||human===null||Array.isArray(human)||Object.keys(human).some(key=>!steps.humanInputs.includes(key)))
+  throw new ChangeReviewError('malformed');
  try{
   return await withTenant(ctx,async tx=>{
    const nominated=await nominateChangeReviewTx(tx,reviewId),stored=nominated.record;
    if(stored.contract!==steps.contract)throw new ChangeReviewError('not_yours');
    if(stored.state!=='prepared')return settled(stored,ctx,confirmKey);
    if(!nominated.sealed||!stored.intentDigest||!HEX64.test(stored.intentDigest))throw new ChangeReviewError('unavailable');
-   const input=envelopeFor(steps).unseal({tenantId:ctx.tenantId,reviewId:stored.id,contract:stored.contract,intentDigest:stored.intentDigest},nominated.sealed);
-   if(changeIntentDigest({contract:stored.contract,revision:stored.contractRevision,ruleVersion:stored.ruleVersion,input,
-    companyId:stored.companyId,subjectKind:stored.subjectKind,subjectId:stored.subjectId,subjectEmploymentId:stored.subjectEmploymentId})!==stored.intentDigest)
+   const sealedInput=envelopeFor(steps).unseal({tenantId:ctx.tenantId,reviewId:stored.id,contract:stored.contract,intentDigest:stored.intentDigest},nominated.sealed);
+   if(carriesHumanInput(steps,sealedInput)||changeIntentDigest({contract:stored.contract,revision:stored.contractRevision,ruleVersion:stored.ruleVersion,
+    input:sealedInput,companyId:stored.companyId,subjectKind:stored.subjectKind,subjectId:stored.subjectId,subjectEmploymentId:stored.subjectEmploymentId})!==stored.intentDigest)
     throw new ChangeReviewError('unavailable');
+   // What the person typed on the card joins the model's input here; the contract's own schema checks the whole.
+   const input=Object.keys(human).length?steps.parseInput({...(sealedInput as object),...human}):sealedInput;
    // 1. The owner's lock, in the owner's mode.
    await steps.lockTx(tx,ctx,input);
    // 2. The AI control check, joining that mode, at the generation stored at prepare.
@@ -209,7 +239,9 @@ export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServe
    const again:CheckpointDecision=decideCheckpoint({...record.facts,...live});
    if(again.answer!==record.decision.answer)throw new Refused('answer_changed');
    // 8. The owner's write, then the receipt, in this transaction.
-   const receipt=await steps.commitTx(tx,ctx,input,preview);
+   let receipt:ChangeReviewReceipt;
+   try{receipt=await steps.commitTx(tx,ctx,input,preview);}
+   catch(error){if(error instanceof ChangeOwnerRefusal)throw new Refused('owner_refused');throw error;}
    const done=await completeChangeReviewTx(tx,reviewId,confirmKey,reviewed,receipt);
    return Object.freeze({outcome:'committed',record:publicChangeReview(done.record),replayed:done.replayed});
   });
@@ -247,6 +279,7 @@ export async function declineChange(ctx:SessionContext,reviewId:string):Promise<
 export async function openChangeAsApprover<I>(ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,reviewId:string)
  :Promise<Readonly<{record:ChangeReviewRecord;preview:ChangePreview}>>{
  return withTenant(ctx,async tx=>{
+  await lockAccessConfigurationTx(tx,ctx.tenantId);
   await server.guardTx(tx,ctx);
   const nominated=await nominateChangeReviewTx(tx,reviewId),stored=nominated.record;
   if(stored.contract!==steps.contract||nominated.part!=='approver'||nominated.approver?.state!=='open'||stored.state!=='prepared'

@@ -27,8 +27,14 @@
  *    read-write transaction of its own.
  * Measured (test/tool-catalogue-db.test.ts): leave.balance 2 transactions (its owner requires Read Committed),
  * leave.preview_application 1. Invalid input sends nothing.
- *  - run(name,input)      a change contract: the input is checked and the answer is "checkpoint required". Nothing
- *                         runs and nothing changes. The checkpoint (slice S3) and the runner (S4) replace this answer.
+ *  - run(name,input)      a change contract, through the checkpoint's prepare step (core/checkpoint/contract-path.ts)
+ *                         as this person's run, at the dial "Ask first": the answer is an "ask me" card (its record id,
+ *                         held, for the product to draw) or a refusal with its reason. Nothing is changed: prepare
+ *                         writes only the review record, and the person confirms on the card, a separate human step.
+ *                         An input that carries a human input (a reason, a decision) is refused; a change whose steps
+ *                         are not built yet answers "checkpoint required" and sends nothing.
+ *                         Read budget: prepare's one transaction (the AI control check, the guards, the owner's
+ *                         preview and the record), counted in test/checkpoint-leave-db.test.ts.
  *
  * What the model can learn from a refusal:
  *  - a name outside the session gets the same answer as a name that does not exist (`unknown_tool`), so these
@@ -43,7 +49,10 @@
  * disclosure step that turns them into ranges and placeholders is wired in slice S4. */
 import {z} from 'zod';
 import {withSharedReadSnapshot} from '../../db/client';
-import {invokePreview,invokeRead,toolByName,type ClassifiedOutput,type ToolContract,type ToolEffect,type ToolReadResult,
+import {AiAllowanceError} from '../../lib/ai/types';
+import {ChangeGuardRefusal,prepareContractChange} from '../checkpoint/contract-path';
+import {ChangeReviewError} from '../checkpoint/record';
+import {HeldValue,invokePreview,invokeRead,toolByName,type ClassifiedOutput,type ToolContract,type ToolEffect,type ToolReadResult,
  type ToolRefusal} from '../tool-contract';
 import type {CatalogueEntry} from './catalogue';
 import {boundSession,type ToolSession} from './caller';
@@ -69,7 +78,7 @@ export const FIXED_TOOLS:readonly FixedToolDefinition[]=Object.freeze([
  definition('describe','One tool\'s input schema, output fields and, for a change, its checkpoint facts.',{name:NAME_PROPERTY},['name']),
  definition('read','Run a read tool with its input. Changes nothing.',{name:NAME_PROPERTY,input:INPUT_PROPERTY},['name']),
  definition('preview','Run a preview tool: what a change would do. Saves nothing.',{name:NAME_PROPERTY,input:INPUT_PROPERTY},['name']),
- definition('run','Ask for a change with a change tool. Changes need the checkpoint, so nothing is changed yet.',{name:NAME_PROPERTY,input:INPUT_PROPERTY},['name']),
+ definition('run','Ask for a change with a change tool. The person confirms it on a card; nothing changes before that.',{name:NAME_PROPERTY,input:INPUT_PROPERTY},['name']),
 ]);
 
 /** The check each fixed tool makes of its own arguments. FIXED_TOOLS above describes the same shapes. */
@@ -88,8 +97,14 @@ export type FixedRefusal=
  |Readonly<{kind:'wrong_effect';effect:ToolEffect;use:'read'|'preview'|'run'}>
  /** The tool's input did not pass its contract's schema. Nothing was called. */
  |Readonly<{kind:'invalid_input';issues:readonly FixedIssue[]}>
- /** A change: it runs only through the checkpoint, which is not built yet. Nothing was called or changed. */
+ /** A change whose checkpoint steps are not built yet. Nothing was called or changed. */
  |Readonly<{kind:'checkpoint_required';changed:false}>
+ /** The checkpoint refused the change: the rule's reason, and the owner's code when its preview refused. Recorded;
+  * nothing was changed. */
+ |Readonly<{kind:'checkpoint_refused';reason:string;code?:string;changed:false}>
+ /** The change could not be asked for now: a guard (the login, the Assistant or module, the AI switch) or the record's
+  * own refusal (busy, admission). Nothing was recorded or changed. */
+ |Readonly<{kind:'checkpoint_unavailable';code:string;changed:false}>
  /** The owner or the database said no, as the kernel types it. */
  |Exclude<ToolRefusal,{kind:'invalid_input'}>;
 export type FindMatch=Readonly<{name:string;effect:ToolEffect;purpose:string}>;
@@ -101,6 +116,9 @@ export type FixedToolReply=
   more:boolean}>
  |Readonly<{ok:true;tool:'describe';entry:CatalogueEntry}>
  |Readonly<{ok:true;tool:'read'|'preview';name:string;output:ClassifiedOutput}>
+ /** The change waits on a card: the person ("ask me") or its approver confirms it there. `card` is the review record's
+  * id, held: the product draws the card with it, a model never reads it. */
+ |Readonly<{ok:true;tool:'run';name:string;answer:'ask_me'|'send_to_approver';reason:string;card:HeldValue;changed:false}>
  |Readonly<{ok:false;tool:FixedToolName|null;name?:string;refusal:FixedRefusal}>;
 
 const isRecord=(value:unknown):value is Record<string,unknown>=>typeof value==='object'&&value!==null&&!Array.isArray(value);
@@ -217,18 +235,40 @@ async function invoke(session:ToolSession,tool:'read'|'preview',args:unknown):Pr
 export const readTool=(session:ToolSession,args:unknown)=>invoke(session,'read',args);
 export const previewTool=(session:ToolSession,args:unknown)=>invoke(session,'preview',args);
 
-/** A change: checked, never run. The checkpoint path (slice S3) and the runner (S4) replace this answer. */
-export function runTool(session:ToolSession,args:unknown):FixedToolReply{
- const {byName}=boundSession(session),parsed=argumentsOf<{name:string;input?:Record<string,unknown>}>('run',args);
- if(!parsed.ok)return parsed.reply;
- const {name,input={}}=parsed.value,found=resolve(byName,name);
- if(!found)return refuse('run',UNKNOWN);
+const RUN_STEP_MAX=100_000;
+const unavailable=(name:string,code:string)=>refuse('run',{kind:'checkpoint_unavailable',code,changed:false},name);
+/** A change, through the checkpoint's prepare step (see the header). Every check up to prepare is synchronous and
+ * sends nothing; a session that openToolSession did not make throws at once. */
+export function runTool(session:ToolSession,args:unknown):Promise<FixedToolReply>{
+ const bound=boundSession(session),parsed=argumentsOf<{name:string;input?:Record<string,unknown>}>('run',args);
+ if(!parsed.ok)return Promise.resolve(parsed.reply);
+ const {name,input={}}=parsed.value,found=resolve(bound.byName,name);
+ if(!found)return Promise.resolve(refuse('run',UNKNOWN));
  const effect=found.entry.effect;
- if(effect!=='change')return refuse('run',{kind:'wrong_effect',effect,use:USE[effect]},name);
+ if(effect!=='change')return Promise.resolve(refuse('run',{kind:'wrong_effect',effect,use:USE[effect]},name));
+ // A human input is the person's, typed on the card: answered as the key the catalogue's schema does not declare.
+ const human=found.contract.change?.humanInputs??[];
+ if(human.some(key=>Object.prototype.hasOwnProperty.call(input,key)))
+  return Promise.resolve(refuse('run',{kind:'invalid_input',issues:Object.freeze([Object.freeze({path:'',code:'unrecognized_keys'})])},name));
  // The contract's own schema, which is pure: no owner, session or database is reached.
  const checked=found.contract.input.safeParse(input);
- if(!checked.success)return refuse('run',{kind:'invalid_input',issues:issuesFor(found.entry.input,zodIssues(checked.error))},name);
- return refuse('run',{kind:'checkpoint_required',changed:false},name);
+ if(!checked.success)return Promise.resolve(refuse('run',{kind:'invalid_input',issues:issuesFor(found.entry.input,zodIssues(checked.error))},name));
+ if(found.contract.change?.steps!=='bound')return Promise.resolve(refuse('run',{kind:'checkpoint_required',changed:false},name));
+ const step=bound.run.nextStep;
+ if(step>RUN_STEP_MAX)return Promise.resolve(unavailable(name,'admission'));
+ bound.run.nextStep=step+1;
+ return prepareContractChange(bound.ctx,found.contract,{runId:bound.run.runId,step,outsideText:bound.run.outsideText},checked.data)
+  .then((prepared):FixedToolReply=>{
+   const {answer,reason}=prepared.record.decision,id=prepared.record.id;
+   if(answer==='ask_me'||answer==='send_to_approver')
+    return Object.freeze({ok:true as const,tool:'run' as const,name,answer,reason,card:new HeldValue('record_id',id),changed:false as const});
+   return refuse('run',{kind:'checkpoint_refused',reason,...(prepared.ownerCode?{code:prepared.ownerCode}:{}),changed:false},name);
+  },(error:unknown)=>{
+   if(error instanceof ChangeGuardRefusal)return unavailable(name,error.code);
+   if(error instanceof ChangeReviewError)return unavailable(name,error.code);
+   if(error instanceof AiAllowanceError)return unavailable(name,'ai_stopped');
+   throw error;
+  });
 }
 
 /** One call of a fixed tool by name, as a provider returns it. A name that is not one of the five is answered as an

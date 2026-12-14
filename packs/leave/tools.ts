@@ -1,10 +1,15 @@
 /**
  * The Leave pack's tool contracts (AI-native rebuild, slice S1 — docs/adr/2026-12-14-ai-native-rebuild.md).
  *
- * The pilot: twelve of the functions `./service` exports, each declared once with core/tool-contract's defineTool.
- * Six reads, one preview and five changes. A contract DESCRIBES a function; it changes nothing about it. Every
- * adapter below ends in one call to the facade's own export as the caller, so the owner's guards and row-level
+ * The pilot: thirteen of the functions `./service` exports, each declared once with core/tool-contract's defineTool.
+ * Six reads, one preview and six changes. A contract DESCRIBES a function; it changes nothing about it. Every read and
+ * preview adapter below ends in one call to the facade's own export as the caller, so the owner's guards and row-level
  * security decide exactly as they do for a page.
+ *
+ * A change has no adapter (slice S3a): it runs only through the checkpoint (core/checkpoint), through its steps in
+ * ./changes.ts, each of which ends in the owner's own function as the caller in the checkpoint's transaction. Its
+ * `revision` is raised whenever its input, effect or facts change; `humanInputs` are the keys only a person gives, on
+ * the card. leave.set_team_minimum has no steps yet (slice S3b), so it cannot be prepared.
  *
  * Server-only, like `./service`, and deliberately not imported by `./index` (the client-safe declaration). It
  * registers with the kernel when it loads, the same wiring as packs/claims/payroll.ts; packs/register-tools.ts is
@@ -36,15 +41,16 @@ import {MyTeamAuthorizationError,assertMyTeamAccess,resolveMyTeamScope} from '..
 import {TOOL_ID_LIST_MAX,defineTool,registerPackTools,type ToolContract,type ToolInternalRule,type ToolRefusalRule} from '../../core/tool-contract';
 import type {DisclosureClass,FieldType,SemanticField} from '../../core/semantic-model/types';
 import {todayInKualaLumpur} from '../../lib/hr-date';
+import {APPLY_STEPS,CANCEL_OWN_REQUEST_STEPS,DECIDE_REQUEST_STEPS,EDIT_OWN_REQUEST_STEPS,REQUEST_CANCELLATION_STEPS} from './changes';
 import {
  CombinedLeaveApplicationTooLongError,CombinedLeaveLimitExceededError,DuplicateLeaveApplicationError,InsufficientLeaveBalanceError,
  InsufficientLeaveBalanceOnSubmitError,LEAVE_TEAM_MINIMUM_MAX,LeaveAdvanceNoticeRequiredError,LeaveApplyNotAllowedError,LeaveBackdatingNotAllowedError,
  LeaveBalanceFrozenError,LeaveCancellationDateInvalidError,LeaveCancellationNotAllowedError,LeaveCancellationTooCloseError,LeaveCancellationTooLateError,
- LeaveDocumentRequiredError,LeaveDurationNotAllowedError,LeaveIneligibleError,LeaveNoDaysInRangeError,LeaveOnBehalfNotAllowedError,
+ LeaveDocumentRequiredError,LeaveDurationNotAllowedError,LeaveEditNotAllowedError,LeaveIneligibleError,LeaveNoDaysInRangeError,LeaveOnBehalfNotAllowedError,
  LeaveOverrideConsentRequiredError,LeaveRemarkRequiredError,LeaveStaleStepError,LeaveTeamMinimumError,LeaveTypeApplicationTooLongError,
  LeaveYearApplicationLimitExceededError,LeaveYearNotOpenError,MissingRejectReasonError,NegativeLeaveBalanceLimitExceededError,
  ReplacementCreditCancellationBlockedError,UnpaidConsentRequiredError,
- actionableLeaveRequests,cancelOwnLeave,decideLeave,leaveTeamPresence,listLeaveTeamMinimums,listOwnLeaveCreditHistory,myCurrentLeaveCards,
+ actionableLeaveRequests,cancelOwnLeave,decideLeave,editLeaveRequest,leaveTeamPresence,listLeaveTeamMinimums,listOwnLeaveCreditHistory,myCurrentLeaveCards,
  myTeamLeaveProjection,previewLeaveDeduction,requestLeave,requestLeaveCancellation,setLeaveTeamMinimum,
 } from './service';
 
@@ -246,7 +252,7 @@ const previewApplication=defineTool({
   f('overrides','list','never','Application rules that would change the request; not offered through this contract.')]},
 });
 
-// ── Changes: declared, not invocable in this slice ───────────────────────────────────────────────────────────────
+// ── Changes: through the checkpoint only (./changes.ts) ──────────────────────────────────────────────────────────
 
 const apply=defineTool({
  name:'leave.apply',pack:'leave',effect:'change',
@@ -254,7 +260,8 @@ const apply=defineTool({
  owner:'packs/leave/service.ts#requestLeave',ownerFunction:requestLeave,
  input:z.strictObject({employmentId:id,leaveTypeId:id,startDate:date,endDate:date,durationType:dayDuration.optional(),
   reason:z.string().min(1).max(TEXT_MAX).optional(),employeeRemark:z.string().min(1).max(TEXT_MAX).optional()}),
- call:(owner,ctx,input)=>owner(ctx,{...input,today:todayInKualaLumpur()}),
+ // The reason and the remark are the person's words: they type them on the card.
+ revision:1,humanInputs:['reason','employeeRemark'],steps:APPLY_STEPS,
  // The owner lets an administrator apply for someone else, so this is not limited to the caller's own leave.
  // Regulated: annual, sick and maternity leave are statutory entitlements.
  // Undo: both ways back belong to the employee alone. cancelOwnLeave and requestLeaveCancellation refuse anyone
@@ -262,7 +269,8 @@ const apply=defineTool({
  // undo what they did: an administrator who applied on someone's behalf cannot, through these contracts.
  facts:{undo:{possible:true,onlyBy:'affected_person',
    how:'Only the employee the leave is for can undo it: they withdraw it while it is pending, or ask for approved dates back, which the leave type\'s rules may refuse. An administrator who applied on someone\'s behalf cannot undo it through these contracts.',
-   with:['leave.cancel_own_request','leave.request_cancellation']},movesMoney:false,affects:'others',regulated:true,alwaysAPerson:null},
+   with:['leave.cancel_own_request','leave.request_cancellation']},movesMoney:false,affects:'others',regulated:true,alwaysAPerson:null,
+  changesControls:false,decision:false},
  output:{shape:'object',audience:'visible_scope',fields:[
   f('leaveRequestId','id','never','Record id of the new request.'),f('submittedEventId','id','never','Record id of the submission event.'),
   f('days','number','minimum','Days applied for.'),f('parentGroupId','id','never','Record id of the group, when the request was split.'),
@@ -287,24 +295,45 @@ const cancelOwnRequest=defineTool({
  purpose:'Withdraw the caller\'s own leave request while it is still pending.',
  owner:'packs/leave/service.ts#cancelOwnLeave',ownerFunction:cancelOwnLeave,
  input:z.strictObject({leaveRequestId:id}),
- call:(owner,ctx,input)=>owner(ctx,{leaveRequestId:input.leaveRequestId}),
+ revision:1,steps:CANCEL_OWN_REQUEST_STEPS,
  facts:{undo:{possible:false,why:'A withdrawn request stays withdrawn. The person can apply again, which is a new request with its own approval.'},
-  movesMoney:false,affects:'self',regulated:false,alwaysAPerson:null},
+  movesMoney:false,affects:'self',regulated:false,alwaysAPerson:null,changesControls:false,decision:false},
  output:{shape:'object',audience:'self',fields:[f('previousStatus','enum','full','What the request was before.',{values:['pending']}),
   f('restoredDays','number','minimum','Days given back to the balance.')]},
  refusals:[refusal('cancellation_not_allowed',LeaveCancellationNotAllowedError),requestNotFound],
+});
+
+const editOwnRequest=defineTool({
+ name:'leave.edit_own_request',pack:'leave',effect:'change',
+ purpose:'Move the dates of the caller\'s own pending full-day leave request, on the same leave type, while it waits for approval.',
+ owner:'packs/leave/service.ts#editLeaveRequest',ownerFunction:editLeaveRequest,
+ input:z.strictObject({leaveRequestId:id,startDate:date,endDate:date,
+  reason:z.string().min(1).max(TEXT_MAX).optional(),employeeRemark:z.string().min(1).max(TEXT_MAX).optional()}),
+ // The reason and the remark are the person's words: they type them on the card. Left out, the request keeps its own.
+ revision:1,humanInputs:['reason','employeeRemark'],steps:EDIT_OWN_REQUEST_STEPS,
+ facts:{undo:{possible:true,onlyBy:'affected_person',how:'Edit the request again with the earlier dates while it is still pending.',with:['leave.edit_own_request']},
+  movesMoney:false,affects:'self',regulated:false,alwaysAPerson:null,changesControls:false,decision:false},
+ output:{shape:'object',audience:'self',fields:[f('leaveRequestId','id','never','Record id of the request.'),
+  f('days','number','minimum','Days the request now deducts.')]},
+ refusals:[refusal('edit_not_allowed',LeaveEditNotAllowedError),refusal('insufficient_balance',InsufficientLeaveBalanceOnSubmitError),
+  refusal('negative_balance_limit',NegativeLeaveBalanceLimitExceededError),refusal('duplicate_application',DuplicateLeaveApplicationError),
+  refusal('advance_notice_required',LeaveAdvanceNoticeRequiredError),refusal('backdating_not_allowed',LeaveBackdatingNotAllowedError),
+  refusal('no_days_in_range',LeaveNoDaysInRangeError),refusal('leave_year_not_open',LeaveYearNotOpenError),refusal('balance_frozen',LeaveBalanceFrozenError),
+  requestNotFound],
 });
 
 const decideRequest=defineTool({
  name:'leave.decide_request',pack:'leave',effect:'change',
  purpose:'Approve or reject a leave request that waits for the caller\'s decision.',
  owner:'packs/leave/service.ts#decideLeave',ownerFunction:decideLeave,
- input:z.strictObject({leaveRequestId:id,decision:z.enum(['approved','rejected']),rejectReason:z.string().min(1).max(TEXT_MAX).optional()}),
- call:(owner,ctx,input)=>owner(ctx,{leaveRequestId:input.leaveRequestId,decision:input.decision,rejectReason:input.rejectReason}),
+ input:z.strictObject({leaveRequestId:id,decision:z.enum(['approved','rejected']).optional(),rejectReason:z.string().min(1).max(TEXT_MAX).optional()}),
+ // ADR-0151: a decision on someone's leave is never the model's. The person picks it, and gives the reason for a
+ // rejection, on the card; a confirm without a decision changes nothing.
+ revision:1,humanInputs:['decision','rejectReason'],steps:DECIDE_REQUEST_STEPS,
  // Money: approving a request that has unpaid days lowers that person's pay in the next payroll. Regulated:
  // annual, sick and maternity leave are statutory, so a rejection can have Employment Act consequences.
  facts:{undo:{possible:false,why:'The decider cannot take a decision back. An approved leave is given back through the cancellation flow or by HR; a rejected one needs a new application.'},
-  movesMoney:true,affects:'others',regulated:true,alwaysAPerson:null},
+  movesMoney:true,affects:'others',regulated:true,alwaysAPerson:null,changesControls:false,decision:true},
  output:{shape:'object',audience:'assigned_approver',fields:[f('status','enum','full','Where the request stands after the decision.',{values:['approved','rejected','pending']}),
   f('advancedTo','label','full','The kind of approver it moved on to, when another step follows.')]},
  // The balance is checked again when the last step approves.
@@ -317,12 +346,12 @@ const requestCancellation=defineTool({
  purpose:'Ask for dates of the caller\'s own approved leave to be cancelled and given back.',
  owner:'packs/leave/service.ts#requestLeaveCancellation',ownerFunction:requestLeaveCancellation,
  input:z.strictObject({leaveRequestId:id,cancelDates:z.array(date).min(1).max(CANCEL_DATES_MAX),reason:z.string().min(1).max(TEXT_MAX).optional()}),
- call:(owner,ctx,input)=>owner(ctx,{leaveRequestId:input.leaveRequestId,cancelDates:input.cancelDates,reason:input.reason,today:todayInKualaLumpur()}),
+ revision:1,humanInputs:['reason'],steps:REQUEST_CANCELLATION_STEPS,
  // Money: where the leave type lets approved leave be cancelled without an approver this takes effect at once, and
  // giving back days that were unpaid changes that person's pay. Regulated: it gives statutory leave back, and the
  // owner refuses dates in a payroll month that is already closed.
  facts:{undo:{possible:false,why:'Cancelled dates go back to the balance. Taking them again is a new application.'},
-  movesMoney:true,affects:'self',regulated:true,alwaysAPerson:null},
+  movesMoney:true,affects:'self',regulated:true,alwaysAPerson:null,changesControls:false,decision:false},
  output:{shape:'object',audience:'self',fields:[f('cancellationRequestId','id','never','Record id of the cancellation request.'),
   f('requestedDays','number','minimum','Days asked back.'),f('status','enum','full','Approved at once, or waiting for approval.',{values:['approved','pending']}),
   f('restoredDays','number','minimum','Days given back, when it was approved at once.')]},
@@ -337,9 +366,10 @@ const setTeamMinimum=defineTool({
  purpose:'Set or clear the "minimum people present" leave setting of one company the caller administers.',
  owner:'packs/leave/service.ts#setLeaveTeamMinimum',ownerFunction:setLeaveTeamMinimum,
  input:z.strictObject({companyId:id,minimum:z.int().min(0).max(LEAVE_TEAM_MINIMUM_MAX).nullable()}),
- call:(owner,ctx,input)=>owner(ctx,{companyId:input.companyId,minimum:input.minimum}),
+ // No steps yet (slice S3b): it cannot be prepared, and run answers that the checkpoint is required.
+ revision:1,
  facts:{undo:{possible:true,how:'Save the earlier number again; the audit event holds the value before and after.',with:['leave.set_team_minimum']},
-  movesMoney:false,affects:'many',regulated:false,alwaysAPerson:null},
+  movesMoney:false,affects:'many',regulated:false,alwaysAPerson:null,changesControls:false,decision:false},
  output:{shape:'object',audience:'admin',fields:[f('companyId','id','never','Record id of the company.'),f('before','integer','full','The minimum before.'),
   f('after','integer','full','The minimum after.'),f('changed','boolean','full','Whether anything changed.')]},
  refusals:[{code:'not_allowed',when:error=>error instanceof LeaveTeamMinimumError&&error.code==='not_allowed'},
@@ -347,7 +377,7 @@ const setTeamMinimum=defineTool({
 });
 
 export const LEAVE_TOOLS:readonly ToolContract[]=Object.freeze([balance,ownCreditHistory,teamAway,requestsToDecide,teamPresenceForRequest,teamMinimums,
- previewApplication,apply,cancelOwnRequest,decideRequest,requestCancellation,setTeamMinimum]);
+ previewApplication,apply,cancelOwnRequest,editOwnRequest,decideRequest,requestCancellation,setTeamMinimum]);
 
 /** Facade functions that are not tools, each listed by name with the reason. Everything else without a contract is
  * on the pending list until it is converted.

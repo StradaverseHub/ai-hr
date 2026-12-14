@@ -87,7 +87,7 @@ export function knobs(world:CheckpointWorld):OwnerKnobs{
 export const TEST_CONTRACT='checkpoint_test.change';
 export function testOwner(k:OwnerKnobs):ChangeOwnerSteps<TestInput>{
  return {
-  contract:TEST_CONTRACT,revision:1,
+  contract:TEST_CONTRACT,revision:1,humanInputs:[],
   get facts(){return {undo:true,movesMoney:false,affects:'self' as const,regulated:false,alwaysAPerson:null,changesControls:false,decision:k.decision};},
   parseInput(value){
    if(typeof value!=='object'||value===null||Array.isArray(value))throw new TypeError('input');

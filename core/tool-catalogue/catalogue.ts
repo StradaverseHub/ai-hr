@@ -5,11 +5,14 @@
  *  - name, pack, effect and the one-line purpose, as declared;
  *  - input: the JSON Schema of the contract's strict zod input, as the person's tools will hand it on. Where zod
  *    emits both a format (uuid, date) and the regular expression behind it, only the format is kept: the expression
- *    costs tokens and says nothing more to a reader, and the contract's own schema still checks every call exactly;
+ *    costs tokens and says nothing more to a reader, and the contract's own schema still checks every call exactly.
+ *    A change's human inputs (slice S3a: a reason, a decision) are left out: a model never gives them, and run
+ *    refuses an input that carries one;
  *  - output: every declared field by path (`credit.status`), with its disclosure class and, where it applies, the
  *    sensitive-label screen. A `never` field is listed, so a reader knows it exists and is never sent; the fields
  *    inside it are not;
- *  - checkpoint: the checkpoint facts of a change, as declared. Null for a read or a preview.
+ *  - checkpoint: the checkpoint facts of a change, as declared, with its revision and the human inputs the person
+ *    gives on the card, in one fixed key order. Null for a read or a preview.
  *
  * Deterministic and stable in order: entries come sorted by name, object keys in the contract's declaration order,
  * and each entry is built once per contract (a contract is frozen). test/tool-catalogue/leave-catalogue.json pins
@@ -20,13 +23,17 @@ import {z} from 'zod';
 import type {DisclosureClass,SemanticField} from '../semantic-model/types';
 import {isToolContract,listTools,type ToolContract,type ToolEffect,type ToolFacts,type ToolOutput} from '../tool-contract';
 
+/** A change's checkpoint facts as the catalogue gives them: the declared facts, then the contract's revision and its
+ * human inputs. */
+export type CatalogueCheckpoint=Readonly<ToolFacts&{revision:number;humanInputs:readonly string[]}>;
+
 /** The root of a contract's input schema: always a closed object. */
 export type CatalogueInputSchema=Readonly<{type:'object';properties:Readonly<Record<string,unknown>>;required:readonly string[];additionalProperties:false}>;
 export type CatalogueField=Readonly<{path:string;disclosure:DisclosureClass;screen?:'sensitive_label'}>;
 export type CatalogueEntry=Readonly<{name:string;pack:string;effect:ToolEffect;purpose:string;input:CatalogueInputSchema;
  output:Readonly<{shape:ToolOutput['shape'];fields:readonly CatalogueField[]}>;
  /** The checkpoint facts of a change; null for a read or a preview. */
- checkpoint:ToolFacts|null}>;
+ checkpoint:CatalogueCheckpoint|null}>;
 
 /** A contract whose input cannot be written as a closed JSON Schema object. A build failure, never a run-time path:
  * the catalogue snapshot test builds every registered contract. */
@@ -56,7 +63,8 @@ function schemaNode(node:unknown):unknown{
  return out;
 }
 
-/** The JSON Schema of a contract's input: what the contract's own zod schema accepts, as a closed object. */
+/** The JSON Schema of a contract's input: what the contract's own zod schema accepts, as a closed object, without a
+ * change's human inputs. */
 export function inputJsonSchema(contract:ToolContract):CatalogueInputSchema{
  let generated:unknown;
  try{generated=JSON.parse(JSON.stringify(z.toJSONSchema(contract.input,{target:'draft-07',io:'input',unrepresentable:'throw',cycles:'throw',reused:'inline'})));}
@@ -67,7 +75,9 @@ export function inputJsonSchema(contract:ToolContract):CatalogueInputSchema{
  const required:unknown=root.required??[];
  if(!Array.isArray(required)||!required.every(key=>typeof key==='string'&&Object.prototype.hasOwnProperty.call(root.properties,key)))
   throw new ToolCatalogueError(contract.name,'its input lists a required key it does not declare');
- return {type:'object',properties:root.properties,required:required as string[],additionalProperties:false};
+ const human=new Set(contract.change?.humanInputs??[]);
+ const properties=Object.fromEntries(Object.entries(root.properties).filter(([key])=>!human.has(key)));
+ return {type:'object',properties,required:(required as string[]).filter(key=>!human.has(key)),additionalProperties:false};
 }
 
 function outputFields(fields:readonly SemanticField[],prefix:string,out:CatalogueField[]):CatalogueField[]{
@@ -78,6 +88,12 @@ function outputFields(fields:readonly SemanticField[],prefix:string,out:Catalogu
   if(field.of&&field.disclosure!=='never')outputFields(field.of,path,out);
  }
  return out;
+}
+
+/** The facts in one fixed key order, whatever order a contract declares them in. */
+function checkpointOf(facts:ToolFacts,revision:number,humanInputs:readonly string[]):CatalogueCheckpoint{
+ return JSON.parse(JSON.stringify({undo:facts.undo,movesMoney:facts.movesMoney,affects:facts.affects,regulated:facts.regulated,
+  alwaysAPerson:facts.alwaysAPerson,changesControls:facts.changesControls,decision:facts.decision,revision,humanInputs})) as CatalogueCheckpoint;
 }
 
 const ENTRIES=new WeakMap<ToolContract,CatalogueEntry>();
@@ -92,7 +108,7 @@ export function catalogueEntry(contract:ToolContract):CatalogueEntry{
  if(known)return known;
  const entry:CatalogueEntry=deepFreeze({name:contract.name,pack:contract.pack,effect:contract.effect,purpose:contract.purpose,input:inputJsonSchema(contract),
   output:{shape:contract.output.shape,fields:outputFields(contract.output.fields,'',[])},
-  checkpoint:contract.facts?JSON.parse(JSON.stringify(contract.facts)) as ToolFacts:null});
+  checkpoint:contract.facts&&contract.change?checkpointOf(contract.facts,contract.change.revision,contract.change.humanInputs):null});
  ENTRIES.set(contract,entry);
  return entry;
 }
