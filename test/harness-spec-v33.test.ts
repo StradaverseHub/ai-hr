@@ -2,8 +2,9 @@
  * disclosurePolicy section: a type's name leaves only when no type marked sensitive shows it, and a strict turn (its
  * chat's company, or a strict company the caller administers) sends no person's or type's name (core/harness/disclosure.ts,
  * core/harness/turn-disclosure.ts). The person's notice is a translated messages key (aiCentre.conversation.privacy),
- * not part of the spec. v33 was not released when the part B review changed it, so it was amended in place (the digest
- * below is the amended one, recomputed outside the repository and checked here). Nothing else changes: no instruction
+ * not part of the spec. v33 was not released when the part B review changed it, so it was amended in place, and again
+ * after the S6b follow-up review of 15 December 2026 (rule 2: tenantStrictTypeNames and typeNameArguments). The digest
+ * below is the twice-amended one, recomputed outside the repository and checked here. Nothing else changes: no instruction
  * line, gate pattern, budget, offer, disclosure class or typedNames entry, and every earlier digest is kept. The behaviour
  * is in test/harness-type-marks.test.ts and test/harness-turn-disclosure-db.test.ts. */
 import {readFileSync} from 'node:fs';
@@ -12,8 +13,8 @@ import {HARNESS_SPEC,HARNESS_SPEC_DIGESTS,harnessSpecDigest} from '../core/harne
 import {AI_TYPE_NAMES_MAX} from '../core/ai-sensitivity';
 import {v32ShapedSpec,v33ShapedSpec} from './harness-spec-shapes';
 
-const DISCLOSURE_POLICY={rule:1,typeNames:'ai_sensitive_mark',maxTypeNames:20_000,onReadFailure:'strict_no_type_names',
- strictScope:'chat_company_or_administered',strictTypeNames:'none',
+const DISCLOSURE_POLICY={rule:2,typeNames:'ai_sensitive_mark',maxTypeNames:20_000,onReadFailure:'strict_no_type_names',
+ strictScope:'chat_company_or_administered',strictTypeNames:'none',tenantStrictTypeNames:'none',typeNameArguments:'declared_inputs',
  strictNote:'No name is sent to you in this turn: every person\'s name, in the person\'s words or in what a tool returns, and every leave, claim or pay item type\'s name a tool returns is a placeholder such as {{T1}}. Write the same placeholder wherever you refer to that name, and never ask for or guess it.'};
 
 describe('spec v33',()=>{
@@ -26,7 +27,7 @@ describe('spec v33',()=>{
   const v33=v33ShapedSpec();
   expect(v33).toEqual({...v32,version:33,disclosurePolicy:DISCLOSURE_POLICY});
   expect(harnessSpecDigest(v33)).toBe(HARNESS_SPEC_DIGESTS[33]);
-  expect(HARNESS_SPEC_DIGESTS[33]).toBe('412b14b85e603ce813254b471006bcc7dd65ca3053df4587ff45551c9de2f2fb');
+  expect(HARNESS_SPEC_DIGESTS[33]).toBe('6d63cc3560e82a360a998147f4efa93b71bc399c3b283cee44b349561674c1b5');
   expect(HARNESS_SPEC.disclosurePolicy).toEqual(DISCLOSURE_POLICY);
  });
  it('adds no instruction line and leaves the gate, the budgets, the offer, the disclosure section and the typed names as they were',()=>{

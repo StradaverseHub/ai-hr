@@ -20,7 +20,9 @@
  * placeholder for that name throughout the turn, so the model can still count and group by it. No word list is
  * consulted. On a strict turn (the chat's company, or a strict company the caller administers, sends no names) no type
  * name is released and every `name` field becomes a placeholder, in the administered scope or not; names in the
- * person's own words already are (S6a). Undeclared keys are removed (fail closed), at any depth, unless they are spec
+ * person's own words already are (S6a). While any company of the tenant is strict, the turn's policy releases no type
+ * name either (./turn-disclosure.ts; S6b follow-up of 15 December 2026). A type name's placeholder the model hands back
+ * in a tool call goes back to the name only in an input the tool declares as a type name (toolArguments). Undeclared keys are removed (fail closed), at any depth, unless they are spec
  * envelope keys or containers, whose children are judged in turn; every removal is listed for the trace. Context tools
  * have no entity: their product vocabulary passes, except the paths the semantic model lists as type names
  * (CONTEXT_TYPE_NAME_PATHS), which are screened like a `screen` field. In every case a string that is an internal
@@ -41,7 +43,8 @@ export function typeNameKey(value:string):string{return value.normalize('NFKC').
 /** S6b: what one turn may send of type names and of people's names. Read once at the turn's start (./turn-disclosure.ts)
  * and given to every disclosure of that turn. */
 export type TurnDisclosure=Readonly<{
- /** typeNameKey of each name a field screened as a type name may send: a name that no type marked sensitive shows. */
+ /** typeNameKey of each name a field screened as a type name may send: a name that no type marked sensitive shows.
+  * Empty while any company of the tenant is strict. */
  releasedTypeNames:ReadonlySet<string>;
  /** The turn sends no names: every name field and every type name leaves as a placeholder. */
  strict:boolean;
@@ -110,13 +113,33 @@ export class DisclosureLedger{
   const key=typeNameKey(value),known=this.byTypeName.get(key);if(known)return known;
   const placeholder=this.text(value,tool,path);this.byTypeName.set(key,placeholder);this.typeNamePlaceholders.add(placeholder);return placeholder;
  }
- /** S6a: typed-name placeholders in a tool call's arguments, back to the words the person typed. S6b review: a type
-  * name's placeholder goes back to the name a tool returned this turn, so a follow-up read (explain_leave_entitlement for
-  * a marked leave type) receives the type's name; its owner runs as the caller, who already saw it. Any other placeholder
-  * a tool issued, or one this turn never issued, is left as it is. */
+ /** S6a: typed-name placeholders in a tool call's arguments, back to the words the person typed. Any other placeholder,
+  * a type name's included, or one this turn never issued, is left as it is. */
  typedText(text:string):string{
+  return text.replace(TEXT_PLACEHOLDER,key=>{const row=this.texts.get(key);return row&&row.tool===HARNESS_SPEC.typedNames.source?row.value:key;});
+ }
+ /** S6b review, narrowed by its follow-up (15 December 2026): in an input that names a type, a type name's placeholder
+  * also goes back to the name a tool returned this turn, so a follow-up read (explain_leave_entitlement for a marked
+  * leave type) finds the type; its owner runs as the caller, who already saw it. A person's placeholder a tool issued, or
+  * one this turn never issued, is left as it is. */
+ typeNameText(text:string):string{
   return text.replace(TEXT_PLACEHOLDER,key=>{const row=this.texts.get(key);
    return row&&(row.tool===HARNESS_SPEC.typedNames.source||this.typeNamePlaceholders.has(key))?row.value:key;});
+ }
+ /** The arguments a tool's owner receives for the model's `input`: typed-name placeholders go back to the person's words
+  * everywhere (typedText); a type name's placeholder goes back to the name only at `typeNamePaths`, the dotted paths of
+  * the inputs the tool declares as type names (core/harness/tools.ts ToolBinding.typeNameInputs), and stays a
+  * placeholder anywhere else. Text an owner selects by (a handbook topic, a guidance query) therefore never ties its
+  * answer to a name the model may not read, on any turn. The input is copied, never changed. */
+ toolArguments(input:unknown,typeNamePaths:readonly string[]):unknown{
+  const declared=new Set(typeNamePaths);
+  const walk=(value:unknown,path:string):unknown=>{
+   if(typeof value==='string')return declared.has(path)?this.typeNameText(value):this.typedText(value);
+   if(Array.isArray(value))return value.map(item=>walk(item,path+'[]'));
+   if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([key,child])=>[key,walk(child,path?path+'.'+key:key)]));
+   return value;
+  };
+  return walk(input,'');
  }
  resolveHandle(key:string):string|null{return this.handles.get(key)?.value??null;}
 }

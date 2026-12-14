@@ -19,6 +19,7 @@ describe('spec v34',()=>{
   expect(harnessSpecDigest(v33)).toBe(HARNESS_SPEC_DIGESTS[33]);
   expect(HARNESS_SPEC).toEqual({...v33,version:34,stream:STREAM});
   expect(HARNESS_SPEC.version).toBe(34);expect(harnessSpecDigest()).toBe(HARNESS_SPEC_DIGESTS[34]);
+  expect(HARNESS_SPEC_DIGESTS[34]).toBe('87fff822db692f71b18d91ba33146d94dd9778f1440e538ea7c72337e3d36fda');
   expect(Object.keys(HARNESS_SPEC_DIGESTS).map(Number).at(-1)).toBe(34);
  });
  it('sends the model nothing new: the instructions, gate, budgets, offer, disclosure, typed names and disclosure policy are v33\'s',()=>{

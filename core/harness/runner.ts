@@ -61,7 +61,7 @@ import {modelSide,restoreFigures} from './restore';
 import {HARNESS_SPEC,harnessSpecDigest} from './spec';
 import {invalidInput,nativeToolProvider,type ToolBinding,type ToolProvider,type ToolScope} from './tools';
 import type {BudgetExhausted,PrivacyNotice,TraceCall,TraceRetry,TraceTiming,TurnHalt,TurnTrace} from './trace';
-import {mapStrings,sendForm,TypedNames} from './typed-names';
+import {sendForm,TypedNames} from './typed-names';
 
 /** Enables the runner inside a test process only. In production the runner runs only with a permit from the
  * per-tenant conversation switch (./permit.ts), wired after the ADR-0169 §5.1 owner sign-off of 2 November 2026. */
@@ -385,11 +385,13 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
    if(seen.has(key)){repeats++;if(repeats>=S.repeatCall.forceFinalAfter)forceFinal=true;record('repeat',{ok:false,message:'Already retrieved above in this turn; use that result.'});continue;}
    seen.add(key);
    // S6a: a typed-name placeholder in the arguments goes back to the words the person typed, so the owner (which runs as
-   // the caller and already has those words) receives a name, never a placeholder. The arguments are checked against the
-   // tool's schema after that, so the owner never receives text its schema did not see (a name longer than its
-   // placeholder cannot pass a length limit). Then record handles go back to the ids they stand for, only when this
-   // turn issued them to this caller.
-   let unknownHandle=false;const resolved=mapStrings(input,text=>ledger.typedText(text)) as Record<string,unknown>;
+   // the caller and already has those words) receives a name, never a placeholder. S6b follow-up: a type name's
+   // placeholder goes back to the name only in an input the tool declares as a type name (binding.typeNameInputs), and
+   // stays a placeholder anywhere else, so no owner selects its answer by a name the model may not read. The arguments
+   // are checked against the tool's schema after that, so the owner never receives text its schema did not see (a name
+   // longer than its placeholder cannot pass a length limit). Then record handles go back to the ids they stand for,
+   // only when this turn issued them to this caller.
+   let unknownHandle=false;const resolved=ledger.toolArguments(input,binding.typeNameInputs?.(input)??[]) as Record<string,unknown>;
    const problem=invalidInput(binding.spec.inputSchema as Record<string,unknown>,resolved);
    if(problem){record('invalid_input',{ok:false,message:'Invalid arguments: '+problem+'.'});continue;}
    for(const name of binding.identifierInputs){if(resolved[name]===undefined)continue;const handle=ledger.handles.get(String(resolved[name]));

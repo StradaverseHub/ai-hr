@@ -18,7 +18,8 @@
 -- 3. One strict-disclosure setting per company (the decision record says per company; coordinator ruling, 14 December
 --    2026), keyed (tenant_id, company_id): no row means off (ruling 2). A turn counts as strict when its chat's company is
 --    strict or a strict company is one the caller administers by app.is_admin_for, the predicate that decides whose
---    names an administrator's turn may send (core/ai-sensitivity.ts strictDisclosureForChatTx).
+--    names an administrator's turn may send (core/ai-sensitivity.ts readTurnStrictnessTx). The same read says whether
+--    any company of the tenant is strict; while one is, no turn sends a type's name.
 --    The setting lives in a private table with no application grant, read and written through two definers: anyone in
 --    the tenant reads which companies are strict (the AI turn needs it); only a current group administrator, as a
 --    person (never an agent), changes it.
@@ -37,8 +38,9 @@
 -- Small catalogue tables only: each ADD COLUMN with a constant default is a catalogue change (no table rewrite) that
 -- holds its table's ACCESS EXCLUSIVE lock until commit, as any ADD COLUMN does; replacing the trigger in place (CREATE OR
 -- REPLACE, same name, so the same firing order) needs no wider lock than that. The backfill updates only the matching
--- rows (the new trigger condition keeps their rule versions). Each new index is built in the transaction, holding a SHARE
--- lock on its small table while it builds. The Access configuration lock is not taken.
+-- rows (the new trigger condition keeps their rule versions). Each new index is built later in the same transaction,
+-- after its table's ADD COLUMN, so the build runs under the ACCESS EXCLUSIVE lock that table already holds until commit
+-- and takes no further lock. The Access configuration lock is not taken.
 DO $guard$
 BEGIN
  IF EXISTS(SELECT 1 FROM pg_attribute a

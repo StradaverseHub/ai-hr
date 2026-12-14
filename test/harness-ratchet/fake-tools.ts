@@ -1,7 +1,7 @@
 /** Fictional tool bindings for harness tests that need no database. Same names and input schemas as the real
  * offer (reads from the semantic model, context tools from core/product-context), fixed fictional outputs,
  * and a log of exactly what each owner was asked to run. The runner's gate and offer policy still apply. */
-import type {ToolBinding,ToolProvider,ToolRun} from '../../core/harness/tools';
+import {SUGGEST_TYPE_NAME_DETAILS,typeNameInputsOf,type ToolBinding,type ToolProvider,type ToolRun} from '../../core/harness/tools';
 import {contextToolSpecs} from '../../core/semantic-model/generate';
 import {SEMANTIC_READS} from '../../core/semantic-model/entities';
 import {CONTEXT_TOOL_SPECS} from '../../core/product-context/tools';
@@ -52,16 +52,19 @@ export const FAKE_RELEASED_TYPE_NAMES=Object.freeze(['Annual Leave','Annual','Un
 export function fakeTools(options:Readonly<{admin?:boolean;outputs?:Outputs;poisonLeaveType?:string;disclosure?:TurnDisclosure}>={}):{provider:ToolProvider;dispatched:Dispatch[]}{
  const dispatched:Dispatch[]=[];
  const outputs:Outputs={...DEFAULT_OUTPUTS,...(options.poisonLeaveType?{my_leave_balances:()=>balances(options.poisonLeaveType)}:{}),...options.outputs};
- const bind=(name:string,kind:ToolBinding['kind'],spec:AiToolSpec,entity:ToolBinding['entity'],identifierInputs:readonly string[]):ToolBinding=>({name,kind,spec,entity,identifierInputs,
+ // S6b follow-up: the same type-name inputs as the real bindings (core/harness/tools.ts), so a placeholder goes back to a
+ // name exactly where it would in production.
+ const bind=(name:string,kind:ToolBinding['kind'],spec:AiToolSpec,entity:ToolBinding['entity'],identifierInputs:readonly string[],typeNames:readonly string[]=[]):ToolBinding=>({name,kind,spec,entity,identifierInputs,
+  typeNameInputs:()=>typeNames,
   async run(input){dispatched.push({tool:name,input:{...input}});const output=outputs[name];
    if(name==='suggest_action'&&!output)return input.action==='leave.apply'?{ok:true,content:{suggested:true,action:'leave.apply',reviewRoute:'/assistant/leave',inlineCard:true},suggestion:{action:'leave.apply',reviewRoute:'/assistant/leave',inlineCard:true}}
     :{ok:false,refusal:'not_available',content:{suggested:false,reason:'not_available'}};
    return output?output(input):{ok:true,content:{ok:true,rows:[],truncated:false,totalRows:0}};}});
- const reads=contextToolSpecs().map(spec=>{const read=SEMANTIC_READS.find(row=>row.name===spec.name)!;return bind(spec.name,'read',spec,read.entity,read.input.filter(input=>input.identifier).map(input=>input.name));});
+ const reads=contextToolSpecs().map(spec=>{const read=SEMANTIC_READS.find(row=>row.name===spec.name)!;return bind(spec.name,'read',spec,read.entity,read.input.filter(input=>input.identifier).map(input=>input.name),typeNameInputsOf(read));});
  const context=(['product_destinations','product_guidance','available_actions','approval_queue',...(options.admin?['setup_readiness','company_setup'] as const:[])] as const)
   .map(name=>bind(name,'context',CONTEXT_TOOL_SPECS[name],null,[]));
  const disclosure=options.disclosure??openDisclosure(...FAKE_RELEASED_TYPE_NAMES,...(options.poisonLeaveType?[options.poisonLeaveType]:[]));
- const provider:ToolProvider=async(_ctx,_scope,actions)=>({bindings:[...context,...reads,...(actions?[bind('suggest_action','suggest',SUGGEST_SPEC,'suggested_action',[])]:[])],
+ const provider:ToolProvider=async(_ctx,_scope,actions)=>({bindings:[...context,...reads,...(actions?[bind('suggest_action','suggest',SUGGEST_SPEC,'suggested_action',[],SUGGEST_TYPE_NAME_DETAILS)]:[])],
   reviewRoutes:['/assistant/leave'],destinations:['/leave','/me/payslip','/assistant','/approvals'],disclosure});
  return{provider,dispatched};
 }
