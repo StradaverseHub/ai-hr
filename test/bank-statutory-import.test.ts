@@ -118,6 +118,29 @@ describe('0db97f14 · the merged writer',()=>{
   expect(row).toMatchObject({zakatActive:true,zakatFixed:'25.00',tp3Year:2026,bankName:'Maybank',customHolderName:'Holder Name'});
  });
 
+ // Board f9b437f4 — the PERKESO entry date that decides a foreign worker's Auto SOCSO category: a real date no later
+ // than today, round-tripped through the merged writer, and kept by a later file that does not name it.
+ it('f9b437f4 · "Date first registered with PERKESO" is a dated cell the merged writer keeps unless a file names it',async()=>{
+  const e=await seedEmployee(5,'BS005');
+  const caption=personnelColumnLabel('perkeso_first_registered_on','employee');
+  expect(caption).toBe('Date first registered with PERKESO');
+  for(const bad of ['2023-02-30','23/04/2019','2999-01-01']){
+   const preview=await validateSectionImport(a,{section:'bank_statutory',records:[{employee_code:'BS005',perkeso_first_registered_on:bad}]});
+   expect(preview.rows[0].ok,bad).toBe(false);
+   expect(preview.rows[0].errors,bad).toContain(`${caption}: enter a real date as YYYY-MM-DD, no later than today`);
+  }
+  expect((await statutoryRow(e.personId)).perkesoFirstRegisteredOn).toBeNull();
+  const first=await upload(a,['employee_code','perkeso_first_registered_on'],[['BS005','2019-04-23']]);
+  expect(first,JSON.stringify(first)).toMatchObject({updated:1,failed:[],fileErrors:[]});
+  expect((await statutoryRow(e.personId)).perkesoFirstRegisteredOn).toBe('2019-04-23');
+  expect((await stateOf(e.id)).perkeso_first_registered_on).toBe('2019-04-23');
+  const again=await validateSectionImport(a,{section:'bank_statutory',records:[{employee_code:'BS005',perkeso_first_registered_on:'2019-04-23'}]});
+  expect(again.rows[0].verdict).toBe('skip');
+  const other=await upload(a,['employee_code','socso_category'],[['BS005','first']]);
+  expect(other,JSON.stringify(other)).toMatchObject({updated:1,failed:[],fileErrors:[]});
+  expect(await statutoryRow(e.personId)).toMatchObject({socsoCategory:'first',perkesoFirstRegisteredOn:'2019-04-23'});
+ });
+
  it('invalid Yes/No, category and EPF election values give row errors that name the column',async()=>{
   await seedEmployee(3,'BS003');
   const preview=await validateSectionImport(a,{section:'bank_statutory',records:[
