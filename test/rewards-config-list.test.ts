@@ -12,13 +12,15 @@ import { cancelRewardReviewTx, cancelRewardReview, createRewardUnit, decideRewar
 import { defaultPolicy, emptyFacts, type RewardRole } from '../packs/rewards/model';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { keepCarriedRewardsAdmin } from './helpers/rewards-owner';
-import { createPinnedHrDay } from './helpers/pinned-hr-day';
+import { createDatabaseHrDay, eventHrDay } from './helpers/database-hr-day';
 
 beforeAll(migrateRewardMembershipFixture);
-// One HR day per case, read once from the HR date owner (test/helpers/pinned-hr-day.ts): the service reads
-// todayInKualaLumpur() when called, so a day captured at module load is a day behind it after Kuala Lumpur midnight.
-const hrDay = createPinnedHrDay();
+// One HR day per case: the service reads todayInKualaLumpur() when called, so a day captured at module load is a day
+// behind it after Kuala Lumpur midnight. The day is the database's and no case runs over its midnight
+// (test/helpers/database-hr-day.ts): SQL dates the cancellation (domain_event.occurred_at) and checks seats by its own day.
+const hrDay = createDatabaseHrDay({ longestCaseMs: 120_000 });
 let today: string, year: number;
+beforeEach(async context => { today = await hrDay.pin(context); year = Number(today.slice(0, 4)); }, hrDay.hookTimeoutMs);
 afterEach(() => hrDay.release());
 const addDays = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 describe('Rewards configuration list (7a8102a7) and review cancellation (62e743ed)', () => {
@@ -27,7 +29,6 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
   const view = () => getRewardUnit(admin, unitId);
   const row = async (who = admin) => (await listRewardUnits(who, [b.companyId])).find(r => r.id === unitId)!;
   beforeEach(async () => {
-    today = hrDay.pin(); year = Number(today.slice(0, 4));
     await resetDb(); b = await seedBase(); await setModule(b.tenantId, 'rewards', 'active'); admin = await entitledCtx(b);
     const [adminPerson] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Fictional Rewards administrator', primaryEmail: 'administrator@rewards-config.test' }).returning();
     await owner.db.update(schema.appUser).set({ personId: adminPerson.id }).where(eq(schema.appUser.id, admin.userId!));
@@ -129,7 +130,24 @@ describe('Rewards configuration list (7a8102a7) and review cancellation (62e743e
     await expect(decideRewardUnit(actors.bg!, unitId, v.unit.revision, 'approve', 'Approving a cancelled review')).rejects.toThrow();
     await expect(cancelRewardReview(admin, unitId, v.unit.revision, 'Cancel it a second time')).rejects.toThrow('can no longer be cancelled');
     const r = await row();
-    expect(r).toMatchObject({ status: 'withdrawn', canCancel: false, seat: null, cancellation: { on: today, reason: 'Unit merged into another review', by: 'Fictional Rewards administrator' } });
+    // The day PostgreSQL stamped on the cancellation event, converted by PostgreSQL; on the case's day by the fence.
+    const cancelledOn = await eventHrDay(unitId, 'reward-unit.cancelled');
+    expect(cancelledOn).toBe(today);
+    expect(r).toMatchObject({ status: 'withdrawn', canCancel: false, seat: null, cancellation: { on: cancelledOn, reason: 'Unit merged into another review', by: 'Fictional Rewards administrator' } });
+  });
+
+  it('dates a cancellation by the Kuala Lumpur day of the instant PostgreSQL stamped, on both sides of its midnight', async () => {
+    await cancelRewardReview(admin, unitId, await submit(), 'Unit merged into another review');
+    // occurred_at is the cancelling transaction's now(); a Node clock pin cannot move it. Placed one millisecond either
+    // side of Kuala Lumpur midnight (16:00 UTC), the list names the stamp's own day, read back from PostgreSQL.
+    const stampedAt = async (at: string) => {
+      await owner.db.update(schema.domainEvent).set({ occurredAt: new Date(at) }).where(and(eq(schema.domainEvent.aggregateId, unitId), eq(schema.domainEvent.eventType, 'reward-unit.cancelled')));
+      return { listed: (await row()).cancellation?.on, stamped: await eventHrDay(unitId, 'reward-unit.cancelled') };
+    };
+    expect(await stampedAt(`${today}T15:59:59.999Z`)).toEqual({ listed: today, stamped: today });
+    // A cancellation stamped at 00:00 Kuala Lumpur belongs to the next day: an expectation built on the case's Node day
+    // (the old `on: today`) fails here exactly as it did when a gate's cancel ran after midnight.
+    expect(await stampedAt(`${today}T16:00:00.000Z`)).toEqual({ listed: addDays(today, 1), stamped: addDays(today, 1) });
   });
 
   it('rolls back cancellation, decision and audit when the custody transaction fails', async () => {

@@ -23,14 +23,16 @@ import { timeInKualaLumpur, todayInKualaLumpur } from '../lib/hr-date';
 import { addCalendarDays } from '../lib/hr-date-calendar';
 import en from '../messages/en.json';
 import { keepCarriedRewardsAdmin } from './helpers/rewards-owner';
-import { createPinnedHrDay } from './helpers/pinned-hr-day';
+import { createDatabaseHrDay } from './helpers/database-hr-day';
 
 beforeAll(migrateRewardMembershipFixture);
-// One HR day per case, read once from the HR date owner (test/helpers/pinned-hr-day.ts). The board reads
-// todayInKualaLumpur() when it is called; a day captured at module load drifted a whole day from it when a
-// gate crossed Kuala Lumpur midnight (16:00 UTC) between load and assertion (gate 49325417118).
-const hrDay = createPinnedHrDay(), shift = hrDay.day;
+// One HR day per case. The board reads todayInKualaLumpur() when it is called; a day captured at module load
+// drifted a whole day from it when a gate crossed Kuala Lumpur midnight (16:00 UTC) between load and assertion
+// (gate 49325417118). SQL also checks the proxy's one-day window and dates off-cycle stages from decisions it
+// stamps, so the day is the database's and no case runs over its midnight (test/helpers/database-hr-day.ts).
+const hrDay = createDatabaseHrDay({ longestCaseMs: 90_000 }), shift = hrDay.day;
 let today: string, year: number;
+beforeEach(async context => { today = await hrDay.pin(context); year = Number(today.slice(0, 4)); }, hrDay.hookTimeoutMs);
 afterEach(() => hrDay.release());
 type Seat = Exclude<RewardRole, 'gr'> | 'grOnly' | 'payrollOnly';
 const OK = 'Reviewed recommendations';
@@ -77,7 +79,6 @@ describe('Rewards approvals board, posting authority and reward calendar', () =>
   const decisions = async (id: string) => owner.db.select().from(schema.rewardDecision).where(eq(schema.rewardDecision.unitId, id)).orderBy(asc(schema.rewardDecision.createdAt), asc(schema.rewardDecision.id));
 
   beforeEach(async () => {
-    today = hrDay.pin(); year = Number(today.slice(0, 4));
     await resetDb(); b = await seedBase(); await setModule(b.tenantId, 'rewards', 'active'); admin = await entitledCtx(b);
     const ap = await person('admin');
     await owner.db.update(schema.appUser).set({ personId: ap.id }).where(eq(schema.appUser.id, admin.userId!));
@@ -414,7 +415,7 @@ describe('Rewards approvals board, posting authority and reward calendar', () =>
     it('keeps one HR day for a case started a second before Kuala Lumpur midnight; Due itself moves at that midnight', async () => {
       // Gate 49325417118 captured the day at load and read the board after 16:00 UTC, already the next Kuala
       // Lumpur day. Started at 15:59:59 UTC, a case is pinned to its HR day's noon, twelve hours from midnight.
-      const day = hrDay.pin(new Date(`${today}T15:59:59Z`));
+      const day = hrDay.pinAt(new Date(`${today}T15:59:59Z`));
       expect([day, timeInKualaLumpur()]).toEqual([today, '12:00']);
       const id = await unit('MIDNIGHT', [{ salary: 5000 }]);
       await submit(id);

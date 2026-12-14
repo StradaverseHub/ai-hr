@@ -3,7 +3,7 @@ import {setRewardMember as grantCheckedFixtureSeat} from './rewards-access-fixtu
 import {migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
 import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {and,asc,eq,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
@@ -14,11 +14,16 @@ import {pgSqlState} from '../lib/db-error';
 import {hireEmployee,transferEmploymentCompanyTx} from '../core/org';
 import {getRewardConfiguration,getRewardUnit,previewRewardAccessChange,saveRewardAccessChange,decideRewardAccessRequest,rewardAccessRequests,rewardAccessAdministration,rewardAccessSuspensionRecipients,setRewardMember,confirmRewardGovernance} from '../packs/rewards/service';
 import {migrateTestDb,resetDb,seedBase,setModule,entitledCtx,createAppUser,owner,closeAll,type Base} from './harness';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {sweepRewardAccessRequestLapses} from '../packs/rewards/access-leaver-sweep';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 let b:Base,admin:SessionContext,requester:SessionContext,checker:SessionContext,target:SessionContext,unitId:string,bu:string,employmentId:string;
-const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
+// One database HR day per case (test/helpers/database-hr-day.ts). SQL checks access windows, hire and notice dates against
+// its own day when called (valid_to = today, hired tomorrow): a day read in Node at module load, or a case running over
+// Kuala Lumpur midnight, put the fixture on one day and PostgreSQL's check on the next.
+const hrDay=createDatabaseHrDay();
+let today:string,year:number;
 beforeAll(migrateRewardMembershipFixture);afterAll(closeAll);
+beforeEach(async context=>{today=await hrDay.pin(context);year=Number(today.slice(0,4));},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 async function account(name:string,role:'hr_admin'|'employee'|'super_admin'='employee'){
  const [person]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:name,primaryEmail:randomUUID()+'@access.test'}).returning();
  const userId=await createAppUser(b.tenantId,person.id,role);
