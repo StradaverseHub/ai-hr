@@ -85,6 +85,8 @@ describe('the card the renderer reads',()=>{
    {...ASK,href:'//elsewhere.example'},{...ASK,href:'https://elsewhere.example/leave'},{...ASK,href:'/leave\\x'},{...ASK,href:'/'+'x'.repeat(300)},
    {...ASK,humanInputs:'decision'},{...ASK,view:null},{...ASK,view:{...ASK.view,startDate:'18 Dec'}},{...ASK,view:{...ASK.view,cancelDates:['2026-12-18'],otherDates:['a']}},
    {...ASK,view:{...ASK.view,recommendation:{verdict:'approve',failedRules:[]}}},{...ASK,view:{...ASK.view,remarkRequired:'no'}},
+   // Only the recommender's own checks: the panel names each by its key.
+   {...ASK,view:{...ASK.view,recommendation:{verdict:'needs_review',failedRules:[{check:'made_up_check',blocking:false,ruleVersion:null}]}}},
    {...ASK,view:{...ASK.view,reason:'x'.repeat(2001)}},{...REFUSAL,code:null}];
   for(const value of bad)expect(isChatChangeCard(value),JSON.stringify(value).slice(0,120)).toBe(false);
   expect(MAX_CHANGE_CARDS).toBe(8);
