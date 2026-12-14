@@ -20,6 +20,7 @@ import {storedTrace} from '../core/harness/trace-persistence';
 import {TypedNameFailure,TypedNames,findTypedNames,mapStrings,typedNameKey} from '../core/harness/typed-names';
 import type {ToolRun} from '../core/harness/tools';
 import {gateTurn} from '../lib/product-context/request-gate';
+import {ASSISTANT_COMPLEX_BASELINE,ASSISTANT_PARITY_ACTIONS,ASSISTANT_PRODUCTION_BASELINE} from './assistant-production-baseline-corpus';
 import {FICTIONAL,fakeTools} from './harness-ratchet/fake-tools';
 import {scriptedModel,type ScriptStep} from './harness-ratchet/scripted-model';
 
@@ -142,6 +143,8 @@ const GAPS:readonly Row[]=[
  // A name that is also an ordinary word, in lower case: "low" stays, the rest goes.
  row('low wei jie is on leave today','low {{T1}} is on leave today','wei jie'),
  unchanged('puan rose approved my claim'),
+ // A name word that is an ordinary word and is not on the name list at all: it stays, in any letter case.
+ row('Tan Kok How is on leave today','{{T1}} How is on leave today','Tan Kok'),
  // A month-named person with no "ask" or "on leave" cue.
  unchanged('Is June covering the front desk?'),
  // A name not written in Latin letters.
@@ -174,6 +177,15 @@ describe('the typed-name step alone',()=>{
  it('has a table of realistic sentences in both languages, each naming someone',()=>{
   expect(ENGLISH.length).toBeGreaterThanOrEqual(20);expect(MALAY.length).toBeGreaterThanOrEqual(10);
   for(const entry of LEAKAGE){expect(entry.names.length,entry.typed).toBeGreaterThan(0);for(const name of entry.names)expect(entry.sent,entry.typed).not.toContain(name);}
+ });
+ it('leaves a corpus of realistic questions as typed, apart from the one fictional person some of them name',()=>{
+  // The production-fidelity baseline was written for another purpose, so it measures over-replacement independently.
+  const questions=[...ASSISTANT_PRODUCTION_BASELINE,...ASSISTANT_COMPLEX_BASELINE,...ASSISTANT_PARITY_ACTIONS].flatMap(conversation=>conversation.turns.map(turn=>turn.question));
+  expect(questions.length).toBeGreaterThanOrEqual(70);
+  expect(questions.filter(question=>question.includes('Siti Fictional')).length).toBeGreaterThanOrEqual(7);
+  for(const question of questions){const out=leaves(question),named=question.includes('Siti Fictional');
+   expect(out.text,question).toBe(question.split('Siti Fictional').join('{{T1}}'));
+   expect(out.names,question).toEqual(named?['Siti Fictional']:[]);}
  });
  it('gives one name one placeholder, whatever its letter case or spacing, and finds it again where nothing else would',()=>{
   expect(typedNameKey('  SITI   Binti\tHarun ')).toBe('siti binti harun');

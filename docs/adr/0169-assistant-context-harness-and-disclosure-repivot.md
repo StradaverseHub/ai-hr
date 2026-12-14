@@ -317,6 +317,7 @@ Adjacent name words, their markers and initials are one name. Once found, a name
 **Declared gaps.** Each is pinned as it behaves today in `test/harness-typed-names.test.ts`:
 - a name on neither list typed in lower case outside a person frame ("leave balance for thineswaran please"), or in fewer than five capitals ("ZAIM is on leave"), or as a sentence's first word with no person cue;
 - a name that is also an ordinary word, typed in lower case or with no person cue ("low wei jie" keeps "low"; "Is June covering the front desk?");
+- a name word that is an ordinary word and is not on the name list at all: it stays as typed while the rest of the name is replaced ("Tan Kok How" keeps "How");
 - names not written in Latin letters.
 
 These still meet the identifier screen and the semantic-model disclosure. None is claimed as covered.
