@@ -350,10 +350,6 @@
       "success": "Tindakan selesai.",
       "downloadReady": "Fail disediakan: {name}. Pelayar anda mengendalikan penyimpanan.",
       "navigationUnconfirmed": "Navigasi mengambil masa lebih lama daripada dijangka. Semak halaman sebelum mencuba lagi."
-    },
-    "errorIdSuffix": "ID Ralat: {id}.",
-    "errorId": {
-      "line": "ID Ralat: {id}. Berikan ID ini kepada pentadbir anda."
     }
   },
   "nav": {
@@ -664,8 +660,7 @@
     "rewardDeskEligibility": "Kelayakan & tarikh",
     "rewardDeskExemptions": "Pengecualian",
     "rewardDeskApprovalMatrix": "Matriks Kelulusan",
-    "payrollExclusion": "Pengecualian Gaji",
-    "searchErrorId": "Cari ID Ralat"
+    "payrollExclusion": "Pengecualian Gaji"
   },
   "dashboard": {
     "viewAll": "Lihat semua"
@@ -37224,9 +37219,6 @@
     },
     "passwordPolicy": {
       "title": "Dasar Kata Laluan"
-    },
-    "errors": {
-      "title": "Cari ID Ralat"
     }
   },
   "payFormula": {
@@ -52846,249 +52838,6 @@
       "saved": "YER Branch disimpan.",
       "savedQueued": "YER Branch disimpan. Semakan terbuka yang menggunakannya sedang dikira semula dan pelulusnya dimaklumkan.",
       "copied": "{count, plural, other {# orang}} disalin dari tahun lepas."
-    }
-  },
-  "errorRecords": {
-    "title": "Cari ID Ralat",
-    "description": "Setiap kegagalan yang tidak dijangka diberi ID Ralat. Cari satu ID, atau tapis senarai, untuk melihat siapa yang terjejas, di mana dan bila, apa yang boleh dicuba, dan sama ada pasukan pembangunan diperlukan.",
-    "searchLabel": "Cari rekod ralat",
-    "filters": {
-      "errorId": "ID Ralat atau rujukan",
-      "from": "Dari",
-      "to": "Hingga",
-      "module": "Modul",
-      "screen": "Halaman",
-      "kind": "Jenis ralat",
-      "status": "Status",
-      "company": "Syarikat",
-      "user": "Pengguna",
-      "employee": "Pekerja",
-      "order": "Susunan",
-      "newest": "Terbaharu dahulu",
-      "oldest": "Terlama dahulu",
-      "all": "Semua",
-      "search": "Cari",
-      "clear": "Kosongkan penapis"
-    },
-    "columns": {
-      "errorId": "ID Ralat",
-      "summary": "Ringkasan",
-      "module": "Modul",
-      "kind": "Jenis ralat",
-      "user": "Pengguna",
-      "employee": "Pekerja",
-      "company": "Syarikat",
-      "occurredAt": "Tarikh dan masa",
-      "status": "Status",
-      "action": "Tindakan"
-    },
-    "view": "Lihat",
-    "viewLabel": "Lihat {id}",
-    "none": "—",
-    "empty": "Belum ada ralat yang direkodkan.",
-    "noMatch": "Tiada rekod ralat ditemui. Semak ID Ralat atau ubah penapis.",
-    "invalidSearch": "Ini bukan ID Ralat. ID Ralat kelihatan seperti ERR-8K3M-Q7TZ; rujukan lama kelihatan seperti DB-S-7F3A2C.",
-    "kinds": {
-      "system": "Ralat sistem",
-      "permission": "Kebenaran ditolak",
-      "duplicate": "Rekod pendua",
-      "linked": "Rekod berkaitan",
-      "invalidValue": "Nilai tidak sah",
-      "rule": "Peraturan sistem",
-      "nricDuplicate": "NRIC pendua",
-      "busy": "Sistem sibuk",
-      "job_failed": "Tugas latar belakang gagal",
-      "timeout": "Mengambil masa terlalu lama",
-      "unexpected": "Ralat tidak dijangka"
-    },
-    "statuses": {
-      "new": "Baharu",
-      "investigating": "Dalam siasatan",
-      "resolved": "Selesai",
-      "not_fault": "Bukan kerosakan"
-    },
-    "sources": {
-      "page": "Halaman",
-      "action": "Tindakan butang (simpan, hantar)",
-      "api": "Permintaan latar belakang",
-      "job": "Tugas latar belakang",
-      "mobile": "Aplikasi mudah alih"
-    },
-    "confidence": {
-      "confirmed": "Punca disahkan",
-      "likely": "Punca berkemungkinan",
-      "unknown": "Punca belum diketahui: hantar ID Ralat ini kepada pasukan sokongan"
-    },
-    "fixers": {
-      "hr_admin": "Pentadbir HR",
-      "system_admin": "Pentadbir sistem",
-      "developer": "Pasukan pembangunan"
-    },
-    "noteKinds": {
-      "note": "Nota",
-      "resolution": "Catatan penyelesaian",
-      "status": "Perubahan status"
-    },
-    "seen": {
-      "job": "Tugas latar belakang berhenti dan ditunjukkan sebagai gagal.",
-      "mobile": "Aplikasi mudah alih menyatakan permintaan tidak dapat diselesaikan."
-    },
-    "detail": {
-      "title": "Ralat {id}",
-      "backToList": "Kembali ke Cari ID Ralat",
-      "overview": "Gambaran keseluruhan",
-      "messageSeen": "Mesej yang dilihat oleh pengguna",
-      "occurrences": "Berulang",
-      "occurrencesValue": "{count} kali, terakhir pada {last}",
-      "origin": "Di mana ia berlaku",
-      "screen": "Halaman atau fungsi",
-      "action": "Apa yang sedang dilakukan",
-      "source": "Tempat kegagalan",
-      "roles": "Peranan pengguna pada masa itu",
-      "explanation": "Penjelasan dan langkah seterusnya",
-      "steps": "Langkah yang disyorkan",
-      "whoFixes": "Siapa yang boleh membetulkan:",
-      "technical": "Rujukan teknikal",
-      "technicalNote": "Log teknikal, jejak ralat dan kandungan permintaan tidak disimpan di sini kerana ia boleh mengandungi kata laluan, gaji atau butiran peribadi. Pasukan sokongan mencarinya dalam log pelayan pemasangan menggunakan ID Ralat ini.",
-      "legacyRef": "Rujukan lama",
-      "appVersion": "Versi aplikasi",
-      "investigation": "Siasatan",
-      "statusChanged": "Status terakhir diubah oleh {name} pada {at}.",
-      "noNotes": "Belum ada nota.",
-      "statusMove": "Status diubah daripada {from} kepada {to}."
-    },
-    "review": {
-      "status": "Status",
-      "noteKind": "Jenis nota",
-      "body": "Nota",
-      "bodyHint": "Apa yang disemak, ditemui atau dilakukan. Nota tidak boleh diubah atau dipadam kemudian.",
-      "submit": "Simpan",
-      "saved": "Siasatan dikemas kini.",
-      "notFound": "Rekod ralat ini tidak ditemui.",
-      "invalid": "Pilih status lain atau tulis nota (sehingga 2,000 aksara).",
-      "forbidden": "Hanya pentadbir kumpulan boleh mengemas kini siasatan ralat."
-    },
-    "explanations": {
-      "dateOrder": {
-        "summary": "Tarikh akan menamatkan rekod sebelum ia bermula",
-        "cause": "Pangkalan data menolak perubahan kerana tarikh tamat akan mendahului tarikh mula, contohnya tarikh berkuat kuasa lebih awal daripada rekod gaji, jawatan atau penugasan semasa.",
-        "steps": "1. Buka rekod yang sedang diubah.\n2. Gunakan tarikh berkuat kuasa pada atau selepas permulaan rekod yang diubah.\n3. Simpan semula."
-      },
-      "required": {
-        "summary": "Medan wajib dibiarkan kosong",
-        "cause": "Pangkalan data menolak perubahan kerana medan yang diperlukan dibiarkan kosong.",
-        "steps": "1. Isi setiap medan wajib.\n2. Simpan semula."
-      },
-      "textTooLong": {
-        "summary": "Teks melebihi had medan",
-        "cause": "Salah satu teks lebih panjang daripada yang dibenarkan oleh medannya.",
-        "steps": "1. Pendekkan teks tersebut.\n2. Simpan semula."
-      },
-      "numberOutOfRange": {
-        "summary": "Nombor di luar julat yang dibenarkan",
-        "cause": "Salah satu nombor adalah negatif atau terlalu besar untuk medannya.",
-        "steps": "1. Betulkan nombor tersebut.\n2. Simpan semula."
-      },
-      "invalidDate": {
-        "summary": "Tarikh yang tidak wujud",
-        "cause": "Salah satu tarikh bukan tarikh kalendar sebenar atau di luar julat yang disokong.",
-        "steps": "1. Semak tarikh yang dimasukkan.\n2. Simpan semula."
-      },
-      "wrongFormat": {
-        "summary": "Nilai dalam format yang salah",
-        "cause": "Satu nilai mempunyai format yang salah, contohnya huruf dalam medan nombor.",
-        "steps": "1. Semak entri mengikut format medan.\n2. Simpan semula."
-      },
-      "choiceNotAllowed": {
-        "summary": "Pilihan yang tidak lagi diterima",
-        "cause": "Salah satu pilihan tidak lagi diterima, biasanya kerana senarai berubah semasa halaman dibuka.",
-        "steps": "1. Muat semula halaman.\n2. Pilih semula daripada senarai dan simpan."
-      },
-      "overlap": {
-        "summary": "Tarikh bertindih dengan rekod lain",
-        "cause": "Perubahan ini akan bertindih dengan rekod lain yang meliputi tarikh yang sama.",
-        "steps": "1. Cari rekod sedia ada bagi tarikh tersebut.\n2. Ubah tarikh supaya tidak bertindih, atau edit rekod sedia ada."
-      },
-      "missingReference": {
-        "summary": "Rekod yang dirujuk tidak lagi wujud",
-        "cause": "Rekod ini merujuk kepada syarikat, jabatan, jawatan atau pekerja yang tidak lagi wujud.",
-        "steps": "1. Muat semula halaman.\n2. Pilih semula syarikat, jabatan, jawatan atau pekerja.\n3. Simpan semula."
-      },
-      "inUse": {
-        "summary": "Rekod masih digunakan",
-        "cause": "Rekod lain masih menggunakan rekod ini, jadi ia tidak boleh dibuang.",
-        "steps": "1. Cari rekod yang menggunakannya.\n2. Buang atau ubah rekod tersebut dahulu, kemudian cuba semula."
-      },
-      "closedPayroll": {
-        "summary": "Gaji bagi tempoh ini telah ditutup",
-        "cause": "Gaji bagi tempoh ini telah ditutup, jadi rekod yang telah dibayar tidak boleh diubah.",
-        "steps": "1. Gunakan tarikh selepas bulan gaji terakhir yang ditutup.\n2. Atau minta bahagian gaji membuka semula tempoh itu, jika dibenarkan."
-      },
-      "locked": {
-        "summary": "Rekod dikunci",
-        "cause": "Rekod dikunci dan tidak boleh diubah lagi.",
-        "steps": "1. Cipta entri baharu dan bukannya mengedit rekod yang dikunci."
-      },
-      "changedMeanwhile": {
-        "summary": "Orang lain telah mengubah rekod",
-        "cause": "Orang lain mengubah rekod semasa ia dibuka, jadi perubahan tidak disimpan.",
-        "steps": "1. Muat semula halaman.\n2. Buat perubahan sekali lagi."
-      },
-      "outsideScope": {
-        "summary": "Di luar akses syarikat pengguna",
-        "cause": "Rekod ini milik syarikat atau bahagian yang pengguna tidak dibenarkan ubah.",
-        "steps": "1. Semak peranan pengguna dalam Pusat Keselamatan.\n2. Beri akses kepada syarikat itu jika pengguna sepatutnya memilikinya."
-      },
-      "permission": {
-        "summary": "Akaun tidak mempunyai kebenaran",
-        "cause": "Akaun ini tidak dibenarkan melakukan tindakan ini. Biasanya peranannya tidak meliputi tindakan atau syarikat tersebut.",
-        "steps": "1. Semak peranan dan syarikat pengguna dalam Pusat Keselamatan.\n2. Ubah jika pengguna sepatutnya dibenarkan.\n3. Jika peranan kelihatan betul, hantar ID Ralat ini kepada pasukan sokongan."
-      },
-      "duplicate": {
-        "summary": "Rekod yang sepadan sudah wujud",
-        "cause": "Rekod dengan butiran yang sama sudah wujud.",
-        "steps": "1. Cari rekod sedia ada.\n2. Kemas kini rekod itu dan bukannya mencipta yang baharu."
-      },
-      "linked": {
-        "summary": "Rekod berkaitan menghalang perubahan",
-        "cause": "Rekod lain dikaitkan dengan rekod ini, atau rekod yang dirujuk tiada.",
-        "steps": "1. Semak rekod berkaitan.\n2. Ubah atau buang rekod tersebut dahulu, kemudian cuba semula."
-      },
-      "invalidValue": {
-        "summary": "Nilai tiada atau tidak sah",
-        "cause": "Satu atau lebih nilai tiada atau tidak dalam format yang diterima.",
-        "steps": "1. Semak medan wajib dan format.\n2. Simpan semula."
-      },
-      "rule": {
-        "summary": "Peraturan sistem menghalang perubahan",
-        "cause": "Peraturan sistem menolak perubahan, selalunya tempoh yang ditutup atau status rekod.",
-        "steps": "1. Semak status rekod dan sebarang tempoh yang ditutup.\n2. Jika sepatutnya dibenarkan, hantar ID Ralat ini kepada pasukan sokongan."
-      },
-      "nricDuplicate": {
-        "summary": "NRIC sudah digunakan oleh pekerja lain",
-        "cause": "Rekod pekerja lain sudah menggunakan NRIC ini.",
-        "steps": "1. Semak nombor tersebut.\n2. Cari rekod pekerja sedia ada sebelum mencipta yang lain."
-      },
-      "busy": {
-        "summary": "Sistem sibuk",
-        "cause": "Sistem sibuk pada masa itu dan tidak dapat selesai tepat pada masanya.",
-        "steps": "1. Muat semula dan semak sama ada tindakan telah selesai.\n2. Cuba semula jika belum.\n3. Jika berulang, hantar ID Ralat ini kepada pasukan sokongan."
-      },
-      "timeout": {
-        "summary": "Permintaan mengambil masa terlalu lama",
-        "cause": "Permintaan mengambil masa terlalu lama dan dihentikan.",
-        "steps": "1. Cuba semula.\n2. Jika berulang, hantar ID Ralat ini kepada pasukan sokongan."
-      },
-      "unknown": {
-        "summary": "Ralat sistem tidak dijangka",
-        "cause": "Punca belum diketahui. Tiada apa-apa dalam rekod yang menunjukkan tetapan atau entri yang boleh dibetulkan di sini.",
-        "steps": "1. Hantar ID Ralat ini kepada pasukan sokongan supaya mereka boleh mencari butiran teknikal dalam log pelayan.\n2. Tetapkan status kepada Dalam siasatan semasa ia disemak."
-      },
-      "jobFailed": {
-        "summary": "Tugas latar belakang gagal",
-        "cause": "Tugas latar belakang (seperti import atau langkah gaji) berhenti dengan ralat. Punca belum diketahui.",
-        "steps": "1. Buka halaman tugas dan baca senarai ralatnya.\n2. Betulkan fail atau rekod yang dinyatakan, dan jalankan semula.\n3. Jika tiada sebab ditunjukkan, hantar ID Ralat ini kepada pasukan sokongan."
-      }
     }
   }
 }

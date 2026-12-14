@@ -6,7 +6,7 @@ import {isAdmin,isGroupAdmin,requireAdmin} from '@/lib/authz';
 import {canConfigureAccess} from '@/core/access-configuration-editor';
 import {firstSecurityPage,type SecurityAvailability} from '@/lib/security-center-navigation';
 async function securityAccess(session:SessionContext):Promise<SecurityAvailability>{
- return {admin:isAdmin(session),configure:await canConfigureAccess(session),provision:isGroupAdmin(session),passwordPolicy:isGroupAdmin(session)&&internalSelected(),errors:isGroupAdmin(session)};
+ return {admin:isAdmin(session),configure:await canConfigureAccess(session),provision:isGroupAdmin(session),passwordPolicy:isGroupAdmin(session)&&internalSelected()};
 }
 export async function requireSecurityCenter(){
  const session=await getSession();

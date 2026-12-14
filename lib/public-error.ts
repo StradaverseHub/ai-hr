@@ -9,9 +9,8 @@
  *
  * publicErrorMessage(e):
  *  - not a database error → its own message, unchanged (so every existing domain message still surfaces);
- *  - a database error     → logged on the server under a short reference (its SQLSTATE and constraint name only since
- *    board a8305c22), recorded under its Error ID (core/error-record.ts), and replaced by a plain sentence carrying
- *    that reference (lib/database-error-token.ts) and the Error ID. The sentence says what went wrong and
+ *  - a database error     → logged in full on the server under a short reference, and replaced by a plain
+ *    sentence carrying that reference (lib/database-error-token.ts). The sentence says what went wrong and
  *    what to do about it: SPECIFIC when the refusal names a rule we can explain (03877e — a date that would
  *    end a record before it starts, a required field, an overlapping period, a closed payroll), otherwise
  *    the general sentence for its SQLSTATE class. It is English here; ErrorBanner and ToastFromQuery
@@ -22,15 +21,14 @@
  * scripts/ run outside Next, where that module throws; test/r388-public-error.test.ts keeps it out of
  * client components instead.
  */
+import { randomBytes } from 'node:crypto';
 import { pgErrorChain, pgErrorDetail, pgSqlState, isDatabaseError, type PgErrorDetail } from './db-error';
 import {
-  DATABASE_ERROR_REASONS,
   formatDatabaseErrorReasonRef,
   formatDatabaseErrorRef,
   type DatabaseErrorKind,
   type DatabaseErrorReason,
 } from './database-error-token';
-import { issueErrorId } from '../core/error-record';
 import { CHECK_CONSTRAINT_REASONS, CHOICE_CONSTRAINT } from './database-check-reasons';
 
 /** English source of common.databaseError.* — pinned against messages/en.json by the r388 test. Each says
@@ -128,40 +126,19 @@ export function databaseErrorReason(d: PgErrorDetail): DatabaseErrorReason | und
   }
 }
 
-/** The two-letter code of a reason (lib/database-error-token.ts), stored with its error record. */
-function reasonCodeOf(reason: DatabaseErrorReason): string | undefined {
-  return Object.entries(DATABASE_ERROR_REASONS).find(([, entry]) => entry.reason === reason)?.[0];
-}
-
-/** Board a8305c22 — the Error ID after a sentence that carries a reference (parsed back by lib/error-id.ts). */
-export function withErrorId(sentence: string, errorId: string): string {
-  return `${sentence} Error ID ${errorId}.`;
-}
-
-/**
- * The text a user may see for `e`. Never returns SQL, parameter values or a driver message.
- *
- * Board a8305c22 — a database error also gets its Error ID (core/error-record.ts), recorded for Security Center >
- * Search Error ID; the DB- reference stays in the sentence for the banners that translate it and is searchable too.
- * The shared server log gets the IDs, the SQLSTATE and the constraint name only, never the error object: its message,
- * parameters and causes can carry private values (ADR-0146).
- */
+/** The text a user may see for `e`. Never returns SQL, parameter values or a driver message. */
 export function publicErrorMessage(e: unknown): string {
   if (!isDatabaseError(e)) return e instanceof Error ? e.message : String(e);
   const sqlState = pgSqlState(e);
+  const id = randomBytes(3).toString('hex').toUpperCase();
   // Admission refused before any SQL ran, so there is no SQLSTATE; the plain sentence is still "busy".
   const admission = pgErrorChain(e).some(l => l.name === 'DatabaseAdmissionError');
-  const detail = pgErrorDetail(e);
-  const reason = admission || sqlState === 'PN001' ? undefined : databaseErrorReason(detail);
+  const reason = admission || sqlState === 'PN001' ? undefined : databaseErrorReason(pgErrorDetail(e));
   const kind = admission ? 'busy' : databaseErrorKind(sqlState);
-  const { errorId, legacyRef } = issueErrorId({
-    kind, reason: reason ? reasonCodeOf(reason) : undefined, log: false,
-    legacyRef: hex => (reason ? formatDatabaseErrorReasonRef(reason, hex) : formatDatabaseErrorRef(kind, hex)),
-  });
-  const ref = legacyRef!;
-  const constraint = detail.constraint && /^[a-z0-9_]{1,63}$/i.test(detail.constraint) ? ` constraint=${detail.constraint}` : '';
-  console.error(`[database error ${ref}] errorId=${errorId} sqlstate=${sqlState ?? 'none'}${constraint}`);
-  return withErrorId((reason ? DATABASE_ERROR_REASON_TEXT_EN[reason] : DATABASE_ERROR_TEXT_EN[kind]).replace('{ref}', ref), errorId);
+  const ref = reason ? formatDatabaseErrorReasonRef(reason, id) : formatDatabaseErrorRef(kind, id);
+  if (sqlState === 'PN001') console.error(`[database error ${ref}] sqlstate=PN001`);
+  else console.error(`[database error ${ref}] sqlstate=${sqlState ?? 'none'}`, e);
+  return (reason ? DATABASE_ERROR_REASON_TEXT_EN[reason] : DATABASE_ERROR_TEXT_EN[kind]).replace('{ref}', ref);
 }
 
 /**
@@ -171,17 +148,9 @@ export function publicErrorMessage(e: unknown): string {
  * existing parsers (parseDatabaseErrorRef, ErrorBanner) and common.databaseError.system recognise it.
  */
 export function unexpectedErrorReference(e: unknown, context = 'unexpected error'): string {
-  return issueUnexpected(e, context).ref;
-}
-
-/** Board a8305c22 — the reference and its Error ID. A non-database error stays in the server log in full, as before; a
- *  database error logs its SQLSTATE only (its message carries the SQL and its parameters, ADR-0146). */
-function issueUnexpected(e: unknown, context: string): { ref: string; errorId: string } {
-  const { errorId, legacyRef } = issueErrorId({ kind: 'unexpected', log: false, legacyRef: hex => formatDatabaseErrorRef('system', hex) });
-  const ref = legacyRef!;
-  if (isDatabaseError(e)) console.error(`[${context} ${ref}] errorId=${errorId} sqlstate=${pgSqlState(e) ?? 'none'}`);
-  else console.error(`[${context} ${ref}] errorId=${errorId}`, e);
-  return { ref, errorId };
+  const ref = formatDatabaseErrorRef('system', randomBytes(3).toString('hex').toUpperCase());
+  console.error(`[${context} ${ref}]`, e);
+  return ref;
 }
 
 /**
@@ -192,6 +161,5 @@ function issueUnexpected(e: unknown, context: string): { ref: string; errorId: s
  */
 export function publicUnexpectedErrorMessage(e: unknown, context = 'unexpected error'): string {
   if (isDatabaseError(e)) return publicErrorMessage(e);
-  const { ref, errorId } = issueUnexpected(e, context);
-  return withErrorId(DATABASE_ERROR_TEXT_EN.system.replace('{ref}', ref), errorId);
+  return DATABASE_ERROR_TEXT_EN.system.replace('{ref}', unexpectedErrorReference(e, context));
 }

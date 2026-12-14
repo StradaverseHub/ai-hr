@@ -18,10 +18,7 @@ import {
   databaseErrorReason,
   DATABASE_ERROR_REASON_TEXT_EN,
   DATABASE_ERROR_TEXT_EN,
-  withErrorId,
 } from '../lib/public-error';
-import { parseErrorId } from '../lib/error-id';
-import { runWithErrorContext } from '../lib/error-record-context';
 import { isDatabaseError, pgErrorDetail, pgSqlState } from '../lib/db-error';
 import {
   DATABASE_ERROR_KINDS,
@@ -57,24 +54,17 @@ function noLeak(text: string) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('publicErrorMessage', () => {
-  it('replaces a drizzle failure with a plain sentence carrying a reference and an Error ID, and logs neither SQL nor parameters', () => {
+  it('replaces a drizzle failure with a plain sentence carrying a reference, and logs the original', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const text = publicErrorMessage(drizzleError('42501', `permission denied for table person ${ID}`));
     noLeak(text);
     const parsed = parseDatabaseErrorRef(text);
     expect(parsed?.kind).toBe('permission');
-    const errorId = parseErrorId(text);
-    expect(errorId).toMatch(/^ERR-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
-    expect(text).toBe(withErrorId(DATABASE_ERROR_TEXT_EN.permission.replace('{ref}', parsed!.ref), errorId!));
-    // Board a8305c22 (ADR-0146 extended): the server log names the reference, the Error ID and the SQLSTATE only. The
-    // error object carried the SQL and a person's name in its parameters, so it is no longer logged.
+    expect(text).toBe(DATABASE_ERROR_TEXT_EN.permission.replace('{ref}', parsed!.ref));
+    // The full error went to the server log under the same reference, so nothing is lost for support.
     expect(log).toHaveBeenCalledTimes(1);
-    expect(log.mock.calls[0]).toHaveLength(1);
-    const line = String(log.mock.calls[0][0]);
-    expect(line).toContain(parsed!.ref);
-    expect(line).toContain(errorId!);
-    expect(line).toContain('sqlstate=42501');
-    noLeak(line.replace(/\[database error [^\]]+\]/, ''));
+    expect(String(log.mock.calls[0][0])).toContain(parsed!.ref);
+    expect(log.mock.calls[0][1]).toBeInstanceOf(Error);
   });
 
   it.each([
@@ -166,7 +156,7 @@ describe('03877e — the specific explanation for each refusal', () => {
     const parsed = parseDatabaseErrorRef(text);
     expect(parsed).toMatchObject({ kind: 'invalidValue', reason: 'dateOrder' });
     expect(parsed!.ref).toMatch(/^DB-VDO-[0-9A-F]{6}$/);
-    expect(text).toBe(withErrorId(DATABASE_ERROR_REASON_TEXT_EN.dateOrder.replace('{ref}', parsed!.ref), parseErrorId(text)!));
+    expect(text).toBe(DATABASE_ERROR_REASON_TEXT_EN.dateOrder.replace('{ref}', parsed!.ref));
     expect(text).toMatch(/end before it starts/);
   });
 
@@ -310,31 +300,20 @@ describe('d3ba1e9f: an unexpected failure gets a short reference too', () => {
     noLeak(text);
     const parsed = parseDatabaseErrorRef(text);
     expect(parsed?.kind).toBe('system');
-    expect(text).toBe(withErrorId(DATABASE_ERROR_TEXT_EN.system.replace('{ref}', parsed!.ref), parseErrorId(text)!));
+    expect(text).toBe(DATABASE_ERROR_TEXT_EN.system.replace('{ref}', parsed!.ref));
     expect(String(log.mock.calls[0][0])).toContain('import upload');
     expect(String(log.mock.calls[0][0])).toContain(parsed!.ref);
     expect(log.mock.calls[0][1]).toBe(e);
   });
 
-  it('keeps the r388 sentence for a database error; a repeat in the same minute shares one reference (a8305c22)', () => {
+  it('keeps the r388 sentence for a database error, and each reference is fresh', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.useFakeTimers({ toFake: ['Date'] });
-    try {
-      vi.setSystemTime(new Date('2026-12-14T03:00:10Z'));
-      const text = publicUnexpectedErrorMessage(drizzleError('23505'));
-      noLeak(text);
-      expect(parseDatabaseErrorRef(text)?.kind).toBe('duplicate');
-      // The reference is derived from the Error ID, so the same failure within a minute is one record with a count.
-      const a = unexpectedErrorReference(new Error('x')), b = unexpectedErrorReference(new Error('x'));
-      expect(a).toMatch(/^DB-S-[0-9A-F]{6}$/);
-      expect(a).toBe(b);
-      const other = runWithErrorContext({ kind: 'action', route: '/admin/employees' }, () => unexpectedErrorReference(new Error('x')));
-      expect(other).not.toBe(a);
-      vi.setSystemTime(new Date('2026-12-14T03:01:10Z'));
-      expect(unexpectedErrorReference(new Error('x'))).not.toBe(a);
-    } finally {
-      vi.useRealTimers();
-    }
+    const text = publicUnexpectedErrorMessage(drizzleError('23505'));
+    noLeak(text);
+    expect(parseDatabaseErrorRef(text)?.kind).toBe('duplicate');
+    const a = unexpectedErrorReference(new Error('x')), b = unexpectedErrorReference(new Error('x'));
+    expect(a).toMatch(/^DB-S-[0-9A-F]{6}$/);
+    expect(a).not.toBe(b);
   });
 });
 

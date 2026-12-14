@@ -5,7 +5,6 @@ import { cookies, headers } from 'next/headers';
 import { client, withPoolWork, type Grant, type SessionContext } from '../db/client';
 import { TENANT_STATUS_UNRESOLVED, resolveEntitlementsInTenantTx } from '../core/entitlements';
 import { AuthRequiredError } from './auth-errors';
-import { noteErrorSubject } from './error-record-context';
 import { demoSwitcherEnabled, isDemoDeployment } from './demo-mode';
 import { parseBearer, verifyAccessToken, workosJwks, type JwksSource } from './mobile-api/jwt';
 
@@ -271,7 +270,7 @@ export const getSession = cache(resolveSession);
  * Production still resolves the existing internal/Keycloak/WorkOS cookie session in the same order.
  * This is authentication only; command owners must recheck current authority in their actual Tx.
  */
-export const getBrowserCommandSession = cache(async () => noted(await resolveWebSession(true)));
+export const getBrowserCommandSession = cache(() => resolveWebSession(true));
 
 const internalIdentityOnce = perRequest(async () => (await import('./internal-auth/web-session')).currentInternalIdentity());
 const keycloakIdentityOnce = perRequest(async () => (await import('./identity/session')).currentIdentitySession());
@@ -294,13 +293,7 @@ const loginBlockedOnce = perRequest(async (id: string) => {
 });
 
 async function resolveSession(): Promise<SessionContext> {
-  return noted(await resolveWebSession(false));
-}
-
-/** Board a8305c22 — the request's account, for the Error ID record of anything that fails later in the request. */
-function noted(session: SessionContext): SessionContext {
-  noteErrorSubject(session);
-  return session;
+  return resolveWebSession(false);
 }
 
 async function resolveWebSession(requireSelectedDevCookie: boolean): Promise<SessionContext> {
@@ -372,12 +365,6 @@ async function resolveWebSession(requireSelectedDevCookie: boolean): Promise<Ses
  */
 export async function getMobileSession(
   opts: { authorization?: string | null; jwks?: JwksSource } = {},
-): Promise<SessionContext> {
-  return noted(await resolveMobileSession(opts));
-}
-
-async function resolveMobileSession(
-  opts: { authorization?: string | null; jwks?: JwksSource },
 ): Promise<SessionContext> {
   const header = opts.authorization !== undefined ? opts.authorization : (await headers()).get('authorization');
   if (internalSelected()) {

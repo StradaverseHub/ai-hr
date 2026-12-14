@@ -222,8 +222,6 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12450,version:'7',when:1795495009050,tag:'9050_access_workforce_company_fast_path',breakpoints:true},
  // 14 Dec 2026 (5932fc04 rev 2) — Data Centre › Data sets without a running annual review (one read-only definer, no table).
  {idx:12470,version:'7',when:1795495009070,tag:'9070_reward_data_sets_year',breakpoints:true},
- // 14 Dec 2026 (a8305c22) — error records for Search Error ID (two owner-only tables, their definers and a guard trigger).
- {idx:12490,version:'7',when:1795495009090,tag:'9090_error_record',breakpoints:true},
  // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit (five private tables, definers, two restated readers).
  {idx:12510,version:'7',when:1795495009110,tag:'9110_reward_budget_sharing',breakpoints:true},
 ];

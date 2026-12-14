@@ -350,10 +350,6 @@
       "success": "操作已完成。",
       "downloadReady": "文件已准备好：{name}。保存操作由浏览器处理。",
       "navigationUnconfirmed": "页面跳转比预期更久。请先检查页面，再重试。"
-    },
-    "errorIdSuffix": "错误编号：{id}。",
-    "errorId": {
-      "line": "错误编号：{id}。请将此编号提供给您的管理员。"
     }
   },
   "nav": {
@@ -664,8 +660,7 @@
     "rewardDeskEligibility": "资格与日期",
     "rewardDeskExemptions": "豁免",
     "rewardDeskApprovalMatrix": "审批矩阵",
-    "payrollExclusion": "薪资排除",
-    "searchErrorId": "搜索错误编号"
+    "payrollExclusion": "薪资排除"
   },
   "dashboard": {
     "viewAll": "查看全部"
@@ -37224,9 +37219,6 @@
     },
     "passwordPolicy": {
       "title": "密码策略"
-    },
-    "errors": {
-      "title": "搜索错误编号"
     }
   },
   "payFormula": {
@@ -52846,249 +52838,6 @@
       "saved": "YER Branch 已保存。",
       "savedQueued": "YER Branch 已保存。使用它的进行中评审正在重新计算，并已通知其审批人。",
       "copied": "已从去年复制 {count, plural, other {# 人}}。"
-    }
-  },
-  "errorRecords": {
-    "title": "搜索错误编号",
-    "description": "每个意外故障都会获得一个错误编号。搜索某个编号或筛选列表，即可查看影响了谁、发生的地点和时间、可以尝试什么，以及是否需要开发团队。",
-    "searchLabel": "搜索错误记录",
-    "filters": {
-      "errorId": "错误编号或参考号",
-      "from": "开始日期",
-      "to": "结束日期",
-      "module": "模块",
-      "screen": "页面",
-      "kind": "错误类型",
-      "status": "状态",
-      "company": "公司",
-      "user": "用户",
-      "employee": "员工",
-      "order": "排序",
-      "newest": "最新优先",
-      "oldest": "最早优先",
-      "all": "全部",
-      "search": "搜索",
-      "clear": "清除筛选"
-    },
-    "columns": {
-      "errorId": "错误编号",
-      "summary": "摘要",
-      "module": "模块",
-      "kind": "错误类型",
-      "user": "用户",
-      "employee": "员工",
-      "company": "公司",
-      "occurredAt": "日期和时间",
-      "status": "状态",
-      "action": "操作"
-    },
-    "view": "查看",
-    "viewLabel": "查看 {id}",
-    "none": "—",
-    "empty": "尚未记录任何错误。",
-    "noMatch": "未找到错误记录。请检查错误编号或更改筛选条件。",
-    "invalidSearch": "这不是错误编号。错误编号的格式如 ERR-8K3M-Q7TZ；旧参考号的格式如 DB-S-7F3A2C。",
-    "kinds": {
-      "system": "系统错误",
-      "permission": "权限被拒绝",
-      "duplicate": "重复记录",
-      "linked": "关联记录",
-      "invalidValue": "无效值",
-      "rule": "系统规则",
-      "nricDuplicate": "身份证号码重复",
-      "busy": "系统繁忙",
-      "job_failed": "后台任务失败",
-      "timeout": "耗时过长",
-      "unexpected": "意外错误"
-    },
-    "statuses": {
-      "new": "新建",
-      "investigating": "调查中",
-      "resolved": "已解决",
-      "not_fault": "非故障"
-    },
-    "sources": {
-      "page": "页面",
-      "action": "按钮操作（保存、提交）",
-      "api": "后台请求",
-      "job": "后台任务",
-      "mobile": "移动应用"
-    },
-    "confidence": {
-      "confirmed": "已确认原因",
-      "likely": "可能原因",
-      "unknown": "原因尚不明确：请将此错误编号发送给支持团队"
-    },
-    "fixers": {
-      "hr_admin": "人事管理员",
-      "system_admin": "系统管理员",
-      "developer": "开发团队"
-    },
-    "noteKinds": {
-      "note": "备注",
-      "resolution": "解决说明",
-      "status": "状态变更"
-    },
-    "seen": {
-      "job": "后台任务已停止并显示为失败。",
-      "mobile": "移动应用提示请求无法完成。"
-    },
-    "detail": {
-      "title": "错误 {id}",
-      "backToList": "返回搜索错误编号",
-      "overview": "概览",
-      "messageSeen": "用户看到的消息",
-      "occurrences": "重复次数",
-      "occurrencesValue": "{count} 次，最后一次于 {last}",
-      "origin": "发生位置",
-      "screen": "页面或功能",
-      "action": "正在进行的操作",
-      "source": "失败位置",
-      "roles": "用户当时的角色",
-      "explanation": "说明和后续步骤",
-      "steps": "建议步骤",
-      "whoFixes": "可修复者：",
-      "technical": "技术参考",
-      "technicalNote": "技术日志、错误追踪和请求内容不会保存在这里，因为其中可能包含密码、薪资或个人信息。支持团队会通过此错误编号在安装的服务器日志中查找它们。",
-      "legacyRef": "旧参考号",
-      "appVersion": "应用版本",
-      "investigation": "调查",
-      "statusChanged": "状态最后由 {name} 于 {at} 更改。",
-      "noNotes": "暂无备注。",
-      "statusMove": "状态从 {from} 改为 {to}。"
-    },
-    "review": {
-      "status": "状态",
-      "noteKind": "备注类型",
-      "body": "备注",
-      "bodyHint": "检查了什么、发现了什么或做了什么。备注以后不能修改或删除。",
-      "submit": "保存",
-      "saved": "调查已更新。",
-      "notFound": "未找到此错误记录。",
-      "invalid": "请选择其他状态或填写备注（最多 2,000 个字符）。",
-      "forbidden": "只有集团管理员可以更新错误调查。"
-    },
-    "explanations": {
-      "dateOrder": {
-        "summary": "日期会使记录在开始前结束",
-        "cause": "数据库拒绝了此更改，因为结束日期早于开始日期，例如生效日期早于当前的薪资、职位或分配记录。",
-        "steps": "1. 打开正在更改的记录。\n2. 使用不早于所更改记录开始日期的生效日期。\n3. 再次保存。"
-      },
-      "required": {
-        "summary": "必填字段为空",
-        "cause": "数据库拒绝了此更改，因为所需字段为空。",
-        "steps": "1. 填写所有必填字段。\n2. 再次保存。"
-      },
-      "textTooLong": {
-        "summary": "文本超出字段长度",
-        "cause": "其中一项文本超出了字段允许的长度。",
-        "steps": "1. 缩短该文本。\n2. 再次保存。"
-      },
-      "numberOutOfRange": {
-        "summary": "数字超出允许范围",
-        "cause": "其中一个数字为负数或对该字段而言过大。",
-        "steps": "1. 更正该数字。\n2. 再次保存。"
-      },
-      "invalidDate": {
-        "summary": "日期不存在",
-        "cause": "其中一个日期不是真实的日历日期，或超出支持的范围。",
-        "steps": "1. 检查输入的日期。\n2. 再次保存。"
-      },
-      "wrongFormat": {
-        "summary": "值的格式错误",
-        "cause": "某个值的格式错误，例如在数字字段中输入了字母。",
-        "steps": "1. 按字段格式检查输入内容。\n2. 再次保存。"
-      },
-      "choiceNotAllowed": {
-        "summary": "选项已不再被接受",
-        "cause": "其中一个所选选项已不再被接受，通常是因为页面打开期间列表发生了变化。",
-        "steps": "1. 重新加载页面。\n2. 从列表中重新选择并保存。"
-      },
-      "overlap": {
-        "summary": "日期与其他记录重叠",
-        "cause": "此更改会与覆盖相同日期的另一条记录重叠。",
-        "steps": "1. 找到这些日期的现有记录。\n2. 修改日期使其不重叠，或改为编辑现有记录。"
-      },
-      "missingReference": {
-        "summary": "所引用的内容已不存在",
-        "cause": "该记录引用的公司、部门、职位或员工已不存在。",
-        "steps": "1. 重新加载页面。\n2. 重新选择公司、部门、职位或员工。\n3. 再次保存。"
-      },
-      "inUse": {
-        "summary": "记录仍在使用中",
-        "cause": "其他记录仍在使用此记录，因此无法删除。",
-        "steps": "1. 找到使用它的记录。\n2. 先删除或更改这些记录，然后重试。"
-      },
-      "closedPayroll": {
-        "summary": "该期间的薪资已关闭",
-        "cause": "该期间的薪资已关闭，因此已支付的记录无法更改。",
-        "steps": "1. 使用最后一个已关闭薪资月份之后的日期。\n2. 或在允许的情况下请薪资部门重新开启该期间。"
-      },
-      "locked": {
-        "summary": "记录已锁定",
-        "cause": "该记录已锁定，无法再更改。",
-        "steps": "1. 新建一条记录，而不是编辑已锁定的记录。"
-      },
-      "changedMeanwhile": {
-        "summary": "其他人已更改该记录",
-        "cause": "在记录打开期间有其他人更改了它，因此更改未保存。",
-        "steps": "1. 重新加载页面。\n2. 再次进行更改。"
-      },
-      "outsideScope": {
-        "summary": "超出用户的公司访问范围",
-        "cause": "该记录属于用户无权更改的公司或范围。",
-        "steps": "1. 在安全中心检查用户的角色。\n2. 如果用户应有权限，请授予该公司的访问权限。"
-      },
-      "permission": {
-        "summary": "账户缺少权限",
-        "cause": "该账户无权执行此操作。通常是其角色未涵盖该操作或公司。",
-        "steps": "1. 在安全中心检查用户的角色和公司。\n2. 如果用户应被允许，请进行更改。\n3. 如果角色看起来正确，请将此错误编号发送给支持团队。"
-      },
-      "duplicate": {
-        "summary": "已存在相同的记录",
-        "cause": "已存在具有相同详细信息的记录。",
-        "steps": "1. 搜索现有记录。\n2. 更新该记录，而不是新建记录。"
-      },
-      "linked": {
-        "summary": "关联记录阻止了更改",
-        "cause": "其他记录与此记录关联，或其引用的记录缺失。",
-        "steps": "1. 检查关联记录。\n2. 先更改或删除这些记录，然后重试。"
-      },
-      "invalidValue": {
-        "summary": "值缺失或无效",
-        "cause": "一个或多个值缺失或格式不被接受。",
-        "steps": "1. 检查必填字段和格式。\n2. 再次保存。"
-      },
-      "rule": {
-        "summary": "系统规则阻止了更改",
-        "cause": "系统规则拒绝了此更改，通常是因为期间已关闭或记录状态。",
-        "steps": "1. 检查记录的状态以及是否有已关闭的期间。\n2. 如果应被允许，请将此错误编号发送给支持团队。"
-      },
-      "nricDuplicate": {
-        "summary": "身份证号码已被其他员工使用",
-        "cause": "另一条员工记录已使用此身份证号码。",
-        "steps": "1. 检查该号码。\n2. 在新建之前先搜索现有的员工记录。"
-      },
-      "busy": {
-        "summary": "系统繁忙",
-        "cause": "当时系统繁忙，无法及时完成。",
-        "steps": "1. 刷新并检查操作是否已完成。\n2. 如未完成请重试。\n3. 如果持续发生，请将此错误编号发送给支持团队。"
-      },
-      "timeout": {
-        "summary": "请求耗时过长",
-        "cause": "请求耗时过长，已被停止。",
-        "steps": "1. 重试。\n2. 如果持续发生，请将此错误编号发送给支持团队。"
-      },
-      "unknown": {
-        "summary": "意外的系统错误",
-        "cause": "原因尚不明确。记录中没有任何内容指向可在此处更正的设置或输入。",
-        "steps": "1. 将此错误编号发送给支持团队，以便他们在服务器日志中查找技术细节。\n2. 在调查期间将状态设为“调查中”。"
-      },
-      "jobFailed": {
-        "summary": "后台任务失败",
-        "cause": "后台任务（例如导入或薪资步骤）因错误而停止。原因尚不明确。",
-        "steps": "1. 打开该任务的页面并查看其错误列表。\n2. 更正其中指出的文件或记录，然后重新运行。\n3. 如果没有显示原因，请将此错误编号发送给支持团队。"
-      }
     }
   }
 }

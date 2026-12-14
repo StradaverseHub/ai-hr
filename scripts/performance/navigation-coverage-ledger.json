@@ -976,15 +976,6 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.searchErrorId",
-      "sourceOwner": "lib/security-center-navigation.ts",
-      "sourceKey": "shell-slot:searchErrorId",
-      "declaredHref": "/admin/security-center/errors",
-      "status": "uncovered",
-      "owner": "lib/security-center-navigation.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
       "id": "shell.users",
       "sourceOwner": "lib/security-center-navigation.ts",
       "sourceKey": "shell-slot:users",
@@ -1925,15 +1916,6 @@
       "sourceOwner": "lib/security-center-navigation.ts",
       "sourceKey": "security/passwordPolicy",
       "declaredHref": "/admin/security-center/password-policy",
-      "status": "uncovered",
-      "owner": "lib/security-center-navigation.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.security.errors",
-      "sourceOwner": "lib/security-center-navigation.ts",
-      "sourceKey": "security/errors",
-      "declaredHref": "/admin/security-center/errors",
       "status": "uncovered",
       "owner": "lib/security-center-navigation.ts",
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."

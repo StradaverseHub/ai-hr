@@ -13,8 +13,7 @@ import { importProblemText } from '../lib/import-problem-rules';
 import { bankColumnHidden, bankImportProblemLines, bankJobProblemLine, redactBankRecord, type BankProblemRow } from '../lib/bank-import-problems';
 import { costAllocationProblemLines } from '../lib/cost-allocation-import-problems';
 import { informationCorrectionProblemLines } from '../lib/information-correction-problems';
-import { unexpectedErrorReference, publicUnexpectedErrorMessage, DATABASE_ERROR_TEXT_EN, withErrorId } from '../lib/public-error';
-import { parseErrorId } from '../lib/error-id';
+import { unexpectedErrorReference, publicUnexpectedErrorMessage, DATABASE_ERROR_TEXT_EN } from '../lib/public-error';
 import { parseDatabaseErrorRef } from '../lib/database-error-token';
 import { personnelColumnLabel } from '../lib/personnel-import-contract';
 import en from '../messages/en.json';
@@ -175,8 +174,7 @@ describe('unexpected errors carry a reference (lib/public-error.ts)', () => {
     const text = publicUnexpectedErrorMessage(secret, 'test');
     expect(text).not.toContain('fictional internal detail');
     const parsed = parseDatabaseErrorRef(text)!;
-    // Board a8305c22: the sentence also names its Error ID.
-    expect(text).toBe(withErrorId(DATABASE_ERROR_TEXT_EN.system.replace('{ref}', parsed.ref), parseErrorId(text)!));
+    expect(text).toBe(DATABASE_ERROR_TEXT_EN.system.replace('{ref}', parsed.ref));
     expect(String(log.mock.calls.at(-1)![0])).toContain(parsed.ref);
     expect(log.mock.calls.at(-1)![1]).toBe(secret);
     log.mockRestore();

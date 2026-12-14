@@ -350,10 +350,6 @@
       "success": "Action completed.",
       "downloadReady": "File prepared: {name}. Your browser handles saving it.",
       "navigationUnconfirmed": "Navigation is taking longer than expected. Check the page before trying again."
-    },
-    "errorIdSuffix": "Error ID: {id}.",
-    "errorId": {
-      "line": "Error ID: {id}. Give this to your administrator."
     }
   },
   "nav": {
@@ -664,8 +660,7 @@
     "rewardDeskEligibility": "Eligibility & dates",
     "rewardDeskExemptions": "Exemptions",
     "rewardDeskApprovalMatrix": "Approval Matrix",
-    "payrollExclusion": "Payroll Exclusion",
-    "searchErrorId": "Search Error ID"
+    "payrollExclusion": "Payroll Exclusion"
   },
   "dashboard": {
     "viewAll": "View all"
@@ -37224,9 +37219,6 @@
     },
     "passwordPolicy": {
       "title": "Password Policy"
-    },
-    "errors": {
-      "title": "Search Error ID"
     }
   },
   "payFormula": {
@@ -52846,249 +52838,6 @@
       "saved": "YER Branch saved.",
       "savedQueued": "YER Branch saved. Open reviews that use it are being recalculated and their approvers told.",
       "copied": "{count, plural, one {# person} other {# people}} copied from last year."
-    }
-  },
-  "errorRecords": {
-    "title": "Search Error ID",
-    "description": "Every unexpected failure gets an Error ID. Search for one, or filter the list, to see who it happened to, where and when, what to try, and whether the development team is needed.",
-    "searchLabel": "Search error records",
-    "filters": {
-      "errorId": "Error ID or reference",
-      "from": "From",
-      "to": "To",
-      "module": "Module",
-      "screen": "Page",
-      "kind": "Error type",
-      "status": "Status",
-      "company": "Company",
-      "user": "User",
-      "employee": "Employee",
-      "order": "Sort",
-      "newest": "Newest first",
-      "oldest": "Oldest first",
-      "all": "All",
-      "search": "Search",
-      "clear": "Clear filters"
-    },
-    "columns": {
-      "errorId": "Error ID",
-      "summary": "Summary",
-      "module": "Module",
-      "kind": "Error type",
-      "user": "User",
-      "employee": "Employee",
-      "company": "Company",
-      "occurredAt": "Date and time",
-      "status": "Status",
-      "action": "Action"
-    },
-    "view": "View",
-    "viewLabel": "View {id}",
-    "none": "—",
-    "empty": "No errors have been recorded yet.",
-    "noMatch": "No error record was found. Check the Error ID, or change the filters.",
-    "invalidSearch": "This is not an Error ID. An Error ID looks like ERR-8K3M-Q7TZ; older references look like DB-S-7F3A2C.",
-    "kinds": {
-      "system": "System error",
-      "permission": "Permission refused",
-      "duplicate": "Duplicate record",
-      "linked": "Linked records",
-      "invalidValue": "Invalid value",
-      "rule": "System rule",
-      "nricDuplicate": "Duplicate NRIC",
-      "busy": "System busy",
-      "job_failed": "Background job failed",
-      "timeout": "Took too long",
-      "unexpected": "Unexpected error"
-    },
-    "statuses": {
-      "new": "New",
-      "investigating": "Investigating",
-      "resolved": "Resolved",
-      "not_fault": "Not a fault"
-    },
-    "sources": {
-      "page": "Page",
-      "action": "Button action (save, submit)",
-      "api": "Background request",
-      "job": "Background job",
-      "mobile": "Mobile app"
-    },
-    "confidence": {
-      "confirmed": "Confirmed cause",
-      "likely": "Likely cause",
-      "unknown": "Cause not known yet: send this Error ID to support"
-    },
-    "fixers": {
-      "hr_admin": "HR administrator",
-      "system_admin": "System administrator",
-      "developer": "Development team"
-    },
-    "noteKinds": {
-      "note": "Note",
-      "resolution": "Resolution remark",
-      "status": "Status change"
-    },
-    "seen": {
-      "job": "The background job stopped and showed it as failed.",
-      "mobile": "The mobile app said the request could not be completed."
-    },
-    "detail": {
-      "title": "Error {id}",
-      "backToList": "Back to Search Error ID",
-      "overview": "Overview",
-      "messageSeen": "Message the person saw",
-      "occurrences": "Repeated",
-      "occurrencesValue": "{count} times, last at {last}",
-      "origin": "Where it happened",
-      "screen": "Page or function",
-      "action": "What was being done",
-      "source": "Where it failed",
-      "roles": "User's roles at the time",
-      "explanation": "Explanation and next steps",
-      "steps": "Recommended steps",
-      "whoFixes": "Who can fix it:",
-      "technical": "Technical reference",
-      "technicalNote": "Technical logs, error traces and request contents are not stored here, because they can contain passwords, salaries or personal details. The support team finds them in the installation's server log by this Error ID.",
-      "legacyRef": "Older reference",
-      "appVersion": "Application version",
-      "investigation": "Investigation",
-      "statusChanged": "Status last changed by {name} at {at}.",
-      "noNotes": "No notes yet.",
-      "statusMove": "Status changed from {from} to {to}."
-    },
-    "review": {
-      "status": "Status",
-      "noteKind": "Note type",
-      "body": "Note",
-      "bodyHint": "What was checked, found or done. Notes cannot be edited or removed later.",
-      "submit": "Save",
-      "saved": "Investigation updated.",
-      "notFound": "This error record was not found.",
-      "invalid": "Choose a different status or write a note (up to 2,000 characters).",
-      "forbidden": "Only group administrators can update error investigations."
-    },
-    "explanations": {
-      "dateOrder": {
-        "summary": "Dates would end a record before it starts",
-        "cause": "The database refused the change because an end date would come before its start date, for example an effective date earlier than the current salary, position or assignment record.",
-        "steps": "1. Open the record that was being changed.\n2. Use an effective date on or after the start of the record it changes.\n3. Save again."
-      },
-      "required": {
-        "summary": "A required field was empty",
-        "cause": "The database refused the change because a field it needs was left empty.",
-        "steps": "1. Fill in every required field.\n2. Save again."
-      },
-      "textTooLong": {
-        "summary": "Text longer than the field allows",
-        "cause": "One of the text entries was longer than its field can hold.",
-        "steps": "1. Shorten the long entry.\n2. Save again."
-      },
-      "numberOutOfRange": {
-        "summary": "A number outside the allowed range",
-        "cause": "One of the numbers was negative or too large for its field.",
-        "steps": "1. Correct the number.\n2. Save again."
-      },
-      "invalidDate": {
-        "summary": "A date that does not exist",
-        "cause": "One of the dates was not a real calendar date or was outside the supported range.",
-        "steps": "1. Check the dates entered.\n2. Save again."
-      },
-      "wrongFormat": {
-        "summary": "A value in the wrong format",
-        "cause": "A value had the wrong format, for example letters in a number field.",
-        "steps": "1. Check the entries against the field's format.\n2. Save again."
-      },
-      "choiceNotAllowed": {
-        "summary": "An option that is no longer accepted",
-        "cause": "One of the chosen options is no longer accepted, usually because the list changed while the page was open.",
-        "steps": "1. Reload the page.\n2. Choose again from the list and save."
-      },
-      "overlap": {
-        "summary": "Dates overlap another record",
-        "cause": "The change would overlap another record that covers the same dates.",
-        "steps": "1. Find the existing record for those dates.\n2. Change the dates so they do not overlap, or edit the existing record instead."
-      },
-      "missingReference": {
-        "summary": "Something it points to no longer exists",
-        "cause": "The record points to a company, department, position or employee that no longer exists.",
-        "steps": "1. Reload the page.\n2. Choose the company, department, position or employee again.\n3. Save again."
-      },
-      "inUse": {
-        "summary": "The record is still in use",
-        "cause": "Other records still use this record, so it cannot be removed.",
-        "steps": "1. Find the records that use it.\n2. Remove or change them first, then try again."
-      },
-      "closedPayroll": {
-        "summary": "Payroll for the period is closed",
-        "cause": "Payroll for this period is already closed, so the records it paid cannot be changed.",
-        "steps": "1. Use a date after the last closed payroll month.\n2. Or ask payroll to reopen the period, if that is allowed."
-      },
-      "locked": {
-        "summary": "The record is locked",
-        "cause": "The record is locked and can no longer be changed.",
-        "steps": "1. Create a new entry instead of editing the locked one."
-      },
-      "changedMeanwhile": {
-        "summary": "Someone else changed the record",
-        "cause": "Someone else changed the record while it was open, so the change was not saved.",
-        "steps": "1. Reload the page.\n2. Make the change again."
-      },
-      "outsideScope": {
-        "summary": "Outside the user's company access",
-        "cause": "The record belongs to a company or area the user is not allowed to change.",
-        "steps": "1. Check the user's roles in Security Center.\n2. Give access to that company if the user should have it."
-      },
-      "permission": {
-        "summary": "The account lacked permission",
-        "cause": "The account was not allowed to do this. Usually its roles do not cover the action or the company.",
-        "steps": "1. Check the user's roles and companies in Security Center.\n2. Change them if the user should be allowed.\n3. If the roles look right, send this Error ID to support."
-      },
-      "duplicate": {
-        "summary": "A matching record already exists",
-        "cause": "A record with the same details already exists.",
-        "steps": "1. Search for the existing record.\n2. Update it instead of creating a new one."
-      },
-      "linked": {
-        "summary": "Linked records prevented the change",
-        "cause": "Other records are linked to this one, or a record it links to is missing.",
-        "steps": "1. Review the linked records.\n2. Change or remove them first, then try again."
-      },
-      "invalidValue": {
-        "summary": "A value was missing or invalid",
-        "cause": "One or more values were missing or not in an accepted format.",
-        "steps": "1. Check required fields and formats.\n2. Save again."
-      },
-      "rule": {
-        "summary": "A system rule prevented the change",
-        "cause": "A system rule refused the change, often a closed period or the record's status.",
-        "steps": "1. Check the record's status and any closed periods.\n2. If it should be allowed, send this Error ID to support."
-      },
-      "nricDuplicate": {
-        "summary": "NRIC already used by another employee",
-        "cause": "Another employee record already uses this NRIC.",
-        "steps": "1. Check the number.\n2. Search for the existing employee record before creating another one."
-      },
-      "busy": {
-        "summary": "The system was busy",
-        "cause": "The system was busy at that moment and could not finish in time.",
-        "steps": "1. Refresh and check whether the action completed.\n2. Retry if it did not.\n3. If it keeps happening, send this Error ID to support."
-      },
-      "timeout": {
-        "summary": "The request took too long",
-        "cause": "The request took too long and was stopped.",
-        "steps": "1. Retry.\n2. If it keeps happening, send this Error ID to support."
-      },
-      "unknown": {
-        "summary": "Unexpected system error",
-        "cause": "The cause is not known yet. Nothing in the record points to a setting or an entry that can be corrected here.",
-        "steps": "1. Send this Error ID to support so they can find the technical details in the server log.\n2. Set the status to Investigating while it is looked at."
-      },
-      "jobFailed": {
-        "summary": "A background job failed",
-        "cause": "A background job (such as an import or a payroll step) stopped with an error. The cause is not known yet.",
-        "steps": "1. Open the job's page and read its error list.\n2. Correct the file or the records it names, and run it again.\n3. If no reason is shown, send this Error ID to support."
-      }
     }
   }
 }

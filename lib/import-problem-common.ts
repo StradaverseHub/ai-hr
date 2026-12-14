@@ -8,7 +8,6 @@
 import {HIDDEN_VALUE,boundProblemValue,type ImportProblemLine} from './import-problem-lines';
 import {nricPolicyMessage} from './nric-policy-message';
 import {parseDatabaseErrorRef} from './database-error-token';
-import {parseErrorId} from './error-id';
 import {parseStrictPersonnelCsvWithSource,PERSONNEL_CSV_FRAME} from './personnel-csv';
 import {personnelColumnLabel,personnelImportField,type PersonnelImportSheet} from './personnel-import-contract';
 import type {ImportIssue} from './import-schema';
@@ -95,8 +94,7 @@ export function importLineValue(column:string|undefined,value:string|undefined,s
  */
 export function importProblemText(message:string,t:ImportProblemTranslate,hideQuoted=false):{problem:string;errorReference?:string;system:boolean}{
  const db=parseDatabaseErrorRef(message);
- // Board a8305c22: the Support reference is the Error ID when the message carries one (the DB- reference is searchable too).
- if(db)return{problem:t.problems(`common.databaseError.${db.kind}`,{ref:db.ref}),errorReference:parseErrorId(message)??db.ref,system:db.kind==='system'||db.kind==='busy'};
+ if(db)return{problem:t.problems(`common.databaseError.${db.kind}`,{ref:db.ref}),errorReference:db.ref,system:db.kind==='system'||db.kind==='busy'};
  const policy=nricPolicyMessage(message,key=>t.problems(`peopleGeneral.${key}`));
  if(policy!==message)return{problem:policy,system:false};
  return{problem:hideQuoted?message.replace(/"[^"]*"/g,`"${t.shared('hiddenValue')}"`):message,system:false};
