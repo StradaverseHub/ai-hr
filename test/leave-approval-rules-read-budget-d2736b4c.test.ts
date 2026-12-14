@@ -13,8 +13,7 @@
  *    company-scoped administrator is refused for another company's rule and accepted for their own; the test names
  *    the rule that decides; the search returns exactly the one company's staff for the one-company administrator.
  * Database time is printed (EXPLAIN ANALYZE of the captured statements) as one `LEAVE_RULES_BUDGET {json}` line per
- * measurement. BUDGETS are set for the first CI measurement and are to be lowered to the measured values (with room
- * for variance) once a focused run has printed them. Budgets only go down. All names are invented. */
+ * measurement. BUDGETS are the first CI measurement plus room for variance. Budgets only go down. All names are invented. */
 import {and,asc,eq,isNull,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
 
@@ -50,12 +49,13 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 
 type Key='convertLeaveApprovalAssignmentsAction'|'saveLeaveTypeApprovalRulesAction'|'previewLeaveTypeApprovalAction'|'searchLeaveRuleEmployeesAction';
-/** First-measurement budgets (see the header): to be lowered to the CI values. */
+/** Measured on the first focused CI run (run 49230046781, 14 Dec 2026), with room for variance: convert 15 (dry run) /
+ * 18 (apply) statements, save 13, preview 10, search 2; one transaction each. Budgets only go down. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
- convertLeaveApprovalAssignmentsAction:{transactions:6,statements:80},
- saveLeaveTypeApprovalRulesAction:{transactions:6,statements:50},
- previewLeaveTypeApprovalAction:{transactions:6,statements:50},
- searchLeaveRuleEmployeesAction:{transactions:6,statements:20},
+ convertLeaveApprovalAssignmentsAction:{transactions:1,statements:22},
+ saveLeaveTypeApprovalRulesAction:{transactions:1,statements:16},
+ previewLeaveTypeApprovalAction:{transactions:1,statements:13},
+ searchLeaveRuleEmployeesAction:{transactions:1,statements:3},
 };
 type Persona='group'|'multi'|'single';
 let b:Base,fixture:ScaleFixture,templateId:string,hrTemplateId:string,singleStaff:string[];
