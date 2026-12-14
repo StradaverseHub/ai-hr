@@ -350,6 +350,10 @@
       "success": "Đã hoàn tất thao tác.",
       "downloadReady": "Đã chuẩn bị tệp: {name}. Trình duyệt của bạn sẽ xử lý việc lưu tệp.",
       "navigationUnconfirmed": "Việc chuyển trang lâu hơn dự kiến. Hãy kiểm tra trang trước khi thử lại."
+    },
+    "errorIdSuffix": "Mã lỗi: {id}.",
+    "errorId": {
+      "line": "Mã lỗi: {id}. Hãy gửi mã này cho quản trị viên của bạn."
     }
   },
   "nav": {
@@ -661,7 +665,8 @@
     "rewardDeskExemptions": "Miễn trừ",
     "rewardDeskApprovalMatrix": "Ma trận phê duyệt",
     "payrollExclusion": "Loại trừ khỏi bảng lương",
-    "organisationNames": "Tên tổ chức"
+    "organisationNames": "Tên tổ chức",
+    "searchErrorId": "Tra cứu mã lỗi"
   },
   "dashboard": {
     "viewAll": "Xem tất cả"
@@ -37217,6 +37222,9 @@
     },
     "passwordPolicy": {
       "title": "Chính sách mật khẩu"
+    },
+    "errors": {
+      "title": "Tra cứu mã lỗi"
     }
   },
   "payFormula": {
@@ -52725,6 +52733,249 @@
       "forbidden": "Chỉ quản trị viên hệ thống toàn tập đoàn mới có thể thay đổi các tên này.",
       "readOnly": "Chưa thể thay đổi các tên này.",
       "unavailable": "Không thể lưu tên. Hãy thử lại."
+    }
+  },
+  "errorRecords": {
+    "title": "Tra cứu mã lỗi",
+    "description": "Mỗi sự cố ngoài dự kiến đều có một mã lỗi. Tìm một mã hoặc lọc danh sách để xem ai gặp lỗi, ở đâu và khi nào, nên thử gì và có cần đội phát triển hay không.",
+    "searchLabel": "Tìm bản ghi lỗi",
+    "filters": {
+      "errorId": "Mã lỗi hoặc mã tham chiếu",
+      "from": "Từ ngày",
+      "to": "Đến ngày",
+      "module": "Phân hệ",
+      "screen": "Trang",
+      "kind": "Loại lỗi",
+      "status": "Trạng thái",
+      "company": "Công ty",
+      "user": "Người dùng",
+      "employee": "Nhân viên",
+      "order": "Sắp xếp",
+      "newest": "Mới nhất trước",
+      "oldest": "Cũ nhất trước",
+      "all": "Tất cả",
+      "search": "Tìm",
+      "clear": "Xóa bộ lọc"
+    },
+    "columns": {
+      "errorId": "Mã lỗi",
+      "summary": "Tóm tắt",
+      "module": "Phân hệ",
+      "kind": "Loại lỗi",
+      "user": "Người dùng",
+      "employee": "Nhân viên",
+      "company": "Công ty",
+      "occurredAt": "Ngày và giờ",
+      "status": "Trạng thái",
+      "action": "Thao tác"
+    },
+    "view": "Xem",
+    "viewLabel": "Xem {id}",
+    "none": "—",
+    "empty": "Chưa có lỗi nào được ghi nhận.",
+    "noMatch": "Không tìm thấy bản ghi lỗi. Hãy kiểm tra mã lỗi hoặc thay đổi bộ lọc.",
+    "invalidSearch": "Đây không phải là mã lỗi. Mã lỗi có dạng ERR-8K3M-Q7TZ; mã tham chiếu cũ có dạng DB-S-7F3A2C.",
+    "kinds": {
+      "system": "Lỗi hệ thống",
+      "permission": "Bị từ chối quyền",
+      "duplicate": "Bản ghi trùng lặp",
+      "linked": "Bản ghi liên kết",
+      "invalidValue": "Giá trị không hợp lệ",
+      "rule": "Quy tắc hệ thống",
+      "nricDuplicate": "Trùng số NRIC",
+      "busy": "Hệ thống bận",
+      "job_failed": "Tác vụ nền thất bại",
+      "timeout": "Mất quá nhiều thời gian",
+      "unexpected": "Lỗi ngoài dự kiến"
+    },
+    "statuses": {
+      "new": "Mới",
+      "investigating": "Đang điều tra",
+      "resolved": "Đã giải quyết",
+      "not_fault": "Không phải lỗi"
+    },
+    "sources": {
+      "page": "Trang",
+      "action": "Thao tác nút (lưu, gửi)",
+      "api": "Yêu cầu nền",
+      "job": "Tác vụ nền",
+      "mobile": "Ứng dụng di động"
+    },
+    "confidence": {
+      "confirmed": "Nguyên nhân đã xác nhận",
+      "likely": "Nguyên nhân có khả năng",
+      "unknown": "Chưa rõ nguyên nhân: hãy gửi mã lỗi này cho bộ phận hỗ trợ"
+    },
+    "fixers": {
+      "hr_admin": "Quản trị viên nhân sự",
+      "system_admin": "Quản trị viên hệ thống",
+      "developer": "Đội phát triển"
+    },
+    "noteKinds": {
+      "note": "Ghi chú",
+      "resolution": "Ghi chú giải quyết",
+      "status": "Thay đổi trạng thái"
+    },
+    "seen": {
+      "job": "Tác vụ nền đã dừng và được hiển thị là thất bại.",
+      "mobile": "Ứng dụng di động báo rằng yêu cầu không thể hoàn tất."
+    },
+    "detail": {
+      "title": "Lỗi {id}",
+      "backToList": "Quay lại Tra cứu mã lỗi",
+      "overview": "Tổng quan",
+      "messageSeen": "Thông báo người dùng đã thấy",
+      "occurrences": "Lặp lại",
+      "occurrencesValue": "{count} lần, lần cuối lúc {last}",
+      "origin": "Nơi xảy ra",
+      "screen": "Trang hoặc chức năng",
+      "action": "Thao tác đang thực hiện",
+      "source": "Nơi thất bại",
+      "roles": "Vai trò của người dùng lúc đó",
+      "explanation": "Giải thích và bước tiếp theo",
+      "steps": "Các bước đề xuất",
+      "whoFixes": "Ai có thể khắc phục:",
+      "technical": "Tham chiếu kỹ thuật",
+      "technicalNote": "Nhật ký kỹ thuật, vết lỗi và nội dung yêu cầu không được lưu ở đây vì chúng có thể chứa mật khẩu, lương hoặc thông tin cá nhân. Bộ phận hỗ trợ tìm chúng trong nhật ký máy chủ của bản cài đặt bằng mã lỗi này.",
+      "legacyRef": "Mã tham chiếu cũ",
+      "appVersion": "Phiên bản ứng dụng",
+      "investigation": "Điều tra",
+      "statusChanged": "Trạng thái được {name} thay đổi lần cuối lúc {at}.",
+      "noNotes": "Chưa có ghi chú.",
+      "statusMove": "Trạng thái đã đổi từ {from} sang {to}."
+    },
+    "review": {
+      "status": "Trạng thái",
+      "noteKind": "Loại ghi chú",
+      "body": "Ghi chú",
+      "bodyHint": "Đã kiểm tra, phát hiện hoặc thực hiện gì. Ghi chú không thể sửa hoặc xóa sau này.",
+      "submit": "Lưu",
+      "saved": "Đã cập nhật điều tra.",
+      "notFound": "Không tìm thấy bản ghi lỗi này.",
+      "invalid": "Hãy chọn trạng thái khác hoặc viết ghi chú (tối đa 2.000 ký tự).",
+      "forbidden": "Chỉ quản trị viên tập đoàn mới có thể cập nhật điều tra lỗi."
+    },
+    "explanations": {
+      "dateOrder": {
+        "summary": "Ngày tháng khiến bản ghi kết thúc trước khi bắt đầu",
+        "cause": "Cơ sở dữ liệu từ chối thay đổi vì ngày kết thúc sẽ đứng trước ngày bắt đầu, ví dụ ngày hiệu lực sớm hơn bản ghi lương, chức vụ hoặc phân công hiện tại.",
+        "steps": "1. Mở bản ghi đang được thay đổi.\n2. Dùng ngày hiệu lực bằng hoặc sau ngày bắt đầu của bản ghi được thay đổi.\n3. Lưu lại."
+      },
+      "required": {
+        "summary": "Trường bắt buộc bị bỏ trống",
+        "cause": "Cơ sở dữ liệu từ chối thay đổi vì một trường cần thiết bị bỏ trống.",
+        "steps": "1. Điền tất cả các trường bắt buộc.\n2. Lưu lại."
+      },
+      "textTooLong": {
+        "summary": "Văn bản dài hơn mức cho phép",
+        "cause": "Một mục văn bản dài hơn mức trường cho phép.",
+        "steps": "1. Rút ngắn mục đó.\n2. Lưu lại."
+      },
+      "numberOutOfRange": {
+        "summary": "Số nằm ngoài phạm vi cho phép",
+        "cause": "Một số bị âm hoặc quá lớn đối với trường của nó.",
+        "steps": "1. Sửa lại số đó.\n2. Lưu lại."
+      },
+      "invalidDate": {
+        "summary": "Ngày không tồn tại",
+        "cause": "Một ngày không phải là ngày lịch thực hoặc nằm ngoài phạm vi được hỗ trợ.",
+        "steps": "1. Kiểm tra các ngày đã nhập.\n2. Lưu lại."
+      },
+      "wrongFormat": {
+        "summary": "Giá trị sai định dạng",
+        "cause": "Một giá trị có định dạng sai, ví dụ chữ cái trong trường số.",
+        "steps": "1. Kiểm tra mục nhập theo định dạng của trường.\n2. Lưu lại."
+      },
+      "choiceNotAllowed": {
+        "summary": "Lựa chọn không còn được chấp nhận",
+        "cause": "Một lựa chọn không còn được chấp nhận, thường do danh sách đã thay đổi khi trang đang mở.",
+        "steps": "1. Tải lại trang.\n2. Chọn lại từ danh sách và lưu."
+      },
+      "overlap": {
+        "summary": "Ngày trùng với bản ghi khác",
+        "cause": "Thay đổi này sẽ trùng với một bản ghi khác bao gồm cùng khoảng ngày.",
+        "steps": "1. Tìm bản ghi hiện có cho các ngày đó.\n2. Đổi ngày để không trùng, hoặc sửa bản ghi hiện có."
+      },
+      "missingReference": {
+        "summary": "Mục được tham chiếu không còn tồn tại",
+        "cause": "Bản ghi tham chiếu đến công ty, phòng ban, chức vụ hoặc nhân viên không còn tồn tại.",
+        "steps": "1. Tải lại trang.\n2. Chọn lại công ty, phòng ban, chức vụ hoặc nhân viên.\n3. Lưu lại."
+      },
+      "inUse": {
+        "summary": "Bản ghi vẫn đang được sử dụng",
+        "cause": "Các bản ghi khác vẫn đang dùng bản ghi này nên không thể xóa.",
+        "steps": "1. Tìm các bản ghi đang dùng nó.\n2. Xóa hoặc thay đổi chúng trước, rồi thử lại."
+      },
+      "closedPayroll": {
+        "summary": "Bảng lương của kỳ đã đóng",
+        "cause": "Bảng lương của kỳ này đã đóng nên các bản ghi đã chi trả không thể thay đổi.",
+        "steps": "1. Dùng ngày sau tháng lương đã đóng gần nhất.\n2. Hoặc đề nghị bộ phận lương mở lại kỳ đó nếu được phép."
+      },
+      "locked": {
+        "summary": "Bản ghi đã bị khóa",
+        "cause": "Bản ghi đã bị khóa và không thể thay đổi nữa.",
+        "steps": "1. Tạo mục mới thay vì sửa bản ghi đã khóa."
+      },
+      "changedMeanwhile": {
+        "summary": "Người khác đã thay đổi bản ghi",
+        "cause": "Người khác đã thay đổi bản ghi khi nó đang mở nên thay đổi không được lưu.",
+        "steps": "1. Tải lại trang.\n2. Thực hiện lại thay đổi."
+      },
+      "outsideScope": {
+        "summary": "Ngoài phạm vi truy cập công ty của người dùng",
+        "cause": "Bản ghi thuộc công ty hoặc khu vực mà người dùng không được phép thay đổi.",
+        "steps": "1. Kiểm tra vai trò của người dùng trong Trung tâm bảo mật.\n2. Cấp quyền cho công ty đó nếu người dùng cần có quyền."
+      },
+      "permission": {
+        "summary": "Tài khoản thiếu quyền",
+        "cause": "Tài khoản không được phép làm việc này. Thường là vai trò của nó không bao gồm thao tác hoặc công ty đó.",
+        "steps": "1. Kiểm tra vai trò và công ty của người dùng trong Trung tâm bảo mật.\n2. Thay đổi nếu người dùng cần được phép.\n3. Nếu vai trò có vẻ đúng, hãy gửi mã lỗi này cho bộ phận hỗ trợ."
+      },
+      "duplicate": {
+        "summary": "Đã có bản ghi trùng khớp",
+        "cause": "Đã tồn tại một bản ghi có cùng thông tin.",
+        "steps": "1. Tìm bản ghi hiện có.\n2. Cập nhật bản ghi đó thay vì tạo mới."
+      },
+      "linked": {
+        "summary": "Bản ghi liên kết ngăn thay đổi",
+        "cause": "Có bản ghi khác liên kết với bản ghi này, hoặc bản ghi được tham chiếu bị thiếu.",
+        "steps": "1. Xem lại các bản ghi liên kết.\n2. Thay đổi hoặc xóa chúng trước, rồi thử lại."
+      },
+      "invalidValue": {
+        "summary": "Giá trị bị thiếu hoặc không hợp lệ",
+        "cause": "Một hoặc nhiều giá trị bị thiếu hoặc không đúng định dạng được chấp nhận.",
+        "steps": "1. Kiểm tra các trường bắt buộc và định dạng.\n2. Lưu lại."
+      },
+      "rule": {
+        "summary": "Quy tắc hệ thống ngăn thay đổi",
+        "cause": "Một quy tắc hệ thống đã từ chối thay đổi, thường là kỳ đã đóng hoặc trạng thái của bản ghi.",
+        "steps": "1. Kiểm tra trạng thái của bản ghi và các kỳ đã đóng.\n2. Nếu lẽ ra được phép, hãy gửi mã lỗi này cho bộ phận hỗ trợ."
+      },
+      "nricDuplicate": {
+        "summary": "Số NRIC đã được nhân viên khác sử dụng",
+        "cause": "Một hồ sơ nhân viên khác đã dùng số NRIC này.",
+        "steps": "1. Kiểm tra số đó.\n2. Tìm hồ sơ nhân viên hiện có trước khi tạo hồ sơ khác."
+      },
+      "busy": {
+        "summary": "Hệ thống bận",
+        "cause": "Hệ thống bận vào thời điểm đó và không thể hoàn tất kịp thời.",
+        "steps": "1. Làm mới và kiểm tra xem thao tác đã hoàn tất chưa.\n2. Thử lại nếu chưa.\n3. Nếu vẫn tiếp diễn, hãy gửi mã lỗi này cho bộ phận hỗ trợ."
+      },
+      "timeout": {
+        "summary": "Yêu cầu mất quá nhiều thời gian",
+        "cause": "Yêu cầu mất quá nhiều thời gian và đã bị dừng.",
+        "steps": "1. Thử lại.\n2. Nếu vẫn tiếp diễn, hãy gửi mã lỗi này cho bộ phận hỗ trợ."
+      },
+      "unknown": {
+        "summary": "Lỗi hệ thống ngoài dự kiến",
+        "cause": "Chưa rõ nguyên nhân. Bản ghi không chỉ ra cài đặt hoặc mục nhập nào có thể sửa ở đây.",
+        "steps": "1. Gửi mã lỗi này cho bộ phận hỗ trợ để họ tìm chi tiết kỹ thuật trong nhật ký máy chủ.\n2. Đặt trạng thái là Đang điều tra trong khi xem xét."
+      },
+      "jobFailed": {
+        "summary": "Tác vụ nền thất bại",
+        "cause": "Một tác vụ nền (như nhập dữ liệu hoặc một bước tính lương) đã dừng do lỗi. Chưa rõ nguyên nhân.",
+        "steps": "1. Mở trang của tác vụ và đọc danh sách lỗi.\n2. Sửa tệp hoặc các bản ghi được nêu, rồi chạy lại.\n3. Nếu không có lý do nào được hiển thị, hãy gửi mã lỗi này cho bộ phận hỗ trợ."
+      }
     }
   }
 }

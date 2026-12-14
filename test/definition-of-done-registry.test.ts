@@ -59,7 +59,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // Board 0364a272 (owner decision, 14 December 2026, "List like siblings"): one recorded exception, +1 entry
 // (page:/admin/settings/organisation-names, semantic+guide+corpus), beside the other System Settings pages. Its semantic read
 // would be a new AI guidance purpose, which the standing staging approval does not cover.
-const CEILING={entries:363,semantic:352,guide:232,readiness:4,corpus:346} as const;
+// Board a8305c22 (Search Error ID, owner decision 14 Dec 2026, "List like siblings"): +1 entry, page:/admin/security-center/errors
+// (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside Role / User Groups.
+const CEILING={entries:364,semantic:353,guide:232,readiness:4,corpus:347} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

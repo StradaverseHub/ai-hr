@@ -51,17 +51,18 @@ describe('shared shell policy preserves the pre-extraction visibility contract',
     expect(security({isAdmin:true})).toEqual([]);
     expect(security({canConfigureAccess:true})).toEqual(['/admin/users/access','/admin/security-center/roles']);
     expect(security({isAdmin:true,canAdministerSecurity:true})).toEqual(['/admin/users','/admin/users/function-access']);
-    expect(security({isAdmin:true,canProvisionUsers:true})).toEqual(['/admin/users/create','/admin/users/invite']);
+    // Board a8305c22: Search Error ID follows the group-administration (provisioning) capability.
+    expect(security({isAdmin:true,canProvisionUsers:true})).toEqual(['/admin/users/create','/admin/users/invite','/admin/security-center/errors']);
     expect(security({isAdmin:true,canConfigurePasswordPolicy:true})).toEqual(['/admin/security-center/password-policy']);
     // A provision-only/password-only capability did not itself open the legacy admin group.
     expect(security({canProvisionUsers:true,canConfigurePasswordPolicy:true})).toEqual([]);
     // Security administration without the outer administration boundary shows no page.
     expect(security({canAdministerSecurity:true})).toEqual([]);
     expect(security({canConfigureAccess:true,canProvisionUsers:true,canConfigurePasswordPolicy:true})).toEqual([
-      '/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users/create','/admin/users/invite',
+      '/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users/create','/admin/users/invite','/admin/security-center/errors',
     ]);
     expect(security({isAdmin:true,canAdministerSecurity:true,canConfigureAccess:true,canProvisionUsers:true,canConfigurePasswordPolicy:true})).toEqual([
-      '/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite',
+      '/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite','/admin/security-center/errors',
     ]);
   });
 
