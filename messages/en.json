@@ -429,10 +429,10 @@
     "attendanceClock": "Web Clocking",
     "attendanceRecords": "Records",
     "myRecords": "Attendance Overview",
-    "attendanceRequest": "Attendance Irregularity",
+    "attendanceRequest": "Exception Request",
     "planOvertime": "Self Overtime",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
-    "myAttendanceRequestStatus": "My Request",
+    "myAttendanceRequestStatus": "Approval Status",
     "myRoster": "My Roster",
     "attendanceImport": "Import Clocking Data",
     "mobilePreview": "Mobile App",
@@ -4925,7 +4925,7 @@
       "cancel": "Cancel",
       "reject": "Reject",
       "rejectedSaved": "Request rejected.",
-      "noApplications": "No irregularity requests for this employee and date.",
+      "noApplications": "No exception requests for this employee and date.",
       "detected": "Detected: {type}. This is a calculated condition, separate from submitted requests.",
       "saveFailed": "The save could not be confirmed. Reload the day before trying again."
     },
@@ -4947,7 +4947,7 @@
     "daySecClock": "Clock data",
     "daySecClockBreak": "Clock date and break time",
     "daySecEmployee": "Employee information",
-    "daySecIrregular": "Attendance irregularity",
+    "daySecIrregular": "Exception Request",
     "daySecOt": "Overtime",
     "daySecShift": "Shift details",
     "dayShiftLabel": "Shift",
@@ -5834,7 +5834,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "Attendance Irregularity",
+    "attendanceRequest": "Exception Request",
     "requestsDescription": "File an attendance correction or overtime request. Each one goes to your approver.",
     "overtimeRequest": "Overtime Request",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -6038,10 +6038,19 @@
     "maColType": "Type",
     "maColAsked": "What was asked for",
     "maColSubmitted": "Submitted",
+    "maColAttendanceDate": "Attendance date",
+    "maSubmittedFrom": "Submitted from",
+    "maSubmittedTo": "Submitted to",
+    "maSubmittedSearch": "Search",
+    "maSubmittedClear": "Clear",
+    "maSubmittedReversed": "Submitted from cannot be later than Submitted to.",
+    "maSubmittedInvalid": "A date that is not a real day was ignored. Pick it again from the calendar.",
+    "maNoRequestsInRange": "No requests were submitted in these dates.",
+    "maSortedBySubmitted": "Sorted by submitted date, latest first.",
     "maNoRequests": "You have not filed any attendance requests.",
     "maExportExcel": "Export to Excel",
     "maExportNone": "No records to export",
-    "maTooManyRequests": "You have more than {ceiling} requests, which is more than this page can show at once. Pick a status above to narrow the list.",
+    "maTooManyRequests": "You have more than {ceiling} requests, which is more than this page can show at once. Pick a status or narrow the submitted dates above.",
     "maAttachmentOnRequest": "View the attached file",
     "maCancelRequest": "Cancel",
     "maKindOther": "Attendance request",
@@ -6055,9 +6064,9 @@
     "maFoundShort": "Short of the scheduled hours",
     "maAskedOvertime": "{hours} overtime",
     "maAskedTimes": "Clock in {in} · Clock out {out}",
-    "myAttendanceRequestStatus": "My Request",
+    "myAttendanceRequestStatus": "Approval Status",
     "myAttendanceRequestStatusHelp": "Every attendance request you have filed, and what happened to it.",
-    "maSeeRequestStatus": "See my request status",
+    "maSeeRequestStatus": "See approval status",
     "maClose": "Close",
     "maCancel": "Cancel",
     "sharedLeaveGroups": {
@@ -11113,7 +11122,13 @@
       "maybankLhdn": "Maybank2E-RC V7.4 · LHDN",
       "maybankLhdnDesc": "Pipe-delimited V7.4 file from saved payroll, using this company’s configured payment account.",
       "maybankZakat": "Maybank2E-RC V7.4 · Zakat",
-      "maybankZakatDesc": "Pipe-delimited V7.4 file from saved payroll, using this company’s configured payment account."
+      "maybankZakatDesc": "Pipe-delimited V7.4 file from saved payroll, using this company’s configured payment account.",
+      "allianceSalaryBp": "Alliance BizSmart · Salary (Payroll / Bulk Payment, text)",
+      "allianceSalaryBpDesc": "BP_ text file from saved payroll, using this company’s Alliance Bank account and its file settings.",
+      "allianceSalarySbp": "Alliance BizSmart · Salary (Bulk Single Payment, text)",
+      "allianceSalarySbpDesc": "SBP_ text file from saved payroll, using this company’s Alliance Bank account and its file settings.",
+      "allianceLhdn": "Alliance BizSmart · LHDN / PCB (text)",
+      "allianceLhdnDesc": "PCB and CP38 upload file from saved payroll, using the account chosen for LHDN."
     },
     "payslipInformation": {
       "employee": "Employee Name",
@@ -15379,7 +15394,7 @@
         "eligibility": "Who may take this leave at all. Leave a field empty to mean anyone.",
         "entitlement": "How many days, and who receives which table.",
         "application": "What an application for this leave type has to satisfy. Each card saves on its own.",
-        "approvers": "The approval settings that belong to the leave type itself. Approval chains are built and assigned on the Approval chain screen."
+        "approvers": "Who approves requests for this leave type: the first rule that fits the employee and the length of the request chooses the approval template. Templates are built on the Approval chain screen."
       },
       "entitlementStep": {
         "schemeExplainer": "Eligibility (the Who is eligible tab) decides whether an employee can take this leave type. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here."
@@ -17738,6 +17753,96 @@
     },
     "view": {
       "unavailableEmployee": "Employee outside your companies"
+    },
+    "movedToLeaveType": "Templates are assigned on each leave type's Who approves it tab. Escalation stays here.",
+    "openLeaveTypes": "Open Leave types"
+  },
+  "leaveApprovalRules": {
+    "help": "Rules are checked from the lowest priority number. The first rule that fits the employee and the length of the request decides which approval template is used.",
+    "priority": "Priority",
+    "appliesTo": "Who it applies to",
+    "days": "Days",
+    "template": "Template",
+    "actions": "Actions",
+    "everyoneElse": "Everyone else",
+    "everyoneElseHelp": "Employees no rule above fits.",
+    "everyoneInCompanies": "Everyone in these companies",
+    "defaultTemplate": "{name} (default template)",
+    "builtIn": "Built-in: {chain}",
+    "noRules": "No rules yet. Everyone uses the last line.",
+    "addRule": "Add rule",
+    "edit": "Edit",
+    "close": "Close",
+    "remove": "Remove rule {priority}",
+    "save": "Save rules",
+    "saving": "Saving…",
+    "discard": "Discard changes",
+    "saved": "Rules saved.",
+    "unsaved": "You have unsaved changes.",
+    "editing": "Rule with priority {priority}",
+    "priorityHelp": "A whole number from 1 to 9999. Lower numbers are checked first.",
+    "companies": "Companies",
+    "minDays": "From (days)",
+    "maxDays": "To (days)",
+    "daysHelp": "Leave both empty for any length. Both ends are included.",
+    "daysAny": "Any length",
+    "daysFrom": "{min} days or more",
+    "daysUpTo": "Up to {max} days",
+    "daysBetween": "{min} to {max} days",
+    "templatePlaceholder": "Choose a template",
+    "templateInactive": "{name} (inactive)",
+    "templateMissing": "Template not found",
+    "gradeGroup": "Grade group",
+    "locked": "Another administrator's companies",
+    "rowProblem": "Rule {row}: {problem}",
+    "test": {
+      "title": "Test an employee",
+      "help": "Uses the saved rules. Save your changes first to test them.",
+      "employee": "Employee",
+      "searchPlaceholder": "Name or Employee ID",
+      "search": "Search",
+      "results": "Matching employees",
+      "days": "Days requested",
+      "run": "Test",
+      "chosen": "Testing {name}.",
+      "change": "Change",
+      "none": "No result for this employee. They may be outside your companies.",
+      "failed": "The test could not be run. Try again.",
+      "byRule": "A rule decides: template {name}.",
+      "byDefault": "No rule fits, so Everyone else applies: template {name}.",
+      "byBuiltIn": "No rule fits and there is no default template, so the built-in chain applies.",
+      "byTemplate": "Template {name} decides.",
+      "byOld": "The current assignments decide."
+    },
+    "convert": {
+      "title": "Move to priority rules",
+      "help": "Today the assignments on the Approval chain screen decide who approves. Converting turns them into priority rules on each leave type. First check the conversion: every employee and leave type is replayed, and nothing changes unless nobody's approver moves.",
+      "check": "Check the conversion",
+      "apply": "Convert now",
+      "summary": "{oldRules} current assignments become {newRules} rules. {cases} employee, leave type and length combinations were checked.",
+      "unreachable": "{count} assignments can never be used today and are not carried over.",
+      "templatesCreated": "New templates for assignments that had their own levels: {names}",
+      "noDifferences": "Nobody's approver changes. You can convert now.",
+      "done": "Converted. Edit the rules on each leave type from now on.",
+      "differences": "{count} combinations would get a different approver, so nothing was converted.",
+      "details": "Show the combinations",
+      "failed": "The check could not be run. Try again."
+    },
+    "errors": {
+      "invalid": "Something in this rule is not valid. Choose again from the lists.",
+      "noCompany": "Choose at least one company.",
+      "noTemplate": "Choose an approval template.",
+      "inactiveTemplate": "The chosen template is inactive. Choose an active template.",
+      "duplicatePriority": "Two rules have the same priority. Give each rule its own number.",
+      "priorityRange": "Priority is a whole number from 1 to 9999.",
+      "emptyGroup": "Every condition group needs at least one condition.",
+      "dayRange": "Days are whole numbers from 0 to 366, and From cannot be more than To.",
+      "hidesRulesBelow": "This rule applies to everyone, so the rules below it would never be used. Give it the highest number.",
+      "tooMany": "A leave type can have at most 500 rules.",
+      "scope": "You can change only rules whose companies you look after. Converting needs an administrator of every company.",
+      "stale": "Someone else changed these rules. Reload the page before saving.",
+      "notConverted": "Convert the current assignments before editing rules here.",
+      "failed": "Something went wrong. Nothing was saved. Try again."
     }
   },
   "feedback": {
@@ -29726,7 +29831,7 @@
   },
   "attendanceWorkflow": {
     "title": "Approval Workflow",
-    "subtitle": "Configure independent approval templates for Attendance Irregularity and Self Overtime.",
+    "subtitle": "Configure independent approval templates for Exception Request and Self Overtime.",
     "backSettings": "Back to Attendance Settings",
     "back": "Back to workflows",
     "create": "Create workflow",
@@ -29783,7 +29888,7 @@
     "all": "All",
     "or": "or",
     "types": {
-      "irregularity": "Attendance Irregularity",
+      "irregularity": "Exception Request",
       "self_overtime": "Self Overtime"
     },
     "alternativeHelp": "Any eligible approver can complete an any-one stage. If no eligible approver is available, HR can still save the workflow and affected employees must wait for a valid route before submitting.",
@@ -30027,7 +30132,7 @@
   },
   "attendanceHistory": {
     "title": "Application History",
-    "subtitle": "Review Attendance Irregularity and Self Overtime applications within your access.",
+    "subtitle": "Review Exception Request and Self Overtime applications within your access.",
     "company": "Company",
     "department": "Department",
     "businessUnit": "Business Unit",
@@ -30092,7 +30197,7 @@
     "assigned": "Assigned approver",
     "actualActor": "Actual actor",
     "types": {
-      "irregularity": "Attendance Irregularity",
+      "irregularity": "Exception Request",
       "self_overtime": "Self Overtime"
     },
     "statuses": {
@@ -30290,6 +30395,27 @@
     "newPassword": "New password",
     "confirmation": "Confirm password",
     "passwordHelp": "Follow your organisation’s password policy. Do not include your username or email address.",
+    "passwordSaved": "Your new password has been saved.",
+    "rules": {
+      "title": "Password requirements",
+      "source": "Set by your organisation in Security Center",
+      "waiting": "You can continue once every requirement is met.",
+      "minLength": "At least {count} characters",
+      "maxLength": "No more than {count} characters",
+      "uppercase": "An uppercase letter (A–Z)",
+      "lowercase": "A lowercase letter (a–z)",
+      "numbers": "A number (0–9)",
+      "special": "A special character, such as ! @ # $",
+      "notIdentifier": "Does not contain your username or email address",
+      "characters": "Only supported characters",
+      "match": "Passwords match",
+      "met": "Met",
+      "notMet": "Not yet met",
+      "history": "{count, plural, one {Cannot be your previous password} other {Cannot be one of your last # passwords}}",
+      "historyAll": "Cannot be a password you have used before",
+      "expiryDays": "{count, plural, one {Must be changed every day} other {Must be changed every # days}}",
+      "expiryMonths": "{count, plural, one {Must be changed every month} other {Must be changed every # months}}"
+    },
     "passwordTitle": "Choose your own password",
     "enrollTitle": "Set up your authenticator",
     "enrollHelp": "Open your authenticator app first, choose Add account, then use its built-in scanner to scan this QR code. You can also enter the manual setup key. Return here and enter the current six-digit code.",
@@ -30321,7 +30447,11 @@
     "acceptTitle": "Accept your invitation",
     "acceptHelp": "Accept this invitation using your signed-in, verified account.",
     "errors": {
-      "invalidLogin": "The organization, username or password is incorrect, or this account is unavailable.",
+      "invalidLogin": "The username or password is incorrect. Please try again.",
+      "organizationUnknown": "The Organization Code is incorrect. Please check and try again.",
+      "accountUnavailable": "Your account is currently unavailable. Please contact your HR Administrator.",
+      "temporaryExpired": "Your first-time password has expired. Please ask your HR Administrator for a new one.",
+      "historyReused": "You have used this password before. Choose a password you have not used recently.",
       "invalidChallenge": "This setup or recovery link has expired or is no longer valid. Start again.",
       "invalidCode": "This code is incorrect, expired or already used. Try the next authenticator code or an unused recovery code.",
       "passwordPolicy": "Choose a password that meets your organisation’s password policy and excludes your username and email.",
@@ -37031,37 +37161,28 @@
   },
   "securityCenter": {
     "title": "Security Center",
-    "description": "Manage security settings, account creation and user access.",
-    "back": "Back to Security Center",
     "invitationSent": "Invitation sent.",
     "legacyHelp": "Choose the page for this account setup.",
     "permissions": {
-      "title": "Security & Permissions",
-      "description": "Configure access rules, protected groups and permissions."
+      "title": "Security & Permissions"
     },
     "roles": {
-      "title": "Role / User Groups",
-      "description": "List roles, configure their View, Add, Edit and Delete permissions and assign users."
+      "title": "Role / User Groups"
     },
     "functions": {
-      "title": "Function Access",
-      "description": "Review which roles can open each screen."
+      "title": "Function Access"
     },
     "create": {
-      "title": "Create a Login Manually",
-      "description": "Create a login and finish pending account setup."
+      "title": "Create a Login Manually"
     },
     "invite": {
-      "title": "Invite a User",
-      "description": "Send an email invitation to a named person."
+      "title": "Invite a User"
     },
     "users": {
-      "title": "Users",
-      "description": "Find users and manage roles, invitations and account access."
+      "title": "Users"
     },
     "passwordPolicy": {
-      "title": "Password Policy",
-      "description": "New complexity rules apply when a password is created, changed or reset. External organisation sign-ins keep their provider’s password policy."
+      "title": "Password Policy"
     }
   },
   "payFormula": {
@@ -42599,7 +42720,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "BU CEO’s proxy",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42701,7 +42822,7 @@
       "viewAs": "View as",
       "viewAsFor": "View Reward Desk as {name}",
       "empty": "No one has Reward Desk access yet.",
-      "help": "Company CEO and BU CEO are changed in Organisation & route. Removing the last active person in a required role is blocked: add a replacement first. A leaver’s access turns Inactive automatically and their history is kept.",
+      "help": "Every Rewards role is given, changed or revoked here. Security Center roles give no Rewards access. Removing the last active person in a required role is blocked: add a replacement first. A leaver’s access turns Inactive automatically and their history is kept.",
       "noCompanyCeo": "{company} has no active Company CEO",
       "noBuCeo": "{unit} has no active BU CEO",
       "gaps": "{count, plural, one {# gap:} other {# gaps:}}",
@@ -42726,7 +42847,6 @@
       "setInOrganisation": "Set them in Organisation & route",
       "groupGap": "{role}: no active person for {count, plural, one {# review} other {# reviews}}",
       "groupCovered": "Group Rewards, CTRO, Executive Chairman and Payroll: covered for the whole group.",
-      "noCycle": "No annual review cycle yet.",
       "conflicts": "{count, plural, one {# access conflict} other {# access conflicts}} to settle from the move to company scope",
       "conflict": {
         "several-people": "{role} for {scope}: several people held it ({people})",
@@ -42753,6 +42873,7 @@
         "validFrom": "Valid from",
         "validTo": "Valid to (optional)",
         "validToRequired": "Valid to (required for proxies)",
+        "validToEnd": "Valid to (required)",
         "extra": "Extra page access",
         "extraWholeGroup": "Whole-group roles open every page their role permits.",
         "extraGroupRewards": "Only Group Rewards set-up can change extra pages.",
@@ -42771,13 +42892,23 @@
           "validFrom": "Enter a start date.",
           "dates": "The end date must be on or after the start date.",
           "reason": "Enter a reason to save.",
-          "roleAuthority": "You cannot grant this role."
+          "roleAuthority": "You cannot grant this role.",
+          "orgScope": "Choose a company or Business Unit.",
+          "employee": "Choose an employee.",
+          "decision": "Choose Keep or Revoke.",
+          "endDate": "Enter an end date."
         },
         "wholeGroupFixedRole": "Whole group (fixed for this role)",
-        "groupOnly": "Only Group Rewards, HR Admin, CTRO or a Group Administrator can grant this role",
-        "ecOnly": "Only a Group Administrator can grant this role",
+        "groupOnly": "Only Group Rewards, HR Admin (Rewards) or CTRO can grant this role",
+        "ecOnly": "Only Group Rewards, HR Admin (Rewards) or CTRO can grant this role",
         "convertOld": "Saving makes this grant Whole group and ends the old company set-up grant.",
-        "revokeOld": "Saving ends this old company set-up grant."
+        "revokeOld": "Saving ends this old company set-up grant.",
+        "endTitle": "Set end date",
+        "revokeTitle": "Revoke access",
+        "revokeNote": "Saving revokes {name}'s Rewards access in this role.",
+        "logged": "Logged in Activity. The person and Group Rewards are notified.",
+        "searchEmployee": "Search active employees by name or employee code",
+        "employeeChosen": "Chosen: {name}"
       },
       "errors": {
         "self": "You cannot change your own access. Ask another administrator.",
@@ -42806,12 +42937,49 @@
         "lastHolderGroup": "You are the last active {role} holder. Add another holder first."
       },
       "oldSetupGrant": "(old set-up)",
-      "fromSecurity": "from Security Center",
-      "changeInSecurity": "Change in Security Center",
       "revoke": "Revoke",
-      "revokeFor": "Revoke {name}'s old set-up access"
+      "revokeFor": "Revoke {name}'s access",
+      "pending": "Pending confirmation",
+      "actions": "Actions",
+      "actionsFor": "Actions for {name}",
+      "setEnd": "Set end date",
+      "setEndFor": "Set an end date for {name}'s access",
+      "keepFor": "Keep {name}'s access",
+      "carriedFrom": "Was: {source} (Security Center)",
+      "waitingForGroupRewards": "Waiting for Group Rewards",
+      "pendingBanner": "{count, plural, one {# person is} other {# people are}} waiting for confirmation. They have no Rewards access until Group Rewards keeps or revokes them.",
+      "showPending": "Show only these",
+      "showAll": "Show everyone",
+      "bootstrap": "This company group has no Group Rewards person yet. As a system administrator you may name the first Group Rewards person once (never yourself). After that, Group Rewards, HR Admin (Rewards) and CTRO manage all Rewards access.",
+      "review": {
+        "last": "Last reviewed {date} by {name}",
+        "never": "This list has not been reviewed yet.",
+        "due": "Review due: 90 days have passed.",
+        "mark": "Mark list as reviewed"
+      },
+      "confirm": {
+        "title": "Confirm Rewards access — {name}",
+        "source": "Rewards access came from Security Center: {source}. It gives no access until you decide.",
+        "keep": "Keep",
+        "revoke": "Revoke",
+        "role": "Rewards role",
+        "revokeNote": "{name} will have no Rewards access. Their Security Center role does not change.",
+        "logged": "Logged in Activity. {name} and Group Rewards are notified.",
+        "save": "Confirm",
+        "from": {
+          "super_admin": "System administrator",
+          "hr_admin_group": "HR Admin (whole group)",
+          "hr_admin_company": "HR Admin (companies)"
+        }
+      }
     },
-    "approvalsOnly": "Approvals only"
+    "approvalsOnly": "Approvals only",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "Maybank payment file settings",
@@ -42830,6 +42998,28 @@
     "resident": "Resident",
     "nonResident": "Non-resident",
     "residencyHelp": "Record the bank payee’s residency for payment reporting, including a custom account holder. This is separate from employee tax residency."
+  },
+  "alliancePayment": {
+    "settings": "Alliance Bank file settings",
+    "settingsHelp": "Used for Alliance BizSmart files made from this account. Each category is set separately; changing one never changes another.",
+    "salaryFileType": "Salary payment file type",
+    "fileTypeBp": "Payroll / Bulk Payment",
+    "fileTypeSbp": "Bulk Single Payment",
+    "category_salary": "Salary",
+    "category_kwsp": "KWSP / EPF",
+    "category_socso": "SOCSO / PERKESO",
+    "category_eis": "SOCSO EIS / SIP",
+    "category_lhdn": "LHDN / PCB",
+    "category_zakat": "Zakat",
+    "output_text": "Text",
+    "output_excel": "Excel",
+    "output_off": "Not produced",
+    "waitingLayout": "Waiting for the bank's layout",
+    "description": "Salary payment description",
+    "descriptionPlaceholder": "SALARY MMM YYYY",
+    "descriptionHelp": "Up to 20 characters, shown on each employee's bank statement. Leave it blank to use SALARY and the paid month, for example SALARY JAN 2027.",
+    "idCheck": "Send each employee's IC or passport number to the bank for ID checking",
+    "downloadNotice": "Uses this company’s configured category account. Do a test upload in Alliance BizSmart before live use; downloading records no payment."
   },
   "attendanceFormula": {
     "retiredHistory": "Attendance formula history",
@@ -44066,7 +44256,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "Request On Behalf",
-    "requestHelp": "Choose the employee, then file Attendance Irregularity or Self Overtime for them on the usual screens. The request follows their own workflow and approvers.",
+    "requestHelp": "Choose the employee, then file an Exception Request or Self Overtime for them on the usual screens. The request follows their own workflow and approvers.",
     "approveTitle": "Approve On Behalf",
     "approveHelp": "Choose the designated approver whose pending attendance requests you need to handle.",
     "approveListHelp": "Requests waiting for {name} that you may decide on their behalf.",
@@ -44083,7 +44273,7 @@
     "department": "Department",
     "changeEmployee": "Change employee",
     "chooseCategory": "What would you like to file?",
-    "irregularity": "Attendance Irregularity",
+    "irregularity": "Exception Request",
     "irregularityHelp": "Missing or wrong clock times, short hours or absence, for the employee's own days.",
     "selfOvertime": "Self Overtime",
     "selfOvertimeHelp": "Plan or claim overtime under the employee's own Schedule Group and overtime rules.",

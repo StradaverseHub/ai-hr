@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import en from '../messages/en.json';
 import { AuthRequiredError } from '../lib/auth-errors';
 
-const ports = vi.hoisted(() => ({ scopedAdmin: vi.fn(), scopedSession: vi.fn(), scope: vi.fn(), visibleCompanies: vi.fn(), navigation: vi.fn(), requireModule: vi.fn(), list: vi.fn(), reviewStatus: vi.fn(), choices: vi.fn(), configuration: vi.fn(), shared: vi.fn(), memberships: vi.fn(), requests: vi.fn(), accessCompanies: vi.fn(), accessEntry: vi.fn(), accessAdministration: vi.fn(), accessPermissions: vi.fn(), accessPersonalPages: vi.fn(), accessActivity: vi.fn(), session: vi.fn(), isOperator: vi.fn(), isDemoDeployment: vi.fn() }));
+const ports = vi.hoisted(() => ({ scopedAdmin: vi.fn(), scopedSession: vi.fn(), scope: vi.fn(), visibleCompanies: vi.fn(), navigation: vi.fn(), requireModule: vi.fn(), list: vi.fn(), reviewStatus: vi.fn(), choices: vi.fn(), configuration: vi.fn(), shared: vi.fn(), memberships: vi.fn(), requests: vi.fn(), accessCompanies: vi.fn(), accessEntry: vi.fn(), accessAdministration: vi.fn(), accessPermissions: vi.fn(), accessPersonalPages: vi.fn(), accessActivity: vi.fn(), accessOwnerState: vi.fn(), session: vi.fn(), isOperator: vi.fn(), isDemoDeployment: vi.fn() }));
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'en', getTranslations: async (namespace: keyof typeof en = 'rewards') => (key: string) => key.split('.').reduce((v: any, k) => v[k], en[namespace]) }));
 const redirect = vi.hoisted(() => vi.fn<typeof import('next/navigation').redirect>(() => { throw new Error('redirect'); }));
 const notFound = vi.hoisted(() => vi.fn(() => { throw new Error('not found'); }));
@@ -20,6 +20,10 @@ vi.mock('../packs/rewards/access-policy', () => ({
 // Board db14e49c: the Role permissions grid has its own owner; these destinations hold no grid authority.
 vi.mock('../packs/rewards/role-permission-grid', () => ({ rewardRolePermissionEntry: async () => ({ reader: false, immediate: false, proposer: false }), rewardRolePermissionGrid: ports.accessPermissions }));
 vi.mock('../packs/rewards/activity', () => ({ rewardReviewActivity: ports.accessActivity }));
+// Board 6b85f06a (9010): the Access page reads the carry-over / quarterly-review owner state once for every visitor, and
+// the scope rows even with no annual cycle (company HR Admin (Rewards) rows have none).
+vi.mock('../packs/rewards/access-users', async importOriginal => ({ ...await importOriginal<typeof import('../packs/rewards/access-users')>(), rewardAccessOwnerState: ports.accessOwnerState,
+  rewardAccessScopeRows: async () => ({ grants: [], org: [], conflicts: [] }) }));
 vi.mock('../packs/rewards/group-roles', () => ({ rewardWholeGroupPlans: async () => [], rewardReviewCompanyGroups: async () => ({}), rewardWholeGroupSetupCompanies: async () => [],
   rewardGroupGrantEntry: async () => ({ full: false, groupAdmin: false, people: [] }) }));
 vi.mock('../lib/session', () => ({ getSession: ports.session }));
@@ -59,6 +63,7 @@ beforeEach(() => {
   ports.session.mockResolvedValue(session);
   ports.isOperator.mockReturnValue(false);
   ports.isDemoDeployment.mockReturnValue(false);
+  ports.accessOwnerState.mockResolvedValue({ allowed: false, canDecide: false, canReview: false, lastReview: null, carryover: [], companies: [] });
   ports.scopedAdmin.mockResolvedValue({ s: session, scopeIds: ['company'] });
   ports.scopedSession.mockResolvedValue({ s: session, scopeIds: ['company'] });
   ports.choices.mockResolvedValue({ companies: [{ id: 'company', name: 'Company' }], units: [{ id: 'bu', companyId: 'company', name: 'Headquarters' }], users: [], cycles: [] });

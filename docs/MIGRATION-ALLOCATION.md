@@ -1,3 +1,23 @@
+# Board d2736b4c part 2: leave type approval priority rules, 14 December 2026
+
+Reserve `8990_leave_approval_rules`, journal index `12390`, timestamp `1795495008990`, SQL SHA-256
+`8011c18a96811e95cb022157252dc7a4dfb523461036684693556be733220783`. Self-allocated during the 14 December builder round (claim recorded in the round's
+shared notes beside 8970, 9010 and 9030), above main's watermark `8910_overtime_line_quantity` (index `12310`) and this
+item's own `8970_leave_approval_cc` (index `12370`), which must be applied first. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Two new tables, no data change and no table rewrite: `leave_approval_rule` (one row per rule version: leave type,
+companies as a UUID array, priority, Attendance-format criteria, optional day range, template) and
+`leave_approval_rule_cutover` (one row per tenant once the administrator's conversion has replayed every employee
+without a difference). Both have RLS and grants (application SELECT and INSERT; UPDATE only of
+`superseded_at`/`superseded_by`; no DELETE). Policies call `app.is_admin()` and `app.admin_company_ids()` as InitPlans
+(ADR 0181; timed by `test/leave-approval-rules-8990-policy-timing.test.ts`). An index on `leave_approval_rule(leave_type_id)` over every version serves the
+`leave_type` foreign key's delete check and the leave type list's in-use test (rule versions are leave type history in
+`core/leave-type-refs.ts`; added 14 December 2026 before any installation, so the hash above is the amended file's).
+One retention function and one BEFORE
+DELETE trigger on `company` keep a company that a current rule names (3700's Pay Item pattern); they restate no
+existing function.
+
 # Board d2736b4c: leave approval CC (renumbered from 8810), 14 December 2026
 
 Reserve `8970_leave_approval_cc`, journal index `12370`, timestamp `1795495008970`, SQL SHA-256
@@ -23,6 +43,25 @@ relay's target/start/finish with `internal_auth_*` wrappers for the embedded log
 needs its installation grant step re-run before it reports the capability; until then rows stay pending. No data
 change. This entry carries no deployment authority.
 
+# Board 6b7f4edf: Alliance Bank file settings (renumbered from 8790), 14 December 2026
+
+Reserve `9030_alliance_payment_settings`, journal index `12430`, timestamp `1795495009030`, SQL SHA-256
+`3fa312c34c1b334361ed3cd9abe761a444029ef46b2249a187f5171d2c80f1fa`. Renumbered from the 9 December reservation `8790_alliance_payment_settings` (index `12190`,
+timestamp `1795495008790`, SHA-256 `aaa27e91bc1a4ae8811f84b28a3bcf5dea4ce5274a8666024c6433584f8ec562`), which was never on
+main or alpha and is released: main `013b98211e` has landed `8830` to `8910`, and a lower number arriving after them would
+be silently skipped. Only the header comment changed. Claimed in the builder round of 14 December 2026; a scan of every
+origin branch that day found `8920`, `8930`, `8940` (staging release batch) and `8970` in use, and the round's claims
+list holds `8970`, `8990` and `9010`, so 9030 applies after all of them. Main `fb1623d233` has since landed `8920`, `8930` and `8940` (journal index
+`12340`), all below 9030. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+One nullable column, `company_bank_profile.alliance_payment_settings` (jsonb), and its shape check
+`alliance_payment_settings_shape`, which admits a value only on an `alliance_bank` account, mirroring 3702's Maybank
+settings. Existing rows stay NULL (not configured); no data change, no new grant (0072's table grant covers the column),
+no policy or index change. Brief lock on a small configuration table, bounded by a 5-second lock timeout. The only
+writer, `core/bank-profile.ts`, clears the value whenever the account's bank is not Alliance. This entry carries no
+deployment authority.
+
 # Board 7595a9c5 cut-over: the blank-Confirmation-Date rule only from a Group Join Date of 1 January 2027, 14 December 2026
 
 Reserve `8950_employment_status_join_cutover`, journal index `12350`, timestamp `1795495008950`: returned to 8950,
@@ -45,7 +84,6 @@ the narrow Personnel overview relation's rows plus `hired_on`, one key join on e
 the relation itself is unchanged because test oracles and 7770/8160 replays re-create it. No table, column, index,
 policy, data or Access configuration change; no row locks. This entry carries no
 deployment authority.
-
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256
@@ -104,6 +142,45 @@ the review function at one exact anchor each, guarded by the SHA-256 of their in
 the future. No table, column, index, policy or data change; no Access-exclusive lock on a table. Before release, run
 `scripts/probation-status-impact.sql` read-only on the target and hand the result to the reporter. This entry carries no
 deployment authority.
+
+# Board 6b85f06a: Rewards access has one owner (renumbered from 8890), 14 December 2026
+
+Reserve `9010_reward_access_single_owner`, journal index `12410`, timestamp `1795495009010`, SQL SHA-256
+`4b915e9004835dd7606289570f8151acf801f1be4d083698ab3268aa71ca06cf` (bytes unchanged from the 8890 reservation; the
+header comment still says "Allocated 8890"). Renumbered from `8890_reward_access_single_owner` (index `12290`, timestamp
+`1795495008890`, never applied anywhere, now released), itself renumbered from `8610` (index `12010`, SHA-256
+`5d13ada5e8ccbb21e77391705b62b2165254936b1e59b85196a8c2dbb1cbf4d5`, never applied), under the owner's decision of
+8 December 2026 recorded in the 8690 entry: main now ends at `8910_overtime_line_quantity` (index `12310`), and the
+10-11 December staging release carried candidate `013b98211e` with 8910, so 8890 would be silently skipped. 9010 is above the claims of the parallel
+14 December builder round (8970 and 8990 for board d2736b4c). The 9001-9995 files on 10-11 November branches are
+unapplied drafts with older timestamps (`17933300...`), replaced by their 5xxx renumbers, and do not compete. Built on
+main `013b98211e` (== alpha), whose journal ends at `8910`. None of 8830, 8850, 8860, 8870, 8880 or 8910 defines a
+function or policy this migration restates, so no body needed regeneration. Merged again with main `fb1623d233`
+(journal ends at `8940_account_access_reasons`, index `12340`); 8920, 8930 and 8940 restate none of its functions
+either. Admission must recheck both installations'
+watermarks and ordered applied hashes and every competing reservation: a lower number arriving after 9010 is applied
+would be silently skipped. Applies as the restricted owner.
+
+Regenerated against main's current bodies: `app.reward_config_change_recipients` and `app.reward_data_sync_recipients`
+keep 8670's rules (still employed = `terminated_on` empty or later than today in Kuala Lumpur; a blocked login is not
+addressed) and 8510's voided-employment filter; `app.reward_config_editor_companies` and `app.reward_group_grant_people`
+keep 8510's voided-employment filter. `app.reward_upload_checker_recipients` (8690, owned by the confined
+`ai_hr_reward_upload_reader`) is not touched, so no DBA prerequisite is needed for this migration. The restated bodies
+are full `CREATE OR REPLACE` statements without installed-body guards (as 8610 was): any later migration that edits one
+of the restated Rewards authority functions must be regenerated against this one if it lands after it.
+
+Security Center roles stop giving Rewards access. Two new tenant tables (`reward_access_carryover`,
+`reward_access_review`; row security on with no policy and no application grant, as 8410), `reward_scope_grant.cycle_id`
+becomes nullable for company HR Admin (Rewards) rows with a widened role CHECK and a shape CHECK (every existing row
+satisfies both), seven new functions and restated Rewards authority functions (owner, definer flags, search paths and
+grants kept; no other policy text changes). The two 2250 restrictive stage policies (`reward_entry_group_stage_update`,
+`reward_decision_group_stage_insert`) are re-created so that HR Admin (Rewards) alone does not confine its holder to a
+review stage (timing evidence `test/reward-access-9010-policy-timing.test.ts`). A one-off set-based carry-over lists
+Security Center admins with no Rewards grant as pending (no access) for Group Rewards to keep or revoke. Access-exclusive
+locks: the ALTERs on `reward_scope_grant` and the brief DROP/CREATE POLICY locks on `reward_entry` and `reward_decision`,
+so install it in a release window, not under load. Decision record:
+[ADR 2026-12-08](adr/2026-12-08-rewards-access-single-owner.md). This entry carries no deployment authority.
+
 # Board a9cfdca9: Security Center Role / User Groups delete guard (renumbered from 8530), 10 December 2026
 
 Reserve `8830_access_role_group_delete_guard`, journal index `12230`, timestamp `1795495008830`, SQL SHA-256

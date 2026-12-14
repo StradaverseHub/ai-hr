@@ -50,18 +50,13 @@ describe('audited breadcrumb journeys',()=>{
  it('keeps explicit landing pages clickable and suppresses duplicate group labels',()=>{
   const active={...entry('/admin/holidays'),section:'System Configuration',parent:'System Configuration'};
   expect(resolveBreadcrumbTrail('/admin/holidays','',[],active,translate)?.parts.map(p=>p.label)).toEqual(['System Configuration','/admin/holidays']);
-  // Board 8fa0a31d (revision 2) — a Security Center page is a child of the Security Center module row, which has no
-  // section heading; the module crumb links to its breadcrumb-only admitted overview landing. The overview itself reads
-  // as one current crumb, never linking to itself.
-  const security={...entry('/admin/users/access'),label:'Security & Permissions',section:null,parent:'Security Center',parentHref:'/admin/security-center'};
+  // Board 7288d2cc — a Security Center page is a child of the Security Center module row, which (like Payroll) has no
+  // landing page: the module crumb is plain text, never a link to the removed overview.
+  const security={...entry('/admin/users/access'),label:'Security & Permissions',section:null,parent:'Security Center',parentHref:null};
   expect(resolveBreadcrumbTrail('/admin/users/access','',[],security,translate)?.parts).toEqual([
-   {label:'Security Center',href:'/admin/security-center'},{label:'Security & Permissions'},
+   {label:'Security Center'},{label:'Security & Permissions'},
   ]);
-  const landing={href:'/admin/security-center',label:'Security Center',section:null,parent:null,parentHref:null};
-  expect(resolveBreadcrumbTrail('/admin/security-center','',[],landing,translate)?.parts).toEqual([{label:'Security Center'}]);
-  // A module without an admitted landing (System Configuration, or a viewer who may not open the overview) is text.
-  const unadmitted={...security,parentHref:null};
-  expect(resolveBreadcrumbTrail('/admin/users/access','',[],unadmitted,translate)?.parts[0]).toEqual({label:'Security Center'});
+  // A module crumb that would link to the current page itself stays text.
   expect(resolveBreadcrumbTrail('/admin/users/access','',[],{...security,parentHref:'/admin/users/access'},translate)?.parts[0]).toEqual({label:'Security Center'});
   const system={...entry('/admin/holidays'),section:null,parent:'System Configuration',parentHref:null};
   expect(resolveBreadcrumbTrail('/admin/holidays','',[],system,translate)?.parts).toEqual([{label:'System Configuration'},{label:'/admin/holidays'}]);

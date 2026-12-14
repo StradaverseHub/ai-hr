@@ -2995,6 +2995,39 @@ export const leaveApprovalTemplate = pgTable(
   ],
 );
 
+/** d2736b4c part 2 (migration 8990) — leave type tab 5 "Who approves it": one row per VERSION of a priority rule.
+ *  A rule belongs to one leave type, covers one or more companies, and sends the employees its criteria match to a
+ *  template. Lower priority is checked first; the first rule that fits decides. Writes supersede the current version and
+ *  insert the next (core/leave-approval-rules.ts is the only writer). Routes requests only once the tenant has a
+ *  `leave_approval_rule_cutover` row; before that `leave_approval_policy` routes. */
+export const leaveApprovalRule = pgTable('leave_approval_rule', {
+  id: id(),
+  tenantId: tenantId(),
+  lineageId: uuid('lineage_id').notNull(),
+  version: integer('version').notNull(),
+  leaveTypeId: uuid('leave_type_id').notNull().references(() => leaveType.id),
+  companyIds: uuid('company_ids').array().notNull(),
+  priority: integer('priority').notNull(),
+  /** Attendance-format criteria (lib/leave-approval-rules.ts LeaveRuleCriteria): one flat group or {groups:[...]}. */
+  criteria: jsonb('criteria').notNull().default(sql`'{}'::jsonb`),
+  minDays: integer('min_days'),
+  maxDays: integer('max_days'),
+  templateId: uuid('template_id').notNull().references((): AnyPgColumn => leaveApprovalTemplate.id),
+  createdAt: createdAt(),
+  createdBy: uuid('created_by'),
+  supersededAt: timestamp('superseded_at', { withTimezone: true }),
+  supersededBy: uuid('superseded_by'),
+});
+
+/** d2736b4c part 2 (migration 8990) — present once the tenant's assignments were converted to priority rules with a
+ *  routing-neutral replay; `report` is that replay's evidence. */
+export const leaveApprovalRuleCutover = pgTable('leave_approval_rule_cutover', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+  convertedAt: timestamp('converted_at', { withTimezone: true }).notNull().defaultNow(),
+  convertedBy: uuid('converted_by'),
+  report: jsonb('report').notNull().default(sql`'{}'::jsonb`),
+});
+
 // 2.1.1 Payroll Policy — Monthly General Settings config (ADR-0064). Stored as `config jsonb` on the row;
 // NULL = today's exact behaviour. The shape + cleanX validation live in core/payroll-policy-config.ts (which
 // imports this type); the field bag is defined here so the Drizzle column can be typed without a cycle. Every
@@ -3798,6 +3831,8 @@ export const companyBankProfile = pgTable(
     // At most one primary per company (partial unique index below). The default account a payment run
     // debits when nothing more specific is chosen.
     maybankPaymentSettings: jsonb('maybank_payment_settings').$type<import('../lib/maybank-payment-settings').MaybankPaymentSettings|null>(),
+    // 6b7f4edf (9030): Alliance BizSmart file settings; only on an alliance_bank account, NULL = not configured.
+    alliancePaymentSettings: jsonb('alliance_payment_settings').$type<import('../lib/alliance-payment-settings').AlliancePaymentSettings|null>(),
     fileContactName: text('file_contact_name'),
     fileContactPhone: text('file_contact_phone'),
     fileStateCode: text('file_state_code'),

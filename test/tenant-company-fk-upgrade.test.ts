@@ -418,6 +418,12 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12350,version:'7',when:1795495008950,tag:'8950_employment_status_join_cutover',breakpoints:true},
  // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
  {idx:12370,version:'7',when:1795495008970,tag:'8970_leave_approval_cc',breakpoints:true},
+ // 14 Dec 2026 (d2736b4c part 2) — leave type approval priority rules: two tables, the company retention guard.
+ {idx:12390,version:'7',when:1795495008990,tag:'8990_leave_approval_rules',breakpoints:true},
+ // Board 6b85f06a — Rewards access single owner (two tenant-keyed tables, no company key).
+ {idx:12410,version:'7',when:1795495009010,tag:'9010_reward_access_single_owner',breakpoints:true},
+ // 6b7f4edf (renumbered from 8790, 14 Dec 2026) — Alliance Bank file settings: one nullable jsonb column and its shape check.
+ {idx:12430,version:'7',when:1795495009030,tag:'9030_alliance_payment_settings',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1985,6 +1991,22 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.internal_auth_leave_cc_target(uuid,uuid,text)',app:true},
    {fn:'app.internal_auth_start_leave_cc(uuid,uuid,text,jsonb)',app:true},
    {fn:'app.internal_auth_finish_leave_cc(uuid,uuid,text,text)',app:true},
+   // 8990 (d2736b4c part 2): the company delete panel asks whether a current leave approval rule names the company; the
+   // delete trigger is internal.
+   {fn:'app.leave_approval_rule_company_in_use(uuid)',app:true},
+   {fn:'app.leave_approval_rule_company_delete_guard()',app:false},
+   // 9010 (6b85f06a): Rewards access has one owner. The principal check, the company HR Admin (Rewards) companies, the
+   // first set-up check, the company HR Admin (Rewards) writer, the carry-over decision, the list review and the owner
+   // state read are the application's.
+   {fn:'app.reward_grant_principal_current()',app:true},
+   {fn:'app.reward_hr_admin_company_ids()',app:true},
+   {fn:'app.reward_access_bootstrap_allowed()',app:true},
+   {fn:'app.reward_hr_admin_grant_save(uuid,integer,uuid,uuid[],date,date,text,text)',app:true},
+   {fn:'app.reward_access_carryover_decide(uuid,integer,boolean,boolean,uuid[],date,date,text)',app:true},
+   {fn:'app.reward_access_review_mark(text)',app:true},
+   {fn:'app.reward_access_owner_state()',app:true},
+   // The one-time carry-over (run once by the migration, re-runnable, lists nobody twice) is owner only.
+   {fn:'app.reward_access_carryover_populate()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3231,6 +3253,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.personnel_details_export_part':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8970 (d2736b4c, renumbered from 8810): the leave approval CC queue; the application reads it (administrators' companies), the definers write it.
    'leave_approval_cc_delivery':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
+   // 8990 (d2736b4c part 2): leave type approval rules and the tenant's cutover; the application reads and inserts
+   // (administrators of the rows' companies), and may only stamp a rule superseded (column grant below). No DELETE.
+   'leave_approval_rule':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'leave_approval_rule_cutover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   // 9010 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (9010 definers only).
+   'reward_access_carryover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_access_review':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3253,6 +3282,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const approvedColumns=[
    // 8300 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 8990 (d2736b4c part 2): a rule version is only ever stamped superseded.
+   ...['superseded_at','superseded_by'].map(col=>({rel:'leave_approval_rule',col,acl:'{ai_hr_app=w/OWNER}'})),
    ...['company_id','employment_id','id','kind','source','superseded_at','tenant_id','year'].map(col=>({rel:'reward_person_history',col,acl:col==='superseded_at'?'{ai_hr_app=rw/OWNER}':'{ai_hr_app=r/OWNER}'})),
   ];
   expect(afterPerformancePrivileges.columns.filter(row=>isApprovedRelation(row.rel)).map(row=>({...row,acl:ownerAcl(row.acl)}))).toEqual(approvedColumns);
@@ -3516,6 +3547,14 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'reward_company_year_review',name:'reward_config_creation_year_repoint',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())',check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
    // 8970 (d2736b4c): an administrator reads their own companies' CC rows; the company list is one InitPlan (ADR 0181).
    {table:'leave_approval_cc_delivery',name:'leave_approval_cc_admin_read',cmd:'SELECT',role:'public',using:'tenant_id = app.current_tenant_id() AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])',check:null},
+   // 8990 (d2736b4c part 2): every session of the tenant reads the rules (a requester resolves its own chain); an
+   // administrator of every company of a row inserts or supersedes it; the cutover needs an administrator of every
+   // company of the tenant. The company list is one InitPlan per statement (ADR 0181).
+   {table:'leave_approval_rule',name:'leave_approval_rule_read',cmd:'SELECT',role:'public',using:'tenant_id = app.current_tenant_id()',check:null},
+   {table:'leave_approval_rule',name:'leave_approval_rule_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND company_ids <@ (SELECT app.admin_company_ids())'},
+   {table:'leave_approval_rule',name:'leave_approval_rule_supersede',cmd:'UPDATE',role:'public',using:'tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND company_ids <@ (SELECT app.admin_company_ids())',check:'tenant_id = app.current_tenant_id() AND superseded_at IS NOT NULL'},
+   {table:'leave_approval_rule_cutover',name:'leave_approval_rule_cutover_read',cmd:'SELECT',role:'public',using:'tenant_id = app.current_tenant_id()',check:null},
+   {table:'leave_approval_rule_cutover',name:'leave_approval_rule_cutover_insert',cmd:'INSERT',role:'public',using:null,check:'tenant_id = app.current_tenant_id() AND (SELECT app.is_admin()) AND NOT EXISTS (SELECT 1 FROM public.company c WHERE c.tenant_id = app.current_tenant_id() AND NOT (c.id = ANY ((SELECT app.admin_company_ids())::uuid[])))'},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
@@ -3925,18 +3964,25 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    expect(restored,fn).toEqual({app_execute:true});
    expect(afterPerformancePrivileges.functions.find(row=>row.fn===fn)?.acl,fn).toBe(beforeAclOf(fn));
   }
+  // 9010 (6b85f06a): the two 2250 stage rules are re-created so that HR Admin (Rewards) alone does not confine its holder
+  // to a review stage; GR, CTRO and EC stay confined. Same names, commands, roles and restrictive form.
+  const isStage8610=(row:Record<string,unknown>)=>row.schemaname==='public'&&(row.tablename==='reward_entry'&&row.policyname==='reward_entry_group_stage_update'||row.tablename==='reward_decision'&&row.policyname==='reward_decision_group_stage_insert');
+  expect(beforePerformancePrivileges.policies.filter(isStage8610)).toHaveLength(2);
+  const stageAfter9010=afterPerformancePrivileges.policies.filter(isStage8610);
+  expect(stageAfter9010.map(row=>[row.tablename,row.permissive,row.roles])).toEqual(beforePerformancePrivileges.policies.filter(isStage8610).map(row=>[row.tablename,row.permissive,row.roles]));
+  for(const row of stageAfter9010)expect(String(row.with_check),row.policyname).toContain("g.role <> 'hr_admin'::text");
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
    columns:afterPerformancePrivileges.columns.filter(row=>!isCustomPcbGrant(row)&&row.rel!==receiptTable&&row.rel!==clockTable&&!isCombinedRelation(row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)),
    functions:afterPerformancePrivileges.functions.filter(row=>!addedFunctions.includes(row.fn)).map(row=>revokedBy8230.includes(row.fn)?{...row,acl:beforeAclOf(row.fn)}:row),
-   policies:afterPerformancePrivileges.policies.filter(row=>!receiptPolicies.includes(row)&&!clockAuditPolicy(row)&&!isCombinedPolicy(row)&&!isBoardPolicy(row)&&!isLanePolicy(row)&&!isRecruitmentPolicy(row)&&!isApprovedPolicy(row)&&!isContractPolicy(row)&&!isResignationPolicy(row)&&!isSixItemPolicy(row)&&!isPayrollReadPolicy(row)&&!isAccessPilotPolicy(row)&&!isSystemPreservePolicy(row)).map(row=>
+   policies:afterPerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!receiptPolicies.includes(row)&&!clockAuditPolicy(row)&&!isCombinedPolicy(row)&&!isBoardPolicy(row)&&!isLanePolicy(row)&&!isRecruitmentPolicy(row)&&!isApprovedPolicy(row)&&!isContractPolicy(row)&&!isResignationPolicy(row)&&!isSixItemPolicy(row)&&!isPayrollReadPolicy(row)&&!isAccessPilotPolicy(row)&&!isSystemPreservePolicy(row)).map(row=>
     isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row),
   };
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));

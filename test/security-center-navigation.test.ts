@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {SECURITY_CENTER,SECURITY_PAGES,SECURITY_MENU_PAGES,securityDestinationAllowed,legacySecurityDestination} from '../lib/security-center-navigation';
+import {SECURITY_CENTER,SECURITY_PAGES,SECURITY_MENU_PAGES,firstSecurityPage,securityDestinationAllowed,legacySecurityDestination} from '../lib/security-center-navigation';
 import {GROUPS,isCollapsible} from '../lib/navigation/shell-inventory';
 import {navigationPlacement,navigationRouteOwner} from '../lib/navigation-workspaces';
 import en from '../messages/en.json';
@@ -39,8 +39,27 @@ describe('closed Security Center navigation',()=>{
   const rows=GROUPS.flatMap(group=>group.items.flatMap(row=>isCollapsible(row)?row.children:[row])).map(row=>row.href);
   expect(rows).not.toContain(SECURITY_CENTER);
   expect(rows.filter(href=>SECURITY_PAGES.some(page=>page.href===href))).toEqual(SECURITY_MENU_PAGES.map(page=>page.href));
-  // The overview's own cards keep their established order.
+  // The page registry keeps its established order (the menu order above is SECURITY_MENU_ORDER's).
   expect(SECURITY_PAGES.map(page=>page.key)).toEqual(['permissions','roles','functions','create','invite','users','passwordPolicy']);
+ });
+ // Board 7288d2cc — the removed overview's address and a refused group-only page open the first page in menu order.
+ it.each([
+  ['group admin with internal sign-in',{admin:true,configure:true,provision:true,passwordPolicy:true},'/admin/users/access'],
+  ['configure-only',{admin:false,configure:true,provision:false,passwordPolicy:false},'/admin/users/access'],
+  ['group admin, internal sign-in, no configure',{admin:true,configure:false,provision:true,passwordPolicy:true},'/admin/security-center/password-policy'],
+  ['group admin, external sign-in, no configure',{admin:true,configure:false,provision:true,passwordPolicy:false},'/admin/users'],
+  ['company-scoped admin',{admin:true,configure:false,provision:false,passwordPolicy:false},'/admin/users'],
+  ['provision without the admin boundary',{admin:false,configure:false,provision:true,passwordPolicy:false},'/admin/users/create'],
+  ['nobody',{admin:false,configure:false,provision:false,passwordPolicy:false},'/'],
+ ] as const)('firstSecurityPage: %s → %s',(_label,access,expected)=>{
+  expect(firstSecurityPage(access)).toBe(expected);
+  // Independent check: the first menu page the same rule admits, never the overview itself.
+  const allowed=SECURITY_MENU_PAGES.map(page=>page.href).filter(href=>securityDestinationAllowed(href,access));
+  expect(firstSecurityPage(access)).toBe(allowed[0]??'/');expect(firstSecurityPage(access)).not.toBe(SECURITY_CENTER);
+ });
+ it('never sends a non-provisioning viewer to Create a Login Manually or Invite a User',()=>{
+  for(const admin of [false,true])for(const configure of [false,true])for(const passwordPolicy of [false,true])
+   expect(['/admin/users/create','/admin/users/invite']).not.toContain(firstSecurityPage({admin,configure,provision:false,passwordPolicy}));
  });
  it('places every page in System Configuration and chooses only the specific owner',()=>{
   const rows=[{href:SECURITY_CENTER,exactHref:true},...SECURITY_PAGES.map(p=>({...p,exactHref:true}))];

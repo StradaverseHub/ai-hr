@@ -1,4 +1,5 @@
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
+import { refuseOldAssignmentWriteTx } from './leave-approval-cutover';
 /**
  * 6fadb036 (R17) — Approval Workflow Enhancement under Leave Config.
  *
@@ -25,6 +26,7 @@ import {
   gradeGroup,
   gradeGroupMember,
   leaveApprovalPolicy,
+  leaveApprovalRule,
   leaveApprovalTemplate,
 } from '../db/schema';
 import {
@@ -478,7 +480,7 @@ export async function setApprovalTemplateActive(ctx: SessionContext, id: string,
         .select({ n: sql<number>`count(*)::int` })
         .from(leaveApprovalPolicy)
         .where(and(eq(leaveApprovalPolicy.templateId, id), eq(leaveApprovalPolicy.active, true)));
-      if (Number(ref?.n ?? 0) > 0) {
+      if (Number(ref?.n ?? 0) > 0 || (await templateUsedByCurrentRuleTx(tx, id))) {
         throw new Error('Reassign the leave types using this template before deactivating it');
       }
       // d2736b4c — the organisation default is used by every leave type no rule covers, so it is in use too.
@@ -501,6 +503,13 @@ export async function setApprovalTemplateActive(ctx: SessionContext, id: string,
   });
 }
 
+/** d2736b4c part 2 — whether a current (not superseded) priority rule uses the template. */
+async function templateUsedByCurrentRuleTx(tx: Tx, id: string): Promise<boolean> {
+  const rows = await tx.select({ id: leaveApprovalRule.id }).from(leaveApprovalRule)
+    .where(and(eq(leaveApprovalRule.templateId, id), isNull(leaveApprovalRule.supersededAt))).limit(1);
+  return rows.length > 0;
+}
+
 async function refuseTenantDefaultTx(tx: Tx, id: string, message: string) {
   const [row] = await tx
     .select({ isDefault: leaveApprovalTemplate.isTenantDefault })
@@ -521,7 +530,9 @@ export async function deleteApprovalTemplate(ctx: SessionContext, id: string) {
       .select({ n: sql<number>`count(*)::int` })
       .from(leaveApprovalPolicy)
       .where(eq(leaveApprovalPolicy.templateId, id));
-    if (Number(ref?.n ?? 0) > 0) {
+    // d2736b4c part 2 — a priority rule (any version: the history keeps its template) holds it too.
+    const [ruleRef] = await tx.select({ n: sql<number>`count(*)::int` }).from(leaveApprovalRule).where(eq(leaveApprovalRule.templateId, id));
+    if (Number(ref?.n ?? 0) > 0 || Number(ruleRef?.n ?? 0) > 0) {
       throw new Error('This template is still assigned — unassign it everywhere, then delete');
     }
     await refuseTenantDefaultTx(tx, id, 'Choose another organisation default before deleting this template');
@@ -783,6 +794,7 @@ export async function assignApprovalTemplate(
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await refuseOldAssignmentWriteTx(tx);
     const [tpl] = await tx
       .select({ id: leaveApprovalTemplate.id, active: leaveApprovalTemplate.active })
       .from(leaveApprovalTemplate)
@@ -911,6 +923,7 @@ export async function unassignApprovalTemplate(ctx: SessionContext, ruleId: stri
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await refuseOldAssignmentWriteTx(tx);
     const [row] = await tx
       .select({ templateId: leaveApprovalPolicy.templateId, leaveTypeId: leaveApprovalPolicy.leaveTypeId })
       .from(leaveApprovalPolicy)

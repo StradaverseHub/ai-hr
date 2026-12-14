@@ -644,6 +644,13 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12350,when:1795495008950,tag:'8950_employment_status_join_cutover'},
  // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
  {idx:12370,when:1795495008970,tag:'8970_leave_approval_cc'},
+ // 14 Dec 2026 (d2736b4c part 2) — leave type approval priority rules: two tables, the company retention guard (no data change).
+ {idx:12390,when:1795495008990,tag:'8990_leave_approval_rules'},
+ // Board 6b85f06a — Rewards access has one owner (Rewards grants only), carry-over confirmations and list reviews (two new tables,
+ // a nullable reward_scope_grant cycle for company HR Admin (Rewards) rows, functions and a one-off carry-over list).
+ {idx:12410,when:1795495009010,tag:'9010_reward_access_single_owner'},
+ // 6b7f4edf (renumbered from 8790, 14 Dec 2026) — Alliance Bank file settings: one nullable jsonb column and its shape check.
+ {idx:12430,when:1795495009030,tag:'9030_alliance_payment_settings'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -738,6 +745,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8920_employment_status_confirmation':'001651d87ff01bcab893edb4eb0b2741aaedc1880bbb36b3aaea4dd179909770',
  '8930_personnel_details_export':'0da718ed447a75a5e866ff3aa110ef50c8753a89446dcd4b764219c4c4cd19e1',
  '8970_leave_approval_cc':'cf1af32fbae3aa699d64891a64af5266cb54a7f0064812bcde5996ce8d5582f0',
+ '8990_leave_approval_rules':'8011c18a96811e95cb022157252dc7a4dfb523461036684693556be733220783',
+ '9030_alliance_payment_settings':'3fa312c34c1b334361ed3cd9abe761a444029ef46b2249a187f5171d2c80f1fa',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
  '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',
@@ -745,6 +754,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8870_reward_org_companies_grid':'d1592f130e5f47dfdb0d6fa2ae93609ac58c1708114e74bf3f539f3d4393356b',
  '8880_reward_cycle_timeline':'b94372b477e38aee753db139e491f87c665abba5a51a7660c89700e987269879',
  '8910_overtime_line_quantity':'2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5',
+ '9010_reward_access_single_owner':'4b915e9004835dd7606289570f8151acf801f1be4d083698ab3268aa71ca06cf',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',
