@@ -753,7 +753,6 @@
       "switchInvalid": "ไม่สามารถเปลี่ยนสวิตช์นั้นที่นี่ได้",
       "switchRefused": "เฉพาะผู้ดูแลระดับกลุ่มเท่านั้นที่เปลี่ยนสวิตช์นี้ได้",
       "switchModuleOff": "โมดูลของเอเจนต์นี้ยังไม่ได้เปิดใช้งาน",
-      "conversationAttest": "บัญชีผู้ให้บริการโดยตรงที่ใช้งานอยู่ (Anthropic, OpenAI หรือ Google) ไม่เก็บข้อมูลและไม่นำไปฝึกโมเดล ไม่จำเป็นสำหรับ OpenRouter",
       "switchAttestation": "การยืนยันนี้ใช้ได้เฉพาะเมื่อใช้ผู้ให้บริการโดยตรง (Anthropic, OpenAI หรือ Google) เท่านั้น"
     },
     "recommendation": {

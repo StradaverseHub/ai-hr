@@ -11,7 +11,8 @@ export type ResolvedAiConfig = {
   provider: AiProvider;
   model: string;
   apiKey: string;
-  /** Explicit tenant-owned versioned routes; never sourced from an environment/model request. */
+  /** Explicit versioned routes. Since AI-native S8 they are the operator's (AI HR's) server configuration, read by
+   *  lib/ai/registry.ts envFallbackConfig; never sourced from a company setting or a model request. */
   providerOptions?: import('./providers/openrouter-configuration').OpenRouterOptions;
   /** ai_gateway only (0661): the checked https address of an OpenAI-style gateway. */
   gatewayBaseUrl?: string;

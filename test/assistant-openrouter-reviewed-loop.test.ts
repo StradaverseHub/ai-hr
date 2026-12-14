@@ -1,6 +1,6 @@
 /** Authored UNRUN. Actual askAssistant→prepared disclosure→gateway/root→OpenRouter adapter/transport.
  * Only HTTP is mocked. All keys, rates and private release-owned contracts below are FICTIONAL;
- * candidate activation uses the explicit synthetic transport fixture. No live route is certified. */
+ * the operator account (S8) is set in server configuration by the shared helper. No live route is certified. */
 import {createHash,randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import * as schema from '../db/schema';
@@ -10,13 +10,13 @@ import {askAssistant} from '../core/assistant';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee} from '../core/org';
 import {isModuleEnabled} from '../core/entitlements';
-import {saveAiProviderConfig,setActiveProvider,resolveActiveAiConfig} from '../core/ai-config';
+import {resolveActiveAiConfig} from '../core/ai-config';
 import {aiSpendConfigurationDigest} from '../lib/ai/spend-receipt';
 import {readOpenRouterOptions} from '../lib/ai/providers/openrouter-configuration';
 import {FIXED_FREE_CARRIER_SOURCE_DIGEST,FIXED_FREE_INVARIANTS} from '../lib/ai/providers/openrouter-fixed-free-carrier';
 import {FIXED_METERED_CARRIER_SOURCE_DIGEST,FIXED_METERED_INVARIANTS} from '../lib/ai/providers/openrouter-fixed-metered-carrier';
 import {openrouterAdapter,createOpenRouterAdapter} from '../lib/ai/providers/openrouter';
-import {evaluateSyntheticCandidate} from './provider-evaluation-fixture';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,seedEntitlement,setModule,type Base} from './harness';
 let base:Base,admin:SessionContext,ctx:SessionContext,employmentId:string;
@@ -34,9 +34,12 @@ beforeEach(async()=>{
 });
 async function setup(kind:'free'|'metered'){
  const model=kind==='free'?'fictional/assistant:free':'fictional/assistant-metered',options=readOpenRouterOptions({version:1,routing:{allowedProviders:[endpoint],allowFallbacks:false,sort:'latency'}});
- await saveAiProviderConfig(admin,{provider:'openrouter',model,apiKey:key,providerOptions:options});const evaluation=await evaluateSyntheticCandidate(admin);await setActiveProvider(admin,{provider:'openrouter',evaluationReceipt:evaluation.receipt});
- const cfg=await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx,'hr_assistant'));if(!cfg)throw Error('Expected actual active fictional candidate');
- const configurationDigest=aiSpendConfigurationDigest(cfg),capability=createHash('sha256').update(randomUUID()).digest('hex'),source=kind==='free'?FIXED_FREE_CARRIER_SOURCE_DIGEST:FIXED_METERED_CARRIER_SOURCE_DIGEST,reserved=kind==='free'?'1':'129024000';
+ // AI-native S8: AI HR's operator OpenRouter account (server configuration), not an evaluated company candidate.
+ stubOperatorAiAccount({provider:'openrouter',model,apiKey:key,allowedProviders:[endpoint],allowFallbacks:false,sort:'latency'});
+ const cfg=await withTenant(ctx,tx=>resolveActiveAiConfig(tx,ctx,'hr_assistant'));if(!cfg)throw Error('Expected the fictional operator account');
+ // The reviewed carrier is registered for the operator configuration, computed from the stubbed values.
+ const configurationDigest=aiSpendConfigurationDigest({provider:'openrouter',model,apiKey:key,providerOptions:options});expect(aiSpendConfigurationDigest(cfg)).toBe(configurationDigest);
+ const capability=createHash('sha256').update(randomUUID()).digest('hex'),source=kind==='free'?FIXED_FREE_CARRIER_SOURCE_DIGEST:FIXED_METERED_CARRIER_SOURCE_DIGEST,reserved=kind==='free'?'1':'129024000';
  // Explicit owner-only fictional provisioning, never a consent/read-only helper or real record.
  await owner.db.execute(sql`insert into app.ai_spend_capability(digest,provider,model,operation,max_request_nanos,source_digest,verified_at,expires_at,semantics) values(${capability},'openrouter',${model},'conversation',${reserved}::bigint,${source},now()-interval '1 minute',now()+interval '1 hour','complete_inference_usd_ceiling_v1')`);
  const invariants=JSON.stringify(Object.fromEntries((kind==='free'?FIXED_FREE_INVARIANTS:FIXED_METERED_INVARIANTS).map(name=>[name,true])));

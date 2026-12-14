@@ -753,7 +753,6 @@
       "switchInvalid": "Suis itu tidak boleh ditukar di sini.",
       "switchRefused": "Hanya pentadbir kumpulan boleh menukar suis ini.",
       "switchModuleOff": "Modul bagi ejen ini tidak didayakan.",
-      "conversationAttest": "Akaun pembekal langsung yang aktif (Anthropic, OpenAI atau Google) tidak menyimpan data dan tidak melatih model. Tidak diperlukan untuk OpenRouter.",
       "switchAttestation": "Pengesahan ini hanya terpakai semasa pembekal langsung (Anthropic, OpenAI atau Google) aktif."
     },
     "recommendation": {

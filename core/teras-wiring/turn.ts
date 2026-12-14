@@ -21,6 +21,7 @@ import {assistantExchange,assistantUsage} from '../../db/schema';
 import type {TerasAttestedProvider} from '../../db/teras-schema';
 import {isSensitiveReason} from '../../lib/product-context/request-gate';
 import {AiAllowanceError,type AiProvider} from '../../lib/ai/types';
+import {operatorAttestedDirectProvider} from '../../lib/ai/registry';
 import {AiPrivacyGateError} from '../../lib/ai/provider-privacy-request';
 import {resolveActiveAiConfig} from '../ai-config';
 import {bindAiSpendTaskTx} from '../ai-spend-task';
@@ -43,8 +44,9 @@ const MAX_QUESTION_CHARS=2000;
 const DIRECT:readonly AiProvider[]=Object.freeze(['anthropic','openai','google']);
 
 /** Zero data retention and no training, decided from configuration alone. An OpenRouter route sends both on every
- * request; a direct upstream route is compliant only when an administrator attested that provider's account terms
- * on switching on; an OpenAI-style gateway's upstream is unknown, so it is not. */
+ * request; a direct upstream route is compliant only when the operator attested that provider's account terms on the
+ * server (AI-native S8: the account is AI HR's, so a company administrator no longer attests it); an OpenAI-style
+ * gateway's upstream is unknown, so it is not. */
 export function compliantProvider(provider:AiProvider,attested:TerasAttestedProvider|null):boolean{
  if(provider==='openrouter')return true;
  return DIRECT.includes(provider)&&attested===provider;
@@ -92,7 +94,8 @@ async function runConversationTurnActivity(supplied:SessionContext,route:Readonl
  const admitted=await withTenant(ctx,async tx=>{
   const cfg=await resolveActiveAiConfig(tx,ctx,'hr_assistant');
   if(!cfg)throw new ConversationTurnError('not_configured');
-  if(!compliantProvider(cfg.provider,route.attestedProvider))throw new ConversationTurnError('provider_not_compliant');
+  // S8: the operator's server setting, not the attestation a company administrator once stored on the switch.
+  if(!compliantProvider(cfg.provider,operatorAttestedDirectProvider()))throw new ConversationTurnError('provider_not_compliant');
   const rooted=await bindAiSpendTaskTx(tx,ctx,cfg,{kind:'assistant_question'});
   return{configuration:rooted,...assistantQuestionBudgetBinding(ctx,rooted),provider:cfg.provider,model:cfg.model};
  }).catch(error=>{

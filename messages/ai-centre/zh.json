@@ -753,7 +753,6 @@
       "switchInvalid": "此开关无法在这里更改。",
       "switchRefused": "只有集团管理员可以更改此开关。",
       "switchModuleOff": "此代理所属的模块未启用。",
-      "conversationAttest": "当前直连的服务商账户（Anthropic、OpenAI 或 Google）不保留数据且不用于训练。使用 OpenRouter 时无需确认。",
       "switchAttestation": "此确认仅在启用直连服务商（Anthropic、OpenAI 或 Google）时适用。"
     },
     "recommendation": {

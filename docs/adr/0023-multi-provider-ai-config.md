@@ -82,3 +82,24 @@ All twelve controls from the pre-implementation security review are implemented 
 `test/ai-config.test.ts` (crypto round-trip + cross-tenant + tamper; the app role cannot read the
 ciphertext column; admin-only writes; one-active; resolve/decrypt; remove → off) and
 `test/performance-ai-draft.test.ts` (draft-only, manager-gated, fail-closed, redaction, audit).
+
+## Addendum, 14 December 2026: one provider account held by AI HR (AI-native slice S8)
+
+Owner decision, 14 December 2026: "Provider account should be ours, not the customer's." The direction record is
+`docs/adr/2026-12-14-ai-native-rebuild.md` ("The provider account"; on the AI-native rebuild ADR branch until it
+merges). This addendum replaces the per-tenant key part of this decision; the rest stands.
+
+- **One operator account.** Every model call uses one account held by AI HR, read only from server configuration
+  (`lib/ai/registry.ts` `envFallbackConfig`, the existing platform-fallback path). The approved OpenRouter provider
+  list, routing preference and model are operator settings, not company settings. With no complete operator
+  account, AI is unavailable and no model call is made; a stored company key is never a fallback.
+- **Stored keys retired.** `core/ai-provider-snapshot.ts` no longer reads `ai_provider_config`, a saved OpenRouter
+  candidate or a pending direct-provider change for any call. Saving, activating, evaluating or testing a company
+  key is refused on the server. Keys saved before S8 stay encrypted and unread until a separately approved purge.
+- **Kept per company.** Each company's AI switches, autonomy, allowances, monthly spend limit and spend record are
+  unchanged. Spend stays attributed to the calling tenant's own `ai_model_run` rows, with each OpenRouter call's
+  reported cost.
+- **Direct-provider terms.** The zero-retention and no-training attestation for a direct provider account is now an
+  operator server setting (`AI_OPERATOR_ZDR_ATTESTED_PROVIDER`), not a company administrator's checkbox.
+- **Screen.** AI Centre › Provider asks for no key. It says the AI is provided by AI HR and links to the company's
+  own controls; its permissions are unchanged.

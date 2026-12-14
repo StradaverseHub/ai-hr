@@ -753,7 +753,6 @@
       "switchInvalid": "That switch cannot be changed here.",
       "switchRefused": "Only a group administrator can change this switch.",
       "switchModuleOff": "The module this worker belongs to is not enabled.",
-      "conversationAttest": "The active direct provider account (Anthropic, OpenAI or Google) has zero data retention and no training. Not needed for OpenRouter.",
       "switchAttestation": "The confirmation applies only while a direct provider (Anthropic, OpenAI or Google) is active."
     },
     "recommendation": {

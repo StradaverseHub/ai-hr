@@ -753,7 +753,6 @@
       "switchInvalid": "Không thể thay đổi công tắc đó tại đây.",
       "switchRefused": "Chỉ quản trị viên tập đoàn mới có thể thay đổi công tắc này.",
       "switchModuleOff": "Mô-đun của tác tử này chưa được bật.",
-      "conversationAttest": "Tài khoản nhà cung cấp trực tiếp đang dùng (Anthropic, OpenAI hoặc Google) không lưu giữ dữ liệu và không dùng để huấn luyện. Không cần cho OpenRouter.",
       "switchAttestation": "Xác nhận này chỉ áp dụng khi đang dùng nhà cung cấp trực tiếp (Anthropic, OpenAI hoặc Google)."
     },
     "recommendation": {

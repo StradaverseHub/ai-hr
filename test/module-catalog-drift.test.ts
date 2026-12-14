@@ -634,13 +634,13 @@ describe('module catalog — the pack correspondence, both directions', () => {
      * Today's owners, and why each is not a feature gate:
      *   - core/entitlements.ts — the MODULE_KILL / SETTING_KILL lever parser; the levers are named by
      *     `envName`, and a kill lever only ever forces something OFF.
-     *   - core/ai-config.ts, lib/ai/registry.ts, lib/ai/crypto.ts — AI provider credentials and model
-     *     names looked up by the provider metadata's `envKeyVars` / `envModelVar`. A secret, not a
-     *     capability: nothing a customer buys is decided here.
+     *   - lib/ai/registry.ts, lib/ai/crypto.ts — AI provider credentials and model names looked up by
+     *     the provider metadata's `envKeyVars` / `envModelVar`. A secret, not a capability: nothing a
+     *     customer buys is decided here. (core/ai-config.ts left this list with AI-native S8: it no
+     *     longer reads provider keys from the environment; the operator account is read in the registry.)
      */
     const COMPUTED_ENV_KEY_OWNERS: ReadonlySet<string> = new Set([
       'core/entitlements.ts',
-      'core/ai-config.ts',
       'lib/ai/registry.ts',
       'lib/ai/crypto.ts',
     ]);
