@@ -91,7 +91,7 @@ record of an HR fact.
 | 7 | Names: Ask, Work, Teams, Skills, Automations, Settings, all inside AI Centre. Each team is named by its job. Loops stay as the process view inside a team. Workers and Control Tower go. | Approved |
 | 8 | Leave converts first, then payroll. | Approved |
 | 9 | The pilot customer and its baseline month. | **Open: the owner names them** |
-| 10 | Legal advice on data protection and the provider data agreement. The current provider stays for the pilot; a provider change is a separate change. | **Open: the owner starts it** |
+| 10 | Legal advice on data protection and the provider data agreement. The current provider stays for the pilot; a provider change is a separate change. The provider account is ours (see "The provider account"). | **Open: brief drafted, the owner sends it** |
 | 11 | Customers create their own teams, opening in phase 4. A team can never reach more than the person who made it. | Approved |
 | 12 | Speed targets are release gates: first words in 1 second, a simple answer in 3, a prepared change in 8, long work in the background. | Approved |
 | 13 | Few agents per team: one, unless the team needs an independent checker where money moves or a safety split between reading outside text and changing records. Six agents in four teams to start. | Approved |
@@ -110,6 +110,16 @@ The four field classes and identifier screening stay. Phase 0 closes four gaps:
 4. A privacy specialist reviews the four classes, and the legal advice signs them off before the pilot. Today's
    approvals are provisional owner approvals.
 
+## The provider account
+
+Owner decision, 14 December 2026: "Provider account should be ours, not the customer's." We hold one AI provider
+account for every customer, and the provider is our sub-processor. Customers no longer enter their own provider key.
+Today the product follows [ADR-0023](0023-multi-provider-ai-config.md): each company's administrator may store its
+own encrypted key, with an operator-held key used only where a company has none. Slice S8 removes the per-company
+key and keeps what still belongs to the company: its switch, its dial, its monthly spend limit and its spend record.
+We set the approved provider list. The owner enters the account key on the server; it never appears in source, chat
+or a company's settings.
+
 ## Earlier decisions this touches
 
 The principle of [ADR-0084](0084-propose-adjudicate-learn.md) stays: models propose and deterministic authorised
@@ -123,6 +133,7 @@ behaviour, in the same pull request, not by this ADR:
 - [ADR-0169](0169-assistant-context-harness-and-disclosure-repivot.md): the chat runner and disclosure.
 - [ADR-0170](0170-teras-ai-operating-architecture.md): workers, loops and the operating model.
 - [ADR-0180](0180-ai-centre-function-controls.md): function controls, replaced by one switch and one dial per team.
+- [ADR-0023](0023-multi-provider-ai-config.md): per-company provider keys, replaced by our own account (slice S8).
 
 ## Phases
 
@@ -149,6 +160,7 @@ result of the one before it is met.
 | S6a | Names in a typed question become placeholders. | none | yes | no |
 | S6b | The "sensitive" mark per leave, claim and pay item type, and the strict company setting. | none | yes | yes |
 | S7 | One Leave skill end to end, with its status on Today. | S4, S5 | yes | to be seen |
+| S8 | Our own provider account: retire per-company keys, keep per-company switch, dial and spend limit, one approved provider list. | none | yes | likely |
 
 S1 and S6a start first. S3, S4 and S5 are designed against the code before they are built, and the design is
 recorded here as an addendum. A slice that changes protected AI source follows rule 19 of the scale and release
