@@ -25,7 +25,8 @@ import {SECURITY_CENTER,SECURITY_PAGES,isSecurityDestination} from '../lib/secur
 // Board 8fa0a31d (revision 2) — System Configuration and Security Center are two ordinary module rows at the end of the
 // rail, each one trigger that opens its own fly-out exactly as Payroll does. The overview is not a row; it stays the
 // Security Center module's breadcrumb landing and a "Go to" entry.
-const hrefs=['/admin/users/access','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite'];
+// Board a9cfdca9 adds Role / User Groups below Security & Permissions.
+const hrefs=['/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite'];
 const withoutPolicy=hrefs.filter(href=>href!=='/admin/security-center/password-policy');
 type Theme='classic'|'monolith'|'atelier';
 type Key='systemConfiguration'|'securityCenter';
@@ -74,7 +75,7 @@ describe.each(['classic','monolith','atelier'] as const)('%s Security Center nav
  it('keeps password policy unavailable independently of login-presentation authority',()=>{show(theme,true,true,true,false);const panel=open(theme);expect(within(panel).queryByRole('link',{name:en.nav.passwordPolicy})).toBeNull();expect(linkHrefs(panel)).toEqual(withoutPolicy);});
  it('hides group provisioning from delegated admins',()=>{route.path='/admin/users';show(theme,true,false,false);const panel=open(theme);expect(linkHrefs(panel)).toEqual(['/admin/users','/admin/users/function-access']);});
  it('admits configure-only users to only their Security Center row, with the overview kept as the module landing',()=>{
-  route.path='/admin/users/access';show(theme,false,true,false);const panel=open(theme);expect(linkHrefs(panel)).toEqual(['/admin/users/access']);
+  route.path='/admin/users/access';show(theme,false,true,false);const panel=open(theme);expect(linkHrefs(panel)).toEqual(['/admin/users/access','/admin/security-center/roles']);
   // A module stays a module with one visible page; System Configuration, with no visible page, is omitted.
   expect(screen.queryByRole('button',{name:en.nav.systemConfiguration})).toBeNull();
   expect(screen.queryByRole('link',{name:en.nav.securityCenter})).toBeNull();

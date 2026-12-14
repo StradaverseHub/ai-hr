@@ -190,8 +190,20 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
  {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
  {idx:12090,version:'7',when:1795495008690,tag:'8690_reward_upload_checker_rule',breakpoints:true},
+ // Board a9cfdca9 — Security Center Role / User Groups: editor metadata lists groups; retireGroup refuses default or occupied groups (two function bodies).
+ {idx:12230,version:'7',when:1795495008830,tag:'8830_access_role_group_delete_guard',breakpoints:true},
+ // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
+ {idx:12250,version:'7',when:1795495008850,tag:'8850_reward_activity_current_grade',breakpoints:true},
+ // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
+ {idx:12260,version:'7',when:1795495008860,tag:'8860_reward_data_sync_route_requests',breakpoints:true},
+ // Board 27025296 — the Organisation & route Companies grid (one new table, the grid save, readers restated).
+ {idx:12270,version:'7',when:1795495008870,tag:'8870_reward_org_companies_grid',breakpoints:true},
+ // Board 0015f666 — the editable cycle timeline (one new table, nullable calendar starts, the timeline definers).
+ {idx:12280,version:'7',when:1795495008880,tag:'8880_reward_cycle_timeline',breakpoints:true},
+ // Board 948d1662 — a quantity-priced overtime line (three nullable columns and a CHECK).
+ {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
  // Board 6b85f06a — Rewards access has one owner (Rewards grants only), carry-over confirmations and list reviews (two new tables, functions).
- {idx:12290,version:'7',when:1795495008890,tag:'8890_reward_access_single_owner',breakpoints:true},
+ {idx:12410,version:'7',when:1795495009010,tag:'9010_reward_access_single_owner',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

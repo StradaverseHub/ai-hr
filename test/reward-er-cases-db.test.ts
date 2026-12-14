@@ -159,7 +159,7 @@ describe('5932fc04 a case applies by itself',()=>{
   expect(ceoFlags).toContain(REWARD_IR_ER_NOT_ELIGIBLE);
   const card=(await rewardTeamPeople(ceo.ctx,unitB))[ceoRow.id],history=await rewardPersonHistory(ceo.ctx,unitB,ceoRow.id);
   expect(card).toBeDefined();
-  // 6b85f06a (8890): a signed-in dispatcher's call context needs Rewards administration (app.reward_admin); the Security
+  // 6b85f06a (9010): a signed-in dispatcher's call context needs Rewards administration (app.reward_admin); the Security
   // Center administrator acts through the HR Admin (Rewards) grant the carry-over keeps for them.
   const dispatcher=await entitledCtx(b);await keepCarriedRewardsAdmin(dispatcher);
   for(let i=0;i<10;i++){const r=await dispatchNotifications(dispatcher,{limit:250});if(r.processed===0)break;}

@@ -1,7 +1,7 @@
 /** Migration 8670 — Rewards notice recipients use one blocked-login and still-employed rule, and the current-source
  * grade join is bound to the employment's tenant, on a real database with fictional people.
  *
- * Three group HR Admins, each with an app login, a whole-group HR Admin (Rewards) grant (8890: Security Center roles give
+ * Three group HR Admins, each with an app login, a whole-group HR Admin (Rewards) grant (9010: Security Center roles give
  * no Rewards access) and one employment hired two years ago:
  *  - "current": no end dates, so addressed by both the configuration-change and the data-sync notices;
  *  - "serving notice": termination and last working day recorded 30 days ahead, so still employed and still able to log
@@ -57,7 +57,7 @@ beforeAll(async()=>{
    companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:`${year-2}-01-01`});
   const [e]=await owner.db.select({personId:schema.employment.personId}).from(schema.employment).where(eq(schema.employment.id,h.employmentId));
   people[key]={userId:await createAppUser(b.tenantId,e.personId,'hr_admin'),employmentId:h.employmentId};
-  // 6b85f06a (8890): Security Center roles give no Rewards access, so each HR Admin holds a whole-group HR Admin (Rewards)
+  // 6b85f06a (9010): Security Center roles give no Rewards access, so each HR Admin holds a whole-group HR Admin (Rewards)
   // grant, as Access › Users records it (given while the employment is current, before the end dates below are set).
   await grantRewardsWholeGroup(b,['hr_admin'],people[key].userId);
  }

@@ -157,7 +157,8 @@ describe('cycle settings',()=>{
  it('keeps one company\'s own route dates when the cycle dates change later',async()=>{
   const A=f.units.A,B=f.units.B,cal=await calendarOf(A.companyId);
   const own={bu:first.due.bu,bg:first.due.bg,gr:first.due.gr,ctro:first.due.ctro,ec:first.due.ec,payroll:first.due.payroll.replace(/-\d\d$/,'-27')};
-  await refused(saveRewardCompanyRoute(gr,{cycleId,companyId:A.companyId,expectedRevision:cal.revision,due:{...own,gr:own.bg}}),'invalid');
+  // 0015f666: steps out of order are a warning now; a step starting after it ends is still refused.
+  await refused(saveRewardCompanyRoute(gr,{cycleId,companyId:A.companyId,expectedRevision:cal.revision,due:{...own,start:{gr:own.ctro}}}),'invalid');
   await saveRewardCompanyRoute(gr,{cycleId,companyId:A.companyId,expectedRevision:cal.revision,due:own});
   const v=await value(),next=first.due.payroll.replace(/-\d\d$/,'-28');
   await saveRewardCycleSettings(gr,{cycleId,expectedRevision:v.revision,settings:{...v.settings,due:{...v.settings.due,payroll:next}},source:'route'});

@@ -1,13 +1,17 @@
-# Board 6b85f06a: Rewards access has one owner (renumbered from 8610), 10 December 2026
+# Board 6b85f06a: Rewards access has one owner (renumbered from 8890), 14 December 2026
 
-Reserve `8890_reward_access_single_owner`, journal index `12290`, timestamp `1795495008890`, SQL SHA-256
-`4b915e9004835dd7606289570f8151acf801f1be4d083698ab3268aa71ca06cf`. Renumbered from the gated reservation
-`8610_reward_access_single_owner` (index `12010`, SHA-256 `5d13ada5e8ccbb21e77391705b62b2165254936b1e59b85196a8c2dbb1cbf4d5`,
-never applied anywhere) above what has landed, under the owner's decision of 8 December 2026 recorded in the 8690 entry
-below; slot assigned by the board-round coordinator (10 December 2026). Built on main `897b778ff8`, whose journal ends at
-`8690` (index `12090`). Competing reservations of other open branches: `8710`, `8730`, `8750`, `8770`, `8790`, `8810`,
-and the parallel refreshes `8830`, `8850`, `8860`, `8870`, `8880`, `8910`. Admission must recheck both installations'
-watermarks and ordered applied hashes and every competing reservation: a lower number arriving after 8890 is applied
+Reserve `9010_reward_access_single_owner`, journal index `12410`, timestamp `1795495009010`, SQL SHA-256
+`4b915e9004835dd7606289570f8151acf801f1be4d083698ab3268aa71ca06cf` (bytes unchanged from the 8890 reservation; the
+header comment still says "Allocated 8890"). Renumbered from `8890_reward_access_single_owner` (index `12290`, timestamp
+`1795495008890`, never applied anywhere, now released), itself renumbered from `8610` (index `12010`, SHA-256
+`5d13ada5e8ccbb21e77391705b62b2165254936b1e59b85196a8c2dbb1cbf4d5`, never applied), under the owner's decision of
+8 December 2026 recorded in the 8690 entry: main now ends at `8910_overtime_line_quantity` (index `12310`), and the
+10-11 December staging release carried candidate `013b98211e` with 8910, so 8890 would be silently skipped. 9010 is above the claims of the parallel
+14 December builder round (8970 and 8990 for board d2736b4c). The 9001-9995 files on 10-11 November branches are
+unapplied drafts with older timestamps (`17933300...`), replaced by their 5xxx renumbers, and do not compete. Built on
+main `013b98211e` (== alpha), whose journal ends at `8910`. None of 8830, 8850, 8860, 8870, 8880 or 8910 defines a
+function or policy this migration restates, so no body needed regeneration. Admission must recheck both installations'
+watermarks and ordered applied hashes and every competing reservation: a lower number arriving after 9010 is applied
 would be silently skipped. Applies as the restricted owner.
 
 Regenerated against main's current bodies: `app.reward_config_change_recipients` and `app.reward_data_sync_recipients`
@@ -24,11 +28,124 @@ becomes nullable for company HR Admin (Rewards) rows with a widened role CHECK a
 satisfies both), seven new functions and restated Rewards authority functions (owner, definer flags, search paths and
 grants kept; no other policy text changes). The two 2250 restrictive stage policies (`reward_entry_group_stage_update`,
 `reward_decision_group_stage_insert`) are re-created so that HR Admin (Rewards) alone does not confine its holder to a
-review stage (timing evidence `test/reward-access-8890-policy-timing.test.ts`). A one-off set-based carry-over lists
+review stage (timing evidence `test/reward-access-9010-policy-timing.test.ts`). A one-off set-based carry-over lists
 Security Center admins with no Rewards grant as pending (no access) for Group Rewards to keep or revoke. Access-exclusive
 locks: the ALTERs on `reward_scope_grant` and the brief DROP/CREATE POLICY locks on `reward_entry` and `reward_decision`,
 so install it in a release window, not under load. Decision record:
 [ADR 2026-12-08](adr/2026-12-08-rewards-access-single-owner.md). This entry carries no deployment authority.
+
+# Board a9cfdca9: Security Center Role / User Groups delete guard (renumbered from 8530), 10 December 2026
+
+Reserve `8830_access_role_group_delete_guard`, journal index `12230`, timestamp `1795495008830`, SQL SHA-256
+`144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565` (bytes unchanged from the 8530 reservation; the
+header comment still says "Reserved 8530"). Renumbered from `8530_access_role_group_delete_guard` (index `11930`,
+timestamp `1795495008530`, now released) under the owner's decision of 8 December 2026 recorded in the 8690 entry:
+gated reservations are renumbered above whatever has landed. Slot assigned by the board-round coordinator (10 December
+2026). Built on main `897b778ff8`, whose journal ends at `8690_reward_upload_checker_rule` (index `12090`). Competing
+reservations on other open branches: `8710` to `8810` (8710, 8730, 8750, 8770, 8790, 8810) and `8850` to `8910` (8850,
+8860, 8870, 8880, 8890, 8910). Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation: a lower number arriving after 8830 is applied would be silently skipped.
+
+Two `CREATE OR REPLACE` bodies of functions defined in 0579 (main has no later definition of either up to 8690, so the
+bodies need no regeneration): `app.access_configuration_editor_metadata` adds `groups` (`id`, `roleKey` =
+`access_group.legacy_key`) to the configure-gated editor metadata, and `app.access_configuration_commit` refuses
+`retireGroup` for a default role group (`access built in`) or a group with any current member, direct or derived from
+`role_assignment` (`access assigned`). No table, column, view, policy, grant, owner or data change; no Access-exclusive
+lock beyond the catalogue lock of CREATE OR REPLACE. Applies as the restricted owner. This entry carries no deployment
+authority.
+
+# Boards fc1ce5ce and 045cfc16 rev 2: Team Review migrations renumbered above 8690, 10 December 2026
+
+Supersedes the 8 December reservations `8550_reward_activity_current_grade` (index `11950`) and
+`8560_reward_data_sync_route_requests` (index `11960`), which are withdrawn and must not be installed under those numbers.
+Renumbered under the owner decision of 8 December 2026 (recorded in the `8690` entry below): a gated reservation lower
+than what has landed would be silently skipped, so it is renumbered above it. Slots assigned by the board-round
+coordinator (10 December 2026, lane Team Review fc1ce5ce / 251eb59b / 045cfc16). Built on main `897b778ff8`, whose
+journal ends at `8690_reward_upload_checker_rule` (index `12090`); staging has `8690` applied.
+
+- `8850_reward_activity_current_grade`, journal index `12250`, timestamp `1795495008850`, SQL SHA-256
+  `1aa0a51475f757aec6a10124fc623c4cab5fa712e7319550f91d7acf681aae45` (bytes unchanged from 8550).
+- `8860_reward_data_sync_route_requests`, journal index `12260`, timestamp `1795495008860`, SQL SHA-256
+  `3f3f82202b61711c6ff51568a8664fb6a00897920dddee0c37e77fbf68e66a0e` (was `320f924b7cb545a71d2eee4cafa183fa7441a33fb0cd5a63fe971fe23e3c56bb`
+  as 8560). Regenerated: `app.reward_source_roster` is now restated from 8490's body (8490 added `voided_at IS NULL` to
+  the confidentiality floor's manager and subject, which the 8560 text predated and would have reverted) and guarded by
+  that exact installed source (prosrc SHA-256 `2292bbd49a488235604e5c129bf8f6fd5bc73a13bab85de16b2f115c32f0da65`). No
+  other function it restates was changed by 8470–8690; the recipient functions 8670 / 8690 rewrote are called, not restated.
+
+Competing reservations on other open branches: `8710`, `8730`, `8750`, `8770`, `8790`, `8810`, `8830`, `8870`, `8880`,
+`8890` and `8910`. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation: a lower number arriving after 8850 / 8860 is applied would be silently skipped. Both apply as the restricted
+owner.
+
+8850: one function body, `app.reward_activity_page` (7950), appends a `currentGrade` detail element to a figures row when
+the `reward-unit.recommendation-updated` payload carries one (stamped by the service for New grade changes from this
+release). Visibility, signature, grants and owner unchanged; no table, column, policy or data change; no lock beyond the
+catalogue lock of CREATE OR REPLACE.
+
+8860: `reward_data_sync_run` (8270): nullable `requested_by`; its mode CHECKs are replaced by named ones (modes `nightly`,
+`final`, `correction`, `catchup`, `request`; `as_of` never after 31 December of the year) and the one-system-run-a-night
+unique index is rebuilt to leave requested runs out. The CHECKs validate the existing rows and the index build holds a
+SHARE lock on the run table (small: one row per tenant and night), each under a brief Access-exclusive lock; no other
+table is rewritten. `reward_entry_source_prior` gains nullable `after_source` (catalogue-only). New owner-only tables
+`reward_data_sync_request` (one open request per review) and `reward_unit_data_check` (one latest check per review),
+RLS on with no policy and no application grant. New definers granted to the application: `reward_data_correction_allowed`,
+`reward_unit_sync_state`, `reward_data_sync_request`, `reward_cycle_headcount_check`; owner-only
+`reward_unit_data_check_put`. Restates `reward_source_roster_allowed`, `reward_data_sync_admit`,
+`reward_data_sync_begin`, `reward_source_roster`, `reward_data_sync_record`, `reward_data_sync_finish`,
+`reward_data_sync_status`, `reward_data_update_view` and `reward_data_correction_begin`. No data step: the first nightly
+run after install also updates reviews released to the Company CEO or with the BU CEO (decision (a)). Decision records:
+[Data Centre ADR](adr/2026-11-30-reward-desk-data-centre-matrices.md) and
+[Team Review ADR](adr/2026-11-30-reward-desk-team-review.md) (fc1ce5ce sections; owner decisions (a)-(c) approved 10 December 2026).
+This entry carries no deployment authority.
+
+# Boards 27025296 + 0015f666: Organisation & route Companies grid and editable cycle timeline, renumbered 10 December 2026
+
+Reserve `8870_reward_org_companies_grid`, journal index `12270`, timestamp `1795495008870`, SQL SHA-256
+`d1592f130e5f47dfdb0d6fa2ae93609ac58c1708114e74bf3f539f3d4393356b`, and `8880_reward_cycle_timeline`, journal index
+`12280`, timestamp `1795495008880`, SQL SHA-256 `b94372b477e38aee753db139e491f87c665abba5a51a7660c89700e987269879`
+(branch `claude/org-route-27025296`, PR 453). Renumbered from `8570_reward_org_companies_grid` (index `11970`, SHA-256
+`390ad16d…0859`) and `8580_reward_cycle_timeline` (index `11980`, SHA-256 `89a500b2…f448`) under the owner's decision of
+8 December 2026 (recorded in the 8690 entry below): a gated reservation is renumbered above whatever has landed. Slots
+assigned by the board-round coordinator on 10 December 2026. Built on main `897b778ff8`, whose journal ends at
+`8690_reward_upload_checker_rule` (index `12090`). Competing reservations of other open branches: `8710`, `8730`,
+`8750`, `8770`, `8790`, `8810`, `8830`, `8850`, `8860`, `8890` and `8910`. Admission must recheck both installations'
+watermarks and ordered applied hashes and every competing reservation: a lower number arriving after 8880 is applied
+would be silently skipped. Both apply as the restricted owner.
+
+8870 was regenerated against main's current bodies: `app.reward_org_employee_search`, `app.reward_org_seat_set` and
+`app.reward_cycle_company_facts` keep 8510's voided-employment filters, `app.reward_config_create_planned_unit` keeps
+8490's, and `app.reward_cycle_readiness` is restated from 8590's body (branch headcount from employee records). The
+27025296 Matrices change moves to 8590's two-argument `app.reward_branch_ratings(integer,date)`; 8590's one-argument
+wrapper is no longer restated. The new grid save refuses a voided employment. Otherwise unchanged from the 8570
+reservation: one new table, `public.reward_company_bonus_structure` (RLS on, no policy, no application grant; definers
+only), the definer `app.reward_org_grid_save` (EXECUTE to ai_hr_app), the helper `app.reward_org_listed`, and CREATE OR
+REPLACE restates of `reward_org_route`, `reward_org_readiness_facts` and `reward_org_delete_company` (8170). 8880 is
+unchanged from 8580 apart from its header (its three restated bodies, 7960 / 8270, are unchanged on main): one new
+table, `public.reward_cycle_timeline_item` (definers only), six nullable `reward_calendar` start columns, seven new
+definers with EXECUTE to ai_hr_app and two revoked helpers. No data change. ADRs
+`docs/adr/2026-12-08-reward-org-companies-grid.md` and `docs/adr/2026-12-08-reward-cycle-timeline.md`. This entry
+carries no deployment authority.
+
+# Board 948d1662: Overtime Settings post a quantity to a Pay Item (renumbered from 8650), 10 December 2026
+
+Reserve `8910_overtime_line_quantity`, journal index `12310`, timestamp `1795495008910`, SQL SHA-256
+`2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5` (bytes unchanged from the 8650 reservation; only the
+file name moved). Renumbered from `8650_overtime_line_quantity` (index `12050`, reserved 8 December 2026 and never
+applied) under the owner's decision of 8 December 2026 recorded in the 8690 entry: reservations below the landed
+watermark are renumbered above it. Slot assigned by the board-round coordinator (10 December 2026). Built on main
+`897b778ff8`, whose journal ends at `8690_reward_upload_checker_rule` (index `12090`). Competing reservations held by
+other open branches: `8710`, `8730`, `8750`, `8770`, `8790`, `8810`, and the parallel refreshes `8830`, `8850`, `8860`,
+`8870`, `8880`, `8890`; 8910 applies after all of them. No migration in 8470 to 8690 touches
+`public.attendance_overtime_line`, so the SQL was not regenerated. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation: a lower number arriving after 8910 is applied would be silently
+skipped. Applies as the restricted owner.
+
+Three nullable columns on `public.attendance_overtime_line` (`quantity_unit`, `quantity_numerator`,
+`quantity_denominator`) and one CHECK, `attendance_overtime_line_money_or_quantity`, added NOT VALID and then validated:
+either all three are null (every existing and every money line), or the unit is minutes, hours or days, the numerator and
+denominator are canonical non-negative/positive integers and the line amount is `0` (the Payroll Pay Item prices the
+quantity at transfer, ADR-0123 addendum). No new table, grant, policy, function or data change; every existing writer
+leaves the columns null. This entry carries no deployment authority.
 
 # Rewards upload checker recipients use the still-employed rule, 8 December 2026
 

@@ -397,8 +397,19 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
  {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
  {idx:12090,version:'7',when:1795495008690,tag:'8690_reward_upload_checker_rule',breakpoints:true},
+ {idx:12230,version:'7',when:1795495008830,tag:'8830_access_role_group_delete_guard',breakpoints:true},
+ // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
+ {idx:12250,version:'7',when:1795495008850,tag:'8850_reward_activity_current_grade',breakpoints:true},
+ // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
+ {idx:12260,version:'7',when:1795495008860,tag:'8860_reward_data_sync_route_requests',breakpoints:true},
+ // Board 27025296 — the Companies grid (one table keyed (company_id,tenant_id) to its company).
+ {idx:12270,version:'7',when:1795495008870,tag:'8870_reward_org_companies_grid',breakpoints:true},
+ // Board 0015f666 — the cycle timeline (one table keyed (tenant_id,cycle_id) to its cycle; no company key).
+ {idx:12280,version:'7',when:1795495008880,tag:'8880_reward_cycle_timeline',breakpoints:true},
+ // Board 948d1662 — a quantity-priced overtime line (no company or tenant key).
+ {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
  // Board 6b85f06a — Rewards access single owner (two tenant-keyed tables, no company key).
- {idx:12290,version:'7',when:1795495008890,tag:'8890_reward_access_single_owner',breakpoints:true},
+ {idx:12410,version:'7',when:1795495009010,tag:'9010_reward_access_single_owner',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1925,7 +1936,27 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.company_organisation_publication_record(uuid,uuid,uuid)',app:true},
    {fn:'app.company_organisation_publication_finish(uuid,uuid,jsonb)',app:true},
    {fn:'app.company_organisation_run_report_rows(uuid)',app:true},
-   // 8890 (6b85f06a): Rewards access has one owner. The principal check, the company HR Admin (Rewards) companies, the
+   // 8860 (fc1ce5ce, renumbered from 8560): the correction authority, the Team Review sync state, the Refresh data request and the D01
+   // headcount check are the application's; the last-check writer is owner only (the recorder calls it).
+   {fn:'app.reward_data_correction_allowed(uuid)',app:true},
+   {fn:'app.reward_unit_data_check_put(reward_data_sync_run,uuid,uuid,text,integer,integer)',app:false},
+   {fn:'app.reward_unit_sync_state(uuid)',app:true},
+   {fn:'app.reward_data_sync_request(uuid)',app:true},
+   {fn:'app.reward_cycle_headcount_check(uuid)',app:true},
+   // 8870 (27025296): the Companies grid save is the application's; the listed-company rule is a private helper.
+   {fn:'app.reward_org_grid_save(uuid,jsonb,date)',app:true},
+   {fn:'app.reward_org_listed(text)',app:false},
+   // 8880 (0015f666): the timeline commands and reads are the application's; the item JSON and applies-to helpers are private.
+   {fn:'app.reward_timeline_item_save(uuid,uuid,integer,jsonb)',app:true},
+   {fn:'app.reward_timeline_item_delete(uuid,uuid,integer)',app:true},
+   {fn:'app.reward_timeline_item_done(uuid,uuid,integer,boolean)',app:true},
+   {fn:'app.reward_timeline_item_reorder(uuid,jsonb)',app:true},
+   {fn:'app.reward_timeline_copy_previous_year(uuid)',app:true},
+   {fn:'app.reward_timeline_items(uuid)',app:true},
+   {fn:'app.reward_timeline_reminders(date)',app:true},
+   {fn:'app.reward_timeline_item_json(reward_cycle_timeline_item)',app:false},
+   {fn:'app.reward_timeline_applies(jsonb)',app:false},
+   // 9010 (6b85f06a): Rewards access has one owner. The principal check, the company HR Admin (Rewards) companies, the
    // first set-up check, the company HR Admin (Rewards) writer, the carry-over decision, the list review and the owner
    // state read are the application's.
    {fn:'app.reward_grant_principal_current()',app:true},
@@ -3162,6 +3193,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_data_sync_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_unit_data_update':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_entry_source_prior':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8860 (fc1ce5ce, renumbered from 8560): Refresh data requests and each review's last check; no application grant (8860 definers only).
+   'reward_data_sync_request':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_unit_data_check':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8290 (36a2e10b + a40dcebd): the rating table, the YER Branch values and the legacy list; no application grant (8290 definers only).
    'reward_branch_rating':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_yer_branch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
@@ -3172,7 +3206,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8630 (87757bca): a run's background publication; no application grant, reached only through the 8630 definers.
    'company_organisation_publication':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
-   // 8890 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (8890 definers only).
+   // 8870 (27025296): each company's bonus structure for a reward year; no application grant (8870 definers only).
+   'reward_company_bonus_structure':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8880 (0015f666): the cycle timeline's items and step names; no application grant (8880 definers only).
+   'reward_cycle_timeline_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9010 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (9010 definers only).
    'reward_access_carryover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_access_review':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
@@ -3867,13 +3905,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    expect(restored,fn).toEqual({app_execute:true});
    expect(afterPerformancePrivileges.functions.find(row=>row.fn===fn)?.acl,fn).toBe(beforeAclOf(fn));
   }
-  // 8890 (6b85f06a): the two 2250 stage rules are re-created so that HR Admin (Rewards) alone does not confine its holder
+  // 9010 (6b85f06a): the two 2250 stage rules are re-created so that HR Admin (Rewards) alone does not confine its holder
   // to a review stage; GR, CTRO and EC stay confined. Same names, commands, roles and restrictive form.
   const isStage8610=(row:Record<string,unknown>)=>row.schemaname==='public'&&(row.tablename==='reward_entry'&&row.policyname==='reward_entry_group_stage_update'||row.tablename==='reward_decision'&&row.policyname==='reward_decision_group_stage_insert');
   expect(beforePerformancePrivileges.policies.filter(isStage8610)).toHaveLength(2);
-  const stageAfter8890=afterPerformancePrivileges.policies.filter(isStage8610);
-  expect(stageAfter8890.map(row=>[row.tablename,row.permissive,row.roles])).toEqual(beforePerformancePrivileges.policies.filter(isStage8610).map(row=>[row.tablename,row.permissive,row.roles]));
-  for(const row of stageAfter8890)expect(String(row.with_check),row.policyname).toContain("g.role <> 'hr_admin'::text");
+  const stageAfter9010=afterPerformancePrivileges.policies.filter(isStage8610);
+  expect(stageAfter9010.map(row=>[row.tablename,row.permissive,row.roles])).toEqual(beforePerformancePrivileges.policies.filter(isStage8610).map(row=>[row.tablename,row.permissive,row.roles]));
+  for(const row of stageAfter9010)expect(String(row.with_check),row.policyname).toContain("g.role <> 'hr_admin'::text");
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),

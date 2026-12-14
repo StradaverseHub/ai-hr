@@ -83,6 +83,14 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
    {primary&&<p className="text-sm text-muted-foreground" data-testid="reward-home-role">{roleLabel(primary)} · {scopeOf(primary)}</p>}
   </header>
   <ErrorBanner message={sp.error}/>
+  {/* 0015f666: the cycle timeline's activities and milestones this viewer's role owns, from 7 days before they start. */}
+  {(home.reminders?.length??0)>0&&<section className="rounded-lg border border-border bg-card p-4" data-testid="reward-home-reminders" aria-labelledby="reward-home-reminders-title">
+   <h2 id="reward-home-reminders-title" className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">{t('reminders.title')}</h2>
+   <ul className="mt-2 divide-y divide-border text-sm">{home.reminders!.map(r=><li key={r.id} className="flex flex-wrap items-baseline justify-between gap-2 py-1.5">
+    <span className="font-medium">{r.name}<span className="ml-2 text-xs font-normal text-muted-foreground">{t(`reminders.kinds.${r.kind}`)} · {roleLabel(r.ownerRole as RewardRole)}</span></span>
+    <span className={r.overdue?'font-semibold text-red-700 dark:text-red-400':'text-muted-foreground'}>
+     {r.kind==='milestone'?longDate(r.start):t('reminders.range',{from:longDate(r.start),to:longDate(r.end)})}{r.overdue?` · ${t('reminders.overdue')}`:''}</span></li>)}</ul>
+  </section>}
   {!payrollOnly&&home.roles.length>0&&<RewardHomeKindSwitch kind={kind} offcycleWaiting={home.offcycleWaiting.length>0}/>}
   {(home.cycle&&(home.years?.length??0)>0||home.businessUnits.length>1&&!flat)&&<div className="flex flex-wrap items-end gap-4">
    {home.cycle&&home.years&&home.years.length>0&&<RewardHomeYearPicker years={home.years} value={home.cycle.year} query={query}/>}

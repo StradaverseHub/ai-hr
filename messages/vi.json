@@ -581,6 +581,7 @@
     "inviteUser": "Mời người dùng",
     "users": "Người dùng",
     "securityPermissions": "Bảo mật và quyền",
+    "rolesUserGroups": "Vai trò / Nhóm người dùng",
     "functionAccess": "Truy cập chức năng",
     "securityCenter": "Trung tâm bảo mật",
     "aiManagementInventory": "Danh mục AI",
@@ -26189,7 +26190,7 @@
     "standardBonusCents": "Standard bonus",
     "increasesCents": "Individual increases",
     "reductionsCents": "Individual reductions",
-    "lumpCents": "Lump-sum tokens",
+    "lumpCents": "Thưởng một lần",
     "bonusUsedCents": "Total used",
     "balanceCents": "Balance",
     "lumpSum": "Thưởng một lần",
@@ -26277,7 +26278,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26784,7 +26785,12 @@
         "change": "Thay đổi",
         "perPerson": "Mỗi người",
         "people": "Số người",
-        "total": "Tổng"
+        "total": "Tổng",
+        "bonusBudget": "Ngân sách thưởng",
+        "bonusBudgetHelp": "Thưởng một lần được trả từ quỹ thưởng.",
+        "lumpPlans": "Gói",
+        "planOff": "Tắt · không có thưởng một lần",
+        "lumpPlansLocked": "Chỉ Group Rewards, CTRO hoặc HR Admin (Rewards) mới có thể bật hoặc tắt thưởng một lần của một gói."
       },
       "filters": {
         "label": "Bộ lọc nhanh",
@@ -27128,7 +27134,7 @@
       "noBonusMonths": "Chưa thiết lập số tháng thưởng cho bậc công việc này.",
       "caseDecision": "Ghi nhận quyết định của Group Rewards và PBP về PIP hoặc dấu ER của người này.",
       "caseReason": "Nêu lý do cho quyết định PIP hoặc dấu ER.",
-      "promotionSteps": "Thăng chức phải tăng từ một đến ba bậc công việc.",
+      "promotionSteps": "Lần thăng chức này tăng nhiều bậc hơn mức Ngân sách & giới hạn cho phép, hoặc vượt bậc cao nhất. Group Rewards sẽ kiểm tra.",
       "promotionCase": "Viết lý do kinh doanh ít nhất 30 ký tự cho lần thăng chức này.",
       "promotionIneligible": "Người này không đủ điều kiện thăng chức trong đánh giá thường niên.",
       "meritChanged": "Mức tăng theo thành tích khác với ma trận thành tích.",
@@ -27157,7 +27163,10 @@
       "invalidGrade": "Bậc công việc của người này không phải là bậc đang hoạt động trong System Labels › Job Grade của công ty này. Hãy sửa ở đó; cho đến lúc đó không có khoản nào được tính cho người này.",
       "outsideCalibration": "Việc thăng chức này được đề cử ngoài hiệu chỉnh nhân tài. Nó đi kèm hồ sơ như một ngoại lệ.",
       "irErNotEligible": "Không đủ điều kiện – vụ việc IR / ER",
-      "irErNominationRemoved": "Đã gỡ đề cử – vụ việc IR / ER"
+      "irErNominationRemoved": "Đã gỡ đề cử – vụ việc IR / ER",
+      "crossPlan": "Thăng chức khác chương trình: một người JG H được đề cử vào bậc có số. Năm nay mức tăng của họ lấy từ ngân sách JG H.",
+      "dataChanged": "Dữ liệu đã đổi sau đề xuất: kiểm tra (giữ hoặc sửa) trước khi gửi.",
+      "leftReview": "Rời đợt xét duyệt ngày {reason}"
     },
     "limitControlsOwned": "Các giá trị này của năm khen thưởng do Kiểm soát giới hạn quản lý. Tại đây chỉ được xem và đợt xét duyệt dùng phiên bản Kiểm soát giới hạn.",
     "offcycle": {
@@ -31149,12 +31158,15 @@
     "reasonHistoricalSchedule": "Không có chính sách lịch làm việc trong quá khứ cho công ty/ngày này. Nhân sự phải xác nhận lịch; không được thay bằng ngày làm việc của công ty hiện tại."
   },
   "overtimePatterns": {
+    "quantityPricedInPayroll": "Được Bảng lương tính tiền theo Khoản lương",
     "noActiveAdminScope": "Chọn một công ty đang hoạt động mà bạn có quyền quản trị trong bộ chọn công ty để xem và quản lý Mẫu làm thêm giờ.",
     "loadFailureTitle": "Không tải được Mẫu làm thêm giờ",
     "loadFailureHelp": "Hãy thử lại. Nếu sự cố tiếp diễn, cung cấp mã bên dưới cho bộ phận hỗ trợ.",
     "retryLoad": "Thử lại",
     "supportReference": "Mã hỗ trợ: {reference}",
     "guided": {
+      "dayTypesNotPaid": "Tăng ca vào loại ngày không được đánh dấu sẽ không được mẫu này chi trả.",
+      "quantityPayment": "Trả theo số lượng: cài đặt riêng của Khoản lương trong Bảng lương quyết định số tiền.",
       "comparisonAmount": "Số tiền so sánh",
       "eligibilityConditions": "Điều kiện đủ tiêu chuẩn",
       "advancedCondition": "Công thức điều kiện nâng cao",
@@ -31438,6 +31450,7 @@
       "moneyPerHour": "Tiền mỗi giờ"
     },
     "methods": {
+      "quantity": "Số lượng vào Khoản lương",
       "hourly": "Mức trả mỗi giờ",
       "flat": "Số tiền cố định",
       "formula": "Công thức cấu hình"
@@ -31753,52 +31766,81 @@
     "legacyMovedHelp": "Các mức, đơn giá, cách làm tròn và cài đặt tăng ca sớm này được chuyển từ Nhóm lịch sang đây. Giao diện và cách hoạt động giữ nguyên; mỗi lần lưu được giữ thành một phiên bản mới của mẫu này.",
     "legacyGroupGone": "Nhóm lịch của mẫu này không còn tồn tại, nên không thể sửa các mức tăng ca. Các phiên bản trước vẫn được giữ.",
     "settingsTable": {
-      "title": "Cài đặt làm thêm giờ",
-      "help": "Cùng bảng khoảng giờ như Nhóm lịch làm việc > Làm thêm giờ. Các hàng bắt đầu từ 0:00 và nối tiếp nhau; để trống \"Đến\" nghĩa là không giới hạn. Để trống hệ số ngày nghỉ hằng tuần/ngày không làm việc hoặc ngày lễ thì dùng Hệ số OT.",
+      "title": "Cài đặt tăng ca",
+      "help": "Các khoảng số phút tăng ca trong một ngày. Khoảng đầu tiên bắt đầu từ 0, mỗi khoảng bắt đầu một phút sau khi khoảng trước kết thúc, và ô \"Đến\" để trống ở khoảng cuối nghĩa là không giới hạn. Tăng ca của mỗi ngày chỉ rơi vào đúng một khoảng, và khoảng đó quyết định cách làm tròn, đơn vị ghi nhận và Khoản lương. Cùng các khoảng này áp dụng cho mọi loại ngày được đánh dấu ở trên.",
       "columns": {
-        "from": "Từ",
-        "to": "Đến",
-        "rate": "Hệ số OT",
-        "restRate": "Hệ số ngày nghỉ / ngày không làm việc",
-        "phRate": "Hệ số ngày lễ",
+        "from": "Từ (phút)",
+        "to": "Đến (phút)",
         "rounding": "Làm tròn",
-        "roundTo": "Làm tròn đến",
-        "remove": "Xóa hàng"
+        "roundTo": "Làm tròn đến (phút)",
+        "unit": "Đơn vị quy đổi",
+        "payItem": "Khoản lương",
+        "remark": "Ghi chú",
+        "remove": "Xóa dòng"
       },
       "aria": {
-        "from": "Hàng {row} từ",
-        "to": "Hàng {row} đến",
-        "rate": "Hàng {row} hệ số OT",
-        "restRate": "Hàng {row} hệ số ngày nghỉ hoặc ngày không làm việc",
-        "phRate": "Hàng {row} hệ số ngày lễ",
-        "rounding": "Hàng {row} làm tròn",
-        "roundTo": "Hàng {row} làm tròn đến"
+        "from": "Dòng {row} từ phút",
+        "to": "Dòng {row} đến phút",
+        "rounding": "Dòng {row} làm tròn",
+        "roundTo": "Dòng {row} làm tròn đến phút",
+        "unit": "Dòng {row} đơn vị quy đổi",
+        "payItem": "Dòng {row} Khoản lương",
+        "remark": "Dòng {row} ghi chú"
       },
       "noLimit": "Không giới hạn",
-      "sameAsRate": "Giống Hệ số OT",
       "roundingModes": {
         "none": "Không làm tròn",
         "down": "Làm tròn xuống",
         "up": "Làm tròn lên"
       },
-      "remove": "Xóa",
-      "addRow": "+ Thêm hàng",
-      "monthlyHours": "Lương theo giờ",
-      "hourlyBasis": "(Lương cơ bản + phụ cấp cố định hằng tháng) ÷",
-      "hoursAMonth": "giờ mỗi tháng",
-      "earningItem": "Được trả trong Bảng lương dưới dạng",
-      "chooseEarningItem": "Chọn khoản mục lương",
-      "problems": {
-        "rowsRequired": "Hãy thêm ít nhất một hàng.",
-        "firstFrom": "Hàng đầu tiên bắt đầu từ 0:00.",
-        "gap": "Mỗi hàng bắt đầu từ nơi hàng trước kết thúc, và kết thúc sau thời điểm bắt đầu (h:mm).",
-        "openEnded": "Hàng cuối có giờ \"Đến\"; phần làm thêm vượt quá mốc đó sẽ được giữ lại để xem xét. Để trống \"Đến\" ở hàng cuối nếu không giới hạn.",
-        "rate": "Hệ số là số từ 0 đến 99.99, tối đa hai chữ số thập phân.",
-        "roundTo": "Nhập giờ Làm tròn đến (h:mm) cho các hàng có làm tròn.",
-        "monthlyHours": "Nhập số giờ mỗi tháng dùng để chia lương theo giờ (ví dụ 208). Hệ thống không tự chọn thay bạn.",
-        "earningItem": "Chọn khoản mục lương dùng để trả tiền làm thêm giờ."
+      "units": {
+        "minutes": "Phút",
+        "hours": "Giờ",
+        "days": "Ngày"
       },
-      "custom": "Các cài đặt đã lưu này dùng những tùy chọn mà bảng không hiển thị được (ví dụ công thức, số tiền cố định, khung giờ hoặc mức trần). Chúng được giữ nguyên như đã lưu và chỉ hiển thị để xem."
+      "chooseUnit": "Chọn đơn vị",
+      "choosePayItem": "Chọn Khoản lương",
+      "unavailablePayItem": "Khoản lương đã lưu (không còn được cung cấp)",
+      "optional": "Không bắt buộc",
+      "remove": "Xóa",
+      "addRow": "+ Thêm dòng",
+      "dayHours": "Số giờ trong một ngày (chỉ khi một khoảng dùng Ngày)",
+      "hoursInADay": "giờ",
+      "dayHoursHelp": "Ngày = số phút đã làm tròn ÷ (số giờ này × 60). Hệ thống không bao giờ tự chọn con số này thay bạn.",
+      "moneyFromPayItem": "Số tiền lấy từ cài đặt riêng của từng Khoản lương trong Bảng lương (ví dụ mức theo giờ hoặc theo ngày). Bảng này chỉ quyết định ghi nhận bao nhiêu thời gian và theo đơn vị nào.",
+      "noPayItems": "Chưa có Khoản lương tăng ca đang hoạt động nào trả theo giờ hoặc theo ngày áp dụng cho các công ty này. Hãy thiết lập trước trong Bảng lương > Khoản lương.",
+      "problems": {
+        "rowsRequired": "Thêm ít nhất một khoảng.",
+        "whole": "Từ, Đến và Làm tròn đến là số phút nguyên.",
+        "firstFrom": "Khoảng đầu tiên bắt đầu từ 0.",
+        "gap": "Mỗi khoảng bắt đầu một phút sau khi khoảng trước kết thúc, không có khoảng trống hay chồng lấn.",
+        "order": "Giá trị Đến của một khoảng không nhỏ hơn Từ.",
+        "openEnded": "Khoảng cuối có giá trị \"Đến\"; phần tăng ca vượt quá sẽ được giữ lại để xem xét. Để trống \"Đến\" cuối cùng để không giới hạn.",
+        "roundTo": "Nhập Làm tròn đến lớn hơn 0 phút cho các khoảng có làm tròn.",
+        "unit": "Chọn Đơn vị quy đổi cho mọi khoảng.",
+        "earningItem": "Chọn Khoản lương cho mọi khoảng.",
+        "dayHours": "Nhập số giờ trong một ngày (lớn hơn 0 và tối đa 24) khi một khoảng dùng Ngày.",
+        "remark": "Ghi chú tối đa 500 ký tự."
+      },
+      "custom": "Các cài đặt đã lưu này dùng những tùy chọn mà bảng không thể hiển thị (ví dụ công thức, số tiền cố định, khung giờ hoặc mức trần). Chúng được giữ nguyên như đã lưu và chỉ hiển thị để xem.",
+      "posting": {
+        "title": "Tăng ca của một ngày được ghi nhận như thế nào",
+        "help": "Thử số phút tăng ca và loại ngày để xem khoảng áp dụng, số phút sau khi làm tròn, số lượng ghi nhận và Khoản lương. Bảng lương tính tiền cho số lượng chính xác theo cài đặt riêng của Khoản lương.",
+        "minutes": "Số phút tăng ca",
+        "dayType": "Loại ngày",
+        "notIncluded": "Loại ngày này không được đánh dấu, nên mẫu này không trả tăng ca cho ngày đó.",
+        "incomplete": "Hoàn thành bảng Cài đặt tăng ca để xem kết quả.",
+        "range": "Khoảng",
+        "rangeValue": "{from} đến {to}",
+        "noLimit": "không giới hạn",
+        "rounded": "Số phút sau khi làm tròn",
+        "roundedValue": "{minutes} phút",
+        "quantity": "Số lượng ghi nhận",
+        "payItem": "Khoản lương",
+        "nothingPosted": "Không ghi nhận",
+        "unavailablePayItem": "Khoản lương đã lưu (không còn được cung cấp)",
+        "noPayItem": "Chưa chọn Khoản lương"
+      }
     },
     "eligibilityStep": {
       "companies": "Công ty *",
@@ -31862,8 +31904,8 @@
       "noEmployees": "Chưa có nhân viên nào khớp.",
       "nextPage": "Trang sau",
       "customSettings": "Cài đặt đã lưu (chỉ xem)",
-      "settingsRow": "{from}-{to} ở mức {rate} (nghỉ/không làm việc {rest}, ngày lễ {ph})",
-      "hourlyBasis": "lương theo giờ ÷ {hours} giờ mỗi tháng",
+      "settingsRow": "{from}-{to} phút: {unit} vào {item}",
+      "dayBasis": "một ngày = {hours} giờ",
       "unsaved": "Có thay đổi chưa lưu. Hãy lưu bản nháp trước khi bật.",
       "noCompanies": "Hãy chọn ít nhất một công ty trong Điều kiện áp dụng.",
       "noFrom": "Hãy chọn ngày Áp dụng từ trong Điều kiện áp dụng.",
@@ -33346,6 +33388,102 @@
       "failed": "Không lưu được lịch. Kiểm tra ngày và thử lại."
     }
   },
+  "accessRoles": {
+    "title": "Vai trò / Nhóm người dùng",
+    "description": "Mỗi vai trò kiểm soát những gì người dùng của vai trò đó có thể làm. Thay đổi được xem trước khi áp dụng và bạn chỉ có thể cấp quyền mà bạn đang có.",
+    "viewTitle": "Xem vai trò",
+    "editTitle": "Sửa vai trò",
+    "backToRoles": "Quay lại Vai trò / Nhóm người dùng",
+    "search": "Tìm vai trò",
+    "statusFilter": "Trạng thái",
+    "status": {
+      "active": "Đang hoạt động",
+      "retired": "Đã xóa",
+      "all": "Tất cả"
+    },
+    "newRole": "Tên vai trò mới",
+    "createRole": "Tạo vai trò",
+    "tableLabel": "Bảng Vai trò / Nhóm người dùng",
+    "columns": {
+      "name": "Tên vai trò",
+      "type": "Loại",
+      "permissions": "Quyền",
+      "assigned": "Người dùng được phân công",
+      "status": "Trạng thái",
+      "actions": "Thao tác"
+    },
+    "kind": {
+      "protected": "Được bảo vệ",
+      "builtIn": "Vai trò mặc định",
+      "custom": "Vai trò tùy chỉnh",
+      "unknown": "Vai trò"
+    },
+    "view": "Xem",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "done": "Hoàn tất chỉnh sửa",
+    "deleteAssigned": "Gỡ mọi người dùng được phân công trước khi xóa vai trò này.",
+    "deleteBuiltIn": "Không thể xóa vai trò mặc định và vai trò được bảo vệ.",
+    "noRoles": "Không có vai trò nào khớp với tìm kiếm.",
+    "unavailable": "Không khả dụng",
+    "saved": "Đã lưu thay đổi.",
+    "errors": {
+      "assigned": "Vai trò này vẫn được phân công cho người dùng. Hãy gỡ họ trước khi xóa vai trò.",
+      "builtIn": "Không thể xóa vai trò mặc định.",
+      "requiresView": "Thêm, Sửa và Xóa cần quyền Xem cho cùng khu vực và phạm vi công ty. Hãy chọn cả Xem."
+    },
+    "builtInHelp": "Vai trò mặc định này giữ thành viên từ Người dùng & vai trò. Bạn có thể thay đổi quyền và thêm người dùng khác tại đây.",
+    "details": "Chi tiết vai trò",
+    "matrix": {
+      "title": "Quyền",
+      "area": "Mô-đun / menu con",
+      "allActions": "Mọi thao tác",
+      "notAvailable": "Không khả dụng",
+      "notYetAvailable": "Chưa khả dụng",
+      "selectAll": "Chọn tất cả",
+      "clearAll": "Bỏ chọn tất cả",
+      "hierarchy": "Sửa và Xóa cần quyền Xem cho cùng khu vực. Chọn quyền ghi cũng chọn Xem; bỏ Xem sẽ bỏ các quyền ghi phụ thuộc vào nó.",
+      "otherModules": "Các khu vực không có ô chọn giữ quy tắc vai trò hiện có. Xem",
+      "functionAccess": "Quyền truy cập chức năng",
+      "otherScopes": "{count, plural, other {# quyền áp dụng cho phạm vi công ty khác. Chọn công ty để xem lại.}}",
+      "actions": {
+        "view": "Xem",
+        "add": "Thêm",
+        "edit": "Sửa",
+        "delete": "Xóa"
+      },
+      "modules": {
+        "securityCenter": "Trung tâm bảo mật",
+        "people": "Nhân sự",
+        "lifecycle": "Vòng đời nhân viên"
+      },
+      "rows": {
+        "securityPermissions": "Bảo mật & Quyền",
+        "employeeRecords": "Quản lý nhân sự (hồ sơ nhân viên)",
+        "movementHistory": "Lịch sử biến động",
+        "profileReview": "Duyệt yêu cầu thay đổi của nhân viên",
+        "probation": "Thử việc"
+      },
+      "help": {
+        "intro": "Chỉ những thao tác hệ thống đã thực thi mới có thể chọn. Phạm vi công ty áp dụng cho quyền cấp công ty.",
+        "securityPermissions": "Quản lý vai trò, quyền và phân công người dùng. Toàn khách hàng.",
+        "employeeRecords": "Xem và duy trì hồ sơ nhân viên trong các công ty đã chọn.",
+        "movementHistory": "Xóa các sự kiện biến động đã ghi. Cần quyền Sửa hồ sơ nhân viên.",
+        "profileReview": "Quyết định các yêu cầu thay đổi hồ sơ đủ điều kiện.",
+        "probation": "Cấu hình Thử việc cho mọi công ty được hưởng. Toàn khách hàng."
+      }
+    },
+    "members": {
+      "title": "Người dùng được phân công",
+      "help": "Người dùng từ phân công vai trò được quản lý trong Người dùng & vai trò. Người dùng thêm tại đây giữ vai trò này cho phạm vi công ty đã chọn.",
+      "source": "Nguồn",
+      "direct": "Phân công tại đây",
+      "none": "Chưa có người dùng nào được phân công vai trò này.",
+      "choose": "Chọn người dùng",
+      "add": "Xem trước việc thêm người dùng",
+      "remove": "Xem trước việc gỡ người dùng"
+    }
+  },
   "accessConfiguration": {
     "title": "Bảo mật và quyền",
     "description": "Quản lý quyền nhóm và cá nhân, xem trước mỗi thay đổi.",
@@ -33412,7 +33550,10 @@
       "unsupported": "Không thể cấu hình quyền này tại đây.",
       "ceiling": "Bạn không thể thực hiện thay đổi này trong phạm vi quyền hiện tại.",
       "lastAdministrator": "Phải giữ một Quản trị viên hệ thống đang hoạt động có thể quản lý quyền. Thêm người thay thế trước khi xóa quyền này.",
-      "system": "Không thể hoàn tất thay đổi. Tải lại quyền trước khi thử lại."
+      "system": "Không thể hoàn tất thay đổi. Tải lại quyền trước khi thử lại.",
+      "assigned": "Vai trò này vẫn được phân công cho người dùng. Hãy gỡ họ trước khi xóa vai trò.",
+      "builtIn": "Không thể xóa vai trò mặc định.",
+      "requiresView": "Thêm, Sửa và Xóa cần quyền Xem cho cùng khu vực và phạm vi công ty. Hãy chọn cả Xem."
     },
     "inactive": "Không hoạt động",
     "capabilities": {
@@ -36757,6 +36898,10 @@
     "permissions": {
       "title": "Bảo mật và quyền",
       "description": "Cấu hình quy tắc truy cập, nhóm được bảo vệ và quyền."
+    },
+    "roles": {
+      "title": "Vai trò / Nhóm người dùng",
+      "description": "Liệt kê vai trò, cấu hình quyền Xem, Thêm, Sửa và Xóa và phân công người dùng."
     },
     "functions": {
       "title": "Truy cập chức năng",
@@ -41836,6 +41981,15 @@
       "dataState": "Trạng thái dữ liệu",
       "dataUsing": "Đang dùng dữ liệu tính đến",
       "dataUpdated": "Số người thay đổi theo dữ liệu 31/12"
+    },
+    "reminders": {
+      "title": "Nhắc việc theo dòng thời gian chu kỳ",
+      "range": "{from} – {to}",
+      "overdue": "Quá hạn",
+      "kinds": {
+        "activity": "Hoạt động",
+        "milestone": "Mốc"
+      }
     }
   },
   "rewardDeskBudgets": {
@@ -42018,7 +42172,7 @@
       },
       "promotion": {
         "title": "Quỹ thăng chức · {promotion}%",
-        "what": "Tiêu chuẩn {increment}% lương của chính người đó, cộng thêm vào mức thành tích. Lên 1 đến {maxGrades} ngạch; JG 12→13 và 16→17 là Nâng ngạch. Mọi % khác {increment}% là ngoại lệ. Đề cử được thực hiện trên thẻ của người đó trong Xét duyệt nhóm, không tải lên. Nhân viên có vụ việc IR / ER đang hiệu lực không thể được đề cử; mọi đề cử từ hiệu chuẩn sẽ bị gỡ và gắn cờ.",
+        "what": "Tiêu chuẩn {increment}% lương của chính mình, cộng thêm vào tăng theo thành tích. Có thể chọn bất kỳ bậc cao hơn đang hoạt động trong System Labels › Job Grade, theo thứ tự xếp hạng; nhân viên JG H có thể được đề cử vào bậc điều hành (ngoại lệ khác chương trình, trả từ ngân sách JG H năm nay). Tăng hơn {maxGrades} bậc là ngoại lệ cho Group Rewards. JG 12→13 và 16→17 là Nâng cấp. Bất kỳ % nào khác {increment}% đều là ngoại lệ. Đề cử được thực hiện trên thẻ của từng người trong Team Review, không tải lên. Nhân viên có vụ việc IR / ER đang hiệu lực không thể được đề cử; mọi đề cử từ hiệu chỉnh sẽ bị gỡ và đánh dấu.",
         "limit": "Không được vượt {promotion}% tổng lương"
       },
       "adhoc": {
@@ -49706,7 +49860,8 @@
         "issue": "{count, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có YER Branch hoặc nhóm",
         "okOf": "{total, number} trên {total, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} đã có YER Branch và nhóm",
         "issueOf": "{count, number} trên {total, plural, other {# nhân viên PPCH đủ điều kiện nhận thưởng}} chưa có YER Branch hoặc nhóm",
-        "na": "Không áp dụng – không có công ty PPCH trong chu kỳ này"
+        "na": "Không áp dụng – không có công ty PPCH trong chu kỳ này",
+        "ppchMissing": "{count, plural, other {# công ty PPCH}} thiếu tải lên Chi nhánh YER hoặc xếp hạng chi nhánh"
       },
       "D06": {
         "issue": "{count, plural, other {# đề cử}} thiếu lý do kinh doanh hoặc người kế nhiệm bắt buộc",
@@ -49767,6 +49922,11 @@
       "D04": {
         "ok": "Đã ghi nhận {count, plural, other {# vụ việc IR / ER}} cho năm {year}, tất cả trước ngày quyết định PIP / IR / ER",
         "late": "{count, number} trong {total, plural, other {# vụ việc IR / ER}} được ghi nhận sau ngày quyết định PIP / IR / ER ({date})"
+      },
+      "D01": {
+        "issueOf": "{count, number} trong {total, plural, other {# đợt xét duyệt}} khác Employee Core ở lần kiểm tra gần nhất, hoặc chưa được kiểm tra",
+        "okOf": "{total, number} trong {total, plural, other {# đợt xét duyệt}} khớp số nhân sự Employee Core ở lần kiểm tra gần nhất",
+        "issue": "{count, plural, other {# đợt xét duyệt}} khác số nhân sự Employee Core ở lần kiểm tra gần nhất, hoặc chưa được kiểm tra"
       }
     },
     "roles": {
@@ -49882,7 +50042,34 @@
     "titleYear": "Sẵn sàng chu kỳ · Năm thưởng {year}",
     "rewardYear": "Năm thưởng",
     "yearOption": "Năm thưởng {year}",
-    "overdue": "Quá hạn"
+    "overdue": "Quá hạn",
+    "timeline": {
+      "title": "Các mục trên dòng thời gian",
+      "link": "Sửa tại Tổ chức & quy trình",
+      "columns": {
+        "item": "Mục",
+        "kind": "Loại",
+        "owner": "Vai trò phụ trách",
+        "dates": "Ngày",
+        "status": "Trạng thái"
+      },
+      "kinds": {
+        "activity": "Hoạt động",
+        "milestone": "Mốc"
+      },
+      "done": "Hoàn tất",
+      "planned": "Đã lên kế hoạch",
+      "none": "Chưa có hoạt động hoặc mốc nào. Hãy thêm trên dòng thời gian Tổ chức & quy trình.",
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
+    }
   },
   "rewardOrganisation": {
     "title": "Tổ chức & quy trình",
@@ -49921,13 +50108,13 @@
     "forecastShown": "Dự báo 9+3 {value} cho đến khi nhập số thực tế",
     "achievedOverTarget": "đạt được ÷ mục tiêu",
     "structure": {
-      "standard": "Tiêu chuẩn",
-      "branch": "Hệ số chi nhánh"
+      "standard": "Ma trận chuẩn",
+      "branch": "Cấu trúc PPCH"
     },
     "coreMismatch": "Employee Core: {unit}",
     "coreMissing": "Không có trong cơ cấu Tập đoàn",
     "coreLink": "Mở cơ cấu Tập đoàn",
-    "tableNote": "CEO công ty, BU CEO và PBP được chọn từ nhân viên đang làm việc trong mô-đun Employee Core. Quyền đăng nhập vẫn do trang Quyền truy cập cấp (hiển thị dưới mỗi lựa chọn). Chuyển một công ty sang đơn vị kinh doanh khác sẽ chuyển việc phê duyệt sang CEO của BU đó. Cơ cấu thưởng theo thư viện thưởng trong kế hoạch đánh giá của công ty.",
+    "tableNote": "CEO công ty và CEO đơn vị kinh doanh được chọn từ nhân viên đang làm việc trong mô-đun Employee Core và trở thành người phê duyệt trên quy trình của công ty đó. Công ty và Đơn vị kinh doanh lấy từ cơ cấu Tập đoàn.",
     "route": {
       "title": "Quy trình phê duyệt cuối năm · dòng thời gian",
       "windowOpens": "Mở từ {date}",
@@ -49961,18 +50148,91 @@
           "what": "Chi trả vào ngày lương"
         }
       },
-      "earlier": "Hạn của {step} sớm hơn một ngày",
-      "later": "Hạn của {step} muộn hơn một ngày",
-      "dueDate": "Hạn của {step}",
-      "payrollDate": "Ngày lương của {step}",
-      "drag": "Kéo để đổi hạn",
       "today": "Hôm nay · {date}",
       "barTitle": "{from} → {to} · {days} ngày",
-      "due": "Hạn {date}",
-      "pay": "Chi trả {date}",
-      "helpEdit": "Kéo đầu thanh, dùng ◀ ▶ hoặc chọn ngày để dời hạn. Một bước không thể kết thúc trước bước đứng trước nó.",
-      "help": "Mọi bước sau CEO công ty đều có thể trả lại hồ sơ kèm lý do. Các ngày này cũng hiển thị ở thẻ Điều kiện & ngày.",
-      "datesLink": "Mở Điều kiện & ngày"
+      "helpEdit": "Kéo một trong hai đầu thanh, hoặc nhập ngày. Các mục có thể chồng lên nhau; bước kết thúc trước bước đứng trước nó, hoặc sau ngày trả lương, sẽ hiện cảnh báo.",
+      "help": "Các bước phê duyệt vẫn chuyển từng hồ sơ lần lượt. Bất kỳ bước nào sau Company CEO đều có thể trả hồ sơ kèm lý do. Các ngày này cũng hiện ở thẻ Điều kiện & ngày.",
+      "datesLink": "Mở Điều kiện & ngày",
+      "scopeUnit": "Đơn vị kinh doanh: {unit}",
+      "unitNote": "Ngày của chu kỳ, cùng các mục áp dụng cho {unit} và cho tất cả công ty.",
+      "snapshot": "Ảnh chụp dữ liệu (31/12)",
+      "snapshotHelp": "Cố định · dữ liệu xét duyệt được lấy tại ngày 31 tháng 12",
+      "add": "+ Thêm mục",
+      "addSave": "Thêm mục",
+      "copy": "Sao chép từ năm trước",
+      "copyConfirm": "Sao chép các mục và ngày của các bước năm trước ({year}) sang chu kỳ này, mỗi mục lùi thêm một năm?",
+      "copyName": "{name} (bản sao)",
+      "downloadPdf": "Tải PDF",
+      "downloadXlsx": "Tải Excel",
+      "renameStep": "Tên cho {step}",
+      "renameHelp": "Để trống để dùng tên thông thường. Trang chủ, Phê duyệt và thông báo vẫn dùng tên bước thông thường.",
+      "save": "Lưu",
+      "cancel": "Hủy",
+      "columns": {
+        "item": "Mục",
+        "start": "Bắt đầu",
+        "end": "Kết thúc",
+        "days": "Số ngày"
+      },
+      "moveUp": "Chuyển {item} lên",
+      "moveDown": "Chuyển {item} xuống",
+      "kinds": {
+        "step": "Bước phê duyệt",
+        "activity": "Hoạt động",
+        "milestone": "Mốc"
+      },
+      "appliesAll": "Tất cả công ty",
+      "appliesUnits": "Đơn vị kinh doanh",
+      "appliesCompanies": "Công ty",
+      "warnings": {
+        "beforePrevious": "Kết thúc trước bước đứng trước nó",
+        "afterPayroll": "Kết thúc sau ngày trả lương"
+      },
+      "overdue": "Quá hạn",
+      "days": "{days} ngày",
+      "dragStart": "Kéo để đổi ngày bắt đầu",
+      "dragEnd": "Kéo để đổi ngày kết thúc",
+      "startFor": "Ngày bắt đầu của {item}",
+      "endFor": "Ngày kết thúc của {item}",
+      "rename": "Đổi tên",
+      "markDone": "Đánh dấu hoàn tất",
+      "markNotDone": "Đánh dấu chưa hoàn tất",
+      "edit": "Sửa",
+      "duplicate": "Nhân bản",
+      "delete": "Xóa",
+      "deleteConfirm": "Xóa {item}? Thay đổi này vẫn được lưu trong Hoạt động.",
+      "done": "Hoàn tất",
+      "noOwner": "Không có vai trò phụ trách (không nhắc ai)",
+      "fields": {
+        "name": "Tên",
+        "kind": "Loại",
+        "owner": "Vai trò phụ trách",
+        "start": "Bắt đầu",
+        "end": "Kết thúc",
+        "date": "Ngày",
+        "applies": "Áp dụng cho",
+        "note": "Ghi chú"
+      },
+      "ownerHelp": "Người giữ vai trò phụ trách thấy mục này trên Trang chủ từ 7 ngày trước khi bắt đầu cho đến khi được đánh dấu hoàn tất.",
+      "errors": {
+        "failed": "Thay đổi chưa được lưu. Hãy thử lại.",
+        "startAfterEnd": "Ngày bắt đầu phải trùng hoặc trước ngày kết thúc.",
+        "stepOrder": "Các bước phê duyệt giữ nguyên thứ tự quy trình.",
+        "name": "Hãy đặt tên cho mục.",
+        "stepFixed": "Không thể xóa bước phê duyệt.",
+        "hasItems": "Chu kỳ này đã có các mục riêng nên năm trước không được sao chép.",
+        "noPrevious": "Không có năm thưởng trước đó để sao chép.",
+        "tooMany": "Một chu kỳ có tối đa 200 mục."
+      },
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
     },
     "grades": {
       "title": "Ngưỡng bậc",
@@ -50000,7 +50260,8 @@
       "caseAfterBu": "Ngày PIP và IR / ER phải trước hạn của CEO công ty{date}.",
       "routeOrder": "Một bước không thể kết thúc trước bước đứng trước nó{date}.",
       "returnedOrder": "Ngày gửi lại phải sau hạn của CEO công ty.",
-      "grade": "Hãy chọn bậc công việc."
+      "grade": "Hãy chọn bậc công việc.",
+      "startAfterEnd": "Một bước không thể bắt đầu sau khi kết thúc{date}."
     },
     "errors": {
       "forbidden": "Chỉ Nhóm Đãi ngộ mới có thể thay đổi Tổ chức & quy trình.",
@@ -50010,7 +50271,9 @@
       "locked": "Số liệu PAT bị khóa khi một bản đánh giá liên quan đến bước phê duyệt của Chủ tịch điều hành.",
       "failed": "Thay đổi chưa được lưu. Hãy thử lại.",
       "replacement": "Hãy thêm người thay thế trước: một đợt xét duyệt đang mở sẽ không còn vai trò này. Hãy chỉ định người khác thay vì xóa người này.",
-      "unavailable": "Đánh giá này không thể chuyển sang Đơn vị kinh doanh mới nữa."
+      "unavailable": "Đánh giá này không thể chuyển sang Đơn vị kinh doanh mới nữa.",
+      "structure": "Đợt xét của công ty này được tính theo cấu trúc của thư viện thưởng. Hãy đổi thư viện tại Kế hoạch xét trước.",
+      "self": "Bạn không thể tự chỉ định mình. Hãy nhờ một quản trị viên Group Rewards khác."
     },
     "toast": {
       "saved": "Đã lưu"
@@ -50066,6 +50329,39 @@
         "since": "từ {date}"
       },
       "noBusinessUnit": "Không có Đơn vị kinh doanh"
+    },
+    "grid": {
+      "title": "Công ty",
+      "count": "{companies, plural, other {# công ty}} trong {units, plural, other {# Đơn vị kinh doanh}}",
+      "attention": "{count, plural, other {# cần chú ý}}",
+      "search": "Tìm công ty, CEO hoặc mã nhân viên",
+      "unitFilter": "Đơn vị kinh doanh",
+      "allUnits": "Tất cả Đơn vị kinh doanh",
+      "missingOnly": "Chỉ mục còn thiếu",
+      "importExport": "Nhập / Xuất PAT",
+      "versions": "Phiên bản",
+      "groupCount": "{count, plural, other {# công ty}}",
+      "noRows": "Không có công ty nào khớp bộ lọc.",
+      "note": "% đạt PAT = PAT đạt được ÷ PAT mục tiêu × 100, 2 chữ số thập phân, do hệ thống tính. Số liệu PAT chỉ hiển thị cho Group Rewards, Quản trị HR, CTRO và Chủ tịch điều hành. PBP được giao công ty tại Truy cập › Người dùng.",
+      "discard": "Hủy bỏ",
+      "save": "Lưu thay đổi ({count})",
+      "confirmTitle": "Lưu {count, plural, other {# thay đổi}}?",
+      "confirmHelp": "{count, plural, other {# đợt xét}} đã ở trên quy trình phê duyệt. Chúng sẽ được tính lại và người đang giữ từng đợt xét sẽ được thông báo.",
+      "stage": "hiện ở {stage}",
+      "reason": "Lý do (ghi trong Hoạt động)",
+      "back": "Quay lại",
+      "confirm": "Lưu thay đổi",
+      "enterTarget": "Nhập mục tiêu",
+      "enterAchieved": "Nhập số đạt được",
+      "targetMissing": "Thiếu PAT mục tiêu",
+      "needsUnit": "Cần Đơn vị kinh doanh trước",
+      "appliesToUnit": "Áp dụng cho mọi công ty trong {unit}",
+      "notAssigned": "Chưa gán",
+      "setOnOrganization": "đặt trong cơ cấu Tập đoàn",
+      "structureFor": "Cấu trúc thưởng của {company}",
+      "multiplierFixed": "Hệ số cố định 1.00",
+      "branchNeeded": "Cần Chi nhánh YER và xếp hạng chi nhánh – xem Mức sẵn sàng chu kỳ",
+      "pickerSearch": "Tên hoặc mã nhân viên"
     }
   },
   "rewardEligibility": {
@@ -50184,7 +50480,8 @@
       "routeOrder": "Phải sau bước đứng trước{date}.",
       "returnedOrder": "Phải sau hạn của CEO công ty.",
       "grade": "Hãy chọn bậc công việc.",
-      "windowAfterBu": "Phải trước hạn của CEO công ty{date}."
+      "windowAfterBu": "Phải trước hạn của CEO công ty{date}.",
+      "startAfterEnd": "Phải trùng hoặc trước ngày kết thúc của bước{date}."
     },
     "errors": {
       "forbidden": "Chỉ Nhóm Đãi ngộ mới có thể thay đổi Điều kiện & ngày.",
@@ -50361,9 +50658,14 @@
         "currentBasic": "Lương cơ bản hiện tại",
         "promotion": "% thăng chức",
         "special": "Điều chỉnh đặc biệt",
-        "bonus": "Thưởng"
+        "bonus": "Thưởng",
+        "lump": "Khoản một lần"
       },
-      "howToRead": "Cách đọc bảng này"
+      "howToRead": "Cách đọc bảng này",
+      "invalidGradeArchived": "JG {grade} đã được lưu trữ trong System Labels › Job Grade. Không có khoản nào được tính cho người này cho đến khi bản xét lấy bậc hiện tại của họ (Làm mới hồ sơ nguồn) hoặc bậc được khôi phục ở đó.",
+      "invalidGradeScope": "JG {grade} không khả dụng cho công ty này trong System Labels › Job Grade. Không có khoản nào được tính cho người này cho đến khi bậc được mở ở đó hoặc bản xét lấy bậc khác.",
+      "invalidGradeRefresh": "Làm mới hồ sơ nguồn",
+      "noRanges": "Bản xét này chưa có khung lương, nên chưa thể chọn Bậc mới. Group Rewards thiết lập khung lương trong Data Centre › Salary structure."
     },
     "chips": {
       "all": "Tất cả",
@@ -50477,8 +50779,45 @@
       "joined": "mới vào",
       "left": "đã nghỉ",
       "hidden": "Thêm {count, plural, other {# người}} mà bạn không xem được trong đợt xét này cũng thay đổi.",
-      "help": "Số liệu được tính bằng cùng phép tính như đợt xét. Những người thay đổi vẫn được đánh dấu \"Thay đổi theo dữ liệu 31/12\".",
-      "personTag": "Thay đổi theo dữ liệu 31/12"
+      "help": "Số liệu được tính bằng cùng phép tính như đợt xét. Những người thay đổi vẫn được đánh dấu \"Đã cập nhật từ Employee Core\".",
+      "personTag": "Đã cập nhật từ Employee Core",
+      "titleSync": "Đã cập nhật dữ liệu nhân viên – thêm {added} · cập nhật {updated} · rời {left}",
+      "lineNightly": "Cập nhật hằng đêm từ Employee Core, dữ liệu tính đến {date}, lúc {at}. Các đề xuất đã nhập được giữ nguyên.",
+      "lineRequest": "Làm mới dữ liệu đã đưa dữ liệu tính đến {date} vào lúc {at}. Các đề xuất đã nhập được giữ nguyên.",
+      "lineCatchup": "Các chỉnh sửa hồi tố đến {date} được đưa vào lúc {at}. Các đề xuất đã nhập được giữ nguyên.",
+      "lineCorrectionToday": "Một chỉnh sửa có lý do đã đưa dữ liệu tính đến {date} vào lúc {at} (xem Hoạt động). Dữ liệu trước đó được giữ lại.",
+      "uncheckedTag": "Dữ liệu đã đổi sau đề xuất",
+      "uncheckedHelp": "Ngạch, lương hoặc công ty đã thay đổi sau khi nhập đề xuất. Hãy kiểm tra và giữ nguyên, hoặc chỉnh sửa, trước khi gửi đợt xét duyệt.",
+      "keep": "Đã kiểm tra – giữ đề xuất",
+      "newTag": "Mới"
+    },
+    "sync": {
+      "lastSynced": "Đồng bộ lần cuối: {at} (giờ Malaysia)",
+      "notSynced": "Chưa đồng bộ từ Employee Core",
+      "provisional": "Tạm thời (tính đến {date})",
+      "final": "Ảnh chụp cuối cùng – {date}",
+      "legacy": "Dữ liệu như khi xét duyệt",
+      "refresh": "Làm mới dữ liệu",
+      "updating": "Đang cập nhật…",
+      "busyHelp": "Đang cập nhật công ty này từ Employee Core. Thường mất khoảng một phút.",
+      "fresh": "Đã cập nhật (kiểm tra lúc {at}).",
+      "failed": "Lần làm mới gần nhất không hoàn tất. Hãy thử lại.",
+      "correctTitle": "Sửa dữ liệu của đợt xét duyệt này",
+      "correctAsOf": "Thay đổi từ Employee Core, dữ liệu tính đến {date}:",
+      "correctNothing": "Không có thay đổi: đợt xét duyệt đã khớp với Employee Core.",
+      "correctApply": "Áp dụng thay đổi",
+      "cancel": "Hủy",
+      "correctedToast": "Đã cập nhật {count, plural, other {# người}} từ Employee Core.",
+      "listedToast": "Đã duyệt cho bảng lương nên không thay đổi gì: {count, plural, other {# khác biệt}} được liệt kê trong Data Centre."
+    },
+    "left": {
+      "title": "Đã rời đợt xét duyệt ({count})",
+      "help": "Không chi trả hay tính vào ngân sách cho những người này. Đề xuất trước đó vẫn được lưu.",
+      "reason": {
+        "terminated": "Nghỉ việc tại công ty ngày {date}",
+        "moved": "Chuyển đi ngày {date}",
+        "deleted": "Hồ sơ đã bị xóa trong Employee Core ({date})"
+      }
     }
   },
   "rewardApprovals": {
@@ -50679,7 +51018,8 @@
       "reason": "Lý do kinh doanh",
       "note": "Ghi chú",
       "erDecision": "Quyết định dấu ER",
-      "pipDecision": "Trường hợp PIP"
+      "pipDecision": "Trường hợp PIP",
+      "currentGrade": "Bậc hiện tại"
     },
     "case": {
       "erDecision": {
@@ -51651,10 +51991,10 @@
         "reason": "Lý do tải lên",
         "save": "Lưu {count, plural, other {# dòng}}",
         "job": {
-         "running": "Đang lưu tệp tải lên {file}: đã lưu {done, number} trên {total, number} phần. Tải lại trang để xem tiến độ mới nhất.",
-         "completed": "Lần tải lên gần nhất ({file}) đã được lưu: thêm {added, number}, cập nhật {updated, number}, từ chối {rejected, number}.",
-         "failed": "Lần tải lên gần nhất ({file}) không thể hoàn tất: {error}",
-         "cancelled": "Lần tải lên gần nhất ({file}) đã dừng. Các dòng đã lưu được giữ lại."
+          "running": "Đang lưu tệp tải lên {file}: đã lưu {done, number} trên {total, number} phần. Tải lại trang để xem tiến độ mới nhất.",
+          "completed": "Lần tải lên gần nhất ({file}) đã được lưu: thêm {added, number}, cập nhật {updated, number}, từ chối {rejected, number}.",
+          "failed": "Lần tải lên gần nhất ({file}) không thể hoàn tất: {error}",
+          "cancelled": "Lần tải lên gần nhất ({file}) đã dừng. Các dòng đã lưu được giữ lại."
         }
       },
       "errors": {
