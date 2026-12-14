@@ -13,7 +13,7 @@ import {upsertCompanyBankProfile} from '../core/bank-profile';
 import {setBankProfileMY, setStatutoryProfileMY} from '../localization/my/statutory';
 import {ocbcBankPaymentFiles} from '../localization/my/ocbc-payment';
 import {AllianceFileError} from '../localization/my/alliance-file';
-import {bankPaymentExport, companyBankProfile, companyStatutoryMy, domainEvent, payslip} from '../db/schema';
+import {bankPaymentExport, companyBankProfile, companyStatutoryMy, domainEvent, employeeStatutoryMy, payslip} from '../db/schema';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {AlliancePaymentSettings} from '../lib/alliance-payment-settings';
 import type {BankPaymentRequest} from '../localization/country-pack';
@@ -38,8 +38,11 @@ describe('Alliance Bank files through the payment owner (6b7f4edf)', () => {
   async function fixture(extra?: {name: string; bankName: string; account: string}) {
     const ctx = adminCtx(b);
     const employee = await payee(ctx, 'FICTIONAL ALLIANCE PAYEE', 'Maybank', '512345678901');
-    if (extra) await payee(ctx, extra.name, extra.bankName, extra.account, '900202021234');
+    const other = extra ? await payee(ctx, extra.name, extra.bankName, extra.account || '000000000001', '900202021234') : null;
     const {batchId} = await createBatch(ctx, {companyId: b.companyId, payPeriod: period}); await generatePayslips(ctx, {batchId});
+    // Bank Transfer now needs an account number when it is chosen, so a missing account can only be older saved data:
+    // the payee is set up complete, then the saved account is emptied, as a record from before that rule would be.
+    if (other && !extra!.account) await owner.db.update(employeeStatutoryMy).set({bankAccountNo: ''}).where(eq(employeeStatutoryMy.personId, other.personId));
     const profile = await upsertCompanyBankProfile(ctx, {companyId: b.companyId, bank: 'alliance_bank', corporateId: 'ALLIANCECORP', debitAccountNo: '142081213456789', orgName: 'FICTIONAL COMPANY', isPrimary: true, alliancePaymentSettings: settings()});
     const request: BankPaymentRequest = {companyId: b.companyId, bankProfileId: profile.id, formatId: 'my.alliance.salary_bp', periodKey: period, paymentDate: day, runSeq: 1, testFile: false, reference: 'PAYROLL'};
     return {ctx, request, batchId, employee, profile};
@@ -106,7 +109,7 @@ describe('Alliance Bank files through the payment owner (6b7f4edf)', () => {
     expect(await read(profile.id)).toBeNull();
     expect(await read(second.id)).toEqual(settings({salaryFileType: 'sbp', description: 'WAGES'}));
     // The shape check (9030) refuses Alliance settings on any other bank, whoever writes them.
-    await expect(owner.db.update(companyBankProfile).set({alliancePaymentSettings: settings()}).where(eq(companyBankProfile.id, profile.id))).rejects.toMatchObject({cause: {code: '23514', constraint: 'alliance_payment_settings_shape'}});
+    await expect(owner.db.update(companyBankProfile).set({alliancePaymentSettings: settings()}).where(eq(companyBankProfile.id, profile.id))).rejects.toMatchObject({cause: {code: '23514', constraint_name: 'alliance_payment_settings_shape'}});
     await expect(upsertCompanyBankProfile(ctx, {id: second.id, companyId: other, bank: 'alliance_bank', corporateId: 'SECOND', debitAccountNo: '142081299999999', isPrimary: true,
       alliancePaymentSettings: settings({formats: {salary: 'excel', kwsp: null, socso: null, eis: null, lhdn: null, zakat: null}})})).rejects.toThrow(/not available in that output/);
   });
