@@ -142,8 +142,15 @@ describe('9510 change review access rules at group scale (71 companies, 1,000 em
    held(label,explained,{rows:ids.length});
    expect((await withTenant(ctx,read)).map(r=>r.id),label).toEqual(ids);
   }
-  // A card: the single-company administrator sees a record of their company and not one of another company.
-  const [inside,outside]=[expected.single[0],expected.group.find(id=>!expected.single.includes(id))!];
+  // A card: the single-company administrator sees a record of their company and not one of another company. The
+  // record outside is one they neither started nor may approve: the card also admits a record's starter and approvers,
+  // and one record in ten is this administrator's own, in every company.
+  const [outsideRow]=await owner.client<{id:string}[]>`select r.id::text as id from app.ai_change_review r
+   where r.tenant_id=${b.tenantId}::uuid and r.company_id<>${fixture.singleCompanyId}::uuid and r.starter_user_id<>${single.userId!}::uuid
+    and not exists(select 1 from app.ai_change_review_approver a where a.tenant_id=r.tenant_id and a.review_id=r.id and a.approver_user_id=${single.userId!}::uuid)
+   order by r.created_at desc,r.id desc limit 1`;
+  const [inside,outside]=[expected.single[0],outsideRow.id];
+  expect(expected.single,'the record outside is not of the single company').not.toContain(outside);
   for(const [label,id,visible] of [['card inside',inside,true],['card outside',outside,false]] as const){
    const explained=await withTenant(single,async tx=>parse(await tx.execute<Record<string,unknown>>(sql.raw(
     `explain (analyze, buffers, format json) select app.ai_change_review_card('${id}'::uuid)`))));
