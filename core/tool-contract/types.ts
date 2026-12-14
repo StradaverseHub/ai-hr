@@ -1,0 +1,115 @@
+/** AI-native rebuild, slice S1 — the vocabulary of a tool contract (docs/adr/2026-12-14-ai-native-rebuild.md,
+ * "The tool contract").
+ *
+ * A contract DESCRIBES one function a module pack already exports through its service facade. It grants nothing:
+ * the function still runs as the caller, under the caller's SessionContext and row-level security, and its own guards
+ * still decide. What the contract adds is what the layers above need to know before they may offer the function:
+ *
+ *  - a stable name and the pack that owns it;
+ *  - its effect: `read`, `preview` (works out what a change would do, writes nothing) or `change`;
+ *  - a run-time schema for its input (zod), so nothing unchecked reaches the owner;
+ *  - for a change, the facts the checkpoint decides on (slice S3): can it be undone and how, does it move money, who
+ *    is affected, is it regulated, is it on the always-a-person list;
+ *  - a disclosure class for every output field. The classes are the semantic model's (`DisclosureClass`: never, bands,
+ *    minimum, full — the ADR's never, range, placeholder, open) and the field shape is the semantic model's
+ *    `SemanticField`, so there is one vocabulary. A field with no class is removed (fail closed).
+ *
+ * Types and frozen constants only: no session, read or effect. Nothing at run time uses this module yet. */
+import type {z} from 'zod';
+import type {Audience,OwnerAnchor,SemanticField} from '../semantic-model/types';
+
+export type ToolEffect='read'|'preview'|'change';
+export const TOOL_EFFECTS:readonly ToolEffect[]=Object.freeze(['read','preview','change']);
+
+/** Whose records a change touches: the caller's own, other people's one at a time, or many people at once. */
+export type ToolAffects='self'|'others'|'many';
+export const TOOL_AFFECTS:readonly ToolAffects[]=Object.freeze(['self','others','many']);
+
+/** The always-a-person list (the ADR, "Always a person, whatever the dial"). A change on it is never carried out by an
+ * agent, whatever the team's dial says. The keys are stable; the sentences are the ADR's. */
+export const ALWAYS_A_PERSON=Object.freeze({
+ payroll_close_and_bank_file:'Approving the payroll close and bank file.',
+ statutory_submission:'Submitting statutory files.',
+ leaver_final_pay:'Final pay for a leaver.',
+ hiring_termination_review_outcome:'Hiring, termination and review outcomes.',
+ access_and_roles:'Access and roles.',
+ pay_or_tax_rules:'Changing pay or tax rules.',
+ production_release:'Any production release.',
+} as const);
+export type AlwaysAPerson=keyof typeof ALWAYS_A_PERSON;
+
+/** Who an output is about, relative to the caller: the semantic model's `Audience`, listed once so a contract can be
+ * checked at run time. The record type makes a change to that union a compile error here. */
+const AUDIENCE_SET:Readonly<Record<Audience,true>>={self:true,manager:true,visible_scope:true,assigned_approver:true,admin:true};
+export const TOOL_AUDIENCES:readonly Audience[]=Object.freeze(Object.keys(AUDIENCE_SET) as Audience[]);
+
+/** The most record ids one input may list (employments, requests). A caller-supplied list is otherwise unbounded, and
+ * several owners do work per id. The number is a product choice, open to review; it is one constant so every pack's
+ * contracts share it. */
+export const TOOL_ID_LIST_MAX=50;
+
+/** Can the change be undone, and how. `with` names the contracts that undo it, when they exist. */
+export type ToolUndo=
+ |Readonly<{possible:true;how:string;with?:readonly string[]}>
+ |Readonly<{possible:false;why:string}>;
+
+/** What the checkpoint decides on. Declared for every `change`; a `read` or `preview` changes nothing and has none. */
+export type ToolFacts=Readonly<{undo:ToolUndo;movesMoney:boolean;affects:ToolAffects;regulated:boolean;
+ /** Null, or the entry of the always-a-person list this change falls under. */
+ alwaysAPerson:AlwaysAPerson|null}>;
+
+/** What the owner returns: one object or a list of rows, who the rows are about relative to the caller (it decides
+ * how a `minimum` field may leave), and a class for every field, however deep. */
+export type ToolOutput=Readonly<{shape:'object'|'list';audience:Audience;fields:readonly SemanticField[]}>;
+
+/** One way the owner says no, as the contract names it. `when` recognises the owner's own error. */
+export type ToolRefusalRule=Readonly<{code:string;when:(error:unknown)=>boolean}>;
+
+/** A contract as the layers above see it: flat declared data and the input schema. The owner function and the
+ * adapter that calls it are NOT on this object; core/tool-contract/contract.ts keeps them to itself. */
+export type ToolContract=Readonly<{
+ /** `<pack>.<what_it_does>`, unique across every pack. */
+ name:string;
+ /** The owning module pack's id (packs/registry.ts). */
+ pack:string;
+ effect:ToolEffect;
+ /** One plain sentence: what it does, for the catalogue. */
+ purpose:string;
+ /** `packs/<pack>/service.ts#<export>`: the facade export this contract wraps. */
+ owner:OwnerAnchor;
+ /** A zod object schema that refuses unknown keys. */
+ input:z.ZodType;
+ facts:ToolFacts|null;
+ output:ToolOutput;
+ /** The codes of the owner refusals this contract recognises. */
+ refusals:readonly string[]}>;
+
+export type ToolInputIssue=Readonly<{path:string;code:string;message:string}>;
+/** A "no" the caller can act on. Never a raw database error. */
+export type ToolRefusal=
+ /** The input did not pass the contract's schema. The owner was not called. */
+ |Readonly<{kind:'invalid_input';issues:readonly ToolInputIssue[]}>
+ /** The owner refused. `code` is the contract's name for the refusal; `message` is the owner's own sentence, written
+  * for the person. It has no disclosure class: show it to the person, never send it to a model. */
+ |Readonly<{kind:'owner_refused';code:string;message:string}>
+ /** The database refused the caller (insufficient privilege, a row-security check). */
+ |Readonly<{kind:'access_denied'}>;
+
+export type OutputRemovalReason='never'|'undeclared'|'unreadable';
+/** A field that was dropped, by field path (`days.present`; list positions are not part of a path). */
+export type OutputRemoval=Readonly<{path:string;reason:OutputRemovalReason}>;
+/** An owner result after its contract's classes were applied (core/tool-contract/output.ts). */
+export type ClassifiedOutput=Readonly<{
+ /** Declared fields only. `full` values are plain; every other kept value is a HeldValue. */
+ value:unknown;
+ removed:readonly OutputRemoval[];
+ /** The field paths whose values are held. */
+ held:readonly string[]}>;
+
+export type ToolReadResult=
+ |Readonly<{ok:true;tool:string;output:ClassifiedOutput}>
+ |Readonly<{ok:false;tool:string;refusal:ToolRefusal}>;
+
+/** How a pack marks facade functions that are not tools, each with the reason. `suffix` matches by the end of the
+ * export's name; `names` lists exports one by one. */
+export type ToolInternalRule=Readonly<{reason:string;suffix:string}>|Readonly<{reason:string;names:readonly string[]}>;
