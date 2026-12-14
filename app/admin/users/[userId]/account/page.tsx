@@ -96,7 +96,7 @@ export default async function AccountPage({params}:{params:Promise<{userId:strin
   [t('activeUntil'),account?.activeUntil?formatDmy(account.activeUntil):'—'],
   [t('authenticator.requirement'),account?.exemptionUntil?t('pausedUntil',{until:formatDmyTime(new Date(account.exemptionUntil))}):account?t('authenticator.statusRequired'):'—'],
  ];
- return <div className="mx-auto w-full space-y-6"><SecurityPageHeader title={t('pageTitle',{name})}/>
+ return <div className="mx-auto w-full space-y-6"><SecurityPageHeader title={t('pageTitle',{name})} back="users"/>
  <section aria-labelledby="account-information" className="space-y-3"><h2 id="account-information" className="font-medium">{t('section.information')}</h2>
   <dl className="grid gap-4 rounded-lg border border-border p-5 sm:grid-cols-2 lg:grid-cols-4">{info.map(([label,value])=><div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}
    {overview.profileEmploymentId&&<div className="sm:col-span-2 lg:col-span-4"><dt className="text-sm text-muted-foreground">{t('personnelProfile')}</dt><dd><Link href={`/admin/personnel/${overview.profileEmploymentId}`} className="text-primary underline underline-offset-4">{t('openPersonnelProfile')}</Link></dd></div>}

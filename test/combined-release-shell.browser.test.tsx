@@ -120,14 +120,15 @@ describe('isolated combined release: actual shell CSS and controls',()=>{
   await waitFor(()=>expect(crumb.querySelector('[aria-current=page]')?.textContent).toBe('Fictional attendance B'));expect(crumb.textContent).not.toContain('Fictional attendance A');
   await capture('atelier-final-record-b',document.querySelector('[data-app-shell]')!);
  });
- it('links the Security Center module crumb to its overview from a Security Center page (board 8fa0a31d)',async()=>{
+ it('shows the Security Center module crumb as plain text, as Payroll does (board 7288d2cc)',async()=>{
   // The breadcrumb is Atelier's (components/shell-top-line.tsx); the other themes show the route path.
   ports.path='/admin/users/access';ports.search='';await mount('atelier',1280,false,true,'Fictional permissions',true);
   const crumb=await screen.findByRole('navigation',{name:en.topbar.breadcrumb});
-  await waitFor(()=>expect(Array.from(crumb.querySelectorAll('a')).map(link=>link.getAttribute('href'))).toEqual(['/admin/security-center']));
-  expect(within(crumb).getByRole('link',{name:en.nav.securityCenter})).toBeVisible();
-  // The overview stays a breadcrumb landing only: it is no rail row.
-  expect(document.querySelector('[data-app-sidebar] a[href="/admin/security-center"]')).toBeNull();
+  await waitFor(()=>expect(crumb.textContent).toContain(en.nav.securityCenter));
+  expect(crumb.querySelectorAll('a')).toHaveLength(0);
+  expect(within(crumb).queryByRole('link',{name:en.nav.securityCenter})).toBeNull();
+  // The removed overview is neither a crumb nor a rail row.
+  expect(document.querySelector('a[href="/admin/security-center"]')).toBeNull();
  });
  it('updates a renamed heading on the same path and clears a removed or empty heading',async()=>{
   ports.path='/attendance/individual/2026-10-29';const view=await mount('atelier',1280,false,true,'Fictional attendance A');

@@ -36934,37 +36934,28 @@
   },
   "securityCenter": {
     "title": "Security Center",
-    "description": "Manage security settings, account creation and user access.",
-    "back": "Back to Security Center",
     "invitationSent": "Invitation sent.",
     "legacyHelp": "Choose the page for this account setup.",
     "permissions": {
-      "title": "Security & Permissions",
-      "description": "Configure access rules, protected groups and permissions."
+      "title": "Security & Permissions"
     },
     "roles": {
-      "title": "Role / User Groups",
-      "description": "List roles, configure their View, Add, Edit and Delete permissions and assign users."
+      "title": "Role / User Groups"
     },
     "functions": {
-      "title": "Function Access",
-      "description": "Review which roles can open each screen."
+      "title": "Function Access"
     },
     "create": {
-      "title": "Create a Login Manually",
-      "description": "Create a login and finish pending account setup."
+      "title": "Create a Login Manually"
     },
     "invite": {
-      "title": "Invite a User",
-      "description": "Send an email invitation to a named person."
+      "title": "Invite a User"
     },
     "users": {
-      "title": "Users",
-      "description": "Find users and manage roles, invitations and account access."
+      "title": "Users"
     },
     "passwordPolicy": {
-      "title": "Password Policy",
-      "description": "New complexity rules apply when a password is created, changed or reset. External organisation sign-ins keep their provider’s password policy."
+      "title": "Password Policy"
     }
   },
   "payFormula": {

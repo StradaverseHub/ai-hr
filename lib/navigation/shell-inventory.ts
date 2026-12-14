@@ -68,9 +68,6 @@ export type CollapsibleGroupItem = {
   tour?: string;
   activeMatch?: 'children';
   defaultHref?: string;
-  /** Breadcrumb and "Go to" only (board 8fa0a31d: Security Center's overview): the module's admitted landing page.
-   *  Never rendered as a rail row or link, and it does not split the trigger as `defaultHref` does. */
-  landingHref?: string;
   collapsible: true;
   labelKey: string;
   icon: LucideIcon;
@@ -492,9 +489,8 @@ export const GROUPS: Group[] = [
       { href: '/analytics', labelKey: 'analytics', icon: BarChart3 },
       REPORTS_NODE,
       { href: '/admin/audit', labelKey: 'auditTrail', icon: ScrollText },
-      // Board 8fa0a31d: the Security Center overview (/admin/security-center) is no longer a row. It repeated the name
-      // of the Security Center menu it sat in. It stays the Security Center module's breadcrumb landing (shell-resolver
-      // securityLanding) with its route, guard and Back links unchanged.
+      // Board 8fa0a31d: the Security Center overview (/admin/security-center) is no longer a row. Board 7288d2cc
+      // removed the overview itself: its address forwards to the first Security Center page the viewer may open.
       ...SECURITY_MENU_PAGES.map(page=>({href:page.href,labelKey:page.navKey,icon:ShieldCheck,exactHref:true})),
     ],
   },
