@@ -52061,8 +52061,10 @@
         "ratingsLine": "{rated} daripada {people} orang telah dinilai · {missing} tiada, disenaraikan dalam Semakan data",
         "history": "Sejarah ganjaran · tiga tahun terakhir",
         "historyLine": "Daripada semakan lalu dalam AIHR, dan muat naik sejarah terdahulu bagi tahun sebelum AIHR",
-        "upload": "Muat naik sejarah bagi tahun sebelum AIHR"
-      }
+        "upload": "Muat naik sejarah bagi tahun sebelum AIHR",
+        "noReview": "Tiada semakan tahunan sedang berjalan untuk {year}. Penarafan akan masuk apabila semakan tahunan tahun ini dibuat."
+      },
+      "year": "Tahun ganjaran"
     },
     "sync": {
       "asAt": "Data setakat 31 Dis {year}",
@@ -52344,6 +52346,11 @@
         "closed": "Kes ditutup",
         "uploadStarted": "Muat naik dimulakan: {count, plural, other {# baris}} sedang disimpan. Senarai dikemas kini apabila baris disimpan."
       }
+    },
+    "noReview": {
+      "title": "Tiada semakan tahunan sedang berjalan untuk {year}",
+      "body": "Semakan Data dibina daripada semakan tahunan yang sedang berjalan. Buat semakan tahunan tahun ini untuk menyemak datanya. Sementara itu, struktur gaji boleh diselenggara dalam Set data.",
+      "create": "Buat semakan tahunan {year}"
     }
   },
   "rewardMatrices": {

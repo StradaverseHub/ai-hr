@@ -8688,6 +8688,13 @@
       "when": 1795495009030,
       "tag": "9030_alliance_payment_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 12470,
+      "version": "7",
+      "when": 1795495009070,
+      "tag": "9070_reward_data_sets_year",
+      "breakpoints": true
     }
   ]
 }
