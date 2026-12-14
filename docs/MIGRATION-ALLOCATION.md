@@ -76,7 +76,10 @@ under 8920: "Should not change old data", then "Use 1 Jan 2027". Two new pure fu
 guarded by its 8920 prosrc hash. `app.information_document_metadata(uuid)`, its only database reader, passes
 `e.hired_on` (prosrc hash and one-anchor guard). `app.access_workforce_list_facts()` gains `hired_on` as its last
 column (DROP and CREATE of the installed body, prosrc hash guarded; owner, security definer, search path and grants
-unchanged). No table, column, index, policy, data or Access configuration change; no row locks. This entry carries no
+unchanged). New `app.personnel_overview_filter_fields_hired(date,uuid[])` (security definer, executable by `ai_hr_app`):
+the narrow Personnel overview relation's rows plus `hired_on`, one key join on employment, no access function called;
+the relation itself is unchanged because test oracles and 7770/8160 replays re-create it. No table, column, index,
+policy, data or Access configuration change; no row locks. This entry carries no
 deployment authority.
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 

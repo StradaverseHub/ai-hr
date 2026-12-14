@@ -1982,6 +1982,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8950 (7595a9c5 cut-over): rule 5 of Employee Status alone, and the ladder with the Group Join Date; both pure and read by the application.
    {fn:'app.employment_status_probation_on(date,date,date,date,date,date)',app:true},
    {fn:'app.employment_status_on(timestamp with time zone,date,date,date,date,date,date,date,date,date)',app:true},
+   // 8950: the narrow Personnel overview relation plus the Group Join Date its status column reads.
+   {fn:'app.personnel_overview_filter_fields_hired(date,uuid[])',app:true},
    // 8970 (d2736b4c, renumbered from 8810): the CC queue trigger is internal; the claim and the embedded login relay's target / start /
    // finish wrappers are the application's (each re-checks its lease token and the recipient).
    {fn:'app.leave_approval_cc_enqueue()',app:false},
