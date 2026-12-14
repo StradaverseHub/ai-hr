@@ -1,3 +1,25 @@
+# Board 7595a9c5: Employee Status reads the recorded Confirmation Date only (renumbered from 8710), 14 December 2026
+
+Reserve `8920_employment_status_confirmation`, journal index `12320`, timestamp `1795495008920`, SQL SHA-256
+`001651d87ff01bcab893edb4eb0b2741aaedc1880bbb36b3aaea4dd179909770` (bytes unchanged from the 8710 reservation; the header
+comment still says "Allocated 8710"). Renumbered from `8710_employment_status_confirmation` (index `12110`, timestamp
+`1795495008710`, now released) under the owner's decision of 8 December 2026 recorded in the 8690 entry: gated
+reservations are renumbered above whatever has landed. Integrated with boards 5b6320fd (8930) and b390f05c (8940) in one
+staging candidate on main `013b98211e`, whose journal ends at `8910_overtime_line_quantity` (index `12310`); staging's
+applied ledger had 1,233 entries ending at `1795495008910` on 14 December 2026, and no origin branch or registered
+worktree held a timestamp above it. No migration from 8510 to 8910 restates `app.employment_status_on`,
+`app.probation_reconciliation_population` or `app.probation_reconciliation_schedule_tick`, so the prosrc guards still
+hold. Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+
+Function bodies only. New immutable `app.employment_status_confirmation_date(date,date)` (final ?? confirmation) and
+`app.probation_review_status_on` (0698's `app.employment_status_on` body, unchanged), both executable by `ai_hr_app`.
+`app.probation_reconciliation_population(uuid,uuid)` and `app.probation_reconciliation_schedule_tick()` are repointed to
+the review function at one exact anchor each, guarded by the SHA-256 of their installed prosrc (6600, read from staging on
+8 December 2026), so the probation review population does not change. `app.employment_status_on` is replaced in place
+(guarded by its 0698 prosrc; same signature, owner and grants): Probation when the recorded confirmation is blank or in
+the future. No table, column, index, policy or data change; no Access-exclusive lock on a table. Before release, run
+`scripts/probation-status-impact.sql` read-only on the target and hand the result to the reporter. This entry carries no
+deployment authority.
 # Board a9cfdca9: Security Center Role / User Groups delete guard (renumbered from 8530), 10 December 2026
 
 Reserve `8830_access_role_group_delete_guard`, journal index `12230`, timestamp `1795495008830`, SQL SHA-256

@@ -24,8 +24,42 @@ describe('deriveEmploymentStatus', () => {
     expect(deriveEmploymentStatus({ confirmationDate: '2026-03-01' }, TODAY)).toBe('active');
   });
 
-  it('active — no confirmation date recorded at all', () => {
-    expect(deriveEmploymentStatus({}, TODAY)).toBe('active');
+  // 7595a9c5 — the reporter's four cases. Probation follows the RECORDED confirmation only.
+  describe('7595a9c5 — Probation follows the recorded Confirmation Date only', () => {
+    it('blank Confirmation Date ⇒ probation, and stays probation however long ago they joined', () => {
+      expect(deriveEmploymentStatus({}, TODAY)).toBe('probation');
+      expect(deriveEmploymentStatus({ confirmationDate: null, finalConfirmationDate: null }, '2040-01-01')).toBe('probation');
+    });
+    it('the probation end and hire-time dates no longer stand in for a confirmation', () => {
+      // A past probation end used to read Active without any confirmation recorded.
+      expect(deriveEmploymentStatus({ probationEndDate: '2026-01-01' }, TODAY)).toBe('probation');
+      // A contract employee whose provisional end is the CONTRACT end used to read Probation until it; now a recorded
+      // past confirmation decides, and the contract end is ignored.
+      expect(deriveEmploymentStatus({ confirmationDate: '2026-03-01', provisionalEndOn: '2027-12-31' }, TODAY)).toBe('active');
+      expect(deriveEmploymentStatus({ provisionalEndOn: '2026-01-01' }, TODAY)).toBe('probation');
+    });
+    it('Confirmation Date today ⇒ active', () => {
+      expect(deriveEmploymentStatus({ confirmationDate: TODAY }, TODAY)).toBe('active');
+    });
+    it('Confirmation Date in the past ⇒ active', () => {
+      expect(deriveEmploymentStatus({ confirmationDate: '2020-02-01' }, TODAY)).toBe('active');
+    });
+    it('Confirmation Date in the future ⇒ probation, then active on that day with nothing saved', () => {
+      const emp = { confirmationDate: '2026-08-01' };
+      expect(deriveEmploymentStatus(emp, TODAY)).toBe('probation');
+      expect(deriveEmploymentStatus(emp, '2026-07-31')).toBe('probation');
+      expect(deriveEmploymentStatus(emp, '2026-08-01')).toBe('active');
+    });
+    it('an extension: the extended (final) date counts, also when it is the only confirmation recorded', () => {
+      expect(deriveEmploymentStatus({ confirmationDate: '2026-06-01', finalConfirmationDate: '2026-10-01' }, '2026-09-30')).toBe('probation');
+      expect(deriveEmploymentStatus({ confirmationDate: '2026-06-01', finalConfirmationDate: '2026-10-01' }, '2026-10-01')).toBe('active');
+      expect(deriveEmploymentStatus({ finalConfirmationDate: '2026-03-01' }, TODAY)).toBe('active');
+    });
+    it('serving notice, resigned and blacklisted keep their precedence over a blank Confirmation Date', () => {
+      expect(deriveEmploymentStatus({ resignationDate: '2026-08-31' }, TODAY)).toBe('active_serving_notice');
+      expect(deriveEmploymentStatus({ resignationDate: '2026-07-01' }, TODAY)).toBe('resigned');
+      expect(deriveEmploymentStatus({ blacklistedAt: '2026-05-01' }, TODAY)).toBe('blacklisted');
+    });
   });
 
   it('active_serving_notice — a resignation date is set and today is before it', () => {

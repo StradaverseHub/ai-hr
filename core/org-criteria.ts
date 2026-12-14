@@ -114,8 +114,8 @@ export const ORG_PERSON_CRITERIA = [
  * Confirmation Status — a DERIVED rule, not a stored field, and exhaustive: an employment is either within
  * its probation as at `asOf` or it is not. `probation` is the status ladder's rule 5 verbatim
  * (`onProbationSql`), so this axis and the Employee Status badge can never contradict each other; an
- * employment with NO confirmation date recorded at all reads as `confirmed`, which is what
- * `deriveEmploymentStatus` already does with it.
+ * employment with NO confirmation date recorded reads as `probation`, which is what `deriveEmploymentStatus`
+ * does with it since 7595a9c5 (before that, both read it as confirmed).
  *
  * This ONE axis answers both of the reporter's field names — "Confirmation Status" and "Probation Status"
  * are the same predicate under two labels, and minting two controls for one rule is how they start

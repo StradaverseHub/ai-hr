@@ -408,6 +408,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12280,version:'7',when:1795495008880,tag:'8880_reward_cycle_timeline',breakpoints:true},
  // Board 948d1662 — a quantity-priced overtime line (no company or tenant key).
  {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
+ // 8 Dec 2026 — Employee Status reads the recorded Confirmation Date only (function bodies; no key or table change).
+ {idx:12320,version:'7',when:1795495008920,tag:'8920_employment_status_confirmation',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1954,6 +1956,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_timeline_reminders(date)',app:true},
    {fn:'app.reward_timeline_item_json(reward_cycle_timeline_item)',app:false},
    {fn:'app.reward_timeline_applies(jsonb)',app:false},
+   // 8920 (7595a9c5, renumbered from 8710): Employee Status's recorded confirmation date and the probation review module's own ladder; both
+   // pure, and the application reads both (the status twin and the review intake count).
+   {fn:'app.employment_status_confirmation_date(date,date)',app:true},
+   {fn:'app.probation_review_status_on(timestamp with time zone,date,date,date,date,date,date,date,date)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

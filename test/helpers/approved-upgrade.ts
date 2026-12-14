@@ -634,6 +634,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12280,when:1795495008880,tag:'8880_reward_cycle_timeline'},
  // Board 948d1662 — a quantity-priced overtime line (three nullable attendance_overtime_line columns and their CHECK).
  {idx:12310,when:1795495008910,tag:'8910_overtime_line_quantity'},
+ // 8 Dec 2026 — Employee Status reads the recorded Confirmation Date only; the probation review population keeps its rule (function bodies).
+ {idx:12320,when:1795495008920,tag:'8920_employment_status_confirmation'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -723,6 +725,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
+ '8920_employment_status_confirmation':'001651d87ff01bcab893edb4eb0b2741aaedc1880bbb36b3aaea4dd179909770',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
  '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',

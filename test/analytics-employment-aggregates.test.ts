@@ -98,6 +98,8 @@ it('retains genuine scoped HR, manager, employee and foreign fences including or
 
 it('delegates every truthy derived-status filter to the exact original two movement queries and clock owner',async()=>{
  const f=await fixture();await setEmploymentInfo(f.ctx,{employmentId:f.ann.employmentId,confirmationDate:'2099-01-01'});
+ // 7595a9c5: a blank Confirmation Date reads Probation, so the two other current employees record theirs.
+ for(const e of [f.cara,f.drew])await setEmploymentInfo(f.ctx,{employmentId:e.employmentId,confirmationDate:'2026-06-01'});
  const probation=await parity(f.ctx,[f.b.companyId],{...period,filters:{assignmentStatus:'probation'}});
  expect(probation.actual.turnover).toEqual(expected.turnover);expect(probation.actual.movement).toEqual([{month:'2026-01',hires:1,leavers:0,netChange:1}]);
  const retired=await parity(f.ctx,[f.b.companyId],{...period,filters:{assignmentStatus:'on_leave'}});expect(retired.actual.movement).toEqual([]);
