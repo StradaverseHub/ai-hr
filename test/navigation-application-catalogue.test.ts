@@ -26,8 +26,8 @@ describe('composed application navigation declarations, not permission or execut
   for(const registry of MODULE_SUBMENU_REGISTRIES)sources.push(...registry.items);
   expect(sources).toHaveLength(60);
   for(const descriptor of sources)expect(app.declarations.filter(row=>row.descriptor===descriptor)).toHaveLength(1);
-  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(228);
-  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(228);
+  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(229);
+  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(229);
   // Board f25224d0 (Reward Desk v42): the menu's own lines; earlier rows became owned subpaths and Quick actions entries.
   expect(app.declarations.find(row=>row.id==='shell.rewardDeskHome')).toMatchObject({
    sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardDeskHome',declaredHref:'/rewards',
