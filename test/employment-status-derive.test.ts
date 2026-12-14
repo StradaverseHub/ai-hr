@@ -29,7 +29,7 @@ describe('deriveEmploymentStatus', () => {
     expect(derive({ confirmationDate: '2026-03-01' }, TODAY)).toBe('active');
   });
 
-  // 7595a9c5 — the reporter's four cases, for a Group Join Date from 1 January 2027 (8950 cut-over). Probation follows
+  // 7595a9c5 — the reporter's four cases, for a Group Join Date from 1 January 2027 (9040 cut-over). Probation follows
   // the RECORDED confirmation only.
   describe('7595a9c5 — joined from 1 January 2027: Probation follows the recorded Confirmation Date only', () => {
     const T = '2027-07-15';

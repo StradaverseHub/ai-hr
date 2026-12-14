@@ -1,5 +1,5 @@
--- Board 7595a9c5 / migrations 8920 (was 8710) and 8950 (Group Join Date cut-over) — READ-ONLY pre-release impact report.
--- Since 8950 (owner, 14 December 2026: "Should not change old data", "Use 1 Jan 2027") the new rule applies only to a
+-- Board 7595a9c5 / migrations 8920 (was 8710) and 9040 (Group Join Date cut-over) — READ-ONLY pre-release impact report.
+-- Since 9040 (owner, 14 December 2026: "Should not change old data", "Use 1 Jan 2027") the new rule applies only to a
 -- Group Join Date (hired_on) on or after 1 January 2027, so an employment that joined earlier is never listed.
 -- Lists every live employment whose Employee Status changes when Probation starts to follow the recorded Confirmation
 -- Date only. Self-contained (does not need 8710 applied); the old and new rules are both written out below. The only

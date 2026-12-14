@@ -243,7 +243,7 @@ describe('hireEmployee — organization + employment info', () => {
     expect(deriveEmploymentStatus(await employmentRow(ft.employmentId), '2026-05-02')).toBe('active');
   });
 
-  // 7595a9c5 cut-over (8950, owner 14 Dec 2026: "Should not change old data", "Use 1 Jan 2027"): the cases above joined
+  // 7595a9c5 cut-over (9040, owner 14 Dec 2026: "Should not change old data", "Use 1 Jan 2027"): the cases above joined
   // in 2026 and keep R81. From a Group Join Date of 1 January 2027, Probation lasts until a Confirmation Date is
   // RECORDED and reached; neither the type nor a passed provisional end decides the status.
   it('a hire joining from 1 January 2027 is on Probation until a Confirmation Date is recorded and reached', async () => {

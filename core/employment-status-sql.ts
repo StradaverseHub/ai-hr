@@ -34,7 +34,7 @@ import type { EmploymentStatus } from './employment-status';
  * the SAME question the status ladder's `probation` branch asks (`asOf < confirmation`). Writing that
  * coalesce a second time is how a screen ends up saying "on probation" while the employee's status badge two
  * pages away says "Active". One expression, two readers. 7595a9c5 moved BOTH readers (the status ladder and that
- * axis) to one rule-5 owner, `onProbationSql` below (app.employment_status_probation_on, 8950); this four-step date
+ * axis) to one rule-5 owner, `onProbationSql` below (app.employment_status_probation_on, 9040); this four-step date
  * remains for the letter rules and for employments that joined before the 1 January 2027 cut-over.
  *
  * ⚠️ NOT the same as `onProbationAsOf` in core/leave.ts, which coalesces only the first TWO columns. That
@@ -43,7 +43,7 @@ import type { EmploymentStatus } from './employment-status';
  */
 /** Alternate typed projection columns let scoped readers reuse this same SQL status owner. */
 export type EmploymentStatusColumns = {
-  /** Group Join Date (`employment.hired_on`) — picks the probation rule (7595a9c5 cut-over, 8950). */
+  /** Group Join Date (`employment.hired_on`) — picks the probation rule (7595a9c5 cut-over, 9040). */
   hiredOn: SQL;
   finalConfirmationDate: SQL;
   confirmationDate: SQL;
@@ -71,7 +71,7 @@ export function confirmationDateSql(columns: EmploymentStatusColumns = statusCol
 
 /**
  * True when the employment is still WITHIN its probation as at `asOf` — the status ladder's rule 5, alone, owned by
- * app.employment_status_probation_on (8950; TS twin `statusOnProbation`). For a Group Join Date on or after 1 January
+ * app.employment_status_probation_on (9040; TS twin `statusOnProbation`). For a Group Join Date on or after 1 January
  * 2027 a blank Confirmation Date is on probation (7595a9c5); earlier joiners keep R81's fallbacks. The Leave Adjustments
  * "Confirmation Status" axis therefore says what the Employee Status badge says.
  */
