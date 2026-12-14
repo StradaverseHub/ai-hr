@@ -76,7 +76,7 @@
       },
       "on": "Bật",
       "off": "Tắt",
-      "stopped": "Bị dừng bởi công tắc dừng của công ty",
+      "stopped": "Bị dừng bởi công tắc dừng của [[legalEntity.oneLower]]",
       "turnOn": "Bật",
       "turnOff": "Tắt",
       "never": "Chưa chạy",
@@ -90,10 +90,10 @@
       "changedRate": "{rate} ({count, plural, other {# thẻ}})",
       "sponsorUnnamed": "Một quản trị viên",
       "noSponsor": "Không có khi tắt",
-      "pausedIn": "{count, plural, other {Tạm dừng ở # công ty}}",
+      "pausedIn": "{count, plural, other {Tạm dừng ở # [[legalEntity.oneLower]]}}",
       "saved": "Đã lưu.",
-      "switchNote": "Bật hoặc tắt một vòng lặp áp dụng cho mọi công ty trong tập đoàn, và người bật nó trở thành người bảo trợ. Tạm dừng cho một công ty trên trang riêng của vòng lặp.",
-      "switchNoteCompany": "Chỉ quản trị viên tập đoàn mới bật hoặc tắt vòng lặp. Bạn có thể tạm dừng một vòng lặp cho các công ty của mình trên trang riêng của nó.",
+      "switchNote": "Bật hoặc tắt một vòng lặp áp dụng cho mọi [[legalEntity.oneLower]] trong tập đoàn, và người bật nó trở thành người bảo trợ. Tạm dừng cho một [[legalEntity.oneLower]] trên trang riêng của vòng lặp.",
+      "switchNoteCompany": "Chỉ quản trị viên tập đoàn mới bật hoặc tắt vòng lặp. Bạn có thể tạm dừng một vòng lặp cho các [[legalEntity.otherLower]] của mình trên trang riêng của nó.",
       "cap": "Lương, tình trạng việc làm, quyền truy cập hệ thống và kỷ luật luôn ở cấp Chuẩn bị: luôn có một người quyết định.",
       "errors": {
         "invalid": "Không hiểu được thay đổi đó.",
@@ -117,7 +117,7 @@
           "verify": "Đóng khi quyết định được ghi nhận. Ngày kết thúc mới chưa có quyết định sẽ mở lại."
         },
         "loop_payroll_inputs": {
-          "detect": "Từ đầu kỳ lương đến hạn chốt, theo chu kỳ của từng công ty: bảng chấm công, làm thêm giờ, nghỉ phép, yêu cầu hoàn tiền, nhân viên mới và nghỉ việc, thông tin ngân hàng và pháp định, thay đổi lương và thiết lập lương.",
+          "detect": "Từ đầu kỳ lương đến hạn chốt, theo chu kỳ của từng [[legalEntity.oneLower]]: bảng chấm công, làm thêm giờ, nghỉ phép, yêu cầu hoàn tiền, nhân viên mới và nghỉ việc, thông tin ngân hàng và pháp định, thay đổi lương và thiết lập lương.",
           "diagnose": "Các mục đang mở, đang chờ và cần xem lại của mỗi lần kiểm tra, đọc từ chủ sở hữu của từng mục.",
           "prepare": "Một hồ sơ cho quản trị viên lương trên trang Chu kỳ lương, và một thẻ Hôm nay trong 7 ngày cuối trước hạn chốt. Mỗi lần kiểm tra liên kết đến trang nơi nó được sửa.",
           "verify": "Hoàn tất khi không còn mục nào mở hoặc chờ trước hạn chốt. Một trở ngại mới trước hạn chốt sẽ mở lại."
@@ -141,7 +141,7 @@
           "verify": "Đóng khi ngày hết hạn đã gia hạn được ghi nhận. Ngày hết hạn bị đưa lại vào khoảng thời gian sẽ mở lại."
         },
         "loop_salary_payroll": {
-          "detect": "Sau hạn chốt, các lần chạy trong tháng của từng công ty: lương, thưởng và ngoài chu kỳ. Lần chạy chưa bắt đầu được chuẩn bị để bộ phận nhân sự bắt đầu.",
+          "detect": "Sau hạn chốt, các lần chạy trong tháng của từng [[legalEntity.oneLower]]: lương, thưởng và ngoài chu kỳ. Lần chạy chưa bắt đầu được chuẩn bị để bộ phận nhân sự bắt đầu.",
           "diagnose": "11 kiểm tra bất thường, thay đổi so với tháng trước theo nguyên nhân, cờ biến động lương thực nhận, phiên bản quy định pháp định và tệp ngân hàng so với lương thực nhận.",
           "prepare": "Một hồ sơ cho mỗi lần chạy dành cho quản trị viên lương, và một cờ cho mỗi người để bộ phận lương đánh dấu là dự kiến hoặc là vấn đề thật. Nó không bao giờ chạy, duyệt hay đóng bảng lương.",
           "verify": "Hoàn tất khi một người đã đóng lần chạy và tệp ngân hàng khớp. Lần chạy được mở lại sau khi đóng sẽ mở lại hồ sơ."
@@ -155,11 +155,11 @@
         "noSpend": "Không tốn chi phí AI: các vòng lặp này chỉ dùng quy tắc, không bao giờ dùng mô hình."
       },
       "openWaiting": "{open} đang mở · {waiting} đang chờ",
-      "companySettings": "Cài đặt công ty",
+      "companySettings": "Cài đặt [[legalEntity.oneLower]]",
       "pause": {
-        "title": "Tạm dừng cho một công ty",
-        "help": "Vòng lặp bị tạm dừng sẽ không chạy và không hiện thẻ ở công ty đó. Tắt công tắc sẽ dừng nó ở mọi nơi.",
-        "none": "Bạn không quản trị công ty nào ở đây.",
+        "title": "Tạm dừng cho một [[legalEntity.oneLower]]",
+        "help": "Vòng lặp bị tạm dừng sẽ không chạy và không hiện thẻ ở [[legalEntity.oneLower]] đó. Tắt công tắc sẽ dừng nó ở mọi nơi.",
+        "none": "Bạn không quản trị [[legalEntity.oneLower]] nào ở đây.",
         "paused": "Đã tạm dừng",
         "running": "Đang chạy",
         "pause": "Tạm dừng",
@@ -203,11 +203,11 @@
         "confirm": "Nó không thay đổi hồ sơ nào: nó chuẩn bị thẻ và một người xác nhận trên trang thông thường.",
         "scope": "Nó chỉ đọc những gì người bảo trợ được xem, và dừng nếu người bảo trợ mất quyền quản trị.",
         "model": "Nó không gọi mô hình AI nào.",
-        "cap": "Tối đa 200 thẻ mới mỗi đêm cho mỗi công ty."
+        "cap": "Tối đa 200 thẻ mới mỗi đêm cho mỗi [[legalEntity.oneLower]]."
       },
       "owner": {
         "title": "Ai chịu trách nhiệm",
-        "agent": "Tác tử: vòng lặp {name}, chạy với tư cách tác tử chính của công ty",
+        "agent": "Tác tử: vòng lặp {name}, chạy với tư cách tác tử chính của [[legalEntity.oneLower]]",
         "sponsor": "Người bảo trợ: {name}",
         "noSponsor": "Không có người bảo trợ khi tắt",
         "note": "Người bảo trợ là quản trị viên tập đoàn đã bật nó. Mỗi lần chạy đều được ghi lại cùng phiên bản quy tắc."
@@ -223,17 +223,17 @@
     "capacity": {
       "title": "Năng lực HR",
       "descriptionCompany": "Những gì AI Centre đã làm cho đội HR của {company}, đo theo mốc cơ sở của chính công ty.",
-      "descriptionAll": "Những gì AI Centre đã làm cho đội HR của các công ty bạn quản trị, mỗi công ty đo theo mốc cơ sở của chính mình.",
+      "descriptionAll": "Những gì AI Centre đã làm cho đội HR của các [[legalEntity.otherLower]] bạn quản trị, mỗi [[legalEntity.oneLower]] đo theo mốc cơ sở của chính mình.",
       "periodLabel": "Khoảng thời gian",
       "periods": {
         "last30": "30 ngày qua",
         "quarter": "Quý này",
         "year": "Năm nay"
       },
-      "companyLabel": "Công ty",
-      "allCompanies": "Tất cả công ty của bạn ({count})",
+      "companyLabel": "[[legalEntity.one]]",
+      "allCompanies": "Tất cả [[legalEntity.otherLower]] của bạn ({count})",
       "show": "Hiển thị",
-      "noCompanies": "Bạn chưa quản trị công ty nào.",
+      "noCompanies": "Bạn chưa quản trị [[legalEntity.oneLower]] nào.",
       "hours": "{hours} giờ",
       "minutes": "{minutes} phút",
       "items": {
@@ -274,29 +274,29 @@
         "noWork": "Chưa có công việc nào hoàn tất trong khoảng thời gian này.",
         "notInBaseline": "Không có trong mốc cơ sở",
         "withoutBaseline": "{count, plural, other {# đã xong nhưng mốc cơ sở không có số phút cho mục này}}",
-        "averaged": "Khi mốc cơ sở của các công ty khác nhau, thời gian thủ công mỗi mục là giá trị trung bình, có trọng số theo khối lượng công việc đã xong."
+        "averaged": "Khi mốc cơ sở của các [[legalEntity.otherLower]] khác nhau, thời gian thủ công mỗi mục là giá trị trung bình, có trọng số theo khối lượng công việc đã xong."
       },
       "method": {
         "summary": "Cách đo: số giờ được giải phóng = công việc đã xong × thời gian thủ công của chính bạn cho mỗi mục (đo từ nhật ký sự kiện trước Autopilot) − thời gian mọi người dành để xem xét. Không ước tính từ mức trung bình của ngành.",
         "link": "Phương pháp đầy đủ",
         "work": "Công việc đã xong: mỗi thẻ vòng lặp mà một người đã hoàn tất trong khoảng thời gian, mỗi câu hỏi của nhân viên mà AI Centre đã trả lời, và mỗi thao tác do AI Centre chuẩn bị được một người xác nhận. Lỗi lương được phát hiện là các phát hiện bất thường đã được sửa trước khi kỳ chạy lương đóng; chúng được đếm, không quy đổi thành giờ.",
-        "baseline": "Thời gian thủ công mỗi mục của bạn lấy từ mốc cơ sở: một khoảng thời gian trước khi Autopilot bắt đầu tại công ty. Với chấm công ra bị thiếu và dữ liệu nhân viên còn thiếu, nhật ký sự kiện đo số thao tác của nhân sự trên mỗi hồ sơ trong khoảng đó (điều chỉnh chấm công và thay đổi hồ sơ), và số phút cho mỗi thao tác của bạn quy đổi chúng thành thời gian. Với công việc khác, đó là số phút bạn đã nhập. Công ty chưa có mốc cơ sở được tính là đã xong việc nhưng không giải phóng thời gian.",
+        "baseline": "Thời gian thủ công mỗi mục của bạn lấy từ mốc cơ sở: một khoảng thời gian trước khi Autopilot bắt đầu tại [[legalEntity.oneLower]]. Với chấm công ra bị thiếu và dữ liệu nhân viên còn thiếu, nhật ký sự kiện đo số thao tác của nhân sự trên mỗi hồ sơ trong khoảng đó (điều chỉnh chấm công và thay đổi hồ sơ), và số phút cho mỗi thao tác của bạn quy đổi chúng thành thời gian. Với công việc khác, đó là số phút bạn đã nhập. [[legalEntity.one]] chưa có mốc cơ sở được tính là đã xong việc nhưng không giải phóng thời gian.",
         "review": "Thời gian xem xét: với mỗi mục, khoảng thời gian từ khi AI Centre chuẩn bị đến khi một người xác nhận, tối đa {cap} phút và không bao giờ vượt quá thời gian thủ công của chính mục đó. Khoảng cách dài hơn nghĩa là mục đó đang chờ, không phải ai đó đã làm việc với nó lâu như vậy. Vòng lặp ghi nhận xác nhận ở lần kiểm tra kế tiếp, nên phần lớn các mục được tính đủ mức tối đa: sổ này tính thấp thời gian được giải phóng chứ không tính cao. Câu hỏi đã trả lời không có bước xem xét.",
-        "arithmetic": "Số giờ được giải phóng = công việc đã xong × thời gian thủ công mỗi mục − thời gian xem xét, tính cho từng công ty theo mốc cơ sở của chính mình rồi cộng lại. Một ngày làm việc là {hours} giờ.",
-        "access": "Quản trị viên HR và quản trị viên tập đoàn xem trang này cho các công ty họ quản trị. Số câu hỏi và số thao tác được xác nhận lấy từ hồ sơ kết quả của AI Centre, mà chỉ quản trị viên tập đoàn mới được đọc trên nhiều người, nên các quản trị viên khác không thấy chúng.",
+        "arithmetic": "Số giờ được giải phóng = công việc đã xong × thời gian thủ công mỗi mục − thời gian xem xét, tính cho từng [[legalEntity.oneLower]] theo mốc cơ sở của chính mình rồi cộng lại. Một ngày làm việc là {hours} giờ.",
+        "access": "Quản trị viên HR và quản trị viên tập đoàn xem trang này cho các [[legalEntity.otherLower]] họ quản trị. Số câu hỏi và số thao tác được xác nhận lấy từ hồ sơ kết quả của AI Centre, mà chỉ quản trị viên tập đoàn mới được đọc trên nhiều người, nên các quản trị viên khác không thấy chúng.",
         "records": "Mọi con số đều lấy từ hồ sơ: thẻ vòng lặp, hồ sơ kết quả và phát hiện bất thường về lương, được đọc bằng quyền truy cập của chính bạn. Không ước tính từ mức trung bình của ngành."
       },
       "baseline": {
         "set": "Đặt mức cơ sở",
         "notSet": "Chưa đặt mốc cơ sở",
         "notSetBody": "Số giờ được giải phóng được đo theo thời gian thủ công của chính bạn trước khi Autopilot bắt đầu. Hãy đặt mốc cơ sở để xem; nhật ký sự kiện đo những gì có thể, còn bạn bổ sung số phút mà nó không thể biết.",
-        "missingSome": "{count, plural, other {# công ty chưa có mốc cơ sở, nên công việc của họ được tính là đã xong nhưng không giải phóng thời gian.}}",
+        "missingSome": "{count, plural, other {# [[legalEntity.oneLower]] chưa có mốc cơ sở, nên công việc của họ được tính là đã xong nhưng không giải phóng thời gian.}}",
         "setFor": "Đặt mốc cơ sở cho {company}",
         "saved": "Đã lưu mốc cơ sở (phiên bản {version}).",
         "errors": {
           "invalid": "Nhập số phút là một số tối đa {max}, nhiều nhất một chữ số thập phân, hoặc để trống ô.",
           "empty": "Nhập ít nhất một con số, hoặc số phút cho mỗi thao tác của nhân sự khi nhật ký sự kiện có thể đo công việc đó.",
-          "not_administrator": "Bạn chỉ có thể đặt mốc cơ sở cho công ty mà bạn quản trị.",
+          "not_administrator": "Bạn chỉ có thể đặt mốc cơ sở cho [[legalEntity.oneLower]] mà bạn quản trị.",
           "conflict": "Có người đã lưu mốc cơ sở cùng lúc. Hãy thử lại.",
           "failed": "Không thể lưu mốc cơ sở. Hãy thử lại."
         }
@@ -338,7 +338,7 @@
         "estimateLabel": "Ước tính theo {minutes} phút cho mỗi thao tác của nhân viên trong mức cơ sở đã lưu, không phải số đo.",
         "minutesFromBaseline": "Số giờ được ước tính từ mức cơ sở đã lưu của {company}: {minutes} phút cho mỗi thao tác của nhân viên.",
         "minutesNoBaseline": "Hãy đặt mức cơ sở của {company} để ước tính số giờ: số phút cho mỗi thao tác của nhân viên trong đó là số phút duy nhất được dùng ở đây.",
-        "minutesSeveral": "Các số liệu này bao gồm mọi công ty bạn quản trị nên không ước tính số giờ: mức cơ sở đã lưu của một công ty chỉ mô tả công ty đó.",
+        "minutesSeveral": "Các số liệu này bao gồm mọi [[legalEntity.oneLower]] bạn quản trị nên không ước tính số giờ: mức cơ sở đã lưu của một [[legalEntity.oneLower]] chỉ mô tả [[legalEntity.oneLower]] đó.",
         "limitHours": "Số giờ chỉ xuất hiện từ số phút cho mỗi thao tác của nhân viên trong mức cơ sở đã lưu, không bao giờ dưới dạng số người. Không công bố khoản tiết kiệm nào cho đến khi tác tử chạy và so sánh trước–sau được đo.",
         "setBaseline": "Đặt mức cơ sở cho {company}"
       }
@@ -361,7 +361,7 @@
     },
     "descriptions": {
       "workers": "Mọi tác tử tự động, được nhóm theo việc chúng làm, kèm công tắc và việc gần nhất chúng đã làm.",
-      "setup": "AI có thể chạy cho công ty bạn hay không, và trợ lý được cung cấp như thế nào.",
+      "setup": "AI có thể chạy cho [[legalEntity.oneLower]] bạn hay không, và trợ lý được cung cấp như thế nào.",
       "spend": "Hạn mức, chi tiêu, nhà cung cấp mô hình và các lượt gọi mô hình gần đây.",
       "buildList": "Các năng lực tác tử được xếp hạng theo khối lượng xử lý có thể giảm cho HR, đo từ hồ sơ của bạn, kèm bản xuất đầy đủ. Dành cho quản trị viên tập đoàn."
     },
@@ -380,7 +380,7 @@
         "prepared": "Đã chuẩn bị cho bạn",
         "preparedHelp": "Các yêu cầu do trợ lý chuẩn bị cho bạn sẽ chờ trên trang xem xét cho đến khi bạn xác nhận. Mở một cuộc trò chuyện đã lưu trong Hỏi để quay lại.",
         "findings": "Để bạn biết",
-        "findingsHelp": "Các phát hiện do chính các kiểm tra của hệ thống nêu ra cho công ty bạn."
+        "findingsHelp": "Các phát hiện do chính các kiểm tra của hệ thống nêu ra cho [[legalEntity.oneLower]] bạn."
       },
       "empty": "Không có việc gì đang chờ bạn.",
       "emptyHelp": "Khi có phê duyệt hoặc phát hiện cần bạn, nó sẽ xuất hiện ở đây.",
@@ -421,13 +421,13 @@
       "approvalAuthority": "Bạn là người phê duyệt được chỉ định",
       "approvalRead": "Yêu cầu, do chính mô-đun của nó đọc với tư cách của bạn",
       "noModel": "Không có. Mục này đến từ chính mô-đun.",
-      "findingAuthority": "Công tắc của công ty bạn cho kiểm tra này",
+      "findingAuthority": "Công tắc của [[legalEntity.oneLower]] bạn cho kiểm tra này",
       "findingRead": "Các bản ghi trong phạm vi quản trị của bạn",
       "findingModel": "Không có cho phát hiện này. Phần diễn đạt dễ hiểu, nếu được bật, sẽ hiển thị trên trang của nó."
     },
     "insights": {
       "title": "Thông tin chi tiết",
-      "description": "Năng lực HR và chất lượng AI cho các công ty bạn quản trị."
+      "description": "Năng lực HR và chất lượng AI cho các [[legalEntity.otherLower]] bạn quản trị."
     },
     "jobs": {
       "title": "Công việc ủy quyền",
@@ -435,7 +435,7 @@
       "leadStrong": "Không có gì được ủy quyền trừ khi bạn chọn.",
       "lead": "Công việc ủy quyền cho phép một tác tử AI làm một việc cụ thể thay bạn, trong phạm vi những gì bạn vốn đã được làm, cho đến ngày kết thúc. Bạn có thể dừng nó bất cứ lúc nào, và quản trị viên của bạn cũng vậy.",
       "none": "Bạn không có công việc ủy quyền nào.",
-      "noneHelp": "Công việc ủy quyền chưa khả dụng cho công ty bạn. Khi công ty cho phép một loại công việc, bạn có thể ủy quyền tại đây.",
+      "noneHelp": "Công việc ủy quyền chưa khả dụng cho [[legalEntity.oneLower]] bạn. Khi [[legalEntity.oneLower]] cho phép một loại công việc, bạn có thể ủy quyền tại đây.",
       "neverTitle": "Không bao giờ được ủy quyền",
       "neverHelp": "Những việc này luôn cần một người thực hiện, bất kể cài đặt.",
       "never": {
@@ -550,7 +550,7 @@
         "s1Quote": "“Tôi có thể nghỉ thứ Sáu không?”",
         "s2": "Lớp bảo vệ kiểm tra trước",
         "s2Body": "Trước khi bất kỳ mô hình nào thấy câu hỏi, mã sẽ kiểm tra nó.",
-        "s2c1": "AI đang bật cho công ty này",
+        "s2c1": "AI đang bật cho [[legalEntity.oneLower]] này",
         "s2c2": "Trong hạn mức hôm nay",
         "s2c3": "Không phải chủ đề nhạy cảm",
         "s2c4": "Chỉ về hồ sơ của chính Aina",
@@ -566,7 +566,7 @@
         "s5": "Một năng lực chuẩn bị",
         "s5Body": "Bộ chuẩn bị nghỉ phép nhờ dịch vụ nghỉ phép kiểm tra yêu cầu. Chưa có gì thay đổi, và mô hình không tính bất kỳ con số nào.",
         "s6": "Hệ thống hồ sơ quyết định",
-        "s6Body": "Dịch vụ nghỉ phép kiểm tra yêu cầu theo phiên bản quy tắc hiện hành của công ty. Chỉ tại đây số ngày và tiền mới được tính.",
+        "s6Body": "Dịch vụ nghỉ phép kiểm tra yêu cầu theo phiên bản quy tắc hiện hành của [[legalEntity.oneLower]]. Chỉ tại đây số ngày và tiền mới được tính.",
         "s6c1": "Số dư đủ cho yêu cầu",
         "s6c2": "Không trùng với kỳ nghỉ khác",
         "s6c3": "Không phải ngày lễ",
@@ -577,7 +577,7 @@
         "s8Mark": "Aina đã xác nhận"
       },
       "jobs": {
-        "k1": "Công ty cho phép một công việc",
+        "k1": "[[legalEntity.one]] cho phép một công việc",
         "k1Body": "Quản trị viên chọn những công việc nào được phép ủy quyền, kèm giới hạn. Mặc định là không có.",
         "k2": "Một người ủy quyền",
         "k2Body": "Trong phạm vi thẩm quyền của chính họ, trong một khoảng thời gian, kèm giới hạn và lựa chọn thông báo.",
@@ -608,7 +608,7 @@
         "n6": "Gửi số giấy tờ tùy thân cho nhà cung cấp",
         "n6Body": "Số IC, hộ chiếu, tài khoản ngân hàng và mã số thuế không bao giờ bị gửi ra ngoài."
       },
-      "adminLink": "Xem những gì đang bật cho công ty bạn",
+      "adminLink": "Xem những gì đang bật cho [[legalEntity.oneLower]] bạn",
       "walkthroughLink": "Theo dõi một yêu cầu đi qua AI, từng bước một",
       "figureCaption": "Hình tách lớp · như bộ máy đồng hồ",
       "parts": {
@@ -665,22 +665,22 @@
       },
       "authority": {
         "requester": "Người yêu cầu",
-        "agent_principal": "Công tắc của công ty, với tư cách bên ủy nhiệm của tác tử",
+        "agent_principal": "Công tắc của [[legalEntity.oneLower]], với tư cách bên ủy nhiệm của tác tử",
         "mandate": "Công việc ủy quyền của một người"
       },
       "mandates": "{active} trên {total} công việc ủy quyền đang hoạt động",
       "on": "Bật",
       "off": "Tắt",
-      "stopped": "Bị dừng bởi công tắc dừng của công ty",
+      "stopped": "Bị dừng bởi công tắc dừng của [[legalEntity.oneLower]]",
       "unattributed": "Đang bật, nhưng chưa gắn với quản trị viên nào nên không chạy",
-      "stopPending": "Chưa thể kiểm tra công tắc dừng của công ty",
+      "stopPending": "Chưa thể kiểm tra công tắc dừng của [[legalEntity.oneLower]]",
       "turnOn": "Bật",
       "turnOff": "Tắt",
       "switchOwner": {
         "tenant_setting": "Thay đổi ở công tắc tính năng",
         "ai_provider": "Thay đổi ở công tắc tính năng",
         "job_type": "Quản lý loại công việc định kỳ",
-        "worker_control": "Chuyển tại đây, cho mọi công ty trong tập đoàn"
+        "worker_control": "Chuyển tại đây, cho mọi [[legalEntity.oneLower]] trong tập đoàn"
       },
       "never": "Chưa bao giờ",
       "accepted": "{rate} được chấp nhận",
@@ -776,8 +776,8 @@
       },
       "youDecide": "Đây là lời khuyên. Bạn quyết định trên trang riêng của yêu cầu.",
       "unavailable": {
-        "switched_off": "Tính năng gợi ý đã tắt cho công ty bạn.",
-        "stopped": "Tính năng gợi ý đang tạm dừng bởi công tắc dừng của công ty.",
+        "switched_off": "Tính năng gợi ý đã tắt cho [[legalEntity.oneLower]] bạn.",
+        "stopped": "Tính năng gợi ý đang tạm dừng bởi công tắc dừng của [[legalEntity.oneLower]].",
         "not_registered": "Tính năng gợi ý không khả dụng.",
         "no_login": "Tính năng gợi ý cần bạn tự đăng nhập.",
         "not_assigned": "Yêu cầu này không được giao cho bạn.",
@@ -989,7 +989,7 @@
         "product_destinations": "trang sản phẩm",
         "available_actions": "hành động có sẵn",
         "setup_readiness": "trạng thái thiết lập",
-        "company_setup": "thiết lập công ty",
+        "company_setup": "thiết lập [[legalEntity.oneLower]]",
         "explain_leave_entitlement": "cách tính ngày phép",
         "explain_payslip_statutory": "cách tính khấu trừ bắt buộc",
         "explain_attendance_day": "cách tính chấm công",
@@ -1002,11 +1002,11 @@
       "errors": {
         "invalid_question": "Vui lòng đặt câu hỏi tối đa 2.000 ký tự.",
         "continuation_invalid": "Cuộc trò chuyện này không thể tiếp tục. Hãy bắt đầu cuộc trò chuyện mới.",
-        "not_configured": "Công ty bạn chưa thiết lập nhà cung cấp AI. Hãy hỏi quản trị viên.",
-        "provider_not_compliant": "Nhà cung cấp AI của công ty bạn chưa được thiết lập để không lưu dữ liệu và không huấn luyện, nên Trung tâm AI không thể trả lời. Hãy hỏi quản trị viên.",
+        "not_configured": "[[legalEntity.one]] bạn chưa thiết lập nhà cung cấp AI. Hãy hỏi quản trị viên.",
+        "provider_not_compliant": "Nhà cung cấp AI của [[legalEntity.oneLower]] bạn chưa được thiết lập để không lưu dữ liệu và không huấn luyện, nên Trung tâm AI không thể trả lời. Hãy hỏi quản trị viên.",
         "budget_daily": "Bạn đã đạt giới hạn câu hỏi hôm nay. Hãy thử lại vào ngày mai.",
-        "budget_monthly": "Công ty bạn đã đạt giới hạn AI tháng này.",
-        "ai_control": "AI hiện đang tạm dừng hoặc bị giới hạn cho bạn hoặc công ty bạn.",
+        "budget_monthly": "[[legalEntity.one]] bạn đã đạt giới hạn AI tháng này.",
+        "ai_control": "AI hiện đang tạm dừng hoặc bị giới hạn cho bạn hoặc [[legalEntity.oneLower]] bạn.",
         "protected_input": "Không thể gửi câu hỏi này một cách an toàn. Hãy thử hỏi theo cách khác.",
         "provider_error": "Trung tâm AI chưa thể trả lời lúc này. Vui lòng thử lại."
       },
@@ -1022,13 +1022,13 @@
       "levelNumber": "Cấp {n} · {level}",
       "levelOnly": "Cấp {n}",
       "summaryNamed": "{level} · {companies}",
-      "summaryCount": "{level} · {count, plural, other {# công ty}}",
-      "companiesTitle": "Cấp ở từng công ty",
-      "companiesHelp": "Mỗi công ty có cấp riêng. Vòng lặp chỉ lên một cấp mỗi lần, có bằng chứng, và có thể được hạ xuống bất cứ lúc nào.",
-      "capped": "Lương, tình trạng việc làm, quyền truy cập hệ thống, kỷ luật và nộp hồ sơ theo luật định luôn ở cấp Chuẩn bị tại mọi công ty: luôn có một người quyết định.",
-      "stayPrepare": "Vòng lặp này luôn ở cấp Chuẩn bị tại mọi công ty: luôn có một người quyết định.",
+      "summaryCount": "{level} · {count, plural, other {# [[legalEntity.oneLower]]}}",
+      "companiesTitle": "Cấp ở từng [[legalEntity.oneLower]]",
+      "companiesHelp": "Mỗi [[legalEntity.oneLower]] có cấp riêng. Vòng lặp chỉ lên một cấp mỗi lần, có bằng chứng, và có thể được hạ xuống bất cứ lúc nào.",
+      "capped": "Lương, tình trạng việc làm, quyền truy cập hệ thống, kỷ luật và nộp hồ sơ theo luật định luôn ở cấp Chuẩn bị tại mọi [[legalEntity.oneLower]]: luôn có một người quyết định.",
+      "stayPrepare": "Vòng lặp này luôn ở cấp Chuẩn bị tại mọi [[legalEntity.oneLower]]: luôn có một người quyết định.",
       "noActor": "Vòng lặp này có thể lên trên cấp Chuẩn bị, nhưng bước tự động của nó chưa được xây dựng, nên hiện vẫn ở cấp Chuẩn bị.",
-      "noCompanies": "Bạn không quản trị công ty nào ở đây.",
+      "noCompanies": "Bạn không quản trị [[legalEntity.oneLower]] nào ở đây.",
       "changedBy": "Do {name} đặt vào {date}",
       "changedAuto": "Tự hạ cấp vào {date}",
       "anAdministrator": "một quản trị viên",
@@ -1201,7 +1201,7 @@
         "dropBackValue": "Hơn 1% bị thay đổi trong 7 ngày (cố định)",
         "currentLimits": "Tối đa {count} mỗi đêm, hoàn tác trong {days} ngày, chỉ khi: {condition}.",
         "noLimits": "Ở cấp này nó không thay đổi hồ sơ nào, nên không có giới hạn cần đặt.",
-        "capNote": "Lương, tình trạng việc làm, quyền truy cập hệ thống và kỷ luật không bao giờ được lên trên cấp Chuẩn bị, ở bất kỳ công ty nào. Những việc đó luôn do một người quyết định.",
+        "capNote": "Lương, tình trạng việc làm, quyền truy cập hệ thống và kỷ luật không bao giờ được lên trên cấp Chuẩn bị, ở bất kỳ [[legalEntity.oneLower]] nào. Những việc đó luôn do một người quyết định.",
         "submit": "Nâng lên Cấp {n} tại {company}",
         "notYet": "Chưa",
         "moveDown": "Hạ xuống {level}",
@@ -1216,16 +1216,16 @@
         "errors": {
           "invalid": "Không hiểu thay đổi đó.",
           "refused": "Chỉ quản trị viên tập đoàn mới có thể thay đổi cấp của vòng lặp.",
-          "capped": "Vòng lặp này luôn ở cấp Chuẩn bị tại mọi công ty.",
+          "capped": "Vòng lặp này luôn ở cấp Chuẩn bị tại mọi [[legalEntity.oneLower]].",
           "no_actor": "Bước tự động của vòng lặp này chưa được xây dựng.",
           "not_next_level": "Vòng lặp chỉ lên một cấp mỗi lần.",
           "certificate": "Chưa đạt mọi yêu cầu, nên không được nâng cấp.",
           "changed": "Cấp đã thay đổi kể từ khi bạn mở trang này. Hãy kiểm tra lại.",
           "unchanged": "Nó đã ở cấp đó.",
-          "not_found": "Không tìm thấy công ty hoặc vòng lặp đó.",
+          "not_found": "Không tìm thấy [[legalEntity.oneLower]] hoặc vòng lặp đó.",
           "failed": "Không thể lưu thay đổi. Hãy thử lại.",
           "raise_needs_promotion": "Nâng giới hạn cần nâng cấp.",
-          "not_acting": "Vòng lặp không ở trên cấp Chuẩn bị tại công ty này."
+          "not_acting": "Vòng lặp không ở trên cấp Chuẩn bị tại [[legalEntity.oneLower]] này."
         },
         "rosterEndNote": "Với điều kiện giờ kết thúc ca, giờ ra được đặt thành giờ kết thúc ca, nhân viên được thông báo và có thể hoàn tác, và lần sửa không bao giờ tạo ra giờ làm thêm.",
         "maxPerNightRequests": "Số yêu cầu tối đa mỗi đêm",
@@ -1266,13 +1266,13 @@
     },
     "payrollCycle": {
       "title": "Chu kỳ lương: {month}",
-      "description": "Ba vòng lặp đưa bảng lương của mỗi công ty từ dữ liệu đầu vào đến kiểm toán.",
+      "description": "Ba vòng lặp đưa bảng lương của mỗi [[legalEntity.oneLower]] từ dữ liệu đầu vào đến kiểm toán.",
       "headerOne": "Hạn chốt {cutOff} · ngày trả lương {payDay} · EPF, SOCSO, EIS và PCB đến hạn {due}.",
-      "headerGroup": "EPF, SOCSO, EIS và PCB đến hạn {due}. Mỗi công ty có hạn chốt và ngày trả lương riêng.",
-      "company": "Công ty",
-      "allCompanies": "{count, plural, other {Tất cả # công ty}}",
+      "headerGroup": "EPF, SOCSO, EIS và PCB đến hạn {due}. Mỗi [[legalEntity.oneLower]] có hạn chốt và ngày trả lương riêng.",
+      "company": "[[legalEntity.one]]",
+      "allCompanies": "{count, plural, other {Tất cả # [[legalEntity.oneLower]]}}",
       "show": "Hiển thị",
-      "noCompanies": "Bạn không quản trị công ty nào ở đây.",
+      "noCompanies": "Bạn không quản trị [[legalEntity.oneLower]] nào ở đây.",
       "loopsLabel": "Các vòng lặp lương theo thứ tự",
       "backToCycle": "Chu kỳ lương",
       "checks": {
@@ -1312,7 +1312,7 @@
       "salary": {
         "title": "2 · Vòng lặp chạy lương",
         "done": "Hoàn tất khi mỗi lần chạy được kiểm tra, do một người duyệt, được đóng và tệp ngân hàng khớp.",
-        "note": "Lương chỉ do dịch vụ lương tính. Vòng lặp này luôn ở mức Chuẩn bị tại mọi công ty: nó kiểm tra và chuẩn bị, còn một người duyệt và đóng.",
+        "note": "Lương chỉ do dịch vụ lương tính. Vòng lặp này luôn ở mức Chuẩn bị tại mọi [[legalEntity.oneLower]]: nó kiểm tra và chuẩn bị, còn một người duyệt và đóng.",
         "open": "Mở vòng lặp chạy lương",
         "state": {
           "before_cut_off": "Bắt đầu khi đến hạn chốt",
@@ -1325,7 +1325,7 @@
           "off": "Tắt"
         },
         "rows": {
-          "run": "Chạy lương cho từng công ty",
+          "run": "Chạy lương cho từng [[legalEntity.oneLower]]",
           "change": "Thay đổi so với tháng trước, theo từng người",
           "anomalies": "{count} kiểm tra bất thường",
           "rules": "EPF, SOCSO, EIS, PCB theo quy định hiện hành",
@@ -1373,9 +1373,9 @@
         "closed": "Đã đóng"
       },
       "byCompany": {
-        "title": "Từng công ty",
+        "title": "Từng [[legalEntity.oneLower]]",
         "columns": {
-          "company": "Công ty",
+          "company": "[[legalEntity.one]]",
           "preSalary": "Trước kỳ lương",
           "salary": "Chạy lương",
           "audit": "Kiểm toán"
@@ -1441,9 +1441,9 @@
       "salaryPage": {
         "title": "Vòng lặp chạy lương: {month}",
         "description": "Các kiểm tra của mỗi lần chạy như vòng lặp ghi nhận lần gần nhất. Một người chạy, duyệt và đóng bảng lương trên bàn làm việc lương.",
-        "level": "Chuẩn bị tại mọi công ty",
+        "level": "Chuẩn bị tại mọi [[legalEntity.oneLower]]",
         "off": "Vòng lặp chạy lương đang tắt. Bật nó trong Vòng lặp để kiểm tra các lần chạy.",
-        "noCompanies": "Bạn không phụ trách lương của công ty nào ở đây.",
+        "noCompanies": "Bạn không phụ trách lương của [[legalEntity.oneLower]] nào ở đây.",
         "companyLine": "Hạn chốt {cutOff} · ngưỡng biến động lương thực nhận ±{threshold}",
         "readyToStart": "Sẵn sàng bắt đầu: chưa có lần chạy lương cho {month}.",
         "openPayroll": "Mở bảng lương",
@@ -1475,7 +1475,7 @@
       },
       "flags": {
         "title": "Cờ biến động lương thực nhận",
-        "help": "Những người có lương thực nhận biến động vượt ngưỡng của công ty so với tháng trước. Đánh dấu từng người: dự kiến, hoặc là vấn đề thật.",
+        "help": "Những người có lương thực nhận biến động vượt ngưỡng của [[legalEntity.oneLower]] so với tháng trước. Đánh dấu từng người: dự kiến, hoặc là vấn đề thật.",
         "none": "Không có cờ nào trong tháng này.",
         "columns": {
           "person": "Người",
@@ -1499,7 +1499,7 @@
       },
       "settings": {
         "title": "Cài đặt chu kỳ lương",
-        "description": "Tần suất vòng lặp trước kỳ lương kiểm tra từng công ty, và ngưỡng biến động lương thực nhận mà vòng lặp chạy lương gắn cờ. Mọi thay đổi đều được ghi lại cùng người thực hiện.",
+        "description": "Tần suất vòng lặp trước kỳ lương kiểm tra từng [[legalEntity.oneLower]], và ngưỡng biến động lương thực nhận mà vòng lặp chạy lương gắn cờ. Mọi thay đổi đều được ghi lại cùng người thực hiện.",
         "defaults": "Mặc định: kiểm tra hằng ngày, ngưỡng ±15%",
         "version": "Phiên bản {version}",
         "interval": "Chu kỳ kiểm tra trước kỳ lương",
@@ -1583,7 +1583,7 @@
         "none": "Chưa ghi nhận.",
         "netSwing": "Thay đổi lương thực nhận so với tháng trước",
         "group": "Phòng ban",
-        "company": "Toàn công ty",
+        "company": "Toàn [[legalEntity.oneLower]]",
         "warningLine": "Cảnh báo, ẩn khỏi việc cần làm: {reason}. {name}, {when}",
         "blockLine": "Mục chặn, giải quyết điền sẵn: {reason}. {name}, {when}",
         "reviewOn": "xem lại vào {date}",
@@ -1595,14 +1595,14 @@
     },
     "policies": {
       "title": "Chính sách",
-      "descriptionAdmin": "Sổ tay công ty, bằng chính lời của bạn. AI Centre đọc các giá trị trong mỗi chính sách; bạn xác nhận, một quản trị viên thứ hai phê duyệt thay đổi, và dịch vụ công tác phí và nghỉ phép áp dụng nó.",
-      "descriptionReader": "Các chính sách đã được phê duyệt của công ty bạn. AI Centre chỉ trả lời câu hỏi của bạn từ các phiên bản đã phê duyệt này.",
+      "descriptionAdmin": "Sổ tay [[legalEntity.oneLower]], bằng chính lời của bạn. AI Centre đọc các giá trị trong mỗi chính sách; bạn xác nhận, một quản trị viên thứ hai phê duyệt thay đổi, và dịch vụ công tác phí và nghỉ phép áp dụng nó.",
+      "descriptionReader": "Các chính sách đã được phê duyệt của [[legalEntity.oneLower]] bạn. AI Centre chỉ trả lời câu hỏi của bạn từ các phiên bản đã phê duyệt này.",
       "handbook": "Sổ tay",
       "none": "Chưa có chính sách.",
       "new": "Chính sách mới",
       "choose": "Chọn một chính sách để đọc.",
       "emptyAdmin": "Chưa có chính sách. Viết chính sách đầu tiên bằng Chính sách mới.",
-      "emptyReader": "Công ty bạn chưa công bố chính sách nào ở đây.",
+      "emptyReader": "[[legalEntity.one]] bạn chưa công bố chính sách nào ở đây.",
       "versionShort": "v{version}",
       "badges": {
         "draft": "bản nháp",
@@ -1624,8 +1624,8 @@
       },
       "statusLine": "{status} v{version} · do {author} viết · áp dụng cho {companies} từ {date}",
       "anAdministrator": "một quản trị viên",
-      "otherCompany": "một công ty khác",
-      "allCompanies": "cả {count} công ty",
+      "otherCompany": "một [[legalEntity.oneLower]] khác",
+      "allCompanies": "cả {count} [[legalEntity.otherLower]]",
       "actions": {
         "edit": "Sửa văn bản",
         "read": "Đọc các giá trị",
@@ -1666,7 +1666,7 @@
       "perClaimNote": "Hiển thị như đã viết. Dịch vụ công tác phí tính giá quãng đường của từng yêu cầu theo các bậc này và không cộng dồn tổng theo tháng, nên giới hạn theo tháng trong văn bản của bạn không được thực thi.",
       "notEnforced": "Chưa thực thi",
       "notEnforcedBody": "Chính sách này được lưu dưới dạng văn bản. AI Centre trả lời câu hỏi từ phiên bản đã phê duyệt; hệ thống chưa thực thi nó.",
-      "sharedSetting": "Cài đặt công tác phí và nghỉ phép được dùng chung cho mọi công ty trong tập đoàn, nên chỉ được thực thi từ một chính sách áp dụng cho tất cả. Chính sách này được lưu dưới dạng văn bản.",
+      "sharedSetting": "Cài đặt công tác phí và nghỉ phép được dùng chung cho mọi [[legalEntity.oneLower]] trong tập đoàn, nên chỉ được thực thi từ một chính sách áp dụng cho tất cả. Chính sách này được lưu dưới dạng văn bản.",
       "noValuesDraft": "Chưa đọc giá trị nào. Dùng Đọc các giá trị khi văn bản đã sẵn sàng.",
       "noValues": "Không có giá trị nào được xác nhận cho phiên bản này.",
       "impact": {
@@ -1767,9 +1767,9 @@
       "errors": {
         "unmarked": "Văn bản của bạn nhắc đến một thiết lập mà hệ thống thực thi. Hãy xác nhận một giá trị cho nó, hoặc giữ là chỉ văn bản, trước khi gửi.",
         "mismatch": "Văn bản ghi một con số mà hệ thống sẽ không thực thi. Hãy trả về bản nháp và sửa văn bản, hoặc xác nhận giá trị đó.",
-        "not_administrator": "Chỉ quản trị viên của mọi công ty mà chính sách này áp dụng mới làm được việc đó.",
+        "not_administrator": "Chỉ quản trị viên của mọi [[legalEntity.oneLower]] mà chính sách này áp dụng mới làm được việc đó.",
         "not_group_admin": "Chỉ quản trị viên tập đoàn mới phê duyệt hoặc trả lại chính sách.",
-        "invalid": "Hãy kiểm tra tiêu đề, ngày, văn bản và chọn ít nhất một công ty.",
+        "invalid": "Hãy kiểm tra tiêu đề, ngày, văn bản và chọn ít nhất một [[legalEntity.oneLower]].",
         "not_found": "Chính sách đó không có sẵn.",
         "not_draft": "Phiên bản này không còn là bản nháp, hoặc văn bản đã thay đổi. Hãy tải lại và thử lại.",
         "not_submitted": "Phiên bản này không đang chờ phê duyệt.",
@@ -1777,7 +1777,7 @@
         "undecided": "Hãy xác nhận hoặc từ chối mọi giá trị trước khi gửi.",
         "same_administrator": "Bạn đã viết hoặc gửi thay đổi này. Một quản trị viên tập đoàn khác phải phê duyệt.",
         "stale_submission": "Hệ thống đã thay đổi kể từ khi gửi, nên giờ nó thay đổi cài đặt được thực thi. Hãy trả lại bản nháp và gửi lại.",
-        "shared_setting": "Các cài đặt này được dùng chung cho mọi công ty trong tập đoàn. Hãy cho chính sách áp dụng cho tất cả trước.",
+        "shared_setting": "Các cài đặt này được dùng chung cho mọi [[legalEntity.oneLower]] trong tập đoàn. Hãy cho chính sách áp dụng cho tất cả trước.",
         "draft_open": "Chính sách này đã có một bản nháp đang mở. Hãy hoàn tất hoặc trả lại trước.",
         "no_drift": "Sổ tay và hệ thống hiện đã khớp.",
         "not_due": "Giá trị đó chưa đến hạn.",
@@ -1826,17 +1826,17 @@
     "quality": {
       "title": "Chất lượng AI",
       "descriptionCompany": "Cách mọi người dùng câu trả lời và các thao tác đã chuẩn bị của AI Centre tại {company}, những gì nó chưa làm được và những gì các vòng lặp đề xuất.",
-      "descriptionAll": "Cách mọi người dùng câu trả lời và các thao tác đã chuẩn bị của AI Centre tại các công ty của bạn, những gì nó chưa làm được và những gì các vòng lặp đề xuất.",
+      "descriptionAll": "Cách mọi người dùng câu trả lời và các thao tác đã chuẩn bị của AI Centre tại các [[legalEntity.otherLower]] của bạn, những gì nó chưa làm được và những gì các vòng lặp đề xuất.",
       "periodLabel": "Khoảng thời gian",
       "periods": {
         "last30": "30 ngày qua",
         "quarter": "Quý này",
         "year": "Năm nay"
       },
-      "companyLabel": "Công ty",
-      "allCompanies": "Tất cả {count} công ty",
+      "companyLabel": "[[legalEntity.one]]",
+      "allCompanies": "Tất cả {count} [[legalEntity.otherLower]]",
       "show": "Hiển thị",
-      "noCompanies": "Bạn không quản trị công ty nào nên không có gì để hiển thị.",
+      "noCompanies": "Bạn không quản trị [[legalEntity.oneLower]] nào nên không có gì để hiển thị.",
       "noData": "Chưa có dữ liệu",
       "undoDismiss": "Hoàn tác",
       "saved": {
@@ -1854,7 +1854,7 @@
       },
       "errors": {
         "invalid": "Có nội dung không hợp lệ trong biểu mẫu. Hãy kiểm tra và thử lại.",
-        "not_administrator": "Chỉ quản trị viên của công ty này mới làm được việc đó.",
+        "not_administrator": "Chỉ quản trị viên của [[legalEntity.oneLower]] này mới làm được việc đó.",
         "not_found": "Mục đó không còn ở đây.",
         "changed": "Có người đã thay đổi mục này sau khi bạn mở trang. Hãy tải lại và thử lại.",
         "not_redacted": "Văn bản vẫn còn tên, số, mã hoặc địa chỉ sau khi ẩn thông tin. Hãy viết lại bằng chi tiết hư cấu.",
@@ -1891,7 +1891,7 @@
         "none": "Không có việc gì AI Centre không trả lời hoặc không làm được trong khoảng thời gian này.",
         "roles": "Người hỏi: {roles}",
         "statusFor": "Trạng thái của {intent}",
-        "mixed": "Khác nhau theo công ty",
+        "mixed": "Khác nhau theo [[legalEntity.oneLower]]",
         "statuses": {
           "open": "Mở",
           "planned": "Đã lên kế hoạch",
@@ -1993,7 +1993,7 @@
       },
       "candidates": {
         "title": "Ứng viên đánh giá",
-        "help": "Một ứng viên chỉ rời khỏi công ty của bạn sau khi bạn phê duyệt văn bản đã ẩn thông tin và xuất nó. Tệp được giao cho nhà phát triển để thêm vào bộ đánh giá; không có gì tự động thay đổi AI Centre.",
+        "help": "Một ứng viên chỉ rời khỏi [[legalEntity.oneLower]] của bạn sau khi bạn phê duyệt văn bản đã ẩn thông tin và xuất nó. Tệp được giao cho nhà phát triển để thêm vào bộ đánh giá; không có gì tự động thay đổi AI Centre.",
         "question": "Câu hỏi",
         "role": "Vai trò",
         "state": "Trạng thái",
@@ -2046,10 +2046,10 @@
         "gaps": "Khoảng trống còn mở: các loại câu hỏi AI Centre không trả lời hoặc không làm được trong khoảng thời gian mà trạng thái vẫn là mở, và phần các câu hỏi đó đang chờ chúng. Một câu hỏi được tính khi câu trả lời nói rằng chưa làm được, khi không chuẩn bị được gì cho một yêu cầu, hoặc khi nó không trả lời được. Câu hỏi được nhóm theo loại khoảng trống và lĩnh vực sản phẩm được nhắc đến.",
         "trend": "Biểu đồ cho thấy, với mỗi tháng, phần thao tác đã chuẩn bị được quyết định trong tháng đó được xác nhận không thay đổi, vẽ từ 0 đến 100%.",
         "corrections": "Chỉnh sửa cần xem xét: các thao tác đã chuẩn bị được mở để sửa hoặc bị bỏ, các khuyến nghị không được làm theo và các câu trả lời bị đánh dấu không hữu ích, mới nhất trước, chưa được quản trị viên nào bỏ qua hoặc chọn làm ứng viên đánh giá. Chỉnh sửa chỉ hiện vai trò của người đó, không bao giờ hiện tên.",
-        "candidates": "Ứng viên đánh giá là bản viết lại hư cấu của chính bạn cho một câu hỏi và những gì một câu trả lời tốt cần làm. Nó được ẩn thông tin mỗi lần lưu và chỉ rời khỏi công ty của bạn dưới dạng tệp bạn xuất sau khi phê duyệt; giá trị hư cấu thay cho phần giữ chỗ. Nhà phát triển xem xét trước khi đưa vào bộ đánh giá.",
+        "candidates": "Ứng viên đánh giá là bản viết lại hư cấu của chính bạn cho một câu hỏi và những gì một câu trả lời tốt cần làm. Nó được ẩn thông tin mỗi lần lưu và chỉ rời khỏi [[legalEntity.oneLower]] của bạn dưới dạng tệp bạn xuất sau khi phê duyệt; giá trị hư cấu thay cho phần giữ chỗ. Nhà phát triển xem xét trước khi đưa vào bộ đánh giá.",
         "proposals": "Đề xuất đến từ chính hồ sơ của các vòng lặp, hiện là ngưỡng biến động ròng của vòng lặp bảng lương. Phê duyệt sẽ ghi một phiên bản thiết lập mới; hoàn nguyên sẽ ghi thêm một phiên bản với giá trị trước đó. Mọi phiên bản đều được giữ lại.",
-        "access": "Chỉ quản trị viên HR và quản trị viên tập đoàn mới thấy trang này, cho các công ty họ quản trị. Mỗi số liệu là số đếm, hoặc phần trăm của số đếm, từ chính hồ sơ công việc của AI Centre.",
-        "privacy": "Cuộc trò chuyện về chủ đề nhạy cảm không lưu bất kỳ từ nào và không bao giờ được tính ở đây. Không điều gì học được ở đây rời khỏi công ty của bạn trừ khi bạn xuất nó, và việc học không bao giờ thay đổi cách tính, quyền hạn hay những gì AI Centre được phép hiển thị."
+        "access": "Chỉ quản trị viên HR và quản trị viên tập đoàn mới thấy trang này, cho các [[legalEntity.otherLower]] họ quản trị. Mỗi số liệu là số đếm, hoặc phần trăm của số đếm, từ chính hồ sơ công việc của AI Centre.",
+        "privacy": "Cuộc trò chuyện về chủ đề nhạy cảm không lưu bất kỳ từ nào và không bao giờ được tính ở đây. Không điều gì học được ở đây rời khỏi [[legalEntity.oneLower]] của bạn trừ khi bạn xuất nó, và việc học không bao giờ thay đổi cách tính, quyền hạn hay những gì AI Centre được phép hiển thị."
       }
     },
     "payrollCycleSubnavLabel": "Các trang chu kỳ lương",
@@ -2083,8 +2083,8 @@
         "size": {
           "people": "{people, plural, other {# người}}",
           "exceptions": "{exceptions, plural, other {# ngoại lệ}} trong {runs, plural, other {# kỳ lương}}",
-          "companies": "Công ty: {names}",
-          "companiesMore": "Công ty: {names} và {more, plural, other {# công ty khác}}"
+          "companies": "[[legalEntity.other]]: {names}",
+          "companiesMore": "[[legalEntity.other]]: {names} và {more, plural, other {# [[legalEntity.oneLower]] khác}}"
         },
         "action": {
           "oneByOne": "Kiểm tra từng mục",
@@ -2119,7 +2119,7 @@
           "title": "Đánh dấu các mục này là bình thường",
           "help": "{count, plural, other {# ngoại lệ trên trang này}} sẽ được đóng là bình thường, và quyết định được ghi lại cho từng người. Lương không thay đổi, và việc kiểm tra vẫn chạy ở kỳ lương sau.",
           "noteLabel": "Vì sao đây là điều bình thường?",
-          "notePlaceholder": "Ví dụ: các công ty này không dùng chấm công",
+          "notePlaceholder": "Ví dụ: các [[legalEntity.otherLower]] này không dùng chấm công",
           "submit": "{count, plural, other {Đánh dấu # mục này là bình thường}}",
           "none": "Không có mục nào trên trang này có thể đánh dấu cùng lúc. Hãy quyết định từng mục bên dưới.",
           "done": "{count, plural, =0 {Không có mục nào được đánh dấu là bình thường.} other {Đã đánh dấu # ngoại lệ là bình thường.}}",
@@ -2181,8 +2181,8 @@
           },
           "payWithoutAttendance": {
             "title": "Đã trả lương nhưng không có ngày làm việc nào được ghi nhận",
-            "why": "Những người này đã được trả lương, nhưng trong tháng không có chấm công và không có ngày nghỉ được duyệt. Ở các công ty không dùng chấm công, điều này là bình thường.",
-            "todo": "Nếu các công ty này không ghi nhận chấm công, hãy đánh dấu là bình thường. Nếu lẽ ra có, hãy kiểm tra dữ liệu chấm công."
+            "why": "Những người này đã được trả lương, nhưng trong tháng không có chấm công và không có ngày nghỉ được duyệt. Ở các [[legalEntity.otherLower]] không dùng chấm công, điều này là bình thường.",
+            "todo": "Nếu các [[legalEntity.otherLower]] này không ghi nhận chấm công, hãy đánh dấu là bình thường. Nếu lẽ ra có, hãy kiểm tra dữ liệu chấm công."
           },
           "prorationMismatch": {
             "title": "Số ngày trả lương không khớp với tháng",
@@ -2197,7 +2197,7 @@
           "componentAppeared": {
             "title": "Một khoản lương xuất hiện lần đầu",
             "titleNamed": "{component} xuất hiện lần đầu",
-            "why": "Khoản lương này không có trên phiếu lương tháng trước. Đây thường là thay đổi có kế hoạch, như một khoản phụ cấp mới hoặc một khoản phí công ty bắt đầu đóng.",
+            "why": "Khoản lương này không có trên phiếu lương tháng trước. Đây thường là thay đổi có kế hoạch, như một khoản phụ cấp mới hoặc một khoản phí [[legalEntity.oneLower]] bắt đầu đóng.",
             "todo": "Nếu thay đổi này có kế hoạch, hãy đánh dấu là bình thường. Chỉ cần xác nhận một lần."
           },
           "componentVanished": {
@@ -2283,9 +2283,9 @@
       "cycle": {
         "title": "Đã học trong kỳ này",
         "help": "Số người mà AI Centre đã học được mức lương thường từ các kỳ lương đã đóng. Chỉ có số đếm. Khoảng thường chỉ giải thích một cảnh báo; nó không bao giờ thay đổi con số hay phép kiểm tra.",
-        "caption": "Đã học trong kỳ này, theo công ty",
+        "caption": "Đã học trong kỳ này, theo [[legalEntity.oneLower]]",
         "columns": {
-          "company": "Công ty",
+          "company": "[[legalEntity.one]]",
           "mode": "Học",
           "stable": "Ổn định (6+ kỳ)",
           "provisional": "Tạm thời (3–5)",
@@ -2300,7 +2300,7 @@
           "classify": "Phân loại"
         },
         "never": "Chưa",
-        "allOff": "Việc học từ lịch sử lương đang tắt cho các công ty này."
+        "allOff": "Việc học từ lịch sử lương đang tắt cho các [[legalEntity.otherLower]] này."
       },
       "settings": {
         "title": "Học từ lịch sử lương",
@@ -2335,7 +2335,7 @@
       "configure": "Mở cài đặt",
       "platform": "Do nền tảng quản lý",
       "required": "Dịch vụ bắt buộc",
-      "parentHelp": "Cho phép một chức năng không cấp quyền truy cập. Dừng tất cả, công tắc cấp trên, phạm vi công ty, quyền và giới hạn vẫn áp dụng. Không thể tắt dịch vụ bắt buộc tại đây.",
+      "parentHelp": "Cho phép một chức năng không cấp quyền truy cập. Dừng tất cả, công tắc cấp trên, phạm vi [[legalEntity.oneLower]], quyền và giới hạn vẫn áp dụng. Không thể tắt dịch vụ bắt buộc tại đây.",
       "jobsTitle": "Loại công việc định kỳ",
       "jobsHelp": "Bật một loại công việc định kỳ. Người dùng vẫn phải cấp ủy quyền hợp lệ trước khi chạy.",
       "saveFailed": "Không thể lưu thay đổi. Hãy tải lại cài đặt hiện tại và thử lại."
@@ -2599,8 +2599,8 @@
     "admin": {
       "unavailable": "Hiện không tải được phần này. Trang riêng của nó vẫn hoạt động.",
       "sideLabel": "Đang theo dõi, hồ sơ của bạn và các câu hỏi gợi ý",
-      "scopeAll": "Tất cả công ty",
-      "scopeSome": "{count, plural, other {# công ty}}",
+      "scopeAll": "Tất cả [[legalEntity.otherLower]]",
+      "scopeSome": "{count, plural, other {# [[legalEntity.oneLower]]}}",
       "headline": "{count, plural, =0 {Hiện không có việc gì cần bạn} other {# việc đang chờ bạn}}",
       "headlineOverdue": "{count} việc quá hạn",
       "headlineCutOff": "{days, plural, =0 {lương chốt hôm nay} =1 {lương chốt ngày mai} other {lương chốt sau # ngày}}",
@@ -2633,7 +2633,7 @@
         "preparedDetail": "AI Centre đã chuẩn bị. Không có gì xảy ra cho đến khi bạn xác nhận.",
         "probation": "{count, plural, other {# kỳ thử việc sắp kết thúc}}",
         "probationDetail": "Kỳ đầu tiên kết thúc ngày {date}. Kết quả do con người quyết định.",
-        "payrollInputs": "{count, plural, other {# công ty vẫn còn dữ liệu lương chưa đủ}}",
+        "payrollInputs": "{count, plural, other {# [[legalEntity.oneLower]] vẫn còn dữ liệu lương chưa đủ}}",
         "payrollInputsBlockers": "{count, plural, =0 {Chưa có gì chặn kỳ lương.} other {# mục kiểm tra đang chặn kỳ lương.}}",
         "cutOff": "Ngày chốt {date}.",
         "passports": "{count, plural, other {# hộ chiếu hết hạn trong 30 ngày}}",
@@ -2645,7 +2645,7 @@
           "leftAlone": "{loop} để lại một số trường hợp cho con người"
         },
         "aLoop": "Một vòng lặp AI Centre",
-        "companies": "{count, plural, other {# công ty}}"
+        "companies": "{count, plural, other {# [[legalEntity.oneLower]]}}"
       },
       "cta": {
         "statutory": "Mở biểu mẫu luật định",
@@ -2657,14 +2657,14 @@
       "readinessTitle": "Mức sẵn sàng của kỳ lương",
       "readinessNext": "Lương {period} · ngày chốt tiếp theo {date}",
       "readinessOpen": "Mở lương",
-      "readinessBar": "{ready} trên {companies} công ty đã sẵn sàng",
+      "readinessBar": "{ready} trên {companies} [[legalEntity.otherLower]] đã sẵn sàng",
       "readiness": {
-        "ready": "{count, plural, other {công ty đã sẵn sàng}}",
-        "waiting": "{count, plural, other {công ty đang chờ dữ liệu}}",
-        "notStarted": "{count, plural, other {công ty chưa được kiểm tra}}"
+        "ready": "{count, plural, other {[[legalEntity.oneLower]] đã sẵn sàng}}",
+        "waiting": "{count, plural, other {[[legalEntity.oneLower]] đang chờ dữ liệu}}",
+        "notStarted": "{count, plural, other {[[legalEntity.oneLower]] chưa được kiểm tra}}"
       },
-      "readinessOff": "{count, plural, other {# công ty dùng lương.}} Bước kiểm tra trước kỳ lương trong AI Centre đang tắt nên chưa kiểm tra mức sẵn sàng.",
-      "readinessNone": "Các công ty đang xem không dùng lương.",
+      "readinessOff": "{count, plural, other {# [[legalEntity.oneLower]] dùng lương.}} Bước kiểm tra trước kỳ lương trong AI Centre đang tắt nên chưa kiểm tra mức sẵn sàng.",
+      "readinessNone": "Các [[legalEntity.otherLower]] đang xem không dùng lương.",
       "handledTitle": "AI Centre đã xử lý trong tuần này",
       "handled": {
         "answered": "{count, plural, other {câu hỏi đã được trả lời}}",
@@ -2724,8 +2724,8 @@
       "decidePartial": "Một số quyết định hiện không tải được. Trang phê duyệt vẫn hoạt động.",
       "sent": "Gửi ngày {date}",
       "open": "Mở",
-      "checking": "Đang kiểm tra theo quy định của công ty bạn…",
-      "recommendationNote": "Gợi ý đến từ quy định và hồ sơ của công ty bạn, không phải phỏng đoán. Bạn vẫn đưa ra mọi quyết định, và mỗi quyết định được ghi lại dưới tên bạn.",
+      "checking": "Đang kiểm tra theo quy định của [[legalEntity.oneLower]] bạn…",
+      "recommendationNote": "Gợi ý đến từ quy định và hồ sơ của [[legalEntity.oneLower]] bạn, không phải phỏng đoán. Bạn vẫn đưa ra mọi quyết định, và mỗi quyết định được ghi lại dưới tên bạn.",
       "comingUpTitle": "Sắp tới của nhóm bạn",
       "probation": "Kỳ thử việc của {name} kết thúc ngày {date}",
       "probationUnnamed": "Một kỳ thử việc kết thúc ngày {date}",
@@ -2825,7 +2825,7 @@
       "table": "Bảng phép: {name}.",
       "prorated": "Bạn không làm việc trọn năm phép, nên {annual} cả năm được tính theo tỷ lệ thành {display}.",
       "rounded": "Đã áp dụng cách làm tròn của loại phép này.",
-      "withheld": "Công ty bạn không hiển thị một số số liệu này cho nhân viên.",
+      "withheld": "[[legalEntity.one]] bạn không hiển thị một số số liệu này cho nhân viên.",
       "expiry": "Số ngày chuyển sang sẽ hết hạn vào {date}.",
       "takenOnly": "Loại phép này không có định mức; chỉ tính số ngày bạn đã nghỉ.",
       "daysValue": "{days} ngày",
@@ -2956,19 +2956,19 @@
     "reasons": {
       "missing_column": "Thiếu một cột bắt buộc",
       "missing_value": "Một giá trị bắt buộc bị trống",
-      "unknown_employee": "Không có nhân viên này trong các công ty của bạn",
+      "unknown_employee": "Không có nhân viên này trong các [[legalEntity.otherLower]] của bạn",
       "unknown_type": "Hệ thống không nhận ra loại này",
       "invalid_date": "Ngày không hợp lệ",
       "invalid_time": "Giờ không hợp lệ",
       "invalid_number": "Số không hợp lệ",
       "duplicate_in_file": "Cùng một dòng xuất hiện hai lần trong tệp",
       "already_imported": "Đã được nhập trước đó nên bị bỏ qua",
-      "not_permitted": "Nằm ngoài các công ty bạn quản lý",
+      "not_permitted": "Nằm ngoài các [[legalEntity.otherLower]] bạn quản lý",
       "not_employed": "Nhân viên không làm việc vào ngày đó",
       "period_closed": "Kỳ đó không còn thay đổi được",
       "needs_page": "Việc này cần quyết định trên trang nhập",
       "other": "Trang nhập sẽ giải thích dòng này",
-      "other_company": "Thuộc công ty khác, không được nhập"
+      "other_company": "Thuộc [[legalEntity.oneLower]] khác, không được nhập"
     },
     "confirm": "{count, plural, other {Xác nhận # dòng}}",
     "confirming": "Đang nhập…",
@@ -2979,7 +2979,7 @@
     "actionsLabel": "Thao tác nhập",
     "done": "{count, plural, other {Đã nhập # dòng.}}",
     "doneLeftOut": "{count, plural, other {# dòng không được nhập.}}",
-    "otherCompany": "{count, plural, other {# dòng thuộc công ty khác, không được nhập.}}",
+    "otherCompany": "{count, plural, other {# dòng thuộc [[legalEntity.oneLower]] khác, không được nhập.}}",
     "replayed": "Lần nhập này đã được xác nhận.",
     "history": "Mở bản ghi lần nhập",
     "historyRevert": "Mở lịch sử nhập, nơi bạn có thể hoàn tác",
@@ -3020,7 +3020,7 @@
         "bank": "{count, plural, =0 {Chưa ghi nhận tệp ngân hàng} other {Đã ghi nhận # tệp ngân hàng}}",
         "corrections": "{count, plural, =0 {Không có · mục tiêu bằng 0} other {# · mục tiêu bằng 0}}",
         "findings": "{count, plural, =0 {Không có mục mở} other {# phát hiện đang mở}}",
-        "pack": "Gói kiểm toán cho từng công ty",
+        "pack": "Gói kiểm toán cho từng [[legalEntity.oneLower]]",
         "packLink": "Tải gói kiểm toán",
         "repeat": "{count, plural, =0 {Không có} other {# mục chuyển sang vòng lặp Trước lương tiếp theo}}",
         "bankReconciled": "Đã đối chiếu",
@@ -3033,7 +3033,7 @@
     },
     "errors": {
       "invalid": "Không thể ghi nhận. Hãy kiểm tra biểu mẫu và thử lại.",
-      "refused": "Chỉ quản trị viên lương của công ty này mới làm được việc đó.",
+      "refused": "Chỉ quản trị viên lương của [[legalEntity.oneLower]] này mới làm được việc đó.",
       "module": "Mô-đun lương chưa được dùng, nên không thể bật vòng lặp kiểm toán.",
       "failed": "Thao tác chưa hoàn tất. Không có gì bị thay đổi. Hãy thử lại.",
       "subject": "Bạn không thể xử lý phát hiện về chính mình. Quản trị viên lương khác hoặc quản trị viên tập đoàn có thể làm.",
@@ -3053,8 +3053,8 @@
     },
     "filter": {
       "period": "Tháng lương",
-      "company": "Công ty",
-      "allCompanies": "{count, plural, other {Tất cả # công ty}}",
+      "company": "[[legalEntity.one]]",
+      "allCompanies": "{count, plural, other {Tất cả # [[legalEntity.oneLower]]}}",
       "show": "Hiển thị"
     },
     "monthLine": "{month}: hạn nộp tệp theo luật định là {due}.",
@@ -3068,7 +3068,7 @@
     "stepText": {
       "capture": "Với mỗi lần chạy lương, thường kỳ, thưởng và ngoài kỳ: dữ liệu đầu vào, mọi thay đổi từ bản nháp đến bản cuối kèm người thực hiện và lý do, điều chỉnh, phiên bản quy tắc, ngoại lệ, phê duyệt, tệp ngân hàng và tệp luật định, hồ sơ nộp, việc mở phiếu lương, chỉnh sửa, ai đã xem hoặc xuất dữ liệu lương và thay đổi cấu hình. Mỗi bản sao được băm và xâu chuỗi.",
       "check": "Bảy kiểm tra kiểm soát mỗi đêm, mỗi kiểm tra kèm bằng chứng. Không chặn hay thay đổi điều gì.",
-      "prepare": "Các phát hiện để quản trị viên lương kết luận, nguyên nhân gốc cho mỗi chỉnh sửa và gói kiểm toán cho từng công ty.",
+      "prepare": "Các phát hiện để quản trị viên lương kết luận, nguyên nhân gốc cho mỗi chỉnh sửa và gói kiểm toán cho từng [[legalEntity.oneLower]].",
       "verify": "Phiếu lương đã phát hành, tệp luật định được chuẩn bị trước {due} và nộp kèm biên nhận, chỉnh sửa bằng 0, và mọi bản ghi lại không bị thay đổi."
     },
     "figures": {
@@ -3079,10 +3079,10 @@
     },
     "ofForms": "{filed}/{forms}",
     "companies": {
-      "title": "Công ty",
-      "none": "Bạn không quản trị công ty nào có dùng lương tại đây.",
+      "title": "[[legalEntity.other]]",
+      "none": "Bạn không quản trị [[legalEntity.oneLower]] nào có dùng lương tại đây.",
       "columns": {
-        "company": "Công ty",
+        "company": "[[legalEntity.one]]",
         "runs": "Lần chạy",
         "payslips": "Phiếu lương",
         "statutory": "Đã nộp",
@@ -3123,7 +3123,7 @@
     "statutory": {
       "title": "Tệp luật định, hạn {due}",
       "columns": {
-        "company": "Công ty",
+        "company": "[[legalEntity.one]]",
         "form": "Tệp",
         "prepared": "Đã chuẩn bị",
         "filed": "Đã nộp"
@@ -3162,7 +3162,7 @@
     },
     "what": {
       "bank_change_before_pay_day": "Tài khoản ngân hàng đổi vào {changed}, {days} ngày trước ngày trả lương {payDay} (nay kết thúc bằng {last4}).",
-      "shared_bank_account": "Một tài khoản kết thúc bằng {last4} thuộc {people} người; {paid} người do công ty này trả lương.",
+      "shared_bank_account": "Một tài khoản kết thúc bằng {last4} thuộc {people} người; {paid} người do [[legalEntity.oneLower]] này trả lương.",
       "pay_after_last_day": "Lương thực nhận trên phiếu lương bắt đầu sau khi chấm dứt việc làm, {lastDay}.",
       "pay_without_attendance": "Có lương thực nhận nhưng không có chấm công và không có nghỉ phép được duyệt trong kỳ.",
       "preparer_closed_run": "Cùng một người đã xử lý và đóng lần chạy {seq}. Chỉ đánh dấu: không có người duyệt thứ hai.",
@@ -3208,7 +3208,7 @@
     },
     "pack": {
       "title": "Gói kiểm toán lương",
-      "company": "Công ty",
+      "company": "[[legalEntity.one]]",
       "payPeriod": "Tháng lương",
       "generated": "Tạo lúc",
       "by": "Bởi",
@@ -3275,7 +3275,7 @@
       "login": "Tài khoản đăng nhập",
       "choose": "Chọn tài khoản",
       "grant": "Cấp quyền",
-      "auditorsHelp": "Kiểm toán viên xem bằng chứng vòng lặp kiểm toán và gói kiểm toán của công ty này, chỉ đọc, cho đến khi bị thu hồi. Mỗi lần cấp và thu hồi đều được ghi nhận.",
+      "auditorsHelp": "Kiểm toán viên xem bằng chứng vòng lặp kiểm toán và gói kiểm toán của [[legalEntity.oneLower]] này, chỉ đọc, cho đến khi bị thu hồi. Mỗi lần cấp và thu hồi đều được ghi nhận.",
       "preparerClosedMode": "Cùng một tài khoản đã xử lý và đóng đợt lương",
       "preparerClosed": {
         "info": "Chỉ để thông tin (không tạo phát hiện)",
@@ -3284,14 +3284,14 @@
       "loosenHelp": "Khoảng thay đổi ngân hàng từ 3 đến 30 ngày và số tiền từ 100.00 đến 50,000.00. Khoảng ngắn hơn, số tiền cao hơn hoặc chuyển phát hiện thành thông tin là nới lỏng kiểm soát và cần quản trị viên tập đoàn. Mọi thay đổi đều có trong gói kiểm toán của tháng."
     },
     "auditor": {
-      "readOnly": "Bạn có quyền kiểm toán viên chỉ đọc với các công ty được liệt kê ở đây. Bạn có thể đọc bằng chứng và tải gói kiểm toán; bạn không thể thay đổi gì."
+      "readOnly": "Bạn có quyền kiểm toán viên chỉ đọc với các [[legalEntity.otherLower]] được liệt kê ở đây. Bạn có thể đọc bằng chứng và tải gói kiểm toán; bạn không thể thay đổi gì."
     },
     "acknowledged": {
       "label": "Dự kiến (xác nhận thường trực)",
       "scope": {
         "person": "cho người này",
         "group": "cho phòng ban của họ",
-        "company": "cho toàn công ty"
+        "company": "cho toàn [[legalEntity.oneLower]]"
       },
       "note": "Dự kiến (xác nhận thường trực): {reason}",
       "for": "Dự kiến",
