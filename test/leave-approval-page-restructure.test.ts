@@ -158,15 +158,20 @@ describe('assignment list rendering (template-manager)', () => {
 });
 
 describe('Approval Workflow page — two headed sections', () => {
-  it('heads section 1 Approval Template Creation and puts the template CRUD there', () => {
-    const s1 = page.indexOf("t('templateCreationTitle')");
+  it('heads section 1 with the template list and puts the template actions there', () => {
+    // d2736b4c — section 1 is the template LIST (the drawer manager and its "Approval Template Creation"
+    // heading are gone). Add / View / Edit / Copy / Preview are pages; the row forms post the same actions.
+    const s1 = page.indexOf("p('list.title')");
     const s2 = page.indexOf("t('assignmentTemplateTitle')");
     expect(s1).toBeGreaterThan(-1);
     expect(s2).toBeGreaterThan(s1);
     const section1 = page.slice(s1, s2);
-    expect(section1).toContain('<ApprovalTemplateManager');
-    expect(section1).toContain('saveTemplate: saveApprovalTemplateAction');
-    expect(section1).toContain('setDefault: setTenantDefaultTemplateAction');
+    expect(section1).not.toContain('<ApprovalTemplateManager');
+    expect(section1).toContain('<form action={setTenantDefaultTemplateAction}>');
+    expect(section1).toContain('<form action={setApprovalTemplateActiveAction}>');
+    expect(section1).toContain('<form action={deleteApprovalTemplateAction}>');
+    expect(section1).toContain('href={editTemplateHref(tpl.id)}');
+    expect(section1).toContain('href={copyTemplateHref(tpl.id)}');
     // Item 3 — the multi-step framing lives with template creation.
     expect(section1).toContain("t('multiStepNote')");
   });
@@ -235,7 +240,7 @@ describe('Approval Workflow page — two headed sections', () => {
   it('KEEPS the templates section, the assignment section, escalation, and the route itself', () => {
     // The item removed one section, not the screen. Stated positively so a later over-eager cleanup that
     // takes the rest of the page with it fails here rather than in production.
-    expect(page).toContain('<ApprovalTemplateManager');
+    expect(page).toContain("p('list.title')");
     expect(page).toContain('<ApprovalAssignmentManager');
     expect(page).toContain('<LeaveEscalationEditor');
     expect(fs.existsSync(path.join(ROOT, 'app/admin/leave-config/approval-chains/page.tsx'))).toBe(true);
@@ -397,8 +402,7 @@ describe('706d34e8 + a6fe37fc R4 — the matrix stays gone, and the read-out is 
 
 describe('i18n — new labels ship in all 6 locales', () => {
   const KEYS = [
-    'templateCreationTitle',
-    'templateCreationHint',
+    // d2736b4c — templateCreationTitle / templateCreationHint left with the drawer's section heading.
     'multiStepNote',
     'assignmentTemplateTitle',
     'assignmentTemplateHint',

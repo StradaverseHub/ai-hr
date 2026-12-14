@@ -640,6 +640,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12330,when:1795495008930,tag:'8930_personnel_details_export'},
  // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable: one read-only definer, no table.
  {idx:12340,when:1795495008940,tag:'8940_account_access_reasons'},
+ // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
+ {idx:12370,when:1795495008970,tag:'8970_leave_approval_cc'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -732,6 +734,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
  '8920_employment_status_confirmation':'001651d87ff01bcab893edb4eb0b2741aaedc1880bbb36b3aaea4dd179909770',
  '8930_personnel_details_export':'0da718ed447a75a5e866ff3aa110ef50c8753a89446dcd4b764219c4c4cd19e1',
+ '8970_leave_approval_cc':'cf1af32fbae3aa699d64891a64af5266cb54a7f0064812bcde5996ce8d5582f0',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
  '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',

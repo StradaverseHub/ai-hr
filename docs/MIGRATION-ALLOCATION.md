@@ -1,3 +1,28 @@
+# Board d2736b4c: leave approval CC (renumbered from 8810), 14 December 2026
+
+Reserve `8970_leave_approval_cc`, journal index `12370`, timestamp `1795495008970`, SQL SHA-256
+`cf1af32fbae3aa699d64891a64af5266cb54a7f0064812bcde5996ce8d5582f0`. Renumbered from `8810_leave_approval_cc` (index
+`12210`, reserved 9 December 2026 on main `5b8d1ef6a2`, never merged or installed; now released) because main's journal
+now ends at `8910_overtime_line_quantity` (index `12310`) and a lower number arriving after 8910 would be silently
+skipped. Only the file name and the header comment changed; the statements are byte-identical to the 8810 reservation.
+Self-allocated on main `5db1156bde` during the 14 December builder round (claim recorded in the round's shared notes);
+competing reservations still below the watermark (`8710`, `8730`, `8750`, `8770`, `8790`, `8890`) are being renumbered
+by their own branches. No migration from 8690 to 8910 touches `leave_request`, `leave_approval_template`, `domain_event`
+triggers or the identity-email relay, and 8970 restates no existing function. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Two columns with constant defaults (no table rewrite): `leave_approval_template.cc` and `leave_request.approval_cc`
+(jsonb arrays, default `'[]'`), each with a plain shape CHECK that scans its table once inside the migration (every
+existing row holds the default). Their only writers are `core/leave-approval-template.ts` (template CC sources) and
+`core/leave.ts` (the recipients frozen at submission, copied on edit and split). Brief locks, bounded by a 5-second lock
+timeout. One new table, `leave_approval_cc_delivery`, with RLS on, no grant but SELECT to `ai_hr_app`, and an admin read
+rule that reads the administrator's companies once per statement (`admin_company_ids()` InitPlan; timing test
+registered in `test/read-cost-ratchets/policy-rewrite-evidence.json`). An AFTER INSERT trigger on `domain_event` queues
+rows for six leave decision events; it writes nothing for any other event. New owner functions: the claim, and the
+relay's target/start/finish with `internal_auth_*` wrappers for the embedded login. The standalone identity-email agent
+needs its installation grant step re-run before it reports the capability; until then rows stay pending. No data
+change. This entry carries no deployment authority.
+
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256

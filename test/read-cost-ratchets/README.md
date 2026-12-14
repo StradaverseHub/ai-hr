@@ -41,3 +41,10 @@ converted, and is then removed like any other entry.
   (PR 475) on 14 December 2026 while it was gated for staging, and no set-based admin-scope reader outside the
   primitive list exists yet (ADR access-primitive sweep, Part 1 point 2). Owner decision, 14 December 2026: "Grant 467
   exception". Convert it with `app.account_management_subject` when the memoised administration scope lands.
+- `function-authority.json`: `app.leave_approval_cc_claim(uuid,uuid[]) | admin_company_ids` (board d2736b4c part 1,
+  migration 8970, PR 476). The CC delivery sweep reads the dispatcher's administered companies once per call, not
+  once per row, and keeps the exact `is_admin_for` answer for the dispatcher session's grants (the 7210 Workforce
+  set reader answers a different question). Main gained this ratchet (PR 475) on 14 December 2026 after the function was
+  built, and no set-based admin-scope reader outside the primitive list exists yet (access-primitive sweep, Part 1
+  point 2). Owner decision, 14 December 2026: "Go with A" (option A of the d2736b4c ratchet fix). Convert it when the
+  memoised administration scope lands.

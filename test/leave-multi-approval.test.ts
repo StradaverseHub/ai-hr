@@ -142,7 +142,9 @@ describe('ADR-0038 2B-1 — multi-level leave approval', () => {
    * nothing, which is why the test writes a real one-step policy instead.
    */
   it('a company on a ONE-step chain keeps single-step approval', async () => {
-    await setLeaveApprovalPolicy(adminCtx(b), { companyId: b.companyId, levels: ['hr_admin'] });
+    // d2736b4c: a one-level plain Direct Superior chain is the no-step shape; any other one level writes its
+    // one step (still one decision). Direct Superior is the chain that keeps the shape this case pins.
+    await setLeaveApprovalPolicy(adminCtx(b), { companyId: b.companyId, levels: ['direct_manager'] });
     const { leaveRequestId } = await request('2026-07-06');
     expect(await stepsFor(leaveRequestId)).toHaveLength(0);
     const decided = await decideLeave(adminCtx(b), { leaveRequestId, decision: 'approved' });

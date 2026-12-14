@@ -19,6 +19,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import {
+  employment,
   employmentTypeEnum,
   entitlementEligibilityRule,
   gradeGroup,
@@ -34,6 +35,7 @@ import {
   type LeaveLevelKind,
 } from './leave-approval-policy';
 import { narrowedOrgCriteriaAxes, type OrgCriteria } from './org-criteria';
+import { LeaveCcConfigError, parseLeaveCcSources, storedLeaveCcSources, type LeaveCcSource } from '../lib/leave-approval-cc';
 
 type EmploymentType = (typeof employmentTypeEnum.enumValues)[number];
 
@@ -48,6 +50,12 @@ export type ApprovalTemplate = {
   active: boolean;
   /** How many active leave_approval_policy rows currently reference this template. */
   assignedCount: number;
+  /** d2736b4c — the CC sources copied on each decision (Direct Superior and/or selected employees). */
+  cc: LeaveCcSource[];
+  /** d2736b4c — "Used by": the leave types the active rules naming this template cover, and whether any
+   *  of them covers every leave type (a rule with no leave type). */
+  leaveTypeIds: string[];
+  allLeaveTypes: boolean;
 };
 
 export type ApprovalTemplateInput = {
@@ -57,6 +65,8 @@ export type ApprovalTemplateInput = {
    *  `unknown[]` because it arrives from a FORM: `sanitizeApprovalLevels` is the one place that decides
    *  what a posted level means, and a narrower type here would only move that decision to the caller. */
   levels: unknown[];
+  /** d2736b4c — CC sources as posted; omitted keeps none. Validated by parseLeaveCcSources. */
+  cc?: unknown[];
 };
 
 /**
@@ -101,9 +111,78 @@ function cleanTemplate(p: ApprovalTemplateInput) {
     throw new ApprovalTemplateRefusedError('Every approval level needs an approver — choose a person for any named-approver step');
   }
   const description = p.description?.trim() ? p.description.trim() : null;
+  let cc: LeaveCcSource[];
+  try {
+    cc = parseLeaveCcSources(p.cc ?? []);
+  } catch (e) {
+    if (e instanceof LeaveCcConfigError) throw new ApprovalTemplateRefusedError(e.message);
+    throw e;
+  }
   // Stored through `serializeApprovalLevels`: a dynamic level goes back as a bare string, so every row
   // written before r293 round-trips byte-identically and the template needed no migration.
-  return { name, description, levels, stored: serializeApprovalLevels(levels) };
+  return { name, description, levels, stored: serializeApprovalLevels(levels), cc };
+}
+
+/** d2736b4c — every selected CC employee must be a record this administrator can read in the tenant. */
+async function assertCcEmployeesVisibleTx(tx: Tx, cc: readonly LeaveCcSource[]) {
+  const ids = [...new Set(cc.flatMap((x) => (x.kind === 'specific_employee' ? [x.employmentId] : [])))];
+  if (!ids.length) return;
+  const rows = await tx.select({ id: employment.id }).from(employment).where(inArray(employment.id, ids));
+  if (rows.length !== ids.length) throw new ApprovalTemplateRefusedError('A CC recipient is not an employee you can choose');
+}
+
+/** d2736b4c — what the "Used by" column and the Make inactive / Delete refusals read: per template, the
+ *  active rules naming it and the leave types they cover. One statement for the whole tenant. */
+const usageColumns = {
+  assignedCount: sql<number>`(
+    select count(*)::int from leave_approval_policy p
+    where p.template_id = ${leaveApprovalTemplate.id} and p.active = true
+  )`,
+  leaveTypeIds: sql<string[] | null>`(
+    select array_agg(distinct p.leave_type_id::text order by p.leave_type_id::text) from leave_approval_policy p
+    where p.template_id = ${leaveApprovalTemplate.id} and p.active = true and p.leave_type_id is not null
+  )`,
+  allLeaveTypes: sql<boolean>`exists (
+    select 1 from leave_approval_policy p
+    where p.template_id = ${leaveApprovalTemplate.id} and p.active = true and p.leave_type_id is null
+  )`,
+};
+
+type TemplateRow = {
+  id: string; name: string; description: string | null; levels: unknown; isTenantDefault: boolean; active: boolean;
+  cc: unknown; assignedCount: number | null; leaveTypeIds: string[] | null; allLeaveTypes: boolean | null;
+};
+function templateFromRow(r: TemplateRow): ApprovalTemplate {
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    levels: sanitizeApprovalLevels(r.levels),
+    isTenantDefault: r.isTenantDefault,
+    active: r.active,
+    assignedCount: Number(r.assignedCount ?? 0),
+    cc: storedLeaveCcSources(r.cc),
+    leaveTypeIds: r.leaveTypeIds ?? [],
+    allLeaveTypes: r.allLeaveTypes === true,
+  };
+}
+const templateSelection = {
+  id: leaveApprovalTemplate.id,
+  name: leaveApprovalTemplate.name,
+  description: leaveApprovalTemplate.description,
+  levels: leaveApprovalTemplate.levels,
+  isTenantDefault: leaveApprovalTemplate.isTenantDefault,
+  active: leaveApprovalTemplate.active,
+  cc: leaveApprovalTemplate.cc,
+  ...usageColumns,
+};
+
+/** d2736b4c — one template, for the View and Edit pages. Null when it does not exist in this tenant. */
+export async function getApprovalTemplate(ctx: SessionContext, id: string): Promise<ApprovalTemplate | null> {
+  return withTenant(ctx, async (tx) => {
+    const [row] = await tx.select(templateSelection).from(leaveApprovalTemplate).where(eq(leaveApprovalTemplate.id, id)).limit(1);
+    return row ? templateFromRow(row) : null;
+  });
 }
 
 /** SQL predicate isolating a template ASSIGNMENT row: the org-chart dims stay wildcard, while the dims the
@@ -137,29 +216,10 @@ function assignmentBucketFilter(
 export async function listApprovalTemplates(ctx: SessionContext): Promise<ApprovalTemplate[]> {
   return withTenant(ctx, async (tx) => {
     const rows = await tx
-      .select({
-        id: leaveApprovalTemplate.id,
-        name: leaveApprovalTemplate.name,
-        description: leaveApprovalTemplate.description,
-        levels: leaveApprovalTemplate.levels,
-        isTenantDefault: leaveApprovalTemplate.isTenantDefault,
-        active: leaveApprovalTemplate.active,
-        assignedCount: sql<number>`(
-          select count(*)::int from leave_approval_policy p
-          where p.template_id = ${leaveApprovalTemplate.id} and p.active = true
-        )`,
-      })
+      .select(templateSelection)
       .from(leaveApprovalTemplate)
       .orderBy(sql`${leaveApprovalTemplate.active} desc`, sql`lower(${leaveApprovalTemplate.name})`);
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      description: r.description,
-      levels: sanitizeApprovalLevels(r.levels),
-      isTenantDefault: r.isTenantDefault,
-      active: r.active,
-      assignedCount: Number(r.assignedCount ?? 0),
-    }));
+    return rows.map(templateFromRow);
   });
 }
 
@@ -295,11 +355,12 @@ export async function createApprovalTemplate(ctx: SessionContext, p: ApprovalTem
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await assertCcEmployeesVisibleTx(tx, c.cc);
     let row: { id: string };
     try {
       [row] = await tx
         .insert(leaveApprovalTemplate)
-        .values({ tenantId: ctx.tenantId, name: c.name, description: c.description, levels: c.stored })
+        .values({ tenantId: ctx.tenantId, name: c.name, description: c.description, levels: c.stored, cc: c.cc })
         .returning({ id: leaveApprovalTemplate.id });
     } catch (e) {
       if (isUniqueViolation(e)) throw new ApprovalTemplateRefusedError('A template with that name already exists');
@@ -311,7 +372,7 @@ export async function createApprovalTemplate(ctx: SessionContext, p: ApprovalTem
       aggregateId: row.id,
       eventType: 'leave-approval-template.created',
       actor: actorOf(ctx),
-      payload: { name: c.name, description: c.description, levels: c.levels },
+      payload: { name: c.name, description: c.description, levels: c.levels, cc: c.cc },
     });
     // r304 — the name AS STORED (whitespace-collapsed by cleanTemplate) comes back with the id, so the
     // "<name> created" confirmation names what was saved, not what was typed.
@@ -326,15 +387,16 @@ export async function updateApprovalTemplate(ctx: SessionContext, id: string, p:
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
     const [before] = await tx
-      .select({ levels: leaveApprovalTemplate.levels, name: leaveApprovalTemplate.name })
+      .select({ levels: leaveApprovalTemplate.levels, name: leaveApprovalTemplate.name, cc: leaveApprovalTemplate.cc })
       .from(leaveApprovalTemplate)
       .where(eq(leaveApprovalTemplate.id, id))
       .limit(1);
     if (!before) throw new ApprovalTemplateRefusedError('Template not found');
+    await assertCcEmployeesVisibleTx(tx, c.cc);
     try {
       await tx
         .update(leaveApprovalTemplate)
-        .set({ name: c.name, description: c.description, levels: c.stored, updatedAt: sql`now()` })
+        .set({ name: c.name, description: c.description, levels: c.stored, cc: c.cc, updatedAt: sql`now()` })
         .where(eq(leaveApprovalTemplate.id, id));
     } catch (e) {
       if (isUniqueViolation(e)) throw new ApprovalTemplateRefusedError('A template with that name already exists');
@@ -348,7 +410,7 @@ export async function updateApprovalTemplate(ctx: SessionContext, id: string, p:
       aggregateId: id,
       eventType: 'leave-approval-template.updated',
       actor: actorOf(ctx),
-      payload: { before: { name: before.name, levels: sanitizeLevels(before.levels) }, after: c },
+      payload: { before: { name: before.name, levels: sanitizeLevels(before.levels), cc: storedLeaveCcSources(before.cc) }, after: c },
     });
     return { id, name: c.name };
   });
@@ -364,6 +426,7 @@ export async function duplicateApprovalTemplate(ctx: SessionContext, id: string)
         name: leaveApprovalTemplate.name,
         description: leaveApprovalTemplate.description,
         levels: leaveApprovalTemplate.levels,
+        cc: leaveApprovalTemplate.cc,
       })
       .from(leaveApprovalTemplate)
       .where(eq(leaveApprovalTemplate.id, id))
@@ -386,6 +449,8 @@ export async function duplicateApprovalTemplate(ctx: SessionContext, id: string)
         // The duplicate copies the levels VERBATIM, named approvers included: a copy that silently
         // dropped the person would look like the original in the list and route somewhere else.
         levels: serializeApprovalLevels(sanitizeApprovalLevels(src.levels)),
+        // d2736b4c — and its CC sources, for the same reason.
+        cc: storedLeaveCcSources(src.cc),
         isTenantDefault: false,
       })
       .returning({ id: leaveApprovalTemplate.id });
@@ -416,6 +481,8 @@ export async function setApprovalTemplateActive(ctx: SessionContext, id: string,
       if (Number(ref?.n ?? 0) > 0) {
         throw new Error('Reassign the leave types using this template before deactivating it');
       }
+      // d2736b4c — the organisation default is used by every leave type no rule covers, so it is in use too.
+      await refuseTenantDefaultTx(tx, id, 'Choose another organisation default before making this template inactive');
     }
     await tx
       .update(leaveApprovalTemplate)
@@ -434,6 +501,15 @@ export async function setApprovalTemplateActive(ctx: SessionContext, id: string,
   });
 }
 
+async function refuseTenantDefaultTx(tx: Tx, id: string, message: string) {
+  const [row] = await tx
+    .select({ isDefault: leaveApprovalTemplate.isTenantDefault })
+    .from(leaveApprovalTemplate)
+    .where(eq(leaveApprovalTemplate.id, id))
+    .limit(1);
+  if (row?.isDefault) throw new Error(message);
+}
+
 export async function deleteApprovalTemplate(ctx: SessionContext, id: string) {
   ctx={...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(grant=>({...grant}))};
   return withTenant(ctx, async (tx) => {
@@ -448,6 +524,7 @@ export async function deleteApprovalTemplate(ctx: SessionContext, id: string) {
     if (Number(ref?.n ?? 0) > 0) {
       throw new Error('This template is still assigned — unassign it everywhere, then delete');
     }
+    await refuseTenantDefaultTx(tx, id, 'Choose another organisation default before deleting this template');
     await tx.delete(leaveApprovalTemplate).where(eq(leaveApprovalTemplate.id, id));
     await appendEvent(tx, {
       tenantId: ctx.tenantId,

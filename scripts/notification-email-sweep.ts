@@ -21,7 +21,7 @@ export function loadNotificationSweepModules(){return loaded??=loadModules();}
 /** One sweep pass on the given owner connection: 1 when anything failed, 0 otherwise. Shared by this CLI and the resident
  * process. It never exits or ends the pool, so the resident process keeps its connections warm between passes. */
 export async function runNotificationSweepPass(owner:SweepOwner):Promise<number>{
- const [{loadSweepScope,describeSkips},{resolveEntitlementsTx,isModuleEnabled},{sweepOnboarding,refreshOnboardingPersonnel,v9Sweep,v9DeliverEmails,sweepResignationJourneys},{sweepProbation},{sweepContractManagement},{sweepAssessmentReminders},{dispatchNotificationsFromSweep},{deliverNotificationEmails,deliverAttendanceCcEmails},{deliverLetterEmailsFromSweep},{sweepLetterAutomationFromSweep},{projectLetterNotificationsFromSweep},{createNoticeSweepAccess},{NOTIFICATION_ROLE_MISSING,notificationDowngradeReady},{startJobRun,completeJobRun,jobOutcome},{notificationProjectionCounters,recordCommittedProjectionBatch,NOTIFICATION_PROJECTION_JOB_KEY},{drainNotificationProjection},{readNotificationProjectionBacklog},{deliverAutomationEmails},{sweepProbationEmailHolds},{deliverCandidateEmails}]=await loadNotificationSweepModules();
+ const [{loadSweepScope,describeSkips},{resolveEntitlementsTx,isModuleEnabled},{sweepOnboarding,refreshOnboardingPersonnel,v9Sweep,v9DeliverEmails,sweepResignationJourneys},{sweepProbation},{sweepContractManagement},{sweepAssessmentReminders},{dispatchNotificationsFromSweep},{deliverNotificationEmails,deliverAttendanceCcEmails,deliverLeaveCcEmails},{deliverLetterEmailsFromSweep},{sweepLetterAutomationFromSweep},{projectLetterNotificationsFromSweep},{createNoticeSweepAccess},{NOTIFICATION_ROLE_MISSING,notificationDowngradeReady},{startJobRun,completeJobRun,jobOutcome},{notificationProjectionCounters,recordCommittedProjectionBatch,NOTIFICATION_PROJECTION_JOB_KEY},{drainNotificationProjection},{readNotificationProjectionBacklog},{deliverAutomationEmails},{sweepProbationEmailHolds},{deliverCandidateEmails}]=await loadNotificationSweepModules();
  let failed=0,tenantsProcessed=0,tenantsFailed=0,tenantsSkipped=0,fatal=false;
  const counters=notificationProjectionCounters();let run:StartedJobRun|undefined;
  // The old accepted-artifact interface does not cover this worker. Do not infer identity from cwd,
@@ -75,13 +75,13 @@ export async function runNotificationSweepPass(owner:SweepOwner):Promise<number>
      }
     }catch{throw new Error('Notification projection failed.');}
     finally{await observeBacklog(ctx);}
-    const delivered=await deliverNotificationEmails(ctx,undefined,{noticeSweep}),attendanceCc=await deliverAttendanceCcEmails(ctx);
+    const delivered=await deliverNotificationEmails(ctx,undefined,{noticeSweep}),attendanceCc=await deliverAttendanceCcEmails(ctx),leaveCc=await deliverLeaveCcEmails(ctx);
     counters.emailAttempted+=delivered.attempted;counters.emailSkipped+=delivered.skipped;
     if(delivered.unavailable||attendanceCc.unavailable)counters.emailUnavailableTenants++;
-    if(delivered.cappedOut||attendanceCc.cappedOut)counters.emailCappedTenants++;
+    if(delivered.cappedOut||attendanceCc.cappedOut||leaveCc.cappedOut)counters.emailCappedTenants++;
     if(letters.failed>0||letterMail.failed>0)failed++;
     // Outcome details live in the delivery log. No addresses, frozen HR text, credentials or raw SMTP errors.
-    console.log(JSON.stringify({tenantId:tenant.id,projected:projected?.created??'blocked',letters,letterMail,...delivered,attendanceCc,ms:Date.now()-startedAt}));
+    console.log(JSON.stringify({tenantId:tenant.id,projected:projected?.created??'blocked',letters,letterMail,...delivered,attendanceCc,leaveCc,ms:Date.now()-startedAt}));
    }catch{if(!projectionSettled)counters.projectionFailedTenants++;failed++;console.error('Workflow email sweep failed for tenant '+tenant.id+' after '+(Date.now()-startedAt)+'ms');}
    finally{if(failed>failuresBefore)tenantsFailed++;}
   }
