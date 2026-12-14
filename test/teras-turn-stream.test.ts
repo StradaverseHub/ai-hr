@@ -45,11 +45,11 @@ vi.mock('next-intl/server',async()=>{
   getTranslations:async(arg?:string|{namespace?:string})=>createTranslator({locale:'en',messages:enWithAiCentre as never,namespace:(typeof arg==='string'?arg:arg?.namespace) as never})};
 });
 
-import {and,count,desc,eq} from 'drizzle-orm';
+import {and,count,desc,eq,sql} from 'drizzle-orm';
 import * as schema from '../db/schema';
 import {terasOutcomeRecord} from '../db/teras-schema';
 import {terasChat} from '../db/teras-chat-schema';
-import type {SessionContext} from '../db/client';
+import {withTenant,type SessionContext} from '../db/client';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee} from '../core/org';
 import {setWorkerSwitch} from '../core/agent-registry/controls';
@@ -71,7 +71,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {seedGuides} from '../db/seed-guides';
 import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 import {buildScaleFixture} from './helpers/ai-centre-scale-fixture';
-import {observeStatements} from './helpers/statement-observer';
+import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,seedEntitlement,setModule,type Base} from './harness';
 
 const RUNS=30,FIRST_EVENT_P95_MS=300,SIMPLE_ANSWER_P95_MS=700,RECHECK_STATEMENTS=2;
@@ -178,6 +178,47 @@ const SLOW_REPLY=['Your leave balances are listed on your Leave page.','Open it 
 type Frames=string[];
 const framesOf=(stack:string|undefined):Frames=>(stack??'').split('\n').map(line=>line.trim()).filter(line=>/\/(core|app|lib|components)\//.test(line)&&!line.includes('node_modules'))
  .map(line=>line.replace(/^at /,'').replace(/\(?\/[^ ]*\/(core|app|lib|components)\//,'$1/').replace(/\)$/,'')).slice(0,7);
+/** PROBE: the AI control context's company query (app._ai_control_context_policy_facts), as its SECURITY DEFINER owner runs
+ * it for the employee: its time, and its plan under a custom and a generic plan; plus the planner statistics of the
+ * tables it reads. The employee's own identity GUCs are captured from a real withTenant and replayed as the owner. */
+const COMPANY_QUERY=(tid:string)=>`WITH navigation_visible AS MATERIALIZED(SELECT unnest(app.visible_employment_ids()) AS id)
+ SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}') AS ids FROM company c WHERE c.tenant_id=${tid}
+ AND(app.is_admin_for(c.id) OR EXISTS(SELECT 1 FROM employment e JOIN navigation_visible v ON v.id=e.id
+ WHERE e.tenant_id=${tid} AND e.company_id=c.id AND app.can_see_employment(e.id)))`;
+type PlanRow={'Node Type':string;'Relation Name'?:string;'Function Name'?:string;'CTE Name'?:string;'Actual Rows'?:number;'Actual Loops'?:number;'Actual Total Time'?:number;
+ 'Plan Rows'?:number;'Total Cost'?:number;Filter?:string;'Join Filter'?:string;'Hash Cond'?:string;'Index Cond'?:string;'Subplan Name'?:string;Plans?:PlanRow[]};
+const planTree=(node:PlanRow,depth=0):string[]=>[' '.repeat(depth)+[node['Node Type'],node['Relation Name']??node['CTE Name']??node['Function Name']??'',node['Subplan Name']??'',
+ 'rows='+node['Actual Rows']+'x'+node['Actual Loops'],'est='+node['Plan Rows'],'cost='+Math.round(node['Total Cost']??0),'ms='+Math.round((node['Actual Total Time']??0)*(node['Actual Loops']??1)),
+ (node.Filter??node['Join Filter']??node['Hash Cond']??node['Index Cond']??'').slice(0,160)].join(' '),...(node.Plans??[]).flatMap(child=>planTree(child,depth+1))];
+async function planProbe(label:string){
+ const captured=await observeStatements(()=>withTenant(people.employee,tx=>tx.execute(sql`select 1`)));
+ const identity=captured.statements.find(row=>isIdentityStatement(row.sql))!;
+ const out:Record<string,unknown>={label};
+ await owner.client.begin(async tx=>{
+  await tx.unsafe(identity.sql,identity.params as never[]);
+  out.settings=await tx.unsafe(`select current_setting('jit') as jit,current_setting('plan_cache_mode') as plan_cache_mode,current_user as role,app.current_user_id() as uid`);
+  const started=performance.now();await tx.unsafe(`select count(*) from (${COMPANY_QUERY('app.current_tenant_id()')}) q`);out.directMs=Math.round(performance.now()-started);
+  const t1=performance.now();out.visible=await tx.unsafe(`select cardinality(app.visible_employment_ids()) as n`);out.visibleMs=Math.round(performance.now()-t1);
+  const explained=async(key:string,text:string)=>{try{await tx.savepoint(async sp=>{
+   const [row]=await sp.unsafe(`explain (analyze, format json) ${text}`);
+   const plan=(row as Record<string,unknown>)['QUERY PLAN'] as [{Plan:PlanRow;'Execution Time':number;'Planning Time':number}];
+   out[key]={executionMs:Math.round(plan[0]['Execution Time']),planningMs:Math.round(plan[0]['Planning Time']),tree:planTree(plan[0].Plan).slice(0,40)};});}
+   catch(error){out[key]={error:String(error).slice(0,300)};}};
+  await explained('literal',COMPANY_QUERY('app.current_tenant_id()'));
+  try{await tx.savepoint(async sp=>{await sp.unsafe(`prepare probe_company_query(uuid) as ${COMPANY_QUERY('$1')}`);});
+   for(const mode of ['force_custom_plan','force_generic_plan']){
+    await tx.unsafe(`select set_config('plan_cache_mode','${mode}',true)`);
+    await explained(mode,`execute probe_company_query(app.current_tenant_id())`);
+   }
+   await tx.unsafe(`deallocate probe_company_query`);
+  }catch(error){out.prepare={error:String(error).slice(0,300)};}
+  out.stats=await tx.unsafe(`select relname,n_live_tup,n_mod_since_analyze,autoanalyze_count,analyze_count,
+    round(extract(epoch from clock_timestamp()-last_autoanalyze))::int as autoanalyzed_s_ago,round(extract(epoch from clock_timestamp()-last_analyze))::int as analyzed_s_ago
+   from pg_stat_user_tables where relname in ('employment','company','app_user','ai_model_run','role_assignment','person') order by relname`);
+  out.backends=await tx.unsafe(`select pid,round(extract(epoch from clock_timestamp()-backend_start)*1000)::int as age_ms,state,usename from pg_stat_activity where datname=current_database() order by pid`);
+ }).catch(error=>{out.error=String(error).slice(0,400);});
+ process.stdout.write('PLANPROBE '+JSON.stringify(out)+'\n');
+}
 async function probed<T>(label:string,work:()=>Promise<T>):Promise<T>{
  const t0=performance.now(),txs:unknown[]=[],busy=new Map<string,Record<string,unknown>>(),blockers=new Map<string,Record<string,unknown>>();let on=true,samples=0;
  const g=globalThis as {__aihrPerfBeginTransaction?:(poolMax:number)=>{acquired:()=>void;finished:()=>void}};const prior=g.__aihrPerfBeginTransaction;
@@ -187,7 +228,8 @@ async function probed<T>(label:string,work:()=>Promise<T>):Promise<T>{
  const loop=(async()=>{while(on){samples++;
   const rows=await owner.client`select a.pid,a.state,a.wait_event_type as wtype,a.wait_event as wevent,
     round(extract(epoch from clock_timestamp()-a.query_start)*1000)::int as ms,round(extract(epoch from clock_timestamp()-a.xact_start)*1000)::int as xact_ms,
-    pg_blocking_pids(a.pid) as blockers,left(regexp_replace(a.query,'\s+',' ','g'),240) as query
+    pg_blocking_pids(a.pid) as blockers,left(regexp_replace(a.query,'[[:space:]]+',' ','g'),240) as query,
+    round(extract(epoch from clock_timestamp()-a.backend_start)*1000)::int as backend_age_ms
    from pg_stat_activity a where a.datname=current_database() and a.pid<>pg_backend_pid() and a.state<>'idle'
     and (a.wait_event_type='Lock' or clock_timestamp()-a.query_start>interval '200 milliseconds')`.catch(error=>[{error:String(error)}] as never[]);
   for(const row of rows as unknown as Record<string,unknown>[]){
@@ -195,7 +237,7 @@ async function probed<T>(label:string,work:()=>Promise<T>):Promise<T>{
    if(!was||Number(row.ms)>Number(was.ms))busy.set(key,{...row,at:Math.round(performance.now()-t0),firstAt:was?.firstAt??Math.round(performance.now()-t0)});
    const ids=(row.blockers as number[]|undefined)??[];
    if(ids.length){const held=await owner.client`select a.pid,a.state,round(extract(epoch from clock_timestamp()-a.xact_start)*1000)::int as xact_ms,
-     round(extract(epoch from clock_timestamp()-a.query_start)*1000)::int as ms,left(regexp_replace(a.query,'\s+',' ','g'),240) as query,
+     round(extract(epoch from clock_timestamp()-a.query_start)*1000)::int as ms,left(regexp_replace(a.query,'[[:space:]]+',' ','g'),240) as query,
      (select json_agg(json_build_object('mode',l.mode,'granted',l.granted,'classid',l.classid,'objid',l.objid)) from pg_locks l where l.pid=a.pid and l.locktype='advisory') as advisory
      from pg_stat_activity a where a.pid = any(${ids})`.catch(error=>[{error:String(error)}] as never[]);
     for(const blocker of held as unknown as Record<string,unknown>[]){const bkey=blocker.pid+'|'+String(blocker.query).slice(0,120),bwas=blockers.get(bkey);
@@ -460,6 +502,7 @@ describe('the turn ending early',()=>{
 
 describe('the server\'s time and reads, at the shape of a real group',()=>{
  it('writes the first event and the last word of a simple answer within the proposed limits at p95 over 30 runs',()=>probed('p95',async()=>{
+  await planProbe('before-p95');
   await ready();
   const SCENARIOS=[
    {id:'hello.1-step',persona:'employee' as const,question:'Hello',steps:[final('Hello. Ask me about your leave, payslips or how to do something.','social')]},
@@ -491,6 +534,7 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
  }),600_000);
 
  it('reads no more through the route than the chat command does for the same turn',()=>probed('route-vs-command',async()=>{
+  await planProbe('before-route');
   await ready();
   const steps=[call('my_leave_balances'),final('Your leave balances are listed on your Leave page.')];
   for(const persona of ['employee','group'] as const){
@@ -513,6 +557,7 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
  }),300_000);
 
  it('budgets the stop recheck: one indexed read of the stop row at most once a second while words are sent, counted on the trace',()=>probed('stop-recheck-budget',async()=>{
+  await planProbe('before-budget');
   await ready();
   const question='How much annual leave do I have?';
   const steps=[call('my_leave_balances'),final(SLOW_REPLY)];
@@ -522,7 +567,9 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
    vi.restoreAllMocks();expect(run.result.turnId).not.toBeNull();
    return{run,timing:(await traceOf(run.result.turnId!))!.budgets.timing as StreamTiming};};
   script(steps);await routeTurn(people.employee,question);vi.restoreAllMocks();// warm, unmeasured
+  await planProbe('after-budget-warm');
   const fast=await measured({}),slow=await measured({fragmentDelayMs:80});
+  await planProbe('after-budget');
   // The AI Centre's own checks (the Access lock, the running check, each function) are the gateway's.
   const controls=(run:{statements:readonly {sql:string}[]})=>run.statements.filter(row=>/advisory|ai_centre_assert_running|ai_centre_read_allowed/.test(row.sql)).length;
   out({key:'stop-recheck',fast:measuredShape(fast),slow:measuredShape(slow),
