@@ -301,10 +301,10 @@ describe('the slice is additive',()=>{
   expect(readFileSync(root+'scripts/ai-retention-runner.ts','utf8').match(/core\/checkpoint\/[a-z-]+/g)).toEqual(['core/checkpoint/expiry']);
  });
  it('the catalogue\'s only run-time caller is the agent runner of slice S4',()=>{
-  const runner=(file:string)=>file.startsWith('core/agent-run/');
-  const result=runImportRatchet({root,scan,boundary:'core/tool-catalogue',allowedImporters:file=>catalogue(file)||runner(file),allowlist:[]});
-  expect(result.violations,'core/tool-catalogue gained a run-time importer other than the agent runner (core/agent-run).').toEqual([]);
-  expect(result.importers.filter(runner).sort(),'the agent runner reaches the catalogue from its runner and its grant only').toEqual(['core/agent-run/grant.ts','core/agent-run/runner.ts']);
+  // Importers outside the catalogue itself: the agent runner (its runner and its grant) and nothing else.
+  const result=runImportRatchet({root,scan,boundary:'core/tool-catalogue',allowedImporters:catalogue,allowlist:[]});
+  expect([...result.importers].sort(),'core/tool-catalogue gained a run-time importer other than the agent runner (core/agent-run/grant.ts, runner.ts).')
+   .toEqual(['core/agent-run/grant.ts','core/agent-run/runner.ts']);
  });
  it('the harness, the Teras wiring and the app import none of them',()=>{
   const live=['core/harness','core/teras-wiring','app'];

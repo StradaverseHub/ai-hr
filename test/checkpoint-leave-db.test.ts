@@ -18,9 +18,13 @@
  *  9. The owner's date gate for asking dates back is read at prepare; a refusal that names no subject employment keeps
  *     no input in its digest.
  * 10. Two real connections on a real Leave owner: a double submit writes one request, and a stop during a confirm
- *     waits for that confirm, after which a confirm is refused as ai_stopped. */
+ *     waits for that confirm, after which a confirm is refused as ai_stopped.
+ * 11. The path's own AI checks on a real owner whose preview reads no pause (leave.decide_request): an AI Centre stop
+ *     after prepare is refused by the path's own check, and a pause of the Assistant feature alone by the server's AI
+ *     gate (aiGateTx), each recorded as ai_stopped with nothing written. (The own-leave changes read the pause in their
+ *     preview, so their stop refusal in 10 is the owner's, not the path's.) */
 import {randomUUID} from 'node:crypto';
-import {eq} from 'drizzle-orm';
+import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
 import {z} from 'zod';
 import * as schema from '../db/schema';
@@ -30,13 +34,15 @@ import {grantAssistant} from '../core/assistant-grant';
 import {lockLeaveDependenciesWaitTx,requestLeave} from '../packs/leave/service';
 import {lockAccessConfigurationTx} from '../core/access-configuration-lock';
 import {setMandateStopSwitch} from '../core/mandates/mandates';
+import {setAiFeature} from '../core/ai-management';
+import {assertAiActionUnpausedTx} from '../core/ai-governance';
 import {changeIntentDigest} from '../core/checkpoint/path';
 import {CHECKPOINT_RULE_VERSION} from '../core/checkpoint/rule';
 import {signal} from './helpers/checkpoint-fixture';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {openToolSession,runTool,type FixedToolReply} from '../core/tool-catalogue';
 import {defineTool,revealHeld,toolByName,type HeldValue,type ToolContract,type ToolDefinition,type ToolOwner} from '../core/tool-contract';
-import {changeUndoUsable,confirmContractChange,prepareContractChange} from '../core/checkpoint/contract-path';
+import {changeUndoUsable,confirmContractChange,contractChangeSteps,prepareContractChange} from '../core/checkpoint/contract-path';
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
@@ -107,12 +113,12 @@ beforeAll(async()=>{
  outsider=await login(b,'Fictional Checkpoint Colleague Without Assistant','employee',false);
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:applicant.employmentId,managerEmploymentId:hr.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
  days=[weekdayAfter(todayInKualaLumpur())];
- while(days.length<9)days.push(weekdayAfter(days[days.length-1]));
- // Ten days in every leave year the fixture's dates touch, so no day becomes unpaid.
+ while(days.length<11)days.push(weekdayAfter(days[days.length-1]));
+ // Fourteen days in every leave year the fixture's dates touch, so no day becomes unpaid.
  for(const year of new Set(days.map(day=>day.slice(0,4)))){
   const effectiveOn=year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01';
   for(const who of [applicant,outsider])await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:who.employmentId,
-   leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn});
+   leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'14',effectiveOn});
  }
  requests.withdraw=await own(applicant,days[0],'Fictional withdrawn day');
  requests.stale=await own(applicant,days[1],'Fictional stale day');
@@ -277,7 +283,11 @@ describe('a Leave change through the checkpoint',()=>{
   const digestOf=(digested:unknown)=>changeIntentDigest({contract:'leave.apply',revision:1,ruleVersion:CHECKPOINT_RULE_VERSION,input:digested,
    companyId:null,subjectKind:null,subjectId:null,subjectEmploymentId:null});
   expect(row).toMatchObject({company_id:null,subject_employment_id:null});
-  expect(row.intent_digest).toBe(digestOf(null));
+  // Pinned, not recomputed by the code under test: sha256 of the canonical JSON
+  // {"companyId":null,"contract":"leave.apply","input":null,"revision":1,"ruleVersion":"checkpoint-rule:v1",
+  //  "subject":{"employmentId":null,"id":null,"kind":null},"v":1} (computed independently when this test was written).
+  expect(CHECKPOINT_RULE_VERSION).toBe('checkpoint-rule:v1');
+  expect(row.intent_digest).toBe('771b577188a39239ba009b047e30bbd4c22e591f30d1f6c4069ce6ae2bde6212');
   expect(row.intent_digest).not.toBe(digestOf(input));
  });
 
@@ -339,6 +349,58 @@ describe('undo, checked live',()=>{
   expect(changeUndoUsable(undoneWith('leave.cancel_own_request'),{subjectIsCaller:false})).toBe(true);
   expect(changeUndoUsable(undoneWith('leave.set_team_minimum'),{subjectIsCaller:false})).toBe(false);
   expect(changeUndoUsable(undoneWith('leave.no_such_contract'),{subjectIsCaller:false})).toBe(false);
+ });
+});
+
+describe('the path\'s own AI checks, on a real owner whose preview reads no pause (leave.decide_request)',()=>{
+ const group=():SessionContext=>({...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]});
+ /** A pending request of the applicant's with one HR step, and HR's "ask me" card to decide it. */
+ async function decideCard(day:string){
+  const request=await own(applicant,day,'Fictional day to decide');
+  await owner.db.delete(schema.leaveApprovalStep).where(eq(schema.leaveApprovalStep.leaveRequestId,request));
+  await owner.db.insert(schema.leaveApprovalStep).values({tenantId:b.tenantId,leaveRequestId:request,subjectEmploymentId:applicant.employmentId,stepIndex:0,approverKind:'hr_admin'});
+  const id=cardOf(await runTool(await sessionOf(hr),{name:'leave.decide_request',input:{leaveRequestId:request}}));
+  expect(await stored(id)).toMatchObject({state:'prepared',subject_id:request});
+  return {request,id};
+ }
+ const centreGeneration=async()=>(await withTenant(hr.ctx,tx=>tx.execute<{generation:number|null}>(sql`select app.ai_centre_assert_running(null) as generation`)))[0]?.generation??null;
+ /** The owner's own lock and preview for HR now, in a transaction of their own: whether the owner still says yes. */
+ const ownerSaysYes=async(request:string)=>{
+  const steps=contractChangeSteps(contract('leave.decide_request')),input=steps.parseInput({leaveRequestId:request});
+  return (await withTenant(hr.ctx,async tx=>{await steps.lockTx(tx,hr.ctx,input);return steps.previewTx(tx,hr.ctx,input);})).allowed;
+ };
+
+ it('refuses ai_stopped at the server\'s AI gate when only the Assistant feature is paused at confirm',async()=>{
+  const {request,id}=await decideCard(days[9]),before=await counts();
+  await setAiFeature(group(),'hr_assistant',false);
+  try{
+   // Non-vacuity: the Assistant feature alone is paused, the AI Centre runs (the path's own check passes) and the
+   // owner's preview still says yes: only the server's AI gate is left to refuse.
+   await expect(withTenant(hr.ctx,tx=>assertAiActionUnpausedTx(tx,hr.ctx,'hr_assistant'))).rejects.toMatchObject({reason:'paused'});
+   expect(await centreGeneration()).not.toBeNull();
+   expect(await ownerSaysYes(request)).toBe(true);
+   expect(await confirmContractChange(hr.ctx,contract('leave.decide_request'),id,randomUUID(),{decision:'approved'}))
+    .toMatchObject({outcome:'refused',reason:'ai_stopped',recorded:true,record:{state:'refused'}});
+  }finally{await setAiFeature(group(),'hr_assistant',true);}
+  expect(await stored(id)).toMatchObject({state:'refused',closed_reason:'ai_stopped',receipt_kind:null});
+  expect((await leaveRow(request)).status).toBe('pending');
+  expect(await counts()).toEqual(before);
+ });
+
+ it('refuses ai_stopped at the path\'s own AI Centre check when the AI Centre stopped after prepare',async()=>{
+  const {request,id}=await decideCard(days[10]),before=await counts();
+  await setMandateStopSwitch(hr.ctx,true,{reason:'Fictional stop before a decision'});
+  try{
+   // Non-vacuity: the AI Centre is stopped, and this owner's preview reads no pause and still says yes, so it is the
+   // path's own check that refuses.
+   expect(await centreGeneration()).toBeNull();
+   expect(await ownerSaysYes(request)).toBe(true);
+   expect(await confirmContractChange(hr.ctx,contract('leave.decide_request'),id,randomUUID(),{decision:'approved'}))
+    .toMatchObject({outcome:'refused',reason:'ai_stopped',recorded:true,record:{state:'refused'}});
+  }finally{await setMandateStopSwitch(hr.ctx,false);}
+  expect(await stored(id)).toMatchObject({state:'refused',closed_reason:'ai_stopped',receipt_kind:null});
+  expect((await leaveRow(request)).status).toBe('pending');
+  expect(await counts()).toEqual(before);
  });
 });
 

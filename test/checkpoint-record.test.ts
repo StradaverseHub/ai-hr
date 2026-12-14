@@ -7,7 +7,7 @@ import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vit
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {pgSqlState} from '../lib/db-error';
 import {erasePersonPii} from '../core/pdpa';
-import {confirmChange,prepareChange,type ChangeRun} from '../core/checkpoint/path';
+import {confirmChange,prepareChange} from '../core/checkpoint/path';
 import {
  adminChangeReviewsTx,changeReviewCardTx,changeReviewsToApproveTx,myChangeReviewsTx,nominateChangeReviewTx,type ChangeReviewPage,
 } from '../core/checkpoint/record';
@@ -16,7 +16,7 @@ import {runAiRetentionTick} from '../scripts/ai-retention-runner';
 import {closeAll,migrateTestDb,owner,resetDb} from './harness';
 import {observeStatements} from './helpers/statement-observer';
 import {
- ageReview,agentCtx,checkpointWorld,knobs,mandate,personRun,signal,storedReview,testOwner,testServer,
+ ageReview,agentCtx,checkpointWorld,knobs,mandateRunCard,personRun,signal,storedReview,testOwner,testServer,
  type CheckpointWorld,type OwnerKnobs,type Person,
 } from './helpers/checkpoint-fixture';
 
@@ -36,15 +36,14 @@ async function prepareAs(person:Person,o:OwnerKnobs=k){
  expect(prepared.record.state).toBe('prepared');
  return prepared.record.id;
 }
+/** A mandate run's card waiting on Bob, written by S4's acting step (test/helpers/agent-run-fixture.ts). */
 async function prepareForApprover(){
  k.decision=true;k.approvers=[{userId:world.bob.userId,source:'step_approver',stepId:randomUUID()}];
- const mandateId=await mandate(world.base.tenantId,world.alice);
- const run:ChangeRun={kind:'mandate',runId:randomUUID(),step:1,dial:'ask_first',outsideText:false,mandateId,mandate:'covers'};
- const prepared=await prepareChange(await agentCtx(world.base.tenantId),testServer(k),testOwner(k),run,
-  {employmentId:world.alice.employmentId,value:'fictional-approval'});
- expect(prepared.record.decision.answer).toBe('send_to_approver');
- k.decision=false;k.approvers=[];
- return prepared.record.id;
+ try{
+  const prepared=await mandateRunCard(world,k,world.alice,{employmentId:world.alice.employmentId,value:'fictional-approval'});
+  expect(prepared.record.decision.answer).toBe('send_to_approver');
+  return prepared.record.id;
+ }finally{k.decision=false;k.approvers=[];}
 }
 const state=(work:Promise<unknown>)=>work.then(()=>'ok',error=>pgSqlState(error)??String(error));
 
