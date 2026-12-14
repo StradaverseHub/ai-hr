@@ -2220,3 +2220,16 @@ Re-bound 14 December 2026 for the combined staging release of seven building ite
 Re-bound 14 December 2026 for the combined staging release of seven building items on the 7595a9c5 cut-over's new frozen commit (8950 with the Personnel overview Group Join Date relation, 2298225a1b), staging only, under the owner's standing 12 November 2026 approval. Exactly 28 digest literals move from `aedb0519740dc17a0f3d95032818740be326c9f0d713781326dce344e1ac2d87` to `8c93c2a61106c479e06061106e35a3f07bfb9d3bc424970355a18f213674b56c` (1904 files); the module-agent manifest was regenerated after the approvals file (497 files, `5f0ab34a4b9c6f03e5a5a003cbc92996c6477be2f46556f4324ef93b19599022`). Both `--check` commands pass. No production authority.
 
 Re-bound 14 December 2026 for the final combined staging release of seven building items (with the Rewards, Leave, Login and search-test fixes) on the 7595a9c5 cut-over 93c44edb40, staging only, under the owner's standing 12 November 2026 approval. Exactly 28 digest literals move from `8c93c2a61106c479e06061106e35a3f07bfb9d3bc424970355a18f213674b56c` to `0eb8ff8c54ac4f25baab9ee5b6035046a51ee7ea643bd34fda802544d079d4b4` (1904 files); the module-agent manifest was regenerated after the approvals file (497 files, `b548c62ae7ade8e00e7f78e31d8d4115d61242fc66889529c07a61e2dfc806be`). Both `--check` commands pass. No production authority.
+
+Re-bound 14 December 2026 for the open-board-items staging batch, which is built on the frozen seven-item release `f325e26836`. The batch carries PRs 482 (fb2641b9), 484 (5932fc04, migration 9070), 485 (d1ac7134), 486 (a8305c22, migration 9090) and 487 (189d139a, migration 9110), on branch `claude/staging-20261214-board-batch2`. Board 0364a272 (PR 489) is left out. This is staging only, under the owner's standing 12 November 2026 approval: "And I approve fully on the rebinding and the AI approval, dont have to wait for my decision".
+
+Covered sources changed:
+- The remembered-MFA policy and the login service.
+- Own overtime records.
+- Error records and their context.
+- Rewards data sets, budget sharing and the engine.
+- The Security Center navigation and destinations.
+- The six message catalogues (labels).
+- `lib/ai/agent-capability-inventory.ts`: the new actions are classified human-only. The error review is `handoff:access_and_authentication`; transfers and sharing are `backlog:approve`. None is an AI tool.
+
+No provider root, outbound field, transform, approved purpose or transport changes. Exactly 28 digest literals move from `0eb8ff8c54ac4f25baab9ee5b6035046a51ee7ea643bd34fda802544d079d4b4` to `96c9a0b0c83840d88bf04888396a3d3a3772a86462f7274ee3051ed3a752a1b1` (1911 files). The module-agent manifest was regenerated after the approvals file: 497 files, `b548c62a…` -> `748dee854ada3a0bff66d093bed918bb7e4e5e2600f7d22880efc317671aac20`. Both `--check` commands pass. No production authority.
