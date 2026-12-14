@@ -28,7 +28,7 @@ afterEach(()=>{cleanup();document.documentElement.removeAttribute('data-ui-theme
 function shell(header:ReactNode){
  return render(<NextIntlClientProvider locale="en" messages={messages} onError={error=>{throw error;}}><NavIndexProvider>
   <div className="flex h-[760px] items-start">
-   <Sidebar isAdmin canAdministerSecurity canConfigureAccess canProvisionUsers canConfigureLoginPresentation canConfigurePasswordPolicy/>
+   <Sidebar isAdmin canAdministerSecurity canConfigureAccess canProvisionUsers canConfigureLoginPresentation canConfigurePasswordPolicy defaultCollapsed={false}/>
    <div className="min-w-0 flex-1 p-4"><header className="atelier-top mb-4"><ShellRoutePath/></header>
     <div data-app-content><main>{header}<p className="mt-4 text-sm text-muted-foreground">Fictional page body</p></main></div></div>
   </div></NavIndexProvider></NextIntlClientProvider>);
