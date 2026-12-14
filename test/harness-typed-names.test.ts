@@ -502,6 +502,28 @@ const FOOTNOTED:readonly Readonly<{label:string;typed:string;sent:string;kind:'i
  {label:'a superscript letter after a passport number',typed:'Passport A1234567'+SUPERSCRIPT_A,sent:'Passport [passport removed]'+SUPERSCRIPT_A,kind:'passport'},
  {label:'a superscript letter before a phone number',typed:SUPERSCRIPT_A+'012-345 6789',sent:SUPERSCRIPT_A+'[phone removed]',kind:'phone'},
 ];
+// The screen in a whole turn reads the words as typed and then their send form, because either form can hide an
+// identifier from the other (core/harness/runner.ts). `asTyped` and `inSendForm` say which reading shows one. What the
+// send form would bring against an identifier already taken goes with it, so no piece of a number or address is sent.
+type EitherForm=Readonly<{label:string;typed:string;sent:string;kinds:readonly string[];absent:RegExp;asTyped:boolean;inSendForm:boolean}>;
+const EITHER_FORM:readonly EitherForm[]=[
+ // Shown only as typed: the send form closes a digit or letter up against the identifier.
+ {label:'an invisible character between an IC number and a digit',typed:'My IC is 880101-14-5678'+ZERO_WIDTH_SPACE+'2 ok',sent:'My IC is [ic removed] ok',kinds:['ic'],absent:/880101|14-5678/,asTyped:true,inSendForm:false},
+ {label:'a full-width digit typed against an IC number',typed:'My IC is 880101-14-5678'+wide('2')+' ok',sent:'My IC is [ic removed] ok',kinds:['ic'],absent:/880101|14-5678/,asTyped:true,inSendForm:false},
+ {label:'a full-width letter typed before a phone number',typed:'My phone is '+wide('x')+'012-345 6789 ok',sent:'My phone is [phone removed] ok',kinds:['phone'],absent:/012-345|345 6789/,asTyped:true,inSendForm:false},
+ {label:'an invisible character between a letter and a phone number',typed:'My phone is x'+ZERO_WIDTH_SPACE+'012-345 6789 ok',sent:'My phone is [phone removed] ok',kinds:['phone'],absent:/012-345|345 6789/,asTyped:true,inSendForm:false},
+ {label:'a full-width letter typed after a passport number',typed:'My passport is A1234567'+wide('b')+' ok',sent:'My passport is [passport removed] ok',kinds:['passport'],absent:/A1234567/,asTyped:true,inSendForm:false},
+ // Shown only in the send form: what that form was added to the screen for.
+ {label:'an invisible character inside an IC number',typed:'My IC is 8801'+ZERO_WIDTH_SPACE+'01-14-5678 ok',sent:'My IC is [ic removed] ok',kinds:['ic'],absent:/880101|14-5678/,asTyped:false,inSendForm:true},
+ {label:'an IC number typed in full-width digits',typed:'My IC is '+wide('880101-14-5678')+' ok',sent:'My IC is [ic removed] ok',kinds:['ic'],absent:/880101|14-5678/,asTyped:false,inSendForm:true},
+ // One hidden in each form, in the same words.
+ {label:'one identifier hidden as typed and another hidden in the send form',typed:'My IC is 880101-14-5678'+ZERO_WIDTH_SPACE+'2 and my phone is '+wide('012-345 6789'),
+  sent:'My IC is [ic removed] and my phone is [phone removed]',kinds:['ic','phone'],absent:/880101|14-5678|012-345|345 6789/,asTyped:true,inSendForm:true},
+ // An invisible character inside a number or address whose second half is an identifier by itself: the first
+ // reading takes the half, and the other half goes with it instead of being sent as a piece.
+ {label:'an invisible character inside an account number',typed:'My account is 1234567'+ZERO_WIDTH_SPACE+'8901234567 ok',sent:'My account is [bank_account removed] ok',kinds:['bank_account'],absent:/1234567|890123/,asTyped:true,inSendForm:true},
+ {label:'an invisible character inside an email address',typed:'My email is aisyah.'+ZERO_WIDTH_SPACE+'rahman@example.com ok',sent:'My email is [email removed] ok',kinds:['email'],absent:/aisyah|rahman|example\.com/i,asTyped:true,inSendForm:true},
+];
 describe('the send form and the identifier screen',()=>{
  it.each(FOOTNOTED)('still screens an identifier with $label',({typed,sent,kind})=>{
   expect(sendForm(typed)).toBe(typed);
@@ -522,24 +544,38 @@ describe('the send form and the identifier screen',()=>{
   expect(result.trace.screening).toMatchObject({question:2,history:0,memory:0,tools:0,kinds:['ic','phone'],names:{question:0,history:0,memory:0,tools:0,failed:false}});
   expect(result.personTurn[0]).toEqual({role:'user',content:question});
  });
- it('known and not closed here: the screen reads the send form only, so what that form closes up against an identifier hides it',async()=>{
-  // Found while fixing finding 1, and the same kind of defect by another road. An invisible character between an
-  // identifier and a digit is removed, and a full-width digit or letter typed against one is written plain: either
-  // way the screen then reads one longer run and no identifier, where it took the identifier from the words as typed.
-  // It cannot be closed in the send form without giving back what that form is for (a zero-width space inside a name,
-  // a number typed in full-width digits); it needs the screen to read the words as typed first, in the runner. Pinned
-  // as it behaves today so that it stays visible and this test changes when it is closed.
-  const hidden:readonly (readonly [string,string,string])[]=[
-   ['My IC is 880101-14-5678'+ZERO_WIDTH_SPACE+'2 ok','My IC is 880101-14-56782 ok','ic'],
-   ['My IC is 880101-14-5678'+wide('2')+' ok','My IC is 880101-14-56782 ok','ic'],
-   ['My phone is '+wide('x')+'012-345 6789 ok','My phone is x012-345 6789 ok','phone'],
-  ];
-  for(const [typed,sent,kind] of hidden){
-   expect(screenIdentifiers(typed).kinds,typed).toEqual([kind]);
-   const {model,result}=await turn(typed);
-   expect(model.requests[0].messages.at(-1),typed).toEqual({role:'user',content:LABEL+'\n'+sent});
-   expect(result.trace.screening,typed).toMatchObject({question:0,kinds:[]});
-  }
+ it.each(EITHER_FORM)('takes an identifier that one form hides: $label',async({typed,sent,kinds,absent,asTyped,inSendForm})=>{
+  // Which reading shows it, by the screen alone: the words as typed, their send form, or both.
+  expect([screenIdentifiers(typed).count>0,screenIdentifiers(sendForm(typed)).count>0],'what each form shows').toEqual([asTyped,inSendForm]);
+  const {model,result}=await turn(typed);
+  expect(model.requests).toHaveLength(1);
+  expect(model.requests[0].messages.at(-1)).toEqual({role:'user',content:LABEL+'\n'+sent});
+  expect(sentBytes(model)).not.toMatch(absent);
+  expect(result.trace.screening).toMatchObject({question:kinds.length,history:0,memory:0,tools:0,kinds:[...kinds]});
+  expect(result.personTurn[0]).toEqual({role:'user',content:typed});
+ });
+ it('has both ways an identifier was hidden from the screen, each closed, and screens plain words exactly as before',async()=>{
+  // Hidden by the send form (shown only as typed): the regression of the second reading. Hidden as typed (shown only
+  // in the send form): what the send form was added to the screen for. A row that both forms show in part is the
+  // number or address an invisible character cuts in two.
+  expect(EITHER_FORM.filter(entry=>entry.asTyped&&!entry.inSendForm).length).toBeGreaterThanOrEqual(5);
+  expect(EITHER_FORM.filter(entry=>!entry.asTyped&&entry.inSendForm).length).toBeGreaterThanOrEqual(2);
+  expect(EITHER_FORM.filter(entry=>entry.asTyped&&entry.inSendForm).length).toBeGreaterThanOrEqual(2);
+  // Plain words: what is typed against an identifier in ordinary letters stays, as it always has.
+  const plain='My IC is 880101-14-5678a and ID880101-14-5678, phone 012-345 6789.';
+  const {model,result}=await turn(plain);
+  expect(model.requests[0].messages.at(-1)).toEqual({role:'user',content:LABEL+'\nMy IC is [ic removed]a and ID[ic removed], phone [phone removed].'});
+  expect(screenIdentifiers(plain).text).toBe('My IC is [ic removed]a and ID[ic removed], phone [phone removed].');
+  expect(result.trace.screening).toMatchObject({question:3,kinds:['ic','phone']});
+ });
+ it('declared: a run of digits that neither form shows as an identifier is not taken',async()=>{
+  // An invisible character inside the number and another before one more digit: as typed the number is in pieces, and
+  // in the send form it is thirteen digits, which is no IC number by the screen's own rule. So it was before S6a.
+  const typed='My IC is 8801'+ZERO_WIDTH_SPACE+'01-14-5678'+ZERO_WIDTH_SPACE+'2 ok';
+  expect([screenIdentifiers(typed).count,screenIdentifiers(sendForm(typed)).count]).toEqual([0,0]);
+  const {model,result}=await turn(typed);
+  expect(model.requests[0].messages.at(-1)).toEqual({role:'user',content:LABEL+'\nMy IC is 880101-14-56782 ok'});
+  expect(result.trace.screening).toMatchObject({question:0,kinds:[]});
  });
 });
 

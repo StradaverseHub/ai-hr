@@ -68,11 +68,11 @@
  * hyphen between them leaves them ("AisyahRahman"), with nothing to show a person; a word of rule 5 of fewer than
  * five letters, found with a capital and typed again all in capitals ("MARK" after "Mark"). Each still meets the
  * identifier screen and the semantic-model disclosure; none is claimed as covered.
- * One gap is the identifier screen's, not a name's: the screen (./reply-checks.ts) reads this form and nothing else,
- * so an invisible character typed between an identifier and a letter or digit is removed here, and a full-width
- * letter or digit typed against an identifier is written plain, and either way the screen then reads one longer run
- * and no identifier (an IC number, a zero-width space, "2"; an IC number and a full-width "2"). It cannot be closed in
- * this file: the screen would have to read the words as typed as well.
+ * This form alone can hide an identifier from the identifier screen (./reply-checks.ts): an invisible character typed
+ * between an identifier and a letter or digit is removed here, and a full-width letter or digit typed against one is
+ * written plain, and either way the screen would read one longer run and no identifier (an IC number, a zero-width
+ * space, "2"). That cannot be helped in this file, so the runner screens the words as typed first and this form after
+ * (./runner.ts, screened).
  * OVER-REPLACEMENT, accepted: a capitalised word on neither list that is not a person (a company, an unusual leave
  * type) is replaced too; once a word of rule 5 is found as a name, its capitalised form is replaced wherever it is
  * not plainly the ordinary word as above ("Hari ini" after "Hari Krishnan", "from May to June" after a person called
