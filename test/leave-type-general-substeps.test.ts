@@ -434,7 +434,12 @@ describe('e4238594 · the Approval Workflow sub-step is GONE, and nothing is str
     expect(pageSrc).not.toContain('<WorkflowMatrix');
     expect(pageSrc).not.toMatch(/^import .*workflow-matrix'/m);
     expect(pageSrc).not.toMatch(/^import .*matrix-labels'/m);
-    expect(pageSrc).not.toMatch(/^import .*leave-approval-template'/m);
+    // d2736b4c part 2 (approved plan): tab 5 "Who approves it" is an editor again, of priority rules this time. Its
+    // template options are read ONCE per page (listApprovalTemplates), not per type or company; the four tab 5
+    // actions are budgeted in test/leave-approval-rules-read-budget-d2736b4c.test.ts. So the template import is back,
+    // deliberately; the old assignment editor and policy reads stay gone.
+    expect(pageSrc).toMatch(/^import \{ listApprovalTemplates \} from '@\/core\/leave-approval-template';$/m);
+    expect((pageSrc.match(/listApprovalTemplates\(/g) ?? []).length).toBe(1);
     expect(pageSrc).not.toMatch(/^import .*leave-approval-policy'/m);
     expect(pageSrc).not.toMatch(/^import \{[^}]*FromEntitlementsAction/m);
     // The derived data is gone too, not merely unrendered.

@@ -12,7 +12,7 @@ export const employeeRoutes=Object.freeze([
 ]);
 export const hrRoutes=Object.freeze([
  ...aiCentreRoutes,...aiAdminRoutes,'/',
- '/admin/personnel',...attendanceReadRoutes,'/payroll',...architectureHrReadRoutes,'/reports','/reports/employee-master','/lifecycle','/lifecycle/onboarding','/lifecycle/offboarding','/letters/register','/performance','/rewards','/system-testing','/feedback','/knowledge-base','/admin/settings/movement','/admin/security-center','/payroll/formula-builder','/payroll/formula-builder/new','/claims',
+ '/admin/personnel',...attendanceReadRoutes,'/payroll',...architectureHrReadRoutes,'/reports','/reports/employee-master','/lifecycle','/lifecycle/onboarding','/lifecycle/offboarding','/letters/register','/performance','/rewards','/system-testing','/feedback','/knowledge-base','/admin/settings/movement','/admin/users/function-access','/payroll/formula-builder','/payroll/formula-builder/new','/claims',
  '/personnel','/tasks','/org','/delegations','/roster/import','/roster/exceptions',
  '/letters/approval','/letters/templates','/letters/templates/new','/letters/fields','/letters/reports','/letters/settings',
  '/admin/claims','/admin/claims/forms','/admin/claims/limits','/admin/claims/mileage','/admin/claims/reimbursements',

@@ -8,7 +8,9 @@ import {rewardUnit,rewardMember,businessUnit,rewardCycle,rewardEntry,rewardGover
 import {defaultPolicy,emptyFacts,emptyRecommendation} from '../packs/rewards/model';
 import {emptyGovernance,governanceBasis} from '../packs/rewards/governance-model';
 import {owner} from './harness';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 export async function historicalEmptyRewardUnit(ctx:SessionContext,templateUnitId:string,businessUnitId:string){
+ await keepCarriedRewardsAdmin(ctx);
  return owner.withTenant(ctx,async tx=>{
   const [template]=await tx.select().from(rewardUnit).where(and(eq(rewardUnit.id,templateUnitId),eq(rewardUnit.tenantId,ctx.tenantId)));
   const [bu]=await tx.select().from(businessUnit).where(and(eq(businessUnit.id,businessUnitId),eq(businessUnit.tenantId,ctx.tenantId)));
@@ -26,6 +28,7 @@ export async function historicalEmptyRewardUnit(ctx:SessionContext,templateUnitI
 export async function historicalRewardDraft(ctx:SessionContext,input:{
  name:string;year:number;companyId:string;businessUnitId:string;snapshotDate:string;employmentId:string;
 }){
+ await keepCarriedRewardsAdmin(ctx);
  return owner.withTenant(ctx,async tx=>{
   const [source]=await tx.select({employment,person}).from(employment)
    .innerJoin(person,and(eq(person.id,employment.personId),eq(person.tenantId,employment.tenantId)))

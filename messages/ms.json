@@ -429,10 +429,10 @@
     "attendanceClock": "Pendaftaran Masa Web",
     "attendanceRecords": "Rekod",
     "myRecords": "Ringkasan Kehadiran",
-    "attendanceRequest": "Ketidakteraturan Kehadiran",
+    "attendanceRequest": "Permohonan Pengecualian",
     "planOvertime": "Kerja Lebih Masa Sendiri",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
-    "myAttendanceRequestStatus": "Permohonan Saya",
+    "myAttendanceRequestStatus": "Status Kelulusan",
     "myRoster": "Roster Saya",
     "attendanceImport": "Import Data Kehadiran",
     "mobilePreview": "Aplikasi Mudah Alih",
@@ -4925,7 +4925,7 @@
       "cancel": "Batal",
       "reject": "Tolak",
       "rejectedSaved": "Permohonan ditolak.",
-      "noApplications": "Tiada permohonan ketidakaturan bagi pekerja dan tarikh ini.",
+      "noApplications": "Tiada permohonan pengecualian bagi pekerja dan tarikh ini.",
       "detected": "Dikesan: {type}. Ini keadaan yang dikira, berasingan daripada permohonan dihantar.",
       "saveFailed": "Simpanan tidak dapat disahkan. Muat semula hari sebelum mencuba lagi."
     },
@@ -4947,7 +4947,7 @@
     "daySecClock": "Data pendaftaran masa",
     "daySecClockBreak": "Tarikh jam dan waktu rehat",
     "daySecEmployee": "Maklumat pekerja",
-    "daySecIrregular": "Ketidakteraturan kehadiran",
+    "daySecIrregular": "Permohonan Pengecualian",
     "daySecOt": "Kerja lebih masa",
     "daySecShift": "Butiran syif",
     "dayShiftLabel": "Syif",
@@ -5834,7 +5834,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "Ketidakteraturan Kehadiran",
+    "attendanceRequest": "Permohonan Pengecualian",
     "requestsDescription": "Hantar permohonan pembetulan kehadiran atau kerja lebih masa. Setiap satu dihantar kepada pelulus anda.",
     "overtimeRequest": "Permohonan Kerja Lebih Masa",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -6038,10 +6038,19 @@
     "maColType": "Jenis",
     "maColAsked": "Apa yang dipohon",
     "maColSubmitted": "Dihantar",
+    "maColAttendanceDate": "Tarikh kehadiran",
+    "maSubmittedFrom": "Dihantar dari",
+    "maSubmittedTo": "Dihantar hingga",
+    "maSubmittedSearch": "Cari",
+    "maSubmittedClear": "Kosongkan",
+    "maSubmittedReversed": "Dihantar dari tidak boleh lewat daripada Dihantar hingga.",
+    "maSubmittedInvalid": "Tarikh yang tidak sah telah diabaikan. Pilih semula daripada kalendar.",
+    "maNoRequestsInRange": "Tiada permohonan dihantar dalam tarikh ini.",
+    "maSortedBySubmitted": "Disusun mengikut tarikh dihantar, yang terkini dahulu.",
     "maNoRequests": "Anda belum menghantar sebarang permohonan kehadiran.",
     "maExportExcel": "Eksport ke Excel",
     "maExportNone": "Tiada rekod untuk dieksport",
-    "maTooManyRequests": "Anda mempunyai lebih daripada {ceiling} permohonan, iaitu lebih daripada yang boleh dipaparkan pada satu masa. Pilih satu status di atas untuk mengecilkan senarai.",
+    "maTooManyRequests": "Anda mempunyai lebih daripada {ceiling} permohonan, iaitu lebih daripada yang boleh dipaparkan pada satu masa. Pilih satu status atau kecilkan julat tarikh dihantar di atas.",
     "maAttachmentOnRequest": "Lihat fail lampiran",
     "maCancelRequest": "Batal",
     "maKindOther": "Permohonan kehadiran",
@@ -6055,9 +6064,9 @@
     "maFoundShort": "Kurang daripada jam berjadual",
     "maAskedOvertime": "{hours} kerja lebih masa",
     "maAskedTimes": "Masuk {in} · Keluar {out}",
-    "myAttendanceRequestStatus": "Permohonan Saya",
+    "myAttendanceRequestStatus": "Status Kelulusan",
     "myAttendanceRequestStatusHelp": "Setiap permohonan kehadiran yang anda hantar, dan keputusannya.",
-    "maSeeRequestStatus": "Lihat status permohonan saya",
+    "maSeeRequestStatus": "Lihat status kelulusan",
     "maClose": "Tutup",
     "maCancel": "Batal",
     "sharedLeaveGroups": {
@@ -15385,7 +15394,7 @@
         "eligibility": "Siapa yang boleh mengambil cuti ini. Medan yang dibiarkan kosong bermaksud sesiapa sahaja.",
         "entitlement": "Berapa hari, dan siapa menerima jadual yang mana.",
         "application": "Syarat yang mesti dipenuhi oleh permohonan cuti jenis ini. Setiap kad disimpan secara berasingan.",
-        "approvers": "Tetapan kelulusan yang menjadi milik jenis cuti ini sendiri. Rantaian kelulusan dibina dan diumpukkan pada skrin Rantaian kelulusan."
+        "approvers": "Siapa yang meluluskan permohonan bagi jenis cuti ini: peraturan pertama yang sepadan dengan pekerja dan tempoh permohonan memilih templat kelulusan. Templat dibina di skrin Rantaian kelulusan."
       },
       "entitlementStep": {
         "schemeExplainer": "Kelayakan (tab Siapa yang layak) menentukan sama ada pekerja boleh mengambil jenis cuti ini. Skim faedah menentukan jadual kelayakan YANG MANA diterima oleh pekerja apabila terdapat lebih daripada satu; sesiapa yang tiada skim merangkuminya menerima jadual kelayakan lalai yang dinamakan di sini."
@@ -17588,8 +17597,6 @@
     "escalationSpecificRole": "Peranan kelulusan tertentu",
     "escalationRole": "Peranan kelulusan",
     "escalationNotifyNote": "Makluman eskalasi dihantar ke loceng pemberitahuan.",
-    "templateCreationTitle": "Penciptaan Templat Kelulusan",
-    "templateCreationHint": "Bina aliran kelulusan yang boleh diguna semula dan langkah-langkahnya di sini.",
     "multiStepNote": "Templat dengan dua langkah atau lebih ialah kelulusan berbilang langkah; templat satu langkah bermakna seorang pelulus sahaja. Templat yang anda tetapkan yang menentukannya — tiada suis syarikat yang berasingan.",
     "assignmentTemplateTitle": "Templat Penetapan",
     "assignmentTemplateHint": "Tentukan syarikat, jenis cuti dan pekerja yang terpakai bagi setiap aliran kelulusan.",
@@ -17656,6 +17663,187 @@
     "orLabel": "atau",
     "badgeAnyOne": "Mana-mana satu",
     "previewAnyOne": "Mana-mana seorang daripada ini boleh meluluskan"
+  },
+  "leaveApprovalTemplates": {
+    "list": {
+      "title": "Templat kelulusan",
+      "help": "Setiap templat menetapkan siapa yang meluluskan permohonan cuti, mengikut urutan, dan siapa yang disalin. Tetapkan templat kepada jenis cuti dalam bahagian di bawah.",
+      "add": "Tambah templat",
+      "name": "Nama",
+      "levels": "Peringkat kelulusan",
+      "cc": "CC",
+      "usedBy": "Digunakan oleh",
+      "status": "Status",
+      "actions": "Tindakan",
+      "view": "Lihat",
+      "edit": "Edit",
+      "copy": "Salin",
+      "preview": "Pratonton",
+      "makeInactive": "Jadikan tidak aktif",
+      "activate": "Jadikan aktif",
+      "makeDefault": "Jadikan lalai organisasi",
+      "delete": "Padam",
+      "deleteTitle": "Padam {name}?",
+      "deleteConfirm": "Templat ini dipadam secara kekal. Tiada jenis cuti yang menggunakannya.",
+      "active": "Aktif",
+      "inactive": "Tidak aktif",
+      "default": "Lalai organisasi",
+      "empty": "Belum ada templat kelulusan. Tambah satu untuk menetapkan siapa yang meluluskan cuti.",
+      "ccNone": "Tiada",
+      "ccSuperior": "Penyelia Langsung",
+      "ccEmployees": "{count, plural, other {# pekerja}}",
+      "usedByNone": "Tidak digunakan",
+      "usedByAll": "Semua jenis cuti",
+      "usedByRules": "{count, plural, other {# penetapan}}",
+      "unknownType": "Jenis cuti tidak tersedia",
+      "inUseLocked": "Sedang digunakan. Tetapkan templat lain kepada jenis cutinya sebelum menjadikannya tidak aktif atau memadamnya.",
+      "defaultLocked": "Lalai organisasi. Jadikan templat lain sebagai lalai sebelum menjadikan templat ini tidak aktif atau memadamnya."
+    },
+    "form": {
+      "newTitle": "Tambah templat kelulusan",
+      "copyTitle": "Salin templat kelulusan",
+      "editTitle": "Edit {name}",
+      "copyName": "{name} (salinan)",
+      "pageHelp": "Tetapkan peringkat kelulusan dan siapa yang disalin, semak hasilnya untuk pekerja sebenar, kemudian simpan.",
+      "back": "Kembali ke templat kelulusan",
+      "sections": "Bahagian templat",
+      "details": "Butiran templat",
+      "detailsHelp": "Nama yang dikenali pentadbir semasa menetapkan templat kepada jenis cuti.",
+      "name": "Nama templat",
+      "namePlaceholder": "cth. Pengurus kemudian HR",
+      "description": "Penerangan (pilihan)",
+      "levels": "Peringkat kelulusan",
+      "levelsHelp": "Peringkat membuat keputusan mengikut urutan. Dengan satu peringkat, hanya pelulus itu yang memutuskan; Pentadbir HR masih boleh bertindak atas sebarang permohonan.",
+      "cc": "CC",
+      "ccHelp": "Orang yang disalin melalui e-mel apabila sesuatu peringkat meluluskan atau menolak, dan apabila permohonan dibatalkan atau ditarik balik. CC tidak memberi hak meluluskan atau akses kepada permohonan. Pemohon tidak pernah disalin.",
+      "preview": "Pratonton",
+      "previewHelp": "Pilih pekerja untuk melihat kepada siapa setiap peringkat dihantar dan siapa yang disalin, menggunakan templat ini seperti sekarang. Tiada apa-apa disimpan.",
+      "save": "Simpan",
+      "saveHelp": "Perubahan terpakai kepada permohonan yang dihantar selepas disimpan. Permohonan yang sudah dihantar mengekalkan pelulus dan CC asalnya.",
+      "saveButton": "Simpan templat",
+      "saving": "Menyimpan…",
+      "unsaved": "Perubahan belum disimpan",
+      "discard": "Buang perubahan yang belum disimpan?",
+      "saved": "Templat disimpan.",
+      "requestFailed": "Templat tidak dapat disimpan. Cuba lagi.",
+      "copyBanner": "Disalin daripada {name}. Tiada apa-apa disimpan sehingga anda memilih Simpan templat.",
+      "affected": "Digunakan oleh {names} ({count, plural, other {# penetapan}}). Menyimpan akan mengubah siapa yang meluluskan permohonan baharu bagi jenis cuti ini.",
+      "defaultNote": "Ini ialah lalai organisasi. Ia terpakai kepada setiap jenis cuti yang tiada templat ditetapkan."
+    },
+    "cc": {
+      "directSuperior": "Penyelia Langsung pemohon",
+      "directSuperiorOption": "Diambil daripada hierarki pelaporan pemohon semasa permohonan dihantar.",
+      "employees": "Pekerja yang dipilih",
+      "addEmployee": "Tambah pekerja",
+      "remove": "Buang",
+      "limit": "Satu templat boleh menyalin sehingga 20 sumber."
+    },
+    "preview": {
+      "run": "Tunjukkan pratonton",
+      "idle": "Pilih pekerja, kemudian pilih Tunjukkan pratonton.",
+      "failed": "Tiada pratonton untuk pekerja ini. Mereka mungkin di luar syarikat anda.",
+      "goesTo": "Dihantar kepada {name}",
+      "role": "(sesiapa yang memegang peranan ini)",
+      "unknown": "Dilangkau",
+      "left": "Telah berhenti",
+      "cc": "Disalin (CC)",
+      "noCc": "Tiada sesiapa disalin.",
+      "ccNoSuperior": "Pekerja ini tiada Penyelia Langsung yang direkodkan, jadi tiada sesiapa disalin bagi sumber itu.",
+      "oneLevel": "Satu peringkat: keputusan pelulus ini adalah muktamad."
+    },
+    "view": {
+      "unavailableEmployee": "Pekerja di luar syarikat anda"
+    },
+    "movedToLeaveType": "Templat ditetapkan pada tab Siapa yang meluluskan bagi setiap jenis cuti. Eskalasi kekal di sini.",
+    "openLeaveTypes": "Buka Jenis cuti"
+  },
+  "leaveApprovalRules": {
+    "help": "Peraturan disemak bermula dari nombor keutamaan paling rendah. Peraturan pertama yang sepadan dengan pekerja dan tempoh permohonan menentukan templat kelulusan yang digunakan.",
+    "priority": "Keutamaan",
+    "appliesTo": "Untuk siapa",
+    "days": "Hari",
+    "template": "Templat",
+    "actions": "Tindakan",
+    "everyoneElse": "Semua yang lain",
+    "everyoneElseHelp": "Pekerja yang tidak sepadan dengan mana-mana peraturan di atas.",
+    "everyoneInCompanies": "Semua pekerja syarikat ini",
+    "defaultTemplate": "{name} (templat lalai)",
+    "builtIn": "Terbina dalam: {chain}",
+    "noRules": "Belum ada peraturan. Semua pekerja menggunakan baris terakhir.",
+    "addRule": "Tambah peraturan",
+    "edit": "Edit",
+    "close": "Tutup",
+    "remove": "Buang peraturan {priority}",
+    "save": "Simpan peraturan",
+    "saving": "Menyimpan…",
+    "discard": "Buang perubahan",
+    "saved": "Peraturan disimpan.",
+    "unsaved": "Anda mempunyai perubahan yang belum disimpan.",
+    "editing": "Peraturan dengan keutamaan {priority}",
+    "priorityHelp": "Nombor bulat dari 1 hingga 9999. Nombor lebih rendah disemak dahulu.",
+    "companies": "Syarikat",
+    "minDays": "Dari (hari)",
+    "maxDays": "Hingga (hari)",
+    "daysHelp": "Biarkan kedua-duanya kosong untuk sebarang tempoh. Kedua-dua hujung termasuk.",
+    "daysAny": "Sebarang tempoh",
+    "daysFrom": "{min} hari atau lebih",
+    "daysUpTo": "Sehingga {max} hari",
+    "daysBetween": "{min} hingga {max} hari",
+    "templatePlaceholder": "Pilih templat",
+    "templateInactive": "{name} (tidak aktif)",
+    "templateMissing": "Templat tidak dijumpai",
+    "gradeGroup": "Kumpulan gred",
+    "locked": "Syarikat pentadbir lain",
+    "rowProblem": "Peraturan {row}: {problem}",
+    "test": {
+      "title": "Uji seorang pekerja",
+      "help": "Menggunakan peraturan yang telah disimpan. Simpan perubahan anda dahulu untuk mengujinya.",
+      "employee": "Pekerja",
+      "searchPlaceholder": "Nama atau ID Pekerja",
+      "search": "Cari",
+      "results": "Pekerja yang sepadan",
+      "days": "Hari dipohon",
+      "run": "Uji",
+      "chosen": "Menguji {name}.",
+      "change": "Tukar",
+      "none": "Tiada keputusan untuk pekerja ini. Mereka mungkin di luar syarikat anda.",
+      "failed": "Ujian tidak dapat dijalankan. Cuba lagi.",
+      "byRule": "Satu peraturan menentukan: templat {name}.",
+      "byDefault": "Tiada peraturan yang sepadan, jadi Semua yang lain digunakan: templat {name}.",
+      "byBuiltIn": "Tiada peraturan yang sepadan dan tiada templat lalai, jadi rantaian terbina dalam digunakan.",
+      "byTemplate": "Templat {name} menentukan.",
+      "byOld": "Tugasan semasa menentukan."
+    },
+    "convert": {
+      "title": "Tukar kepada peraturan keutamaan",
+      "help": "Pada masa ini tugasan di skrin Rantaian kelulusan menentukan siapa yang meluluskan. Penukaran menjadikannya peraturan keutamaan pada setiap jenis cuti. Semak penukaran dahulu: setiap pekerja dan jenis cuti dimainkan semula, dan tiada apa yang berubah melainkan tiada pelulus sesiapa yang beralih.",
+      "check": "Semak penukaran",
+      "apply": "Tukar sekarang",
+      "summary": "{oldRules} tugasan semasa menjadi {newRules} peraturan. {cases} gabungan pekerja, jenis cuti dan tempoh telah disemak.",
+      "unreachable": "{count} tugasan tidak boleh digunakan hari ini dan tidak dibawa ke hadapan.",
+      "templatesCreated": "Templat baharu untuk tugasan yang mempunyai tahap sendiri: {names}",
+      "noDifferences": "Tiada pelulus sesiapa yang berubah. Anda boleh menukar sekarang.",
+      "done": "Telah ditukar. Mulai sekarang, edit peraturan pada setiap jenis cuti.",
+      "differences": "{count} gabungan akan mendapat pelulus berbeza, jadi tiada apa yang ditukar.",
+      "details": "Tunjukkan gabungan",
+      "failed": "Semakan tidak dapat dijalankan. Cuba lagi."
+    },
+    "errors": {
+      "invalid": "Ada sesuatu dalam peraturan ini yang tidak sah. Pilih semula daripada senarai.",
+      "noCompany": "Pilih sekurang-kurangnya satu syarikat.",
+      "noTemplate": "Pilih templat kelulusan.",
+      "inactiveTemplate": "Templat yang dipilih tidak aktif. Pilih templat yang aktif.",
+      "duplicatePriority": "Dua peraturan mempunyai keutamaan yang sama. Berikan setiap peraturan nombornya sendiri.",
+      "priorityRange": "Keutamaan ialah nombor bulat dari 1 hingga 9999.",
+      "emptyGroup": "Setiap kumpulan syarat memerlukan sekurang-kurangnya satu syarat.",
+      "dayRange": "Hari ialah nombor bulat dari 0 hingga 366, dan Dari tidak boleh melebihi Hingga.",
+      "hidesRulesBelow": "Peraturan ini terpakai kepada semua, jadi peraturan di bawahnya tidak akan digunakan. Berikan nombor paling tinggi kepadanya.",
+      "tooMany": "Satu jenis cuti boleh mempunyai paling banyak 500 peraturan.",
+      "scope": "Anda hanya boleh mengubah peraturan bagi syarikat yang anda uruskan. Penukaran memerlukan pentadbir bagi setiap syarikat.",
+      "stale": "Orang lain telah mengubah peraturan ini. Muat semula halaman sebelum menyimpan.",
+      "notConverted": "Tukar tugasan semasa sebelum mengedit peraturan di sini.",
+      "failed": "Berlaku masalah. Tiada apa yang disimpan. Cuba lagi."
+    }
   },
   "feedback": {
     "kanbanScroll": "Tatal ke sisi untuk melihat peringkat lain.",
@@ -27471,6 +27659,23 @@
         "cancelled": "Dibatalkan",
         "withdrawn": "Ditarik balik"
       }
+    },
+    "leaveCc": {
+      "subject": "Permohonan cuti: {action} (salinan)",
+      "applicant": "Pekerja",
+      "leaveType": "Jenis cuti",
+      "dates": "Tarikh",
+      "level": "Peringkat",
+      "action": "Tindakan",
+      "actor": "Diputuskan oleh",
+      "when": "Tarikh/masa",
+      "notice": "Anda disalin pada permohonan cuti ini. Pemberitahuan sahaja: e-mel ini tidak memberi hak meluluskan atau akses kepada permohonan.",
+      "actions": {
+        "approved": "Diluluskan",
+        "rejected": "Ditolak",
+        "cancelled": "Dibatalkan",
+        "withdrawn": "Ditarik balik"
+      }
     }
   },
   "onehr": {
@@ -29626,7 +29831,7 @@
   },
   "attendanceWorkflow": {
     "title": "Aliran Kerja Kelulusan",
-    "subtitle": "Konfigurasikan templat kelulusan berasingan untuk Ketidakaturan Kehadiran dan Kerja Lebih Masa Sendiri.",
+    "subtitle": "Konfigurasikan templat kelulusan berasingan untuk Permohonan Pengecualian dan Kerja Lebih Masa Sendiri.",
     "backSettings": "Kembali ke Tetapan Kehadiran",
     "back": "Kembali ke aliran kerja",
     "create": "Cipta aliran kerja",
@@ -29683,7 +29888,7 @@
     "all": "Semua",
     "or": "atau",
     "types": {
-      "irregularity": "Ketidakteraturan Kehadiran",
+      "irregularity": "Permohonan Pengecualian",
       "self_overtime": "Kerja Lebih Masa Sendiri"
     },
     "alternativeHelp": "Mana-mana pelulus yang layak boleh menyelesaikan peringkat ini. Jika tiada pelulus yang layak, HR masih boleh menyimpan aliran kerja dan pekerja yang terjejas perlu menunggu laluan yang sah sebelum menghantar permohonan.",
@@ -29927,7 +30132,7 @@
   },
   "attendanceHistory": {
     "title": "Sejarah Permohonan",
-    "subtitle": "Semak permohonan Ketidakaturan Kehadiran dan Kerja Lebih Masa Sendiri dalam skop akses anda.",
+    "subtitle": "Semak Permohonan Pengecualian dan permohonan Kerja Lebih Masa Sendiri dalam skop akses anda.",
     "company": "Syarikat",
     "department": "Jabatan",
     "businessUnit": "Unit Perniagaan",
@@ -29992,7 +30197,7 @@
     "assigned": "Pelulus ditetapkan",
     "actualActor": "Pelaku sebenar",
     "types": {
-      "irregularity": "Ketidakteraturan Kehadiran",
+      "irregularity": "Permohonan Pengecualian",
       "self_overtime": "Kerja Lebih Masa Sendiri"
     },
     "statuses": {
@@ -30190,6 +30395,27 @@
     "newPassword": "Kata laluan baharu",
     "confirmation": "Sahkan kata laluan",
     "passwordHelp": "Ikuti dasar kata laluan organisasi anda. Jangan sertakan nama pengguna atau alamat e-mel anda.",
+    "passwordSaved": "Kata laluan baharu anda telah disimpan.",
+    "rules": {
+      "title": "Keperluan kata laluan",
+      "source": "Ditetapkan oleh organisasi anda dalam Pusat Keselamatan",
+      "waiting": "Anda boleh meneruskan setelah setiap keperluan dipenuhi.",
+      "minLength": "Sekurang-kurangnya {count} aksara",
+      "maxLength": "Tidak melebihi {count} aksara",
+      "uppercase": "Huruf besar (A–Z)",
+      "lowercase": "Huruf kecil (a–z)",
+      "numbers": "Nombor (0–9)",
+      "special": "Aksara khas, seperti ! @ # $",
+      "notIdentifier": "Tidak mengandungi nama pengguna atau alamat e-mel anda",
+      "characters": "Hanya aksara yang disokong",
+      "match": "Kata laluan sepadan",
+      "met": "Dipenuhi",
+      "notMet": "Belum dipenuhi",
+      "history": "{count, plural, one {Tidak boleh sama dengan kata laluan sebelumnya} other {Tidak boleh sama dengan # kata laluan terakhir anda}}",
+      "historyAll": "Tidak boleh sama dengan kata laluan yang pernah digunakan",
+      "expiryDays": "{count, plural, one {Perlu ditukar setiap hari} other {Perlu ditukar setiap # hari}}",
+      "expiryMonths": "{count, plural, one {Perlu ditukar setiap bulan} other {Perlu ditukar setiap # bulan}}"
+    },
     "passwordTitle": "Pilih kata laluan anda",
     "enrollTitle": "Sediakan pengesah anda",
     "enrollHelp": "Buka aplikasi pengesah anda dahulu, pilih Tambah akaun, kemudian gunakan pengimbas dalam aplikasi itu untuk mengimbas kod QR ini. Anda juga boleh memasukkan kunci persediaan manual. Kembali ke sini dan masukkan kod enam digit semasa.",
@@ -30221,7 +30447,11 @@
     "acceptTitle": "Terima jemputan anda",
     "acceptHelp": "Terima jemputan ini menggunakan akaun yang telah dilog masuk dan disahkan.",
     "errors": {
-      "invalidLogin": "Kod organisasi, nama pengguna atau kata laluan tidak betul, atau akaun tidak tersedia.",
+      "invalidLogin": "Nama pengguna atau kata laluan tidak betul. Sila cuba lagi.",
+      "organizationUnknown": "Kod Organisasi tidak betul. Sila semak dan cuba lagi.",
+      "accountUnavailable": "Akaun anda tidak tersedia buat masa ini. Sila hubungi Pentadbir HR anda.",
+      "temporaryExpired": "Kata laluan kali pertama anda telah tamat tempoh. Sila minta yang baharu daripada Pentadbir HR anda.",
+      "historyReused": "Anda pernah menggunakan kata laluan ini. Pilih kata laluan yang belum digunakan baru-baru ini.",
       "invalidChallenge": "Persediaan atau pautan pemulihan ini telah tamat tempoh atau tidak sah. Mulakan semula.",
       "invalidCode": "Kod tidak betul, tamat tempoh atau telah digunakan. Cuba kod pengesah seterusnya atau kod pemulihan yang belum digunakan.",
       "passwordPolicy": "Pilih kata laluan yang memenuhi dasar kata laluan organisasi anda tanpa nama pengguna dan e-mel anda.",
@@ -36931,37 +37161,28 @@
   },
   "securityCenter": {
     "title": "Pusat Keselamatan",
-    "description": "Urus tetapan keselamatan, penciptaan akaun dan akses pengguna.",
-    "back": "Kembali ke Pusat Keselamatan",
     "invitationSent": "Jemputan telah dihantar.",
     "legacyHelp": "Pilih halaman untuk persediaan akaun ini.",
     "permissions": {
-      "title": "Keselamatan & Kebenaran",
-      "description": "Konfigurasi peraturan akses, kumpulan dilindungi dan kebenaran."
+      "title": "Keselamatan & Kebenaran"
     },
     "roles": {
-      "title": "Peranan / Kumpulan Pengguna",
-      "description": "Senaraikan peranan, tetapkan kebenaran Lihat, Tambah, Edit dan Padam, dan tugaskan pengguna."
+      "title": "Peranan / Kumpulan Pengguna"
     },
     "functions": {
-      "title": "Akses Fungsi",
-      "description": "Semak peranan yang boleh membuka setiap skrin."
+      "title": "Akses Fungsi"
     },
     "create": {
-      "title": "Cipta Log Masuk Secara Manual",
-      "description": "Cipta log masuk dan lengkapkan persediaan akaun yang belum selesai."
+      "title": "Cipta Log Masuk Secara Manual"
     },
     "invite": {
-      "title": "Jemput Pengguna",
-      "description": "Hantar jemputan e-mel kepada individu yang dinamakan."
+      "title": "Jemput Pengguna"
     },
     "users": {
-      "title": "Pengguna",
-      "description": "Cari pengguna dan urus peranan, jemputan serta akses akaun."
+      "title": "Pengguna"
     },
     "passwordPolicy": {
-      "title": "Dasar Kata Laluan",
-      "description": "Peraturan kerumitan baharu terpakai apabila kata laluan dicipta, ditukar atau ditetapkan semula. Log masuk organisasi luar mengekalkan dasar penyedia mereka."
+      "title": "Dasar Kata Laluan"
     }
   },
   "payFormula": {
@@ -42499,7 +42720,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "Proksi BU CEO",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42601,7 +42822,7 @@
       "viewAs": "Lihat sebagai",
       "viewAsFor": "Lihat Reward Desk sebagai {name}",
       "empty": "Belum ada sesiapa mempunyai akses Reward Desk.",
-      "help": "Company CEO dan BU CEO ditukar dalam Organisasi & laluan. Membuang orang aktif terakhir dalam peranan wajib disekat: tambah pengganti dahulu. Akses pekerja yang berhenti menjadi Tidak aktif secara automatik dan sejarahnya disimpan.",
+      "help": "Setiap peranan Rewards diberikan, ditukar atau dibatalkan di sini. Peranan Security Center tidak memberikan akses Rewards. Membuang orang aktif terakhir dalam peranan wajib disekat: tambah pengganti dahulu. Akses pekerja yang berhenti menjadi Tidak aktif secara automatik dan sejarahnya disimpan.",
       "noCompanyCeo": "{company} tiada Company CEO yang aktif",
       "noBuCeo": "{unit} tiada BU CEO yang aktif",
       "gaps": "{count, plural, one {# jurang:} other {# jurang:}}",
@@ -42626,7 +42847,6 @@
       "setInOrganisation": "Tetapkan dalam Organisasi & laluan",
       "groupGap": "{role}: tiada orang aktif untuk {count, plural, other {# semakan}}",
       "groupCovered": "Group Rewards, CTRO, Executive Chairman dan Payroll: diliputi untuk seluruh kumpulan.",
-      "noCycle": "Belum ada kitaran semakan tahunan.",
       "conflicts": "{count, plural, other {# konflik akses}} perlu diselesaikan daripada perpindahan ke skop syarikat",
       "conflict": {
         "several-people": "{role} untuk {scope}: beberapa orang memegangnya ({people})",
@@ -42653,6 +42873,7 @@
         "validFrom": "Sah dari",
         "validTo": "Sah hingga (pilihan)",
         "validToRequired": "Sah hingga (wajib untuk proksi)",
+        "validToEnd": "Sah hingga (wajib)",
         "extra": "Akses halaman tambahan",
         "extraWholeGroup": "Peranan seluruh kumpulan membuka setiap halaman yang dibenarkan oleh peranannya.",
         "extraGroupRewards": "Hanya persediaan Group Rewards boleh menukar halaman tambahan.",
@@ -42671,13 +42892,23 @@
           "validFrom": "Masukkan tarikh mula.",
           "dates": "Tarikh tamat mesti pada atau selepas tarikh mula.",
           "reason": "Masukkan sebab untuk menyimpan.",
-          "roleAuthority": "Anda tidak boleh memberikan peranan ini."
+          "roleAuthority": "Anda tidak boleh memberikan peranan ini.",
+          "orgScope": "Pilih syarikat atau Business Unit.",
+          "employee": "Pilih pekerja.",
+          "decision": "Pilih Kekalkan atau Batalkan.",
+          "endDate": "Masukkan tarikh tamat."
         },
         "wholeGroupFixedRole": "Seluruh kumpulan (tetap untuk peranan ini)",
-        "groupOnly": "Hanya Group Rewards, HR Admin, CTRO atau Pentadbir Kumpulan boleh memberikan peranan ini",
-        "ecOnly": "Hanya Pentadbir Kumpulan boleh memberikan peranan ini",
+        "groupOnly": "Hanya Group Rewards, HR Admin (Rewards) atau CTRO boleh memberikan peranan ini",
+        "ecOnly": "Hanya Group Rewards, HR Admin (Rewards) atau CTRO boleh memberikan peranan ini",
         "convertOld": "Menyimpan menjadikan pemberian ini Seluruh kumpulan dan menamatkan pemberian persediaan syarikat yang lama.",
-        "revokeOld": "Menyimpan menamatkan pemberian persediaan syarikat yang lama ini."
+        "revokeOld": "Menyimpan menamatkan pemberian persediaan syarikat yang lama ini.",
+        "endTitle": "Tetapkan tarikh tamat",
+        "revokeTitle": "Batalkan akses",
+        "revokeNote": "Menyimpan akan membatalkan akses Rewards {name} dalam peranan ini.",
+        "logged": "Direkodkan dalam Aktiviti. Orang tersebut dan Group Rewards dimaklumkan.",
+        "searchEmployee": "Cari pekerja aktif mengikut nama atau kod pekerja",
+        "employeeChosen": "Dipilih: {name}"
       },
       "errors": {
         "self": "Anda tidak boleh menukar akses anda sendiri. Minta pentadbir lain.",
@@ -42706,12 +42937,49 @@
         "lastHolderGroup": "Anda pemegang {role} aktif yang terakhir. Tambah pemegang lain dahulu."
       },
       "oldSetupGrant": "(persediaan lama)",
-      "fromSecurity": "daripada Pusat Keselamatan",
-      "changeInSecurity": "Ubah di Pusat Keselamatan",
       "revoke": "Batalkan",
-      "revokeFor": "Batalkan akses persediaan lama {name}"
+      "revokeFor": "Batalkan akses {name}",
+      "pending": "Menunggu pengesahan",
+      "actions": "Tindakan",
+      "actionsFor": "Tindakan untuk {name}",
+      "setEnd": "Tetapkan tarikh tamat",
+      "setEndFor": "Tetapkan tarikh tamat akses {name}",
+      "keepFor": "Kekalkan akses {name}",
+      "carriedFrom": "Dahulu: {source} (Security Center)",
+      "waitingForGroupRewards": "Menunggu Group Rewards",
+      "pendingBanner": "{count, plural, other {# orang}} menunggu pengesahan. Mereka tiada akses Rewards sehingga Group Rewards mengekalkan atau membatalkannya.",
+      "showPending": "Tunjukkan ini sahaja",
+      "showAll": "Tunjukkan semua",
+      "bootstrap": "Kumpulan syarikat ini belum ada orang Group Rewards. Sebagai pentadbir sistem, anda boleh menamakan orang Group Rewards yang pertama sekali sahaja (bukan diri anda). Selepas itu, Group Rewards, HR Admin (Rewards) dan CTRO mengurus semua akses Rewards.",
+      "review": {
+        "last": "Kali terakhir disemak {date} oleh {name}",
+        "never": "Senarai ini belum pernah disemak.",
+        "due": "Semakan perlu dibuat: 90 hari telah berlalu.",
+        "mark": "Tandakan senarai sebagai disemak"
+      },
+      "confirm": {
+        "title": "Sahkan akses Rewards — {name}",
+        "source": "Akses Rewards datang daripada Security Center: {source}. Ia tidak memberikan akses sehingga anda membuat keputusan.",
+        "keep": "Kekalkan",
+        "revoke": "Batalkan",
+        "role": "Peranan Rewards",
+        "revokeNote": "{name} tidak akan mempunyai akses Rewards. Peranan Security Center mereka tidak berubah.",
+        "logged": "Direkodkan dalam Aktiviti. {name} dan Group Rewards dimaklumkan.",
+        "save": "Sahkan",
+        "from": {
+          "super_admin": "Pentadbir sistem",
+          "hr_admin_group": "HR Admin (seluruh kumpulan)",
+          "hr_admin_company": "HR Admin (syarikat)"
+        }
+      }
     },
-    "approvalsOnly": "Kelulusan sahaja"
+    "approvalsOnly": "Kelulusan sahaja",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "Tetapan fail pembayaran Maybank",
@@ -43988,7 +44256,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "Mohon Bagi Pihak",
-    "requestHelp": "Pilih pekerja, kemudian failkan Ketidakaturan Kehadiran atau Lebih Masa Sendiri untuk mereka pada skrin biasa. Permohonan mengikut aliran kerja dan pelulus mereka sendiri.",
+    "requestHelp": "Pilih pekerja, kemudian failkan Permohonan Pengecualian atau Lebih Masa Sendiri untuk mereka pada skrin biasa. Permohonan mengikut aliran kerja dan pelulus mereka sendiri.",
     "approveTitle": "Lulus Bagi Pihak",
     "approveHelp": "Pilih pelulus yang ditetapkan yang permohonan kehadiran belum selesainya perlu anda uruskan.",
     "approveListHelp": "Permohonan yang menunggu {name} yang boleh anda putuskan bagi pihak mereka.",
@@ -44005,7 +44273,7 @@
     "department": "Jabatan",
     "changeEmployee": "Tukar pekerja",
     "chooseCategory": "Apakah yang ingin anda failkan?",
-    "irregularity": "Ketidakaturan Kehadiran",
+    "irregularity": "Permohonan Pengecualian",
     "irregularityHelp": "Waktu jam yang tiada atau salah, jam kurang atau ketidakhadiran, untuk hari pekerja itu sendiri.",
     "selfOvertime": "Lebih Masa Sendiri",
     "selfOvertimeHelp": "Rancang atau tuntut lebih masa di bawah Kumpulan Jadual dan peraturan lebih masa pekerja itu sendiri.",

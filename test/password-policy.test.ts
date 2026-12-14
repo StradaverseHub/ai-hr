@@ -45,7 +45,7 @@ describe('password reuse history with real cryptography and encrypted storage', 
       const credential = { subject: 'subject-one', username: 'reader', email: 'reader@example.test', password: await passwordHash(original) } as import('../lib/internal-auth/credential').Credential;
       await replacePassword(tx, credential, second);
       await replacePassword(tx, credential, third);
-      for (const previous of [original, second, third]) await expect(replacePassword(tx, credential, previous)).rejects.toMatchObject({ code: 'passwordPolicy' });
+      for (const previous of [original, second, third]) await expect(replacePassword(tx, credential, previous)).rejects.toMatchObject({ code: 'historyReused' });
       expect(await passwordMatches(third, credential.password!)).toBe(true);
       const another = { ...credential, subject: 'subject-two', password: null };
       await replacePassword(tx, another, second);

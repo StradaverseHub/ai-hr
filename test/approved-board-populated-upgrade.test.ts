@@ -13,7 +13,7 @@ import {createDb} from '../db/client';
 import {defaultPolicy} from '../packs/rewards/model';
 
 type Journal={entries:{idx:number;when:number;tag:string}[];[key:string]:unknown};
-function identities(){return Object.fromEntries(['tenant','company','catalogueCompany','department','validBu','legacyBu','employeePerson','employeeUser','employment','hrUser','readerUser','cycle','unit','member','entry','decision','period','batch','input','txn','slip'].map(key=>[key,randomUUID()]));}
+function identities(){return Object.fromEntries(['tenant','company','catalogueCompany','department','validBu','legacyBu','employeePerson','employeeUser','employment','hrUser','hrPerson','hrEmployment','readerUser','cycle','unit','member','entry','decision','period','batch','input','txn','slip'].map(key=>[key,randomUUID()]));}
 
 it.each([562,563])('upgrades populated payroll and Rewards from %i through the current journal without rewriting money or historical scope',async(start)=>{
  const journal=JSON.parse(readFileSync('db/migrations/meta/_journal.json','utf8')) as Journal;
@@ -78,14 +78,18 @@ it.each([562,563])('upgrades populated payroll and Rewards from %i through the c
    for(const company of [f.company,f.catalogueCompany])await tx`insert into company(id,tenant_id,legal_name,country,currency) values(${company},${f.tenant},'Fictional upgrade company','MY','MYR')`;
    await tx`insert into department(id,tenant_id,company_id,name) values(${f.department},${f.tenant},${f.company},'Upgrade department')`;
    await tx`insert into person(id,tenant_id,full_name,primary_email) values(${f.employeePerson},${f.tenant},'Fictional employee',${randomUUID()+'@upgrade.invalid'})`;
+   // Board 6b85f06a (9010): a Rewards grant needs a current employee, so the Rewards reviewer has a person and an employment
+   // (in the catalogue company, which has no People assignment, so no Rewards pair or payroll row changes).
+   await tx`insert into person(id,tenant_id,full_name,primary_email) values(${f.hrPerson},${f.tenant},'Fictional Rewards reviewer',${randomUUID()+'@upgrade.invalid'})`;
    for(const [user,role] of [[f.hrUser,'hr_admin'],[f.readerUser,'hr_admin'],[f.employeeUser,'employee']]){
-    await tx`insert into app_user(id,tenant_id,person_id,workos_user_id) values(${user},${f.tenant},${user===f.employeeUser?f.employeePerson:null},${randomUUID()})`;
+    await tx`insert into app_user(id,tenant_id,person_id,workos_user_id) values(${user},${f.tenant},${user===f.employeeUser?f.employeePerson:user===f.hrUser?f.hrPerson:null},${randomUUID()})`;
     await tx`insert into role_assignment(tenant_id,app_user_id,role) values(${f.tenant},${user},${role})`;
    }
    await actor(tx,f);
    // Both catalogue-global BUs used to be valid targets. Only validBu has a current People assignment.
    for(const [bu,code] of [[f.validBu,'LIVE'],[f.legacyBu,'OLD']])await tx`insert into business_unit(id,tenant_id,company_id,code,name,is_global) values(${bu},${f.tenant},${f.catalogueCompany},${code},'Fictional global catalogue BU',true)`;
    await tx`insert into employment(id,tenant_id,person_id,company_id,hired_on) values(${f.employment},${f.tenant},${f.employeePerson},${f.company},'2022-01-01')`;
+   await tx`insert into employment(id,tenant_id,person_id,company_id,hired_on) values(${f.hrEmployment},${f.tenant},${f.hrPerson},${f.catalogueCompany},'2022-01-01')`;
    await tx`insert into assignment(tenant_id,employment_id,department_id,business_unit_id,employment_type,valid_from) values(${f.tenant},${f.employment},${f.department},${f.validBu},'full_time','2022-01-01')`;
    await tx`insert into compensation(tenant_id,employment_id,basic_salary,currency,valid_from) values(${f.tenant},${f.employment},5000,'MYR','2022-01-01')`;
    const [shared]=await tx`select app.reward_policy_group_commit(NULL,0,'Historical shared policy',${JSON.stringify(policy)}::jsonb,${JSON.stringify([f.validBu,f.legacyBu].map(businessUnitId=>({companyId:f.company,businessUnitId})))}::jsonb) as version`;
@@ -128,6 +132,9 @@ it.each([562,563])('upgrades populated payroll and Rewards from %i through the c
   ]);
   const [budget]=await storage.client`select relrowsecurity,relforcerowsecurity from pg_class where oid='app.assistant_question_budget'::regclass`;expect(budget).toEqual({relrowsecurity:true,relforcerowsecurity:false});
   expect(await storage.client`select root_id from app.assistant_question_budget`).toHaveLength(0);
+  // Board 6b85f06a (9010): Security Center roles give no Rewards access after the upgrade. Group Rewards gives the reviewer
+  // HR Admin (Rewards) for the whole group, the one grant that administers Rewards (app.reward_admin).
+  for(const f of fixtures)await storage.client.begin(async tx=>{await tx`select set_config('app.tenant_id',${f.tenant},true)`;await tx`insert into reward_group_role_grant(tenant_id,user_id,role,active,revision,valid_from,reason,created_by) values(${f.tenant},${f.hrUser},'hr_admin',true,1,'2020-01-01','Fictional HR Admin (Rewards) given by Group Rewards',${f.hrUser})`;});
   for(const f of fixtures){
    const [pairs]=await storage.client`select app.reward_policy_pair_valid(${f.tenant}::uuid,${f.company}::uuid,${f.validBu}::uuid) as live,app.reward_policy_pair_valid(${f.tenant}::uuid,${f.company}::uuid,${f.legacyBu}::uuid) as historical`;
    expect(pairs).toEqual({live:true,historical:false});

@@ -37,6 +37,7 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 import type {SessionContext} from '../db/client';
 import ActivationPage from '../app/admin/users/activation/[personId]/page';
 import {readActivationPerson} from '../core/account-activation';
+import {canConfigureAccess} from '../core/access-configuration-editor';
 import {closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {observeStatements} from './helpers/statement-observer';
@@ -106,10 +107,14 @@ describe('0735d1b7: activation page for a person waiting for a login',()=>{
    expect(await readActivationPerson(group(),id),id).toBeNull();
    state.session=group();await expect(render(id)).rejects.toThrow('NEXT_NOT_FOUND');
   }
-  // A company-scoped administrator is sent away before any read, and the owner refuses them too.
+  // A company-scoped administrator is sent away before any person read, and the owner refuses them too. Board 7288d2cc:
+  // they land on their first Security Center page (Security & Permissions when they may configure access, else Users),
+  // never on the removed overview. The expected page comes from the access owner itself, not from the redirect.
   state.session={...fixture.personas.single};
+  const configure=await canConfigureAccess({...fixture.personas.single});
   const refused=await observeStatements(()=>render(ids.external).catch(error=>error as Error));
-  expect(String(refused.result)).toContain('NEXT_REDIRECT /admin/security-center');
+  expect(String(refused.result)).toMatch(new RegExp(`NEXT_REDIRECT ${configure?'/admin/users/access':'/admin/users'}(;|$)`));
+  expect(String(refused.result)).not.toContain('/admin/security-center');
   await expect(readActivationPerson({...fixture.personas.single},ids.external)).rejects.toThrow('group administrator');
  },120_000);
  it('stays within its read budget at All companies and at one company',async()=>{

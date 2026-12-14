@@ -2634,6 +2634,9 @@ export const leaveRequest = pgTable(
      *  that must exclude migrated history can do it by construction, rather than inferring it from a
      *  missing row in another table. */
     importedHistory: boolean('imported_history').notNull().default(false),
+    /** d2736b4c (migration 8970) — the CC recipients resolved from the approval template at submission,
+     *  frozen like the approval steps: [{source, employmentId, personId}]. Read by the CC email queue. */
+    approvalCc: jsonb('approval_cc').notNull().default(sql`'[]'::jsonb`),
   },
   (t) => [index('leave_request_employment_idx').on(t.employmentId)],
 );
@@ -2971,6 +2974,8 @@ export const leaveApprovalTemplate = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     levels: jsonb('levels').notNull().default(sql`'[]'::jsonb`),
+    /** d2736b4c (migration 8970) — CC sources: [{kind:'direct_manager'} | {kind:'specific_employee', employmentId}]. */
+    cc: jsonb('cc').notNull().default(sql`'[]'::jsonb`),
     // At most one active row per tenant may carry this flag (partial unique index below) — the org-wide
     // default chain. Cleared automatically when the template is deactivated.
     isTenantDefault: boolean('is_tenant_default').notNull().default(false),
@@ -2989,6 +2994,39 @@ export const leaveApprovalTemplate = pgTable(
       .where(sql`is_tenant_default and active`),
   ],
 );
+
+/** d2736b4c part 2 (migration 8990) — leave type tab 5 "Who approves it": one row per VERSION of a priority rule.
+ *  A rule belongs to one leave type, covers one or more companies, and sends the employees its criteria match to a
+ *  template. Lower priority is checked first; the first rule that fits decides. Writes supersede the current version and
+ *  insert the next (core/leave-approval-rules.ts is the only writer). Routes requests only once the tenant has a
+ *  `leave_approval_rule_cutover` row; before that `leave_approval_policy` routes. */
+export const leaveApprovalRule = pgTable('leave_approval_rule', {
+  id: id(),
+  tenantId: tenantId(),
+  lineageId: uuid('lineage_id').notNull(),
+  version: integer('version').notNull(),
+  leaveTypeId: uuid('leave_type_id').notNull().references(() => leaveType.id),
+  companyIds: uuid('company_ids').array().notNull(),
+  priority: integer('priority').notNull(),
+  /** Attendance-format criteria (lib/leave-approval-rules.ts LeaveRuleCriteria): one flat group or {groups:[...]}. */
+  criteria: jsonb('criteria').notNull().default(sql`'{}'::jsonb`),
+  minDays: integer('min_days'),
+  maxDays: integer('max_days'),
+  templateId: uuid('template_id').notNull().references((): AnyPgColumn => leaveApprovalTemplate.id),
+  createdAt: createdAt(),
+  createdBy: uuid('created_by'),
+  supersededAt: timestamp('superseded_at', { withTimezone: true }),
+  supersededBy: uuid('superseded_by'),
+});
+
+/** d2736b4c part 2 (migration 8990) — present once the tenant's assignments were converted to priority rules with a
+ *  routing-neutral replay; `report` is that replay's evidence. */
+export const leaveApprovalRuleCutover = pgTable('leave_approval_rule_cutover', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+  convertedAt: timestamp('converted_at', { withTimezone: true }).notNull().defaultNow(),
+  convertedBy: uuid('converted_by'),
+  report: jsonb('report').notNull().default(sql`'{}'::jsonb`),
+});
 
 // 2.1.1 Payroll Policy — Monthly General Settings config (ADR-0064). Stored as `config jsonb` on the row;
 // NULL = today's exact behaviour. The shape + cleanX validation live in core/payroll-policy-config.ts (which

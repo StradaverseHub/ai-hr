@@ -1,9 +1,9 @@
+import Link from 'next/link';
 import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
 import { getTranslations } from 'next-intl/server';
 
-import { scopedSession } from '@/lib/scope';
-import { listCompanies, listEmployeePickOptions, listEmployees, listJobGrades, listLeaveTypes } from '@/core/read';
-import { deriveEmploymentStatus } from '@/core/employment-status';
+import { scopedAdmin } from '@/lib/scope';
+import { listCompanies, listJobGrades, listLeaveTypes } from '@/core/read';
 import type { LeaveLevelKind } from '@/lib/leave-approval-kinds';
 import { previewApprovalChain } from '@/core/leave';
 import { getLeaveEscalationPolicy } from '@/core/leave-approval-policy';
@@ -12,19 +12,15 @@ import {
   listEligibilityRuleScopes,
   listTemplateAssignments,
 } from '@/core/leave-approval-template';
-import { Card, ErrorBanner, PageHeader } from '@/components/ui';
-import { LeaveConfigMap, leaveConfigPageHeader } from '@/components/leave-config-map';
+import { loadLeaveRuleTemplateUsage } from '@/core/leave-approval-rules';
+import { Badge, Button, Card, ErrorBanner, PageHeader, tableWrapCls, tbodyCls, thCls } from '@/components/ui';
+import { ConfirmSubmit } from '@/components/ui/confirm-submit';
+import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/components/leave-config-map';
 import { LeaveEscalationEditor, type EscalationLabels } from '../../leave-approval/escalation-editor';
-import {
-  ApprovalAssignmentManager,
-  ApprovalTemplateManager,
-  type TemplateManagerLabels,
-} from '../../leave-approval/template-manager';
+import { ApprovalAssignmentManager, type TemplateManagerLabels } from '../../leave-approval/template-manager';
 import {
   assignApprovalTemplateAction,
   deleteApprovalTemplateAction,
-  duplicateApprovalTemplateAction,
-  saveApprovalTemplateAction,
   saveLeaveEscalationPolicyAction,
   setApprovalTemplateActiveAction,
   setTenantDefaultTemplateAction,
@@ -32,6 +28,9 @@ import {
 } from '../../leave-approval/actions';
 import { ApprovalRuleScopes, loadApprovalRuleScopes } from '../approval-readout';
 import { ApprovalChainPreview, type ChainPreviewLabels } from '../../leave-approval/chain-preview';
+import { approvalTemplateLabels } from './labels';
+import { levelsSummary, loadTemplateEmployees } from './page-data';
+import { copyTemplateHref, editTemplateHref, previewTemplateHref, templateHref, approvalTemplatesRoot } from './navigation';
 
 /**
  * a6fe37fc — APPROVAL CHAINS (`/admin/leave-config/approval-chains`).
@@ -50,12 +49,20 @@ import { ApprovalChainPreview, type ChainPreviewLabels } from '../../leave-appro
  *
  * ⚠️ THE ONE PERMISSION EXCEPTION IN THE WHOLE NEW MODULE, AND IT IS DELIBERATE.
  * Every other `/admin/leave-config/` route hangs off the `leaveConfig` screen key behind `requireAdmin`.
- * This one hangs off **`leaveApproval`** and keeps **`scopedSession`**, exactly as the screen it mirrors
- * does — because a company-scoped admin must keep seeing only their own companies (IA §6.4, migration
- * order Round 3's note, and lib/permissions.ts's `leaveApproval` column). Folding it onto `leaveConfig`
- * would MISREPORT one of the two guards and hand a company-scoped admin the whole tenant's companies;
- * `test/function-access.test.ts` derives access from the guard the page actually calls, so the registry
- * and the page have to agree, and `test/leave-config-round4.test.ts` pins the pair by name.
+ * This one hangs off **`leaveApproval`** — because a company-scoped admin must keep seeing only their own
+ * companies (IA §6.4, migration order Round 3's note, and lib/permissions.ts's `leaveApproval` column).
+ * Folding it onto `leaveConfig` would hand a company-scoped admin the whole tenant's companies.
+ *
+ * d2736b4c — THE GUARD IS NOW `scopedAdmin` (it was `scopedSession`). The page always needed an HR admin
+ * to do anything (every template and assignment write is refused by RLS without `app.is_admin()`), and the
+ * new template pages and the Preview action read employees, so a non-admin no longer opens it at all.
+ * `scopedAdmin` keeps the company scope this exception exists for. `test/function-access.test.ts` derives
+ * access from the guard the page actually calls; `test/leave-config-round4.test.ts` pins the pair.
+ *
+ * d2736b4c — SECTION 1 IS A TEMPLATE LIST, laid out like the Attendance approval workflow list. Add, View,
+ * Edit, Copy and Preview are full pages under this route (`./new`, `./[id]`, `./[id]/edit`); the drawer
+ * (`ApprovalTemplateManager`) is gone with its only mount. Saving still goes through the one
+ * `saveApprovalTemplateAction`. Assignment stays on this page until Part 2 moves it to the leave type.
  *
  * ⚠️ THE FLOW IS NOT CHANGING, SO NOTHING IN IT IS RE-IMPLEMENTED (IA §2.3 — one component, several
  * mount points). Templates, assignment and escalation below are the SAME `ApprovalTemplateManager`,
@@ -101,7 +108,8 @@ export default async function LeaveConfigApprovalChainsPage({
 }: {
   searchParams: Promise<{ error?: string; previewEmployment?: string; previewLeaveType?: string }>;
 }) {
-  const { s, scopeIds } = await scopedSession();
+  const { s, scopeIds } = await scopedAdmin();
+  const p = await getTranslations('leaveApprovalTemplates');
   const t = await getTranslations('leaveApproval');
   const tr = await getTranslations('admin.leaveConfigApprovalChains');
   // r304 fix 3 — the template drawer's footer says the plain common "Save" (the approved plan and mockup:
@@ -127,26 +135,16 @@ export default async function LeaveConfigApprovalChainsPage({
     companies.map(async (c) => ({ company: c, esc: await getLeaveEscalationPolicy(s, c.id) })),
   );
 
-  const [templates, allAssignments, employeePickOptions] = await Promise.all([
+  const [templates, allAssignments, { employees: employeeSearchOptions }, shared] = await Promise.all([
     listApprovalTemplates(s),
     listTemplateAssignments(s),
-    /* r293 — the population BOTH the preview's employee box and the builder's named-approver cards draw
-       from. The same scoped read the three "pick individually" write paths resolve against (core/read.ts),
-       so neither control can name somebody this admin cannot reach. */
-    listEmployeePickOptions(s),
+    /* r293 — the population the rule preview's employee box draws from: the scoped read the "pick
+       individually" write paths resolve against (core/read.ts). */
+    loadTemplateEmployees(s, companyIds),
+    approvalTemplateLabels(),
   ]);
-  /* r293 phase 3 — which of them are no longer an ACTIVE employment. The builder warns on a level naming
-     one; the engine does NOT drop such a level, which is precisely why the warning has to exist. Derived
-     through the same `deriveEmploymentStatus` every status badge uses rather than a second rule. */
-  const employeeStatusRows = await listEmployees(s, companyIds);
-  const endedEmploymentIds = employeeStatusRows
-    .filter((e) => deriveEmploymentStatus(e) === 'resigned' || deriveEmploymentStatus(e) === 'blacklisted')
-    .map((e) => e.employmentId);
-  const employeeSearchOptions = employeePickOptions.map((e) => ({
-    value: e.id,
-    name: e.name,
-    employeeCode: e.employeeCode,
-  }));
+  const employeeName = new Map(employeeSearchOptions.map((e) => [e.value, e.name]));
+  const leaveTypeName = new Map(leaveTypesAll.map((x) => [x.id, x.name]));
   const assignments = allAssignments.filter((a) => companyIds.includes(a.companyId));
 
   /* IA §4.1 — the rows whose scope or chain no screen has shown since 706d34e8. Scoped to the companies
@@ -158,7 +156,11 @@ export default async function LeaveConfigApprovalChainsPage({
      template's, and this table lists template-driven rules — the converted ones that narrow by business
      unit, department or position. Re-reading the templates inside the loader would be a third round-trip
      for rows sitting in memory two lines up. */
-  const ruleScopes = await loadApprovalRuleScopes(s, companies, templates, tr('scopeUnknown'));
+  /* d2736b4c part 2 — after the one-off conversion the leave type's tab 5 owns assignment: the old assignments are
+     archived, so neither the assignment manager nor this read-out is shown, and "Used by" counts the priority rules. */
+  const ruleUsage = await loadLeaveRuleTemplateUsage(s);
+  const rulesActive = ruleUsage.active;
+  const ruleScopes = rulesActive ? [] : await loadApprovalRuleScopes(s, companies, templates, tr('scopeUnknown'));
 
   /* Keyed by LEVEL_KINDS value, so a kind added to the vocabulary without a hint renders no hint rather
      than the wrong one. `test/r293-approval-builder.test.ts` pins that every kind has one. */
@@ -320,10 +322,9 @@ export default async function LeaveConfigApprovalChainsPage({
      resolve against (core/read.ts), so the preview can never name somebody this admin cannot reach. The
      leave type defaults to the first in the list rather than to null: a preview needs a type to resolve a
      type-scoped rule, and silently previewing "no leave type" would answer a question nobody asked. */
-  const employeeOptions = employeePickOptions;
   const previewLeaveTypeId = previewLeaveType ?? leaveTypesAll[0]?.id ?? null;
   const previewEmploymentId =
-    previewEmployment && employeeOptions.some((e) => e.id === previewEmployment) ? previewEmployment : null;
+    previewEmployment && employeeSearchOptions.some((e) => e.value === previewEmployment) ? previewEmployment : null;
   const previewResult =
     previewEmploymentId && previewLeaveTypeId
       ? await previewApprovalChain(s, { employmentId: previewEmploymentId, leaveTypeId: previewLeaveTypeId })
@@ -358,6 +359,42 @@ export default async function LeaveConfigApprovalChainsPage({
     kindLabels,
   };
 
+  /* d2736b4c part 2 — the per-company escalation, a slot of the assignment card until the conversion and its own
+     section after it. */
+  const escalationBlock = (
+    <div className="border-t border-border">
+      <div className="px-4 pb-1 pt-3">
+        <h3 className="text-sm font-semibold">{t('escalationTitle')}</h3>
+        <p className="text-xs text-muted-foreground">{t('escalationSectionHint')}</p>
+      </div>
+      <ul className="divide-y divide-border">
+        {rows.map(({ company, esc }) => (
+          <li key={company.id}>
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+                <span>{company.name}</span>
+                <span aria-hidden className="text-xs text-muted-foreground group-open:rotate-180">
+                  ▾
+                </span>
+              </summary>
+              <LeaveEscalationEditor
+                companyId={company.id}
+                action={saveLeaveEscalationPolicyAction}
+                initial={{
+                  enabled: esc.enabled,
+                  escalateAfterDays: esc.escalateAfterDays,
+                  target: esc.target,
+                  targetRole: esc.targetRole,
+                }}
+                labels={escalationLabels}
+              />
+            </details>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -379,25 +416,105 @@ export default async function LeaveConfigApprovalChainsPage({
         </Card>
       ) : (
         <>
-          {/* ══ Section 1 — Approval Template Creation: build the flow and its steps. ══ */}
-          <section className="space-y-3">
-            <div>
-              <h2 className="text-base font-semibold">{t('templateCreationTitle')}</h2>
-              <p className="text-xs text-muted-foreground">{t('templateCreationHint')}</p>
+          {/* ══ Section 1 — d2736b4c: the template list. Add, View, Edit, Copy and Preview are pages. ══ */}
+          <section className="space-y-3" aria-labelledby="approval-templates-title">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="approval-templates-title" className="text-base font-semibold">{p('list.title')}</h2>
+                <p className="text-xs text-muted-foreground">{p('list.help')}</p>
+              </div>
+              <Link className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground" href={`${approvalTemplatesRoot}/new`}>
+                {p('list.add')}
+              </Link>
             </div>
-            <ApprovalTemplateManager
-              templates={templates}
-              employees={employeeSearchOptions}
-              endedEmploymentIds={endedEmploymentIds}
-              actions={{
-                saveTemplate: saveApprovalTemplateAction,
-                duplicateTemplate: duplicateApprovalTemplateAction,
-                setActive: setApprovalTemplateActiveAction,
-                deleteTemplate: deleteApprovalTemplateAction,
-                setDefault: setTenantDefaultTemplateAction,
-              }}
-              labels={templateLabels}
-            />
+            {templates.length === 0 ? (
+              <Card><p className="px-4 py-8 text-center text-sm text-muted-foreground">{p('list.empty')}</p></Card>
+            ) : (
+              <div className={tableWrapCls}>
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr>
+                      {(['name', 'levels', 'cc', 'usedBy', 'status', 'actions'] as const).map((k) => (
+                        <th key={k} scope="col" className={thCls}>{p(`list.${k}`)}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className={tbodyCls}>
+                    {templates.map((tpl) => {
+                      const named = tpl.cc.filter((c) => c.kind === 'specific_employee').length;
+                      const ccParts = [
+                        ...(tpl.cc.some((c) => c.kind === 'direct_manager') ? [p('list.ccSuperior')] : []),
+                        ...(named ? [p('list.ccEmployees', { count: named })] : []),
+                      ];
+                      const usage = ruleUsage.byTemplate.get(tpl.id);
+                      const inUse = rulesActive ? (usage?.rules ?? 0) : tpl.assignedCount;
+                      const usedTypes = rulesActive
+                        ? (usage?.leaveTypeIds ?? []).map((id) => leaveTypeName.get(id) ?? p('list.unknownType'))
+                        : tpl.allLeaveTypes ? [p('list.usedByAll')] : tpl.leaveTypeIds.map((id) => leaveTypeName.get(id) ?? p('list.unknownType'));
+                      // Deactivate/delete are refused by the service while in use or the default; say why here.
+                      const locked = tpl.isTenantDefault ? p('list.defaultLocked') : inUse > 0 ? p('list.inUseLocked') : null;
+                      return (
+                        <tr key={tpl.id} className="align-top">
+                          <td className="p-3">
+                            <Link className="font-medium text-primary underline-offset-4 hover:underline" href={templateHref(tpl.id)}>{tpl.name}</Link>
+                            {tpl.description && <p className="text-xs text-muted-foreground">{tpl.description}</p>}
+                          </td>
+                          <td className="max-w-xs p-3">{levelsSummary(tpl, shared.kindLabels, shared.preview.orLabel, (id) => employeeName.get(id) ?? null)}</td>
+                          <td className="p-3">{ccParts.length ? ccParts.join(', ') : p('list.ccNone')}</td>
+                          <td className="max-w-xs p-3">
+                            {usedTypes.length ? usedTypes.join(', ') : p('list.usedByNone')}
+                            {inUse > 0 && <span className="block text-xs text-muted-foreground">{p('list.usedByRules', { count: inUse })}</span>}
+                          </td>
+                          <td className="p-3">
+                            <div className="flex flex-wrap gap-1">
+                              <Badge variant={tpl.active ? 'success' : 'default'}>{tpl.active ? p('list.active') : p('list.inactive')}</Badge>
+                              {tpl.isTenantDefault && <Badge variant="info">{p('list.default')}</Badge>}
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <Link className="text-primary underline-offset-4 hover:underline" href={templateHref(tpl.id)} aria-label={`${p('list.view')}: ${tpl.name}`}>{p('list.view')}</Link>
+                              <Link className="text-primary underline-offset-4 hover:underline" href={editTemplateHref(tpl.id)} aria-label={`${p('list.edit')}: ${tpl.name}`}>{p('list.edit')}</Link>
+                              <Link className="text-primary underline-offset-4 hover:underline" href={copyTemplateHref(tpl.id)} aria-label={`${p('list.copy')}: ${tpl.name}`}>{p('list.copy')}</Link>
+                              <Link className="text-primary underline-offset-4 hover:underline" href={previewTemplateHref(tpl.id)} aria-label={`${p('list.preview')}: ${tpl.name}`}>{p('list.preview')}</Link>
+                              {tpl.active && !tpl.isTenantDefault && (
+                                <form action={setTenantDefaultTemplateAction}>
+                                  <input type="hidden" name="templateId" value={tpl.id} />
+                                  <Button type="submit" variant="link" className="h-auto p-0" aria-label={`${p('list.makeDefault')}: ${tpl.name}`}>{p('list.makeDefault')}</Button>
+                                </form>
+                              )}
+                              {!tpl.active ? (
+                                <form action={setApprovalTemplateActiveAction}>
+                                  <input type="hidden" name="templateId" value={tpl.id} />
+                                  <input type="hidden" name="active" value="1" />
+                                  <Button type="submit" variant="link" className="h-auto p-0" aria-label={`${p('list.activate')}: ${tpl.name}`}>{p('list.activate')}</Button>
+                                </form>
+                              ) : !locked && (
+                                <form action={setApprovalTemplateActiveAction}>
+                                  <input type="hidden" name="templateId" value={tpl.id} />
+                                  <input type="hidden" name="active" value="0" />
+                                  <Button type="submit" variant="link" className="h-auto p-0" aria-label={`${p('list.makeInactive')}: ${tpl.name}`}>{p('list.makeInactive')}</Button>
+                                </form>
+                              )}
+                              {!locked && (
+                                <form action={deleteApprovalTemplateAction}>
+                                  <input type="hidden" name="templateId" value={tpl.id} />
+                                  <ConfirmSubmit variant="link" className="h-auto p-0 text-destructive" title={p('list.deleteTitle', { name: tpl.name })}
+                                    description={p('list.deleteConfirm')} confirmLabel={p('list.delete')} aria-label={`${p('list.delete')}: ${tpl.name}`}>
+                                    {p('list.delete')}
+                                  </ConfirmSubmit>
+                                </form>
+                              )}
+                            </div>
+                            {locked && <p className="mt-1 text-xs text-muted-foreground">{locked}</p>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">{t('multiStepNote')}</p>
 
             {/* r293 — the preview sits UNDER the builder, in the same section, because it answers the
@@ -415,6 +532,19 @@ export default async function LeaveConfigApprovalChainsPage({
             />
           </section>
 
+          {rulesActive ? (
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-base font-semibold">{t('escalationTitle')}</h2>
+                <p className="text-xs text-muted-foreground">
+                  {p('movedToLeaveType')}{' '}
+                  <Link className="text-primary underline-offset-4 hover:underline" href={leaveConfigScreenHref('leaveTypes')}>{p('openLeaveTypes')}</Link>
+                </p>
+              </div>
+              <div className="rounded-lg border border-border">{escalationBlock}</div>
+            </section>
+          ) : (
+            <>
           {/* ══ Section 2 — Assignment Template: who each flow applies to, and the escalation that
               chases it (r79 0322 put the escalation editor inside this card). ══ */}
           <section className="space-y-3">
@@ -456,44 +586,14 @@ export default async function LeaveConfigApprovalChainsPage({
                 unassign: unassignApprovalTemplateAction,
               }}
               labels={templateLabels}
-              escalation={
-                <div className="border-t border-border">
-                  <div className="px-4 pb-1 pt-3">
-                    <h3 className="text-sm font-semibold">{t('escalationTitle')}</h3>
-                    <p className="text-xs text-muted-foreground">{t('escalationSectionHint')}</p>
-                  </div>
-                  <ul className="divide-y divide-border">
-                    {rows.map(({ company, esc }) => (
-                      <li key={company.id}>
-                        <details className="group">
-                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-                            <span>{company.name}</span>
-                            <span aria-hidden className="text-xs text-muted-foreground group-open:rotate-180">
-                              ▾
-                            </span>
-                          </summary>
-                          <LeaveEscalationEditor
-                            companyId={company.id}
-                            action={saveLeaveEscalationPolicyAction}
-                            initial={{
-                              enabled: esc.enabled,
-                              escalateAfterDays: esc.escalateAfterDays,
-                              target: esc.target,
-                              targetRole: esc.targetRole,
-                            }}
-                            labels={escalationLabels}
-                          />
-                        </details>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              }
+              escalation={escalationBlock}
             />
           </section>
+            </>
+          )}
 
           {/* ══ Section 3 — THE RESTORATION (IA §4.1). Read-only: no form, no action, no edit. ══ */}
-          <ApprovalRuleScopes rows={ruleScopes} />
+          {!rulesActive && <ApprovalRuleScopes rows={ruleScopes} />}
         </>
       )}
     </div>
