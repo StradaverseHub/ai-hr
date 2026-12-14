@@ -8,8 +8,8 @@ import {rewardActivity,rewardActivityActorRole,rewardActivityFilter,rewardActivi
 import {HomePill} from '../home/pills';
 import type {RewardHomeTone} from '@/packs/rewards/home-model';
 
-const TONE:Record<RewardActivityRow['kind'],RewardHomeTone>={submission:'info',approval:'ok',return:'block',override:'exc',figures:'mute',configuration:'warn',access:'info',decision:'mute'};
-const CHIPS=['submission','approval','return','override','configuration','access','figures'] as const;
+const TONE:Record<RewardActivityRow['kind'],RewardHomeTone>={submission:'info',approval:'ok',return:'block',override:'exc',figures:'mute',configuration:'warn',access:'info',decision:'mute',transfer:'warn'};
+const CHIPS=['submission','approval','return','override','configuration','access','figures','transfer'] as const;
 
 /**
  * Boards efe64e48 and f156ce40 — Reward Desk › Activity: the audit trail nobody can edit. Every submission, approval, return,
@@ -42,6 +42,10 @@ export default async function RewardActivityPage({searchParams}:{searchParams:Pr
   const role=rewardActivityActorRole(row);
   const who=[role?roles(`roles.${role}`):null,row.actorName].filter(Boolean).join(' · ')||(row.config?.system?t('system'):t('someone'));
   // 6ea6a6fc: a review cancelled or restored (by itself or with its plan's removal) is a change-log row of its own.
+  // 189d139a: a budget transfer step between two companies of a Business Unit.
+  if(row.kind==='transfer'&&row.transfer){const x=row.transfer,action=['raised','approved','returned','reversed'].includes(row.action??'')?row.action!:'raised';
+   return <><b>{who}</b> {t(`what.transfer.${action}`,{amount:formatMoney(x.amountCents/100,'MYR',locale),part:t(x.pool?`transferPart.${x.pool}`:'transferPart.bonus',{plan:t(`transferPlan.${x.plan}`)}),
+    from:x.fromCompany??'—',to:x.toCompany??'—'})}</>;}
   const what=row.kind==='configuration'&&(row.action==='review-cancelled'||row.action==='review-restored')?t(row.action==='review-cancelled'?'what.reviewCancelled':'what.reviewRestored',{item:row.subjectName??''})
    :row.kind==='configuration'||row.kind==='access'?t(row.config?.system?'what.system':'what.config',{item:row.subjectName??''})
    :row.kind==='override'?t('what.override',{person:row.subjectName??''})
@@ -53,6 +57,10 @@ export default async function RewardActivityPage({searchParams}:{searchParams:Pr
   return <><b>{who}</b> {what}</>;
  };
  const changeList=(row:RewardActivityRow)=>{
+  if(row.kind==='transfer'){const b=row.transfer?.balances,m=(n:number|undefined)=>n==null?'—':formatMoney(n/100,'MYR',locale);
+   const sides=([['from',row.transfer?.fromCompany],['to',row.transfer?.toCompany]] as const).flatMap(([side,company])=>{const s=b?.[side];if(!s?.before&&!s?.after)return[];
+    return[{label:t('transferAvailable',{company:company??'—'}),before:m(s.before?.availableCents),after:m(s.after?.availableCents)}];});
+   return sides.length?<ul className="mt-1 flex flex-wrap gap-1.5">{sides.map((item,i)=><li key={i} className="rounded bg-muted px-2 py-0.5 text-xs" data-activity-transfer-balance>{item.label} <s className="text-destructive">{item.before}</s> → <b className="text-emerald-700 dark:text-emerald-300">{item.after}</b></li>)}</ul>:null;}
   const items=row.kind==='configuration'||row.kind==='access'?(row.config?.lines??[]).map(line=>({label:line.label,before:line.before??'—',after:line.after??'—'}))
    :row.changes.map(change=>({label:t.has(`field.${change.field}`)?t(`field.${change.field}`):change.field,before:value(change.field,change.before),after:value(change.field,change.after),
     // 045cfc16 rev 2: the person's current grade beside a nomination is a fact, not a change.

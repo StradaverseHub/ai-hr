@@ -567,7 +567,7 @@ type FinancialProjection=ReturnType<typeof financialProjectionFrom>;
 type ReviewFacts={id:string;preparation:{uploaded?:boolean;released?:boolean;canInspect?:boolean}|null;roles:RewardRole[];allowed:boolean|null;
   ecReports:string[];restricted:number|null;senior:number|null;caps:RewardReviewCaps|null;uploadedReview:{present:boolean;pending:boolean}|null;wholeGroup:boolean;
   state:RewardGovernance|null;publicState:RewardPublicGovernance|null;seniorAwards:Record<string,SeniorAward>|null;
-  unitLimit:{version:import('./limit-controls').StoredVersion|null}|null;unitMerit:RewardMeritFacts;gradeLabels:RewardGradeLabel[]|null;budgetExemption:boolean|null;offcycleLimit:{version:import('./limit-controls').StoredVersion|null}|null;
+  unitLimit:{version:import('./limit-controls').StoredVersion|null}|null;unitMerit:RewardMeritFacts;gradeLabels:RewardGradeLabel[]|null;budgetExemption:boolean|null;budgetTransfers:unknown;offcycleLimit:{version:import('./limit-controls').StoredVersion|null}|null;
   funding:{frozen:number|string;committed:number|string;available:number|string;duplicate:boolean}|null;validation:{valid:boolean;warnings:boolean}|null;payrollAdmin:boolean|null};
 /**
  * Board efe64e48, option C (owner, 1 December 2026: "Until C"): the financial projection of MANY reviews in a fixed number
@@ -604,6 +604,7 @@ async function reviewFinancialProjectionsTx(tx:Tx,ctx:SessionContext,unitIds:rea
     case when u.kind='annual' then app.reward_unit_merit(w.id) end as "unitMerit",
     case when u.kind='annual' then ${rewardGradeLabelsSql} end as "gradeLabels",
     case when u.kind='annual' then app.reward_unit_budget_exemption(w.id) end as "budgetExemption",
+    case when u.kind='annual' then app.reward_unit_budget_transfers(w.id) end as "budgetTransfers",
     case when u.kind<>'annual' then app.reward_offcycle_limit_version(w.id) end as "offcycleLimit",
     case when u.kind<>'annual' and cardinality(r.roles)>0 and not ${upload} then app.reward_offcycle_company_funding(w.id,false) end as funding,
     case when cardinality(r.roles)>0 and u.status<>'posted' and ${upload} then app.reward_uploaded_validation(w.id) end as validation,
@@ -634,12 +635,21 @@ async function reviewFinancialProjectionsTx(tx:Tx,ctx:SessionContext,unitIds:rea
     const caps=f.caps?{value:f.caps}:undefined,uploadedReview=f.uploadedReview??undefined,groupScope={wholeGroup:f.wholeGroup};
     assertUploadOpen(uploadedReview,roles,groupScope);
     const calculationFacts:UnitCalculationFacts=uploadedReview?.present?{source:'uploaded',awards:unitAwards.map(a=>a.award),grades,validation:unit.status==='posted'?null:f.validation}
-      :unit.kind==='annual'?{source:'annual',state:f.state,publicState:f.publicState,seniorAwards:f.seniorAwards??{},limits:rewardUnitLimitsFrom(unit,f.unitLimit,f.budgetExemption),merit:f.unitMerit??null,grades:f.gradeLabels??null}
+      :unit.kind==='annual'?{source:'annual',state:f.state,publicState:f.publicState,seniorAwards:f.seniorAwards??{},limits:rewardUnitLimitsFrom(unit,f.unitLimit,f.budgetExemption,f.budgetTransfers),merit:f.unitMerit??null,grades:f.gradeLabels??null}
       :{source:'offcycle',available:fundingFrom(f.funding!),limits:rewardOffcycleLimitsFrom(unit,f.offcycleLimit)};
     const calculated=calculateUnitFrom(unit,entries,calculationFacts);
     const projection=financialProjectionFrom(ctx,{unit,roles,entries,seniorAmounts,caps,uploadedReview,groupScope,calculated,state:f.state,publicState:f.publicState});
     return {...projection,posting:rewardPostingAuthorityFrom(roles,f.payrollAdmin)};
   });
+}
+
+/** Board 189d139a: the engine's budgets of year-end reviews, worked out under the reader's own review authority by the
+ *  set-based reader above (a fixed number of statements). Every entry counts, whatever the reader may see, because
+ *  calculateUnitFrom runs before visibility is applied. The budget-sharing commands read the giving and receiving
+ *  companies' surplus from it (packs/rewards/budget-sharing.ts). */
+export async function rewardUnitBudgetsTx(tx:Tx,ctx:SessionContext,unitIds:readonly string[]){
+  const projections=await reviewFinancialProjectionsTx(tx,ctx,unitIds);
+  return new Map(projections.map(p=>[p.unit.id,{unit:p.unit,budgets:p.calculated.budgets,flags:p.calculated.flags}]));
 }
 
 /**
@@ -730,6 +740,8 @@ async function reviewProjectionTx(tx: Tx, ctx: SessionContext, unitId: string,ca
       // b945f0cc: the company off-cycle balance this request is checked against (aggregates only).
       offcycleBalance: 'offcycleBalance' in calculated ? calculated.offcycleBalance : null,
       budgets: { standard: calculated.budgets.standard, h: calculated.budgets.h },
+      // 189d139a: the review's budget-sharing transfers (null outside a Business Unit with a sharing exemption).
+      budgetTransfers: facts.source === 'annual' ? facts.limits.transfers ?? null : null,
       bonusCounts: { standard: bonusCounts('standard'), h: bonusCounts('h') },
       payWindow: { standard: payWindow('standard'), h: payWindow('h') },
       lumpDecision: unit.policy.lumpUnitCents === 0 ? { at: lumpDecision ? todayInKualaLumpur(new Date(lumpDecision.at)) : null, actorName: lumpDecision?.actorName ?? null, reason: unit.policy.lumpReason ?? null } : null,
@@ -1790,6 +1802,11 @@ export async function decideRewardUnitTx(tx: Tx, ctx: SessionContext, unitId: st
     // 6cf6ad1c: Group Rewards, CTRO and EC may return an annual review to the BU CEO instead of the Company CEO.
     if (returnTo === 'bg' && (unit.kind !== 'annual' || action !== 'return' || uploaded)) throw new RewardError('Only an annual review can be returned to the BU CEO.');
     const next = unit.kind === 'annual' ? transition(unit.status, roles, action as 'submit' | 'approve' | 'return', returnTo) : offcycleTransition(unit.status, roles, action, route);
+    // 189d139a: a review cannot pass Group Rewards while one of its budget-sharing transfers still waits for approval
+    // (packs/rewards/budget-sharing.ts). Raising needs both reviews before Group Rewards, so none can appear later.
+    if (unit.kind === 'annual' && unit.status === 'gr' && action === 'approve' && !uploaded
+      && (await rewardLimitsForUnitTx(tx, unit)).transfers?.transfers.some(x => x.status === 'requested'))
+      throw new RewardError('Approve or return the waiting budget transfer first.');
     if (unit.kind !== 'annual' && action === 'approve' && entries.some(e => visibleEntry(e, roles, ctx.personId) && e.recommendation.promotionGrade) && !acknowledged) throw new RewardError('Acknowledge that you reviewed the current and proposed role summaries.');
     const offcycleRules = unit.kind !== 'annual' ? await assertOffcycleDecisionAllowedTx(tx, ctx, unit, entries, action) : null;
     if (['return', 'reject', 'withdraw'].includes(action) && reason.length < 10) throw new RewardError('Explain why the unit is being returned (at least 10 characters).');

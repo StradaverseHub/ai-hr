@@ -27433,7 +27433,11 @@
       "irErNominationRemoved": "Nomination removed – IR / ER case",
       "crossPlan": "Cross-plan promotion: a JG H person is nominated into a numbered grade. This year their increase comes from the JG H budget.",
       "dataChanged": "Data changed since recommendation: check it (keep or edit) before submitting.",
-      "leftReview": "Left the review on {reason}"
+      "leftReview": "Left the review on {reason}",
+      "transferIn": "Budget transfer approved: {plan} {part} pool RM {amount} in from {company}.",
+      "transferOut": "Budget transfer approved: {plan} {part} pool RM {amount} out to {company}.",
+      "transferInBonus": "Budget transfer approved: {plan} bonus pool RM {amount} in from {company}.",
+      "transferOutBonus": "Budget transfer approved: {plan} bonus pool RM {amount} out to {company}."
     },
     "limitControlsOwned": "Limit Controls own these values for this reward year. They are read-only here and the review uses the Limit Controls version.",
     "offcycle": {
@@ -40985,7 +40989,7 @@
       "PRO-01": "Standard promotion is {percent}%; one to {grades} grades, up to JG {maximum}. Its separate pool is {pool}%.",
       "PRO-02": "A promotion outside calibration requires a business case.",
       "POOL-04": "STAR/SSTAR below CR {cr} may receive catch-up and a top-up to range minimum, within the {percent}% pool.",
-      "POOL-03": "Each company and each pool stays separate. Exceeding any pool blocks submission.",
+      "POOL-03": "Money cannot move between the three pools, between the Standard and JG H plans, or from one company to another, except within a Business Unit that holds a budget-sharing exemption (POOL-11). Exceeding any pool blocks submission.",
       "POOL-10": "JG H has its own merit {merit}%, promotion {promotion}% and special-adjustment {special}% pools.",
       "POOL-09": "EC direct reports use a separate discretionary plan; the matrix is advisory.",
       "SNR-01": "Handpicked Senior plan members have checked offline awards, outside general pools.",
@@ -41009,7 +41013,8 @@
       "OC-01": "Off-cycle changes are blocked from {from} to {to}.",
       "UPL-01": "Uploaded awards must have valid company employees, active grades, nonnegative amounts and no salary reduction.",
       "UPL-02": "General eligibility is warning-only for uploaded awards, including joining cutoff {cutoff} and salary changes {from} to {to}.",
-      "ARCH-01": "The employee grade differs from the approved position grade. Review the mapping or propose a dated grade movement; the recorded employee grade stays unchanged."
+      "ARCH-01": "The employee grade differs from the approved position grade. Review the mapping or propose a dated grade movement; the recorded employee grade stays unchanged.",
+      "POOL-11": "A Business Unit with special approval may move surplus salary increase or bonus budget from one of its companies to another, within the same budget and plan. Each transfer is approved by Group Rewards, logged, and shown on both companies' budgets. The Business Unit total cannot exceed the sum of its companies' pools."
     },
     "plainHeading": "What each rule does",
     "plainLegend": "Checks on the review tell you what to fix and whether it stops submission. Group Rewards manages the limits behind them.",
@@ -42293,6 +42298,13 @@
         "activity": "Activity",
         "milestone": "Milestone"
       }
+    },
+    "unitLine": {
+      "label": "Business Unit budget for {unit}",
+      "title": "{unit} · Business Unit budget · {count, plural, one {# company} other {# companies}}",
+      "salary": "Salary increase",
+      "bonus": "Bonus",
+      "figures": "Pool {pool} · Used {used} · Balance {balance}"
     }
   },
   "rewardDeskBudgets": {
@@ -42415,6 +42427,68 @@
       "reason": "Give a reason of at least 10 characters.",
       "changed": "The exemptions changed. Reload before saving.",
       "system": "The exemption could not be saved. Try again."
+    },
+    "sharing": {
+      "heading": "Budget sharing within Business Unit · {count} active",
+      "appliesTo": "Applies to the year-end cycle",
+      "notes": {
+        "what": "A Business Unit with special approval may move surplus salary increase or bonus budget from one of its companies to another, within the same budget, plan and pool.",
+        "approval": "The BU CEO, Group Rewards or the CTRO raises each transfer and Group Rewards approves it; it shows as an exception on both companies' reviews.",
+        "limits": "Pool checks still apply to each company after transfers, and the Business Unit total never exceeds the sum of its companies' pools. Per-person limits do not change.",
+        "remove": "Removing the exemption stops new transfers; approved transfers stay."
+      },
+      "table": {
+        "title": "Business Units sharing budget",
+        "add": "Add budget sharing for a Business Unit",
+        "choose": "Choose a Business Unit",
+        "businessUnit": "Business Unit",
+        "companies": "Companies included",
+        "budgets": "Budgets covered",
+        "approval": "Approval",
+        "reason": "Reason",
+        "lastChange": "Last change",
+        "actions": "Actions",
+        "approvalLine": "{by} · {date} · Ref. {reference}",
+        "change": "Change",
+        "remove": "Remove budget sharing",
+        "removeFor": "Remove budget sharing for {unit}",
+        "none": "None · no Business Unit shares budget in this cycle.",
+        "noUnits": "No Business Unit has year-end reviews of two or more companies in this cycle.",
+        "attach": "Add an attachment"
+      },
+      "budget": {
+        "salary": "Salary increase",
+        "bonus": "Bonus",
+        "both": "Salary increase and bonus"
+      },
+      "form": {
+        "label": "Budget sharing for {unit}",
+        "companies": "Companies included",
+        "budgets": "Budgets covered",
+        "approvedBy": "Approved by",
+        "approvalDate": "Approval date",
+        "reference": "Approval reference",
+        "attachment": "Approval attachment (optional; PDF, PNG or JPEG, up to 5 MB)",
+        "reasonNext": "You give the reason in the next step, Review before saving.",
+        "continue": "Review and save",
+        "cancel": "Cancel"
+      },
+      "dialog": {
+        "add": "Let {unit} move surplus budget between its companies in {cycle}. The reason below is stored with the exemption.",
+        "change": "Change the budget-sharing exemption for {unit}.",
+        "remove": "Remove budget sharing for {unit}. No new transfer can be raised or approved; approved transfers stay.",
+        "save": "Save exemption",
+        "removeConfirm": "Remove budget sharing"
+      },
+      "errors": {
+        "unit": "Choose a Business Unit.",
+        "budgets": "Choose the budgets the exemption covers.",
+        "companies": "Include at least two companies.",
+        "approval": "Record who approved the exemption, when, and the approval reference.",
+        "file": "Attach a PDF, PNG or JPEG of at most 5 MB.",
+        "files": "An exemption can hold at most five attachments.",
+        "system": "The budget-sharing exemption could not be saved. Try again."
+      }
     }
   },
   "rewardDeskRules": {
@@ -42495,8 +42569,13 @@
       },
       "separate": {
         "title": "Pools stay separate",
-        "what": "Money cannot move between the three pools, or from one company to another.",
+        "what": "Money cannot move between the three pools, between the Standard and JG H plans, or from one company to another, except within a Business Unit that holds a budget-sharing exemption (POOL-11).",
         "limit": "Over any pool blocks submission"
+      },
+      "sharing": {
+        "title": "Budget sharing within Business Unit",
+        "what": "A Business Unit with special approval may move surplus salary increase or bonus budget from one of its companies to another, within the same budget and plan. Each transfer is approved by Group Rewards, logged, and shown on both companies' budgets. The Business Unit total cannot exceed the sum of its companies' pools.",
+        "limit": "Group Rewards approves each transfer · logged"
       },
       "jgh": {
         "title": "JG H plan",
@@ -42600,7 +42679,7 @@
       },
       "exempt": {
         "title": "Exempt companies",
-        "what": "Group Rewards keeps a list of companies exempt from the budget caps: the salary increase pools (standard and JG H) and the {cap}% bonus cap. Overspend in an exempt company is noted instead of blocking. Per-person limits, eligibility and the approval route still apply. Each exemption carries a reason.",
+        "what": "Group Rewards keeps a list of companies exempt from the budget caps: the salary increase pools (standard and JG H) and the {cap}% bonus cap. Overspend in an exempt company is noted instead of blocking. Per-person limits, eligibility and the approval route still apply. Each exemption carries a reason. A second exemption, budget sharing within a Business Unit (POOL-11), lets a Business Unit with special approval move surplus budget between its own companies; Group Rewards approves each transfer.",
         "limit": "Logged · reason required"
       },
       "dataCentre": {
@@ -44135,7 +44214,7 @@
       "pool_h_merit": "Merit pool (% of eligible payroll)",
       "pool_h_promotion": "Promotion pool (% of eligible payroll)",
       "pool_h_special": "Special adjustment pool (% of eligible payroll)",
-      "pool_separate": "Pools can't fund each other or another company",
+      "pool_separate": "Pools cannot fund each other or another company, except an approved budget-sharing transfer (POOL-11)",
       "increase_withoutPromotion": "Total increase without promotion above",
       "increase_withPromotion": "Total increase with promotion at or above",
       "promotion_increment": "Promotion increment",
@@ -51157,6 +51236,71 @@
         "moved": "Moved out on {date}",
         "deleted": "Record deleted in Employee Core ({date})"
       }
+    },
+    "transfers": {
+      "line": "Own pool {own} · Transferred in / out {in} / {out} · Available {available}",
+      "pendingOut": "({amount} waiting for approval)",
+      "hoverIn": "{amount} in from {company} ({part})",
+      "hoverOut": "{amount} out to {company} ({part})",
+      "anotherCompany": "another company",
+      "listLabel": "Budget transfers",
+      "itemIn": "{amount} in from {company} · {part}",
+      "itemOut": "{amount} out to {company} · {part}",
+      "status": {
+        "requested": "Waiting for Group Rewards",
+        "approved": "Approved",
+        "returned": "Returned",
+        "reversed": "Reversed"
+      },
+      "reasonLine": "Reason: {reason}",
+      "decisionLine": "Group Rewards: {reason}",
+      "approve": "Approve",
+      "return": "Return",
+      "reverse": "Reverse",
+      "cancel": "Cancel",
+      "confirm": {
+        "approve": "Approve transfer",
+        "return": "Return transfer",
+        "reverse": "Reverse transfer"
+      },
+      "noteLabel": "Note (optional)",
+      "notePlaceholder": "A note for the history (optional)",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "Why (at least 10 characters)",
+      "raise": "Transfer budget",
+      "formLabel": "Transfer budget",
+      "formTitle": "Transfer budget · {budget}",
+      "from": "From company",
+      "to": "To company",
+      "choose": "Choose a company",
+      "plan": "Plan",
+      "poolLabel": "Pool",
+      "amount": "Amount (MYR, whole ringgit)",
+      "formHelp": "Only the giving company's surplus can move: its pool, less what is already recommended and transfers still waiting. Group Rewards approves each transfer.",
+      "send": "Send for approval",
+      "pool": {
+        "merit": "Merit",
+        "promotion": "Promotion",
+        "special": "Special adjustment"
+      },
+      "budget": {
+        "salary": "Salary increase",
+        "bonus": "Bonus"
+      },
+      "errors": {
+        "surplus": "Only {amount} is available to move from the giving company.",
+        "exemption": "This Business Unit has no active budget-sharing exemption covering this transfer.",
+        "budget": "The exemption does not cover this budget.",
+        "included": "Both companies must be included in the exemption.",
+        "stage": "A transfer can be raised or reversed only before either review reaches Group Rewards, and approved only until Group Rewards approves.",
+        "uploaded": "Uploaded reviews cannot share budget.",
+        "changed": "This transfer changed. Reload the page.",
+        "input": "Check the companies, the amount (whole ringgit above zero) and the reason.",
+        "pair": "Choose two different companies of the same Business Unit.",
+        "reason": "Give a reason of at least 10 characters.",
+        "forbidden": "You cannot move budget between these companies.",
+        "system": "The transfer could not be saved. Try again."
+      }
     }
   },
   "rewardApprovals": {
@@ -51322,7 +51466,8 @@
       "configuration": "Configuration",
       "access": "Access",
       "figures": "Figures edited",
-      "decision": "Decision"
+      "decision": "Decision",
+      "transfer": "Budget transfers"
     },
     "what": {
       "submit": "submitted to the BU CEO",
@@ -51342,7 +51487,13 @@
       "system": "recorded {item}",
       "decision": "recorded a decision",
       "reviewCancelled": "cancelled the review {item}",
-      "reviewRestored": "restored the review {item}"
+      "reviewRestored": "restored the review {item}",
+      "transfer": {
+        "raised": "raised a budget transfer of {amount} ({part}) from {from} to {to}",
+        "approved": "approved a budget transfer of {amount} ({part}) from {from} to {to}",
+        "returned": "returned a budget transfer of {amount} ({part}) from {from} to {to}",
+        "reversed": "reversed a budget transfer of {amount} ({part}) from {from} to {to}"
+      }
     },
     "field": {
       "meritBp": "Merit",
@@ -51379,7 +51530,18 @@
       "payroll": "Payroll: approvals only, for packs approved for payroll in their companies.",
       "own": "Nobody sees entries about their own pay.",
       "ec": "Executive Chairman's direct reports: only Group Rewards, CTRO and Executive Chairman."
-    }
+    },
+    "transferPart": {
+      "merit": "{plan} merit pool",
+      "promotion": "{plan} promotion pool",
+      "special": "{plan} special adjustment pool",
+      "bonus": "{plan} bonus pool"
+    },
+    "transferPlan": {
+      "standard": "Standard",
+      "h": "JG H"
+    },
+    "transferAvailable": "{company} available"
   },
   "rewardDeskAnalytics": {
     "subtitle": "Salaries before and after the increase, and the bonus payout, for the companies in view. Figures follow the current recommendations.",

@@ -222,6 +222,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12470,version:'7',when:1795495009070,tag:'9070_reward_data_sets_year',breakpoints:true},
  // 14 Dec 2026 (a8305c22) — error records for Search Error ID (two owner-only tables, their definers and a guard trigger).
  {idx:12490,version:'7',when:1795495009090,tag:'9090_error_record',breakpoints:true},
+ // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit (five private tables, definers, two restated readers).
+ {idx:12510,version:'7',when:1795495009110,tag:'9110_reward_budget_sharing',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

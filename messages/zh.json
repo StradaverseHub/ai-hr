@@ -27433,7 +27433,11 @@
       "irErNominationRemoved": "已撤销提名 – IR / ER 案例",
       "crossPlan": "跨计划晋升：一名 JG H 员工被提名至数字职级。今年其加薪来自 JG H 预算。",
       "dataChanged": "建议后数据已变更：提交前请核对（保留或修改）。",
-      "leftReview": "于 {reason} 离开本次审核"
+      "leftReview": "于 {reason} 离开本次审核",
+      "transferIn": "预算调拨已批准：{plan} {part}预算池从 {company} 调入 RM {amount}。",
+      "transferOut": "预算调拨已批准：{plan} {part}预算池向 {company} 调出 RM {amount}。",
+      "transferInBonus": "预算调拨已批准：{plan} 奖金预算池从 {company} 调入 RM {amount}。",
+      "transferOutBonus": "预算调拨已批准：{plan} 奖金预算池向 {company} 调出 RM {amount}。"
     },
     "limitControlsOwned": "本奖励年度的这些数值由限额控制管理。此处为只读，评审使用限额控制版本。",
     "offcycle": {
@@ -40985,7 +40989,7 @@
       "PRO-01": "标准晋升加薪 {percent}%；可升一至 {grades} 级，最高 JG {maximum}。独立预算为 {pool}%。",
       "PRO-02": "校准名单以外的晋升须提供业务理由。",
       "POOL-04": "CR 低于 {cr} 的 STAR/SSTAR 可获追补及补至区间最低值，受 {percent}% 预算限制。",
-      "POOL-03": "各公司及各类预算独立。超支会阻止提交。",
+      "POOL-03": "资金不能在三类预算之间、标准与 JG H 计划之间调拨，也不能从一家公司转到另一家公司，除非是在持有预算共享豁免（POOL-11）的业务单元内。任一预算超支都会阻止提交。",
       "POOL-10": "JG H 独立使用绩效调薪 {merit}%、晋升 {promotion}% 及特别调整 {special}% 预算。",
       "POOL-09": "EC 直属员工使用独立酌情方案；矩阵仅供参考。",
       "SNR-01": "指定 Senior 方案成员采用经复核的线下奖励，不计入一般预算。",
@@ -41009,7 +41013,8 @@
       "OC-01": "{from} 至 {to} 禁止周期外调整。",
       "UPL-01": "上传奖励须使用有效公司员工、在用职级及非负金额，不可减薪。",
       "UPL-02": "上传奖励的一般资格仅作警告，包括入职截止日 {cutoff} 及 {from} 至 {to} 的薪资调整。",
-      "ARCH-01": "员工职级与已批准的岗位职级不同。请审查映射或提出有生效日期的职级变动；已记录的员工职级保持不变。"
+      "ARCH-01": "员工职级与已批准的岗位职级不同。请审查映射或提出有生效日期的职级变动；已记录的员工职级保持不变。",
+      "POOL-11": "获特别批准的业务单元可将其旗下一家公司的加薪或奖金预算结余调拨至另一家公司，但须在同一预算和计划内。每笔调拨均由 Group Rewards 批准、记录在案，并显示在两家公司的预算中。业务单元合计不得超过其各公司预算之和。"
     },
     "plainHeading": "每条规则的作用",
     "plainLegend": "审查中的检查会告诉您需要修正什么，以及是否会阻止提交。背后的限额由 Group Rewards 管理。",
@@ -42293,6 +42298,13 @@
         "activity": "活动",
         "milestone": "里程碑"
       }
+    },
+    "unitLine": {
+      "label": "{unit} 的业务单元预算",
+      "title": "{unit} · 业务单元预算 · {count, plural, one {# 家公司} other {# 家公司}}",
+      "salary": "加薪",
+      "bonus": "奖金",
+      "figures": "资金池 {pool} · 已用 {used} · 余额 {balance}"
     }
   },
   "rewardDeskBudgets": {
@@ -42415,6 +42427,68 @@
       "reason": "请填写至少 10 个字符的原因。",
       "changed": "豁免已更改。请在保存前重新加载。",
       "system": "无法保存豁免。请重试。"
+    },
+    "sharing": {
+      "heading": "业务单元内预算共享 · {count} 项生效",
+      "appliesTo": "适用于年终周期",
+      "notes": {
+        "what": "获特别批准的业务单元可将其旗下一家公司的加薪或奖金预算结余调拨至另一家公司，但须在同一预算、计划和资金池内。",
+        "approval": "每笔调拨由 BU CEO、Group Rewards 或 CTRO 发起，并由 Group Rewards 批准；调拨会在两家公司的审核中显示为例外。",
+        "limits": "调拨后，资金池检查仍适用于每家公司，且业务单元合计绝不超过其各公司资金池之和。个人限额不变。",
+        "remove": "取消豁免后将不能发起新的调拨；已批准的调拨保留。"
+      },
+      "table": {
+        "title": "共享预算的业务单元",
+        "add": "为业务单元添加预算共享",
+        "choose": "选择业务单元",
+        "businessUnit": "业务单元",
+        "companies": "包含的公司",
+        "budgets": "涵盖的预算",
+        "approval": "审批",
+        "reason": "原因",
+        "lastChange": "最近更改",
+        "actions": "操作",
+        "approvalLine": "{by} · {date} · 编号 {reference}",
+        "change": "更改",
+        "remove": "取消预算共享",
+        "removeFor": "取消 {unit} 的预算共享",
+        "none": "无 · 本周期没有业务单元共享预算。",
+        "noUnits": "本周期没有业务单元拥有两家或以上公司的年终审核。",
+        "attach": "添加附件"
+      },
+      "budget": {
+        "salary": "加薪",
+        "bonus": "奖金",
+        "both": "加薪和奖金"
+      },
+      "form": {
+        "label": "{unit} 的预算共享",
+        "companies": "包含的公司",
+        "budgets": "涵盖的预算",
+        "approvedBy": "批准人",
+        "approvalDate": "批准日期",
+        "reference": "审批编号",
+        "attachment": "审批附件（可选；PDF、PNG 或 JPEG，最大 5 MB）",
+        "reasonNext": "您将在下一步“保存前查看”中填写原因。",
+        "continue": "查看并保存",
+        "cancel": "取消"
+      },
+      "dialog": {
+        "add": "允许 {unit} 在 {cycle} 中于其旗下公司之间调拨预算结余。下方原因将与豁免一同保存。",
+        "change": "更改 {unit} 的预算共享豁免。",
+        "remove": "取消 {unit} 的预算共享。将不能发起或批准新的调拨；已批准的调拨保留。",
+        "save": "保存豁免",
+        "removeConfirm": "取消预算共享"
+      },
+      "errors": {
+        "unit": "请选择业务单元。",
+        "budgets": "请选择豁免涵盖的预算。",
+        "companies": "请至少包含两家公司。",
+        "approval": "请记录豁免的批准人、批准时间和审批编号。",
+        "file": "请附加不超过 5 MB 的 PDF、PNG 或 JPEG 文件。",
+        "files": "每项豁免最多可有五个附件。",
+        "system": "无法保存预算共享豁免。请重试。"
+      }
     }
   },
   "rewardDeskRules": {
@@ -42495,8 +42569,13 @@
       },
       "separate": {
         "title": "资金池保持独立",
-        "what": "资金不能在三个资金池之间调拨，也不能从一家公司转到另一家公司。",
+        "what": "资金不能在三个资金池之间、标准与 JG H 计划之间调拨，也不能从一家公司转到另一家公司，除非是在持有预算共享豁免（POOL-11）的业务单元内。",
         "limit": "超出任何资金池都会阻止提交"
+      },
+      "sharing": {
+        "title": "业务单元内预算共享",
+        "what": "获特别批准的业务单元可将其旗下一家公司的加薪或奖金预算结余调拨至另一家公司，但须在同一预算和计划内。每笔调拨均由 Group Rewards 批准、记录在案，并显示在两家公司的预算中。业务单元合计不得超过其各公司资金池之和。",
+        "limit": "每笔调拨由 Group Rewards 批准 · 记录在案"
       },
       "jgh": {
         "title": "JG H 计划",
@@ -42600,7 +42679,7 @@
       },
       "exempt": {
         "title": "豁免公司",
-        "what": "Group Rewards 维护一份豁免预算上限的公司名单：加薪资金池（标准及 JG H）和 {cap}% 奖金上限。获豁免公司的超支会被记录，而不会阻止提交。个人限额、资格和审批路线仍然适用。每项豁免都附有原因。",
+        "what": "Group Rewards 维护一份豁免预算上限的公司名单：加薪资金池（标准及 JG H）和 {cap}% 奖金上限。获豁免公司的超支会被记录，而不会阻止提交。个人限额、资格和审批路线仍然适用。每项豁免都附有原因。第二种豁免为业务单元内预算共享（POOL-11），允许获特别批准的业务单元在其自身旗下公司之间调拨预算结余；每笔调拨由 Group Rewards 批准。",
         "limit": "记录在案 · 必须填写原因"
       },
       "dataCentre": {
@@ -44135,7 +44214,7 @@
       "pool_h_merit": "绩效加薪池（占合资格工资的 %）",
       "pool_h_promotion": "晋升池（占合资格工资的 %）",
       "pool_h_special": "特别调整池（占合资格工资的 %）",
-      "pool_separate": "各池之间及不同公司之间不得相互调拨",
+      "pool_separate": "各池之间及不同公司之间不得相互调拨，经批准的预算共享调拨（POOL-11）除外",
       "increase_withoutPromotion": "未晋升的总加薪超过",
       "increase_withPromotion": "晋升的总加薪达到或超过",
       "promotion_increment": "晋升加薪幅度",
@@ -51157,6 +51236,71 @@
         "moved": "于 {date} 调出",
         "deleted": "记录已在 Employee Core 中删除（{date}）"
       }
+    },
+    "transfers": {
+      "line": "自有资金池 {own} · 调入 / 调出 {in} / {out} · 可用 {available}",
+      "pendingOut": "（{amount} 待审批）",
+      "hoverIn": "从 {company} 调入 {amount}（{part}）",
+      "hoverOut": "向 {company} 调出 {amount}（{part}）",
+      "anotherCompany": "另一家公司",
+      "listLabel": "预算调拨",
+      "itemIn": "从 {company} 调入 {amount} · {part}",
+      "itemOut": "向 {company} 调出 {amount} · {part}",
+      "status": {
+        "requested": "等待 Group Rewards",
+        "approved": "已批准",
+        "returned": "已退回",
+        "reversed": "已撤销"
+      },
+      "reasonLine": "原因：{reason}",
+      "decisionLine": "Group Rewards：{reason}",
+      "approve": "批准",
+      "return": "退回",
+      "reverse": "撤销",
+      "cancel": "取消",
+      "confirm": {
+        "approve": "批准调拨",
+        "return": "退回调拨",
+        "reverse": "撤销调拨"
+      },
+      "noteLabel": "备注（可选）",
+      "notePlaceholder": "记入历史的备注（可选）",
+      "reasonLabel": "原因",
+      "reasonPlaceholder": "原因（至少 10 个字符）",
+      "raise": "调拨预算",
+      "formLabel": "调拨预算",
+      "formTitle": "调拨预算 · {budget}",
+      "from": "调出公司",
+      "to": "调入公司",
+      "choose": "选择公司",
+      "plan": "计划",
+      "poolLabel": "资金池",
+      "amount": "金额（MYR，整数令吉）",
+      "formHelp": "只能调拨调出公司的结余：其资金池减去已建议的金额和仍在等待的调拨。每笔调拨由 Group Rewards 批准。",
+      "send": "提交审批",
+      "pool": {
+        "merit": "绩效加薪",
+        "promotion": "晋升",
+        "special": "特别调整"
+      },
+      "budget": {
+        "salary": "加薪",
+        "bonus": "奖金"
+      },
+      "errors": {
+        "surplus": "调出公司仅有 {amount} 可调拨。",
+        "exemption": "该业务单元没有涵盖此调拨的有效预算共享豁免。",
+        "budget": "该豁免不涵盖此预算。",
+        "included": "两家公司都必须包含在豁免中。",
+        "stage": "只有在任一审核到达 Group Rewards 之前才能发起或撤销调拨，且只能在 Group Rewards 批准之前批准调拨。",
+        "uploaded": "已上传的审核不能共享预算。",
+        "changed": "此调拨已更改。请重新加载页面。",
+        "input": "请检查公司、金额（大于零的整数令吉）和原因。",
+        "pair": "请选择同一业务单元内的两家不同公司。",
+        "reason": "请填写至少 10 个字符的原因。",
+        "forbidden": "您不能在这些公司之间调拨预算。",
+        "system": "无法保存调拨。请重试。"
+      }
     }
   },
   "rewardApprovals": {
@@ -51322,7 +51466,8 @@
       "configuration": "配置",
       "access": "权限",
       "figures": "数字更改",
-      "decision": "决定"
+      "decision": "决定",
+      "transfer": "预算调拨"
     },
     "what": {
       "submit": "已提交给 BU CEO",
@@ -51342,7 +51487,13 @@
       "system": "记录了 {item}",
       "decision": "记录了一个决定",
       "reviewCancelled": "取消了评审 {item}",
-      "reviewRestored": "恢复了评审 {item}"
+      "reviewRestored": "恢复了评审 {item}",
+      "transfer": {
+        "raised": "发起了从 {from} 到 {to} 的预算调拨 {amount}（{part}）",
+        "approved": "批准了从 {from} 到 {to} 的预算调拨 {amount}（{part}）",
+        "returned": "退回了从 {from} 到 {to} 的预算调拨 {amount}（{part}）",
+        "reversed": "撤销了从 {from} 到 {to} 的预算调拨 {amount}（{part}）"
+      }
     },
     "field": {
       "meritBp": "绩效加薪",
@@ -51379,7 +51530,18 @@
       "payroll": "Payroll：仅批准记录，且仅限其公司中已批准转入薪资的资料包。",
       "own": "任何人都看不到关于自己薪酬的记录。",
       "ec": "Executive Chairman 的直接下属：仅 Group Rewards、CTRO 和 Executive Chairman 可见。"
-    }
+    },
+    "transferPart": {
+      "merit": "{plan} 绩效加薪资金池",
+      "promotion": "{plan} 晋升资金池",
+      "special": "{plan} 特别调整资金池",
+      "bonus": "{plan} 奖金资金池"
+    },
+    "transferPlan": {
+      "standard": "标准",
+      "h": "JG H"
+    },
+    "transferAvailable": "{company} 可用"
   },
   "rewardDeskAnalytics": {
     "subtitle": "所显示公司的调薪前后薪资及奖金发放。数据依据当前建议。",

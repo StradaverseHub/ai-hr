@@ -29,6 +29,8 @@ import {TeamLeftList,TeamCorrectionPanel} from './sync-panels';
 import {TeamFlagsButton,TeamFlagsPanel} from './flags-panel';
 import {TeamFilterSelects} from './filters';
 import {SummaryTiles} from '../desk/summary-tiles';
+import {BudgetTransfers} from './budget-transfers';
+import {rewardTransferLine,type RewardUnitTransfers} from '@/packs/rewards/budget-sharing-model';
 import {DataUpdateBanner} from './data-update-banner';
 import {TeamPeopleTable,type TeamSortKey} from './people-table';
 import {TeamPersonCard} from './person-card';
@@ -114,6 +116,23 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
   ['dept',t('filters.department'),options(row=>people[row.id]?.department)],['jg',t('filters.grade'),options(row=>row.source.grade).sort((a,b)=>(Number(a)||99)-(Number(b)||99)||a.localeCompare(b))],
   ['loc',t('filters.location'),options(row=>people[row.id]?.location)],['cc',t('filters.costCentre'),options(row=>people[row.id]?.costCentre)],
  ];
+ // 189d139a: budget sharing within a Business Unit. Each box's line comes from the engine's budgets (own pool before
+ // approved transfers) and the transfers; the server owner works out the surplus again for every command.
+ const sharing=(v as {budgetTransfers?:RewardUnitTransfers|null}).budgetTransfers??null;
+ const sharingBox=(budget:'salary'|'bonus')=>{
+  if(!sharing||!sharing.sharing.included)return null;
+  const covered=sharing.sharing[budget],mine=sharing.transfers.filter(x=>x.budget===budget);
+  if(!covered&&!mine.length)return null;
+  const total=(xs:readonly number[])=>xs.reduce((n,x)=>n+x,0);
+  const lines=(['standard','h'] as const).map(plan=>{const b=v.budgets[plan] as typeof v.budgets[typeof plan]&{ownPools?:number[];ownBonusPoolCents?:number};
+   const own=budget==='salary'?total(b.ownPools??b.pools):b.ownBonusPoolCents??b.bonusPoolCents,used=budget==='salary'?total(b.used):b.bonusUsedCents;
+   return {plan,...rewardTransferLine(own,used,mine,budget,plan)};});
+  const canRaise=sharing.seat.raise&&sharing.sharing.active&&covered&&!v.uploaded&&['draft','bg'].includes(unit.status);
+  return <BudgetTransfers unitId={unitId} unitStatus={unit.status} budget={budget} lines={lines} seat={sharing.seat} canRaise={canRaise}
+   units={sharing.units.map(u=>({unitId:u.unitId,company:u.company,status:u.status,included:u.included,uploaded:u.uploaded}))}
+   transfers={mine.map(x=>({id:x.id,direction:x.direction,plan:x.plan,pool:x.pool,amountCents:x.amountCents,status:x.status,revision:x.revision,
+    otherCompany:x.otherCompany,otherStatus:x.otherStatus,raisedAt:x.raisedAt,reason:x.reason,decisionReason:x.decisionReason}))}/>;
+ };
  const today=todayInKualaLumpur();
  const stage=rewardHomeStage(unit.status,!!v.returned,true);
  const due=v.due&&unit.status!=='approved'&&unit.status!=='posted'?rewardHomeDue(v.due,today):null;
@@ -184,6 +203,7 @@ export async function TeamReviewPage({v,sp,s,scopeIds,setupHref=null}:{v:RewardV
   {/* 251eb59b rev 2: Salary increase detail and Bonus detail live inside their budget tiles (closed by default). */}
   <SummaryTiles lumpEditor={lumpEditable?<TileLumpSum value={{unitId,companyName:v.companyName,scope,editable:lumpEditable,suggestedLumpCents:v.suggestedLumpCents,lumpUnitCents:policy.lumpUnitCents,reason:policy.lumpReason??null,decision:v.lumpDecision}}/>:null}
    open={sp.open?sp.open.split(','):[]} switchLumpPlan={lumpPlanAction}
+   salarySharing={sharingBox('salary')} bonusSharing={sharingBox('bonus')}
    salaryDetail={<SalaryDetail matrix={matrix}/>}
    bonusDetail={<BonusDetail>
      <BonusTypeTable/>
