@@ -880,8 +880,10 @@ What was built differs from the design above in these points:
 - **The route.** `app/api/assistant/turn-stream/route.ts` delegates to `app/assistant/turn-stream.ts`, which now also
   holds the chat command's `storeTurn` and `learnFromTurn`. It loads the wiring only when a turn runs. Refusals before
   the stream answer 403, 400, 401 or 409 with no body, and the browser then asks through the unchanged chat action.
-  A browser that once gets a refusal stays on the action for the rest of the page's life. A dropped stream keeps the
+  A chat window that once gets a refusal stays on the action for the rest of its life. A dropped stream keeps the
   previous continuation, so the conversation goes on.
+- **Where it is on.** The floating window and Ask try the route only when mounted with `streamReplies`, as
+  `app/layout.tsx` and the Ask page mount them. Without it, each turn uses the chat action exactly as before.
 - **Not streamed.** A file import and a clarification answer still go through the chat action.
 - **CI timing.** The scale test is `test/teras-turn-stream.test.ts`, not an extension of
   `test/teras-turn-timing.test.ts`, because S8 edits that file. It holds the route, the refusals, the closed tab, the

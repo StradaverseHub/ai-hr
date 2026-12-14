@@ -26,16 +26,19 @@ type Turn = { id: number; question: string; area: PageArea | null; stale?: true;
  * record id from the address, never what is on the screen. */
 /** `inboxCount` (AI centre): the decision count the shell already read for the notification bell; the
  * launcher links to the Inbox and never reads anything itself. */
-export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxCount }: { position: 'bottom-right' | 'bottom-left'; hiddenAreas: readonly PageArea[]; inboxCount?: number }) {
+/** AI-native S5: `streamReplies` tries the streamed route (app/api/assistant/turn-stream) first. The route still decides:
+ * when it will not stream (the closed grammar answers 409) this window asks through the chat action from then on. Off,
+ * every turn uses the chat action exactly as before. */
+export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxCount, streamReplies = false }: { position: 'bottom-right' | 'bottom-left'; hiddenAreas: readonly PageArea[]; inboxCount?: number; streamReplies?: boolean }) {
  const approvals=useShellApprovalFacts()?.result;
  // Recruitment slice 9 (D-034): the bell's list carries the recruitment to-dos; the launcher opens Home, which does
  // not list them, so its count leaves them out (core/approvals-inbox.ts withoutRecruitmentTasks, the same kinds).
  const inboxCount=approvals?.state==='ready'?approvals.items.filter(item=>!RECRUITMENT_KINDS.has(item.kind)).length:baseInboxCount;
  const chatCopy=useTranslations('assistant.workspace.chat'),privacyNotice=chatCopy('privacy');
   const t = useTranslations('assistant.launcher'), areas = useTranslations('assistant.launcher.areas'), tCentre = useTranslations('aiCentre.launcher'), centreName = aiCentreName(useTranslations('aiCentre')('genericName'));
-  // AI-native S5: a turn streams unless the server would not stream it (the closed grammar answers 409); then this
-  // panel asks through the chat action from there on.
-  const tc = useTranslations('aiCentre.conversation'), streamable = React.useRef(true);
+  // AI-native S5: with streamReplies, a turn streams unless the server would not stream it (the closed grammar answers
+  // 409); then this panel asks through the chat action from there on.
+  const tc = useTranslations('aiCentre.conversation'), streamable = React.useRef(streamReplies);
   const pathname = usePathname() ?? '/';
   const context = resolvePageContext(pathname);
   const [open, setOpen] = React.useState(false), [docked, setDocked] = React.useState(false);

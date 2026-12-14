@@ -30,7 +30,7 @@ function importFileOf(data:FormData):ChatImportFile|undefined{
 const restored=(turns:readonly WorkspaceChatTurn[]):Turn[]=>turns.map(turn=>({id:turn.id,question:turn.question,reply:{ok:true,exchangeId:turn.id,answer:turn.answer,...(turn.clarificationRequired?{clarificationRequired:true as const}:{})}}));
 /** Local transcript holds only this open conversation. Every answer still comes from the authorized
  * server command; previousExchangeId is only a hint that its owner must validate, never a principal. */
-export function WorkspaceConversation({initialTurn,initialTurns,initialResume,historyTailId,olderCursor,historyReadOnly=false,tasks,fileImport,chatImport=false,composer,resetKey,fullHeight=false,acceptHandoff=false,fill=false,acceptCommandBar=false}:{initialTurn?:WorkspaceChatTurn;initialTurns?:readonly WorkspaceChatTurn[];initialResume?:{exchangeId:string;conversationToken:string};historyTailId?:string;olderCursor?:string|null;historyReadOnly?:boolean;tasks:readonly {id:AiWorkspaceTaskId;label:string;prompt:string}[];fileImport:boolean;resetKey?:string;fullHeight?:boolean;
+export function WorkspaceConversation({initialTurn,initialTurns,initialResume,historyTailId,olderCursor,historyReadOnly=false,tasks,fileImport,chatImport=false,composer,resetKey,fullHeight=false,acceptHandoff=false,fill=false,acceptCommandBar=false,streamReplies=false}:{initialTurn?:WorkspaceChatTurn;initialTurns?:readonly WorkspaceChatTurn[];initialResume?:{exchangeId:string;conversationToken:string};historyTailId?:string;olderCursor?:string|null;historyReadOnly?:boolean;tasks:readonly {id:AiWorkspaceTaskId;label:string;prompt:string}[];fileImport:boolean;resetKey?:string;fullHeight?:boolean;
  /** Today's Ask bar (lib/today/ask-handoff.ts): on a fresh Ask page, send the question typed there, once. */
  acceptHandoff?:boolean;
  /** AI v2 W4 (issue 14): Ask's chat-only layout. The conversation fills its column (it scrolls on its own, the composer
@@ -39,12 +39,16 @@ export function WorkspaceConversation({initialTurn,initialTurns,initialResume,hi
  fill?:boolean;
  /** AI v2 W4: on Ask, a question typed in the command bar (lib/command-bar-events.ts) is sent here, in this chat. */
  acceptCommandBar?:boolean;
+ /** AI-native S5: try the streamed route (app/api/assistant/turn-stream) first. The route still decides: when it will not
+  * stream (the closed grammar answers 409) this chat asks through the chat action from then on. Off, every turn uses
+  * the chat action exactly as before. */
+ streamReplies?:boolean;
  /** AI v2 slice 3 (issue 16b): the composer attaches a file to import with the next question (harness callers who may import). */
  chatImport?:boolean;composer?:(props:{action:(data:FormData)=>Promise<void>;pending:boolean;question:string;setQuestion:(value:string)=>void;active:boolean})=>ReactNode}){
  const t=useTranslations('assistant'),c=useTranslations('assistant.workspace.chat'),askChats=useAskChatsLink();
- // AI-native S5: a turn streams unless the server would not stream it (the closed grammar answers 409); then this chat
- // asks through the chat action from there on.
- const tc=useTranslations('aiCentre.conversation'),streamable=useRef(true);
+ // AI-native S5: with streamReplies, a turn streams unless the server would not stream it (the closed grammar answers
+ // 409); then this chat asks through the chat action from there on.
+ const tc=useTranslations('aiCentre.conversation'),streamable=useRef(streamReplies);
  const seed=initialTurns??(initialTurn?[initialTurn]:[]),selectionKey=historyTailId??seed.at(-1)?.id;
  const [turns,setTurns]=useState<Turn[]>(()=>restored(seed));
  const [pending,setPending]=useState(false),[unseen,setUnseen]=useState(false),[generation,setGeneration]=useState(0),[draft,setDraft]=useState(''),[focusRequest,setFocusRequest]=useState(0),[readOnly,setReadOnly]=useState(historyReadOnly),[older,setOlder]=useState(olderCursor??null),[loadingOlder,setLoadingOlder]=useState(false),[historyError,setHistoryError]=useState<string|null>(null);

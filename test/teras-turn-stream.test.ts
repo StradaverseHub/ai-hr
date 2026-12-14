@@ -141,8 +141,12 @@ const latestTraceOf=async(ctx:SessionContext)=>{const [row]=await owner.db.selec
  .where(eq(terasOutcomeRecord.askedByUserId,ctx.userId!)).orderBy(desc(terasOutcomeRecord.recordedAt)).limit(1);return row?.trace as {budgets:{timing:Record<string,unknown>};outcome:{fallback:boolean};calls:{tool:string}[]};};
 const chatsOf=async(ctx:SessionContext)=>(await owner.db.select({n:count()}).from(terasChat).where(and(eq(terasChat.tenantId,ctx.tenantId),eq(terasChat.appUserId,ctx.userId!))))[0].n;
 const exchangesOf=async(ctx:SessionContext)=>(await owner.db.select({n:count()}).from(schema.assistantExchange).where(eq(schema.assistantExchange.appUserId,ctx.userId!)))[0].n;
-const stop=(b:Base,stopped:boolean)=>owner.client`insert into teras_mandate_control(tenant_id,stopped,changed_by_user_id) values(${b.tenantId},${stopped},${b.adminUserId})
- on conflict (tenant_id) do update set stopped=excluded.stopped,version=teras_mandate_control.version+1,changed_by_user_id=excluded.changed_by_user_id,changed_at=now()`;
+// The stop switch as the AI Centre's own write sets it: its triggers (3501) need the tenant bound in the transaction.
+const stop=(b:Base,stopped:boolean)=>owner.client.begin(async tx=>{
+ await tx`select set_config('app.tenant_id',${b.tenantId},true)`;
+ await tx`insert into teras_mandate_control(tenant_id,stopped,changed_by_user_id) values(${b.tenantId},${stopped},${b.adminUserId})
+  on conflict (tenant_id) do update set stopped=excluded.stopped,changed_by_user_id=excluded.changed_by_user_id`;
+});
 const quantile=(values:readonly number[],q:number)=>{const sorted=[...values].sort((x,y)=>x-y),at=(sorted.length-1)*q,low=Math.floor(at),high=Math.ceil(at);
  return Math.round((sorted[low]+(sorted[high]-sorted[low])*(at-low))*10)/10;};
 
