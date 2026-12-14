@@ -2213,9 +2213,9 @@
             "todo": "Buka larian gaji dan putuskan sama ada ia masalah sebenar."
           },
           "socsoEntryDateEstimated": {
-            "title": "Kategori PERKESO pekerja asing berdasarkan tarikh mula bekerja",
-            "why": "Pekerja asing yang mula didaftarkan dengan PERKESO sebelum berumur 55 tahun mencarum kepada kedua-dua skim PERKESO. Tanpa tarikh pendaftaran dalam rekod, gaji menggunakan tarikh mula bekerja pertama mereka, yang mungkin tidak tepat.",
-            "todo": "Tambah tarikh setiap orang mula didaftarkan dengan PERKESO pada butiran SOCSO dan EIS mereka, kemudian proses semula gaji. Jika tarikh mula bekerja itu betul, tandakan sebagai dijangka."
+            "title": "Kategori PERKESO pekerja asing berdasarkan Tarikh Menyertai Kumpulan",
+            "why": "Pekerja asing yang mula didaftarkan dengan PERKESO sebelum berumur 55 tahun mencarum kepada kedua-dua skim PERKESO. Tanpa tarikh pendaftaran dalam rekod, gaji menggunakan Tarikh Menyertai Kumpulan mereka, yang mungkin tidak tepat.",
+            "todo": "Tambah tarikh setiap orang mula didaftarkan dengan PERKESO pada butiran SOCSO dan EIS mereka, kemudian proses semula gaji. Jika Tarikh Menyertai Kumpulan itu betul, tandakan sebagai dijangka."
           },
           "socsoEntryAgeUnknown": {
             "title": "Pekerja asing tanpa tarikh lahir",
@@ -2256,8 +2256,8 @@
           "hypothesis": "Buka larian gaji untuk membaca apa yang didapati.",
           "netSwingExplained": "Sebahagiannya dijelaskan oleh {causes}; kira-kira {pct}% daripada perubahan tidak dijelaskan.",
           "socsoEntryDateEstimated": {
-            "category1": "Tiada tarikh pendaftaran PERKESO. Mengikut tarikh mula bekerja, mereka menyertai pada umur {age}, jadi kedua-dua skim PERKESO terpakai.",
-            "category2": "Tiada tarikh pendaftaran PERKESO. Mengikut tarikh mula bekerja, mereka menyertai pada umur {age}, jadi hanya skim bencana pekerjaan terpakai."
+            "category1": "Tiada tarikh pendaftaran PERKESO. Mengikut Tarikh Menyertai Kumpulan, mereka menyertai pada umur {age}, jadi kedua-dua skim PERKESO terpakai.",
+            "category2": "Tiada tarikh pendaftaran PERKESO. Mengikut Tarikh Menyertai Kumpulan, mereka menyertai pada umur {age}, jadi hanya skim bencana pekerjaan terpakai."
           },
           "socsoEntryAgeUnknown": "Tiada tarikh lahir dalam rekod mereka, jadi hanya skim bencana pekerjaan digunakan.",
           "citizenshipNationalityMismatch": "Kewarganegaraan asing dalam rekod mereka, tetapi ditetapkan sebagai warganegara."

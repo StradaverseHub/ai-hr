@@ -2213,9 +2213,9 @@
             "todo": "Mở kỳ lương và quyết định đây có phải là vấn đề thật không."
           },
           "socsoEntryDateEstimated": {
-            "title": "Loại SOCSO của lao động nước ngoài dựa trên ngày vào làm",
-            "why": "Lao động nước ngoài đăng ký PERKESO lần đầu trước 55 tuổi đóng góp cho cả hai chương trình SOCSO. Do hồ sơ không có ngày đăng ký, bảng lương đã dùng ngày vào làm đầu tiên của họ, có thể không chính xác.",
-            "todo": "Thêm ngày từng người đăng ký PERKESO lần đầu vào thông tin SOCSO và EIS, sau đó xử lý lại bảng lương. Nếu ngày vào làm là đúng, hãy đánh dấu là dự kiến."
+            "title": "Loại SOCSO của lao động nước ngoài dựa trên Ngày gia nhập tập đoàn",
+            "why": "Lao động nước ngoài đăng ký PERKESO lần đầu trước 55 tuổi đóng góp cho cả hai chương trình SOCSO. Do hồ sơ không có ngày đăng ký, bảng lương đã dùng Ngày gia nhập tập đoàn của họ, có thể không chính xác.",
+            "todo": "Thêm ngày từng người đăng ký PERKESO lần đầu vào thông tin SOCSO và EIS, sau đó xử lý lại bảng lương. Nếu Ngày gia nhập tập đoàn là đúng, hãy đánh dấu là dự kiến."
           },
           "socsoEntryAgeUnknown": {
             "title": "Lao động nước ngoài không có ngày sinh",
@@ -2256,8 +2256,8 @@
           "hypothesis": "Mở kỳ lương để đọc điều đã được nhận thấy.",
           "netSwingExplained": "Được giải thích một phần bởi {causes}; khoảng {pct}% thay đổi chưa được giải thích.",
           "socsoEntryDateEstimated": {
-            "category1": "Không có ngày đăng ký PERKESO. Theo ngày vào làm, họ tham gia khi {age} tuổi, nên áp dụng cả hai chương trình SOCSO.",
-            "category2": "Không có ngày đăng ký PERKESO. Theo ngày vào làm, họ tham gia khi {age} tuổi, nên chỉ áp dụng chương trình tai nạn lao động."
+            "category1": "Không có ngày đăng ký PERKESO. Theo Ngày gia nhập tập đoàn, họ tham gia khi {age} tuổi, nên áp dụng cả hai chương trình SOCSO.",
+            "category2": "Không có ngày đăng ký PERKESO. Theo Ngày gia nhập tập đoàn, họ tham gia khi {age} tuổi, nên chỉ áp dụng chương trình tai nạn lao động."
           },
           "socsoEntryAgeUnknown": "Hồ sơ không có ngày sinh, nên chỉ áp dụng chương trình tai nạn lao động.",
           "citizenshipNationalityMismatch": "Hồ sơ ghi quốc tịch nước ngoài, nhưng được thiết lập là công dân."

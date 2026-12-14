@@ -2213,9 +2213,9 @@
             "todo": "Open the payroll run and decide whether it is a real problem."
           },
           "socsoEntryDateEstimated": {
-            "title": "Foreign workers’ SOCSO category is based on their hire date",
-            "why": "Foreign workers who first registered with PERKESO before age 55 contribute to both SOCSO schemes. With no registration date on their record, payroll used their first hire date instead, which may not be right.",
-            "todo": "Add the date each person was first registered with PERKESO to their SOCSO and EIS details, then reprocess the payroll. If the hire date is right, mark it as expected."
+            "title": "Foreign workers’ SOCSO category is based on their Group Join Date",
+            "why": "Foreign workers who first registered with PERKESO before age 55 contribute to both SOCSO schemes. With no registration date on their record, payroll used their Group Join Date instead, which may not be right.",
+            "todo": "Add the date each person was first registered with PERKESO to their SOCSO and EIS details, then reprocess the payroll. If the Group Join Date is right, mark it as expected."
           },
           "socsoEntryAgeUnknown": {
             "title": "Foreign workers with no date of birth",
@@ -2256,8 +2256,8 @@
           "hypothesis": "Open the payroll run to read what was noticed.",
           "netSwingExplained": "Partly explained by {causes}; about {pct}% of the change is not explained.",
           "socsoEntryDateEstimated": {
-            "category1": "No PERKESO registration date. By their hire date they joined at age {age}, so both SOCSO schemes apply.",
-            "category2": "No PERKESO registration date. By their hire date they joined at age {age}, so only the employment injury scheme applies."
+            "category1": "No PERKESO registration date. By their Group Join Date they joined at age {age}, so both SOCSO schemes apply.",
+            "category2": "No PERKESO registration date. By their Group Join Date they joined at age {age}, so only the employment injury scheme applies."
           },
           "socsoEntryAgeUnknown": "No date of birth on their record, so only the employment injury scheme was applied.",
           "citizenshipNationalityMismatch": "Foreign nationality on their record, but set up as a citizen."

@@ -977,7 +977,7 @@
       "epfNumber": "Số EPF",
       "socsoNumber": "Số SOCSO",
       "perkesoFirstRegisteredOnLabel": "Ngày đăng ký PERKESO lần đầu",
-      "perkesoFirstRegisteredOnHint": "Với lao động nước ngoài ở chế độ Tự động: ngày họ tham gia SOCSO lần đầu. Tuổi của họ vào ngày này quyết định loại (dưới 55 tuổi: Loại Thứ nhất). Để trống để ước tính từ ngày tuyển dụng sớm nhất của họ.",
+      "perkesoFirstRegisteredOnHint": "Với lao động nước ngoài ở chế độ Tự động: ngày họ tham gia SOCSO lần đầu. Tuổi của họ vào ngày này quyết định loại (dưới 55 tuổi: Loại Thứ nhất). Để trống để ước tính từ Ngày gia nhập tập đoàn của họ.",
       "taxNumber": "Mã số thuế",
       "taxNumberSharedTitle": "{count, plural, other {Mã số thuế thu nhập này đã được ghi cho nhân viên khác: {names}. Hãy sửa hồ sơ sai trước khi nộp — CP39 in đúng những gì lưu cho từng nhân viên.}}",
       "pcbCategory": "Loại PCB",

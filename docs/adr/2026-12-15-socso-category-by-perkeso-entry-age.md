@@ -33,8 +33,11 @@ the rule to be corrected.
 2. **Non-citizens on Auto are judged by their entry age.**
    - The entry date is the new statutory fact "Date first registered with PERKESO"
      (`employee_statutory_my.perkeso_first_registered_on`, nullable, person-owned, migration 9210).
-   - When that date is blank, the entry date is the person's earliest hire date across their employments in the
-     tenant. The payroll load reads it in one grouped query.
+   - When that date is blank, the entry date is the run employment's own Group Join Date (`employment.hired_on`, the
+     employee's first day anywhere in the group). It is already on the run row, so no extra read is needed.
+   - It is deliberately not the earliest `hired_on` across the person's employments. That minimum would be read under
+     the processing session's company scope, so a company-scoped operator and a group administrator could produce
+     different SOCSO amounts for the same authorized run. Payroll figures must not depend on who processes the run.
    - The entry age is the number of full years from date of birth to the entry date (`fullYearsBetween` in
      `lib/hr-date.ts`).
    - The worker is on the First Category when the entry age is under 55 and their current age is under 60. Otherwise
@@ -58,7 +61,7 @@ the rule to be corrected.
    No arithmetic reads it. Manual selections, citizens and PRs carry no basis.
 5. **Payroll checks.** Three checks use the existing mechanism. They depend on the data, and a reviewer can mark each
    one as expected.
-   - `socso-entry-date-estimated`: the category rests on the hire-date estimate.
+   - `socso-entry-date-estimated`: the category rests on the Group Join Date estimate.
    - `socso-entry-age-unknown`: there is no date of birth.
    - `citizenship-nationality-mismatch`: the nationality is not Malaysian, but EPF citizenship is set to citizen.
 6. **Reprocessing.**
@@ -85,6 +88,3 @@ the rule to be corrected.
 - The `subject_to_skbbk` default for new records. The column defaults to false. Records created without ticking
   "Subject to SKBBK", and without a pack creation default, may carry no SKBBK. SKBBK has been mandatory since
   1 June 2026. This item reports the finding but does not change it.
-- Whether a company-scoped operator should see a person's employments in other companies when the earliest hire is
-  estimated. The estimate is read under the processing session's row-level security. Recording the date removes the
-  question for that person.

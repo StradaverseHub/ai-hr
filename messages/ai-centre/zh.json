@@ -2213,9 +2213,9 @@
             "todo": "打开该次发薪，判断这是否是真正的问题。"
           },
           "socsoEntryDateEstimated": {
-            "title": "外籍员工的社险类别依据入职日期",
-            "why": "在 55 岁前首次于 PERKESO 注册的外籍员工须缴纳两项社险计划。由于档案中没有注册日期，薪资改用其首次入职日期，可能并不准确。",
-            "todo": "在每个人的 SOCSO 与 EIS 资料中填写首次在 PERKESO 注册的日期，然后重新处理薪资。若入职日期正确，请标记为预期情况。"
+            "title": "外籍员工的社险类别依据集团入职日期",
+            "why": "在 55 岁前首次于 PERKESO 注册的外籍员工须缴纳两项社险计划。由于档案中没有注册日期，薪资改用其集团入职日期，可能并不准确。",
+            "todo": "在每个人的 SOCSO 与 EIS 资料中填写首次在 PERKESO 注册的日期，然后重新处理薪资。若集团入职日期正确，请标记为预期情况。"
           },
           "socsoEntryAgeUnknown": {
             "title": "没有出生日期的外籍员工",
@@ -2256,8 +2256,8 @@
           "hypothesis": "打开该次发薪，查看发现的内容。",
           "netSwingExplained": "部分可由{causes}解释；约 {pct}% 的变动无法解释。",
           "socsoEntryDateEstimated": {
-            "category1": "没有 PERKESO 注册日期。按入职日期计，加入时 {age} 岁，因此适用两项社险计划。",
-            "category2": "没有 PERKESO 注册日期。按入职日期计，加入时 {age} 岁，因此只适用工伤计划。"
+            "category1": "没有 PERKESO 注册日期。按集团入职日期计，加入时 {age} 岁，因此适用两项社险计划。",
+            "category2": "没有 PERKESO 注册日期。按集团入职日期计，加入时 {age} 岁，因此只适用工伤计划。"
           },
           "socsoEntryAgeUnknown": "档案中没有出生日期，因此只适用工伤计划。",
           "citizenshipNationalityMismatch": "档案中为外国国籍，但被设为公民。"

@@ -310,7 +310,7 @@ to these tables is traceable to the exact runs it affects.
   (2) category by **entry age** (Cat 1 entered <55; Cat 2 entered 55+ / reached 60) — **as built (board
   f9b437f4, 15 Dec 2026; [ADR](../adr/2026-12-15-socso-category-by-perkeso-entry-age.md))**: a non-citizen on
   Auto is judged by the full years from date of birth to "Date first registered with PERKESO"
-  (`perkeso_first_registered_on`), or to their earliest hire in the tenant when that is blank — Cat 1 when that
+  (`perkeso_first_registered_on`), or to the employment's own Group Join Date (`hired_on`) when that is blank — Cat 1 when that
   entry age is <55 and current age <60, else Cat 2; no date of birth keeps Cat 2. Citizens and PRs are
   unchanged (Cat 2 from 60). The basis is in the statutory trace, and payroll checks list estimated or unknown
   entry ages; the leaf is `localization/my/socso-category.ts`, golden test

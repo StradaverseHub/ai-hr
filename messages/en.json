@@ -977,7 +977,7 @@
       "epfNumber": "EPF number",
       "socsoNumber": "SOCSO number",
       "perkesoFirstRegisteredOnLabel": "Date first registered with PERKESO",
-      "perkesoFirstRegisteredOnHint": "For a foreign worker on Auto: the date they first joined SOCSO. Their age on this date sets the category (under 55: First Category). Leave blank to estimate it from their earliest hire date.",
+      "perkesoFirstRegisteredOnHint": "For a foreign worker on Auto: the date they first joined SOCSO. Their age on this date sets the category (under 55: First Category). Leave blank to estimate it from their Group Join Date.",
       "taxNumber": "Tax number",
       "taxNumberSharedTitle": "{count, plural, one {This income tax reference number is already filed against another employee: {names}. Correct whichever record is wrong before you file — the CP39 prints what is stored under each employee.} other {This income tax reference number is already filed against other employees: {names}. Correct whichever record is wrong before you file — the CP39 prints what is stored under each employee.}}",
       "pcbCategory": "PCB category",
