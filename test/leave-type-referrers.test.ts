@@ -259,6 +259,25 @@ describe('deleting a leave type', () => {
     expect(await typeExists(id), 'nothing is removed when the delete refuses').toBe(true);
   });
 
+  it('REFUSES while approval priority rules name the type, superseded versions included (8990 keeps every version)', async () => {
+    const id = await makeType(`RUL${randomUUID().slice(0, 4)}`, 'Ruled Leave (test)');
+    const [template] = await owner.db
+      .insert(schema.leaveApprovalTemplate)
+      .values({ tenantId: b.tenantId, name: `Fictional rule chain ${randomUUID().slice(0, 6)}`, levels: ['hr_admin'] })
+      .returning({ id: schema.leaveApprovalTemplate.id });
+    // One superseded version only: the current rule was removed, but its history still holds the type.
+    await owner.db.insert(schema.leaveApprovalRule).values({
+      tenantId: b.tenantId, lineageId: randomUUID(), version: 1, leaveTypeId: id, companyIds: [b.companyId],
+      priority: 1, criteria: {}, templateId: template.id, supersededAt: new Date(),
+    });
+
+    const listed = (await listLeaveTypes(adminCtx(b))).find((t) => t.id === id)!;
+    expect(listed.inUse, 'a type with rule history offers Archive, not a Delete that would fail').toBe(true);
+    await expect(deleteLeaveType(adminCtx(b), { id })).rejects.toThrow(LeaveTypeHasHistoryError);
+    await expect(deleteLeaveType(adminCtx(b), { id })).rejects.toThrow(/leave_approval_rule/);
+    expect(await typeExists(id), 'nothing is removed when the delete refuses').toBe(true);
+  });
+
   it('leaves the type and every reference intact when the cascade cannot complete', async () => {
     // The whole delete runs in ONE transaction, so a failure part-way must roll the cascade back too.
     // A type that does not exist makes the final delete a no-op rather than an error, so the failure is

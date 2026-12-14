@@ -745,7 +745,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8920_employment_status_confirmation':'001651d87ff01bcab893edb4eb0b2741aaedc1880bbb36b3aaea4dd179909770',
  '8930_personnel_details_export':'0da718ed447a75a5e866ff3aa110ef50c8753a89446dcd4b764219c4c4cd19e1',
  '8970_leave_approval_cc':'cf1af32fbae3aa699d64891a64af5266cb54a7f0064812bcde5996ce8d5582f0',
- '8990_leave_approval_rules':'c5852932c49aae9e0d58f969cae4d9668b737ef1891dda4759a070935fc120b9',
+ '8990_leave_approval_rules':'8011c18a96811e95cb022157252dc7a4dfb523461036684693556be733220783',
  '9030_alliance_payment_settings':'3fa312c34c1b334361ed3cd9abe761a444029ef46b2249a187f5171d2c80f1fa',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',

@@ -1,7 +1,7 @@
 # Board d2736b4c part 2: leave type approval priority rules, 14 December 2026
 
 Reserve `8990_leave_approval_rules`, journal index `12390`, timestamp `1795495008990`, SQL SHA-256
-`c5852932c49aae9e0d58f969cae4d9668b737ef1891dda4759a070935fc120b9`. Self-allocated during the 14 December builder round (claim recorded in the round's
+`8011c18a96811e95cb022157252dc7a4dfb523461036684693556be733220783`. Self-allocated during the 14 December builder round (claim recorded in the round's
 shared notes beside 8970, 9010 and 9030), above main's watermark `8910_overtime_line_quantity` (index `12310`) and this
 item's own `8970_leave_approval_cc` (index `12370`), which must be applied first. Admission must recheck both
 installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
@@ -11,7 +11,10 @@ companies as a UUID array, priority, Attendance-format criteria, optional day ra
 `leave_approval_rule_cutover` (one row per tenant once the administrator's conversion has replayed every employee
 without a difference). Both have RLS and grants (application SELECT and INSERT; UPDATE only of
 `superseded_at`/`superseded_by`; no DELETE). Policies call `app.is_admin()` and `app.admin_company_ids()` as InitPlans
-(ADR 0181; timed by `test/leave-approval-rules-8990-policy-timing.test.ts`). One retention function and one BEFORE
+(ADR 0181; timed by `test/leave-approval-rules-8990-policy-timing.test.ts`). An index on `leave_approval_rule(leave_type_id)` over every version serves the
+`leave_type` foreign key's delete check and the leave type list's in-use test (rule versions are leave type history in
+`core/leave-type-refs.ts`; added 14 December 2026 before any installation, so the hash above is the amended file's).
+One retention function and one BEFORE
 DELETE trigger on `company` keep a company that a current rule names (3700's Pay Item pattern); they restate no
 existing function.
 
