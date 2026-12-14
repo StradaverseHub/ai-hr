@@ -746,7 +746,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8940_account_access_reasons':'67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1',
  '8950_employment_status_join_cutover':'c4a4680a79a7174b93edb4d7a82adb2f2be87d4b0694b867b4106a05606c7efd',
  '9070_reward_data_sets_year':'ce373a92e8a11707d15e086384fc413ddb7fe9b8b2ff236cf3f245a1b0a44810',
- '9090_error_record':'57c1dc1f242742349a7ada704c1a86e5cbda75733b5d87a7c435f8391141f00b',
+ '9090_error_record':'ead90ca6ada03dd5cd4374f37edcf7594fad100c0a351b376f23a2eb2099a1ba',
  '9110_reward_budget_sharing':'564613d6a055300f9d58f0eb2b07689600041b20930e694270089665ba8fc630',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',

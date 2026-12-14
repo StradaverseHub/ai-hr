@@ -33,7 +33,9 @@ create table app.error_record (
  status text not null default 'new' check(status in ('new','investigating','resolved','not_fault')),
  status_changed_at timestamptz,
  status_changed_by uuid references public.app_user(id),
- unique (tenant_id,error_id)
+ unique (tenant_id,error_id),
+ -- ADR-0174: the company is one of the record's own tenant's companies (same delete action as the single key).
+ constraint error_record_company_tenant_fk foreign key (company_id,tenant_id) references public.company(id,tenant_id)
 );
 --> statement-breakpoint
 create index error_record_tenant_time on app.error_record(tenant_id,occurred_at desc,id desc);
