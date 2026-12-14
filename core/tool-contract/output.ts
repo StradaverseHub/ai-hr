@@ -5,7 +5,9 @@
  *  - a `never` field is removed;
  *  - a value that is not what its field says (an object where a figure is declared, a list with no row shape holding
  *    objects) is removed;
- *  - a `full` field is kept as it is;
+ *  - a `full` field is kept as it is ONLY when the value is what the field declares: a boolean for a boolean, one of
+ *    the listed `values` for an enum, a whole number for an integer, and so on (asDeclared below). Anything else is
+ *    sealed. An open field has no other guard, so a free string must not leave under an enum's name;
  *  - a `bands` or `minimum` field, and a label marked for the sensitive-label screen, is kept but SEALED in a HeldValue.
  *
  * Why sealed rather than converted: turning a figure into a range and a personal fact into a placeholder needs the
@@ -18,7 +20,12 @@
 import {DISCLOSURE_CLASSES,type SemanticField} from '../semantic-model/types';
 import type {ClassifiedOutput,OutputRemoval,OutputRemovalReason,ToolOutput} from './types';
 
-export type HeldReason='bands'|'minimum'|'sensitive_label';
+export type HeldReason='bands'|'minimum'|'sensitive_label'
+ /** A `full` field whose value is not what the field declares. */
+ |'not_as_declared'
+ /** The sentence an owner refused with (./contract.ts). It was written for the person, so it can name or quote
+  * anything the person may see. */
+ |'owner_sentence';
 type Scalar=string|number|boolean;
 const EXACT=new WeakMap<HeldValue,Scalar>();
 
@@ -58,9 +65,30 @@ function drop(walk:Walk,path:string,reason:OutputRemovalReason):typeof DROP{
  if(!walk.removed.has(key))walk.removed.set(key,Object.freeze({path,reason}));
  return DROP;
 }
+const ISO_DATE=/^\d{4}-\d{2}-\d{2}$/,ISO_MOMENT=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/,CLOCK=/^\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+const listed=(field:SemanticField,value:Scalar)=>typeof value==='string'&&Array.isArray(field.values)&&(field.values as readonly unknown[]).includes(value);
+/** Whether a value is what its field declares. Only an open (`full`) field is asked: every other kept value is
+ * sealed whatever it is. */
+function asDeclared(field:SemanticField,value:Scalar):boolean{
+ switch(field.type){
+  case 'boolean':return typeof value==='boolean';
+  case 'enum':return listed(field,value);
+  // A list with no row shape says what its items are only through `values`; without them no item is open.
+  case 'list':return listed(field,value);
+  case 'integer':return typeof value==='number'&&Number.isInteger(value);
+  case 'number':return typeof value==='number';
+  case 'date':return typeof value==='string'&&ISO_DATE.test(value);
+  case 'datetime':return typeof value==='string'&&ISO_MOMENT.test(value)&&!Number.isNaN(Date.parse(value));
+  case 'time':return typeof value==='string'&&CLOCK.test(value);
+  case 'code':case 'label':case 'name':case 'period':case 'published_text':return typeof value==='string';
+  // A record id, free text and an object are never open scalars.
+  default:return false;
+ }
+}
 /** One kept scalar, by its field's class. */
 function classify(field:SemanticField,value:Scalar,path:string,walk:Walk):Scalar|HeldValue{
- const reason:HeldReason|null=field.disclosure==='bands'||field.disclosure==='minimum'?field.disclosure:field.screen==='sensitive_label'?'sensitive_label':null;
+ const reason:HeldReason|null=field.disclosure==='bands'||field.disclosure==='minimum'?field.disclosure:field.screen==='sensitive_label'?'sensitive_label'
+  :asDeclared(field,value)?null:'not_as_declared';
  if(reason===null)return value;
  walk.held.add(path);
  return new HeldValue(reason,value);

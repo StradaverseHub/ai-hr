@@ -3,14 +3,18 @@
  * THE COVERAGE RATCHET. For each converted pack (Leave is the pilot), every FUNCTION its service facade exports is
  * exactly one of:
  *  - contracted: a contract in packs/<pack>/tools.ts wraps it (the very function, checked by identity);
- *  - internal: marked in that file as not a tool, with the reason;
+ *  - internal: marked in that file as not a tool, BY NAME, with the reason. There is no pattern form: a new `...Tx`
+ *    export is not covered by the ones already listed;
  *  - pending: on the pack's list in test/tool-contract-coverage/, the conversion backlog.
  *
+ * Both sets are pinned name for name by a checked-in list, never by a count: a function cannot be swapped for another,
+ * and one cannot be moved to "internal" in the tools file alone.
+ *
  * The pending list only shrinks, the same way as the read-cost ratchets (test/read-cost-ratchets/README.md):
- *  - a new facade function with no contract fails. Give it a contract, or mark it internal with the reason. Do not add
- *    it to the list;
+ *  - a new facade function with no contract fails. Give it a contract, or mark it internal with the reason (and add it
+ *    to the pack's internal list, where the reviewer sees it). Do not add it to the pending list;
  *  - an entry that gained a contract, was marked internal or is gone also fails until it is removed. The failure prints
- *    the replacement list; check it in with the conversion and lower the count below.
+ *    the replacement list; check it in with the conversion.
  * Regenerating a list is never the way to make this pass.
  *
  * ADDITIVE. Nothing at run time imports core/tool-contract, a pack's tools file or packs/register-tools.ts yet. The
@@ -27,20 +31,28 @@ import {modulePackById} from '../packs/registry';
 import '../packs/register-all';
 import '../packs/register-tools';
 import * as leaveFacade from '../packs/leave/service';
+import {TEAM_AWAY_MAX_DAYS} from '../packs/leave/tools';
+import leaveInternal from './tool-contract-coverage/leave-internal.json';
 import leavePending from './tool-contract-coverage/leave-pending.json';
 import {runImportRatchet} from './helpers/import-ratchet';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
-type Converted=Readonly<{facade:object;pending:readonly string[];pendingFile:string;
- /** How many functions are still pending. Lower it with the list. It never goes up. */
- pendingCount:number;
- /** Everything the pack's tools file may import: its own facade, the kernel, and shared vocabulary. */
+type Converted=Readonly<{facade:object;
+ /** The conversion backlog, name for name. It only shrinks. */
+ pending:readonly string[];pendingFile:string;
+ /** The functions marked as not a tool, name for name. A mark added in the tools file must be added here too. */
+ internal:readonly string[];internalFile:string;
+ /** Everything the pack's tools file may import: its own facade, the kernel, shared vocabulary, and the product's
+  * own subject-scope owners (who a caller may ask about). */
  toolsImports:readonly string[]}>;
 /** One row per converted pack. A pack that registers tools and is missing here fails the first check. */
 const CONVERTED:Readonly<Record<string,Converted>>={
- leave:{facade:leaveFacade,pending:leavePending,pendingFile:'test/tool-contract-coverage/leave-pending.json',pendingCount:352,
-  toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date']},
+ leave:{facade:leaveFacade,pending:leavePending,pendingFile:'test/tool-contract-coverage/leave-pending.json',
+  internal:leaveInternal,internalFile:'test/tool-contract-coverage/leave-internal.json',
+  toolsImports:['zod','./service','../../core/tool-contract','../../core/semantic-model/types','../../lib/hr-date','../../db/client',
+   '../../core/my-team-scope','../../core/employee-home']},
 };
+const sorted=(names:readonly string[])=>names.slice().sort();
 const packs=Object.keys(CONVERTED).sort();
 const registered=(pack:string)=>{const registration=packTools(pack);if(!registration)throw Error('pack '+pack+' registered no tools');return registration;};
 const tool=(name:string):ToolContract=>{const contract=toolByName(name);if(!contract)throw Error('no contract named '+name);return contract;};
@@ -75,12 +87,32 @@ describe('tool-contract coverage',()=>{
    // The three counts, for the run's log.
    console.info('TOOL_CONTRACT_COVERAGE='+JSON.stringify(counts));
    expect(coverage.problems,report).toEqual([]);
+   // Both sets, name for name. A count would let one function be swapped for another.
    expect(coverage.pending,report).toEqual(converted.pending);
+   expect(coverage.internal.map(mark=>mark.name),'the functions packs/'+pack+'/tools.ts marks internal must be exactly '+converted.internalFile).toEqual(converted.internal);
+   for(const [file,list] of [[converted.pendingFile,converted.pending],[converted.internalFile,converted.internal]] as const){
+    expect(list,file+' is sorted by name').toEqual(sorted(list));
+    expect(new Set(list).size,file+' names a function twice').toBe(list.length);
+   }
    // Every function is in exactly one place, and each contract wraps a function of its own.
-   expect(counts.contracted+counts.internal+counts.pending).toBe(counts.functions);
+   expect(sorted([...coverage.contracted,...converted.internal,...converted.pending])).toEqual(coverage.functions);
    expect(counts.contracted).toBe(listTools(pack).length);
-   expect(counts.pending,'the pending count only goes down: lower pendingCount in this file together with '+converted.pendingFile).toBe(converted.pendingCount);
    for(const mark of coverage.internal)expect(mark.reason.trim().length,mark.name).toBeGreaterThan(20);
+  });
+
+  it(pack+': a new facade export fails the check, whatever its name ends in',()=>{
+   const converted=CONVERTED[pack];
+   // The real facade with one more export each time, named like the functions already marked internal.
+   for(const name of ['brandNewReaderTx','brandNewFragmentSql','brandNewFunction']){
+    expect(Object.keys(converted.facade),name).not.toContain(name);
+    const coverage=toolCoverage({registration:registered(pack),facade:{...converted.facade,[name]:()=>null},pending:converted.pending});
+    expect(coverage.problems,name).toEqual([name+' is exported by packs/'+pack+'/service.ts with no contract: give it one in packs/'+pack
+     +'/tools.ts, or mark it internal there with the reason. Do not add it to the pending list']);
+    // It is not counted as internal, and the lists that pin the two sets no longer match.
+    expect(coverage.internal.map(mark=>mark.name),name).toEqual(converted.internal);
+    expect(coverage.pending,name).not.toEqual(converted.pending);
+    expect(coverage.pending,name).toContain(name);
+   }
   });
 
   it(pack+': the tools file reaches its own pack through the service facade only',()=>{
@@ -145,9 +177,53 @@ describe('the Leave pilot',()=>{
   if(!undo?.possible)throw Error('applying for leave should say how it is undone');
   expect(undo.with).toEqual(['leave.cancel_own_request','leave.request_cancellation']);
   for(const name of undo.with??[])expect(tool(name).effect,name).toBe('change');
+  // But only by the employee the leave is for: an administrator who applied on someone's behalf cannot undo it
+  // through these contracts, and the checkpoint is told so in a form it can decide on, not only in a sentence.
+  expect(undo.onlyBy).toBe('affected_person');
+  expect(undo.how).toMatch(/^Only the employee the leave is for can undo it/);
+  expect(undo.how).toMatch(/An administrator who applied on someone's behalf cannot undo it through these contracts\.$/);
+  // Applying touches statutory leave, and can be for someone else.
+  expect(tool('leave.apply').facts).toMatchObject({affects:'others',movesMoney:false,regulated:true,alwaysAPerson:null});
   // Deciding a request touches another person's pay and statutory leave; nothing in the pilot is a bulk change of people.
   expect(tool('leave.decide_request').facts).toMatchObject({affects:'others',movesMoney:true,regulated:true,alwaysAPerson:null});
   expect(tool('leave.cancel_own_request').facts).toMatchObject({affects:'self',undo:{possible:false}});
+  // Asking for approved dates back can take effect at once and give back unpaid days, and it is bound to payroll months.
+  expect(tool('leave.request_cancellation').facts).toMatchObject({affects:'self',movesMoney:true,regulated:true,alwaysAPerson:null,undo:{possible:false}});
+  // Every change of the pilot, in one place, so that a fact cannot change without this line changing.
+  expect(Object.fromEntries(listTools('leave').filter(contract=>contract.facts).map(contract=>[contract.name,[contract.facts?.movesMoney,contract.facts?.regulated,contract.facts?.affects]])))
+   .toEqual({'leave.apply':[false,true,'others'],'leave.cancel_own_request':[false,false,'self'],'leave.decide_request':[true,true,'others'],
+    'leave.request_cancellation':[true,true,'self'],'leave.set_team_minimum':[false,false,'many']});
+ });
+
+ it('the team reads and the balance name My Team\'s refusal as their own, so it is a typed answer',()=>{
+  expect(tool('leave.team_away').refusals).toEqual(['team_not_authorised']);
+  expect(tool('leave.requests_to_decide').refusals).toEqual(['team_not_authorised']);
+  expect(tool('leave.balance').refusals).toEqual(['subject_not_authorised']);
+  // None of them is about the caller alone, so a personal fact in them leaves as a placeholder.
+  for(const name of ['leave.team_away','leave.balance'])expect(tool(name).output.audience,name).toBe('manager');
+ });
+
+ it('reads who is away over a window that runs forwards and covers at most the shared maximum of days',async()=>{
+  // A product choice, pinned so that changing it is deliberate.
+  expect(TEAM_AWAY_MAX_DAYS).toBe(62);
+  const away=tool('leave.team_away'),window=(from:string,to:string)=>({employmentIds:[GUID],from,to});
+  expect(inputKeys(away)).toEqual(['employmentIds','from','to']);
+  // One day, a month, and exactly the maximum: 1 December to 31 January is 31 + 31 days.
+  for(const [from,to] of [['2026-12-01','2026-12-01'],['2026-12-01','2026-12-31'],['2026-12-01','2027-01-31'],['2028-02-01','2028-04-02']])
+   expect(away.input.safeParse(window(from,to)).success,from+' to '+to).toBe(true);
+  const refusals:[string,string,string][]=[['2026-12-31','2026-12-01','the window must not end before it starts'],['2026-12-02','2026-12-01','the window must not end before it starts'],
+   ['2026-12-01','2027-02-01','the window may cover at most 62 days'],['2026-01-01','2026-12-31','the window may cover at most 62 days'],['2028-02-01','2028-04-03','the window may cover at most 62 days']];
+  for(const [from,to,message] of refusals){
+   const result=await invokeRead(away,nobody,window(from,to));
+   if(result.ok||result.refusal.kind!=='invalid_input')throw Error('expected invalid input for '+from+' to '+to);
+   expect(result.refusal.issues,from+' to '+to).toEqual([{path:'to',code:'custom',message}]);
+  }
+  // A day that is not a calendar day is refused as that, once, and not also as a window.
+  for(const bad of [window('2026-12-01','31/12/2026'),window('2026-02-30','2026-03-01'),window('yesterday','2026-12-01')]){
+   const result=await invokeRead(away,nobody,bad);
+   if(result.ok||result.refusal.kind!=='invalid_input')throw Error('expected invalid input for '+JSON.stringify(bad));
+   expect(result.refusal.issues.map(issue=>issue.code),JSON.stringify(bad)).toEqual(['invalid_format']);
+  }
  });
 
  it('applying takes a date range as full days or a half day, and nothing the server decides',()=>{

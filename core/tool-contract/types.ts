@@ -17,6 +17,7 @@
  * Types and frozen constants only: no session, read or effect. Nothing at run time uses this module yet. */
 import type {z} from 'zod';
 import type {Audience,OwnerAnchor,SemanticField} from '../semantic-model/types';
+import type {HeldValue} from './output';
 
 export type ToolEffect='read'|'preview'|'change';
 export const TOOL_EFFECTS:readonly ToolEffect[]=Object.freeze(['read','preview','change']);
@@ -48,9 +49,11 @@ export const TOOL_AUDIENCES:readonly Audience[]=Object.freeze(Object.keys(AUDIEN
  * contracts share it. */
 export const TOOL_ID_LIST_MAX=50;
 
-/** Can the change be undone, and how. `with` names the contracts that undo it, when they exist. */
+/** Can the change be undone, and how. `with` names the contracts that undo it, when they exist. `onlyBy` is set when
+ * the person who made the change may not be the one who can undo it: `affected_person` means only the person the
+ * change is about can, so someone who acted on their behalf cannot undo it through these contracts. */
 export type ToolUndo=
- |Readonly<{possible:true;how:string;with?:readonly string[]}>
+ |Readonly<{possible:true;how:string;with?:readonly string[];onlyBy?:'affected_person'}>
  |Readonly<{possible:false;why:string}>;
 
 /** What the checkpoint decides on. Declared for every `change`; a `read` or `preview` changes nothing and has none. */
@@ -89,9 +92,14 @@ export type ToolInputIssue=Readonly<{path:string;code:string;message:string}>;
 export type ToolRefusal=
  /** The input did not pass the contract's schema. The owner was not called. */
  |Readonly<{kind:'invalid_input';issues:readonly ToolInputIssue[]}>
- /** The owner refused. `code` is the contract's name for the refusal; `message` is the owner's own sentence, written
-  * for the person. It has no disclosure class: show it to the person, never send it to a model. */
- |Readonly<{kind:'owner_refused';code:string;message:string}>
+ /** The calling login could not be confirmed as current (core/ai-principal.ts): it is archived or blocked, it does
+  * not hold the roles and grants the context claims, or it is not linked to the person the context names. The owner
+  * was not called. */
+ |Readonly<{kind:'caller_not_confirmed'}>
+ /** The owner refused. `code` is the contract's name for the refusal and is all that may go further. `message` is
+  * the owner's own sentence, written for the person: it can name a leave type or quote a balance, so it is sealed
+  * like any other held value and only the product's reveal reads it. */
+ |Readonly<{kind:'owner_refused';code:string;message:HeldValue}>
  /** The database refused the caller (insufficient privilege, a row-security check). */
  |Readonly<{kind:'access_denied'}>;
 
@@ -100,7 +108,8 @@ export type OutputRemovalReason='never'|'undeclared'|'unreadable';
 export type OutputRemoval=Readonly<{path:string;reason:OutputRemovalReason}>;
 /** An owner result after its contract's classes were applied (core/tool-contract/output.ts). */
 export type ClassifiedOutput=Readonly<{
- /** Declared fields only. `full` values are plain; every other kept value is a HeldValue. */
+ /** Declared fields only. A `full` value that is what its field declares is plain; every other kept value is a
+  * HeldValue. */
  value:unknown;
  removed:readonly OutputRemoval[];
  /** The field paths whose values are held. */
@@ -110,6 +119,7 @@ export type ToolReadResult=
  |Readonly<{ok:true;tool:string;output:ClassifiedOutput}>
  |Readonly<{ok:false;tool:string;refusal:ToolRefusal}>;
 
-/** How a pack marks facade functions that are not tools, each with the reason. `suffix` matches by the end of the
- * export's name; `names` lists exports one by one. */
-export type ToolInternalRule=Readonly<{reason:string;suffix:string}>|Readonly<{reason:string;names:readonly string[]}>;
+/** How a pack marks facade functions that are not tools: the exports one by one, with the reason they share. There is
+ * no pattern form on purpose: a new export whose name merely looks like the others (another `...Tx`) is not covered
+ * until someone lists it. */
+export type ToolInternalRule=Readonly<{reason:string;names:readonly string[]}>;
