@@ -103,6 +103,9 @@ const narrowSubmitted = (html: string) => {
 /** The status buttons, as "label count" texts in their drawn order. */
 const links = (html: string) => [...html.matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ attrs: m[1], text: strip(m[2]), href: /href="([^"]*)"/.exec(m[1])?.[1] ?? '' }));
 const pills = (html: string) => links(html).filter((l) => l.attrs.includes('rounded-full') && l.href.startsWith('/attendance/request-status')).map((l) => l.text);
+/** A date field by name, whatever order React writes its attributes in. */
+const dateField = (html: string, name: string) =>
+  [...html.matchAll(/<input [^>]*>/g)].map((m) => m[0]).find((f) => f.includes('type="date"') && f.includes(`name="${name}"`));
 const clearHref = (html: string) => links(html).find((l) => l.text === 'Clear')?.href;
 
 beforeAll(migrateTestDb);
@@ -144,7 +147,7 @@ describe('99da8d42 — Approval Status, rendered as the employee', () => {
     // Both date fields empty by default; no Clear link until something is narrowed.
     // (React omits an empty value attribute, so "empty" is: the field is drawn and carries no value.)
     for (const name of ['from', 'to']) {
-      const field = new RegExp(`<input type="date" name="${name}"[^>]*>`).exec(html)?.[0];
+      const field = dateField(html, name);
       expect(field, `the ${name} field is drawn`).toBeTruthy();
       expect(field, `the ${name} field starts empty`).not.toMatch(/value="[^"]/);
     }
@@ -155,8 +158,8 @@ describe('99da8d42 — Approval Status, rendered as the employee', () => {
     const html = await render({ from: '2026-11-10', to: '2026-11-15' });
     const rows = wideRows(html);
     expect(rows.map((r) => r[0])).toEqual(['2026-11-15', '2026-11-10']);
-    expect(html).toMatch(/<input type="date" name="from"[^>]*value="2026-11-10"/);
-    expect(html).toMatch(/<input type="date" name="to"[^>]*value="2026-11-15"/);
+    expect(dateField(html, 'from')).toContain('value="2026-11-10"');
+    expect(dateField(html, 'to')).toContain('value="2026-11-15"');
     expect(pills(html)).toEqual(['All 2', 'Pending 1', 'Approved 0', 'Rejected 1', 'Cancelled / Withdrawn 0']);
     // Every status button and Clear carry the right query: buttons keep the dates, Clear keeps the status (none here).
     expect(html).toContain('href="/attendance/request-status?status=pending&amp;from=2026-11-10&amp;to=2026-11-15"');
