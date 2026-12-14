@@ -8,6 +8,7 @@ import {client,withTenant} from '../db/client';
 import {lockAccessConfigurationWriteTx} from '../core/access-configuration-lock';
 import {ChangeGuardRefusal,confirmChange,declineChange,openChangeAsApprover,prepareChange,type ChangePreview,type ChangeRun} from '../core/checkpoint/path';
 import {ChangeReviewError,changeReviewsToApproveTx,myChangeReviewsTx} from '../core/checkpoint/record';
+import {AiAllowanceError} from '../lib/ai/types';
 import {closeAll,migrateTestDb,owner,resetDb} from './harness';
 import {
  ageReview,agentCtx,backendPid,checkpointWorld,knobs,mandate,personRun,signal,storedReview,testOwner,testServer,waitsOnLock,
@@ -202,6 +203,18 @@ describe('confirm',()=>{
   k.guardError=undefined;
   expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),faulted,randomUUID())).toMatchObject({outcome:'committed'});
   expect(k.calls.commit).toBe(1);
+ });
+ it('records a pause the owner reports itself, at its preview or its write, as ai_stopped',async()=>{
+  for(const at of ['preview','write'] as const){
+   const id=await prepareAlice();
+   const pause=async()=>{throw new AiAllowanceError('paused');};
+   if(at==='preview')k.inPreview=pause;else k.inCommit=pause;
+   try{
+    expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),id,randomUUID()),at)
+     .toMatchObject({outcome:'refused',reason:'ai_stopped',recorded:true});
+   }finally{k.inPreview=undefined;k.inCommit=undefined;}
+   expect(await storedReview(id),at).toMatchObject({state:'refused',closed_reason:'ai_stopped',pending:0});
+  }
  });
  it('refuses version_changed when the contract revision moved',async()=>{
   const id=await prepareAlice();

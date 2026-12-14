@@ -12,7 +12,9 @@
  *     tenant's AI-control lock, which is then held only from there to commit, so prepares and confirms of one tenant
  *     do not queue behind each other's previews. Every holder of that lock takes Access first (the stop switch takes
  *     it exclusively), so a stop waits for a prepare or confirm that already holds Access, and one that comes after
- *     a stop waits on Access and then sees it.
+ *     a stop waits on Access and then sees it. An owner that reads the AI pause itself (the own-leave source behind
+ *     leave.edit_own_request and leave.cancel_own_request) takes that lock at its preview, still after Access, so
+ *     the order holds but the lock is held from the preview on; a pause it reports is recorded as ai_stopped.
  * At confirm, between the record row and the AI control check: the server's guards under the confirmer's fresh
  * session, the owner's preview again (its digest must equal the one the card showed and the one reviewed) and the
  * rule again; after it, the owner's write and the receipt, all in that one transaction. The contract and rule
@@ -236,6 +238,11 @@ async function guardedAgain(work:()=>Promise<void>):Promise<void>{
   throw error;
  }
 }
+/** The owner's own step, with a pause it reports (AiAllowanceError) recorded as `ai_stopped`; anything else thrown. */
+async function ownerPaused<T>(work:()=>Promise<T>):Promise<T>{
+ try{return await work();}
+ catch(error){if(error instanceof AiAllowanceError)throw new Refused('ai_stopped');throw error;}
+}
 
 /** Confirm a prepared record as its starter ("ask me") or an open approver ("send to approver"). `confirmKey` is the
  * random id the card drew: the same key again returns the same receipt. `human` holds what the person typed on the card,
@@ -280,7 +287,8 @@ export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServe
    }
    // 4. The owner's preview again, under the confirmer. Its digest must equal the one the record holds (prepare's for
    // the starter, the approver's latest open for an approver) and the one this card showed; the subject is the same.
-   const preview=await steps.previewTx(tx,ctx,input);
+   // An owner may read the AI pause itself (the own-leave source does): a pause it reports is the AI stopped, recorded.
+   const preview=await ownerPaused(()=>steps.previewTx(tx,ctx,input));
    if(!preview.allowed)throw new Refused('owner_refused');
    const reviewed=record.decision.answer==='ask_me'?record.reviewedDigest:locked.approver?.openedDigest??null;
    if(!reviewed||(shown!==undefined&&shown!==reviewed)||preview.reviewedDigest!==reviewed||preview.companyId!==record.companyId
@@ -296,7 +304,11 @@ export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServe
    // 7. The owner's write, then the receipt, in this transaction.
    let receipt:ChangeReviewReceipt;
    try{receipt=await steps.commitTx(tx,ctx,input,preview);}
-   catch(error){if(error instanceof ChangeOwnerRefusal)throw new Refused('owner_refused');throw error;}
+   catch(error){
+    if(error instanceof ChangeOwnerRefusal)throw new Refused('owner_refused');
+    if(error instanceof AiAllowanceError)throw new Refused('ai_stopped');
+    throw error;
+   }
    const done=await completeChangeReviewTx(tx,reviewId,confirmKey,reviewed,receipt);
    return Object.freeze({outcome:'committed',record:publicChangeReview(done.record),replayed:done.replayed});
   });
