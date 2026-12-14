@@ -2634,7 +2634,7 @@ export const leaveRequest = pgTable(
      *  that must exclude migrated history can do it by construction, rather than inferring it from a
      *  missing row in another table. */
     importedHistory: boolean('imported_history').notNull().default(false),
-    /** d2736b4c (migration 8810) — the CC recipients resolved from the approval template at submission,
+    /** d2736b4c (migration 8970) — the CC recipients resolved from the approval template at submission,
      *  frozen like the approval steps: [{source, employmentId, personId}]. Read by the CC email queue. */
     approvalCc: jsonb('approval_cc').notNull().default(sql`'[]'::jsonb`),
   },
@@ -2974,7 +2974,7 @@ export const leaveApprovalTemplate = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     levels: jsonb('levels').notNull().default(sql`'[]'::jsonb`),
-    /** d2736b4c (migration 8810) — CC sources: [{kind:'direct_manager'} | {kind:'specific_employee', employmentId}]. */
+    /** d2736b4c (migration 8970) — CC sources: [{kind:'direct_manager'} | {kind:'specific_employee', employmentId}]. */
     cc: jsonb('cc').notNull().default(sql`'[]'::jsonb`),
     // At most one active row per tenant may carry this flag (partial unique index below) — the org-wide
     // default chain. Cleared automatically when the template is deactivated.
@@ -11634,6 +11634,8 @@ export const attendanceOvertimeLine = pgTable('attendance_overtime_line', {
   id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull().references(()=>company.id,{onDelete:'restrict'}),calculationId:uuid('calculation_id').notNull().references(()=>attendanceOvertimeCalculation.id,{onDelete:'restrict'}),
   lineKey:text('line_key').notNull(),sequence:integer('sequence').notNull(),componentId:uuid('component_id').notNull().references(()=>payComponent.id,{onDelete:'restrict'}),
   amountMinorUnits:text('amount_minor_units').notNull(),evidence:jsonb('evidence').notNull().$type<Record<string,unknown>>(),createdAt:createdAt(),
+  // Board 948d1662 (8910): a quantity-priced line (amount 0) stores its exact converted quantity; money lines keep NULL.
+  quantityUnit:text('quantity_unit').$type<'minutes'|'hours'|'days'>(),quantityNumerator:text('quantity_numerator'),quantityDenominator:text('quantity_denominator'),
 },t=>[uniqueIndex('attendance_overtime_line_key_uq').on(t.calculationId,t.lineKey)]);
 export const overtimeSourceSettlement = pgTable('overtime_source_settlement', {
   coverageEmploymentId:uuid('coverage_employment_id').references(()=>employment.id,{onDelete:'restrict'}),

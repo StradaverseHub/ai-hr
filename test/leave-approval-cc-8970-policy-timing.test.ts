@@ -1,4 +1,4 @@
-/** ADR 0181 access-rule timing evidence for migration 8810 (db/migrations/8810_leave_approval_cc.sql, board d2736b4c):
+/** ADR 0181 access-rule timing evidence for migration 8970 (db/migrations/8970_leave_approval_cc.sql, board d2736b4c):
  * the read rule of the new table leave_approval_cc_delivery, timed with explain (analyze, buffers) on the fictional
  * 71-company / 1,000-employment group fixture (buildScaleFixture, test/helpers/ai-centre-scale-fixture.ts), with one
  * leave request on every staffed company and five queued CC rows per request.
@@ -17,7 +17,7 @@
  *    company-scoped administrator over their one company.
  * For every plan it asserts the rows are exactly the authorised ones (non-vacuous; compared with an independent owner
  * query), no node over the table loops more than once, every InitPlan runs once, and execution, planning and shared
- * buffers stay within PLAN_LIMITS. Every plan is printed as one `POLICY_TIMING_8810 {json}` line. All names are invented. */
+ * buffers stay within PLAN_LIMITS. Every plan is printed as one `POLICY_TIMING_8970 {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {asc,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -51,7 +51,7 @@ beforeAll(async()=>{
   const applicant=employments[0];
   const [request]=await owner.db.insert(schema.leaveRequest).values({tenantId:b.tenantId,employmentId:applicant,leaveTypeId:b.annualLeaveTypeId,
    startDate:'2026-12-01',endDate:'2026-12-01',days:'1'}).returning({id:schema.leaveRequest.id});
-  // An inert event type: the 8810 trigger queues only the six leave decision events, so these rows are seeded below.
+  // An inert event type: the 8970 trigger queues only the six leave decision events, so these rows are seeded below.
   const [event]=await owner.db.insert(schema.domainEvent).values({tenantId:b.tenantId,aggregateType:'leave-request',aggregateId:request.id,
    eventType:'fixture.cc-timing-seed',actorType:'system',payload:{}}).returning({id:schema.domainEvent.id,sequence:schema.domainEvent.sequence});
   // Recipients: other staff of the same company where there are enough, else any active staff (unique per event).
@@ -105,7 +105,7 @@ function expectBounded(label:string,explained:Explained){
  const tableNodes=all.filter(n=>n['Relation Name']==='leave_approval_cc_delivery');
  const initPlans=all.filter(n=>/^InitPlan/.test(n['Subplan Name']??''));
  const buffers=(explained.plan['Shared Hit Blocks']??0)+(explained.plan['Shared Read Blocks']??0);
- console.log('POLICY_TIMING_8810 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
+ console.log('POLICY_TIMING_8970 '+JSON.stringify({label,executionMs:Math.round(explained.executionMs*100)/100,planningMs:Math.round(explained.planningMs*100)/100,buffers,
   nodes:all.map(n=>({node:n['Node Type'],relation:n['Relation Name']??n['Index Name']??null,subplan:n['Subplan Name']??null,rows:n['Actual Rows']??0,loops:n['Actual Loops']??0,filter:n.Filter?n.Filter.slice(0,240):null}))}));
  expect(tableNodes.length,`${label}: the plan reads leave_approval_cc_delivery`).toBeGreaterThan(0);
  expect(Math.max(...tableNodes.map(n=>n['Actual Loops']??0)),`${label}: the table is scanned once`).toBeLessThanOrEqual(1);
@@ -120,7 +120,7 @@ const READ=/from leave_approval_cc_delivery/i;
 const readAll=(ctx:SessionContext)=>withTenant(ctx,tx=>tx.execute<{id:string}>(sql`select id from leave_approval_cc_delivery order by id`)).then(rows=>Array.from(rows).map(r=>r.id));
 const expectedFor=(companyIds:readonly string[])=>[...companyOfRow].filter(([,c])=>companyIds.includes(c)).map(([id])=>id).sort();
 
-describe('8810 leave_approval_cc_delivery read rule at group scale (71 companies, one request per staffed company)',()=>{
+describe('8970 leave_approval_cc_delivery read rule at group scale (71 companies, one request per staffed company)',()=>{
  it('an administrator reads exactly the rows of their companies, in one bounded statement',async()=>{
   for(const [label,ctx,companyIds] of [
    ['group administrator, all 71 companies',fixture.personas.group,fixture.companyIds],

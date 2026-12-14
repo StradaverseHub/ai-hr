@@ -4,7 +4,7 @@
  *  - A template stores its CC sources (the applicant's Direct Superior and/or named employees), strictly validated.
  *  - Submission FREEZES the resolved people on the request (leave_request.approval_cc), like the approval steps: a
  *    later template edit never changes who a pending request copies. The applicant is never copied.
- *  - Migration 8810's trigger queues one email row per frozen recipient when a level approves or rejects, and when the
+ *  - Migration 8970's trigger queues one email row per frozen recipient when a level approves or rejects, and when the
  *    request is withdrawn (self-cancelled) or cancelled by HR. The message is a fixed allowlist: never the reason.
  *    Nothing is queued for a submission, and nothing for a recipient with no login.
  *  - The organisation default template cannot be made inactive or deleted (it would leave every unassigned leave

@@ -8,7 +8,7 @@ import {rewardRefreshCategories} from '@/packs/rewards/source-changes';
 import type {RewardDataUpdateFigures,RewardDataUpdateView} from '@/packs/rewards/service';
 import {acceptDataUpdateAction} from './team-actions';
 
-/** Board 182c7136 — the "Updated to 31 Dec data – N people changed" banner on a review the final data (or a late
+/** Board 182c7136 (generalised by fc1ce5ce to every sync run: nightly, catch-up, Refresh data) — the "Updated to 31 Dec data – N people changed" banner on a review the final data (or a late
  * "Refresh 31 Dec data") changed, with each changed person's figures before and after, worked out by the engine from
  * the earlier and current sources (service.ts rewardDataUpdateFrom; people the viewer may not see are only counted,
  * Senior plan amounts stay hidden). The approver at the review's current step accepts the update here before approving
@@ -26,12 +26,15 @@ export async function DataUpdateBanner({update,unitId,revision,canAccept}:{updat
  const value=(f:RewardDataUpdateFigures|null,key:'grade'|'basic'|'merit'|'newBasic'|'bonus')=>!f?null:key==='grade'?f.grade:key==='basic'?money(f.basicCents)
   :key==='merit'?pct(f.meritBp):key==='newBasic'?money(f.newBasicCents):f.bonusEligible===false?t('noBonus'):money(f.bonusCents);
  const th='px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground';
+ // fc1ce5ce: the nightly, catch-up and requested updates say what changed in counts ("2 added · 3 updated · 1 left").
+ const final=update.mode==='final'||update.mode==='correction'&&update.asOf.slice(5,10)==='12-31';
+ const added=update.counts.joined??0,left=update.counts.left??0,updated=Math.max(0,update.changed-added-left);
  return <section aria-labelledby="reward-data-update" data-testid="reward-data-update" data-pending={update.pendingAccept?'1':'0'}
   className={`space-y-2 rounded-lg border px-4 py-3 text-sm ${update.pendingAccept?'border-amber-400 bg-amber-50 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100':'border-sky-300 bg-sky-50 text-sky-950 dark:bg-sky-950/40 dark:text-sky-100'}`}>
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div className="space-y-0.5">
-    <h2 id="reward-data-update" className="font-semibold">{t('title',{count:update.changed})}</h2>
-    <p>{t(update.mode==='correction'?'lineCorrection':'line',{date:day(update.asOf),at:at(update.at)})}</p>
+    <h2 id="reward-data-update" className="font-semibold">{final?t('title',{count:update.changed}):t('titleSync',{added,updated,left})}</h2>
+    <p>{t(update.mode==='correction'?(final?'lineCorrection':'lineCorrectionToday'):update.mode==='final'?'line':update.mode==='request'?'lineRequest':update.mode==='catchup'?'lineCatchup':'lineNightly',{date:day(update.asOf),at:at(update.at)})}</p>
     {update.pendingAccept?<p className="font-medium">{t(canAccept?'acceptFirst':'awaitingAccept')}</p>
      :update.acceptedAt?<p>{t('accepted',{at:at(update.acceptedAt)})}</p>:null}
    </div>

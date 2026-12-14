@@ -1,4 +1,4 @@
--- d2736b4c part 1 — CC recipients for leave approval templates (9 December 2026). Allocated 8810
+-- d2736b4c part 1 — CC recipients for leave approval templates (9 December 2026). Allocated 8970 (renumbered from 8810 on 14 December 2026)
 -- (docs/MIGRATION-ALLOCATION.md). Modelled on the Attendance CC delivery of 0592 (as restated by 2126).
 --
 -- 1. leave_approval_template.cc: the template's CC SOURCES (Direct Superior and/or selected employees),

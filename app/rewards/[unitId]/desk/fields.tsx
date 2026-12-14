@@ -5,8 +5,9 @@ import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { Button } from '@/components/ui';
 import { formatMoney } from '@/lib/money';
 import type { DeskRow } from './desk-model';
+import { rewardGradeLabelShown } from '@/packs/rewards/model';
 import type { RewardCellField } from '../../actions';
-import { useReviewDesk } from './review-desk';
+import { useOptionalReviewDesk, useReviewDesk } from './review-desk';
 
 /** The stored override as the input shows it (percent, multiplier or MYR). */
 const inputText = (field: RewardCellField, value: number | string | null) => value == null ? '' : typeof value === 'string' ? value : String(value / (field === 'multiplierBp' ? 10000 : 100));
@@ -45,19 +46,28 @@ export function EditCell({ row, field, label, placeholder, step, suggested = fal
   </span>;
 }
 
-/** 045cfc16 — the current grade as System Labels › Job Grade names it ("JG 14 · Senior Executive"), or "Invalid grade" in
- *  red when the code is not an active grade for the company (nothing is worked out for the person until it is fixed). */
-export function CurrentGrade({ row }: { row: Pick<DeskRow, 'grade' | 'gradeLabel' | 'gradeInvalid'> }) {
+/** 045cfc16 — the current grade as System Labels › Job Grade names it ("JG 14 · Senior Executive"; just "JG 15" when the name
+ *  only repeats the code), or "Invalid grade" in red when the code is not an active grade for the company (nothing is worked
+ *  out for the person until it is fixed). Rev 2: the hint says whether the grade is archived or not available to the company,
+ *  and Group Rewards gets a link to Refresh source records. */
+export function CurrentGrade({ row }: { row: Pick<DeskRow, 'grade' | 'gradeLabel' | 'gradeInvalid'> & Partial<Pick<DeskRow, 'gradeInvalidReason'>> }) {
   const t = useTranslations('rewardTeamReview.people');
-  if (row.gradeInvalid) return <span data-grade-invalid title={t('invalidGradeHelp', { grade: row.grade })} className="font-semibold text-destructive">{t('jg', { grade: row.grade })}<span className="block text-[11px]">{t('invalidGrade')}</span></span>;
-  return <span data-grade-label={row.gradeLabel ?? undefined}>{row.gradeLabel ? t('jgLabel', { grade: row.grade, label: row.gradeLabel }) : t('jg', { grade: row.grade })}</span>;
+  const refreshHref = useOptionalReviewDesk()?.summary.sourceRefreshHref ?? null;
+  if (row.gradeInvalid) {
+    const help = t(row.gradeInvalidReason === 'archived' ? 'invalidGradeArchived' : row.gradeInvalidReason === 'scope' ? 'invalidGradeScope' : 'invalidGradeHelp', { grade: row.grade });
+    return <span data-grade-invalid={row.gradeInvalidReason ?? 'unknown'} title={help} className="font-semibold text-destructive">{t('jg', { grade: row.grade })}<span className="block text-[11px]">{t('invalidGrade')}</span>
+      <span className="sr-only">{help}</span>
+      {refreshHref && <a href={refreshHref} data-grade-refresh className="block text-[11px] font-normal text-primary underline">{t('invalidGradeRefresh')}</a>}</span>;
+  }
+  const label = rewardGradeLabelShown(row.grade, row.gradeLabel);
+  return <span data-grade-label={label ?? undefined}>{label ? t('jgLabel', { grade: row.grade, label }) : t('jg', { grade: row.grade })}</span>;
 }
 
-/** 045cfc16 — the words of one New grade choice: grade and System Labels name, "Upgrading" (JG 12→13, 16→17) and, for a grade
- *  without a salary range in this review, that it cannot be picked. */
+/** 045cfc16 — the words of one New grade choice: grade and System Labels name (left out when it only repeats the code),
+ *  "Upgrading" (JG 12→13, 16→17) and, for a grade without a salary range in this review, that it cannot be picked. */
 export function usePromotionOptionText() {
   const t = useTranslations('rewards.desk.cell');
-  return (option: DeskRow['promotionOptions'][number]) => [option.label ? t('toGradeLabel', { grade: option.grade, label: option.label }) : t('toGrade', { grade: option.grade }), option.upgrading ? t('upgrading') : null, option.hasRange ? null : t('noRange')].filter(Boolean).join(' · ');
+  return (option: DeskRow['promotionOptions'][number]) => { const label = rewardGradeLabelShown(option.grade, option.label); return [label ? t('toGradeLabel', { grade: option.grade, label }) : t('toGrade', { grade: option.grade }), option.upgrading ? t('upgrading') : null, option.hasRange ? null : t('noRange')].filter(Boolean).join(' · '); };
 }
 
 /** The New grade dropdown: "No promotion" first, then the allowed grades in order. A grade without a salary range is listed

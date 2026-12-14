@@ -1,7 +1,7 @@
 # Leave approval templates: one level enforced as written, CC, and full-page templates (board d2736b4c, part 1)
 
 Date: 9 December 2026. Status: built on branch `claude/leave-approval-templates-d2736b4c`, migration
-`8810_leave_approval_cc`, not installed. The approved plan on item d2736b4c is the requirement; this is its part 1
+`8970_leave_approval_cc`, not installed. The approved plan on item d2736b4c is the requirement; this is its part 1
 (part 2 moves template assignment to the leave type). This record grants no deployment authority.
 
 ## Context
@@ -47,7 +47,7 @@ problems were reported and confirmed in code:
    not report the capability, and rows stay pending rather than failing.
 5. **The read rule is set-based (ADR 0181).** The delivery table's administrator read rule calls
    `app.principal_snapshot_current()` and `app.admin_company_ids()` once per statement (InitPlans), never once per row.
-   The claim function reads the administrator's companies once. `test/leave-approval-cc-8810-policy-timing.test.ts`
+   The claim function reads the administrator's companies once. `test/leave-approval-cc-8970-policy-timing.test.ts`
    times it on the 71-company fixture. It is also the timing evidence for 7360, which defines `admin_company_ids()`,
    because this is the first rule to call it.
 6. **Templates are full pages.** The template list shows Name, Approval levels, CC, Used by, Status and the actions
@@ -80,7 +80,7 @@ problems were reported and confirmed in code:
   (database).
 - Rendered form: `test/d2736b4c-approval-template-form.dom.test.tsx`.
 - Read budgets and rule timing: the two evidence files above.
-- Migration 8810 was dry-run on a populated local database in a rolled-back transaction. One row was queued for a
+- Migration 8970 (first reserved as 8810) was dry-run on a populated local database in a rolled-back transaction. One row was queued for a
   named recipient, none for the applicant, and the reason was absent. There was no target without consent, and
   `finish('skipped')` was accepted.
 - The database tests run only in the focused GitHub workflow.

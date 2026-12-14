@@ -141,5 +141,23 @@ export default async function CycleReadinessPage({searchParams}:{searchParams:Pr
   <nav aria-label={t('filters.label')} className="flex flex-wrap gap-1.5 pt-2">{REWARD_READINESS_FILTERS.map(f=><Link key={f} href={href(f)} aria-current={filter===f?'page':undefined}
    className={`min-h-9 rounded-md border px-3 py-1.5 text-sm transition-colors ${filter===f?'border-primary bg-primary font-semibold text-primary-foreground':'border-input bg-background hover:bg-muted'}`}>{t(`filters.${f}`)}</Link>)}</nav>
   {sections.length?<div className="space-y-5">{sections}</div>:<p className="rounded-lg bg-muted px-3.5 py-3 text-sm text-muted-foreground">{t('empty')}</p>}
+  {/* 0015f666: the cycle timeline's activities and milestones (set on Organisation & route), with their dates. */}
+  <section className="space-y-2" aria-labelledby="rd-sec-timeline" data-testid="readiness-timeline">
+   <div className="flex flex-wrap items-baseline justify-between gap-2 px-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+    <h2 id="rd-sec-timeline">{t('timeline.title')} · {data.timeline.length}</h2>
+    <Link href={`/admin/rewards/organisation?cycle=${data.cycle.id}#org-route`} className="normal-case tracking-normal text-primary hover:underline">{t('timeline.link')} ›</Link></div>
+   {data.timeline.length?<div className={`${tableWrapCls} bg-card`}><table className="w-full min-w-[700px] text-sm">
+    <thead className={theadCls}><tr>{(['item','kind','owner','dates','status'] as const).map(k=><th key={k} scope="col" className={thCls}>{t(`timeline.columns.${k}`)}</th>)}</tr></thead>
+    <tbody className={tbodyCls}>{data.timeline.map(item=>{
+     const end=item.end??item.start,late=!item.doneAt&&!!end&&end<data.today;
+     return<tr key={item.id} className="align-top">
+      <td className="px-3 py-2.5 font-semibold [overflow-wrap:anywhere]">{item.name}{item.note&&<div className="text-xs font-normal text-muted-foreground">{item.note}</div>}</td>
+      <td className="px-3 py-2.5">{t(`timeline.kinds.${item.kind==='milestone'?'milestone':'activity'}`)}</td>
+      <td className="px-3 py-2.5">{item.ownerRole?t(`timeline.roles.${item.ownerRole}`):'—'}</td>
+      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[13px]">{item.kind==='milestone'||item.start===end?day(item.start):`${day(item.start)} – ${day(end)}`}</td>
+      <td className={`px-3 py-2.5 ${late?'font-semibold text-destructive':item.doneAt?'text-emerald-700 dark:text-emerald-400':'text-muted-foreground'}`}>{item.doneAt?t('timeline.done'):late?t('overdue'):t('timeline.planned')}</td>
+     </tr>;})}</tbody></table></div>
+    :<p className="rounded-lg bg-muted px-3.5 py-3 text-sm text-muted-foreground">{t('timeline.none')}</p>}
+  </section>
  </div>;
 }

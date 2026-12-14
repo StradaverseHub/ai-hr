@@ -15,9 +15,9 @@ describe('closed Security Center navigation',()=>{
   expect(securityDestinationAllowed('/admin/security-center/password-policy',{admin:true,configure:true,provision:true,passwordPolicy:true})).toBe(true);
  });
  it.each([
-  [{admin:true,configure:true,provision:true},6],
+  [{admin:true,configure:true,provision:true},7],
   [{admin:true,configure:false,provision:false},3],
-  [{admin:false,configure:true,provision:false},2],
+  [{admin:false,configure:true,provision:false},3],
   [{admin:false,configure:false,provision:false},0],
  ] as const)('publishes only permitted destinations %j', (access,count)=>{
   expect([SECURITY_CENTER,...SECURITY_PAGES.map(p=>p.href)].filter(href=>securityDestinationAllowed(href,access))).toHaveLength(count);
@@ -32,14 +32,15 @@ describe('closed Security Center navigation',()=>{
  });
  it('lists every Security Center page exactly once in the menu, in the reporter order, without the overview (board 8fa0a31d revision 2)',()=>{
   // Revision 2: Security & Permissions, Password Policy, Users, Function Access, Create a Login Manually, Invite a User.
-  expect(SECURITY_MENU_PAGES.map(page=>page.href)).toEqual(['/admin/users/access','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite']);
-  expect(SECURITY_MENU_PAGES.map(page=>en.nav[page.navKey])).toEqual(['Security & Permissions','Password Policy','Users','Function Access','Create a Login Manually','Invite a User']);
+  // Board a9cfdca9 adds Role / User Groups directly below Security & Permissions.
+  expect(SECURITY_MENU_PAGES.map(page=>page.href)).toEqual(['/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite']);
+  expect(SECURITY_MENU_PAGES.map(page=>en.nav[page.navKey])).toEqual(['Security & Permissions','Role / User Groups','Password Policy','Users','Function Access','Create a Login Manually','Invite a User']);
   expect([...SECURITY_MENU_PAGES].sort((a,b)=>a.key.localeCompare(b.key))).toEqual([...SECURITY_PAGES].sort((a,b)=>a.key.localeCompare(b.key)));
   const rows=GROUPS.flatMap(group=>group.items.flatMap(row=>isCollapsible(row)?row.children:[row])).map(row=>row.href);
   expect(rows).not.toContain(SECURITY_CENTER);
   expect(rows.filter(href=>SECURITY_PAGES.some(page=>page.href===href))).toEqual(SECURITY_MENU_PAGES.map(page=>page.href));
   // The overview's own cards keep their established order.
-  expect(SECURITY_PAGES.map(page=>page.key)).toEqual(['permissions','functions','create','invite','users','passwordPolicy']);
+  expect(SECURITY_PAGES.map(page=>page.key)).toEqual(['permissions','roles','functions','create','invite','users','passwordPolicy']);
  });
  it('places every page in System Configuration and chooses only the specific owner',()=>{
   const rows=[{href:SECURITY_CENTER,exactHref:true},...SECURITY_PAGES.map(p=>({...p,exactHref:true}))];

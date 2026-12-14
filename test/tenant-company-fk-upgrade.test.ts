@@ -397,8 +397,19 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12030,version:'7',when:1795495008630,tag:'8630_group_structure_background_publish',breakpoints:true},
  {idx:12070,version:'7',when:1795495008670,tag:'8670_reward_recipient_rules',breakpoints:true},
  {idx:12090,version:'7',when:1795495008690,tag:'8690_reward_upload_checker_rule',breakpoints:true},
+ {idx:12230,version:'7',when:1795495008830,tag:'8830_access_role_group_delete_guard',breakpoints:true},
+ // Board 045cfc16 rev 2 — Activity shows the person's current grade beside a nomination (one function body).
+ {idx:12250,version:'7',when:1795495008850,tag:'8850_reward_activity_current_grade',breakpoints:true},
+ // Board fc1ce5ce — Rewards sync: route-before-GR nightly, catch-up, Refresh data requests, wider correction, last check, D01.
+ {idx:12260,version:'7',when:1795495008860,tag:'8860_reward_data_sync_route_requests',breakpoints:true},
+ // Board 27025296 — the Companies grid (one table keyed (company_id,tenant_id) to its company).
+ {idx:12270,version:'7',when:1795495008870,tag:'8870_reward_org_companies_grid',breakpoints:true},
+ // Board 0015f666 — the cycle timeline (one table keyed (tenant_id,cycle_id) to its cycle; no company key).
+ {idx:12280,version:'7',when:1795495008880,tag:'8880_reward_cycle_timeline',breakpoints:true},
+ // Board 948d1662 — a quantity-priced overtime line (no company or tenant key).
+ {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
  // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
- {idx:12210,version:'7',when:1795495008810,tag:'8810_leave_approval_cc',breakpoints:true},
+ {idx:12370,version:'7',when:1795495008970,tag:'8970_leave_approval_cc',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1925,7 +1936,27 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.company_organisation_publication_record(uuid,uuid,uuid)',app:true},
    {fn:'app.company_organisation_publication_finish(uuid,uuid,jsonb)',app:true},
    {fn:'app.company_organisation_run_report_rows(uuid)',app:true},
-   // 8810 (d2736b4c): the CC queue trigger is internal; the claim and the embedded login relay's target / start /
+   // 8860 (fc1ce5ce, renumbered from 8560): the correction authority, the Team Review sync state, the Refresh data request and the D01
+   // headcount check are the application's; the last-check writer is owner only (the recorder calls it).
+   {fn:'app.reward_data_correction_allowed(uuid)',app:true},
+   {fn:'app.reward_unit_data_check_put(reward_data_sync_run,uuid,uuid,text,integer,integer)',app:false},
+   {fn:'app.reward_unit_sync_state(uuid)',app:true},
+   {fn:'app.reward_data_sync_request(uuid)',app:true},
+   {fn:'app.reward_cycle_headcount_check(uuid)',app:true},
+   // 8870 (27025296): the Companies grid save is the application's; the listed-company rule is a private helper.
+   {fn:'app.reward_org_grid_save(uuid,jsonb,date)',app:true},
+   {fn:'app.reward_org_listed(text)',app:false},
+   // 8880 (0015f666): the timeline commands and reads are the application's; the item JSON and applies-to helpers are private.
+   {fn:'app.reward_timeline_item_save(uuid,uuid,integer,jsonb)',app:true},
+   {fn:'app.reward_timeline_item_delete(uuid,uuid,integer)',app:true},
+   {fn:'app.reward_timeline_item_done(uuid,uuid,integer,boolean)',app:true},
+   {fn:'app.reward_timeline_item_reorder(uuid,jsonb)',app:true},
+   {fn:'app.reward_timeline_copy_previous_year(uuid)',app:true},
+   {fn:'app.reward_timeline_items(uuid)',app:true},
+   {fn:'app.reward_timeline_reminders(date)',app:true},
+   {fn:'app.reward_timeline_item_json(reward_cycle_timeline_item)',app:false},
+   {fn:'app.reward_timeline_applies(jsonb)',app:false},
+   // 8970 (d2736b4c, renumbered from 8810): the CC queue trigger is internal; the claim and the embedded login relay's target / start /
    // finish wrappers are the application's (each re-checks its lease token and the recipient).
    {fn:'app.leave_approval_cc_enqueue()',app:false},
    {fn:'app.leave_approval_cc_claim(uuid,uuid[])',app:true},
@@ -3157,6 +3188,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_data_sync_run':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_unit_data_update':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_entry_source_prior':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8860 (fc1ce5ce, renumbered from 8560): Refresh data requests and each review's last check; no application grant (8860 definers only).
+   'reward_data_sync_request':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_unit_data_check':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8290 (36a2e10b + a40dcebd): the rating table, the YER Branch values and the legacy list; no application grant (8290 definers only).
    'reward_branch_rating':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_yer_branch':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
@@ -3167,7 +3201,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_er_case':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8630 (87757bca): a run's background publication; no application grant, reached only through the 8630 definers.
    'company_organisation_publication':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
-   // 8810 (d2736b4c): the leave approval CC queue; the application reads it (administrators' companies), the definers write it.
+   // 8870 (27025296): each company's bonus structure for a reward year; no application grant (8870 definers only).
+   'reward_company_bonus_structure':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8880 (0015f666): the cycle timeline's items and step names; no application grant (8880 definers only).
+   'reward_cycle_timeline_item':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 8970 (d2736b4c, renumbered from 8810): the leave approval CC queue; the application reads it (administrators' companies), the definers write it.
    'leave_approval_cc_delivery':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=r/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
@@ -3452,7 +3490,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8430 (6ea6a6fc): a new review takes over the company-year row of a cancelled one, owner only, bounded by the
    // creation lease's company (7710's INSERT form).
    {table:'reward_company_year_review',name:'reward_config_creation_year_repoint',cmd:'UPDATE',role:'ai_hr_owner',using:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())',check:'tenant_id=app.current_tenant_id() AND company_id=(SELECT app.reward_config_creation_company())'},
-   // 8810 (d2736b4c): an administrator reads their own companies' CC rows; the company list is one InitPlan (ADR 0181).
+   // 8970 (d2736b4c): an administrator reads their own companies' CC rows; the company list is one InitPlan (ADR 0181).
    {table:'leave_approval_cc_delivery',name:'leave_approval_cc_admin_read',cmd:'SELECT',role:'public',using:'tenant_id = app.current_tenant_id() AND (SELECT app.principal_snapshot_current()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])',check:null},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
@@ -3901,7 +3939,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'payroll_exclusion', conname: 'payroll_exclusion_company_tenant_fk', convalidated: true, action: 'a' },
    // 8290 (boards 36a2e10b + a40dcebd): the Branch performance rating table's validated NO ACTION company/tenant key.
    { rel: 'reward_branch_rating', conname: 'reward_branch_rating_company_tenant_fk', convalidated: true, action: 'a' },
-   // 8810 (board d2736b4c): the leave approval CC queue's validated NO ACTION company/tenant key.
+   // 8970 (board d2736b4c): the leave approval CC queue's validated NO ACTION company/tenant key.
    { rel: 'leave_approval_cc_delivery', conname: 'leave_approval_cc_delivery_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
