@@ -183,7 +183,7 @@ describe('§3 completeEmployeeDraft writes the SAME end date the tab shows', () 
     expect(emp.provisionalEndOn, 'full_time employment.provisional_end_on derived').toBe(expected);
     expect(emp.provisionalEndOn, 'the date the tab showed').toBe(shown.date);
     expect(emp.joinDate, 'Join Date starts the same day as the Group Join Date').toBe(emp.hiredOn);
-    expect(deriveEmploymentStatus({ provisionalEndOn: emp.provisionalEndOn }, emp.hiredOn), 'new hire on probation').toBe(
+    expect(deriveEmploymentStatus({ hiredOn: emp.hiredOn, provisionalEndOn: emp.provisionalEndOn }, emp.hiredOn), 'new hire on probation').toBe(
       'probation',
     );
   });

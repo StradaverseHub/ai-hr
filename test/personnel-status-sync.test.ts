@@ -122,10 +122,10 @@ describe('Employee Status sync — one derived status across every payload (5afc
   // that would pass even if a stray column were quietly wired up to set one. This also asserts the reverse:
   // reading every employment through the real projections, nobody is in it.
   it('withhold derives from a payroll hold, and NOTHING in the schema can produce one', async () => {
-    expect(deriveEmploymentStatus({ payrollHoldAt: '2026-07-01' }, TODAY)).toBe('withhold');
+    expect(deriveEmploymentStatus({ hiredOn: HIRED_ON, payrollHoldAt: '2026-07-01' }, TODAY)).toBe('withhold');
     // It outranks the date ladder but not blacklist.
-    expect(deriveEmploymentStatus({ payrollHoldAt: '2026-07-01', resignationDate: '2026-01-01' }, TODAY)).toBe('withhold');
-    expect(deriveEmploymentStatus({ payrollHoldAt: '2026-07-01', blacklistedAt: '2026-01-01' }, TODAY)).toBe('blacklisted');
+    expect(deriveEmploymentStatus({ hiredOn: HIRED_ON, payrollHoldAt: '2026-07-01', resignationDate: '2026-01-01' }, TODAY)).toBe('withhold');
+    expect(deriveEmploymentStatus({ hiredOn: HIRED_ON, payrollHoldAt: '2026-07-01', blacklistedAt: '2026-01-01' }, TODAY)).toBe('blacklisted');
     // No real row reaches it, on either side of the language boundary.
     const { rows } = await listEmployeesPage(adminCtx(b), { limit: 200, offset: 0 });
     expect(rows.length).toBeGreaterThan(0);
