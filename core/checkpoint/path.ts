@@ -1,0 +1,259 @@
+/** AI-native rebuild, slice S3 — the one change path (ADR 2026-12-14 AI-native rebuild, S3 addendum, section 2).
+ *
+ * Every change an agent asks for goes: prepare (the checkpoint decides) → card → confirm (the contract's owner writes)
+ * or a recorded refusal. The owner keeps its preview and its write; this module owns the order, the locks around them,
+ * the digests, the sealed input and the record. Part 1 is dormant: no live tool calls it until S3b converts a contract.
+ *
+ * Lock order at confirm (the same as the screen path, so neither can deadlock the other):
+ *  1. the owner's own lock in the owner's mode (ChangeOwnerSteps.lockTx);
+ *  2. the AI control check, which joins the Access mode now held and never upgrades, at the generation stored at prepare;
+ *  3. the record row FOR UPDATE NOWAIT.
+ * Then the server's guards under the confirmer's fresh session, the versions, the owner's preview again (its digest
+ * must equal the one reviewed), the rule again, the owner's write and the receipt, all in that one transaction. Any
+ * refusal rolls it back; a second short transaction records the refusal (ADR-0084). "Busy" and "not yours" are not
+ * recorded. Prepare holds Access shared only and never takes it exclusively. */
+import {createHash,randomUUID} from 'node:crypto';
+import {z} from 'zod';
+import {withTenant,type SessionContext,type Tx} from '../../db/client';
+import {assertAiCentreRunningSharedTx,assertAiCentreRunningTx} from '../ai-centre-control';
+import {AiAllowanceError} from '../../lib/ai/types';
+import {createReviewEnvelope} from '../assistant-actions/review-envelope';
+import {
+ CHECKPOINT_RULE_VERSION,checkpointNeedsUnusual,decideCheckpoint,
+ type CheckpointAffects,type CheckpointAlwaysAPerson,type CheckpointDecision,type CheckpointDial,type CheckpointFacts,type CheckpointRun,
+} from './rule';
+import {
+ ChangeReviewError,closeChangeReviewTx,completeChangeReviewTx,lockChangeReviewTx,nominateChangeReviewTx,openChangeReviewAsApproverTx,
+ prepareChangeReviewTx,publicChangeReview,
+ type ChangeReviewApproverInput,type ChangeReviewCustody,type ChangeReviewReceipt,type ChangeReviewRecord,type ChangeReviewRefusal,
+ type SealedChangeInput,
+} from './record';
+
+/** The facts a contract declares once (part 2 maps the S1 tool-contract facts onto these). */
+export type ChangeStaticFacts=Readonly<{undo:boolean;movesMoney:boolean;affects:CheckpointAffects;regulated:boolean;
+ alwaysAPerson:CheckpointAlwaysAPerson|null;changesControls:boolean;decision:boolean}>;
+/** What the owner's preview may add for this one change. Live facts only ever tighten the declared ones. */
+export type ChangeLiveFacts=Readonly<{cannotUndo?:true;movesMoney?:true;affects?:CheckpointAffects}>;
+export type ChangeSubject=Readonly<{kind:string;id:string|null;employmentId:string|null}>;
+/** The owner's preview under one person. `allowed` false is the owner's refusal for that person (no authority). */
+export type ChangePreview=Readonly<{allowed:true;reviewedDigest:string;companyId:string;subject:ChangeSubject|null;live?:ChangeLiveFacts}>
+ |Readonly<{allowed:false;companyId:string|null;subject:ChangeSubject|null}>;
+
+/** The contract's owner, as the path sees it. Every step runs in the path's transaction under the given session. */
+export interface ChangeOwnerSteps<I>{
+ readonly contract:string;
+ readonly revision:number;
+ readonly facts:ChangeStaticFacts;
+ /** Strict input check: throws on anything that is not this contract's input. */
+ parseInput(value:unknown):I;
+ /** Confirm step 1: the owner's own lock, in the owner's mode (for Leave, lockLeaveRequestDependenciesTx). */
+ lockTx(tx:Tx,ctx:SessionContext,input:I):Promise<void>;
+ /** The owner's preview under `ctx`: its digest, the subject and live facts, or its refusal. Reads only. */
+ previewTx(tx:Tx,ctx:SessionContext,input:I):Promise<ChangePreview>;
+ /** Is this change unusual for the company (one bounded statement)? Read only when "do it" is otherwise possible. */
+ unusualTx?(tx:Tx,ctx:SessionContext,input:I):Promise<boolean>;
+ readonly unusualVersion?:string;
+ /** A decision contract's native deciders for this input (the owner's resolver, one statement). */
+ approversTx?(tx:Tx,ctx:SessionContext,input:I):Promise<readonly ChangeReviewApproverInput[]>;
+ /** The owner's write under the confirmer, after every check, in the confirm transaction. */
+ commitTx(tx:Tx,ctx:SessionContext,input:I,preview:Extract<ChangePreview,{allowed:true}>):Promise<ChangeReviewReceipt>;
+}
+
+/** What the server knows about the run; the model supplies none of it. */
+export type ChangeRun=Readonly<{kind:'person';runId:string;step:number;dial:CheckpointDial;outsideText:boolean}>
+ |Readonly<{kind:'mandate';runId:string;step:number;dial:CheckpointDial;outsideText:boolean;mandateId:string;
+  mandate:'covers'|'outside'|'ended'}>;
+/** The server's own guards (principal, grant, module, pause), checked again under the confirmer at confirm. */
+export type ChangePathServer=Readonly<{
+ guardTx(tx:Tx,ctx:SessionContext):Promise<void>;
+ /** A mandate run's mandate now: does it still cover this contract? */
+ mandateTx?(tx:Tx,ctx:SessionContext,mandateId:string,contract:string):Promise<'covers'|'outside'|'ended'>;
+}>;
+
+const HEX64=/^[a-f0-9]{64}$/;
+/** Canonical JSON: keys sorted at every level, no undefined, finite numbers only. */
+export function canonicalChangeJson(value:unknown):string{
+ if(value===null||typeof value==='boolean'||typeof value==='string')return JSON.stringify(value);
+ if(typeof value==='number'){if(!Number.isFinite(value))throw new TypeError('Not canonical JSON.');return JSON.stringify(value);}
+ if(Array.isArray(value))return '['+value.map(canonicalChangeJson).join(',')+']';
+ if(typeof value==='object'){
+  const record=value as Record<string,unknown>;
+  return '{'+Object.keys(record).filter(key=>record[key]!==undefined).sort().map(key=>JSON.stringify(key)+':'+canonicalChangeJson(record[key])).join(',')+'}';
+ }
+ throw new TypeError('Not canonical JSON.');
+}
+/** The intent digest: contract, revision, rule version, input and the subject ids, fixed at prepare. */
+export function changeIntentDigest(v:Readonly<{contract:string;revision:number;ruleVersion:string;input:unknown;companyId:string|null;
+ subjectKind:string|null;subjectId:string|null;subjectEmploymentId:string|null}>):string{
+ return createHash('sha256').update(canonicalChangeJson({v:1,contract:v.contract,revision:v.revision,ruleVersion:v.ruleVersion,input:v.input,
+  companyId:v.companyId,subject:{kind:v.subjectKind,id:v.subjectId,employmentId:v.subjectEmploymentId}}),'utf8').digest('hex');
+}
+
+type SealMeta=Readonly<{tenantId:string;reviewId:string;contract:string;intentDigest:string}>;
+const sealedSchema=z.object({formatVersion:z.literal(1),kid:z.string().regex(/^[a-f0-9]{16}$/),wrappedDek:z.string().min(1).max(512),
+ ciphertext:z.string().min(1).max(65536)}).strict();
+/** The contract input, sealed under a per-record key whose wrapping and body are bound to the tenant, the record, the
+ * contract and the intent digest: a sealed body moved to another record does not open. */
+function envelopeFor<I>(steps:ChangeOwnerSteps<I>){
+ return createReviewEnvelope<SealMeta,I,SealedChangeInput>({sealed:sealedSchema as unknown as z.ZodType<SealedChangeInput>,maxBytes:32768,
+  identity:m=>({wrapAad:`ai-change-review:v1:wrap:${m.tenantId}:${m.reviewId}:${m.contract}`,
+   bodyAad:`ai-change-review:v1:body:${m.tenantId}:${m.reviewId}:${m.contract}:${m.intentDigest}`}),
+  checked:(_m,value)=>steps.parseInput(value),wire:body=>body,unavailable:()=>{throw new ChangeReviewError('unavailable');}});
+}
+
+function tightened(base:ChangeStaticFacts,live:ChangeLiveFacts|undefined){
+ const rank:Record<CheckpointAffects,number>={self:0,others:1,many:2};
+ const affects=live?.affects&&rank[live.affects]>rank[base.affects]?live.affects:base.affects;
+ return {undo:base.undo&&live?.cannotUndo!==true,movesMoney:base.movesMoney||live?.movesMoney===true,affects};
+}
+const runState=(run:ChangeRun):CheckpointRun=>run.kind==='person'?'person':run.mandate==='covers'?'mandate_covers':run.mandate==='outside'?'mandate_outside':'mandate_ended';
+
+export type ChangePrepared=Readonly<{record:ChangeReviewRecord;replayed:boolean}>;
+/** Prepare: one transaction, Access shared only. The server's guard, the AI control check, the input check, the
+ * owner's preview as the starter, live facts, approvers when needed, the rule, then the record (and, for "ask me" and
+ * "send to approver", the sealed input). "Do it" is not carried out in S3 and throws `not_enabled`. */
+export async function prepareChange<I>(ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,run:ChangeRun,
+ rawInput:unknown,options:Readonly<{undoesReviewId?:string|null}>={}):Promise<ChangePrepared>{
+ return withTenant(ctx,async tx=>{
+  await server.guardTx(tx,ctx);
+  const generation=await assertAiCentreRunningSharedTx(tx,ctx);
+  const input=steps.parseInput(rawInput);
+  const preview=await steps.previewTx(tx,ctx,input);
+  const live=tightened(steps.facts,preview.allowed?preview.live:undefined);
+  const holdsAuthority=preview.allowed;
+  const state=runState(run);
+  let approvers:readonly ChangeReviewApproverInput[]=[];
+  if(steps.facts.decision&&run.kind==='mandate'&&state==='mandate_covers'&&!holdsAuthority&&steps.approversTx)
+   approvers=await steps.approversTx(tx,ctx,input);
+  const facts:CheckpointFacts={...steps.facts,...live,unusual:false,run:state,dial:run.dial,outsideText:run.outsideText,
+   holdsAuthority,otherDecider:approvers.length>0};
+  const unusual=checkpointNeedsUnusual(facts)&&steps.unusualTx?await steps.unusualTx(tx,ctx,input):null;
+  const final:CheckpointFacts={...facts,unusual};
+  const decision=decideCheckpoint(final);
+  if(decision.answer==='do_it')throw new ChangeReviewError('not_enabled');
+  const id=randomUUID(),companyId=preview.companyId,subject=preview.subject;
+  const intentDigest=changeIntentDigest({contract:steps.contract,revision:steps.revision,ruleVersion:CHECKPOINT_RULE_VERSION,input,
+   companyId,subjectKind:subject?.kind??null,subjectId:subject?.id??null,subjectEmploymentId:subject?.employmentId??null});
+  const sealedAnswer=decision.answer==='ask_me'||decision.answer==='send_to_approver';
+  const sealed=sealedAnswer?envelopeFor(steps).seal({tenantId:ctx.tenantId,reviewId:id,contract:steps.contract,intentDigest},input):null;
+  const prepared=await prepareChangeReviewTx(tx,{record:{id,contract:steps.contract,contractRevision:steps.revision,
+   ruleVersion:CHECKPOINT_RULE_VERSION,unusualVersion:unusual===null?null:steps.unusualVersion??null,runKind:run.kind,runId:run.runId,
+   runStep:run.step,mandateId:run.kind==='mandate'?run.mandateId:null,companyId,subjectKind:subject?.kind??null,
+   subjectId:subject?.id??null,subjectEmploymentId:subject?.employmentId??null,facts:final,decision,intentDigest,
+   reviewedDigest:decision.answer==='ask_me'&&preview.allowed?preview.reviewedDigest:null,aiGeneration:generation,
+   undoesReviewId:options.undoesReviewId??null},sealed,approvers:decision.answer==='send_to_approver'?approvers:null});
+  return Object.freeze({record:publicChangeReview(prepared.record),replayed:prepared.replayed});
+ });
+}
+
+/** A confirm-time refusal: thrown inside the confirm transaction so it rolls back, then recorded on its own. */
+class Refused extends Error{constructor(readonly reason:ChangeReviewRefusal|'expired'){super('Refused.');}}
+
+export type ChangeConfirmed=
+ |Readonly<{outcome:'committed';record:ChangeReviewRecord;replayed:boolean}>
+ /** Already ended before this confirm: committed under another confirm key, declined, expired or refused. */
+ |Readonly<{outcome:'closed';record:ChangeReviewRecord}>
+ |Readonly<{outcome:'refused';reason:ChangeReviewRefusal|'expired';record:ChangeReviewRecord|null;recorded:boolean}>
+ /** Another confirm holds the record: read the card for the result, never confirm again blindly. */
+ |Readonly<{outcome:'busy'}>;
+
+function settled(record:ChangeReviewCustody,ctx:SessionContext,confirmKey:string):ChangeConfirmed{
+ if(record.state==='committed'&&record.confirmKey===confirmKey&&record.decidedByUserId===ctx.userId)
+  return Object.freeze({outcome:'committed',record:publicChangeReview(record),replayed:true});
+ return Object.freeze({outcome:'closed',record:publicChangeReview(record)});
+}
+
+/** Confirm a prepared record as its starter ("ask me") or an open approver ("send to approver"). `confirmKey` is the
+ * random id the card drew: the same key again returns the same receipt. */
+export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,
+ reviewId:string,confirmKey:string):Promise<ChangeConfirmed>{
+ try{
+  return await withTenant(ctx,async tx=>{
+   const nominated=await nominateChangeReviewTx(tx,reviewId),stored=nominated.record;
+   if(stored.contract!==steps.contract)throw new ChangeReviewError('not_yours');
+   if(stored.state!=='prepared')return settled(stored,ctx,confirmKey);
+   if(!nominated.sealed||!stored.intentDigest||!HEX64.test(stored.intentDigest))throw new ChangeReviewError('unavailable');
+   const input=envelopeFor(steps).unseal({tenantId:ctx.tenantId,reviewId:stored.id,contract:stored.contract,intentDigest:stored.intentDigest},nominated.sealed);
+   if(changeIntentDigest({contract:stored.contract,revision:stored.contractRevision,ruleVersion:stored.ruleVersion,input,
+    companyId:stored.companyId,subjectKind:stored.subjectKind,subjectId:stored.subjectId,subjectEmploymentId:stored.subjectEmploymentId})!==stored.intentDigest)
+    throw new ChangeReviewError('unavailable');
+   // 1. The owner's lock, in the owner's mode.
+   await steps.lockTx(tx,ctx,input);
+   // 2. The AI control check, joining that mode, at the generation stored at prepare.
+   try{await assertAiCentreRunningTx(tx,ctx,stored.aiGeneration);}
+   catch(error){if(error instanceof AiAllowanceError)throw new Refused('ai_stopped');throw error;}
+   // 3. The record row, NOWAIT. It may have ended while this confirm waited on the owner's lock.
+   const locked=await lockChangeReviewTx(tx,reviewId),record=locked.record;
+   if(record.state!=='prepared')return settled(record,ctx,confirmKey);
+   const approverOpen=locked.part==='approver'&&locked.approver?.state==='open';
+   if(record.decision.answer==='ask_me'?locked.part!=='starter':!(record.decision.answer==='send_to_approver'&&approverOpen))
+    throw new ChangeReviewError('not_yours');
+   if(locked.expired)throw new Refused('expired');
+   // 4. The guards again under this session, and a mandate run's mandate again.
+   try{await server.guardTx(tx,ctx);}catch{throw new Refused('access_changed');}
+   if(record.runKind==='mandate'){
+    const now=record.mandateId&&server.mandateTx?await server.mandateTx(tx,ctx,record.mandateId,record.contract):'ended';
+    if(now!=='covers')throw new Refused('mandate_ended');
+   }
+   // 5. The contract and rule versions the record was made under.
+   if(record.contractRevision!==steps.revision||record.ruleVersion!==CHECKPOINT_RULE_VERSION
+    ||(record.unusualVersion!==null&&record.unusualVersion!==(steps.unusualVersion??null)))throw new Refused('version_changed');
+   // 6. The owner's preview again, under the confirmer: the same digest the confirmer reviewed, the same subject.
+   const preview=await steps.previewTx(tx,ctx,input);
+   if(!preview.allowed)throw new Refused('owner_refused');
+   const reviewed=record.decision.answer==='ask_me'?record.reviewedDigest:locked.approver?.openedDigest??null;
+   if(!reviewed||preview.reviewedDigest!==reviewed||preview.companyId!==record.companyId
+    ||(record.subjectId!==null&&preview.subject?.id!==record.subjectId))throw new Refused('stale');
+   // 7. The rule again, with the live facts now. The answer must not have changed.
+   const live=tightened(steps.facts,preview.live);
+   const again:CheckpointDecision=decideCheckpoint({...record.facts,...live});
+   if(again.answer!==record.decision.answer)throw new Refused('answer_changed');
+   // 8. The owner's write, then the receipt, in this transaction.
+   const receipt=await steps.commitTx(tx,ctx,input,preview);
+   const done=await completeChangeReviewTx(tx,reviewId,confirmKey,reviewed,receipt);
+   return Object.freeze({outcome:'committed',record:publicChangeReview(done.record),replayed:done.replayed});
+  });
+ }catch(error){
+  if(error instanceof ChangeReviewError&&error.code==='busy')return Object.freeze({outcome:'busy'});
+  if(!(error instanceof Refused))throw error;
+  return recordRefusal(ctx,reviewId,error.reason);
+ }
+}
+
+/** ADR-0084: the refusal in its own short transaction, after the confirm rolled back. Row lock NOWAIT only. */
+async function recordRefusal(ctx:SessionContext,reviewId:string,reason:ChangeReviewRefusal|'expired'):Promise<ChangeConfirmed>{
+ try{
+  const closed=await withTenant(ctx,tx=>closeChangeReviewTx(tx,reviewId,reason==='expired'?'expired':'refused',reason==='expired'?null:reason));
+  return Object.freeze({outcome:'refused',reason,record:publicChangeReview(closed.record),recorded:closed.changed});
+ }catch(error){
+  if(error instanceof ChangeReviewError&&error.code==='busy')return Object.freeze({outcome:'refused',reason,record:null,recorded:false});
+  throw error;
+ }
+}
+
+/** Not now (the starter) or Decline (an open approver; the starter may also withdraw). Closes the card only. */
+export async function declineChange(ctx:SessionContext,reviewId:string):Promise<ChangeConfirmed>{
+ try{
+  const closed=await withTenant(ctx,tx=>closeChangeReviewTx(tx,reviewId,'declined',null));
+  return Object.freeze({outcome:'closed',record:publicChangeReview(closed.record)});
+ }catch(error){
+  if(error instanceof ChangeReviewError&&error.code==='busy')return Object.freeze({outcome:'busy'});
+  throw error;
+ }
+}
+
+/** An open approver opens a "send to approver" card: the owner's preview under the approver, whose digest that
+ * approver's confirm must match. Returns the preview for the card, or the owner's refusal. */
+export async function openChangeAsApprover<I>(ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,reviewId:string)
+ :Promise<Readonly<{record:ChangeReviewRecord;preview:ChangePreview}>>{
+ return withTenant(ctx,async tx=>{
+  await server.guardTx(tx,ctx);
+  const nominated=await nominateChangeReviewTx(tx,reviewId),stored=nominated.record;
+  if(stored.contract!==steps.contract||nominated.part!=='approver'||nominated.approver?.state!=='open'||stored.state!=='prepared'
+   ||!nominated.sealed||!stored.intentDigest)throw new ChangeReviewError('not_yours');
+  const input=envelopeFor(steps).unseal({tenantId:ctx.tenantId,reviewId:stored.id,contract:stored.contract,intentDigest:stored.intentDigest},nominated.sealed);
+  const preview=await steps.previewTx(tx,ctx,input);
+  if(preview.allowed)await openChangeReviewAsApproverTx(tx,reviewId,preview.reviewedDigest);
+  return Object.freeze({record:publicChangeReview(stored),preview});
+ });
+}
