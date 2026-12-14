@@ -178,48 +178,54 @@ const SLOW_REPLY=['Your leave balances are listed on your Leave page.','Open it 
 type Frames=string[];
 const framesOf=(stack:string|undefined):Frames=>(stack??'').split('\n').map(line=>line.trim()).filter(line=>/\/(core|app|lib|components)\//.test(line)&&!line.includes('node_modules'))
  .map(line=>line.replace(/^at /,'').replace(/\(?\/[^ ]*\/(core|app|lib|components)\//,'$1/').replace(/\)$/,'')).slice(0,7);
-/** PROBE: the AI control context's company query (app._ai_control_context_policy_facts), as its SECURITY DEFINER owner runs
- * it for the employee: its time, and its plan under a custom and a generic plan; plus the planner statistics of the
- * tables it reads. The employee's own identity GUCs are captured from a real withTenant and replayed as the owner. */
-const COMPANY_QUERY=(tid:string)=>`WITH navigation_visible AS MATERIALIZED(SELECT unnest(app.visible_employment_ids()) AS id)
- SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}') AS ids FROM company c WHERE c.tenant_id=${tid}
- AND(app.is_admin_for(c.id) OR EXISTS(SELECT 1 FROM employment e JOIN navigation_visible v ON v.id=e.id
- WHERE e.tenant_id=${tid} AND e.company_id=c.id AND app.can_see_employment(e.id)))`;
-type PlanRow={'Node Type':string;'Relation Name'?:string;'Function Name'?:string;'CTE Name'?:string;'Actual Rows'?:number;'Actual Loops'?:number;'Actual Total Time'?:number;
- 'Plan Rows'?:number;'Total Cost'?:number;Filter?:string;'Join Filter'?:string;'Hash Cond'?:string;'Index Cond'?:string;'Subplan Name'?:string;Plans?:PlanRow[]};
-const planTree=(node:PlanRow,depth=0):string[]=>[' '.repeat(depth)+[node['Node Type'],node['Relation Name']??node['CTE Name']??node['Function Name']??'',node['Subplan Name']??'',
- 'rows='+node['Actual Rows']+'x'+node['Actual Loops'],'est='+node['Plan Rows'],'cost='+Math.round(node['Total Cost']??0),'ms='+Math.round((node['Actual Total Time']??0)*(node['Actual Loops']??1)),
- (node.Filter??node['Join Filter']??node['Hash Cond']??node['Index Cond']??'').slice(0,160)].join(' '),...(node.Plans??[]).flatMap(child=>planTree(child,depth+1))];
-async function planProbe(label:string){
+/** PROBE 3: per-function time across every backend (pg_stat_user_functions under track_functions=all), and on the
+ * application's own pool as the employee the time of the AI control context, reached through the granted
+ * app.ai_spend_policy_context rootless (it raises 'Actual AI task root required' right after the control context),
+ * with each backend's pid, age and non-default settings. The same call replayed on the owner's connection. */
+type FnRow={calls:number;total:number;self:number};
+const fnStats=async()=>new Map<string,FnRow>((await owner.client`select funcid::regprocedure::text as fn,calls::bigint as calls,total_time,self_time from pg_stat_user_functions`)
+ .map(row=>[String(row.fn),{calls:Number(row.calls),total:Number(row.total_time),self:Number(row.self_time)}] as [string,FnRow]));
+const fnDelta=(before:Map<string,FnRow>,after:Map<string,FnRow>)=>[...after].map(([fn,v])=>{const was=before.get(fn)??{calls:0,total:0,self:0};
+ return{fn,calls:v.calls-was.calls,totalMs:Math.round(v.total-was.total),selfMs:Math.round(v.self-was.self)};}).filter(row=>row.calls>0).sort((x,y)=>y.selfMs-x.selfMs).slice(0,40);
+const CONTROL_CALL=`do $probe$ begin perform app.ai_spend_policy_context('hr_assistant',null,null); exception when others then perform set_config('probe.message',left(sqlerrm,120),true); end $probe$`;
+const VISIBLE_CALL=`do $probe$ begin perform cardinality(app.visible_employment_ids()); exception when others then perform set_config('probe.visible',left(sqlerrm,120),true); end $probe$`;
+async function appProbe(label:string){
+ const out:Record<string,unknown>={label};
+ const before=await fnStats();
+ let turn=Promise.resolve();
+ const one=()=>withTenant(people.employee,async tx=>{
+  const [who]=(await tx.execute(sql`select pg_backend_pid() as pid,round(extract(epoch from clock_timestamp()-(select a.backend_start from pg_stat_activity a where a.pid=pg_backend_pid()))*1000)::int as age_ms`)) as unknown as {pid:number;age_ms:number}[];
+  let release=()=>{};const mine=turn;turn=new Promise<void>(done=>{release=done;});await mine;
+  try{
+   const settings=(await tx.execute(sql.raw(`select name,setting,source from pg_settings where source not in ('default','override') and name !~ '[.]' order by name`))) as unknown as {name:string;setting:string;source:string}[];
+   const t0=performance.now();await tx.execute(sql.raw(CONTROL_CALL));const controlMs=Math.round(performance.now()-t0);
+   const t1=performance.now();await tx.execute(sql.raw(VISIBLE_CALL));const visibleMs=Math.round(performance.now()-t1);
+   const t2=performance.now();await tx.execute(sql.raw(CONTROL_CALL));const controlAgainMs=Math.round(performance.now()-t2);
+   const [message]=(await tx.execute(sql`select current_setting('probe.message',true) as message,current_setting('probe.visible',true) as visible`)) as unknown as Record<string,unknown>[];
+   return{...who,controlMs,controlAgainMs,visibleMs,message,settings:settings.map(row=>row.name+'='+row.setting+'('+row.source+')').join(' ')};
+  }finally{release();}
+ });
+ const runs:unknown[]=[];
+ for(let round=0;round<3;round++)runs.push(...await Promise.all(Array.from({length:4},()=>one().catch(error=>({error:String(error).slice(0,300)})))));
+ out.app=runs;
  const captured=await observeStatements(()=>withTenant(people.employee,tx=>tx.execute(sql`select 1`)));
  const identity=captured.statements.find(row=>isIdentityStatement(row.sql))!;
- const out:Record<string,unknown>={label};
  await owner.client.begin(async tx=>{
   await tx.unsafe(identity.sql,identity.params as never[]);
-  out.settings=await tx.unsafe(`select current_setting('jit') as jit,current_setting('plan_cache_mode') as plan_cache_mode,current_user as role,app.current_user_id() as uid`);
-  const started=performance.now();await tx.unsafe(`select count(*) from (${COMPANY_QUERY('app.current_tenant_id()')}) q`);out.directMs=Math.round(performance.now()-started);
-  const t1=performance.now();out.visible=await tx.unsafe(`select cardinality(app.visible_employment_ids()) as n`);out.visibleMs=Math.round(performance.now()-t1);
-  const explained=async(key:string,text:string)=>{try{await tx.savepoint(async sp=>{
-   const [row]=await sp.unsafe(`explain (analyze, format json) ${text}`);
-   const plan=(row as Record<string,unknown>)['QUERY PLAN'] as [{Plan:PlanRow;'Execution Time':number;'Planning Time':number}];
-   out[key]={executionMs:Math.round(plan[0]['Execution Time']),planningMs:Math.round(plan[0]['Planning Time']),tree:planTree(plan[0].Plan).slice(0,40)};});}
-   catch(error){out[key]={error:String(error).slice(0,300)};}};
-  await explained('literal',COMPANY_QUERY('app.current_tenant_id()'));
-  try{await tx.savepoint(async sp=>{await sp.unsafe(`prepare probe_company_query(uuid) as ${COMPANY_QUERY('$1')}`);});
-   for(const mode of ['force_custom_plan','force_generic_plan']){
-    await tx.unsafe(`select set_config('plan_cache_mode','${mode}',true)`);
-    await explained(mode,`execute probe_company_query(app.current_tenant_id())`);
-   }
-   await tx.unsafe(`deallocate probe_company_query`);
-  }catch(error){out.prepare={error:String(error).slice(0,300)};}
-  out.stats=await tx.unsafe(`select relname,n_live_tup,n_mod_since_analyze,autoanalyze_count,analyze_count,
-    round(extract(epoch from clock_timestamp()-last_autoanalyze))::int as autoanalyzed_s_ago,round(extract(epoch from clock_timestamp()-last_analyze))::int as analyzed_s_ago
-   from pg_stat_user_tables where relname in ('employment','company','app_user','ai_model_run','role_assignment','person') order by relname`);
-  out.backends=await tx.unsafe(`select pid,round(extract(epoch from clock_timestamp()-backend_start)*1000)::int as age_ms,state,usename from pg_stat_activity where datname=current_database() order by pid`);
- }).catch(error=>{out.error=String(error).slice(0,400);});
- process.stdout.write('PLANPROBE '+JSON.stringify(out)+'\n');
+  const [who]=await tx.unsafe(`select pg_backend_pid() as pid,round(extract(epoch from clock_timestamp()-(select a.backend_start from pg_stat_activity a where a.pid=pg_backend_pid()))*1000)::int as age_ms`);
+  const t0=performance.now();const [row]=await tx.unsafe(`select company_ids,feature_paused from app._ai_control_context('hr_assistant',false)`);
+  out.owner={...who,controlContextMs:Math.round(performance.now()-t0),companies:(row?.company_ids as unknown[]|undefined)?.length};
+  const t1=performance.now();await tx.unsafe(`select * from app._ai_control_context_policy_facts('hr_assistant',false,false)`);
+  (out.owner as Record<string,unknown>).policyFactsMs=Math.round(performance.now()-t1);
+ }).catch(error=>{out.ownerError=String(error).slice(0,300);});
+ await new Promise(done=>setTimeout(done,11_000));
+ out.functions=fnDelta(before,await fnStats());
+ out.roleSettings=await owner.client`select setdatabase,setrole::regrole::text as role,setconfig from pg_db_role_setting`;
+ out.backends=await owner.client`select pid,round(extract(epoch from clock_timestamp()-backend_start)*1000)::int as age_ms,state,usename,application_name from pg_stat_activity where datname=current_database() order by pid`;
+ process.stdout.write('APPPROBE '+JSON.stringify(out)+'\n');
 }
 async function probed<T>(label:string,work:()=>Promise<T>):Promise<T>{
+ const fnBefore=await fnStats();
  const t0=performance.now(),txs:unknown[]=[],busy=new Map<string,Record<string,unknown>>(),blockers=new Map<string,Record<string,unknown>>();let on=true,samples=0;
  const g=globalThis as {__aihrPerfBeginTransaction?:(poolMax:number)=>{acquired:()=>void;finished:()=>void}};const prior=g.__aihrPerfBeginTransaction;
  g.__aihrPerfBeginTransaction=()=>{const start=performance.now(),stack=new Error().stack;let acquired=start;
@@ -246,7 +252,8 @@ async function probed<T>(label:string,work:()=>Promise<T>):Promise<T>{
   await new Promise(done=>setTimeout(done,100));}})();
  try{return await work();}
  finally{on=false;await loop;g.__aihrPerfBeginTransaction=prior;
-  process.stdout.write('PROBE '+JSON.stringify({label,ms:Math.round(performance.now()-t0),samples,txs,busy:[...busy.values()].slice(0,150),blockers:[...blockers.values()].slice(0,80)})+'\n');}
+  const ms=Math.round(performance.now()-t0);await new Promise(done=>setTimeout(done,11_000));
+  process.stdout.write('PROBE '+JSON.stringify({label,ms,samples,txs,busy:[...busy.values()].slice(0,150),blockers:[...blockers.values()].slice(0,80),functions:fnDelta(fnBefore,await fnStats())})+'\n');}
 }
 const quantile=(values:readonly number[],q:number)=>{const sorted=[...values].sort((x,y)=>x-y),at=(sorted.length-1)*q,low=Math.floor(at),high=Math.ceil(at);
  return Math.round((sorted[low]+(sorted[high]-sorted[low])*(at-low))*10)/10;};
@@ -268,6 +275,8 @@ beforeAll(async()=>{
  people.hr_admin=await hire(b,'Fictional Stream Administrator','hr_admin');
  people.employee=await hire(b,'Fictional Stream Employee','employee');
  people.group=fixture.personas.group;await grantAssistant(adminCtx(b),{appUserId:people.group.userId!});
+ await owner.client.unsafe(`alter system set track_functions='all'`);await owner.client.unsafe(`select pg_reload_conf()`);
+ process.stdout.write('PGVERSION '+JSON.stringify(await owner.client`select version() as v,current_setting('track_functions') as tf,(select rolsuper from pg_roles where rolname=current_user) as su`)+'\n');
 },600_000);
 afterAll(closeAll);
 afterEach(async()=>{vi.restoreAllMocks();vi.unstubAllEnvs();state.session=undefined;state.onSession=undefined;});
@@ -502,7 +511,7 @@ describe('the turn ending early',()=>{
 
 describe('the server\'s time and reads, at the shape of a real group',()=>{
  it('writes the first event and the last word of a simple answer within the proposed limits at p95 over 30 runs',()=>probed('p95',async()=>{
-  await planProbe('before-p95');
+  await appProbe('before-p95');
   await ready();
   const SCENARIOS=[
    {id:'hello.1-step',persona:'employee' as const,question:'Hello',steps:[final('Hello. Ask me about your leave, payslips or how to do something.','social')]},
@@ -534,7 +543,7 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
  }),600_000);
 
  it('reads no more through the route than the chat command does for the same turn',()=>probed('route-vs-command',async()=>{
-  await planProbe('before-route');
+  await appProbe('before-route');
   await ready();
   const steps=[call('my_leave_balances'),final('Your leave balances are listed on your Leave page.')];
   for(const persona of ['employee','group'] as const){
@@ -557,7 +566,7 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
  }),300_000);
 
  it('budgets the stop recheck: one indexed read of the stop row at most once a second while words are sent, counted on the trace',()=>probed('stop-recheck-budget',async()=>{
-  await planProbe('before-budget');
+  await appProbe('before-budget');
   await ready();
   const question='How much annual leave do I have?';
   const steps=[call('my_leave_balances'),final(SLOW_REPLY)];
@@ -567,9 +576,9 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
    vi.restoreAllMocks();expect(run.result.turnId).not.toBeNull();
    return{run,timing:(await traceOf(run.result.turnId!))!.budgets.timing as StreamTiming};};
   script(steps);await routeTurn(people.employee,question);vi.restoreAllMocks();// warm, unmeasured
-  await planProbe('after-budget-warm');
+  await appProbe('after-budget-warm');
   const fast=await measured({}),slow=await measured({fragmentDelayMs:80});
-  await planProbe('after-budget');
+  await appProbe('after-budget');
   // The AI Centre's own checks (the Access lock, the running check, each function) are the gateway's.
   const controls=(run:{statements:readonly {sql:string}[]})=>run.statements.filter(row=>/advisory|ai_centre_assert_running|ai_centre_read_allowed/.test(row.sql)).length;
   out({key:'stop-recheck',fast:measuredShape(fast),slow:measuredShape(slow),
