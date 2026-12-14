@@ -444,14 +444,16 @@ describe('access_workforce_company fast path (9170)',()=>{
   const singleStatement=`CREATE OR REPLACE FUNCTION app.access_workforce_company(p_company uuid,p_capability text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS ${tag}${HEAD}CASE\n  WHEN ${SERVES}\n  THEN ${rest(srcs.f)}\n  ELSE ${rest(srcs.l)} END;\n${tag}`;
   const bodies={installed:installed.def,previous,single:singleStatement};
   type Best=Record<string,{ms:number;visible:number}>;
-  /** Best of five, the bodies alternated so that load affects them alike; the installed body is restored after. */
-  const measure=async(ctx:SessionContext,names:(keyof typeof bodies)[],planCache:'auto'|'force_generic_plan'='auto')=>{
+  /** Best of five, every variant alternated within each round so that load affects them alike; the installed body is
+   * restored after. A variant is a body, or the installed body under forced generic plans ('generic'). */
+  const measure=async(ctx:SessionContext,names:(keyof typeof bodies|'generic')[])=>{
    const best:Best={};
    try{
     for(let round=0;round<5;round++)for(const name of names){
-     await owner.client.unsafe(bodies[name]).simple();
-     await loop(ctx,planCache);
-     const m=await loop(ctx,planCache);
+     await owner.client.unsafe(bodies[name==='generic'?'installed':name]).simple();
+     const plan=name==='generic'?'force_generic_plan':'auto';
+     await loop(ctx,plan);
+     const m=await loop(ctx,plan);
      if(!best[name]||m.ms<best[name].ms)best[name]=m;
     }
    }finally{await owner.client.unsafe(installed.def).simple();}
@@ -460,18 +462,16 @@ describe('access_workforce_company fast path (9170)',()=>{
   const leaf=actors['leaf administrator'],group=actors['group administrator'];
   await owner.client`select app.access_effective_company_retrust(${b.tenantId}::uuid)`;
   await set7210('precomputed');
-  const off={leaf:await measure(leaf,['installed','previous','single']),group:await measure(group,['installed','previous','single'])};
-  const offGeneric=await measure(leaf,['installed'],'force_generic_plan');
+  const off={leaf:await measure(leaf,['installed','generic','previous','single']),group:await measure(group,['installed','previous','single'])};
   await stepTrust(true);await setStep('precomputed');
-  let on:{leaf:Best;group:Best},onGeneric:Best;
+  let on:{leaf:Best;group:Best};
   try{
    expect(await servedFromStore(group,root)).toBe(true);
-   on={leaf:await measure(leaf,['installed','previous']),group:await measure(group,['installed','previous'])};
-   onGeneric=await measure(leaf,['installed'],'force_generic_plan');
+   on={leaf:await measure(leaf,['installed','generic','previous']),group:await measure(group,['installed','previous'])};
   }finally{await setStep('legacy');}
   const[after]=await owner.client<{def:string}[]>`select pg_get_functiondef('app.access_workforce_company(uuid,text)'::regprocedure) as def`;
   expect(after.def).toBe(installed.def);
-  console.log(`[access-workforce-company] re-planned per row, ms per 300 calls: off ${JSON.stringify(off)} off-generic ${JSON.stringify(offGeneric)} served ${JSON.stringify(on)} served-generic ${JSON.stringify(onGeneric)}`);
+  console.log(`[access-workforce-company] re-planned per row, ms per 300 calls: off ${JSON.stringify(off)} served ${JSON.stringify(on)}`);
   for(const persona of ['leaf','group'] as const){
    // The same answers whichever body runs.
    expect(new Set(Object.values(off[persona]).map(m=>m.visible)).size,persona).toBe(1);
@@ -488,9 +488,7 @@ describe('access_workforce_company fast path (9170)',()=>{
   expect(off.leaf.installed.visible).toBeLessThan(300);
   // Generic plans: PL/pgSQL switches to them after five executions under plan_cache_mode=auto, and the application's
   // prepared reads force them. Either branch costs no more forced generic than under auto, and the answers agree.
-  expect(offGeneric.installed.visible).toBe(off.leaf.installed.visible);
-  expect(onGeneric.installed.visible).toBe(on.leaf.installed.visible);
-  expect(offGeneric.installed.ms).toBeLessThanOrEqual(off.leaf.installed.ms*LEGACY_RATIO);
-  expect(onGeneric.installed.ms).toBeLessThanOrEqual(on.leaf.installed.ms*LEGACY_RATIO);
+  expect(off.leaf.generic.ms).toBeLessThanOrEqual(off.leaf.installed.ms*LEGACY_RATIO);
+  expect(on.leaf.generic.ms).toBeLessThanOrEqual(on.leaf.installed.ms*LEGACY_RATIO);
  },900_000);
 });
