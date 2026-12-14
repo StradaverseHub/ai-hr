@@ -1,8 +1,9 @@
 /** AI-native rebuild, slice S2 — the tool session and the five fixed tools, as real fixture users on fictional data.
  *
  *  1. Read budget: opening a session is one transaction with one statement after its identity statement, for six, ten
- *     or twelve tools alike, and none at all when nothing could be offered. find, describe and run send nothing; read
- *     sends exactly what the kernel's own read sends.
+ *     or twelve tools alike, and none at all when nothing could be offered. find, describe and run send nothing. read
+ *     and preview send the kernel's own statements in one read-only snapshot: a balance in 2 transactions where the
+ *     kernel alone takes 3 (own) or 4 (a team member's), a preview in 1 where it takes 2. Invalid input sends none.
  *  2. Each role sees the Leave tools its menu leads to; a switched-off module hides them all.
  *  3. Isolation: another tenant's administrator, naming this tenant's company, gets an empty session, and the tools
  *     answer it as if no tool existed. So does a context claiming a role its login does not hold.
@@ -18,7 +19,7 @@ import type {SessionContext} from '../db/client';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {myCurrentLeaveCards,requestLeave} from '../packs/leave/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
-import {invokeRead,revealInProduct,toolByName,type ToolContract} from '../core/tool-contract';
+import {invokePreview,invokeRead,revealInProduct,toolByName,type ToolContract} from '../core/tool-contract';
 import {describeTool,findTool,openToolSession,previewTool,readTool,runTool,type FixedToolReply,type ToolSession} from '../core/tool-catalogue';
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
@@ -217,7 +218,11 @@ describe('the fixed tools in a session',()=>{
   }
  });
 
- it('read returns what the kernel\'s own read returns, and sends nothing more',async()=>{
+ it('read returns what the kernel\'s own read returns, with the same statements in one snapshot',async()=>{
+  const reads=(statements:readonly {sql:string}[])=>statements.map(statement=>statement.sql).filter(text=>!isIdentityStatement(text));
+  // The caller's own balance. The kernel alone: the login check, the own-employment proof and the owner, each in a
+  // transaction of its own. Through the fixed tool the two checks share one snapshot; the owner requires a Read
+  // Committed transaction of its own (core/my-leave.ts), so it keeps one, and nothing is sent twice.
   const session=await open(applicant);
   const input={employmentId:applicant.employmentId};
   const direct=await observeStatements(()=>invokeRead(contract('leave.balance'),applicant.ctx,input));
@@ -229,11 +234,37 @@ describe('the fixed tools in a session',()=>{
   expect(revealInProduct(reply.output.value)).toEqual(revealInProduct(direct.result.output.value));
   expect(reply.output.held).toEqual(direct.result.output.held);
   expect(reply.output.removed).toEqual([{path:'leaveTypeId',reason:'never'}]);
-  expect(fixed.statements.map(statement=>statement.sql)).toEqual(direct.statements.map(statement=>statement.sql));
+  expect(reads(direct.statements).length).toBeGreaterThan(2);
+  expect(reads(fixed.statements)).toEqual(reads(direct.statements));
+  expect(direct.transactions).toBe(3);
+  expect(fixed.transactions).toBe(2);
   // The owner's rows, as the page shows them.
   const cards=await myCurrentLeaveCards(applicant.ctx,applicant.employmentId,{today:todayInKualaLumpur()});
   expect(cards.length).toBeGreaterThan(0);
   expect(revealInProduct(reply.output.value)).toEqual(cards.map(({leaveType,annualLeave,canApplyFor,pending})=>({leaveType,annualLeave,canApplyFor,pending})));
+
+  // A team member's balance: the own-employment proof answers no, then the My Team scope answers yes. The kernel
+  // alone takes four transactions; the fixed tool takes two, and still sends every check.
+  const bossSession=await open(boss);
+  const teamInput={employmentId:applicant.employmentId};
+  const teamDirect=await observeStatements(()=>invokeRead(contract('leave.balance'),boss.ctx,teamInput));
+  const teamFixed=await observeStatements(()=>readTool(bossSession,{name:'leave.balance',input:teamInput}));
+  if(!teamDirect.result.ok)throw Error('expected a result, got '+JSON.stringify(teamDirect.result.refusal));
+  const teamReply=teamFixed.result;
+  if(!teamReply.ok||!('output' in teamReply))throw Error('expected a result, got '+JSON.stringify(teamReply));
+  expect(revealInProduct(teamReply.output.value)).toEqual(revealInProduct(teamDirect.result.output.value));
+  expect(revealInProduct(teamReply.output.value)).toEqual(revealInProduct(reply.output.value));
+  expect(teamDirect.transactions).toBe(4);
+  expect(teamFixed.transactions).toBe(2);
+  // Nothing the kernel alone does not send; a statement repeated in one snapshot may be answered once.
+  const teamSent=reads(teamDirect.statements);
+  for(const text of reads(teamFixed.statements))expect(teamSent).toContain(text);
+  expect(reads(teamFixed.statements).length).toBeLessThanOrEqual(teamSent.length);
+
+  // Invalid input reaches no database at all, snapshot or not.
+  const invalid=await observeStatements(()=>readTool(session,{name:'leave.balance',input:{employmentId:'not-an-id'}}));
+  expect(invalid.result).toMatchObject({ok:false,tool:'read',refusal:{kind:'invalid_input'}});
+  expect(invalid.statements).toEqual([]);
  });
 
  it('preview works out an application without saving anything',async()=>{
@@ -245,8 +276,16 @@ describe('the fixed tools in a session',()=>{
   const recorded=Number(ledger.days);
   expect(recorded).toBeGreaterThanOrEqual(10);
   const before=await rowCounts();
-  const reply=await previewTool(session,{name:'leave.preview_application',input:{employmentId:colleague.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day}});
+  const input={employmentId:colleague.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day};
+  const direct=await observeStatements(()=>invokePreview(contract('leave.preview_application'),colleague.ctx,input));
+  const observed=await observeStatements(()=>previewTool(session,{name:'leave.preview_application',input}));
+  const reply=observed.result;
   if(!reply.ok||!('output' in reply))throw Error('expected a result, got '+JSON.stringify(reply));
+  if(!direct.result.ok)throw Error('expected a result, got '+JSON.stringify(direct.result.refusal));
+  expect(revealInProduct(reply.output.value)).toEqual(revealInProduct(direct.result.output.value));
+  // The kernel alone: the login check and the owner, a transaction each. The fixed tool: one snapshot for both.
+  expect(direct.transactions).toBe(2);
+  expect(observed.transactions).toBe(1);
   expect(reply).toMatchObject({ok:true,tool:'preview',name:'leave.preview_application'});
   // One weekday, a full day: one day off a balance of `recorded`.
   expect(revealInProduct(reply.output.value)).toMatchObject({days:1,balanceAvailable:recorded,balanceAfter:recorded-1});

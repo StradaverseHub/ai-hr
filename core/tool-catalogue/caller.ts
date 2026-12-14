@@ -20,9 +20,10 @@
  * READ BUDGET. At most one query per session, and a session is opened once per turn: never one per tool or per
  * pack. Steps 1 and 2 read only the session's own entitlement snapshot and roles; step 3 is one statement whatever
  * the number of tools. When steps 1 and 2 leave nothing, the company id is malformed, or the login cannot be proved
- * (no login, an exempt context), no query is sent at all. Of the fixed tools, find, describe and run send none, and
- * read and preview send exactly what the kernel's invokeRead and invokePreview send: their own calling-login check
- * and the owner's reads (test/tool-catalogue-db.test.ts counts them).
+ * (no login, an exempt context), no query is sent at all. Of the fixed tools, find, describe and run send none; read
+ * and preview send the statements the kernel's invokeRead and invokePreview send (their calling-login check, the
+ * adapter's proofs and the owner's reads) in one read-only snapshot per call (./fixed-tools.ts, READ BUDGET), and
+ * test/tool-catalogue-db.test.ts counts them.
  *
  * The session is bound to the caller who opened it: the fixed tools take the session, never a context, and always
  * run as that caller. A tool outside the session answers exactly as a name that does not exist. */

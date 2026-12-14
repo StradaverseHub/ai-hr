@@ -13,6 +13,15 @@
  *  - describe(name)       one entry of the session's catalogue.
  *  - read(name,input)     a read contract, through the kernel's invokeRead with the caller's own context.
  *  - preview(name,input)  a preview contract, through invokePreview, under the same rules. Nothing is written.
+ *
+ * READ BUDGET of read and preview: one read-only snapshot per call (withSharedReadSnapshot, db/shared-read.ts). The
+ * kernel's calling-login check, the adapter's own proofs (the caller's own employment, the My Team scope) and the
+ * owner's reads join one REPEATABLE READ READ ONLY transaction, where the kernel alone opens one per step (up to four
+ * for a team member's balance). Every check still runs, as the same statement, as the same caller, and the login is
+ * now proved in the same snapshot the proofs read. An owner whose transaction contract a snapshot cannot honour (a
+ * Read Committed probe, a lock, a write) keeps its own transaction exactly as before: the guard refuses its statement
+ * before it is sent and that owner alone reruns. Measured (test/tool-catalogue-db.test.ts): leave.balance 2 (its owner
+ * requires Read Committed), leave.preview_application 1. Invalid input sends nothing.
  *  - run(name,input)      a change contract: the input is checked and the answer is "checkpoint required". Nothing
  *                         runs and nothing changes. The checkpoint (slice S3) and the runner (S4) replace this answer.
  *
@@ -28,6 +37,7 @@
  * Read and preview results carry held values (core/tool-contract/output.ts) that serialise only as markers. The
  * disclosure step that turns them into ranges and placeholders is wired in slice S4. */
 import {z} from 'zod';
+import {withSharedReadSnapshot} from '../../db/client';
 import {invokePreview,invokeRead,toolByName,type ClassifiedOutput,type ToolContract,type ToolEffect,type ToolReadResult,
  type ToolRefusal} from '../tool-contract';
 import type {CatalogueEntry} from './catalogue';
@@ -191,7 +201,8 @@ async function invoke(session:ToolSession,tool:'read'|'preview',args:unknown):Pr
  if(!found)return refuse(tool,UNKNOWN);
  const effect=found.entry.effect;
  if(USE[effect]!==tool)return refuse(tool,{kind:'wrong_effect',effect,use:USE[effect]},name);
- const result:ToolReadResult=tool==='read'?await invokeRead(found.contract,ctx,input):await invokePreview(found.contract,ctx,input);
+ // One snapshot for the whole call (READ BUDGET above). A snapshot opens only when the first statement is sent.
+ const result:ToolReadResult=await withSharedReadSnapshot(ctx,()=>tool==='read'?invokeRead(found.contract,ctx,input):invokePreview(found.contract,ctx,input));
  if(result.ok)return Object.freeze({ok:true as const,tool,name,output:result.output});
  const refusal=result.refusal;
  if(refusal.kind==='invalid_input')return refuse(tool,{kind:'invalid_input',issues:issuesFor(found.entry.input,refusal.issues)},name);
