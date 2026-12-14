@@ -26,7 +26,7 @@ describe('activation to login handoff', () => {
     await show(target.searchParams.get('organization')!);
     expect(screen.getByLabelText(en.loginEditorial.workspaceLabel)).toHaveValue('new-customer');
     fireEvent.click(screen.getByRole('button', {name: en.loginEditorial.continueLabel}));
-    expect(screen.getByLabelText(en.internalAuth.username)).toHaveValue('');
+    expect(await screen.findByLabelText(en.internalAuth.username)).toHaveValue('');
     expect(screen.getByLabelText(en.internalAuth.password)).toHaveValue('');
   });
   it.each([undefined, '', '//other.test', 'javascript:alert(1)', ['customer-a', 'customer-b']])('ignores an absent or malformed public organization hint: %j', async hint => {

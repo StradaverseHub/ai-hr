@@ -12,9 +12,9 @@ export const SECURITY_PAGES = [
 ] as const;
 /**
  * Board 8fa0a31d (revision 2) — the main menu's Security Center module lists its pages in its fly-out in the reporter's
- * order. The overview (SECURITY_CENTER) is not a menu row: it is the module's breadcrumb landing and keeps its route
- * and Back links. The overview's own cards keep SECURITY_PAGES order. Every page appears here exactly once
- * (test/security-center-navigation.test.ts), so a new page must be placed deliberately.
+ * order. Every page appears here exactly once (test/security-center-navigation.test.ts), so a new page must be placed
+ * deliberately. Board 7288d2cc — there is no Security Center overview page any more: SECURITY_CENTER only forwards to
+ * firstSecurityPage, the module's breadcrumb name is plain text and its pages carry no Back link to it.
  */
 export const SECURITY_MENU_ORDER = ['permissions','roles','passwordPolicy','users','functions','create','invite'] as const satisfies readonly (typeof SECURITY_PAGES)[number]['key'][];
 export const SECURITY_MENU_PAGES = SECURITY_MENU_ORDER.map(key=>SECURITY_PAGES.find(page=>page.key===key)!);
@@ -25,6 +25,14 @@ export function securityDestinationAllowed(href:string, access:SecurityAvailabil
  if(href==='/admin/users/access'||href==='/admin/security-center/roles')return access.configure;
  if(href==='/admin/users/create'||href==='/admin/users/invite')return access.provision;
  return (href==='/admin/users'||href==='/admin/users/function-access')&&access.admin;
+}
+/**
+ * Board 7288d2cc — the first Security Center page this viewer may open, in menu order, or the home page when there is
+ * none. Where the old overview address and a refused Create a Login Manually / Invite a User land. Never SECURITY_CENTER
+ * itself, so a forward cannot loop.
+ */
+export function firstSecurityPage(access:SecurityAvailability):string {
+ return SECURITY_MENU_PAGES.find(page=>securityDestinationAllowed(page.href,access))?.href??'/';
 }
 export function isSecurityDestination(href:string):boolean {
  return href===SECURITY_CENTER||SECURITY_PAGES.some(page=>page.href===href);

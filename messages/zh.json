@@ -429,10 +429,10 @@
     "attendanceClock": "网页打卡",
     "attendanceRecords": "记录",
     "myRecords": "考勤概览",
-    "attendanceRequest": "考勤异常",
+    "attendanceRequest": "例外申请",
     "planOvertime": "自助加班",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
-    "myAttendanceRequestStatus": "我的申请",
+    "myAttendanceRequestStatus": "审批状态",
     "myRoster": "我的排班",
     "attendanceImport": "导入打卡数据",
     "mobilePreview": "移动应用",
@@ -4925,7 +4925,7 @@
       "cancel": "取消",
       "reject": "拒绝",
       "rejectedSaved": "申请已拒绝。",
-      "noApplications": "此员工在该日期没有异常申请。",
+      "noApplications": "此员工在该日期没有例外申请。",
       "detected": "检测到：{type}。这是计算出的情况，与已提交的申请不同。",
       "saveFailed": "无法确认保存。请刷新该日期后重试。"
     },
@@ -4947,7 +4947,7 @@
     "daySecClock": "打卡数据",
     "daySecClockBreak": "打卡日期与休息时间",
     "daySecEmployee": "员工信息",
-    "daySecIrregular": "考勤异常",
+    "daySecIrregular": "例外申请",
     "daySecOt": "加班",
     "daySecShift": "班次详情",
     "dayShiftLabel": "班次",
@@ -5834,7 +5834,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "考勤异常",
+    "attendanceRequest": "例外申请",
     "requestsDescription": "提交考勤更正或加班申请。每项申请都会送交您的审批人。",
     "overtimeRequest": "加班申请",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -6038,10 +6038,19 @@
     "maColType": "类型",
     "maColAsked": "申请内容",
     "maColSubmitted": "提交日期",
+    "maColAttendanceDate": "考勤日期",
+    "maSubmittedFrom": "提交日期从",
+    "maSubmittedTo": "提交日期至",
+    "maSubmittedSearch": "搜索",
+    "maSubmittedClear": "清除",
+    "maSubmittedReversed": "提交日期从不能晚于提交日期至。",
+    "maSubmittedInvalid": "无效的日期已被忽略。请从日历中重新选择。",
+    "maNoRequestsInRange": "在这些日期内没有提交申请。",
+    "maSortedBySubmitted": "按提交日期排序，最新提交的在前。",
     "maNoRequests": "您尚未提交任何考勤申请。",
     "maExportExcel": "导出到 Excel",
     "maExportNone": "没有可导出的记录",
-    "maTooManyRequests": "你的申请超过 {ceiling} 项，超出本页一次可显示的数量。请在上方选择一个状态以缩小范围。",
+    "maTooManyRequests": "你的申请超过 {ceiling} 项，超出本页一次可显示的数量。请在上方选择一个状态或缩小提交日期范围。",
     "maAttachmentOnRequest": "查看附件",
     "maCancelRequest": "取消",
     "maKindOther": "考勤申请",
@@ -6055,9 +6064,9 @@
     "maFoundShort": "未达排班工时",
     "maAskedOvertime": "加班 {hours}",
     "maAskedTimes": "上班 {in} · 下班 {out}",
-    "myAttendanceRequestStatus": "我的申请",
+    "myAttendanceRequestStatus": "审批状态",
     "myAttendanceRequestStatusHelp": "你提交过的每一项考勤申请及其结果。",
-    "maSeeRequestStatus": "查看我的申请状态",
+    "maSeeRequestStatus": "查看审批状态",
     "maClose": "关闭",
     "maCancel": "取消",
     "sharedLeaveGroups": {
@@ -11113,7 +11122,13 @@
       "maybankLhdn": "Maybank2E-RC V7.4 · 所得税",
       "maybankLhdnDesc": "以保存的薪资记录及本公司配置的付款账户生成 V7.4 竖线分隔文件。",
       "maybankZakat": "Maybank2E-RC V7.4 · 天课",
-      "maybankZakatDesc": "以保存的薪资记录及本公司配置的付款账户生成 V7.4 竖线分隔文件。"
+      "maybankZakatDesc": "以保存的薪资记录及本公司配置的付款账户生成 V7.4 竖线分隔文件。",
+      "allianceSalaryBp": "Alliance BizSmart · 薪资（薪资 / 批量付款，文本）",
+      "allianceSalaryBpDesc": "根据已保存的薪资生成 BP_ 文本文件，使用本公司的 Alliance Bank 账户及其文件设置。",
+      "allianceSalarySbp": "Alliance BizSmart · 薪资（批量单笔付款，文本）",
+      "allianceSalarySbpDesc": "根据已保存的薪资生成 SBP_ 文本文件，使用本公司的 Alliance Bank 账户及其文件设置。",
+      "allianceLhdn": "Alliance BizSmart · LHDN / PCB（文本）",
+      "allianceLhdnDesc": "根据已保存的薪资生成 PCB 和 CP38 上传文件，使用为 LHDN 选择的账户。"
     },
     "payslipInformation": {
       "employee": "员工姓名",
@@ -29816,7 +29831,7 @@
   },
   "attendanceWorkflow": {
     "title": "审批流程",
-    "subtitle": "分别为考勤异常和个人加班配置独立的审批模板。",
+    "subtitle": "分别为例外申请和个人加班配置独立的审批模板。",
     "backSettings": "返回考勤设置",
     "back": "返回审批流程",
     "create": "创建审批流程",
@@ -29873,7 +29888,7 @@
     "all": "全部",
     "or": "或",
     "types": {
-      "irregularity": "考勤异常",
+      "irregularity": "例外申请",
       "self_overtime": "自助加班"
     },
     "alternativeHelp": "任一符合条件的审批人都可以完成此阶段。如果没有符合条件的审批人，人力资源部门仍可保存流程，受影响的员工需等到审批路径有效后才能提交。",
@@ -30117,7 +30132,7 @@
   },
   "attendanceHistory": {
     "title": "申请历史",
-    "subtitle": "查看访问范围内的考勤异常和个人加班申请。",
+    "subtitle": "查看访问范围内的例外申请和个人加班申请。",
     "company": "公司",
     "department": "部门",
     "businessUnit": "业务单位",
@@ -30182,7 +30197,7 @@
     "assigned": "指定审批人",
     "actualActor": "实际操作人",
     "types": {
-      "irregularity": "考勤异常",
+      "irregularity": "例外申请",
       "self_overtime": "自助加班"
     },
     "statuses": {
@@ -30380,6 +30395,27 @@
     "newPassword": "新密码",
     "confirmation": "确认密码",
     "passwordHelp": "请遵循组织的密码策略。请勿包含用户名或电子邮箱地址。",
+    "passwordSaved": "您的新密码已保存。",
+    "rules": {
+      "title": "密码要求",
+      "source": "由您的组织在安全中心中设置",
+      "waiting": "满足所有要求后即可继续。",
+      "minLength": "至少 {count} 个字符",
+      "maxLength": "不超过 {count} 个字符",
+      "uppercase": "包含大写字母（A–Z）",
+      "lowercase": "包含小写字母（a–z）",
+      "numbers": "包含数字（0–9）",
+      "special": "包含特殊字符，例如 ! @ # $",
+      "notIdentifier": "不包含您的用户名或电子邮件地址",
+      "characters": "仅使用支持的字符",
+      "match": "两次输入的密码一致",
+      "met": "已满足",
+      "notMet": "尚未满足",
+      "history": "{count, plural, other {不能与最近 # 个密码相同}}",
+      "historyAll": "不能使用以前用过的密码",
+      "expiryDays": "{count, plural, other {每 # 天必须更换一次}}",
+      "expiryMonths": "{count, plural, other {每 # 个月必须更换一次}}"
+    },
     "passwordTitle": "设置您自己的密码",
     "enrollTitle": "设置身份验证器",
     "enrollHelp": "请先打开身份验证器应用，选择添加账户，再使用应用内的扫描功能扫描此二维码。您也可以手动输入设置密钥。然后返回此处，输入当前的六位验证码。",
@@ -30411,7 +30447,11 @@
     "acceptTitle": "接受邀请",
     "acceptHelp": "使用当前已登录并通过验证的账号接受邀请。",
     "errors": {
-      "invalidLogin": "组织、用户名或密码不正确，或此账号不可用。",
+      "invalidLogin": "用户名或密码不正确，请重试。",
+      "organizationUnknown": "组织代码不正确，请检查后重试。",
+      "accountUnavailable": "您的账户目前不可用，请联系您的人力资源管理员。",
+      "temporaryExpired": "您的首次登录密码已过期，请向人力资源管理员索取新密码。",
+      "historyReused": "您以前使用过此密码，请选择近期未使用过的密码。",
       "invalidChallenge": "此设置或恢复链接已过期或失效，请重新开始。",
       "invalidCode": "此验证码不正确、已过期或已使用，请尝试下一个身份验证码或未使用的恢复码。",
       "passwordPolicy": "请选择符合组织密码策略且不包含用户名和电子邮箱的密码。",
@@ -37121,37 +37161,28 @@
   },
   "securityCenter": {
     "title": "安全中心",
-    "description": "管理安全设置、账户创建和用户访问权限。",
-    "back": "返回安全中心",
     "invitationSent": "邀请已发送。",
     "legacyHelp": "请选择此账户设置的页面。",
     "permissions": {
-      "title": "安全与权限",
-      "description": "配置访问规则、受保护群组和权限。"
+      "title": "安全与权限"
     },
     "roles": {
-      "title": "角色 / 用户组",
-      "description": "列出角色，配置其查看、新增、编辑和删除权限，并分配用户。"
+      "title": "角色 / 用户组"
     },
     "functions": {
-      "title": "功能访问",
-      "description": "查看哪些角色可以打开各个页面。"
+      "title": "功能访问"
     },
     "create": {
-      "title": "手动创建登录账户",
-      "description": "创建登录账户并完成待处理的账户设置。"
+      "title": "手动创建登录账户"
     },
     "invite": {
-      "title": "邀请用户",
-      "description": "向指定人员发送电子邮件邀请。"
+      "title": "邀请用户"
     },
     "users": {
-      "title": "用户",
-      "description": "查找用户并管理角色、邀请和账户访问权限。"
+      "title": "用户"
     },
     "passwordPolicy": {
-      "title": "密码策略",
-      "description": "创建、更改或重置密码时应用新的复杂度规则。外部组织登录仍采用其提供商的密码策略。"
+      "title": "密码策略"
     }
   },
   "payFormula": {
@@ -42689,7 +42720,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "代理 BU CEO",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42791,7 +42822,7 @@
       "viewAs": "以此用户查看",
       "viewAsFor": "以 {name} 的身份查看 Reward Desk",
       "empty": "尚无人拥有 Reward Desk 访问权限。",
-      "help": "Company CEO 和 BU CEO 在组织与流程中更改。不能移除必需角色中最后一位有效人员：请先添加替代人员。离职人员的访问权限会自动变为无效，其历史记录会保留。",
+      "help": "每个 Rewards 角色都在此授予、更改或撤销。Security Center 角色不提供 Rewards 权限。不能移除必需角色中最后一位有效人员：请先添加替代人员。离职人员的访问权限会自动变为无效，其历史记录会保留。",
       "noCompanyCeo": "{company} 没有有效的 Company CEO",
       "noBuCeo": "{unit} 没有有效的 BU CEO",
       "gaps": "{count, plural, one {# 个缺口：} other {# 个缺口：}}",
@@ -42816,7 +42847,6 @@
       "setInOrganisation": "在组织与流程中设置",
       "groupGap": "{role}：{count, plural, other {# 个评审}}没有有效人员",
       "groupCovered": "Group Rewards、CTRO、Executive Chairman 和 Payroll：已覆盖整个集团。",
-      "noCycle": "尚无年度评审周期。",
       "conflicts": "{count, plural, other {# 个访问冲突}}需在改为按公司范围后处理",
       "conflict": {
         "several-people": "{scope} 的 {role}：由多人担任（{people}）",
@@ -42843,6 +42873,7 @@
         "validFrom": "生效日期",
         "validTo": "截止日期（可选）",
         "validToRequired": "截止日期（代理必填）",
+        "validToEnd": "有效期至（必填）",
         "extra": "额外页面访问",
         "extraWholeGroup": "整个集团角色可打开其角色允许的所有页面。",
         "extraGroupRewards": "只有 Group Rewards 设置权限可更改额外页面。",
@@ -42861,13 +42892,23 @@
           "validFrom": "请填写开始日期。",
           "dates": "截止日期必须不早于开始日期。",
           "reason": "请填写原因后保存。",
-          "roleAuthority": "您不能授予此角色。"
+          "roleAuthority": "您不能授予此角色。",
+          "orgScope": "请选择公司或 Business Unit。",
+          "employee": "请选择员工。",
+          "decision": "请选择保留或撤销。",
+          "endDate": "请输入结束日期。"
         },
         "wholeGroupFixedRole": "整个集团（此角色固定）",
-        "groupOnly": "只有 Group Rewards、HR Admin、CTRO 或集团管理员可以授予此角色",
-        "ecOnly": "只有集团管理员可以授予此角色",
+        "groupOnly": "只有 Group Rewards、HR Admin (Rewards) 或 CTRO 可以授予此角色",
+        "ecOnly": "只有 Group Rewards、HR Admin (Rewards) 或 CTRO 可以授予此角色",
         "convertOld": "保存后此授权变为整个集团，并结束旧的公司设置授权。",
-        "revokeOld": "保存后结束此旧的公司设置授权。"
+        "revokeOld": "保存后结束此旧的公司设置授权。",
+        "endTitle": "设置结束日期",
+        "revokeTitle": "撤销权限",
+        "revokeNote": "保存后将撤销 {name} 在此角色中的 Rewards 权限。",
+        "logged": "已记录在活动中。该人员和 Group Rewards 会收到通知。",
+        "searchEmployee": "按姓名或员工编号搜索在职员工",
+        "employeeChosen": "已选择：{name}"
       },
       "errors": {
         "self": "您不能更改自己的访问权限。请联系其他管理员。",
@@ -42896,12 +42937,49 @@
         "lastHolderGroup": "您是最后一位有效的 {role} 持有人。请先添加另一位持有人。"
       },
       "oldSetupGrant": "（旧设置）",
-      "fromSecurity": "来自安全中心",
-      "changeInSecurity": "请在安全中心更改",
       "revoke": "撤销",
-      "revokeFor": "撤销 {name} 的旧设置权限"
+      "revokeFor": "撤销 {name} 的权限",
+      "pending": "待确认",
+      "actions": "操作",
+      "actionsFor": "{name} 的操作",
+      "setEnd": "设置结束日期",
+      "setEndFor": "为 {name} 的权限设置结束日期",
+      "keepFor": "保留 {name} 的权限",
+      "carriedFrom": "原为：{source}（Security Center）",
+      "waitingForGroupRewards": "等待 Group Rewards",
+      "pendingBanner": "{count, plural, other {# 人}}正在等待确认。在 Group Rewards 保留或撤销之前，他们没有 Rewards 权限。",
+      "showPending": "只显示这些",
+      "showAll": "显示全部",
+      "bootstrap": "此公司集团还没有 Group Rewards 人员。作为系统管理员，您可以指定第一位 Group Rewards 人员，仅限一次（不能是您本人）。之后，所有 Rewards 权限由 Group Rewards、HR Admin (Rewards) 和 CTRO 管理。",
+      "review": {
+        "last": "最近一次审核：{date}，审核人 {name}",
+        "never": "此列表尚未审核。",
+        "due": "需要审核：已超过 90 天。",
+        "mark": "将列表标记为已审核"
+      },
+      "confirm": {
+        "title": "确认 Rewards 权限 — {name}",
+        "source": "Rewards 权限来自 Security Center：{source}。在您决定之前不提供任何权限。",
+        "keep": "保留",
+        "revoke": "撤销",
+        "role": "Rewards 角色",
+        "revokeNote": "{name} 将没有 Rewards 权限。其 Security Center 角色不变。",
+        "logged": "已记录在活动中。{name} 和 Group Rewards 会收到通知。",
+        "save": "确认",
+        "from": {
+          "super_admin": "系统管理员",
+          "hr_admin_group": "HR Admin（整个集团）",
+          "hr_admin_company": "HR Admin（公司）"
+        }
+      }
     },
-    "approvalsOnly": "仅审批"
+    "approvalsOnly": "仅审批",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "Maybank 付款文件设置",
@@ -42920,6 +42998,28 @@
     "resident": "居民",
     "nonResident": "非居民",
     "residencyHelp": "请记录收款人的居民身份以供付款申报，包括自定义账户持有人。此资料与员工税务居民身份分开。"
+  },
+  "alliancePayment": {
+    "settings": "Alliance Bank 文件设置",
+    "settingsHelp": "用于从此账户生成的 Alliance BizSmart 文件。每个类别单独设置；更改其中一个不会影响其他类别。",
+    "salaryFileType": "薪资付款文件类型",
+    "fileTypeBp": "薪资 / 批量付款",
+    "fileTypeSbp": "批量单笔付款",
+    "category_salary": "薪资",
+    "category_kwsp": "KWSP / EPF",
+    "category_socso": "SOCSO / PERKESO",
+    "category_eis": "SOCSO EIS / SIP",
+    "category_lhdn": "LHDN / PCB",
+    "category_zakat": "Zakat",
+    "output_text": "文本",
+    "output_excel": "Excel",
+    "output_off": "不生成",
+    "waitingLayout": "等待银行提供格式",
+    "description": "薪资付款说明",
+    "descriptionPlaceholder": "SALARY MMM YYYY",
+    "descriptionHelp": "最多 20 个字符，显示在每位员工的银行对账单上。留空则使用 SALARY 加付款月份，例如 SALARY JAN 2027。",
+    "idCheck": "将每位员工的身份证或护照号码发送给银行进行身份核对",
+    "downloadNotice": "使用本公司配置的类别账户。正式使用前请先在 Alliance BizSmart 中测试上传；下载不会记录付款。"
   },
   "attendanceFormula": {
     "retiredHistory": "考勤公式历史记录",
@@ -44156,7 +44256,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "代为申请",
-    "requestHelp": "选择员工，然后在常用页面为其提交考勤异常或自报加班。申请将遵循该员工自己的工作流程和审批人。",
+    "requestHelp": "选择员工，然后在常用页面为其提交例外申请或自报加班。申请将遵循该员工自己的工作流程和审批人。",
     "approveTitle": "代为审批",
     "approveHelp": "选择您需要代为处理其待审批考勤申请的指定审批人。",
     "approveListHelp": "等待 {name} 审批、您可代为决定的申请。",
@@ -44173,7 +44273,7 @@
     "department": "部门",
     "changeEmployee": "更换员工",
     "chooseCategory": "您要提交哪类申请？",
-    "irregularity": "考勤异常",
+    "irregularity": "例外申请",
     "irregularityHelp": "员工本人日期的缺失或错误打卡、工时不足或缺勤。",
     "selfOvertime": "自报加班",
     "selfOvertimeHelp": "按员工本人的排班组和加班规则计划或申报加班。",
