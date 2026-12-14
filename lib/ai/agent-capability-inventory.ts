@@ -59,6 +59,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/org/actions.ts":{"designateRoot":"backlog:approve"},
  "app/admin/settings/login/password-policy-actions.ts":{"savePasswordPolicyAction":"handoff:access_and_authentication"},
  "app/admin/settings/login/remembered-mfa-actions.ts":{"saveRememberedMfaAction":"handoff:access_and_authentication"},
+ "app/admin/security-center/errors/actions.ts":{"reviewErrorRecordAction":"handoff:access_and_authentication"},
  "app/admin/security-center/password-policy/actions.ts":{"saveFullPasswordPolicy":"handoff:access_and_authentication"},
  "app/admin/users/password-unlock-actions.ts":{"unlockPasswordAccountAction":"handoff:access_and_authentication"},
  // Board 0735d1b7: batch invitation and login merge are human-decided Security Center actions, never AI tools.
