@@ -856,6 +856,9 @@ progressive delivery before release.
   it and leave the hold at its maximum.
 - (d) Approve a streamed reviewed carrier profile and its operator review.
 - (e) If the 3 s target fails on staging: a faster model, prompt caching or fewer steps.
+- (f) The shared stop read (build notes, follow-up of 15 December 2026; ADR-0169 §13). A single AI function switched
+  off mid-answer is caught when the call returns, by the gateway's own check, instead of within about 1 s. A stop of
+  the whole AI Centre is still honoured within about 1 s. Recommendation: accept.
 
 ### Build notes (steps 3 to 7, 15 December 2026)
 
@@ -899,7 +902,24 @@ What was built differs from the design above in these points:
     with no words at all the turn fails rather than passing for an answer.
   - A turn that ended early does not advance task memory, as it is not stored in the chat either.
   - Each stop recheck is one transaction, at most one per second of words being sent, counted on the trace as
-    `stopChecks` and budgeted in `test/teras-turn-stream.test.ts`.
+    `stopChecks` and budgeted in `test/teras-turn-stream.test.ts`. The follow-up below made it cheaper and shared.
+- **The shared stop read (follow-up, 15 December 2026).** The review asked whether a recheck per stream each second
+  holds at scale. It did not: each open chat cost one transaction of four statements and the shared Access lock each
+  second.
+  - The recheck is now one indexed read of the tenant's stop row (stopped and version), compared with the turn's
+    admitted generation. It takes no Access lock and reads no AI function. A stop, or a stop and resume since the turn
+    began, still withdraws the shown words within about 1 s.
+  - Every open stream of a tenant in one process shares one read per second (`core/teras-wiring/stop-signal.ts`).
+    The cache key is the tenant id only. A stream never uses a read older than itself, and acts only on its own
+    tenant's row.
+  - `stopChecks` now counts the shared reads a turn started. A read another chat of the tenant started is not counted
+    again.
+  - Trade-off, for the owner as decision (f): a single AI function switched off mid-answer is caught by the gateway's
+    check when the call returns. The turn then ends as `ai_control` and the shown words are withdrawn. ADR-0169 §13
+    records it.
+  - Tests: `test/teras-stop-signal.test.ts`, with no database, covers the sharing and tenant isolation.
+    `test/teras-turn-stream.test.ts` covers N concurrent streams of one tenant (about one read a second in all, not
+    N), the stop and the function-switch path.
 - **CI timing.** The scale test is `test/teras-turn-stream.test.ts`, not an extension of
   `test/teras-turn-timing.test.ts`, because S8 edits that file. It holds the route, the refusals, the closed tab, the
   stop, p95 over 30 runs with the proposed limits, and the read budgets: the route reads no more than the chat

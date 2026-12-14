@@ -435,6 +435,27 @@ or the continuation.
 or a stop is seen, nothing further runs. The call in flight finishes for exact accounting. A turn the person left is
 not stored in their chat and does not advance task memory, but its trace and accounting are kept.
 
+**The stop read while words are sent (follow-up of 15 December 2026; owner decision, recommendation: accept).**
+While a call's words are being sent, the wiring reads the stop again at most once a second. That read is one indexed
+read of the tenant's stop row (`teras_mandate_control`: stopped and version), compared with the generation the turn
+was admitted under. It takes no Access lock and reads no AI function. Every open stream of a tenant in one server
+process shares one read per second (`core/teras-wiring/stop-signal.ts`). The shared read is keyed by the tenant alone
+and runs under that tenant's own session, and a stream acts only on its own tenant's row. The load therefore stays at
+about one read per tenant per second per process, whatever the number of open chats. A stop of the whole AI Centre,
+or a stop and resume since the turn began, is still seen within about a second, and the shown words are withdrawn
+while the call is still arriving.
+
+The trade-off: one AI function switched off mid-answer is not seen by that read. The gateway's own check after each
+model call stays the authority. It runs under the Access lock and reads the stop row and every function the turn has
+used. Such a turn ends as `ai_control` when its call returns, and the shown words are withdrawn then instead of within
+about a second. Until then the words of that one call stay on screen. Nothing further runs: the gateway refuses the
+call's result before the runner sees it, and each tool checks its own function before it runs. The full check on
+every stream cost four statements and the shared Access lock per open chat each second.
+
+Tests: `test/teras-stop-signal.test.ts` covers the sharing, tenant isolation, the first window and a moved generation.
+`test/teras-turn-stream.test.ts` covers concurrent streams of one tenant, a stop withdrawn within the interval and a
+function switched off mid-answer, caught after the call.
+
 **Unchanged.** Gate, offer, disclosure classes, typed names (§11), type marks and strict companies (§12), reply
 checks, budgets and the closed-grammar route. A turn with no stream (the chat action, operator and evaluation paths)
 runs exactly as before. The trace's timing is still recorded.
