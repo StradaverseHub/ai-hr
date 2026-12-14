@@ -315,9 +315,27 @@ export async function installPreSearchMappingOwners(): Promise<() => Promise<voi
   expect(Object.fromEntries(digests.map(row => [row.signature, row.digest]))).toEqual(Object.fromEntries(
     [...SEARCH_MAPPING_PREDECESSORS.map(([signature, , , digest]) => [signature, digest]), ['app.company_org_mapping_at(date)', MAPPING_AT_DIGEST]]));
   return async () => {
-    await owner.client.unsafe(migration('5121_personnel_search_set_mapping')).simple();
-    // Board 4604dccc r4: 5696 rewrote three of those owners in place (the latest saved correction controls); it leaves
-    // readers that already carry its bound unchanged, so replaying it restores exactly the installed definitions.
-    await owner.client.unsafe(migration('5696_information_correction_latest_saved')).simple();
+    // Access sweep Part 1.1 (9050) rewrote app.access_workforce_company's body (same answers and attributes) and kept the
+    // previous one byte for byte as app.access_workforce_company_legacy. 5121's guard pins the body it was written
+    // against, so the replay runs with that body in place, and the installed definition is put back afterwards.
+    const [installed] = await owner.client<{current: string; legacy: string | null}[]>`
+      select pg_get_functiondef('app.access_workforce_company(uuid,text)'::regprocedure) as current,
+        case when to_regprocedure('app.access_workforce_company_legacy(uuid,text)') is not null
+          then pg_get_functiondef('app.access_workforce_company_legacy(uuid,text)'::regprocedure) end as legacy`;
+    if (installed.legacy) {
+      const previous = installed.legacy.replace('FUNCTION app.access_workforce_company_legacy(', 'FUNCTION app.access_workforce_company(');
+      expect(previous).not.toBe(installed.legacy);
+      await owner.client.unsafe(previous).simple();
+    }
+    try {
+      await owner.client.unsafe(migration('5121_personnel_search_set_mapping')).simple();
+      // Board 4604dccc r4: 5696 rewrote three of those owners in place (the latest saved correction controls); it leaves
+      // readers that already carry its bound unchanged, so replaying it restores exactly the installed definitions.
+      await owner.client.unsafe(migration('5696_information_correction_latest_saved')).simple();
+    } finally {
+      if (installed.legacy) await owner.client.unsafe(installed.current).simple();
+    }
+    const [after] = await owner.client<{current: string}[]>`select pg_get_functiondef('app.access_workforce_company(uuid,text)'::regprocedure) as current`;
+    expect(after.current).toBe(installed.current);
   };
 }
