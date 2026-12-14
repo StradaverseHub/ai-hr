@@ -161,6 +161,12 @@ const stop=(b:Base,stopped:boolean)=>owner.client.begin(async tx=>{
  await tx`insert into teras_mandate_control(tenant_id,stopped,changed_by_user_id) values(${b.tenantId},${stopped},${b.adminUserId})
   on conflict (tenant_id) do update set stopped=excluded.stopped,changed_by_user_id=excluded.changed_by_user_id`;
 });
+type StreamTiming={firstTextMs:number;replyCompleteMs:number;stopChecks:number;modelCalls:unknown[];tools:unknown[]};
+const stopRowReads=(run:{statements:readonly {sql:string}[]})=>run.statements.filter(row=>STOP_ROW_READ.test(row.sql)).length;
+/** A measured turn as printed: where its time went, its stop reads, its transactions and statements. */
+const measuredShape=(turn:{run:{transactions:number;statements:readonly {sql:string}[]};timing:StreamTiming})=>({firstTextMs:Math.round(turn.timing.firstTextMs),
+ replyCompleteMs:Math.round(turn.timing.replyCompleteMs),stopChecks:turn.timing.stopChecks,stopRowReads:stopRowReads(turn.run),
+ transactions:turn.run.transactions,statements:turn.run.statements.length,modelCalls:turn.timing.modelCalls,tools:turn.timing.tools});
 /** Words that take a few seconds to send at 80 ms a fragment: long enough for the stop to be read again. */
 const SLOW_REPLY=['Your leave balances are listed on your Leave page.','Open it to see each type.','Each type shows what is left.',
  'Pending requests are listed apart.','Your manager decides each request.','Ask again if anything looks wrong.',
@@ -402,10 +408,10 @@ describe('the turn ending early',()=>{
    return events;
   });
   const events=observed.result,names=events.map(event=>event.name);
-  out({key:'function-switch-mid-answer',wordsAfterSwitch,stopRowReads:observed.statements.filter(row=>STOP_ROW_READ.test(row.sql)).length,retractedInFlight});
+  out({key:'function-switch-mid-answer',wordsAfterSwitch,stopRowReads:stopRowReads(observed),retractedInFlight});
   // The words went on after the switch, and the stop row was read while they were sent: the shared read does not see it.
   expect(wordsAfterSwitch).toBeGreaterThan(0);
-  expect(observed.statements.filter(row=>STOP_ROW_READ.test(row.sql)).length).toBeGreaterThanOrEqual(1);
+  expect(stopRowReads(observed)).toBeGreaterThanOrEqual(1);
   expect(used.stream).toBe(2);
   // Withdrawn once the call had returned (not while it was arriving, as a stop is), then the closed code.
   expect(names.slice(names.indexOf('retract'))).toEqual(['retract','error']);
@@ -457,12 +463,17 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
    script(steps);await chatCommandTurn(people[persona],'How much annual leave do I have?');vi.restoreAllMocks();
    script(steps);await routeTurn(people[persona],'How much annual leave do I have?');vi.restoreAllMocks();
    script(steps);const command=await observeStatements(()=>chatCommandTurn(people[persona],'How much annual leave do I have?'));vi.restoreAllMocks();
-   script(steps);const streamed=await observeStatements(()=>routeTurn(people[persona],'How much annual leave do I have?'));vi.restoreAllMocks();
+   // The stop recheck is not awaited by the turn: let a last one finish inside the measurement.
+   script(steps);const streamed=await observeStatements(async()=>{const turn=await routeTurn(people[persona],'How much annual leave do I have?');await new Promise(done=>setTimeout(done,300));return turn;});vi.restoreAllMocks();
    expect(command.result.turn.reads).toEqual(['my_leave_balances']);expect(streamed.result.turnId).not.toBeNull();
+   const timing=(await traceOf(streamed.result.turnId!))!.budgets.timing as StreamTiming,reads=stopRowReads(streamed);
    out({key:'turn-stream-route',persona,route:{transactions:streamed.transactions,statements:streamed.statements.length},
-    chatCommand:{transactions:command.transactions,statements:command.statements.length}});
-   expect(streamed.transactions,persona).toBeLessThanOrEqual(command.transactions);
-   expect(streamed.statements.length,persona).toBeLessThanOrEqual(command.statements.length);
+    chatCommand:{transactions:command.transactions,statements:command.statements.length},stopRowReads:reads,
+    timing:{firstTextMs:Math.round(timing.firstTextMs),replyCompleteMs:Math.round(timing.replyCompleteMs),modelCalls:timing.modelCalls,tools:timing.tools}});
+   // The stream may add only its own stop reads (budgeted below): none in its first second, then at most one a second.
+   expect(reads,persona).toBe(timing.stopChecks);expect(reads,persona).toBeLessThanOrEqual(Math.floor(timing.replyCompleteMs/STOP_RECHECK_MS));
+   expect(streamed.transactions-reads,persona).toBeLessThanOrEqual(command.transactions);
+   expect(streamed.statements.length-RECHECK_STATEMENTS*reads,persona).toBeLessThanOrEqual(command.statements.length);
   }
  },300_000);
 
@@ -474,24 +485,27 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
    // The recheck is not awaited by the turn: let a last one finish inside the measurement.
    const run=await observeStatements(async()=>{const turn=await routeTurn(people.employee,question);await new Promise(done=>setTimeout(done,300));return turn;});
    vi.restoreAllMocks();expect(run.result.turnId).not.toBeNull();
-   return{run,timing:(await traceOf(run.result.turnId!))!.budgets.timing as {firstTextMs:number;replyCompleteMs:number;stopChecks:number}};};
+   return{run,timing:(await traceOf(run.result.turnId!))!.budgets.timing as StreamTiming};};
   script(steps);await routeTurn(people.employee,question);vi.restoreAllMocks();// warm, unmeasured
-  // Words that arrive within a second are never rechecked; words that take seconds are, at most once a second.
   const fast=await measured({}),slow=await measured({fragmentDelayMs:80});
-  expect(fast.timing.stopChecks).toBe(0);
-  expect(slow.timing.replyCompleteMs-slow.timing.firstTextMs).toBeGreaterThan(STOP_RECHECK_MS);
-  const checks=slow.timing.stopChecks;
-  expect(checks).toBeGreaterThanOrEqual(1);expect(checks).toBeLessThanOrEqual(Math.ceil(slow.timing.replyCompleteMs/STOP_RECHECK_MS));
-  // Everything else is the same turn: the difference is the rechecks, one transaction each.
-  const transactions=slow.run.transactions-fast.run.transactions,statements=slow.run.statements.length-fast.run.statements.length;
-  const stopRowReads=(run:{statements:readonly {sql:string}[]})=>run.statements.filter(row=>STOP_ROW_READ.test(row.sql)).length;
-  // The AI Centre's own checks (the Access lock, the running check, each function) are the gateway's, the same in both.
+  // The AI Centre's own checks (the Access lock, the running check, each function) are the gateway's.
   const controls=(run:{statements:readonly {sql:string}[]})=>run.statements.filter(row=>/advisory|ai_centre_assert_running|ai_centre_read_allowed/.test(row.sql)).length;
-  out({key:'stop-recheck',checks,wordsMs:Math.round(slow.timing.replyCompleteMs-slow.timing.firstTextMs),transactions,statements,statementsPerCheck:statements/checks,
-   stopRowReads:stopRowReads(slow.run),fastTurn:{transactions:fast.run.transactions,statements:fast.run.statements.length}});
-  expect(transactions).toBe(checks);expect(stopRowReads(slow.run)).toBe(checks);expect(stopRowReads(fast.run)).toBe(0);
-  expect(statements).toBe(checks*RECHECK_STATEMENTS);
-  expect(controls(slow.run)).toBe(controls(fast.run));
+  out({key:'stop-recheck',fast:measuredShape(fast),slow:measuredShape(slow),
+   wordsMs:Math.round(slow.timing.replyCompleteMs-slow.timing.firstTextMs),statementsPerRead:RECHECK_STATEMENTS});
+  // A stream reads the stop row only after its first second, then at most once a second: words that all arrive within
+  // a second of the request are never rechecked, and every read is counted on the trace.
+  for(const turn of [fast,slow]){
+   expect(stopRowReads(turn.run)).toBe(turn.timing.stopChecks);
+   expect(turn.timing.stopChecks).toBeLessThanOrEqual(Math.floor(turn.timing.replyCompleteMs/STOP_RECHECK_MS));
+  }
+  // Words that take seconds are rechecked.
+  expect(slow.timing.replyCompleteMs-slow.timing.firstTextMs).toBeGreaterThan(STOP_RECHECK_MS);
+  expect(slow.timing.stopChecks).toBeGreaterThanOrEqual(1);
+  // Everything else is the same turn: each read is one transaction of RECHECK_STATEMENTS statements and nothing else,
+  // and the gateway's own checks are the same in both.
+  const rest=(turn:typeof fast)=>({transactions:turn.run.transactions-stopRowReads(turn.run),
+   statements:turn.run.statements.length-RECHECK_STATEMENTS*stopRowReads(turn.run),controls:controls(turn.run)});
+  expect(rest(slow)).toEqual(rest(fast));
  },120_000);
 
  it('shares the stop read among concurrent streams of one tenant: about one read a second in all, not one per open chat',async()=>{
@@ -508,7 +522,7 @@ describe('the server\'s time and reads, at the shape of a real group',()=>{
   vi.restoreAllMocks();
   const {turns,wallMs}=run.result;expect(turns.every(turn=>turn.turnId!==null)).toBe(true);
   const timings=await Promise.all(turns.map(async turn=>(await traceOf(turn.turnId!))!.budgets.timing as {firstTextMs:number;replyCompleteMs:number;stopChecks:number}));
-  const reads=run.statements.filter(row=>STOP_ROW_READ.test(row.sql)).length,wordsMs=timings.map(timing=>Math.round(timing.replyCompleteMs-timing.firstTextMs));
+  const reads=stopRowReads(run),wordsMs=timings.map(timing=>Math.round(timing.replyCompleteMs-timing.firstTextMs));
   out({key:'stop-recheck-shared',streams:STREAMS,reads,wallMs:Math.round(wallMs),wordsMs,perTurn:timings.map(timing=>timing.stopChecks)});
   // Each stream sent words for longer than the interval, so on its own each would have read the stop row.
   expect(Math.min(...wordsMs)).toBeGreaterThan(STOP_RECHECK_MS);
