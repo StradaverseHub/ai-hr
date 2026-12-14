@@ -1,0 +1,945 @@
+[
+ {
+  "name": "leave.apply",
+  "pack": "leave",
+  "effect": "change",
+  "purpose": "Apply for leave over a date range, as full days or a half day, for an employment the caller may apply for.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "leaveTypeId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "startDate": {
+     "type": "string",
+     "format": "date"
+    },
+    "endDate": {
+     "type": "string",
+     "format": "date"
+    },
+    "durationType": {
+     "type": "string",
+     "enum": [
+      "full_day",
+      "half_day_am",
+      "half_day_pm"
+     ]
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 500
+    },
+    "employeeRemark": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 500
+    }
+   },
+   "required": [
+    "employmentId",
+    "leaveTypeId",
+    "startDate",
+    "endDate"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "leaveRequestId",
+     "disclosure": "never"
+    },
+    {
+     "path": "submittedEventId",
+     "disclosure": "never"
+    },
+    {
+     "path": "days",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "parentGroupId",
+     "disclosure": "never"
+    },
+    {
+     "path": "children",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "children.id",
+     "disclosure": "never"
+    },
+    {
+     "path": "children.code",
+     "disclosure": "never"
+    },
+    {
+     "path": "children.days",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "maternityAllowanceWarning",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings.country",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings.state",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings.year",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings.loaded",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings.required",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": true,
+    "onlyBy": "affected_person",
+    "how": "Only the employee the leave is for can undo it: they withdraw it while it is pending, or ask for approved dates back, which the leave type's rules may refuse. An administrator who applied on someone's behalf cannot undo it through these contracts.",
+    "with": [
+     "leave.cancel_own_request",
+     "leave.request_cancellation"
+    ]
+   },
+   "movesMoney": false,
+   "affects": "others",
+   "regulated": true,
+   "alwaysAPerson": null
+  }
+ },
+ {
+  "name": "leave.balance",
+  "pack": "leave",
+  "effect": "read",
+  "purpose": "Leave balance today for the caller's own employment or one in the caller's team, one row per leave type: what can still be applied for and what waits for approval.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "employmentId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "leaveTypeId",
+     "disclosure": "never"
+    },
+    {
+     "path": "leaveType",
+     "disclosure": "full",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "annualLeave",
+     "disclosure": "full"
+    },
+    {
+     "path": "canApplyFor",
+     "disclosure": "bands"
+    },
+    {
+     "path": "pending",
+     "disclosure": "bands"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "leave.cancel_own_request",
+  "pack": "leave",
+  "effect": "change",
+  "purpose": "Withdraw the caller's own leave request while it is still pending.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "leaveRequestId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "leaveRequestId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "previousStatus",
+     "disclosure": "full"
+    },
+    {
+     "path": "restoredDays",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "A withdrawn request stays withdrawn. The person can apply again, which is a new request with its own approval."
+   },
+   "movesMoney": false,
+   "affects": "self",
+   "regulated": false,
+   "alwaysAPerson": null
+  }
+ },
+ {
+  "name": "leave.decide_request",
+  "pack": "leave",
+  "effect": "change",
+  "purpose": "Approve or reject a leave request that waits for the caller's decision.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "leaveRequestId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "decision": {
+     "type": "string",
+     "enum": [
+      "approved",
+      "rejected"
+     ]
+    },
+    "rejectReason": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 500
+    }
+   },
+   "required": [
+    "leaveRequestId",
+    "decision"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "status",
+     "disclosure": "full"
+    },
+    {
+     "path": "advancedTo",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "The decider cannot take a decision back. An approved leave is given back through the cancellation flow or by HR; a rejected one needs a new application."
+   },
+   "movesMoney": true,
+   "affects": "others",
+   "regulated": true,
+   "alwaysAPerson": null
+  }
+ },
+ {
+  "name": "leave.own_credit_history",
+  "pack": "leave",
+  "effect": "read",
+  "purpose": "The caller's own Leave Credit requests (replacement leave for days worked), each with its decision and what became of the credit.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "lineId",
+     "disclosure": "never"
+    },
+    {
+     "path": "requestId",
+     "disclosure": "never"
+    },
+    {
+     "path": "requestRef",
+     "disclosure": "never"
+    },
+    {
+     "path": "workedDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "dayType",
+     "disclosure": "full"
+    },
+    {
+     "path": "fromTime",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "toTime",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "hours",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "days",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "submittedOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "approvalStatus",
+     "disclosure": "full"
+    },
+    {
+     "path": "decidedOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "decidedTime",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "decidedByName",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "decisionNote",
+     "disclosure": "never"
+    },
+    {
+     "path": "reason",
+     "disclosure": "never"
+    },
+    {
+     "path": "shiftEnd",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "actualClockOut",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "eligibleMinutes",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.accrualId",
+     "disclosure": "never"
+    },
+    {
+     "path": "credit.status",
+     "disclosure": "full"
+    },
+    {
+     "path": "credit.expiresOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.daysCredited",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.used",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.remaining",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.settled",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.settled.kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "credit.settled.days",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.settled.on",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.reversedOn",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.usage",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.usage.leaveRequestId",
+     "disclosure": "never"
+    },
+    {
+     "path": "credit.usage.startDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.usage.endDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "credit.usage.leaveTypeId",
+     "disclosure": "never"
+    },
+    {
+     "path": "credit.usage.days",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "leave.preview_application",
+  "pack": "leave",
+  "effect": "preview",
+  "purpose": "What a leave application would deduct and leave on the balance, without applying.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "leaveTypeId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "startDate": {
+     "type": "string",
+     "format": "date"
+    },
+    "endDate": {
+     "type": "string",
+     "format": "date"
+    },
+    "durationType": {
+     "type": "string",
+     "enum": [
+      "full_day",
+      "half_day_am",
+      "half_day_pm"
+     ]
+    }
+   },
+   "required": [
+    "employmentId",
+    "leaveTypeId",
+    "startDate",
+    "endDate"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "days",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "balanceAvailable",
+     "disclosure": "bands"
+    },
+    {
+     "path": "balanceAfter",
+     "disclosure": "bands"
+    },
+    {
+     "path": "hasHalfScheduleDate",
+     "disclosure": "full"
+    },
+    {
+     "path": "isEmergencySplit",
+     "disclosure": "full"
+    },
+    {
+     "path": "availableBalance",
+     "disclosure": "bands"
+    },
+    {
+     "path": "availableAfter",
+     "disclosure": "bands"
+    },
+    {
+     "path": "unpaidDays",
+     "disclosure": "bands"
+    },
+    {
+     "path": "holidayWarnings",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings.country",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings.state",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings.year",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings.loaded",
+     "disclosure": "full"
+    },
+    {
+     "path": "holidayWarnings.required",
+     "disclosure": "full"
+    },
+    {
+     "path": "dayRows",
+     "disclosure": "never"
+    },
+    {
+     "path": "overrides",
+     "disclosure": "never"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "leave.request_cancellation",
+  "pack": "leave",
+  "effect": "change",
+  "purpose": "Ask for dates of the caller's own approved leave to be cancelled and given back.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "leaveRequestId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "cancelDates": {
+     "minItems": 1,
+     "maxItems": 366,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "date"
+     }
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 500
+    }
+   },
+   "required": [
+    "leaveRequestId",
+    "cancelDates"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "cancellationRequestId",
+     "disclosure": "never"
+    },
+    {
+     "path": "requestedDays",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "status",
+     "disclosure": "full"
+    },
+    {
+     "path": "restoredDays",
+     "disclosure": "minimum"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": false,
+    "why": "Cancelled dates go back to the balance. Taking them again is a new application."
+   },
+   "movesMoney": true,
+   "affects": "self",
+   "regulated": true,
+   "alwaysAPerson": null
+  }
+ },
+ {
+  "name": "leave.requests_to_decide",
+  "pack": "leave",
+  "effect": "read",
+  "purpose": "Pending leave requests of the listed employments in the caller's team that the caller is the one to decide now.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentIds": {
+     "minItems": 1,
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "required": [
+    "employmentIds"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "requestId",
+     "disclosure": "never"
+    },
+    {
+     "path": "employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "leaveTypeId",
+     "disclosure": "never"
+    },
+    {
+     "path": "leaveType",
+     "disclosure": "full",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "startDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "endDate",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "days",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "appliedAt",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "dateDecisionRequired",
+     "disclosure": "full"
+    },
+    {
+     "path": "dates",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "dates.id",
+     "disclosure": "never"
+    },
+    {
+     "path": "dates.date",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "dates.days",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "dates.status",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "leave.set_team_minimum",
+  "pack": "leave",
+  "effect": "change",
+  "purpose": "Set or clear the \"minimum people present\" leave setting of one company the caller administers.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "companyId": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "minimum": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 10000
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "companyId",
+    "minimum"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "companyId",
+     "disclosure": "never"
+    },
+    {
+     "path": "before",
+     "disclosure": "full"
+    },
+    {
+     "path": "after",
+     "disclosure": "full"
+    },
+    {
+     "path": "changed",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": {
+   "undo": {
+    "possible": true,
+    "how": "Save the earlier number again; the audit event holds the value before and after.",
+    "with": [
+     "leave.set_team_minimum"
+    ]
+   },
+   "movesMoney": false,
+   "affects": "many",
+   "regulated": false,
+   "alwaysAPerson": null
+  }
+ },
+ {
+  "name": "leave.team_away",
+  "pack": "leave",
+  "effect": "read",
+  "purpose": "Who is away: approved and pending leave of the listed employments that are in the caller's team, with each day in a window of at most 62 days.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "employmentIds": {
+     "minItems": 1,
+     "maxItems": 50,
+     "type": "array",
+     "items": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    "from": {
+     "type": "string",
+     "format": "date"
+    },
+    "to": {
+     "type": "string",
+     "format": "date"
+    }
+   },
+   "required": [
+    "employmentIds",
+    "from",
+    "to"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "requestId",
+     "disclosure": "never"
+    },
+    {
+     "path": "employmentId",
+     "disclosure": "never"
+    },
+    {
+     "path": "leaveTypeId",
+     "disclosure": "never"
+    },
+    {
+     "path": "code",
+     "disclosure": "never"
+    },
+    {
+     "path": "name",
+     "disclosure": "full",
+     "screen": "sensitive_label"
+    },
+    {
+     "path": "color",
+     "disclosure": "never"
+    },
+    {
+     "path": "session",
+     "disclosure": "full"
+    },
+    {
+     "path": "fromTime",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "toTime",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "dates",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "dates.date",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "dates.days",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "dates.status",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "leave.team_minimums",
+  "pack": "leave",
+  "effect": "read",
+  "purpose": "The \"minimum people present\" leave setting of each company the caller administers.",
+  "input": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "list",
+   "fields": [
+    {
+     "path": "companyId",
+     "disclosure": "never"
+    },
+    {
+     "path": "name",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "minimum",
+     "disclosure": "full"
+    }
+   ]
+  },
+  "checkpoint": null
+ },
+ {
+  "name": "leave.team_presence_for_request",
+  "pack": "leave",
+  "effect": "read",
+  "purpose": "For one leave request the caller can see: how many of the applicant's team would be present on each day if it were approved, against the company's minimum.",
+  "input": {
+   "type": "object",
+   "properties": {
+    "leaveRequestId": {
+     "type": "string",
+     "format": "uuid"
+    }
+   },
+   "required": [
+    "leaveRequestId"
+   ],
+   "additionalProperties": false
+  },
+  "output": {
+   "shape": "object",
+   "fields": [
+    {
+     "path": "kind",
+     "disclosure": "full"
+    },
+    {
+     "path": "minimum",
+     "disclosure": "full"
+    },
+    {
+     "path": "teamSize",
+     "disclosure": "bands"
+    },
+    {
+     "path": "days",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "days.date",
+     "disclosure": "minimum"
+    },
+    {
+     "path": "days.present",
+     "disclosure": "bands"
+    }
+   ]
+  },
+  "checkpoint": null
+ }
+]

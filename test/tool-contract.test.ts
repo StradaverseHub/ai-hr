@@ -8,12 +8,13 @@
  *  3. A sealed holder never gives its value away by being printed or serialised.
  *  4. Reading through a contract, up to the owner: the input is validated first and bad input is a typed refusal. A
  *     change cannot be invoked at all: it throws the typed "checkpoint required" refusal before anything is validated
- *     or called. A preview cannot be invoked either.
+ *     or called. A read runs only through invokeRead and a preview only through invokePreview, under the same rules.
  *  5. The registry: contracts belong to the pack that registers them, names are unique, and a function is marked
  *     internal by name only.
  *  6. The coverage check, on a stub facade: a new export fails it, whatever its name ends in.
  *
- * No database, so nothing here reaches an owner: invokeRead confirms the calling login first, which needs one. The
+ * No database, so nothing here reaches an owner: invokeRead and invokePreview confirm the calling login first, which
+ * needs one. The
  * owner being called as the caller, an owner's refusal and a database error are in test/leave-tool-contract-db.test.ts,
  * as real fixture logins. The Leave pack's coverage is in test/tool-contract-pack-drift.test.ts. */
 import {inspect} from 'node:util';
@@ -21,7 +22,7 @@ import {describe,expect,it} from 'vitest';
 import {z} from 'zod';
 import * as kernel from '../core/tool-contract';
 import {ALWAYS_A_PERSON,HeldValue,TOOL_ID_LIST_MAX,ToolCheckpointRequiredError,ToolContractError,ToolNotInvocableError,ToolRegistryError,
- applyOutputClasses,defineTool,facadeFunctions,invokeRead,isToolContract,listTools,packTools,registerPackTools,revealHeld,revealInProduct,toolByName,
+ applyOutputClasses,defineTool,facadeFunctions,invokePreview,invokeRead,isToolContract,listTools,packTools,registerPackTools,revealHeld,revealInProduct,toolByName,
  toolCoverage,toolCoverageReport,toolOwnerIs,toolPacks,type ToolContract,type ToolDefinition,type ToolFacts,type ToolInternalRule,type ToolOutput,
  type ToolOwner} from '../core/tool-contract';
 import type {DisclosureClass,FieldType,SemanticField} from '../core/semantic-model/types';
@@ -299,13 +300,13 @@ describe('a held value',()=>{
 });
 
 describe('reading through a contract, up to the owner',()=>{
- it('answers bad input with a typed refusal and does not call the owner',async()=>{
-  const read=declare(),before=calls.length;
+ it('answers bad input with a typed refusal and does not call the owner, for a read and a preview alike',async()=>{
+  const read=declare(),preview=declare({name:'fixture.preview_thing',effect:'preview'}),before=calls.length;
   const bad:[string,unknown,string][]=[['a missing id',{},'id'],['a malformed id',{id:'not-an-id-0123'},'id'],['an unknown key',{id:THING.id,tenantId:'another-tenant-0456'},''],
    ['text',THING.id,''],['nothing',undefined,''],['null',null,''],['a list',[THING.id],'']];
-  for(const [label,input,path] of bad){
-   const result=await invokeRead(read,ctx,input);
-   expect(result,label).toMatchObject({ok:false,tool:'fixture.read_thing',refusal:{kind:'invalid_input'}});
+  for(const [label,input,path] of bad)for(const [contract,invoke] of [[read,invokeRead],[preview,invokePreview]] as const){
+   const result=await invoke(contract,ctx,input);
+   expect(result,label).toMatchObject({ok:false,tool:contract.name,refusal:{kind:'invalid_input'}});
    if(result.ok||result.refusal.kind!=='invalid_input')throw Error('expected invalid input for '+label);
    expect(result.refusal.issues.length,label).toBeGreaterThan(0);
    expect(result.refusal.issues[0].path,label).toBe(path);
@@ -321,25 +322,32 @@ describe('reading through a contract, up to the owner',()=>{
  it('cannot invoke a change: the typed checkpoint refusal, before anything is validated or called',async()=>{
   const change=declare({name:'fixture.change_thing',effect:'change',facts:FACTS}),before=calls.length;
   for(const input of [{id:THING.id},{nonsense:true},undefined]){
-   const error=await rejection(invokeRead(change,ctx,input));
-   expect(error).toBeInstanceOf(ToolCheckpointRequiredError);
-   expect(error).toBeInstanceOf(ToolNotInvocableError);
-   expect(error).toMatchObject({name:'ToolCheckpointRequiredError',tool:'fixture.change_thing',effect:'change',kind:'checkpoint_required'});
-   expect((error as Error).message).toContain('Nothing was called');
+   for(const invoke of [invokeRead,invokePreview]){
+    const error=await rejection(invoke(change,ctx,input));
+    expect(error).toBeInstanceOf(ToolCheckpointRequiredError);
+    expect(error).toBeInstanceOf(ToolNotInvocableError);
+    expect(error).toMatchObject({name:'ToolCheckpointRequiredError',tool:'fixture.change_thing',effect:'change',kind:'checkpoint_required'});
+    expect((error as Error).message).toContain('Nothing was called');
+   }
   }
   expect(calls.length).toBe(before);
-  // The module offers one way to run an owner, and it is the read path.
-  expect(Object.keys(kernel).filter(name=>/invoke|call|run|execute|perform|apply(?!OutputClasses)/i.test(name))).toEqual(['invokeRead']);
+  // The module offers two ways to run an owner, the read path and the preview path; neither runs a change.
+  expect(Object.keys(kernel).filter(name=>/invoke|call|run|execute|perform|apply(?!OutputClasses)/i.test(name))).toEqual(['invokePreview','invokeRead']);
  });
 
- it('cannot invoke a preview either, and refuses an object that only looks like a contract',async()=>{
-  const preview=declare({name:'fixture.preview_thing',effect:'preview'}),before=calls.length;
-  const error=await rejection(invokeRead(preview,ctx,{id:THING.id}));
-  expect(error).toBeInstanceOf(ToolNotInvocableError);
-  expect(error).not.toBeInstanceOf(ToolCheckpointRequiredError);
-  expect(error).toMatchObject({tool:'fixture.preview_thing',effect:'preview',kind:'preview_path_not_built'});
-  const forged=await rejection(invokeRead({...declare()},ctx,{id:THING.id}));
-  expect(forged).toBeInstanceOf(ToolContractError);
+ it('runs a read only as a read and a preview only as a preview, and refuses an object that only looks like a contract',async()=>{
+  const read=declare(),preview=declare({name:'fixture.preview_thing',effect:'preview'}),before=calls.length;
+  for(const [contract,wrong,effect,use] of [[preview,invokeRead,'preview','invokePreview'],[read,invokePreview,'read','invokeRead']] as const){
+   const error=await rejection(wrong(contract,ctx,{id:THING.id}));
+   expect(error).toBeInstanceOf(ToolNotInvocableError);
+   expect(error).not.toBeInstanceOf(ToolCheckpointRequiredError);
+   expect(error).toMatchObject({tool:contract.name,effect,kind:'wrong_effect'});
+   expect((error as Error).message).toBe('Tool '+contract.name+' is a '+effect+'. Run it with '+use+'. Nothing was called.');
+  }
+  for(const invoke of [invokeRead,invokePreview]){
+   const forged=await rejection(invoke({...declare()},ctx,{id:THING.id}));
+   expect(forged).toBeInstanceOf(ToolContractError);
+  }
   // A read that was relabelled after the fact is a different object, so it is not a contract either.
   const relabelled=await rejection(invokeRead({...declare({name:'fixture.change_thing',effect:'change',facts:FACTS}),effect:'read'},ctx,{id:THING.id}));
   expect(relabelled).toBeInstanceOf(ToolContractError);
