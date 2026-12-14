@@ -152,6 +152,37 @@ tests, and each rewrite gets a deterministic buffer or statement bound.
 Class B and C findings are small code fixes. Parts 3.2 and 3.3 find them before users do, and they ship through the
 normal queue (Reprocess is the current example).
 
+### Amendment, 14 December 2026: Part 1.1's body is PL/pgSQL (migration 9170)
+
+The first build of Part 1.1 (migration 9050, renumbered 9130; neither installed) kept `app.access_workforce_company` a
+single SQL statement: `capability check AND CASE WHEN <step serves> THEN <fast> ELSE <previous body> END`. Its full gate
+(run 49308204352) and a focused run (49318317760) timed out a 1,000-posting contract test at 135 s; the same test
+passes in 14-37 s on the base. Cause: personnel_posting's read rule reaches the function through
+`app.personnel_posting_visible` and `app.access_workforce_employment`, whose per-row executor is rebuilt for every row,
+so the function's SQL body is planned on every call. One statement holding both branches was planned whole each time.
+
+Fix (approved 14 December 2026 under the owner's standing staging approval, within this direction): the public function
+keeps its signature, SECURITY DEFINER, pinned search_path, STABLE, COST, ROWS, owner and grants, and becomes PL/pgSQL
+with the same two reviewed branches inline: `IF <step serves> THEN RETURN check AND (<fast>); END IF; RETURN check AND
+(<previous body>);`. PL/pgSQL plans only the branch it runs and keeps that plan for the session (generic after five
+executions, as the application's prepared reads force). Callers cannot tell: the function was never inlinable.
+
+Per call, µs, test fixture (70 companies), PostgreSQL 16. "Cached" is one statement calling the function per row, so
+the caller keeps one plan. "Re-planned" is a per-row caller as in the policy path above, 1,400 calls:
+
+| Persona | Previous body (cached / re-planned) | 9130 single statement, step off | 9170 PL/pgSQL, step off | 9170 PL/pgSQL, served |
+|---|---|---|---|---|
+| Group administrator | 190 / 365 | 213 / 505 | 192 / 194 | 53 / 56 |
+| Leaf administrator | 184 / 354 | 196 / 493 | 188 / 182 | 19 / 19 |
+| Employee | 99 / 273 | 114 / 424 | 97 / 99 | 16 / 18 |
+| Manager | 100 / 274 | 113 / 412 | 102 / 100 | 16 / 18 |
+
+The 25-file test unit around the failed gate chunk, contract test alone, before this fix: 75.7 s on the release
+before, 66.5 s on its successor, 61.7 s with 9130 (runs 49314359507, 49314350577, 49314343022), so the regression
+showed only under some concurrent loads. `test/access-workforce-company-fast-path.test.ts` now bounds the re-planned
+per-row cost against the previous body in both modes and under forced generic plans, with the single-statement body
+as its negative control.
+
 ## Order
 
 1. Phase 0 spike: done 14 December 2026 (findings above). Part 3.1 (ratchet) can start now.

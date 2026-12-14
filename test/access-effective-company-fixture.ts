@@ -19,7 +19,7 @@ export type Mode=typeof MODES[number];
 
 /** The predecessor bodies 7210 restates, as installed (access_workforce_company and access_allowed_for_tenant as 5071
  * re-created them, reading app.access_capability_effective). A change to any of them must change 7210 in the same migration.
- * 9130 keeps access_workforce_company's body, byte for byte, in app.access_workforce_company_legacy, and
+ * 9170 keeps access_workforce_company's body, byte for byte, in app.access_workforce_company_legacy, and
  * app.access_workforce_company serves exactly that body unless its read switch step serves the session, with the same
  * answers (test/access-workforce-company-fast-path.test.ts pins both). */
 export const RESTATED:Record<string,string>={

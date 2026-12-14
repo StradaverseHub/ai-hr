@@ -1,4 +1,4 @@
-/** Access-primitive sweep Part 1.1 (migration 9130, docs/adr/2026-12-14-access-primitive-sweep.md):
+/** Access-primitive sweep Part 1.1 (migration 9170, docs/adr/2026-12-14-access-primitive-sweep.md):
  * app.access_workforce_company answers from 7210's precomputed rows when the 7460 step 'workforce_company_access'
  * serves the session, and runs its previous body otherwise.
  *
@@ -17,9 +17,11 @@
  *  - the comparison: clean on the fixture, counts a corrupted row, marks the tenant's step and its 7210 state untrusted
  *    (which then serves the previous body), and the generic re-trust trusts only after repair; the generic comparison
  *    and the nightly check hand the step to it;
+ *  - a per-row cost bound for callers that plan the body on every call (policies through access_workforce_employment),
+ *    with the step off and served and under generic plans, the single-statement body failing it (the negative control);
  *  - a deterministic per-call buffer bound, and the previous body failing it (the negative control); and the
  *    migration's access-rule timing (policy-rewrite-evidence.json): a reader calling the function once per row over
- *    the fixture's 1,000 employments joined to their people, old and new body, EXPLAIN ANALYZE (POLICY_TIMING_9130). */
+ *    the fixture's 1,000 employments joined to their people, old and new body, EXPLAIN ANALYZE (POLICY_TIMING_9170). */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -44,6 +46,9 @@ const SERVES=`app.current_user_id() IS NOT NULL
     AND x.computed_for<=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
     AND (x.valid_until IS NULL OR (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date<x.valid_until))`;
 const UNKNOWN=randomUUID();
+const CHECK=" p_capability IN ('workforce.view','workforce.maintain') AND (";
+/** The installed PL/pgSQL body: the serving test, then each branch behind the capability check. */
+const bodyOf=(fast:string,legacy:string)=>`\nBEGIN\n IF ${SERVES} THEN\n  RETURN${CHECK}${fast});\n END IF;\n RETURN${CHECK}${legacy});\nEND\n`;
 const md5=(t:string)=>createHash('md5').update(t).digest('hex');
 
 let targets:(string|null)[]=[];
@@ -133,7 +138,7 @@ beforeAll(async()=>{
 },600_000);
 afterAll(async()=>{try{await setStep('legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
 
-describe('access_workforce_company fast path (9130)',()=>{
+describe('access_workforce_company fast path (9170)',()=>{
  it('installs inert, keeps every attribute callers and the planner see, and assembles the body from the reviewed branches',async()=>{
   const[step]=await owner.client<{mode:string}[]>`select mode from payroll_read_access_control where step=${STEP}`;
   expect(step.mode).toBe('legacy');
@@ -146,9 +151,11 @@ describe('access_workforce_company fast path (9130)',()=>{
     'app.workforce_company_access_compare(uuid)'::regprocedure,'app.payroll_read_access_compare(text,uuid)'::regprocedure) order by 1`;
   const by=Object.fromEntries(fns.map(f=>[f.sig,f]));
   const main=by['app.access_workforce_company(uuid,text)'],legacy=by['app.access_workforce_company_legacy(uuid,text)'],fast=by['app.access_workforce_company_fast(uuid,text)'];
-  // What callers and the planner see is the 0579 function's: opaque SQL definer, STABLE, COST 100, one row, unsafe.
+  // What callers and the planner see is the 0579 function's: opaque definer with its search_path pinned, STABLE,
+  // COST 100, one row, unsafe. The public function is PL/pgSQL (it plans only the branch it runs, once per session);
+  // the two private branches stay the SQL they were reviewed as.
   for(const f of [main,legacy,fast])expect({secdef:f.secdef,vol:f.vol,cost:f.cost,rows:f.rows,par:f.par,lang:f.lang,config:f.config,strict:f.strict,leak:f.leak,owner:f.owner})
-   .toEqual({secdef:true,vol:'s',cost:100,rows:0,par:'u',lang:'sql',config:['search_path=pg_catalog, public, pg_temp'],strict:false,leak:false,owner:main.owner});
+   .toEqual({secdef:true,vol:'s',cost:100,rows:0,par:'u',lang:f===main?'plpgsql':'sql',config:['search_path=pg_catalog, public, pg_temp'],strict:false,leak:false,owner:main.owner});
   const generic=by['app.payroll_read_access_compare(text,uuid)'];
   expect({main:main.app,legacy:legacy.app,fast:fast.app,compare:by['app.workforce_company_access_compare(uuid)'].app,generic:generic.app})
    .toEqual({main:true,legacy:false,fast:false,compare:false,generic:false});
@@ -162,7 +169,7 @@ describe('access_workforce_company fast path (9130)',()=>{
   expect(md5(legacy.src)).toBe(PREVIOUS_MD5);
   expect(legacy.src.startsWith(HEAD)&&fast.src.startsWith(HEAD)&&legacy.src.endsWith(';\n')&&fast.src.endsWith(';\n')).toBe(true);
   const rest=(src:string)=>src.slice(HEAD.length,-2);
-  expect(main.src).toBe(`${HEAD}CASE\n  WHEN ${SERVES}\n  THEN ${rest(fast.src)}\n  ELSE ${rest(legacy.src)} END;\n`);
+  expect(main.src).toBe(bodyOf(rest(fast.src),rest(legacy.src)));
   // A caller's plan and estimates are the same in every mode: the function stays one opaque call per row.
   const plan=async()=>(await withTenant(groupCtx(),tx=>tx.execute<{'QUERY PLAN':string}>(sql`explain (verbose) select c.id from company c where app.access_workforce_company(c.id,'workforce.view')`))).map(r=>r['QUERY PLAN']).join('\n');
   await set7210('precomputed');
@@ -174,15 +181,15 @@ describe('access_workforce_company fast path (9130)',()=>{
  },600_000);
 
 
- it('pins what the fast path relies on (a change to any of these must revisit 9130)',async()=>{
-  const migration=readFileSync('db/migrations/9130_access_workforce_company_fast_path.sql','utf8');
+ it('pins what the fast path relies on (a change to any of these must revisit 9170)',async()=>{
+  const migration=readFileSync('db/migrations/9170_access_workforce_company_fast_path.sql','utf8');
   const pinned=[...migration.matchAll(/\('(app\.[a-z_]+\([a-z_,\[\]]*\))','([0-9a-f]{32})'\)/g)].map(m=>({fn:m[1],md5:m[2]}));
   // Not vacuous: the 7210/7460 functions, the live rules 7210 mirrors, and the maintenance trigger functions.
   expect(pinned.length).toBe(32);
   for(const fn of ['app.has_role_for(text,uuid)','app.access_effective_company_verify(uuid)','app.access_effective_company_role_changed()','app.payroll_read_access_retrust(text,uuid)'])
    expect(pinned.map(p=>p.fn),fn).toContain(fn);
   for(const p of pinned){
-   // 9130 adds one line to the generic comparison (checked in the first test); every other pin is as installed.
+   // 9170 adds one line to the generic comparison (checked in the first test); every other pin is as installed.
    if(p.fn==='app.payroll_read_access_compare(text,uuid)')continue;
    const[row]=await owner.client<{md5:string}[]>`select md5(prosrc) as md5 from pg_proc where oid=to_regprocedure(${p.fn})`;
    expect(row?.md5,p.fn).toBe(p.md5);
@@ -241,7 +248,7 @@ describe('access_workforce_company fast path (9130)',()=>{
   // A restructure published for tomorrow ends the stored window then; on its effective day the stored answer is
   // outside its window, so the previous body serves until the window is recomputed.
   const[run]=await owner.client<{id:string}[]>`insert into company_organisation_run(tenant_id,kind,effective_on,state,company_ids,authority_company_ids,mapping,source_epoch,digest,requested_by,published_at)
-   values(${b.tenantId}::uuid,'restructure',${day(1)}::date,'published',${`{${a1}}`}::uuid[],${`{${a1}}`}::uuid[],'{}'::jsonb,0,'fictional-restructure-9130',${b.adminUserId}::uuid,now()) returning id`;
+   values(${b.tenantId}::uuid,'restructure',${day(1)}::date,'published',${`{${a1}}`}::uuid[],${`{${a1}}`}::uuid[],'{}'::jsonb,0,'fictional-restructure-9170',${b.adminUserId}::uuid,now()) returning id`;
   await owner.client`insert into company_organisation_mapping(run_id,tenant_id,company_id,parent_company_id) values(${run.id}::uuid,${b.tenantId}::uuid,${a1}::uuid,${beta}::uuid)`;
   const dayBefore=await expectEquivalent('restructure published, effective tomorrow');
   await owner.client.begin(async tx=>{
@@ -352,7 +359,7 @@ describe('access_workforce_company fast path (9130)',()=>{
  },900_000);
 
 
- it('holds a deterministic per-call buffer bound (the previous body fails it), and times a per-row reader at scale (POLICY_TIMING_9130)',async()=>{
+ it('holds a deterministic per-call buffer bound (the previous body fails it), and times a per-row reader at scale (POLICY_TIMING_9170)',async()=>{
   const BOUND_MISS=14,BOUND_HIT=32;
   /** Shared buffers per call over all 70 companies, second run (the first warms the function's cached plan). */
   const perCall=async(ctx:SessionContext)=>withTenant(ctx,async tx=>{
@@ -387,7 +394,7 @@ describe('access_workforce_company fast path (9130)',()=>{
    readerFast=await reader(actors['group administrator']);
   }finally{await setStep('legacy');}
   console.log(`[access-workforce-company] per call (shared buffers, µs) legacy ${JSON.stringify(legacy)} fast ${JSON.stringify(fast)}`);
-  console.log(`POLICY_TIMING_9130 ${JSON.stringify({reader:'employment join person, group administrator',legacy:readerLegacy,fast:readerFast})}`);
+  console.log(`POLICY_TIMING_9170 ${JSON.stringify({reader:'employment join person, group administrator',legacy:readerLegacy,fast:readerFast})}`);
   // A session with no row for the company (69 of the leaf administrator's 70, all of a non-administrator's) is one
   // lookup; a covered company adds the session checks.
   for(const label of ['leaf administrator','employee','manager'])expect(fast[label].buffers,label).toBeLessThanOrEqual(BOUND_MISS);
@@ -400,4 +407,83 @@ describe('access_workforce_company fast path (9130)',()=>{
   expect(readerLegacy.rows).toBeGreaterThan(900);
   expect(readerFast.ms).toBeLessThan(readerLegacy.ms);
  },600_000);
+
+ it('costs no more than the previous body for a caller re-planned per row, in either mode and with generic plans (the single-statement body fails it)',async()=>{
+  // Policies and helpers that call the function from their own per-row executor (personnel_posting's read rule through
+  // app.access_workforce_employment) plan its body on every call. The single SQL statement first built for this step
+  // (both branches in one CASE) was planned whole each time and cost 40-55% more per call with the step off; it timed
+  // out a 1,000-posting contract test under load. Each measurement: 300 calls of app.access_workforce_employment from a
+  // PL/pgSQL loop over fixture employments, as the application role, best of five alternated runs.
+  const LEGACY_RATIO=1.15,SERVED_RATIO=0.6;
+  const ids=(await owner.client<{id:string}[]>`select e.id::text as id from employment e where e.tenant_id=${b.tenantId}::uuid order by e.id limit 300`).map(r=>r.id);
+  expect(ids).toHaveLength(300);
+  const loopSql=`do $loop$ declare t0 timestamptz:=clock_timestamp(); v int:=0; r uuid; begin
+    foreach r in array '${pgArray(ids)}'::uuid[] loop if app.access_workforce_employment(r,'workforce.view') then v:=v+1; end if; end loop;
+    perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true); perform set_config('aihr.loop_visible',v::text,true); end $loop$`;
+  const loop=(ctx:SessionContext,planCache:'auto'|'force_generic_plan')=>withTenant(ctx,async tx=>{
+   await tx.execute(sql.raw(`set local plan_cache_mode=${planCache}`));
+   await tx.execute(sql.raw(loopSql));
+   const[x]=await tx.execute<{ms:string;visible:string}>(sql`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_visible') as visible`);
+   return{ms:Number(x.ms)*1000,visible:Number(x.visible)};
+  });
+  const[installed]=await owner.client<{def:string}[]>`select pg_get_functiondef('app.access_workforce_company(uuid,text)'::regprocedure) as def`;
+  const[legacyDef]=await owner.client<{def:string}[]>`select pg_get_functiondef('app.access_workforce_company_legacy(uuid,text)'::regprocedure) as def`;
+  const[srcs]=await owner.client<{l:string;f:string}[]>`select (select prosrc from pg_proc where oid='app.access_workforce_company_legacy(uuid,text)'::regprocedure) as l,
+   (select prosrc from pg_proc where oid='app.access_workforce_company_fast(uuid,text)'::regprocedure) as f`;
+  const previous=legacyDef.def.replace('FUNCTION app.access_workforce_company_legacy(','FUNCTION app.access_workforce_company(');
+  expect(previous).not.toBe(legacyDef.def);
+  const rest=(src:string)=>src.slice(HEAD.length,-2);
+  const tag='$single'+'$';
+  const singleStatement=`CREATE OR REPLACE FUNCTION app.access_workforce_company(p_company uuid,p_capability text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS ${tag}${HEAD}CASE\n  WHEN ${SERVES}\n  THEN ${rest(srcs.f)}\n  ELSE ${rest(srcs.l)} END;\n${tag}`;
+  const bodies={installed:installed.def,previous,single:singleStatement};
+  type Best=Record<string,{ms:number;visible:number}>;
+  /** Best of five, the bodies alternated so that load affects them alike; the installed body is restored after. */
+  const measure=async(ctx:SessionContext,names:(keyof typeof bodies)[],planCache:'auto'|'force_generic_plan'='auto')=>{
+   const best:Best={};
+   try{
+    for(let round=0;round<5;round++)for(const name of names){
+     await owner.client.unsafe(bodies[name]).simple();
+     await loop(ctx,planCache);
+     const m=await loop(ctx,planCache);
+     if(!best[name]||m.ms<best[name].ms)best[name]=m;
+    }
+   }finally{await owner.client.unsafe(installed.def).simple();}
+   return best;
+  };
+  const leaf=actors['leaf administrator'],group=actors['group administrator'];
+  await owner.client`select app.access_effective_company_retrust(${b.tenantId}::uuid)`;
+  await set7210('precomputed');
+  const off={leaf:await measure(leaf,['installed','previous','single']),group:await measure(group,['installed','previous','single'])};
+  const offGeneric=await measure(leaf,['installed'],'force_generic_plan');
+  await stepTrust(true);await setStep('precomputed');
+  let on:{leaf:Best;group:Best},onGeneric:Best;
+  try{
+   expect(await servedFromStore(group,root)).toBe(true);
+   on={leaf:await measure(leaf,['installed','previous']),group:await measure(group,['installed','previous'])};
+   onGeneric=await measure(leaf,['installed'],'force_generic_plan');
+  }finally{await setStep('legacy');}
+  const[after]=await owner.client<{def:string}[]>`select pg_get_functiondef('app.access_workforce_company(uuid,text)'::regprocedure) as def`;
+  expect(after.def).toBe(installed.def);
+  console.log(`[access-workforce-company] re-planned per row, ms per 300 calls: off ${JSON.stringify(off)} off-generic ${JSON.stringify(offGeneric)} served ${JSON.stringify(on)} served-generic ${JSON.stringify(onGeneric)}`);
+  for(const persona of ['leaf','group'] as const){
+   // The same answers whichever body runs.
+   expect(new Set(Object.values(off[persona]).map(m=>m.visible)).size,persona).toBe(1);
+   expect(new Set(Object.values(on[persona]).map(m=>m.visible)).size,persona).toBe(1);
+   expect(off[persona].installed.ms,persona).toBeLessThanOrEqual(off[persona].previous.ms*LEGACY_RATIO);
+   expect(on[persona].installed.ms,persona).toBeLessThanOrEqual(on[persona].previous.ms*SERVED_RATIO);
+   // Negative control: the single-statement body exceeds the bound the installed body meets.
+   expect(off[persona].single.ms,persona).toBeGreaterThan(off[persona].previous.ms*LEGACY_RATIO);
+  }
+  // Not vacuous: the group administrator sees every employment, the leaf administrator only its company's.
+  const[live]=await owner.client<{n:number}[]>`select count(*)::int as n from employment e where e.id=any(${pgArray(ids)}::uuid[]) and e.voided_at is null and e.import_pending_attempt_id is null`;
+  expect(live.n).toBeGreaterThan(250);
+  expect(off.group.installed.visible).toBe(live.n);
+  expect(off.leaf.installed.visible).toBeLessThan(300);
+  // Generic plans: PL/pgSQL switches to them after five executions under plan_cache_mode=auto, and the application's
+  // prepared reads force them. Either branch costs no more forced generic than under auto, and the answers agree.
+  expect(offGeneric.installed.visible).toBe(off.leaf.installed.visible);
+  expect(onGeneric.installed.visible).toBe(on.leaf.installed.visible);
+  expect(offGeneric.installed.ms).toBeLessThanOrEqual(off.leaf.installed.ms*LEGACY_RATIO);
+  expect(onGeneric.installed.ms).toBeLessThanOrEqual(on.leaf.installed.ms*LEGACY_RATIO);
+ },900_000);
 });

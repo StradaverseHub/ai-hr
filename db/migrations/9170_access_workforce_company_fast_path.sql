@@ -1,5 +1,6 @@
--- Allocated 14 December 2026 (docs/MIGRATION-ALLOCATION.md): 9130_access_workforce_company_fast_path, idx 12530, when 1795495009130
--- (renumbered from 9050 / 12450 / 1795495009050, never installed, after 9070 and 9110 landed first; statements unchanged).
+-- Allocated 14 December 2026 (docs/MIGRATION-ALLOCATION.md): 9170_access_workforce_company_fast_path, idx 12570, when 1795495009170
+-- (renumbered from 9050 / 12450 and 9130 / 12530, neither installed; the PL/pgSQL body below replaced their single SQL
+-- statement after a contract posting test timed out on it).
 --
 -- Access-primitive sweep, Part 1.1 (docs/adr/2026-12-14-access-primitive-sweep.md; the owner approved building it on
 -- 14 December 2026, "Approve both"): a fast path inside app.access_workforce_company(company, capability) that answers
@@ -12,11 +13,19 @@
 -- company-dependent part of that answer, maintained in the same transaction as every change to its inputs (7210).
 --
 -- Mechanism (the spike showed that relying on PostgreSQL to fold the function into its caller does not work on
--- PostgreSQL 16, so callers are not touched): only the BODY changes. The signature, LANGUAGE sql, SECURITY DEFINER,
--- STABLE, COST 100, PARALLEL UNSAFE, the search_path setting, the owner and the grants stay as installed (checked
--- below), so every caller, plan and planner estimate is unchanged by construction: the function stays opaque and is
--- still called once per row. The new body is
---   capability check AND CASE WHEN <the step serves this session> THEN <fast> ELSE <the previous body, unchanged> END
+-- PostgreSQL 16, so callers are not touched): only the body and its language change. The signature, SECURITY DEFINER,
+-- STABLE, COST 100, ROWS, PARALLEL UNSAFE, the search_path setting, the owner and the grants stay as installed (checked
+-- below), so every caller, plan and planner estimate is unchanged by construction: the function was never inlinable
+-- (SECURITY DEFINER with SET), stays opaque and is still called once per row. The new body is PL/pgSQL:
+--   IF <the step serves this session> THEN RETURN capability check AND (<fast>); END IF;
+--   RETURN capability check AND (<the previous body, unchanged>);
+-- PL/pgSQL rather than one SQL statement (amended 14 December 2026, before any installation): many callers reach this
+-- function from inside a per-row policy or helper whose own SQL executor is rebuilt for each row (personnel_posting's
+-- read rule through app.access_workforce_employment, for one), so an SQL body is planned again on every such call. A
+-- single SQL statement holding both branches was planned whole each time, about 40-55% more per call than the previous
+-- body while the step is off (measured, and timed by the test below); it timed out a 1,000-posting contract test under
+-- load. PL/pgSQL plans only the branch it runs and keeps that plan for the session, so a call now costs about the
+-- previous body's executor time with the step off and a fraction of it when served, on either kind of caller.
 -- where
 --   * <the previous body> is exactly the installed body after its capability check, read back from the installed
 --     source of app.access_workforce_company_legacy below (which this migration pins to the reviewed predecessor), so
@@ -200,10 +209,11 @@ REVOKE ALL ON FUNCTION app.access_workforce_company_legacy(uuid,text),app.access
 INSERT INTO public.payroll_read_access_control(step,mode) VALUES('workforce_company_access','legacy');
 --> statement-breakpoint
 -- The new body, assembled from the two helpers' installed sources so that each branch is exactly the reviewed text.
--- CREATE OR REPLACE keeps the owner and the grants; every attribute is checked after.
+-- CREATE OR REPLACE keeps the owner and the grants; every attribute but the language is checked unchanged after.
 DO $workforce_company_access_body$
 DECLARE
  head constant text:=E'\n SELECT p_capability IN (''workforce.view'',''workforce.maintain'') AND ';
+ check_expr constant text:=' p_capability IN (''workforce.view'',''workforce.maintain'') AND (';
  serves constant text:=$s$app.current_user_id() IS NOT NULL
    AND EXISTS(SELECT 1 FROM public.payroll_read_access_control x WHERE x.step='workforce_company_access' AND x.mode='precomputed')
    AND EXISTS(SELECT 1 FROM public.payroll_read_access_tenant x WHERE x.tenant_id=app.current_tenant_id() AND x.step='workforce_company_access'
@@ -225,15 +235,16 @@ BEGIN
  END IF;
  legacy_rest:=substr(legacy_src,length(head)+1,length(legacy_src)-length(head)-2);
  fast_rest:=substr(fast_src,length(head)+1,length(fast_src)-length(head)-2);
- body:=head||E'CASE\n  WHEN '||serves||E'\n  THEN '||fast_rest||E'\n  ELSE '||legacy_rest||E' END;\n';
+ body:=E'\nBEGIN\n IF '||serves||E' THEN\n  RETURN'||check_expr||fast_rest||E');\n END IF;\n RETURN'||check_expr||legacy_rest||E');\nEND\n';
  SELECT * INTO before FROM pg_catalog.pg_proc x WHERE x.oid='app.access_workforce_company(uuid,text)'::regprocedure;
  EXECUTE format('CREATE OR REPLACE FUNCTION app.access_workforce_company(p_company uuid,p_capability text) RETURNS boolean '
-  'LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS %L',body);
+  'LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS %L',body);
  SELECT * INTO after FROM pg_catalog.pg_proc x WHERE x.oid='app.access_workforce_company(uuid,text)'::regprocedure;
  IF after.prosrc IS DISTINCT FROM body OR after.prosecdef IS DISTINCT FROM before.prosecdef OR after.provolatile<>before.provolatile
   OR after.procost<>before.procost OR after.prorows<>before.prorows OR after.proparallel<>before.proparallel
   OR after.proleakproof IS DISTINCT FROM before.proleakproof OR after.proisstrict IS DISTINCT FROM before.proisstrict
-  OR after.prolang IS DISTINCT FROM before.prolang OR after.proconfig IS DISTINCT FROM before.proconfig
+  OR after.prolang IS DISTINCT FROM (SELECT l.oid FROM pg_catalog.pg_language l WHERE l.lanname='plpgsql')
+  OR after.proconfig IS DISTINCT FROM before.proconfig
   OR after.proowner IS DISTINCT FROM before.proowner OR after.proacl IS DISTINCT FROM before.proacl
   OR after.prosupport IS DISTINCT FROM before.prosupport OR after.prorettype IS DISTINCT FROM before.prorettype THEN
   RAISE EXCEPTION 'access_workforce_company attributes changed' USING ERRCODE='55000';
