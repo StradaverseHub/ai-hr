@@ -103,6 +103,27 @@ redrawPageKeepingFrame(router);router.replace(href);const refresh=()=>load();ref
    .toEqual(['app.can_admin_payroll_for']);
   expect(rc.perRowAuthorityCalls(null,authority)).toEqual([]);
  });
+ it('finds direct calls of the shared per-row access functions in application SQL, not their set-based neighbours',()=>{
+  const src=`const rows=await tx.execute(sql\`select id from company c where app.is_admin_for(c.id)
+   and app.can_see_employment( e.id ) and app."payroll_history_effective"(p.id)\`);
+// app.can_admin_payroll_for(x) in a comment is not a call
+const ok=sql\`select (select app.effective_companies('workforce.view')), app.is_admin(), app.is_admin_for_any(c.id)\`;`;
+  expect(rc.accessPrimitiveSites('core/x.ts',src).map(s=>`${s.key}@${s.line}`))
+   .toEqual(['core/x.ts | is_admin_for@1','core/x.ts | can_see_employment@2','core/x.ts | payroll_history_effective@2']);
+  expect(rc.accessPrimitiveSites('core/y.ts','const t=`app.access_workforce_company(${id}::uuid,\'workforce.view\')`;').map(s=>s.key))
+   .toEqual(['core/y.ts | access_workforce_company']);
+ });
+ it('lists the access functions a database function body calls, dynamic SQL included and comments not',()=>{
+  const body=`BEGIN
+ -- app.can_see_employment(x) is only mentioned here
+ RETURN QUERY EXECUTE $q$ SELECT 1 FROM payslip p WHERE app.can_admin_payroll_for(p.company_id)
+  AND (app.payroll_history_effective(p.id) OR payroll_history_self_issued(p.id)) $q$;
+ PERFORM format('select app.is_admin_for(%L)', v); /* app.has_role_for('x', y) */
+ RETURN app.is_admin_for_any(v) OR app.effective_companies('workforce.view') IS NULL;
+END`;
+  expect(rc.functionBodyPrimitiveCalls(body)).toEqual(['can_admin_payroll_for','is_admin_for','payroll_history_effective','payroll_history_self_issued']);
+  expect(rc.functionBodyPrimitiveCalls(null)).toEqual([]);
+ });
  it('reports growth with sites and no replacement list, and a shrink with the lowered list',()=>{
   const sites:rc.Site[]=[{key:'a.ts',file:'a.ts',line:3,text:'x'},{key:'a.ts',file:'a.ts',line:9,text:'y'}];
   const grown=rc.compareCounts(rc.countSites(sites),{'a.ts':1,'b.ts':2});
@@ -133,6 +154,12 @@ describe('read-cost ratchets on the current tree (allowlists only shrink)',()=>{
   const sites=rc.scanFrameRedraw(root);
   expectRatchet({name:'Whole-tree redraws after a save',file:'frame-redraw.json',sites,allowed:load('frame-redraw.json'),
    rule:`A save returns its result or next address and the client navigates in-app: <ActionNavigateForm>, or redrawPageKeepingFrame(router) for an island whose action answers with a value (lib/action-navigation.ts). Either draws only the page below the shared layouts; see ${CONTRACT} rule 4.`});
+ });
+ it('adds no direct application SQL call of a shared per-row access function',()=>{
+  expect(rc.sourceFiles(root,rc.ACCESS_PRIMITIVE_DIRS).length).toBeGreaterThan(1000);
+  const sites=rc.scanAccessPrimitives(root);
+  expectRatchet({name:'Direct calls of per-row access functions',file:'access-primitive-sql.json',sites,allowed:load('access-primitive-sql.json'),
+   rule:`Read the caller's scope once per statement (a set-based reader such as (select app.effective_companies('workforce.view')), or the precomputed read models of 7210/7240/P4) instead of calling ${rc.ACCESS_PRIMITIVES.join(', ')} per row; see docs/adr/2026-12-14-access-primitive-sweep.md and ${CONTRACT}.`});
  });
  it('adds no per-company or per-row data loop to a request path',()=>{
   const files=rc.requestPathFiles(root);
