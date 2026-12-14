@@ -765,7 +765,11 @@ BEGIN
  IF r.state NOT IN ('proposed','running') OR (r.state='running' AND r.bulk_job_id IS DISTINCT FROM p_job) THEN
   RETURN jsonb_build_object('runId',r.id,'state',r.state,'changed',false);END IF;
  UPDATE app.ai_agent_run SET state=p_state,outcome_reason=p_reason,finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
- RETURN jsonb_build_object('runId',r.id,'state',r.state,'changed',true);
+ -- What the run's summary outcome record needs (core/agent-run/handler.ts), so the owner session reads no table itself.
+ RETURN jsonb_build_object('runId',r.id,'state',r.state,'changed',true,'mandateId',r.mandate_id,'companyId',r.company_id,
+  'skillKey',r.skill_key,'stepsDone',r.steps_done,'createdAt',r.created_at,'finishedAt',r.finished_at,
+  'agentIdentityId',(SELECT m.agent_identity_id FROM public.teras_mandate m WHERE m.tenant_id=t AND m.id=r.mandate_id),
+  'principalId',(SELECT p.id FROM app.ai_agent_principal p WHERE p.tenant_id=t));
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.ai_agent_run_settle(uuid,text,text) FROM PUBLIC,ai_hr_app;
@@ -934,7 +938,7 @@ BEGIN
  IF x.id IS NULL OR m.id IS NULL
   -- The run's company only.
   OR (p_record->>'companyId' IS NOT NULL AND (p_record->>'companyId')::uuid IS DISTINCT FROM x.company_id)
-  OR p_record->>'runState' IS DISTINCT FROM CASE covers WHEN 'covers' THEN 'mandate_covers' WHEN 'outside' THEN 'mandate_outside' ELSE 'mandate_ended' END
+  OR p_record->>'runState' IS DISTINCT FROM (CASE covers WHEN 'covers' THEN 'mandate_covers' WHEN 'outside' THEN 'mandate_outside' ELSE 'mandate_ended' END)
   OR EXISTS(SELECT 1 FROM app.assistant_review_erasure_intent i WHERE i.xact_id=pg_current_xact_id() AND i.tenant_id=t) THEN
   RAISE EXCEPTION 'AI change review unavailable' USING ERRCODE='42501';END IF;
  v_key:=encode(sha256(convert_to(concat_ws(':',t::text,u::text,p_record->>'runId',p_record->>'runStep',p_record->>'intentDigest'),'UTF8')),'hex');
