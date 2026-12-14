@@ -9,7 +9,7 @@
  * (coordinator ruling, 14 December 2026).
  *
  * This is a COPY, frozen on purpose: the harness's live list is gone (part B, spec v33: each type's mark decides what
- * reaches the model, core/harness/disclosure.ts), and a seeded catalogue must not change with the harness. test/ai-sensitive-type-mark-parity.test.ts proves it equals the migration's SQL
+ * reaches the model, in the harness disclosure step), and a seeded catalogue must not change with the harness. test/ai-sensitive-type-mark-parity.test.ts proves it equals the migration's SQL
  * pattern and the frozen test copy on the same fixtures. No imports: every writer can use it.
  */
 export const FROZEN_SENSITIVE_LABEL =

@@ -7,7 +7,7 @@
  * - The sensitive mark (`ai_sensitive`, migration 9500) on each leave type, claim type, claim item and pay item. True
  *   keeps that type's name from the model: the record stays usable, but the turn sends a text placeholder in place of
  *   the name, the same one for that name throughout the turn, and the person sees the name again in the reply (part B,
- *   core/harness/disclosure.ts). A new type starts sensitive until an administrator clears the mark on the type's own
+ *   the harness disclosure step). A new type starts sensitive until an administrator clears the mark on the type's own
  *   settings screen, under that screen's existing permission.
  * - Each company's strict disclosure setting: when on, a turn about that company sends no name of any kind and the chat
  *   says what does leave. Off unless a group administrator turns it on in the AI Centre controls (no row means off). A
@@ -107,7 +107,7 @@ export type AiTypeNameMark = Readonly<{ name: string; sensitive: boolean }>;
  * reads them); a claim type's and a claim item's name; a pay item's code, name and payslip label. Archived types are
  * included, because past records still name them. A name shown by a sensitive type and by one that is not counts as
  * sensitive. Row security applies on top: a type the caller cannot read is not returned, so its name is never released.
- * Null when the tenant shows more than AI_TYPE_NAMES_MAX names: the turn is then closed (core/harness/turn-disclosure.ts).
+ * Null when the tenant shows more than AI_TYPE_NAMES_MAX names: the harness then closes the turn (its turn-disclosure read).
  */
 export async function readAiTypeNameMarksTx(tx: Tx): Promise<readonly AiTypeNameMark[] | null> {
   const tenant = sql`(select app.current_tenant_id())`;

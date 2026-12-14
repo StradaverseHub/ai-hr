@@ -98,7 +98,8 @@ describe('a type whose mark is cleared',()=>{
   const ask=(disclosure:TurnDisclosure)=>turn('How much leave do I have?',[{calls:[{name:'my_leave_balances'}]},{final:{reply:'Your balances are shown above.',mode:'answer'}}],
    {outputs:{my_leave_balances:()=>balances(['Fictional Wellbeing Leave',4])},disclosure});
   const cleared=await ask(openDisclosure('Fictional Wellbeing Leave'));
-  expect(sent(cleared.model)).toContain('"leaveType":"Fictional Wellbeing Leave"');expect(cleared.result.reply).toBe('Your balances are shown above.');
+  const sentRows=(lastToolResult(cleared.model.requests[1]).employments as {balances:{leaveType:string}[]}[])[0].balances;
+  expect(sentRows[0].leaveType).toBe('Fictional Wellbeing Leave');expect(cleared.result.reply).toBe('Your balances are shown above.');
   const marked=await ask(openDisclosure());
   expect(sent(marked.model)).not.toMatch(/wellbeing/i);
  });
