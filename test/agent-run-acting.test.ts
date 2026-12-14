@@ -325,11 +325,10 @@ describe('decision and control tables refuse an acting session (the triggers the
     for each row execute function app.ai_agent_no_decision('decided')`;
    await tx`insert into fictional_decision values(1,'pending',null,'a'),(2,'approved',${decider}::uuid,'b'),(3,'pending',null,'c'),(4,'rejected',null,'d')`;
    await tx`select set_config('app.ai_agent_acting','{"v":1}',true)`;
-   const attempt=async(statement:string)=>{
-    await tx`savepoint fictional`;
-    try{await tx.unsafe(statement);await tx`release savepoint fictional`;return 'written';}
-    catch(error){await tx`rollback to savepoint fictional`;return code(error)??message(error);}
-   };
+   // The driver's own savepoint: a refused statement sent on the transaction itself would fail the whole transaction
+   // when it ends, even after a hand-written rollback to a savepoint.
+   const attempt=(statement:string)=>tx.savepoint(sp=>sp.unsafe(statement))
+    .then(()=>'written',(error:unknown)=>code(error)??message(error));
    return {
     insertPending:await attempt(`insert into fictional_decision values(5,'pending',null,'e')`),
     insertApproved:await attempt(`insert into fictional_decision values(6,'approved',null,'f')`),

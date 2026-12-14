@@ -110,12 +110,18 @@ const applyFor=(who:Login,day:string)=>({employmentId:who.employmentId,leaveType
 async function mandateFor(who:Login,companyIds:readonly string[]=[b.companyId],limits=LIMITS):Promise<string>{
  return grantAgentMandate(who.ctx,{agentId,skill:'leave.apply_for_me',companyIds,validUntil:new Date(Date.now()+7*86_400_000),notify:'each_action',limits});
 }
-type RunRow={state:string;outcome_reason:string|null;steps_done:number;changes_done:number;waiting_review_id:string|null;resume_after:Date|null;
- bulk_job_id:string|null;input_digest:string|null;erased_at:Date|null;subject_employment_id:string|null};
+type RunRow={state:string;outcome_reason:string|null;steps_done:number;changes_done:number;waiting_review_id:string|null;resume_after:string|Date|null;
+ bulk_job_id:string|null;input_digest:string|null;erased_at:string|Date|null;subject_employment_id:string|null};
 async function runRow(runId:string):Promise<RunRow>{
  const [row]=await owner.client<RunRow[]>`select state,outcome_reason,steps_done,changes_done,waiting_review_id::text,resume_after,bulk_job_id::text,
   input_digest,erased_at,subject_employment_id::text from app.ai_agent_run where id=${runId}::uuid`;
  return row;
+}
+/** Seconds from the database's clock to `runId`'s wake (negative once due; null when it is not waiting on one). */
+async function wakeInSeconds(runId:string):Promise<number|null>{
+ const [row]=await owner.client<{s:number|string|null}[]>`select extract(epoch from resume_after-clock_timestamp())::float8 as s
+  from app.ai_agent_run where id=${runId}::uuid`;
+ return row.s===null?null:Number(row.s);
 }
 async function stepsOf(runId:string){
  return owner.client<{seq:number;tool:string;contract:string|null;state:string;answer:string|null;reason:string|null;review_id:string|null;call_digest:string|null}[]>`
@@ -212,7 +218,8 @@ beforeAll(async()=>{
  for(const who of [emp,leaver,eraseMe])await setReportingLine(group,{subordinateEmploymentId:who.employmentId,managerEmploymentId:hrGroup.employmentId,
   lineType:'administrative',validFrom:'2020-01-01'});
  days=[weekdayAfter(todayInKualaLumpur())];
- while(days.length<20)days.push(weekdayAfter(days[days.length-1]));
+ // One weekday for each nextDay() of the file (27 today), with room for more.
+ while(days.length<36)days.push(weekdayAfter(days[days.length-1]));
  for(const year of new Set(days.map(day=>day.slice(0,4)))){
   const effectiveOn=year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01';
   for(const who of [emp,leaver,eraseMe,hrGroup,hrScoped])await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:who.employmentId,
@@ -747,8 +754,7 @@ describe('resume admission (runner review item 6)',()=>{
   const jobs=await jobsOf(runId);
   expect((await runAgentResumeTick(owner.client,sessionFor)).admitted).toEqual([runId]);
   expect(await jobsOf(runId)).toBe(jobs+1);
-  const resumeAfter=(await runRow(runId)).resume_after;
-  expect(resumeAfter&&resumeAfter.getTime()).toBeGreaterThan(Date.now()+5*60_000);
+  expect(await wakeInSeconds(runId)).toBeGreaterThan(5*60);
   expect((await runAgentResumeTick(owner.client,sessionFor)).admitted).toEqual([]);
   // Due again before its job has run (a slow worker): the same wake's key, so the same job.
   await owner.client`update app.ai_agent_run set resume_after=clock_timestamp() where id=${runId}::uuid`;
@@ -773,7 +779,7 @@ describe('resume admission (runner review item 6)',()=>{
    expect(warn).toHaveBeenCalledWith('[agent-run] resume admission failed',{runId:failing,code:'57P01'});
   }finally{warn.mockRestore();}
   expect(await runRow(failing)).toMatchObject({state:'awaiting_human'});
-  expect((await runRow(failing)).resume_after?.getTime()).toBeLessThanOrEqual(Date.now());
+  expect(await wakeInSeconds(failing)).toBeLessThanOrEqual(0);
   expect(await driveResume(fine,planner([]))).toBe('completed');
   expect((await runAgentResumeTick(owner.client,async due=>due.runId===failing?emp.ctx:null)).admitted).toEqual([failing]);
   expect(await driveResume(failing,planner([]))).toBe('completed');

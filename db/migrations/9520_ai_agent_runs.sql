@@ -1511,6 +1511,17 @@ CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON publi
 CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.tp1_relief
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
 --> statement-breakpoint
+-- A contract template's approved version, and the document request and record intent that carry a contract decision
+-- to its letter and to Personnel: 0950's definers write them, and none of them runs for an agent's step.
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.contract_template_version
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.contract_generation_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.contract_record_intent
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
 -- Control writes: mandates, agents, enablement and control, AI Centre controls, spend budgets, roles and grants, and
 -- delegates. An agent's step never changes what governs it.
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.teras_mandate
