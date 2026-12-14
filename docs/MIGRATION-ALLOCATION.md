@@ -12,11 +12,13 @@ Applies as the restricted owner.
 Planned content (design in the S4 addendum of `docs/adr/2026-12-14-ai-native-rebuild.md`): new tables `app.ai_agent`,
 `app.ai_agent_run`, `app.ai_agent_run_step`, `app.ai_agent_release_gate` and `public.teras_mandate_company`, each with
 row security enabled and forced, a tenant policy and `REVOKE ALL` from `PUBLIC` and `ai_hr_app`; nullable `agent_id`
-and `contracts` on `public.teras_mandate`, and the `agent_skill` job type in its CHECK and the enablement table's; a
-`domain_event` attribution trigger and control-table guard triggers; owner-only definers; one erasure definer. If 9510
-has been applied by then, 9520 also replaces its prepare and complete functions behind body-hash guards. The name has
-the word `ai`, so the release coordinator regenerates the agent source manifest. This entry carries no deployment
-authority.
+and `contracts` on `public.teras_mandate`, and the `agent_skill` job type in its CHECK and the enablement table's; one
+`bulk_job_kind` row; owner-only definers, including four acting-only record definers on `app.ai_change_review`;
+triggers on `domain_event` (attribution), `app.assistant_own_leave_review` (refuses acting sessions),
+`app.ai_change_review` (marks a run resumable), routed approval decision tables and control tables; three additive
+RESTRICTIVE policies; one erasure definer. If 9510 has been applied by then, 9520 also widens its do_it CHECKs and
+restates `_ai_change_review_person()` behind body-hash guards. The name has the word `ai`, so the release coordinator
+regenerates the agent source manifest. This entry carries no deployment authority.
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256
