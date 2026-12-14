@@ -7,15 +7,17 @@ import {administeredEmployments} from '../core/harness/tools';
 import {DisclosureLedger,discloseToolOutput} from '../core/harness/disclosure';
 import {buildMatrix,type Matrix} from './review/review-actors';
 import {closeAll,migrateTestDb,resetDb} from './harness';
+import {openDisclosure,strictDisclosure} from './helpers/turn-disclosure';
 
 const absences=(rows:readonly Readonly<{name:string;employmentId:string}>[])=>({ok:true,rows:rows.map(row=>({personName:row.name,employmentIds:[row.employmentId],
  absences:[{leaveType:'Annual Leave',status:'pending',startDate:'2026-11-09',endDate:'2026-11-09',days:1}]}))});
 
 describe('M15: names an HR administrator may see through the harness (pure disclosure)',()=>{
- const inScope=randomUUID(),outOfScope=randomUUID();
+ // AI-native S6b: a turn whose companies are not strict (the policy a turn reads; a disclosure given none is strict).
+ const inScope=randomUUID(),outOfScope=randomUUID(),disclosure=openDisclosure('Annual Leave');
  it('keeps the name of a person in the administered scope and withholds everyone else\'s',()=>{
   const ledger=new DisclosureLedger('caller'),output=absences([{name:'Fictional Siti In Scope',employmentId:inScope},{name:'Fictional Ravi Out Of Scope',employmentId:outOfScope}]);
-  const {value,applied}=discloseToolOutput('who_is_away','absence',output,ledger,{namesInScope:new Set([inScope])});
+  const {value,applied}=discloseToolOutput('who_is_away','absence',output,ledger,{namesInScope:new Set([inScope]),disclosure});
   const sent=JSON.stringify(value);
   expect(sent).toContain('Fictional Siti In Scope');expect(sent).not.toContain('Fictional Ravi Out Of Scope');
   // The in-scope person's other minimum fields (dates) still leave as placeholders; employment ids as handles.
@@ -23,12 +25,19 @@ describe('M15: names an HR administrator may see through the harness (pure discl
  });
  it('withholds every name without a scope (the default for every caller who is not an administrator)',()=>{
   const ledger=new DisclosureLedger('caller');
-  const sent=JSON.stringify(discloseToolOutput('who_is_away','absence',absences([{name:'Fictional Siti In Scope',employmentId:inScope}]),ledger).value);
+  const sent=JSON.stringify(discloseToolOutput('who_is_away','absence',absences([{name:'Fictional Siti In Scope',employmentId:inScope}]),ledger,{disclosure}).value);
   expect(sent).not.toContain('Fictional Siti In Scope');
+ });
+ it('S6b: withholds even an administered person\'s name when a company in the turn\'s scope is strict, or when no policy was read',()=>{
+  const output=()=>absences([{name:'Fictional Siti In Scope',employmentId:inScope}]);
+  for(const options of [{namesInScope:new Set([inScope]),disclosure:strictDisclosure('Annual Leave')},{namesInScope:new Set([inScope])}]){
+   const sent=JSON.stringify(discloseToolOutput('who_is_away','absence',output(),new DisclosureLedger('caller'),options).value);
+   expect(sent).not.toContain('Fictional Siti In Scope');expect(sent).toMatch(/\{\{T\d+\}\}/);
+  }
  });
  it('withholds a row that also carries an employment outside the scope',()=>{
   const ledger=new DisclosureLedger('caller'),output={ok:true,rows:[{personName:'Fictional Two Employments',employmentIds:[inScope,outOfScope]}]};
-  expect(JSON.stringify(discloseToolOutput('who_is_away','absence',output,ledger,{namesInScope:new Set([inScope])}).value)).not.toContain('Fictional Two Employments');
+  expect(JSON.stringify(discloseToolOutput('who_is_away','absence',output,ledger,{namesInScope:new Set([inScope]),disclosure}).value)).not.toContain('Fictional Two Employments');
  });
 });
 

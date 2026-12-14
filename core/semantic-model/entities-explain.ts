@@ -78,7 +78,7 @@ export const EXPLAIN_ENTITIES:readonly SemanticEntity[]=freeze([
   // Entitlement tables are versioned lineages, but the breakdown does not return the version it resolved
   // (ADR-0170 §3.14 folds company-policy versions into step 5a).
   ruleVersion:null,relations:[{to:'leave_balance',kind:'many_to_one',via:'leaveType'}],page:'/leave',
-  fields:[f('leaveType','label','full','Leave type explained.'),f('leaveTypes','list','full','The caller\'s own leave type names, when the one asked for was not found.'),
+  fields:[f('leaveType','label','full','Leave type explained.',{screen:'sensitive_label'}),f('leaveTypes','list','full','The caller\'s own leave type names, when the one asked for was not found.',{screen:'sensitive_label'}),
    f('employments','list','minimum','One explanation per employment that holds the type.',{of:[...leaveEntitlementBase().filter(field=>field.name!=='employmentId'),proration]}),
    provenanceField]},
  {id:'attendance_day_explanation',label:'Attendance day explanation',meaning:'Why one of the caller\'s own attendance days reads as it does (late, early out, overtime), from the day\'s stored working.',

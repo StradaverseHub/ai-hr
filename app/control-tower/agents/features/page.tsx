@@ -1,4 +1,5 @@
 import {AiCentreControls} from '../centre-controls';
+import {AiStrictDisclosureControl} from '../disclosure-control';
 import { isGroupAdmin, requireAdmin } from '@/lib/authz';
 import { agentStatuses } from '@/core/control-domains';
 import { listWorkers, workerDetail } from '@/core/agent-registry/views';
@@ -19,5 +20,6 @@ export default async function AiManagementFeaturesPage({searchParams}:{searchPar
     outcomeSummary(session).catch(() => null),
     typeof sp.worker === 'string' && /^[a-z_]{1,64}$/.test(sp.worker) ? workerDetail(session, sp.worker).catch(() => null) : Promise.resolve(null),
   ]).then(([rows, summary, detail]) => ({ rows, summary, detail, chatHeld: !operatorChatAvailable() })).catch(() => null) : null;
-  return AiManagementScreen({session,section:'features',searchParams:Promise.resolve(sp),builtInChecks,registry,children:isGroupAdmin(session)?await AiCentreControls({session}):undefined});
+  // AI-native S6b: the strict disclosure switch sits beside the company's AI controls, for the same group administrator.
+  return AiManagementScreen({session,section:'features',searchParams:Promise.resolve(sp),builtInChecks,registry,children:isGroupAdmin(session)?<>{await AiCentreControls({session})}{await AiStrictDisclosureControl({session})}</>:undefined});
 }

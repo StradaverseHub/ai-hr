@@ -56,7 +56,7 @@ export const WHY_ENTITIES:readonly SemanticEntity[]=freeze([
   owners:['core/read.ts#myEmployments','core/claims.ts#employeeClaimTypesTx','core/claim-limit-explain.ts#claimLimitExplanation'],
   // Claim policy rows are versioned by their own valid-from date; the resolver picks the one in force.
   ruleVersion:'core/claims.ts#getActiveClaimPolicy',relations:[{to:'claim_status',kind:'one_to_many',via:'claimType'}],page:'/claims',
-  fields:[f('claimType','label','full','Claim type explained.',{screen:'sensitive_label'}),f('claimTypes','list','full','The caller\'s own claim type names, when the one asked for was not found.'),
+  fields:[f('claimType','label','full','Claim type explained.',{screen:'sensitive_label'}),f('claimTypes','list','full','The caller\'s own claim type names, when the one asked for was not found.',{screen:'sensitive_label'}),
    f('asOf','date','full','The day the figures were read.'),
    f('employments','list','minimum','One explanation per own employment that can claim this type.',{of:[f('company','label','minimum','Company of the employment.'),
     f('claimType','label','full','Claim type.',{screen:'sensitive_label'}),f('unlimited','boolean','full','No limit of any kind applies to the caller for this type.'),

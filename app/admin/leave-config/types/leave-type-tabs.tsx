@@ -137,6 +137,9 @@ export type LeaveTypeTabsData = {
   code: string;
   description: string | null;
   paid: boolean;
+  /** AI-native S6b: "Keep this type's name from the AI" (leave_type.ai_sensitive). Absent ⇒ shown ticked, so a save
+   *  from a screen that did not read the mark never clears it. */
+  aiSensitive?: boolean;
   archived: boolean;
   inUse: boolean;
   cascadeApprovalRules: string[];
@@ -269,6 +272,7 @@ export function LeaveTypeTabs({
     code,
     description,
     paid,
+    aiSensitive = true,
     archived,
     inUse,
     cascadeApprovalRules,
@@ -545,13 +549,14 @@ export function LeaveTypeTabs({
                   (73cbffa1 retired the Rename toggle). Keyed on the stored values so a successful save, which
                   re-renders this page with new props, remounts the form clean (snapshot = what is stored). */}
               <LeaveTypeIdentityForm
-                key={[code, name, description ?? '', paid, leaveUnit, icon ?? '', color ?? ''].join('\u0001')}
+                key={[code, name, description ?? '', paid, aiSensitive, leaveUnit, icon ?? '', color ?? ''].join('\u0001')}
                 id={id}
                 code={code}
                 codeLocked={codeLocked}
                 name={name}
                 description={description}
                 paid={paid}
+                aiSensitive={aiSensitive}
                 leaveUnit={leaveUnit}
                 icon={icon}
                 color={color}
@@ -1515,6 +1520,7 @@ function LeaveTypeIdentityForm({
   name,
   description,
   paid,
+  aiSensitive,
   leaveUnit,
   icon,
   color,
@@ -1526,6 +1532,7 @@ function LeaveTypeIdentityForm({
   name: string;
   description: string | null;
   paid: boolean;
+  aiSensitive: boolean;
   leaveUnit: string;
   icon: string | null;
   color: string | null;
@@ -1552,6 +1559,7 @@ function LeaveTypeIdentityForm({
       str('reason') !== '' ||
       str('leaveUnitValue') !== (leaveUnit === 'hour' ? 'hour' : 'day') ||
       (fd.get('paid') === 'on') !== paid ||
+      (fd.get('aiSensitive') === 'on') !== aiSensitive ||
       str('description') !== (description ?? '');
     setFieldsDirty(changed);
   };
@@ -1580,6 +1588,8 @@ function LeaveTypeIdentityForm({
       {/* marker: tells the action to touch the color + icon columns (tri-state guard). The pickers below
           always render their hidden `icon` / `color` inputs, open or closed. */}
       <input type="hidden" name="visual" value="1" />
+      {/* marker: tells the action to touch the AI sensitive mark (tri-state guard, AI-native S6b) */}
+      <input type="hidden" name="aiSensitivity" value="1" />
       {/* Row 1 — Code · Icon · Colour theme */}
       <Field label={t('codeLabel')}>
         {codeLocked ? (
@@ -1643,6 +1653,14 @@ function LeaveTypeIdentityForm({
           <input type="checkbox" name="paid" defaultChecked={paid} aria-label={t('paidLabel')} className="size-4 rounded" />
         </div>
       </Field>
+      {/* AI-native S6b — the `aiSensitivity=1` marker above means an unchecked box is a real choice. */}
+      <div className="col-span-full space-y-1">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="aiSensitive" defaultChecked={aiSensitive} className="size-4 rounded" />
+          {t('aiSensitiveLabel')}
+        </label>
+        <p className="text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
+      </div>
       {/* Row 4 — Description */}
       <Field label={t('descriptionLabel')} className="col-span-full">
         <textarea

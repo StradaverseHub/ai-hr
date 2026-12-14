@@ -12,14 +12,26 @@
  * found), under the spec's maxMillis ceiling, past which the turn fails closed.
  *
  * THE FORM IT READS, AND THE FORM THAT IS SENT (sendForm): invisible characters are removed (zero-width characters, the
- * soft hyphen, direction marks), every kind of space is one plain space, and a character whose compatibility form is
- * a Latin letter or a digit is written as that letter or digit (full-width and mathematical letters, ligatures, a
- * letter followed by its combining accent). Text in other scripts is sent as typed: the same folding would rewrite
- * Thai sara am and Chinese punctuation for no gain here. A word is compared without its accent when a stray combining
- * mark is left on it or it has six letters or more ("áisyah" is Aisyah); a shorter accented word is compared as
- * written, because Vietnamese "làm", "tại" and "thông" are ordinary words, not the listed names Lam, Tai and Thong.
- * A digit ends a word ("Aisyah2" is Aisyah and a 2). Letters of a script other than Latin, Greek or Cyrillic make a
- * word of their own, so a Latin name written against Chinese or Thai text with no space is still read as a word.
+ * soft hyphen, direction marks), every kind of space is one plain space, and a capital or small letter or a decimal
+ * digit in another width or style is written as the Latin letter or plain digit it is (full-width and mathematical
+ * letters and digits, ligatures, a letter followed by its combining accent), as are the full-width apostrophe, hyphen,
+ * full stop and slash a name or a number is written with, and the full-width or small at sign of an email address, so
+ * the identifier screen reads an address typed in a full-width input mode. Nothing else is rewritten. A number form
+ * that is not a decimal digit (a superscript or subscript, a circled digit, a fraction), a superscript or subscript
+ * letter and a symbol stay as typed, so a footnote mark typed against a number is never read as one more character of
+ * it: the identifier screen reads this form, and must still see where a number starts and ends. The letters, marks
+ * and punctuation of other scripts are sent as typed (folding them too would rewrite Thai sara am and Chinese
+ * punctuation for no gain here), with one exception: the ideographic full stop typed where the first full stop of an
+ * email address's domain belongs (after "aisyah@example", before "com", as a Chinese input method types it) is
+ * written as a full stop, there and nowhere else, so the screen reads that address too and a sentence keeps its own
+ * stop (STOPPED_DOMAIN). The zero-width joiner and non-joiner
+ * are kept between two letters of a script other than Latin, Greek and Cyrillic, where they shape the word (Persian,
+ * Hindi, Bengali); every other invisible character is removed from such text as from any other. A word is compared
+ * without its accent when a stray combining mark is left on it or it has six letters or more ("áisyah" is Aisyah); a
+ * shorter accented word is compared as written, because Vietnamese "làm", "tại" and "thông" are ordinary words, not
+ * the listed names Lam, Tai and Thong. A digit ends a word ("Aisyah2" is Aisyah and a 2). Letters of a script other
+ * than Latin, Greek or Cyrillic make a word of their own, so a Latin name written against Chinese or Thai text with
+ * no space is still read as a word.
  *
  * THE RULE (spec typedNames.rule; a change to it or to the word lists below raises that and the spec version).
  * A word is part of a name when one of these holds:
@@ -44,22 +56,38 @@
  * too: in the question, the history, the memory and in what a tool returns. A word of rule 5 found as a name is
  * carried only where it is written with a capital ("Grace", and "GRACE" as rule 4 reads capitals; never "grace"), and
  * is left where it is plainly the ordinary word: a month beside a number or after a date word ("15 May", "in May"), a
- * question word at the start of a sentence before a pronoun ("Will I", "Mark my"), or before a capitalised ordinary
- * word ("Hari Raya", "Long Service").
+ * question word at the start of a sentence before a pronoun ("Will I", "Mark my") or before one name and a bare verb
+ * ("Will Siti be back?" after "Is Will on leave?"), or before a capitalised ordinary word ("Hari Raya", "Long
+ * Service").
  *
  * KNOWN GAPS, stated rather than hidden (each pinned in test/harness-typed-names.test.ts): a name on neither list that
  * is typed in lower case, or in fewer than five capitals, outside a person frame; a name that is also an ordinary word
  * when typed in lower case or without a person cue; a name word that is an ordinary word and is not on NAMES at all
  * ("How" in "Tan Kok How"), which stays as typed while the rest of the name is replaced; names not written in Latin
  * letters; a listed name of fewer than six letters typed in lower case with an accent ("zoë"); a look-alike letter
- * inside a lower-case name (a Cyrillic U+0430 or a Latin small capital for an "a" of "aisyah"); two names joined
- * into one word, as a soft hyphen between them leaves them ("AisyahRahman"), with nothing to show a person; a word of
- * rule 5 of fewer than five letters, found with a capital and typed again all in capitals ("MARK" after "Mark"). Each
- * still meets the identifier screen and the semantic-model disclosure; none is claimed as covered.
+ * inside a lower-case name (a Cyrillic U+0430 or a Latin small capital for an "a" of "aisyah"); a name written in
+ * circled or other enclosed letters, which are symbols and stay as typed; a listed name of fewer than six letters in
+ * superscript or subscript letters outside a person frame (those stay as typed too, and a word of six letters or more
+ * is still compared by its plain letters); two names joined into one word, as a soft
+ * hyphen between them leaves them ("AisyahRahman"), with nothing to show a person; a word of rule 5 of fewer than
+ * five letters, found with a capital and typed again all in capitals ("MARK" after "Mark"). Each still meets the
+ * identifier screen and the semantic-model disclosure; none is claimed as covered.
+ * This form alone can hide an identifier from the identifier screen (./reply-checks.ts): an invisible character typed
+ * between an identifier and a letter or digit is removed here, and a full-width letter or digit typed against one is
+ * written plain, and either way the screen would read one longer run and no identifier (an IC number, a zero-width
+ * space, "2"). That cannot be helped in this file, so the runner screens the words as typed first and this form after
+ * (./runner.ts, screened).
+ * An email address is still no identifier to the screen when its full stop is a mark Unicode gives no full stop for (a
+ * middle dot). A character the screen does not read as part of an address, typed before the at sign (an ideographic
+ * full stop, a full-width plus sign), leaves what stands before it to be sent. An ideographic full stop after a domain
+ * that already has a full stop is read as the end of a sentence, so a last part typed after it is sent. Accepted
+ * over-removal: a word typed straight after the stop that ends a sentence, when the address itself was typed with it.
  * OVER-REPLACEMENT, accepted: a capitalised word on neither list that is not a person (a company, an unusual leave
- * type) is replaced too; and once a word of rule 5 is found as a name, its capitalised form is replaced wherever it
- * is not plainly the ordinary word as above ("Hari ini" after "Hari Krishnan", "from May to June" after a person
- * called May). The reply restores it and a tool that returns it shows the same placeholder.
+ * type) is replaced too; once a word of rule 5 is found as a name, its capitalised form is replaced wherever it is
+ * not plainly the ordinary word as above ("Hari ini" after "Hari Krishnan", "from May to June" after a person called
+ * May); and a question word with a name after it stays one name where no bare verb follows, or where the turn knows
+ * the two words as one name ("Will Tan be back?" after "Will Tan is my manager" sends one placeholder and no
+ * "Will"). The reply restores it and a tool that returns it shows the same placeholder.
  *
  * It throws TypedNameFailure when it cannot vouch for its output; the runner then makes no model call. Pure, but for
  * the clock it reads to keep the ceiling. */
@@ -220,19 +248,41 @@ const MARKS=new RegExp(OWN_MARKS,'gu');
  * recognise is never cut. The person's own words, the history and the memory are read like any text, links included. */
 const MARKS_AND_LINKS=new RegExp(OWN_MARKS+'|(?:https?:\\/\\/|www\\.)\\S+|(?<![\\p{L}\\p{N}])\\/[a-z0-9_\\-./#?=&%]+','gu');
 /** A word. Latin, Greek and Cyrillic letters make one word together, so a look-alike letter does not cut a name in two.
- * Letters of any other script make a word of their own. A digit is never part of a word. */
+ * Letters of any other script make a word of their own, with a joiner the send form kept inside it. A digit is never
+ * part of a word. */
 const LETTER='(?:(?=\\p{L})[\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Cyrillic}])';
 const WORD=new RegExp('(?<![\\p{L}\\p{N}])(?:a\\/l|a\\/p|s\\/o|d\\/o)(?![\\p{L}\\p{N}])|'
- +LETTER+'(?:'+LETTER+'|\\p{M})*(?:[\'’]'+LETTER+'(?:'+LETTER+'|\\p{M})*)*|\\p{L}(?:(?!'+LETTER+')[\\p{L}\\p{M}])*','giu');
+ +LETTER+'(?:'+LETTER+'|\\p{M})*(?:[\'’]'+LETTER+'(?:'+LETTER+'|\\p{M})*)*|\\p{L}(?:(?!'+LETTER+')[\\p{L}\\p{M}\\p{Join_Control}])*','giu');
 const CONTRACTED=/['’](?:t|m|re|ve|ll|d)$/i;
 const NOT_ASCII=/\P{ASCII}/u,LATIN=/\p{Script=Latin}/u,MARK=/\p{M}/u,DIGIT=/\p{N}/u;
+const STARTS_WITH_CASED_LETTER=/^[\p{Lu}\p{Ll}\p{Lt}]/u,STARTS_WITH_DECIMAL=/^\p{Nd}/u,STARTS_WITH_PLAIN_DIGIT=/^[0-9]/;
+/** A letter or mark that is seen, of a script that shapes its words with the zero-width joiner and non-joiner: any
+ * script but the three a name word is read in, where a joiner inside a word would only hide a name. */
+const SHAPED='(?![\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Cyrillic}\\p{Script=Common}\\p{Script=Inherited}\\p{Default_Ignorable_Code_Point}])[\\p{L}\\p{M}]';
+/** A character that cannot be seen. The one that is kept is captured: a joiner or non-joiner (\p{Join_Control}) with
+ * such a letter before it, marks on that letter allowed, and after it. */
+const INVISIBLE=new RegExp('(\\p{Join_Control})(?<='+SHAPED+'\\p{M}{0,4}\\p{Join_Control})(?='+SHAPED+')|[\\p{Cf}\\p{Default_Ignorable_Code_Point}]','gu');
 /** One character with the marks on it, where folding could change anything: a character outside ASCII, or an ASCII
  * character that carries a combining mark. */
 const CLUSTER=/(?![\p{M}\p{ASCII}])[\s\S]\p{M}*|\p{ASCII}\p{M}+/gu;
 /** The modifier-letter apostrophe (U+02BC): a letter to Unicode, an apostrophe to the person who typed it. */
 const LETTER_APOSTROPHE=0x2bc;
+/** The ideographic full stop (U+3002) and its half-width form (U+FF61): what the full-stop key types in a Chinese or
+ * Japanese input method. They end a sentence, so they are sent as typed, except in the one place STOPPED_DOMAIN reads. */
+const IDEOGRAPHIC_STOPS=String.fromCodePoint(0x3002,0xff61);
+const HAS_IDEOGRAPHIC_STOP=new RegExp('['+IDEOGRAPHIC_STOPS+']'),EACH_IDEOGRAPHIC_STOP=new RegExp('['+IDEOGRAPHIC_STOPS+']','g');
+/** The domain of an email address typed with that stop where its first full stop belongs ("aisyah@example" and "com"
+ * with the stop between them): an at sign with an address character before it, a label of letters, digits and
+ * hyphens, the stop, and each further label after a stop of either kind. A domain that has a full stop after its first
+ * label is not read, because the stop after "hr@example.com" ends a sentence. Each at sign is read forward once, so
+ * the work is the length of what it matches. */
+const STOPPED_DOMAIN=new RegExp('(?<=[A-Za-z0-9._%+-])@[A-Za-z0-9-]+['+IDEOGRAPHIC_STOPS+'][A-Za-z0-9-]+(?:[.'+IDEOGRAPHIC_STOPS+'][A-Za-z0-9-]+)*','g');
 const SPACES=/^[\p{Zs}\t]+$/u,FEW_SPACES=/^[\p{Zs}\t]{1,3}$/u,AFTER_STOP=/^\.[\p{Zs}\t]*$/u,LINE_AFTER_TITLE=/^\.?[\p{Zs}\t]*\r?\n[\p{Zs}\t]*$/u;
 const NUMBER_BEFORE=/\p{Nd}[\p{Zs}\t]*$/u,NUMBER_AFTER=/^(?:['’]s)?[\p{Zs}\t]*\p{Nd}/u;
+/** Between a question word and the bare verb of its sentence ("Will Siti be back?"): spaces before and after one
+ * name. The second pattern is the same stretch once that name is a placeholder, so the check in prepare(), which
+ * reads the text after the replacement, decides as the replacement did. */
+const ONLY_SPACES=/^[ \t]+$/,ONE_NAME_BETWEEN=/^[ \t]+\{\{T\d+\}\}[ \t]+$/;
 /** A name of more words than this is carried word by word, not as a whole, so one look-up stays short. */
 const MAX_PHRASE=12;
 
@@ -248,13 +298,26 @@ export type TypedNamePart='question'|'history'|'memory'|'tools';
 export class TypedNameFailure extends Error{constructor(){super('The typed-name step could not vouch for its output.');this.name='TypedNameFailure';}}
 
 /** The form the words are sent in, and the only form this step reads (see the header). The same text twice gives the
- * same result, and text already in this form is returned as it is. */
+ * same result, and text already in this form is returned as it is. The identifier screen reads this form too, so it
+ * never turns a footnote mark (a superscript, subscript or circled digit or letter) into a plain digit or letter: a
+ * number may not grow a character it was not typed with. */
 export function sendForm(text:string):string{
  if(!NOT_ASCII.test(text))return text;
- return text.replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu,'').replace(/\p{Zs}/gu,' ').replace(CLUSTER,cluster=>{
+ const folded=text.replace(INVISIBLE,'$1').replace(/\p{Zs}/gu,' ').replace(CLUSTER,cluster=>{
   if(cluster.codePointAt(0)===LETTER_APOSTROPHE)return '\''+cluster.slice(1);
   const form=cluster.normalize('NFKC');
-  return form!==cluster&&(/[\p{Script=Latin}0-9]/u.test(form)||form==='\''||form==='-'||form==='.'||form==='/')?form:cluster;});
+  if(form===cluster)return cluster;
+  // A capital or small letter in another width or style, or with its accent apart: the Latin letter it is. Never a
+  // form with a number in it, and never a superscript or subscript letter (a modifier letter, or the ordinal marks
+  // U+00AA and U+00BA, which are letters of no case): beside a passport or phone number those are footnote marks too.
+  if(STARTS_WITH_CASED_LETTER.test(cluster))return LATIN.test(form)&&!DIGIT.test(form)?form:cluster;
+  // A decimal digit in another width or style: the plain digit. A superscript, a circled digit or a fraction is not one.
+  if(STARTS_WITH_DECIMAL.test(cluster))return STARTS_WITH_PLAIN_DIGIT.test(form)?form:cluster;
+  // The apostrophe, hyphen, full stop and slash of a name or a number, and the at sign of an email address, in their
+  // full-width or small form. No other sign is rewritten.
+  return form==='\''||form==='-'||form==='.'||form==='/'||form==='@'?form:cluster;});
+ // An email address typed with the ideographic full stop in its domain: a full stop there, and nowhere else.
+ return HAS_IDEOGRAPHIC_STOP.test(folded)?folded.replace(STOPPED_DOMAIN,domain=>domain.replace(EACH_IDEOGRAPHIC_STOP,'.')):folded;
 }
 /** How one word is looked up and compared: lower case, one kind of apostrophe, and without its accent as the header says. */
 function wordKey(raw:string):string{
@@ -472,7 +535,7 @@ export class TypedNames{
    let node:Known=start,to=i,best=start.end?i:-1;
    while(to+1<n&&t[to+1].joined){const next:Known|undefined=node.next.get(t[to+1].lower);if(!next)break;node=next;to++;if(node.end)best=to;}
    if(best>=0){take(i,best);i=best;}}
-  // A capitalised word of rule 5. It is left where it is plainly the ordinary word (the header lists the three cases).
+  // A capitalised word of rule 5. It is left where it is plainly the ordinary word (the header lists the cases).
   // A neighbour that is itself being replaced, or stands across one of the harness's marks, counts as absent, so the
   // check in prepare(), which reads the text after the replacement, decides each of these the same way.
   if(this.capitals.size){
@@ -483,6 +546,14 @@ export class TypedNames{
     const previous=i>0&&!token.first&&!token.barred&&!gone[i-1]?t[i-1]:null,next=i+1<n&&!t[i+1].first&&!t[i+1].barred&&!gone[i+1]?t[i+1]:null;
     if(MONTHS.has(token.lower)&&(numbered(t,text,i,gone)||(previous!==null&&DATE_WORDS.has(previous.lower))))continue;
     if(token.first&&OPENERS.has(token.lower)&&next!==null&&PRONOUNS.has(next.lower))continue;
+    if(token.first&&OPENERS.has(token.lower)&&i+1<n){
+     // The question word of "Will Siti be back?": one name, then a bare verb, with only spaces between. The name is
+     // either being replaced here (it starts its own run, since this word is in none) or is already one placeholder.
+     let verb=-1;
+     if(gone[i+1]){let end=reach[i+1];for(let j=i+2;j<=end;j++)if(reach[j]>end)end=reach[j];
+      if(ONLY_SPACES.test(t[i+1].gap)&&end+1<n&&!gone[end+1]&&ONLY_SPACES.test(t[end+1].gap))verb=end+1;}
+     else if(t[i+1].barred&&ONE_NAME_BETWEEN.test(t[i+1].gap))verb=i+1;
+     if(verb>=0&&BARE.has(t[verb].lower))continue;}
     if(next!==null&&t[i+1].tight&&next.kind==='ordinary'&&next.cap)continue;
     take(i,i);}
   }

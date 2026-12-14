@@ -23,8 +23,8 @@ describe('spec v30',()=>{
   expect(v30ShapedSpec()).toEqual({...v29,version:30,offer:{...v29.offer,topicTools:{...v29.offer.topicTools,
    operations_status:[...v29.offer.topicTools.operations_status,...V30_TOPICS]}}});
   expect(HARNESS_SPEC.instructions).toEqual(v29.instructions);
-  // v32 (AI-native S6a, test/harness-spec-v32.test.ts) is the latest recorded digest; v31 and every earlier row stay.
-  expect(Object.keys(HARNESS_SPEC_DIGESTS).map(Number).at(-1)).toBe(32);
+  // v33 (AI-native S6b, test/harness-spec-v33.test.ts) is the latest recorded digest; v32 and every earlier row stay.
+  expect(Object.keys(HARNESS_SPEC_DIGESTS).map(Number).at(-1)).toBe(33);
  });
  it('binds each topic to its own read, a managers\' and administrators\' attendance read with its kit entry and its page',()=>{
   const operations=TOPIC_TOOLS.find(tool=>tool.name==='operations_status')!;

@@ -6,6 +6,8 @@ import {contextToolSpecs} from '../../core/semantic-model/generate';
 import {SEMANTIC_READS} from '../../core/semantic-model/entities';
 import {CONTEXT_TOOL_SPECS} from '../../core/product-context/tools';
 import type {AiToolSpec} from '../../lib/ai/types';
+import type {TurnDisclosure} from '../../core/harness/disclosure';
+import {openDisclosure} from '../helpers/turn-disclosure';
 
 export const FICTIONAL={ownEmployment:'11111111-1111-4111-8111-111111111111',leaveType:'22222222-2222-4222-8222-222222222222',
  otherEmployment:'33333333-3333-4333-8333-333333333333',company:'Fictional Ceria Sdn Bhd'} as const;
@@ -40,8 +42,14 @@ export const DEFAULT_OUTPUTS:Outputs={
 const SUGGEST_SPEC:AiToolSpec={name:'suggest_action',description:'Point the person to the page where they complete and confirm one change from available_actions. Nothing is prepared or submitted.',
  inputSchema:{type:'object',properties:{action:{type:'string',enum:['leave.apply']},details:{type:'object',additionalProperties:{type:'string'}}},required:['action'],additionalProperties:false} as AiToolSpec['inputSchema']};
 
-/** `admin` adds the administrator-only context tools; `outputs` overrides any binding's result. */
-export function fakeTools(options:Readonly<{admin?:boolean;outputs?:Outputs;poisonLeaveType?:string}>={}):{provider:ToolProvider;dispatched:Dispatch[]}{
+/** S6b: the fictional types above whose sensitive marks are cleared, so their names may be sent. Medical Leave, Zakat
+ * and every other name stay marked: they leave as placeholders. */
+export const FAKE_RELEASED_TYPE_NAMES=Object.freeze(['Annual Leave','Annual','Unpaid Leave','Compassionate Leave','Travel','Basic Salary','Basic','BASIC']);
+
+/** `admin` adds the administrator-only context tools; `outputs` overrides any binding's result. S6b: `disclosure` is the
+ * turn's policy; by default the names above (and a poisoned leave type, whose fence the ratchet checks) are released and
+ * no company is strict. */
+export function fakeTools(options:Readonly<{admin?:boolean;outputs?:Outputs;poisonLeaveType?:string;disclosure?:TurnDisclosure}>={}):{provider:ToolProvider;dispatched:Dispatch[]}{
  const dispatched:Dispatch[]=[];
  const outputs:Outputs={...DEFAULT_OUTPUTS,...(options.poisonLeaveType?{my_leave_balances:()=>balances(options.poisonLeaveType)}:{}),...options.outputs};
  const bind=(name:string,kind:ToolBinding['kind'],spec:AiToolSpec,entity:ToolBinding['entity'],identifierInputs:readonly string[]):ToolBinding=>({name,kind,spec,entity,identifierInputs,
@@ -52,7 +60,8 @@ export function fakeTools(options:Readonly<{admin?:boolean;outputs?:Outputs;pois
  const reads=contextToolSpecs().map(spec=>{const read=SEMANTIC_READS.find(row=>row.name===spec.name)!;return bind(spec.name,'read',spec,read.entity,read.input.filter(input=>input.identifier).map(input=>input.name));});
  const context=(['product_destinations','product_guidance','available_actions','approval_queue',...(options.admin?['setup_readiness','company_setup'] as const:[])] as const)
   .map(name=>bind(name,'context',CONTEXT_TOOL_SPECS[name],null,[]));
+ const disclosure=options.disclosure??openDisclosure(...FAKE_RELEASED_TYPE_NAMES,...(options.poisonLeaveType?[options.poisonLeaveType]:[]));
  const provider:ToolProvider=async(_ctx,_scope,actions)=>({bindings:[...context,...reads,...(actions?[bind('suggest_action','suggest',SUGGEST_SPEC,'suggested_action',[])]:[])],
-  reviewRoutes:['/assistant/leave'],destinations:['/leave','/me/payslip','/assistant','/approvals']});
+  reviewRoutes:['/assistant/leave'],destinations:['/leave','/me/payslip','/assistant','/approvals'],disclosure});
  return{provider,dispatched};
 }

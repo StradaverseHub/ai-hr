@@ -19,6 +19,14 @@ import { ReplyMarkdown, type ReplyLinks } from './reply-markdown';
 import { ImportProposalCard } from './import-proposal-card';
 import { CHAT_IMPORT_ACTION } from '@/lib/chat-import';
 
+/** AI-native S6b review: the privacy notices a turn may record (the harness runner's privacyNotice, kept in its trace),
+ * each a messages key under aiCentre.conversation.privacy. Read from the trace as a key only, never as text the turn made. */
+const PRIVACY_NOTICES = ['strict', 'unavailable'] as const;
+function privacyNoticeOf(turn: ConversationTurn): (typeof PRIVACY_NOTICES)[number] | null {
+  const notice = (turn.trace as { privacy?: { notice?: unknown } } | null | undefined)?.privacy?.notice;
+  return PRIVACY_NOTICES.find(key => key === notice) ?? null;
+}
+
 /** Reads that have a "Why?" explainer the person can ask for next (ADR-0170 step 4). */
 const WHY: Readonly<Record<string, string>> = { my_leave_balances: 'leave', my_payslip_summary: 'payslip' };
 const words = (value: string) => value.replace(/[._]+/g, ' ').trim();
@@ -49,6 +57,8 @@ export async function ConversationReply({ turn, links = new Map(), applicants = 
   const why = [...new Set(turn.reads.map(name => WHY[name]).filter((key): key is string => Boolean(key)))]
     .map(key => ({ label: t(`why.${key}`), prompt: t(`why.${key}Prompt`) }));
   const routed = turn.sensitive || turn.crisis;
+  // S6b: a turn that sent no names to the AI says so under the reply, in the person's language and set apart from it.
+  const privacyNotice = privacyNoticeOf(turn);
   const gated = turn.sensitive || turn.refused || turn.crisis;
   const tf = await getTranslations('aiCentre.feedback');
   const feedbackCopy = { label: tf('label'), helpful: tf('helpful'), notHelpful: tf('notHelpful'), reasonsLabel: tf('reasonsLabel'), cancel: tf('cancel'),
@@ -90,6 +100,12 @@ export async function ConversationReply({ turn, links = new Map(), applicants = 
         </aside>
       )}
       {turn.reply && <ReplyMarkdown text={turn.reply} links={links} />}
+      {privacyNotice && (
+        <p role="note" data-teras-privacy-notice={privacyNotice} className="flex items-start gap-2 text-xs text-muted-foreground">
+          <ShieldCheck aria-hidden className="mt-0.5 size-3.5 flex-none" />
+          <span>{t(`privacy.${privacyNotice}`)}</span>
+        </p>
+      )}
       {turn.proposals.map(proposal => {
         if (importCards.has(proposal.body.id)) return <div key={proposal.body.id}>{importCards.get(proposal.body.id)}</div>;
         const body = proposal.body, facts = body.facts ?? {};

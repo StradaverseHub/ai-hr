@@ -5,7 +5,8 @@ Provisional `9520_ai_agent_runs`, journal index `12920`, timestamp `179549500952
 Reserved provisionally for branch `claude/ai-native-s4-runner` (built from `claude/ai-native-phase0` at `d862e06f62`,
 whose journal ends at `9510_ai_change_review`, index `12910`). It must stay above 9510; never at 9700 or above.
 Renumber it above whatever has landed at integration, under the owner's decision of 8 December 2026 recorded in the 8690
-entry. Competing reservation: the S6b worktree's uncommitted `9500_ai_sensitive_type_mark` (index `12900`). Admission
+entry. Competing reservation: S6b's `9500_ai_sensitive_type_mark` (index `12900`), merged into `claude/ai-native-phase0`
+at `a42dd6622d` and so into this branch; 9500 and 9510 order before 9520. Admission
 must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
 restricted owner.
 
@@ -20,6 +21,42 @@ record definers on `app.ai_change_review`, with two partial indexes there); trig
 tables, and the resume trigger on `app.ai_change_review` with a retention-session policy on `app.ai_agent_run`; three
 additive RESTRICTIVE policies. No `bulk_job_kind` row (S7 adds the kind with its handler and lane). The name has the
 word `ai`, so the release coordinator regenerates the agent source manifest. This entry carries no deployment authority.
+
+# AI-native S6b: the sensitive type mark and the strict disclosure setting (PROVISIONAL), 14 December 2026
+
+PROVISIONAL reservation, confirmed by the release coordinator on 14 December 2026: `9500_ai_sensitive_type_mark`,
+journal index `12900`, timestamp `1795495009500`, SQL SHA-256
+`a362930ff94a1114ed665cac4fcc34b191a1c888df01665ab5f3eb264090bff5`, on branch `claude/ai-native-s6b-sensitive-mark` (base
+`claude/ai-native-phase0`, whose journal ends at `8940_account_access_reasons`, index `12340`). Under the owner's decision of
+8 December 2026 recorded in the 8690 entry it is renumbered above whatever has landed when it is integrated; it never takes
+9700 or above. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+Decision: docs/adr/2026-12-14-ai-native-rebuild.md, "Data sent to a model", gaps 2 and 3, with the coordinator's rulings
+of 14 December 2026. One NOT NULL boolean `ai_sensitive` on `leave_type`, `claim_type`, `claim_item` and `pay_component`
+(added with a constant default, so no table rewrite), backfilled once for existing rows: true exactly when a name the
+application shows for the type (a leave type's name and localized names, a claim type's or item's name, a pay item's
+name and payslip label) matches the word list in `core/harness/disclosure.ts` as it stood on 14 December 2026, case-folded
+for ASCII letters only. The default then becomes true, so a type an administrator or an import creates afterwards starts
+sensitive; the product's own standard types are marked in application code by the same frozen rule
+(`core/ai-sensitive-names.ts`). `leave_type`'s 0925 rule-version trigger is replaced in place (CREATE OR REPLACE: same name, function and
+argument, so the same firing order) with a WHEN condition that skips it when only `ai_sensitive` (or a column the function already ignores)
+changed; every update that leaves `ai_sensitive` alone behaves exactly as before, and the backfill moves no rule version.
+The migration refuses to run unless the trigger's definition is exactly 0925's and `app.teras_bump_version()`'s body is
+exactly 0924's (md5 `20c706b8b3a32536341edf558e1d81e9`), or if row security is forced on any of the four tables. One new
+table `app.ai_disclosure_setting` keyed `(tenant_id, company_id)` (one row per company that was ever set; no row means
+off; row security on, no policy, no application grant; foreign keys to `tenant` and `app_user`, and deliberately none to
+`company`: the setter accepts only a company of the caller's tenant and the reader ignores a row whose company is gone).
+Two definers executable by `ai_hr_app`: `app.ai_strict_disclosure_companies(uuid[])` (the strict companies of the
+caller's tenant among those given, all of them for NULL) and `app.ai_strict_disclosure_set(uuid,boolean)` (a current
+group administrator acting as a person, never an agent; inserts the row with ON CONFLICT DO NOTHING, locks and reads it,
+updates it only if it differs, and returns the value it found). No policy, existing grant, index or other data change;
+no Access configuration lock (the four ADD COLUMNs hold their tables' ACCESS EXCLUSIVE locks until commit, briefly, as
+before). This entry carries no deployment authority.
+Competing reservation since 15 December 2026: `9510_ai_change_review` (index `12910`, timestamp `1795495009510`, AI-native
+S3), merged into `claude/ai-native-phase0` and so into this branch; 9500 orders before it. If 9510 is applied anywhere
+first, 9500 must be renumbered above it rather than left with the lower timestamp.
+
 # AI-native S3: checkpoint and one change path (provisional), 14 December 2026
 
 Provisional `9510_ai_change_review`, journal index `12910`, timestamp `1795495009510`. SQL written in S3a part 1; S4's

@@ -208,6 +208,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
  // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable (one read-only definer, no table).
  {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
+ // 14 Dec 2026 (AI-native S6b, PROVISIONAL number) — the AI sensitivity mark (four type tables, derived backfill) and the strict-disclosure setting.
+ {idx:12900,version:'7',when:1795495009500,tag:'9500_ai_sensitive_type_mark',breakpoints:true},
  // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record (three new tables and definers).
  {idx:12910,version:'7',when:1795495009510,tag:'9510_ai_change_review',breakpoints:true},
  // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — agents, agent mandates, agent runs and the acting session.
