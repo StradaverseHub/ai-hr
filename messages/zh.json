@@ -36900,37 +36900,28 @@
   },
   "securityCenter": {
     "title": "安全中心",
-    "description": "管理安全设置、账户创建和用户访问权限。",
-    "back": "返回安全中心",
     "invitationSent": "邀请已发送。",
     "legacyHelp": "请选择此账户设置的页面。",
     "permissions": {
-      "title": "安全与权限",
-      "description": "配置访问规则、受保护群组和权限。"
+      "title": "安全与权限"
     },
     "roles": {
-      "title": "角色 / 用户组",
-      "description": "列出角色，配置其查看、新增、编辑和删除权限，并分配用户。"
+      "title": "角色 / 用户组"
     },
     "functions": {
-      "title": "功能访问",
-      "description": "查看哪些角色可以打开各个页面。"
+      "title": "功能访问"
     },
     "create": {
-      "title": "手动创建登录账户",
-      "description": "创建登录账户并完成待处理的账户设置。"
+      "title": "手动创建登录账户"
     },
     "invite": {
-      "title": "邀请用户",
-      "description": "向指定人员发送电子邮件邀请。"
+      "title": "邀请用户"
     },
     "users": {
-      "title": "用户",
-      "description": "查找用户并管理角色、邀请和账户访问权限。"
+      "title": "用户"
     },
     "passwordPolicy": {
-      "title": "密码策略",
-      "description": "创建、更改或重置密码时应用新的复杂度规则。外部组织登录仍采用其提供商的密码策略。"
+      "title": "密码策略"
     }
   },
   "payFormula": {

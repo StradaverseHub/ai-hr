@@ -88,6 +88,21 @@ the module row's breadcrumb-only `landingHref`, with the same admission. Placeme
 guards, capabilities, audiences and coverage ids are unchanged; each viewer sees
 the same destinations as before this revision.
 
+### Amendment — 2026-12-14: no Security Center overview (board 7288d2cc)
+
+Security Center now navigates like Payroll, People, Attendance and Leave. The
+overview page of tiles is removed: `/admin/security-center` keeps its guard
+(`requireSecurityCenter`) and forwards to `firstSecurityPage`, the first page in
+`SECURITY_MENU_ORDER` the viewer may open (home when none). The module row has no
+`landingHref` (removed), so the "Security Center" breadcrumb is plain text and
+there is no "Go to" entry or AI destination for the old address (it is a forward
+stub). Top-level Security Center pages carry no Back link; one person's account
+and activation pages go back to Users, merging duplicate accounts goes back to its
+duplicate list, and a role goes back to Role / User Groups. A non-group
+administrator refused by `requireGroupAdministration` (Create a Login Manually,
+Invite a User and the other group-only pages) lands on the same first allowed
+page. Menu rows, order, labels, guards, capabilities and audiences are unchanged.
+
 ## Verification boundary
 
 Source work, authored regressions and a clean diff do not prove the rendered

@@ -54,7 +54,9 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // change (361/350/232/4/344 then). See docs/adr/2026-12-04-business-unit-owned-by-organization-page.md, "Reversed".
 // Board a9cfdca9 (Role / User Groups page, pending owner decision): page:/admin/security-center/roles, +1 entry
 // (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside the other Security Center pages.
-const CEILING={entries:363,semantic:352,guide:232,readiness:4,corpus:346} as const;
+// Board 7288d2cc: the Security Center overview is a guarded forward stub, outside LINKABLE_PAGES, so its entry
+// (semantic, guide, corpus) closed: lowered to the counts after it (363/352/232/4/346 before, 362/351/231/4/345 after).
+const CEILING={entries:362,semantic:351,guide:231,readiness:4,corpus:345} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

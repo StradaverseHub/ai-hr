@@ -134,7 +134,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/notice-board/new','page:/admin/organization/new','page:/admin/pay-components','page:/admin/pay-components/new',
  'page:/admin/payroll-config','page:/admin/payroll-cycle','page:/admin/payroll-permissions','page:/admin/payroll-policy',
  'page:/admin/personnel/child-relief','page:/admin/personnel/import/history','page:/admin/personnel/new','page:/admin/personnel/profile-changes',
- 'page:/admin/personnel/settings','page:/admin/security-center','page:/admin/settings','page:/admin/settings/dashboard',
+ // Board 7288d2cc: the Security Center overview became a guarded forward stub, so page:/admin/security-center left the
+ // linkable pages and its entry closed.
+ 'page:/admin/personnel/settings','page:/admin/settings','page:/admin/settings/dashboard',
  // arrived via main 50ea2471
  'page:/admin/settings/entra',
  'page:/admin/settings/login',

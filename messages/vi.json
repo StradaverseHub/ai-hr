@@ -36900,37 +36900,28 @@
   },
   "securityCenter": {
     "title": "Trung tâm bảo mật",
-    "description": "Quản lý cài đặt bảo mật, tạo tài khoản và quyền truy cập người dùng.",
-    "back": "Quay lại Trung tâm bảo mật",
     "invitationSent": "Đã gửi lời mời.",
     "legacyHelp": "Chọn trang để thiết lập tài khoản này.",
     "permissions": {
-      "title": "Bảo mật và quyền",
-      "description": "Cấu hình quy tắc truy cập, nhóm được bảo vệ và quyền."
+      "title": "Bảo mật và quyền"
     },
     "roles": {
-      "title": "Vai trò / Nhóm người dùng",
-      "description": "Liệt kê vai trò, cấu hình quyền Xem, Thêm, Sửa và Xóa và phân công người dùng."
+      "title": "Vai trò / Nhóm người dùng"
     },
     "functions": {
-      "title": "Truy cập chức năng",
-      "description": "Xem vai trò nào có thể mở từng màn hình."
+      "title": "Truy cập chức năng"
     },
     "create": {
-      "title": "Tạo tài khoản đăng nhập thủ công",
-      "description": "Tạo tài khoản đăng nhập và hoàn tất thiết lập đang chờ."
+      "title": "Tạo tài khoản đăng nhập thủ công"
     },
     "invite": {
-      "title": "Mời người dùng",
-      "description": "Gửi lời mời qua email đến một người cụ thể."
+      "title": "Mời người dùng"
     },
     "users": {
-      "title": "Người dùng",
-      "description": "Tìm người dùng và quản lý vai trò, lời mời cùng quyền truy cập tài khoản."
+      "title": "Người dùng"
     },
     "passwordPolicy": {
-      "title": "Chính sách mật khẩu",
-      "description": "Quy tắc mới áp dụng khi tạo, đổi hoặc đặt lại mật khẩu. Đăng nhập qua tổ chức bên ngoài giữ chính sách của nhà cung cấp."
+      "title": "Chính sách mật khẩu"
     }
   },
   "payFormula": {
