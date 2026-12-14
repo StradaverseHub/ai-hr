@@ -4,7 +4,8 @@ import { aiManagementHref } from '../sections';
 import { AiProviderScreen } from '@/app/admin/ai/provider-screen';
 import { AiManagementScreen, type AiManagementSearch } from '../screen';
 
-/** Provider and key setup, moved here from Administration › AI (which now forwards to this page). */
+/** The AI provider page, moved here from Administration › AI (which now forwards to this page). Since AI-native S8 it
+ * shows that AI HR provides the AI and asks for no key; the group-administrator guard is unchanged. */
 export default async function AiManagementProviderPage({searchParams}:{searchParams:Promise<AiManagementSearch>}) {
   const session = await requireAdmin();
   // A company administrator passes requireAdmin but holds no tenant-wide provider authority; the

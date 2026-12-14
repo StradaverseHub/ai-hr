@@ -2,6 +2,7 @@
 import { vi } from 'vitest';
 import type { SessionContext } from '../db/client';
 import { openrouterAdapter } from '../lib/ai/providers/openrouter';
+import { stubOperatorAiAccount } from './helpers/operator-ai-account';
 
 let activeTransport: {draft: typeof openrouterAdapter.generate; conversation: typeof openrouterAdapter.converse} | undefined;
 export function isSyntheticProviderTransportInstalled() {
@@ -28,27 +29,24 @@ export function syntheticProviderTransport() {
   return transport;
 }
 export const syntheticConsent = { provider: 'openrouter', review: { version: 1, accountDefaultsReviewed: true, externalProcessingReviewed: true }, syntheticProbeConsent: true } as const;
-export async function syntheticConsentFor(ctx: SessionContext) {
-  const { withTenant } = await import('../db/client');
-  const { providerCandidatesTx } = await import('../core/ai-provider-readiness');
-  const candidate = await withTenant(ctx, async tx => (await providerCandidatesTx(tx, ctx))[0]);
-  if (!candidate) throw Error('Missing actual fixture candidate');
-  return { ...syntheticConsent, candidateId: candidate.id, candidateVersion: candidate.version };
+/** AI-native S8: a company candidate can no longer be saved, so the consent names fixed fictional candidate ids.
+ * It is still a well-formed consent: evaluation validates it first, then refuses on the server ('unavailable'). */
+export const SYNTHETIC_CANDIDATE = Object.freeze({ id: '00000000-0000-4000-8000-0000000005a1', version: '00000000-0000-4000-8000-0000000005a2' });
+export async function syntheticConsentFor(_ctx: SessionContext) {
+  return { ...syntheticConsent, candidateId: SYNTHETIC_CANDIDATE.id, candidateVersion: SYNTHETIC_CANDIDATE.version };
 }
+/** AI-native S8: attempts the retired candidate evaluation with a valid consent and the synthetic transport
+ * installed. The server refuses (AiProviderReadinessError 'unavailable') before any transport call or spend. */
 export async function evaluateSyntheticCandidate(ctx: SessionContext) {
   const { evaluateProviderCandidate } = await import('../core/ai-provider-readiness');
-  const {withTenant}=await import('../db/client');
-  const {providerCandidatesTx}=await import('../core/ai-provider-readiness');
-  const candidate=await withTenant(ctx,async tx=>(await providerCandidatesTx(tx,ctx))[0]);
-  if(!candidate)throw Error('Missing actual synthetic spend candidate');
-  const {installSyntheticSpendCapability}=await import('./ai-spend-fixture');
-  const ceiling=await installSyntheticSpendCapability(ctx,{provider:'openrouter',model:candidate.model}),mock=syntheticProviderTransport();
+  const mock = syntheticProviderTransport();
   try { return await evaluateProviderCandidate(ctx, await syntheticConsentFor(ctx)); }
-  finally { mock.restore();ceiling.restore(); }
+  finally { mock.restore(); }
 }
-export async function activateSyntheticCandidate(ctx: SessionContext) {
-  const { setActiveProvider } = await import('../core/ai-config');
-  const result = await evaluateSyntheticCandidate(ctx);
-  await setActiveProvider(ctx, { provider: 'openrouter', evaluationReceipt: result.receipt });
-  return result;
+/** AI-native S8: a company no longer activates its own OpenRouter candidate. This now sets AI HR's operator
+ * OpenRouter account (server configuration) with the stated model and approved routing, which is what every
+ * call then uses. Undo with vi.unstubAllEnvs(). */
+export function activateSyntheticCandidate(_ctx: SessionContext, account: Readonly<{ model?: string; allowedProviders?: readonly string[]; apiKey?: string }> = {}) {
+  stubOperatorAiAccount({ provider: 'openrouter', model: account.model ?? 'fictional/model', allowedProviders: account.allowedProviders ?? ['approved-a'],
+    ...(account.apiKey ? { apiKey: account.apiKey } : {}) });
 }

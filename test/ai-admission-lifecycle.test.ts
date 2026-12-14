@@ -11,19 +11,19 @@ vi.mock('../lib/ai/provider-privacy-request', async importActual => {
 
 /** Authored UNRUN: actual app-role admission/settlement hooks, fictional adapter; no provider API. */
 import {eq,sql} from 'drizzle-orm';
-import {afterAll,beforeAll,beforeEach,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,expect,it,vi} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
-import {aiModelRun,aiProviderConfig} from '../db/schema';
+import {aiModelRun} from '../db/schema';
 import {resolveActiveAiConfig} from '../core/ai-config';
 import {withAiAdmissionCheck,withAiAdmissionLifecycle} from '../core/ai-governance';
-import {encryptSecret} from '../lib/ai/crypto';
 import {generateDraft} from '../lib/ai';
 import {openrouterAdapter} from '../lib/ai/providers/openrouter';
-import {readOpenRouterOptions} from '../lib/ai/providers/openrouter-configuration';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 let b:Base;const ctx=():SessionContext=>({...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]});
-beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-lifecycle-secret-01234567890123456789');await migrateTestDb();});beforeEach(async()=>{await resetDb();b=await seedBase();});afterAll(async()=>{await closeAll();vi.unstubAllEnvs();});
-async function config(){await owner.db.insert(aiProviderConfig).values({tenantId:b.tenantId,provider:'openrouter',model:'fictional/model',providerOptions:readOpenRouterOptions({version:1,routing:{allowedProviders:['approved-a']}}) as unknown as Record<string,unknown>,apiKeyCiphertext:encryptSecret('fictional-lifecycle-key',b.tenantId),keyLast4:'-key',isActive:true});return(await withTenant(ctx(),tx=>resolveActiveAiConfig(tx,ctx(),'pay_rule_draft')))!;}
+beforeAll(migrateTestDb);beforeEach(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-lifecycle-secret-01234567890123456789');await resetDb();b=await seedBase();});afterEach(()=>{vi.unstubAllEnvs();});afterAll(async()=>{await closeAll();vi.unstubAllEnvs();});
+// AI-native S8: AI HR's operator account (server configuration), not a stored company key.
+async function config(){stubOperatorAiAccount({provider:'openrouter',model:'fictional/model',apiKey:'fictional-lifecycle-key',allowedProviders:['approved-a']});return(await withTenant(ctx(),tx=>resolveActiveAiConfig(tx,ctx(),'pay_rule_draft')))!;}
 it('composes source checks/hooks and exposes only the actual own pending run inside its admission transaction, then exact settlement',async()=>{
  const calls:string[]=[],base=await config();let runId='';
  let cfg=withAiAdmissionLifecycle(base,'pay_rule_draft',{async admitted(tx,event){calls.push('first');runId=event.runId;const [r]=await tx.execute<{state:string;user_id:string}>(sql`select state,user_id from ai_model_run where id=${event.runId}::uuid`);expect(r).toMatchObject({state:'pending',user_id:b.adminUserId});expect(event.request.operation).toBe('draft');},async settled(tx,event){calls.push('settled');const [r]=await tx.execute<{state:string}>(sql`select state from ai_model_run where id=${event.runId}::uuid`);expect(r.state).toBe('completed');expect(event.actualTokens).toBeNull();expect(event.accounting.openrouterAccountCostCredits).toBeNull();}});
