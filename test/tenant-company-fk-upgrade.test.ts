@@ -2029,7 +2029,6 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.ai_agent_run_mine(timestamp with time zone,uuid,integer)',app:true},
    {fn:'app.ai_agent_run_redact(uuid)',app:true},
    {fn:'app.ai_agent_run_cancel(uuid)',app:true},
-   {fn:'app._ai_agent_row_decided(jsonb)',app:false},
    {fn:'app.ai_agent_run_admin(uuid,timestamp with time zone,uuid,integer)',app:true},
    {fn:'app.ai_change_review_prepare_acting(jsonb,text,text,text,jsonb)',app:true},
    {fn:'app._ai_change_review_run_record(uuid)',app:false},

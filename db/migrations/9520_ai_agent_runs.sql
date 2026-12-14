@@ -1287,32 +1287,27 @@ CREATE POLICY teras_task_memory_not_acting ON public.teras_task_memory AS RESTRI
 -- or rejected, or a decider column is filled (runner database review of 15 December 2026, items 3 and 4). So a system
 -- decision inside an agent's step is refused too (a cancellation its leave type approves at once; an edit of a request
 -- one approver has already cleared): it fails closed (ADR build adjustment 27).
-CREATE FUNCTION app._ai_agent_row_decided(p_row jsonb) RETURNS boolean
- LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
- SELECT coalesce(p_row->>'status' IN ('approved','rejected'),false)
-  OR EXISTS(SELECT 1 FROM unnest(ARRAY['decided_by_employment_id','decided_by_user_id','decided_by','approved_by','approved_by_user_id',
-   'rejected_by']) c WHERE p_row->>c IS NOT NULL)
-$$;
---> statement-breakpoint
-REVOKE ALL ON FUNCTION app._ai_agent_row_decided(jsonb) FROM PUBLIC,ai_hr_app;
---> statement-breakpoint
+-- The check is in the trigger itself and calls no function of this file: the application role runs it while acting, and
+-- executes no private helper (as in app.ai_agent_person_only).
 CREATE FUNCTION app.ai_agent_no_decision() RETURNS trigger
  LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE o jsonb;n jsonb;
+DECLARE o jsonb;n jsonb;o_decided boolean;n_decided boolean;
+ deciders CONSTANT text[]:=ARRAY['decided_by_employment_id','decided_by_user_id','decided_by','approved_by','approved_by_user_id','rejected_by'];
 BEGIN
  IF nullif(current_setting('app.ai_agent_acting',true),'') IS NULL THEN RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;END IF;
  IF TG_ARGV[0]='decided' THEN
-  IF TG_OP<>'INSERT' THEN o:=to_jsonb(OLD);END IF;
-  IF TG_OP<>'DELETE' THEN n:=to_jsonb(NEW);END IF;
+  IF TG_OP<>'INSERT' THEN o:=to_jsonb(OLD);
+   o_decided:=coalesce(o->>'status' IN ('approved','rejected'),false) OR EXISTS(SELECT 1 FROM unnest(deciders) c WHERE o->>c IS NOT NULL);END IF;
+  IF TG_OP<>'DELETE' THEN n:=to_jsonb(NEW);
+   n_decided:=coalesce(n->>'status' IN ('approved','rejected'),false) OR EXISTS(SELECT 1 FROM unnest(deciders) c WHERE n->>c IS NOT NULL);END IF;
   IF TG_OP='DELETE' THEN
-   IF NOT app._ai_agent_row_decided(o) THEN RETURN OLD;END IF;
+   IF NOT o_decided THEN RETURN OLD;END IF;
   ELSIF TG_OP='INSERT' THEN
-   IF NOT app._ai_agent_row_decided(n) THEN RETURN NEW;END IF;
-  ELSIF NOT app._ai_agent_row_decided(o) AND NOT app._ai_agent_row_decided(n) THEN RETURN NEW;
+   IF NOT n_decided THEN RETURN NEW;END IF;
+  ELSIF NOT o_decided AND NOT n_decided THEN RETURN NEW;
   -- A decided row may change only where its decision does not: the same status and the same deciders.
-  ELSIF app._ai_agent_row_decided(o) AND n->'status' IS NOT DISTINCT FROM o->'status'
-   AND NOT EXISTS(SELECT 1 FROM unnest(ARRAY['decided_by_employment_id','decided_by_user_id','decided_by','approved_by','approved_by_user_id',
-    'rejected_by']) c WHERE n->c IS DISTINCT FROM o->c) THEN RETURN NEW;
+  ELSIF o_decided AND n->'status' IS NOT DISTINCT FROM o->'status'
+   AND NOT EXISTS(SELECT 1 FROM unnest(deciders) c WHERE n->c IS DISTINCT FROM o->c) THEN RETURN NEW;
   END IF;
  END IF;
  RAISE EXCEPTION 'An agent never decides a routed approval' USING ERRCODE='42501';

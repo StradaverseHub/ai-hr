@@ -800,7 +800,13 @@ describe('an agent\'s edit under acting (database review D4)',()=>{
    if(!preview.allowed)return 'refused: '+preview.code;
    await EDIT_OWN_REQUEST_STEPS.commit(tx,step.ctx,input,{reviewedDigest:preview.reviewedDigest,review:preview.review});
    return 'written';
-  }).catch((error:unknown)=>pgCode(error)??String((error as Error)?.message??error)));
+  }).catch((error:unknown)=>{
+   // The code and the database's own message, so a refusal by the guard is told from any other 42501.
+   const e=error as {message?:unknown;cause?:{message?:unknown}}|null;
+   const text=String(e?.cause?.message??e?.message??error);
+   const found=pgCode(error);
+   return found?found+' '+text:text;
+  }));
   return done.result;
  }
  it('rebuilds an undecided chain of a multi-step company, and refuses once a step is decided, leaving the request as it was',async()=>{
@@ -834,7 +840,7 @@ describe('an agent\'s edit under acting (database review D4)',()=>{
   await owner.client`update public.leave_approval_step set status='approved',decided_by_employment_id=${boss.employmentId}::uuid,decided_at=now()
    where id=${rebuilt[0].id}::uuid`;
   const later=nextDay();
-  expect(await actingEdit(editor,mandateId,{leaveRequestId,startDate:later,endDate:later})).toBe('42501');
+  expect(await actingEdit(editor,mandateId,{leaveRequestId,startDate:later,endDate:later})).toMatch(/^42501 .*An agent never decides a routed approval/);
   expect((await stepsOfRequest(leaveRequestId)).map(step=>[step.id,step.status])).toEqual(rebuilt.map((step,i)=>[step.id,i===0?'approved':'pending']));
   const [kept]=await owner.client`select to_char(start_date,'YYYY-MM-DD') as start,status::text as status from public.leave_request where id=${leaveRequestId}::uuid`;
   expect(kept).toEqual({start:moved,status:'pending'});
