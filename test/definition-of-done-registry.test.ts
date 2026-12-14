@@ -54,7 +54,10 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // change (361/350/232/4/344 then). See docs/adr/2026-12-04-business-unit-owned-by-organization-page.md, "Reversed".
 // Board a9cfdca9 (Role / User Groups page, pending owner decision): page:/admin/security-center/roles, +1 entry
 // (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside the other Security Center pages.
-const CEILING={entries:363,semantic:352,guide:232,readiness:4,corpus:346} as const;
+// Board 0364a272 (owner decision, 14 December 2026, "List like siblings"): one recorded exception, +1 entry
+// (page:/admin/settings/organisation-names, semantic+guide+corpus), beside the other System Settings pages. Its semantic read
+// would be a new AI guidance purpose, which the standing staging approval does not cover.
+const CEILING={entries:364,semantic:353,guide:233,readiness:4,corpus:347} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){
