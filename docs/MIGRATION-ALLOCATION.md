@@ -1,3 +1,21 @@
+# Board a8305c22: Security Center Search Error ID, 14 December 2026
+
+Reserve `9090_error_record`, journal index `12490`, timestamp `1795495009090`, SQL SHA-256
+`667605048e04977e4fe9659dbe734b69cbac55e03550b7e4311ef0e8e48ffbaf`. Allocated above main's `8940` watermark and the open
+reservations recorded in the shared notes for this batch (8950–9050 on open branches, 9070 for board 5932fc04); a branch
+that lands first moves this one only if it takes the same number. Admission must recheck both installations' watermarks,
+ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Two new owner-only tables, `app.error_record` (unique per tenant and Error ID) and `app.error_record_note`
+(append-only), with row security on, no policy and no application grant, and a guard trigger that refuses any change to
+a record's original columns and any note update. Definers granted to the application: `app.error_record_capture`
+(the failing request's own tenant transaction; person, employment and company derived from the account),
+`app.error_record_own_id` (the caller's own page error in the last 15 minutes), and, for group administrators only
+(`app.error_record_reader_assert`, 42501 otherwise), `app.error_record_page`, `_count`, `_modules`, `_detail`, `_notes`
+and `app.error_record_review` (status change writes a status note and an `error-record.status-changed` event; a note
+writes `error-record.note-added` without its text). No change to existing tables, policies, grants or data; no
+retention job (open owner question). This entry carries no deployment authority.
+
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256

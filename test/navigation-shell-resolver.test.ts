@@ -53,7 +53,8 @@ describe('shared shell policy preserves the pre-extraction visibility contract',
     expect(landing({canConfigureAccess:true})).toBe('/admin/security-center');
     expect(security({isAdmin:true,canAdministerSecurity:true})).toEqual(['/admin/users','/admin/users/function-access']);
     expect(landing({isAdmin:true,canAdministerSecurity:true})).toBe('/admin/security-center');
-    expect(security({isAdmin:true,canProvisionUsers:true})).toEqual(['/admin/users/create','/admin/users/invite']);
+    // Board a8305c22: Search Error ID follows the group-administration (provisioning) capability.
+    expect(security({isAdmin:true,canProvisionUsers:true})).toEqual(['/admin/users/create','/admin/users/invite','/admin/security-center/errors']);
     expect(landing({isAdmin:true,canProvisionUsers:true})).toBeNull();
     expect(security({isAdmin:true,canConfigurePasswordPolicy:true})).toEqual(['/admin/security-center/password-policy']);
     expect(landing({isAdmin:true,canConfigurePasswordPolicy:true})).toBeNull();
@@ -62,10 +63,10 @@ describe('shared shell policy preserves the pre-extraction visibility contract',
     // Security administration without the outer administration boundary shows no page, so no landing either.
     expect(security({canAdministerSecurity:true})).toEqual([]);expect(landing({canAdministerSecurity:true})).toBeNull();
     expect(security({canConfigureAccess:true,canProvisionUsers:true,canConfigurePasswordPolicy:true})).toEqual([
-      '/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users/create','/admin/users/invite',
+      '/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users/create','/admin/users/invite','/admin/security-center/errors',
     ]);
     expect(security({isAdmin:true,canAdministerSecurity:true,canConfigureAccess:true,canProvisionUsers:true,canConfigurePasswordPolicy:true})).toEqual([
-      '/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite',
+      '/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite','/admin/security-center/errors',
     ]);
   });
 

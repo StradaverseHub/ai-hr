@@ -9,6 +9,8 @@ export const SECURITY_PAGES = [
  {href:'/admin/users/invite',key:'invite',navKey:'inviteUser'},
  {href:'/admin/users',key:'users',navKey:'users'},
  {href:'/admin/security-center/password-policy',key:'passwordPolicy',navKey:'passwordPolicy'},
+ // Board a8305c22: Search Error ID, for group administrators (the same people who manage Password Policy).
+ {href:'/admin/security-center/errors',key:'errors',navKey:'searchErrorId'},
 ] as const;
 /**
  * Board 8fa0a31d (revision 2) — the main menu's Security Center module lists its pages in its fly-out in the reporter's
@@ -16,11 +18,12 @@ export const SECURITY_PAGES = [
  * and Back links. The overview's own cards keep SECURITY_PAGES order. Every page appears here exactly once
  * (test/security-center-navigation.test.ts), so a new page must be placed deliberately.
  */
-export const SECURITY_MENU_ORDER = ['permissions','roles','passwordPolicy','users','functions','create','invite'] as const satisfies readonly (typeof SECURITY_PAGES)[number]['key'][];
+export const SECURITY_MENU_ORDER = ['permissions','roles','passwordPolicy','users','functions','create','invite','errors'] as const satisfies readonly (typeof SECURITY_PAGES)[number]['key'][];
 export const SECURITY_MENU_PAGES = SECURITY_MENU_ORDER.map(key=>SECURITY_PAGES.find(page=>page.key===key)!);
-export type SecurityAvailability = {admin:boolean;configure:boolean;provision:boolean;passwordPolicy?:boolean};
+export type SecurityAvailability = {admin:boolean;configure:boolean;provision:boolean;passwordPolicy?:boolean;errors?:boolean};
 export function securityDestinationAllowed(href:string, access:SecurityAvailability):boolean {
  if(href==='/admin/security-center/password-policy')return access.passwordPolicy===true;
+ if(href==='/admin/security-center/errors')return access.errors===true;
  if(href===SECURITY_CENTER)return access.admin||access.configure;
  if(href==='/admin/users/access'||href==='/admin/security-center/roles')return access.configure;
  if(href==='/admin/users/create'||href==='/admin/users/invite')return access.provision;

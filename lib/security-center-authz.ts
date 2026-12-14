@@ -5,7 +5,7 @@ import {isAdmin,isGroupAdmin,requireAdmin} from '@/lib/authz';
 import {canConfigureAccess} from '@/core/access-configuration-editor';
 export async function requireSecurityCenter(){
  const session=await getSession();
- const access={admin:isAdmin(session),configure:await canConfigureAccess(session),provision:isGroupAdmin(session),passwordPolicy:isGroupAdmin(session)&&internalSelected()};
+ const access={admin:isAdmin(session),configure:await canConfigureAccess(session),provision:isGroupAdmin(session),passwordPolicy:isGroupAdmin(session)&&internalSelected(),errors:isGroupAdmin(session)};
  if(!access.admin&&!access.configure)redirect('/');
  return {session,access};
 }
