@@ -29,5 +29,5 @@
  "8970_leave_approval_cc.sql": "test/leave-approval-cc-8970-policy-timing.test.ts",
  "8990_leave_approval_rules.sql": "test/leave-approval-rules-8990-policy-timing.test.ts",
  "9010_reward_access_single_owner.sql": "test/reward-access-9010-policy-timing.test.ts",
- "9050_access_workforce_company_fast_path.sql": "test/access-workforce-company-fast-path.test.ts"
+ "9130_access_workforce_company_fast_path.sql": "test/access-workforce-company-fast-path.test.ts"
 }

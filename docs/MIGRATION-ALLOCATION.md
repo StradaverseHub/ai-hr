@@ -1,12 +1,13 @@
 # ADR access-primitive sweep Part 1.1: precomputed fast path inside `app.access_workforce_company`, 14 December 2026
 
-Reserve `9050_access_workforce_company_fast_path`, journal index `12450`, timestamp `1795495009050`, SQL SHA-256
-`80375567f7b0d90efddd825417ef7061d18f74ddb5398bc60cd51b06bd5255ef`. Built on main `70789c6d90`, whose journal ends at
-`8910_overtime_line_quantity` (index `12310`). Competing reservations on other open branches: `8920` to `8970`, `9001` to
-`9006`, `9010` and `9030`; 9050 sits above all of them. Rebased 14 December 2026 onto the seven-item staging release `f325e26836`, whose journal ends at
-`9030_alliance_payment_settings` (index `12430`); 9050 applies after it, and `9070` / `9090` follow 9050. Admission must recheck both installations' watermarks, ordered
-applied hashes and every competing reservation: a lower number arriving after 9050 is applied would be silently skipped.
-Applies as the restricted owner.
+Reserve `9130_access_workforce_company_fast_path`, journal index `12530`, timestamp `1795495009130`, SQL SHA-256
+`bf453c363726a00b38784c5715da871fb1b23c781c51e044202f65f46ba5d067`. Renumbered 14 December 2026 from `9050_access_workforce_company_fast_path` (index
+`12450`, timestamp `1795495009050`, SHA-256 `80375567f7b0d90efddd825417ef7061d18f74ddb5398bc60cd51b06bd5255ef`; never
+installed, released) because board batch 3 landed `9070_reward_data_sets_year` (index `12470`) and
+`9110_reward_budget_sharing` (index `12510`) first; a lower number arriving after them would be silently skipped. Only the
+file name and the header comment changed; the statements are byte-identical to the 9050 reservation. 9130 was free in
+history, open branches and this file (number given by the staging release coordinator). Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
 
 Installs inert. Adds the 7460 read-switch step `workforce_company_access` in mode `legacy` and rewrites only the body of
 `app.access_workforce_company(uuid, text)` (signature, SECURITY DEFINER, STABLE, COST, owner and grants asserted

@@ -315,7 +315,7 @@ export async function installPreSearchMappingOwners(): Promise<() => Promise<voi
   expect(Object.fromEntries(digests.map(row => [row.signature, row.digest]))).toEqual(Object.fromEntries(
     [...SEARCH_MAPPING_PREDECESSORS.map(([signature, , , digest]) => [signature, digest]), ['app.company_org_mapping_at(date)', MAPPING_AT_DIGEST]]));
   return async () => {
-    // Access sweep Part 1.1 (9050) rewrote app.access_workforce_company's body (same answers and attributes) and kept the
+    // Access sweep Part 1.1 (9130) rewrote app.access_workforce_company's body (same answers and attributes) and kept the
     // previous one byte for byte as app.access_workforce_company_legacy. 5121's guard pins the body it was written
     // against, so the replay runs with that body in place, and the installed definition is put back afterwards.
     const [installed] = await owner.client<{current: string; legacy: string | null}[]>`

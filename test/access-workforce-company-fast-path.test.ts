@@ -1,4 +1,4 @@
-/** Access-primitive sweep Part 1.1 (migration 9050, docs/adr/2026-12-14-access-primitive-sweep.md):
+/** Access-primitive sweep Part 1.1 (migration 9130, docs/adr/2026-12-14-access-primitive-sweep.md):
  * app.access_workforce_company answers from 7210's precomputed rows when the 7460 step 'workforce_company_access'
  * serves the session, and runs its previous body otherwise.
  *
@@ -19,7 +19,7 @@
  *    and the nightly check hand the step to it;
  *  - a deterministic per-call buffer bound, and the previous body failing it (the negative control); and the
  *    migration's access-rule timing (policy-rewrite-evidence.json): a reader calling the function once per row over
- *    the fixture's 1,000 employments joined to their people, old and new body, EXPLAIN ANALYZE (POLICY_TIMING_9050). */
+ *    the fixture's 1,000 employments joined to their people, old and new body, EXPLAIN ANALYZE (POLICY_TIMING_9130). */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -133,7 +133,7 @@ beforeAll(async()=>{
 },600_000);
 afterAll(async()=>{try{await setStep('legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;}finally{await teardownFixture();}});
 
-describe('access_workforce_company fast path (9050)',()=>{
+describe('access_workforce_company fast path (9130)',()=>{
  it('installs inert, keeps every attribute callers and the planner see, and assembles the body from the reviewed branches',async()=>{
   const[step]=await owner.client<{mode:string}[]>`select mode from payroll_read_access_control where step=${STEP}`;
   expect(step.mode).toBe('legacy');
@@ -174,15 +174,15 @@ describe('access_workforce_company fast path (9050)',()=>{
  },600_000);
 
 
- it('pins what the fast path relies on (a change to any of these must revisit 9050)',async()=>{
-  const migration=readFileSync('db/migrations/9050_access_workforce_company_fast_path.sql','utf8');
+ it('pins what the fast path relies on (a change to any of these must revisit 9130)',async()=>{
+  const migration=readFileSync('db/migrations/9130_access_workforce_company_fast_path.sql','utf8');
   const pinned=[...migration.matchAll(/\('(app\.[a-z_]+\([a-z_,\[\]]*\))','([0-9a-f]{32})'\)/g)].map(m=>({fn:m[1],md5:m[2]}));
   // Not vacuous: the 7210/7460 functions, the live rules 7210 mirrors, and the maintenance trigger functions.
   expect(pinned.length).toBe(32);
   for(const fn of ['app.has_role_for(text,uuid)','app.access_effective_company_verify(uuid)','app.access_effective_company_role_changed()','app.payroll_read_access_retrust(text,uuid)'])
    expect(pinned.map(p=>p.fn),fn).toContain(fn);
   for(const p of pinned){
-   // 9050 adds one line to the generic comparison (checked in the first test); every other pin is as installed.
+   // 9130 adds one line to the generic comparison (checked in the first test); every other pin is as installed.
    if(p.fn==='app.payroll_read_access_compare(text,uuid)')continue;
    const[row]=await owner.client<{md5:string}[]>`select md5(prosrc) as md5 from pg_proc where oid=to_regprocedure(${p.fn})`;
    expect(row?.md5,p.fn).toBe(p.md5);
@@ -241,7 +241,7 @@ describe('access_workforce_company fast path (9050)',()=>{
   // A restructure published for tomorrow ends the stored window then; on its effective day the stored answer is
   // outside its window, so the previous body serves until the window is recomputed.
   const[run]=await owner.client<{id:string}[]>`insert into company_organisation_run(tenant_id,kind,effective_on,state,company_ids,authority_company_ids,mapping,source_epoch,digest,requested_by,published_at)
-   values(${b.tenantId}::uuid,'restructure',${day(1)}::date,'published',${`{${a1}}`}::uuid[],${`{${a1}}`}::uuid[],'{}'::jsonb,0,'fictional-restructure-9050',${b.adminUserId}::uuid,now()) returning id`;
+   values(${b.tenantId}::uuid,'restructure',${day(1)}::date,'published',${`{${a1}}`}::uuid[],${`{${a1}}`}::uuid[],'{}'::jsonb,0,'fictional-restructure-9130',${b.adminUserId}::uuid,now()) returning id`;
   await owner.client`insert into company_organisation_mapping(run_id,tenant_id,company_id,parent_company_id) values(${run.id}::uuid,${b.tenantId}::uuid,${a1}::uuid,${beta}::uuid)`;
   const dayBefore=await expectEquivalent('restructure published, effective tomorrow');
   await owner.client.begin(async tx=>{
@@ -352,7 +352,7 @@ describe('access_workforce_company fast path (9050)',()=>{
  },900_000);
 
 
- it('holds a deterministic per-call buffer bound (the previous body fails it), and times a per-row reader at scale (POLICY_TIMING_9050)',async()=>{
+ it('holds a deterministic per-call buffer bound (the previous body fails it), and times a per-row reader at scale (POLICY_TIMING_9130)',async()=>{
   const BOUND_MISS=14,BOUND_HIT=32;
   /** Shared buffers per call over all 70 companies, second run (the first warms the function's cached plan). */
   const perCall=async(ctx:SessionContext)=>withTenant(ctx,async tx=>{
@@ -387,7 +387,7 @@ describe('access_workforce_company fast path (9050)',()=>{
    readerFast=await reader(actors['group administrator']);
   }finally{await setStep('legacy');}
   console.log(`[access-workforce-company] per call (shared buffers, µs) legacy ${JSON.stringify(legacy)} fast ${JSON.stringify(fast)}`);
-  console.log(`POLICY_TIMING_9050 ${JSON.stringify({reader:'employment join person, group administrator',legacy:readerLegacy,fast:readerFast})}`);
+  console.log(`POLICY_TIMING_9130 ${JSON.stringify({reader:'employment join person, group administrator',legacy:readerLegacy,fast:readerFast})}`);
   // A session with no row for the company (69 of the leaf administrator's 70, all of a non-administrator's) is one
   // lookup; a covered company adds the session checks.
   for(const label of ['leaf administrator','employee','manager'])expect(fast[label].buffers,label).toBeLessThanOrEqual(BOUND_MISS);

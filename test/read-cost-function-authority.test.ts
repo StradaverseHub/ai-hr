@@ -9,7 +9,7 @@
  * new entry fails: new readers use a set-based form. An entry no longer found fails until it is removed, so the list
  * only shrinks as the sweep converts callers. The access functions' own bodies are not listed, nor is an access
  * function's private previous body `app.<access function>_legacy` that a read-switch step keeps as its comparison's
- * reference side (ADR Part 3.1; first used by 9050), while no request path, policy or reader can reach it:
+ * reference side (ADR Part 3.1; first used by 9130), while no request path, policy or reader can reach it:
  * rc.privateLegacyBodies states the conditions, and a canary below shows that a reachable one is still listed. The
  * parsers are functionBodyPrimitiveCalls and bodyCallsFunction, with fixtures in test/read-cost-ratchets.test.ts. The observed list is printed as one
  * `READ_COST_FUNCTION_AUTHORITY [json]` line. */
@@ -98,7 +98,7 @@ describe('database functions: direct calls of per-row access functions only shri
    found:['app.can_admin_perfcomp_for_legacy(uuid) | has_role_for','app.payroll_history_self_issued_legacy(uuid) | has_role_for',
     'app.read_cost_legacy_canary_reader(uuid) | is_admin_for','app.visible_employment_ids_legacy(uuid) | has_role_for'],
    own:['app.admin_company_ids_legacy(uuid)']});
-  // The real one (9050): private, compared by an owner-only function, not listed.
+  // The real one (9130): private, compared by an owner-only function, not listed.
   const {own}=await inventory(owner.client);
   expect([...own].sort()).toEqual(['app.access_workforce_company_legacy(uuid,text)']);
  });

@@ -1,4 +1,5 @@
--- Allocated 14 December 2026 (docs/MIGRATION-ALLOCATION.md): 9050_access_workforce_company_fast_path, idx 12450, when 1795495009050.
+-- Allocated 14 December 2026 (docs/MIGRATION-ALLOCATION.md): 9130_access_workforce_company_fast_path, idx 12530, when 1795495009130
+-- (renumbered from 9050 / 12450 / 1795495009050, never installed, after 9070 and 9110 landed first; statements unchanged).
 --
 -- Access-primitive sweep, Part 1.1 (docs/adr/2026-12-14-access-primitive-sweep.md; the owner approved building it on
 -- 14 December 2026, "Approve both"): a fast path inside app.access_workforce_company(company, capability) that answers
