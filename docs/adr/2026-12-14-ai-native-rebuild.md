@@ -1432,3 +1432,74 @@ agent could read outside its company or confirm a card. The design reduces this 
 
 `9520_ai_agent_runs`, journal index 12920, timestamp `1795495009520`, is reserved provisionally in
 `docs/MIGRATION-ALLOCATION.md`. It carries no deployment authority.
+
+### Build adjustments (S4 build, 15 December 2026)
+
+The build follows the design above with these changes. Each was made because the design's version could not be built
+as written against the merged S3 (PR 493, `d862e06f62`) or the protected source, or because a review asked for it.
+
+**S3 change requests.** Option chosen: **fold into 9510 in place.** 9510 has been applied nowhere, so items 1 to 3 and
+7 to 8 above, and the S3 re-review notes, change its SQL directly rather than through drift-guarded restatements in
+9520. Its SHA-256 is re-pinned in `test/helpers/approved-upgrade.ts` and `docs/MIGRATION-ALLOCATION.md`
+(`43625a47…`). Item 4: the agent-principal mandate branch of the person prepare is kept, refusing. The coordinator's
+re-review items are in the same commit: `openChangeAsApprover` runs the server's `aiGateTx` before
+`openChangeReviewAsApproverTx`; a confirm from an old tab (a record the same person already decided) answers an
+unrecorded `reopen`; only an `AiAllowanceError` whose reason is `paused` is recorded as `ai_stopped`, any other reason
+answers `try_later` and records nothing; the Access rule is written on `ChangeOwnerSteps.lockTx`, and the stale
+comments in `record.ts` and 9510 are corrected. A non-mandate card keeps S3's guarantee that only a person confirms it.
+
+**Migration 9520.**
+
+1. *Mandate companies* are a `company_ids uuid[]` column on `teras_mandate` (1 to 71 entries, CHECKed with the
+   contracts), not a `public.teras_mandate_company` table. A run reads its mandate in one row; erasure is unchanged.
+2. *No `bulk_job_kind` row, handler registration or lane change.* `core/bulk-job-lanes.ts` is in the provider-data
+   closure, and the resume tick needs a scheduler that S7 owns. The `ai_agent_run` handler, admission and resume tick
+   are built and tested here (tests insert the kind row inside the test); S7 adds the kind row, registers the handler in
+   the `default` lane and schedules the resume tick. Until then no installation can enqueue an agent run.
+3. *`core/mandates/*` is not edited* (provider-data closure). The agent-mandate grant is the definer
+   `app.ai_agent_mandate_grant`, called by `core/agent-run/grant.ts`. The existing `revokeMandate` revokes an agent
+   mandate (it is generic); the existing `renewMandate` refuses one (its job type is not a work job type), so an agent
+   mandate is renewed by a new grant.
+4. *The release gate is twice off.* `app.ai_agent_release_gate` holds one row, `do_it_enabled=false`; only the
+   owner's own session (never a definer, never the application) changes it, and the acting commit refuses (0A000) while
+   it is off. In code, the runner passes no dial: a mandate step runs at `PHASE_ZERO_DIAL`, whose rule never answers
+   "do it". `test/agent-run-dormancy.test.ts` proves both, and turns the gate on only inside its own transaction.
+5. *Five acting record definers*, not four: prepare, nominate, lock, commit and close, matching S3's split of
+   nomination from the row lock. Close only ever closes the run's own prepared "do it" (refused or expired); "ask me"
+   and "send to approver" cards are the person's to decide and otherwise expire through the retention runner.
+6. *The administrator reader* uses `app.access_workforce_companies('workforce.view')`, as 9510's administrator reader
+   does, instead of `admin_company_ids()`, so both administrator views of agent work answer the same scope.
+7. *The event attribution trigger is SECURITY DEFINER*: `app.ai_agent_acting()` is not executable by the application
+   role. Outside an acting session it changes nothing, except that it refuses a forged mandate attribution.
+8. *Person-only and decided-state triggers read the setting itself*, so a table another role writes cannot fail on
+   execute privilege; a present but invalid acting value is refused wherever it is checked in full.
+9. *Indexes* carry `id` for keyset paging: grantor, company and tenant-newest pages each have their own index, plus the
+   resume partial index and two partial indexes on `app.ai_change_review` (by run; by mandate and time, for admission).
+
+**Runner.**
+
+10. *"Do it" commits in the run's next unit*, as its own planned step (`commit`), never in the unit that prepared it, so
+    a lease loss between the two leaves a sealed record that the next holder commits or closes.
+11. *Gate closed.* When the commit finds the release gate off, the run ends `refused` with reason `gate_closed` and the
+    record is left to expire (15 minutes). It does not fall back to asking: the same intent cannot be prepared twice
+    in one run.
+12. *Reads run in the fixed tools' own transaction* (a tool session opened for the grantor narrowed to the run's
+    company), bracketed by two fenced transactions: the step is planned before, and recorded after. The input's
+    subject is checked before the read (one statement) and the output's subjects after it; a read whose record or
+    subject check fails is withheld from the planner (fail closed).
+13. *A step guard's own refusal* (a revoked mandate, a retired agent, a stop switch, a limit, a lost lease) is not a
+    record refusal: it ends the commit as a fault, and the runner then closes the record through
+    `closeMandateContractChange` with `mandate_ended`, `ai_stopped` or `access_changed` (nothing for a lost lease, whose
+    next holder decides).
+14. *Outcome records* are written by the runner after each committed change and once per run (summary), each in its
+    own short transaction under a per-mandate lock with an existence check; the kind's `settle` writes any that are
+    missing, so a crash between the change and its outcome record never loses one.
+
+**Open owner questions.** The S4 decisions 1 to 14 above are recommendations until the owner rules. Two more came from
+the build:
+
+15. A system auto-approval that writes a decided routed step inside an agent's step (for example a leave type that
+    approves itself) is refused by the decided-state guard. Recommendation: accept in phase 0 (it fails closed) and
+    revisit when a skill needs it.
+16. An agent mandate is renewed by a new grant, not by `renewMandate` (point 3). Recommendation: accept until
+    `core/mandates/*` may change.
