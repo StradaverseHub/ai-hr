@@ -74,7 +74,9 @@ export const CHECKPOINT_REASONS=Object.freeze(['ai_may_not_change','mandate_ende
 export type CheckpointReason=(typeof CHECKPOINT_REASONS)[number];
 export type CheckpointDecision=Readonly<{answer:CheckpointAnswer;reason:CheckpointReason}>;
 
-/** The first row-5 condition that fails, or null when every one holds. `unusual` null counts as unusual. */
+/** The first row-5 condition that fails, or null when every one holds. `unusual` null (not read) counts as unusual
+ * but is named only when it decides: the path reads "unusual" only when every other condition holds, so an unread
+ * value never hides a condition that did fail (outside text, for one). */
 function firstLowRiskFailure(f:CheckpointFacts):(typeof CHECKPOINT_ASK_REASONS)[number]|null{
  if(f.dial!=='do_and_tell')return 'dial_ask_first';
  if(f.alwaysAPerson!==null)return 'always_a_person';
@@ -83,8 +85,9 @@ function firstLowRiskFailure(f:CheckpointFacts):(typeof CHECKPOINT_ASK_REASONS)[
  if(f.movesMoney)return 'moves_money';
  if(f.regulated)return 'regulated';
  if(f.affects==='many')return 'affects_many';
- if(f.unusual!==false)return 'unusual';
+ if(f.unusual===true)return 'unusual';
  if(f.outsideText)return 'outside_text';
+ if(f.unusual===null)return 'unusual';
  return null;
 }
 
@@ -131,7 +134,8 @@ export function parseCheckpointFacts(value:unknown):CheckpointFacts{
 }
 
 /** The closed input domains, in the canonical enumeration order (outermost first). `unusual` is enumerated as false
- * and true only: null behaves exactly as true, which the test proves separately. 147,456 combinations. */
+ * and true only: null gives the answer true gives, and the reason true gives exactly when "unusual" decides (otherwise
+ * the reason false gives), which the test proves separately. 147,456 combinations. */
 export const CHECKPOINT_INPUT_DOMAINS=Object.freeze({
  alwaysAPerson:Object.freeze([null,...CHECKPOINT_ALWAYS_A_PERSON] as const),
  changesControls:Object.freeze([false,true] as const),

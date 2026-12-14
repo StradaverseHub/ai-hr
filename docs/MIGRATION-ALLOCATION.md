@@ -1,7 +1,7 @@
 # AI-native S3: checkpoint and one change path (provisional), 14 December 2026
 
 Provisional `9510_ai_change_review`, journal index `12910`, timestamp `1795495009510`. SQL written in S3a part 1 (SHA-256
-`4b1da423fdb1e712146a11a3e64adf62bb50aa636401e0a959e74ed832259052`; changes until it is applied anywhere, and again if renumbered).
+`edceee2250c502b9d0371d2e31b04dab923e41aa08f9b0899f0a8cc18f59168d`; changes until it is applied anywhere, and again if renumbered).
 Reserved provisionally for branch `claude/ai-native-s3-checkpoint` (built from `claude/ai-native-phase0` at
 `e6cece5dc0`, whose journal ends at `8940_account_access_reasons`, index `12340`). Renumber it above whatever has landed
 at integration, under the owner's decision of 8 December 2026 recorded in the 8690 entry. Competing reservation: the

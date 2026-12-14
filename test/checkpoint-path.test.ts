@@ -36,7 +36,7 @@ async function sentDuring<T>(work:()=>Promise<T>):Promise<{result:T;marks:string
  options.debug=(_connection:number,text:string)=>{seen.push(text.trim().toLowerCase());};
  try{
   const result=await work();
-  const marks=seen.map(text=>/^(begin|start transaction)\b/.test(text)?'begin':/^commit\b/.test(text)?'commit'
+  const marks=seen.map((text):string|null=>/^(begin|start transaction)\b/.test(text)?'begin':/^commit\b/.test(text)?'commit'
    :/^rollback\b/.test(text)&&!/^rollback\s+to\b/.test(text)?'rollback':text.includes('app.ai_change_review_lock(')?'lock'
    :text.includes('app.ai_change_review_close(')?'close':text.includes('app.ai_change_review_complete(')?'complete':null)
    .filter((mark):mark is string=>mark!==null);
@@ -98,7 +98,7 @@ describe('confirm',()=>{
  it.each([
   ['X','the owner\'s exclusive lock'],
   ['S','the AI control check (the owner\'s lock is shared)'],
- ] as const)('serialises a double submit from two connections on %s: one commit, the second sees it',async mode=>{
+ ] as const)('serialises a double submit from two connections on %s (%s): one commit, the second sees it',async(mode,_waitsOn)=>{
   k.lockMode=mode;
   for(const sameKey of [true,false]){
    k.calls.commit=0;

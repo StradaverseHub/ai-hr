@@ -57,6 +57,7 @@ describe('checkpoint rule v1: the table, row by row',()=>{
   ['6: many people',with_({affects:'many'}),'ask_me','affects_many'],
   ['6: unusual',with_({unusual:true}),'ask_me','unusual'],
   ['6: unusual not read counts as unusual',with_({unusual:null}),'ask_me','unusual'],
+  ['6: unusual not read never hides a condition that failed',with_({unusual:null,outsideText:true}),'ask_me','outside_text'],
   ['6: outside text',with_({outsideText:true}),'ask_me','outside_text'],
   ['6: first failure wins, in the written order',with_({dial:'ask_first',undo:false,movesMoney:true}),'ask_me','dial_ask_first'],
   ['7: mandate decision for another decider',with_({run:'mandate_covers',decision:true,holdsAuthority:false,otherDecider:true}),'send_to_approver','other_decider'],
@@ -125,17 +126,25 @@ describe('checkpoint rule v1: safety properties over every combination',()=>{
   expect(checked).toBeGreaterThan(500000);
   expect(violations).toEqual([]);
  });
- it('"unusual" not read behaves exactly as unusual, and is asked for only when it could change the answer',()=>{
-  for(const [i,f] of all.entries()){
-   if(f.unusual!==true)continue;
-   expect(decideCheckpoint({...f,unusual:null})).toEqual(results[i]);
-  }
+ it('"unusual" not read fails closed, names no condition it did not decide, and is asked for only when it could matter',()=>{
+  let decisive=0,silent=0;
   for(const [i,f] of all.entries()){
    if(f.unusual!==false)continue;
-   const needs=checkpointNeedsUnusual(f),unusual=at({...f,unusual:true});
+   const needs=checkpointNeedsUnusual(f),unread=decideCheckpoint({...f,unusual:null}),asUnusual=at({...f,unusual:true});
+   // Asked for exactly when "do it" is otherwise possible.
    expect(needs).toBe(results[i].answer==='do_it');
-   if(!needs)expect(unusual).toEqual(results[i]);
+   // Never "do it", and always the answer of an unusual change.
+   expect(unread.answer).not.toBe('do_it');
+   expect(unread.answer).toBe(asUnusual.answer);
+   if(needs){
+    // It decides: the same answer and reason as an unusual change.
+    expect(unread).toEqual(asUnusual);decisive++;
+   }else{
+    // It does not decide: exactly as if read and not unusual, so the reason names the condition that failed.
+    expect(unread).toEqual(results[i]);silent++;
+   }
   }
+  expect(decisive).toBeGreaterThan(0);expect(silent).toBeGreaterThan(0);
  });
 });
 

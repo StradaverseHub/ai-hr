@@ -619,7 +619,7 @@ CREATE FUNCTION app.ai_change_review_admin(p_company uuid,p_before_created times
   FROM app.ai_change_review r
   WHERE r.tenant_id=(SELECT app.current_tenant_id()) AND (SELECT app.current_user_id()) IS NOT NULL
    AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.principal_snapshot_current()) IS TRUE
-   AND ((SELECT app.is_group_admin()) OR r.company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))))
+   AND ((SELECT app.is_group_admin()) OR r.company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[]))
    AND (p_company IS NULL OR r.company_id=p_company)
    AND (p_before_created IS NULL OR (r.created_at,r.id)<(p_before_created,p_before_id))
   ORDER BY r.created_at DESC,r.id DESC LIMIT least(greatest(coalesce(p_limit,50),1),100)) x
@@ -641,7 +641,7 @@ CREATE FUNCTION app.ai_change_review_card(p_id uuid) RETURNS jsonb
  WHERE r.tenant_id=(SELECT app.current_tenant_id()) AND r.id=p_id AND (SELECT app.current_user_id()) IS NOT NULL
   AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.principal_snapshot_current()) IS TRUE
   AND (r.starter_user_id=(SELECT app.current_user_id()) OR a.approver_user_id IS NOT NULL OR (SELECT app.is_group_admin())
-   OR r.company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))))
+   OR r.company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[]))
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.ai_change_review_card(uuid) FROM PUBLIC;
