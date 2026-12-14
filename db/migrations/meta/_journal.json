@@ -8653,6 +8653,13 @@
       "when": 1795495008940,
       "tag": "8940_account_access_reasons",
       "breakpoints": true
+    },
+    {
+      "idx": 12450,
+      "version": "7",
+      "when": 1795495009050,
+      "tag": "9050_access_workforce_company_fast_path",
+      "breakpoints": true
     }
   ]
 }
