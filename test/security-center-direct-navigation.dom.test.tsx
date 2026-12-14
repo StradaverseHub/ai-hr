@@ -42,12 +42,13 @@ describe('Security Center direct navigation (Atelier, rendered)',()=>{
   expect(crumb.querySelectorAll('a')).toHaveLength(0);
   expect(within(crumb).getByText(en.nav.users)).toHaveAttribute('aria-current','page');
   expect(backLinks()).toEqual([]);expect(document.querySelector(`a[href="${SECURITY_CENTER}"]`)).toBeNull();
+  await captureAiReviewScreenshots(aiReviewDomHtml(document.body),'en','security-flyout-direct-users','real sidebar, breadcrumb and page header; fictional current authority; no authenticated server journey','atelier');
   // Switching pages is the Security Center fly-out, exactly as in Payroll.
   const trigger=screen.getByRole('button',{name:en.nav.securityCenter});if(trigger.getAttribute('aria-expanded')!=='true')fireEvent.click(trigger);
   const panel=screen.getByRole('navigation',{name:en.nav.securityCenter});
   expect(within(panel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite']);
   expect(panel.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe('/admin/users');
-  await captureAiReviewScreenshots(aiReviewDomHtml(document.body),'en','security-flyout-direct-users','real sidebar, breadcrumb and page header; fictional current authority; no authenticated server journey','atelier');
+  await captureAiReviewScreenshots(aiReviewDomHtml(document.body),'en','security-flyout-direct-switch','real sidebar, breadcrumb and page header; fictional current authority; no authenticated server journey','atelier');
  },30_000);
  it('goes back to Users from one person\'s account page, never to a Security Center overview',async()=>{
   route.path=`/admin/users/${person}/account`;shell(await SecurityPageHeader({title:'Account: Fictional Person',back:'users'}));
