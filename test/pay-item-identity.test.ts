@@ -483,15 +483,17 @@ describe('a96d320c rev 2 — the empty-line rules, shared rather than copied', (
   it('Transaction View - History deliberately KEEPS its zero rows, and that is pinned', () => {
     // NOT AN OVERSIGHT, AND NOT A ROW TO TIDY. The reporter asked for empty lines to come off THE
     // PAYSLIP. This panel is the operator's reconciliation grid for a whole run: it is read column-wise
-    // against the neighbouring employees and against the CSV `history-export.ts` writes, and that export
-    // emits Allowance, Overtime and Bonus as FIXED columns. Hiding the rows here would make one
-    // employee's panel a different shape from the next AND put the screen out of step with its own
-    // download. If that judgement is ever reversed, this guard is what makes it a decision rather than
-    // a drift — and the CSV columns have to move with it.
+    // against the neighbouring employees and against the workbook `history-export.ts` writes, which gives
+    // every employee the same columns. Hiding the rows here would make one employee's panel a different
+    // shape from the next. If that judgement is ever reversed, this guard is what makes it a decision
+    // rather than a drift.
     const grid = code('app/payroll/transaction-view/history-table.tsx');
     expect(grid, 'History must not have picked up the payslip row rule by accident').not.toContain('earningRowShown(');
+    // a74c4ba8 — the download now itemises earnings by pay item, in the reporter's order, instead of fixed
+    // Allowance / Overtime / Bonus columns. It still never loses a figure the panel shows: an allowance total its
+    // items do not explain lands in its own "(not itemised)" column, decided by the panel's own reconciled lists.
     const csv = code('app/payroll/transaction-view/history-export.ts');
-    expect(csv, 'the CSV still emits the Allowance column unconditionally').toContain('money(b.allowanceNet)');
+    expect(csv, 'the export falls back to the Allowances figure when its items do not add up').toContain('b.allowanceLines.length ? 0 : b.allowanceNet');
   });
 });
 
