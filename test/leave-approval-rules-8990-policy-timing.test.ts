@@ -21,7 +21,7 @@ import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {client,withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
-import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {isIdentityStatement,observeStatements,type Captured} from './helpers/statement-observer';
 
@@ -35,7 +35,6 @@ const rules=new Map<string,string[]>();
 
 beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();
- await setModule(b.tenantId,'leave','active');
  fixture=await buildScaleFixture(b,{employments:1000,events:200});
  const [template]=await owner.db.insert(schema.leaveApprovalTemplate).values({tenantId:b.tenantId,name:'Fictional Timing Template',
   levels:[{kind:'direct_manager',employmentId:null,alternates:[]}]}).returning({id:schema.leaveApprovalTemplate.id});

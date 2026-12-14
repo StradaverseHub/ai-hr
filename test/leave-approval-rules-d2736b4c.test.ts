@@ -169,10 +169,9 @@ describe('d2736b4c part 2 — the first rule that fits decides', () => {
     // A real request follows the rule's template: two levels, so it writes both steps.
     await owner.db.insert(schema.leaveLedger).values({ tenantId: b.tenantId, employmentId: graded.employmentId, leaveTypeId: b.annualLeaveTypeId,
       entryType: 'accrual', days: '20.00', effectiveOn: '2026-01-01' });
-    const request = await requestLeave(ctx(), { employmentId: graded.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: '2026-12-22', endDate: '2026-12-22' });
-    const requestId = (request as { id?: string; requestId?: string }).id ?? (request as { requestId: string }).requestId;
+    const { leaveRequestId } = await requestLeave(ctx(), { employmentId: graded.employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: '2026-07-21', endDate: '2026-07-21' });
     const steps = await owner.db.select({ kind: schema.leaveApprovalStep.approverKind }).from(schema.leaveApprovalStep)
-      .where(eq(schema.leaveApprovalStep.leaveRequestId, requestId)).orderBy(schema.leaveApprovalStep.stepIndex);
+      .where(eq(schema.leaveApprovalStep.leaveRequestId, leaveRequestId)).orderBy(schema.leaveApprovalStep.stepIndex);
     expect(steps.map((s) => s.kind)).toEqual(['direct_manager', 'hr_admin']);
   }, 120_000);
 });
