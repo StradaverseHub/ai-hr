@@ -84,7 +84,7 @@ export async function upsertCompanyBankProfile(ctx: SessionContext, p: CompanyBa
   const isPrimary = p.isPrimary === true;
   const fields = {
     ...(p.bank!=='maybank'?{maybankPaymentSettings:null}:p.maybankPaymentSettings!==undefined?{maybankPaymentSettings:p.maybankPaymentSettings?maybankPaymentSettingsSchema.parse(p.maybankPaymentSettings):null}:{}),
-    // 6b7f4edf: the shape check (8790) admits Alliance settings only on an Alliance account, so a bank change clears them.
+    // 6b7f4edf: the shape check (9030) admits Alliance settings only on an Alliance account, so a bank change clears them.
     ...(p.bank!=='alliance_bank'?{alliancePaymentSettings:null}:p.alliancePaymentSettings!==undefined?{alliancePaymentSettings:allianceSettings(p.alliancePaymentSettings)}:{}),
     bank: p.bank,
     corporateId,

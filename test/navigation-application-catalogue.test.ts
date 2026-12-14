@@ -7,15 +7,16 @@ import {PERFORMANCE_AREA_TABS} from '../packs/performance/onehr/tab-model';
 describe('composed application navigation declarations, not permission or execution proof',()=>{
  it('preserves every existing shell identity and composes published owner references',()=>{
   const app=declaredApplicationNavigationCatalogue(),shell=declaredNavigationCatalogue();
-  // The combined inventory contains 226 durable identities (board 6c833a14 adds Payroll Exclusion; board 8fa0a31d retired the duplicate Security Center overview row; board f25224d0's
+  // The combined inventory contains 228 durable identities (board a9cfdca9 adds Role / User Groups as a shell row and a submenu;
+  // board 6c833a14 adds Payroll Exclusion; board 8fa0a31d retired the duplicate Security Center overview row; board f25224d0's
   // Reward Desk v42 menu has 15 Rewards lines, as there were before), including Contract and Offboarding postings, Recruitment and employee referrals.
-  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(226);
+  expect(app.issues).toEqual([]);expect(app.declarations).toHaveLength(228);
   expect(app.declarations.slice(0,shell.declarations.length)).toEqual(shell.declarations);
   // Board 8fa0a31d: the overview row's binding is retired; the moved Security Center rows keep their identities, in the
   // revision-2 menu order.
   expect(app.declarations.some(row=>row.id==='shell.securityCenter')).toBe(false);
   expect(app.declarations.filter(row=>row.sourceOwner==='lib/security-center-navigation.ts'&&row.id.startsWith('shell.')).map(row=>row.id)).toEqual([
-   'shell.securityPermissions','shell.passwordPolicy','shell.users','shell.functionAccess','shell.createLogin','shell.inviteUser',
+   'shell.securityPermissions','shell.rolesUserGroups','shell.passwordPolicy','shell.users','shell.functionAccess','shell.createLogin','shell.inviteUser',
   ]);
   expect(app.declarations.find(row=>row.id==='shell.contractPersonnelPostings')).toMatchObject({sourceOwner:'lib/navigation/shell-inventory.ts',sourceKey:'shell-slot:contractPersonnelPostings',declaredHref:'/lifecycle/contracts/postings'});
   expect(app.declarations.find(row=>row.id==='shell.offboardingPostings')).toMatchObject({sourceOwner:'lib/navigation/shell-inventory.ts',sourceKey:'shell-slot:offboardingPostings',declaredHref:'/lifecycle/offboarding/postings'});
@@ -23,10 +24,10 @@ describe('composed application navigation declarations, not permission or execut
   expect(app.declarations.find(row=>row.id==='shell.myReferrals')).toMatchObject({sourceOwner:'lib/navigation/shell-inventory.ts',sourceKey:'shell-slot:myReferrals',declaredHref:'/me/referrals'});
   const sources:object[]=[...CENTRE_TABS,...Object.values(CENTRE_SECTIONS).flat(),...PAYROLL_CYCLE_PAGES,...SECURITY_PAGES,...PERFORMANCE_AREA_TABS];
   for(const registry of MODULE_SUBMENU_REGISTRIES)sources.push(...registry.items);
-  expect(sources).toHaveLength(59);
+  expect(sources).toHaveLength(60);
   for(const descriptor of sources)expect(app.declarations.filter(row=>row.descriptor===descriptor)).toHaveLength(1);
-  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(226);
-  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(226);
+  expect(new Set(app.declarations.map(row=>row.id)).size).toBe(228);
+  expect(new Set(app.declarations.map(row=>row.sourceKey)).size).toBe(228);
   // Board f25224d0 (Reward Desk v42): the menu's own lines; earlier rows became owned subpaths and Quick actions entries.
   expect(app.declarations.find(row=>row.id==='shell.rewardDeskHome')).toMatchObject({
    sourceOwner:'packs/rewards/index.ts',sourceKey:'shell-slot:rewardDeskHome',declaredHref:'/rewards',

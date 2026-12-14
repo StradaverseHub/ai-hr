@@ -4,11 +4,11 @@
  * fixed 31 December snapshot date, and the shared source-change rule (including the new exclusion-window category).
  * Fictional values only; no pay is worked out. */
 import {describe,expect,it} from 'vitest';
-import {REWARD_DATA_SYNC_ATTEMPTS,rewardDataAsAt,rewardDataSyncLine,rewardYearState,type RewardDataSyncStatus} from '../packs/rewards/data-sync-model';
+import {REWARD_DATA_SYNC_ATTEMPTS,REWARD_SYNC_POLL_MS,rewardDataAsAt,rewardDataSyncLine,rewardReviewSyncLine,rewardYearState,type RewardDataSyncStatus,type RewardUnitSyncState} from '../packs/rewards/data-sync-model';
 import {rewardHomeYear} from '../packs/rewards/home-model';
 import {rewardCycleSettingsDefaults,rewardEffectiveSettings,rewardYearSnapshotDate} from '../packs/rewards/organisation-model';
 import {rewardRefreshCategories,rewardSourceChangeCounts,rewardSourceChanges,type RewardSourceChangeEntry} from '../packs/rewards/source-changes';
-import {emptyFacts,type RewardSource} from '../packs/rewards/model';
+import {emptyFacts,rewardDataChangeUnchecked,rewardRecommendationEntered,type RewardSource} from '../packs/rewards/model';
 import en from '../messages/en.json';
 
 const status=(over:Partial<RewardDataSyncStatus>={}):RewardDataSyncStatus=>({year:2026,state:'provisional',finalAt:null,latest:null,lastSynced:null,...over});
@@ -97,5 +97,60 @@ describe('the shared source-change rule (manual refresh and nightly sync)',()=>{
   expect(known.map(c=>c.categories)).toEqual([['grade']]);
   // Without a window nothing is an exclusion.
   expect(rewardSourceChanges([entry('a'),entry('b')],roster,'2026-12-04',none).map(c=>c.categories)).toEqual([['salary'],['salary']]);
+ });
+});
+
+describe('fc1ce5ce — a deleted record leaves the review with its own reason',()=>{
+ it('names the deletion before a termination or a move, on the day it was deleted',()=>{
+  const source=(id:string):RewardSource=>({employmentId:id,personId:`p-${id}`,compensationId:`c-${id}`,employeeCode:id,name:`Fictional ${id}`,
+   grade:'12',gradeId:null,basicCents:500000,currency:'MYR',payMode:'monthly',hiredOn:'2020-01-01',confirmedOn:'2020-04-01',notice:false,lastPayChange:null,
+   confirmationPayChange:false,performanceReviewId:null,performanceRating:null,payChanges:[]});
+  const entries=['a','b','c'].map(id=>({id:`e-${id}`,employmentId:id,source:source(id),facts:{...emptyFacts(),reviewed:true}}));
+  const gone={a:{terminatedOn:'2026-11-30',movedOn:null,deletedOn:'2026-12-02'},b:{terminatedOn:'2026-11-30',movedOn:null},c:{terminatedOn:null,movedOn:'2026-10-31',deletedOn:null}} as const;
+  const changes=rewardSourceChanges(entries,new Map(),'2026-12-04',id=>gone[id as keyof typeof gone]);
+  expect(changes.map(c=>[c.employmentId,c.source.leftOn,c.source.leftReason])).toEqual([['a','2026-12-02','deleted'],['b','2026-11-30','terminated'],['c','2026-10-31','moved']]);
+ });
+});
+
+describe('fc1ce5ce — the Team Review sync line',()=>{
+ const state=(over:Partial<RewardUnitSyncState>={}):RewardUnitSyncState=>({year:2026,yearState:'provisional',finalAt:null,dataDate:'2026-12-01',checkedAt:'2026-12-04T18:30:00Z',
+  checkedMode:'nightly',checkedAsOf:'2026-12-05',checkedOutcome:'unchanged',request:null,inScope:true,canCorrect:false,...over});
+ it('is provisional as at the last check, or the final 31 December snapshot, and absent without a view',()=>{
+  expect(rewardReviewSyncLine(null)).toBeNull();
+  expect(rewardReviewSyncLine(state())).toEqual({status:'provisional',asOf:'2026-12-05',lastSynced:'2026-12-04T18:30:00Z',refresh:'request',busy:false,failed:false});
+  expect(rewardReviewSyncLine(state({checkedAt:null,checkedAsOf:null}))).toMatchObject({asOf:'2026-12-01',lastSynced:null});
+  expect(rewardReviewSyncLine(state({checkedAt:null,checkedAsOf:null,dataDate:null}))).toMatchObject({asOf:'2026-12-31'});
+  expect(rewardReviewSyncLine(state({yearState:'final',checkedAsOf:'2026-12-31'}))).toMatchObject({status:'final',asOf:'2026-12-31'});
+ });
+ it('offers a request at draft or the BU CEO, a correction past it to those allowed, and nothing for a legacy year',()=>{
+  expect(rewardReviewSyncLine(state({inScope:false,canCorrect:true}))!.refresh).toBe('correct');
+  expect(rewardReviewSyncLine(state({inScope:false,canCorrect:false}))!.refresh).toBeNull();
+  expect(rewardReviewSyncLine(state({inScope:true,canCorrect:true}))!.refresh).toBe('request');
+  expect(rewardReviewSyncLine(state({yearState:'legacy',inScope:true,canCorrect:true}))!.refresh).toBeNull();
+ });
+ it('is busy while a request is open and failed only when the failure is newer than the last check',()=>{
+  const req=(s:'pending'|'running'|'done'|'failed',finishedAt:string|null=null)=>({state:s,requestedAt:'2026-12-05T01:00:00Z',finishedAt});
+  expect(rewardReviewSyncLine(state({request:req('pending')}))).toMatchObject({busy:true,failed:false});
+  expect(rewardReviewSyncLine(state({request:req('running')}))).toMatchObject({busy:true,failed:false});
+  expect(rewardReviewSyncLine(state({request:req('done','2026-12-05T01:02:00Z')}))).toMatchObject({busy:false,failed:false});
+  expect(rewardReviewSyncLine(state({request:req('failed','2026-12-05T01:02:00Z')}))).toMatchObject({busy:false,failed:true});
+  expect(rewardReviewSyncLine(state({checkedAt:'2026-12-05T02:30:00Z',request:req('failed','2026-12-05T01:02:00Z')}))).toMatchObject({failed:false});
+  expect(REWARD_SYNC_POLL_MS).toBeGreaterThanOrEqual(1000);
+ });
+});
+
+describe('fc1ce5ce — "Data changed since recommendation" (DATA-06)',()=>{
+ it('asks for a check only when a recommendation was entered and the grade, salary, company or exclusion changed',()=>{
+  const update=(over:Record<string,unknown>={})=>({dataUpdate:{runId:'00000000-0000-4000-8000-000000000001',asOf:'2026-12-05',categories:['grade'] as string[],recommended:true,...over}}) as never;
+  expect(rewardDataChangeUnchecked(update())).toBe(true);
+  for(const c of ['salary','joined','exclusion'])expect(rewardDataChangeUnchecked(update({categories:[c]}))).toBe(true);
+  expect(rewardDataChangeUnchecked(update({categories:['confirmed','notice']}))).toBe(false);
+  expect(rewardDataChangeUnchecked(update({recommended:undefined}))).toBe(false);
+  expect(rewardDataChangeUnchecked(update({checkedAt:'2026-12-05T03:00:00Z',checkedHow:'kept'}))).toBe(false);
+  expect(rewardDataChangeUnchecked({} as never)).toBe(false);
+  expect(rewardRecommendationEntered(null)).toBe(false);
+  expect(rewardRecommendationEntered({meritBp:null,reason:'  '} as never)).toBe(false);
+  expect(rewardRecommendationEntered({meritBp:300} as never)).toBe(true);
+  expect(rewardRecommendationEntered({reason:'Fictional reason'} as never)).toBe(true);
  });
 });

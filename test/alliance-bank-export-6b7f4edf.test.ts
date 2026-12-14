@@ -83,7 +83,7 @@ describe('Alliance Bank files through the payment owner (6b7f4edf)', () => {
     await upsertCompanyBankProfile(ctx, {id: profile.id, companyId: b.companyId, bank: 'maybank', corporateId: 'ALLIANCECORP', debitAccountNo: '142081213456789', isPrimary: true});
     expect(await read(profile.id)).toBeNull();
     expect(await read(second.id)).toEqual(settings({salaryFileType: 'sbp', description: 'WAGES'}));
-    // The shape check (8790) refuses Alliance settings on any other bank, whoever writes them.
+    // The shape check (9030) refuses Alliance settings on any other bank, whoever writes them.
     await expect(owner.db.update(companyBankProfile).set({alliancePaymentSettings: settings()}).where(eq(companyBankProfile.id, profile.id))).rejects.toThrow(/alliance_payment_settings_shape/);
     await expect(upsertCompanyBankProfile(ctx, {id: second.id, companyId: other, bank: 'alliance_bank', corporateId: 'SECOND', debitAccountNo: '142081299999999', isPrimary: true,
       alliancePaymentSettings: settings({formats: {salary: 'excel', kwsp: null, socso: null, eis: null, lhdn: null, zakat: null}})})).rejects.toThrow(/not available in that output/);

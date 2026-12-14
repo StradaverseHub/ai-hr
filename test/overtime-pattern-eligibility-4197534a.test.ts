@@ -13,7 +13,7 @@ import {createCompany} from '../core/admin';
 import {moduleKeyOf} from '../lib/audit-format';
 import {blankOvertimePattern} from '../lib/overtime-pattern-editor-scope';
 import {withOvertimeDayTypes} from '../lib/overtime-pattern-guided';
-import {overtimeSettingsToDefinition} from '../lib/overtime-pattern-settings';
+import {overtimeSettingsV1ToDefinition as overtimeSettingsToDefinition} from './helpers/overtime-settings-v1';
 import {overtimeStarterSeed} from '../lib/overtime-pattern-starters';
 import {resolveOvertimePattern} from '../lib/overtime-pattern-evaluate';
 import type {OvertimeFacts} from '../lib/overtime-pattern-model';

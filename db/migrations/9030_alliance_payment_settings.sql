@@ -1,5 +1,5 @@
--- Board 6b7f4edf (9 December 2026): Alliance Bank file settings for one company bank account. Allocated 8790
--- (docs/MIGRATION-ALLOCATION.md). Bank file arrangement metadata, not payment or settlement state; mirrors 3702.
+-- Board 6b7f4edf (9 December 2026): Alliance Bank file settings for one company bank account. Allocated 9030
+-- (docs/MIGRATION-ALLOCATION.md; renumbered from 8790, never applied, on 14 December 2026). Bank file arrangement metadata, not payment or settlement state; mirrors 3702.
 -- One nullable column and its shape check. No existing row has a value (NULL = not configured, so no Alliance file is
 -- offered until an administrator saves the settings). The table-level grant of 0072 already covers the new column for
 -- ai_hr_app and RLS (0099) is unchanged. ADD COLUMN without a default and a CHECK that every existing row passes

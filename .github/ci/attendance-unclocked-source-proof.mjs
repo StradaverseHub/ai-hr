@@ -20,6 +20,9 @@ const CASE_TIMEOUT=["// Explicit timeout: each case is one full HR-attested requ
  "// hint cost was the median, so rebalancing cannot add headroom). 60 s keeps ~1.7x over the worst",
  "// observed case. Cash mode runs the same case body and shares the limit.",
  "const ATTESTED_CASE_TIMEOUT_MS=60_000;",""].join('\n');
+// The remaining suite's one permitted edit: a measured timeout on the approved-plan settle case (PR 466).
+const SETTLE_NEXT="\n\n it('withdraws a retained prospective plan";
+const SETTLE_CLOSE=" });"+SETTLE_NEXT,TIMED_SETTLE_CLOSE=" },60_000); // Whole approve→payroll→settle cycle per case: 16–21 s on a normal runner, 37 s on a slow one (gates 48078628109, 48093043322)."+SETTLE_NEXT;
 const CASE_CLOSE="\n });\n\n});\n}\n",TIMED_CASE_CLOSE="\n },ATTESTED_CASE_TIMEOUT_MS);\n\n});\n}\n";
 export const UNCLOCKED_SPLIT_PATHS=Object.freeze({baseline:'.github/ci/diagnostics/fixtures/attendance-unclocked-before-financial-split.ts.txt',remaining:'test/attendance-policy-storage-unclocked.test.ts',financial:'test/attendance-policy-storage-attested-financial.test.ts',toil:'test/attendance-policy-storage-attested-toil.test.ts',financialFixture:'test/attendance-policy-storage-attested-financial-cases.ts',boardFixture:'test/helpers/attendance-submission-fixture.ts'});
 export function readUnclockedSplitSources(root){return Object.fromEntries(Object.entries(UNCLOCKED_SPLIT_PATHS).map(([k,p])=>[k,readFileSync(join(root,p),'utf8')]));}
@@ -31,7 +34,8 @@ export function verifyUnclockedSplit(sources){
  assert.equal(createHash('sha256').update(sources.boardFixture).digest('hex'),BOARD_FIXTURE_SHA,'Changed Board 3 submission fixture source');
  assert(sources.remaining.startsWith(BOARD_FIXTURE_IMPORT)&&sources.remaining.split(BOARD_FIXTURE_IMPORT).length===2,'Exact Board 3 submission fixture import required');
  assert.equal(sources.remaining.split(BOARD_RESET_HOOK).length,2,'Exact Board 3 submission fixture reset hook required');
- const remaining=sources.remaining.slice(BOARD_FIXTURE_IMPORT.length).replace(BOARD_RESET_HOOK,ORIGINAL_RESET_HOOK);
+ assert.equal(sources.remaining.split(TIMED_SETTLE_CLOSE).length,2,'Exact measured settle-case timeout required');
+ const remaining=sources.remaining.slice(BOARD_FIXTURE_IMPORT.length).replace(BOARD_RESET_HOOK,ORIGINAL_RESET_HOOK).replace(TIMED_SETTLE_CLOSE,SETTLE_CLOSE);
  assert.equal(remaining,original.slice(0,start)+original.slice(end),'Changed non-financial registrations, hooks or source');
  const financial=original.slice(0,bodyStart)+original.slice(start,end)+'});\n';
  const marker='let b:Base,ctx:SessionContext;',needle=" ])('carries real HR-attested";
@@ -44,5 +48,5 @@ export function verifyUnclockedSplit(sources){
  const wrapper=mode=>"import {registerAttestedFinancialCases} from './attendance-policy-storage-attested-financial-cases';\nregisterAttestedFinancialCases('"+mode+"');\n";
  assert.equal(sources.financial,wrapper('cash'),'Exact cash partition registration required');
  assert.equal(sources.toil,wrapper('toil'),'Exact TOIL partition registration required');
- return Object.freeze({kind:'SOURCE_PRESERVATION_ONLY_NOT_RUNTIME_OR_RELEASE',baselineSha256:BASELINE_SHA,originalCases:32,remainingCases:14,financialCases:18,financialPartitions:{cash:9,toil:9},caseTimeoutMs:60000,allRegistrationBodiesAndValuesUnchanged:true,samePerCaseResetAndLiveGetters:true,boardSubmissionFixtureBound:true,releaseAuthorized:false});
+ return Object.freeze({kind:'SOURCE_PRESERVATION_ONLY_NOT_RUNTIME_OR_RELEASE',baselineSha256:BASELINE_SHA,originalCases:32,remainingCases:14,financialCases:18,financialPartitions:{cash:9,toil:9},caseTimeoutMs:60000,settleCaseTimeoutMs:60000,allRegistrationBodiesAndValuesUnchanged:true,samePerCaseResetAndLiveGetters:true,boardSubmissionFixtureBound:true,releaseAuthorized:false});
 }

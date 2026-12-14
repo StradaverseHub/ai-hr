@@ -1,6 +1,6 @@
 # Alliance Bank BizSmart payment files, stage 1 (board 6b7f4edf)
 
-Date: 9 December 2026. Status: built on branch `claude/alliance-bank-files-6b7f4edf`, migration 8790, not installed. The
+Date: 9 December 2026. Status: built on branch `claude/alliance-bank-files-6b7f4edf`, migration 9030 (renumbered from 8790 on 14 December 2026), not installed. The
 approved plan on item 6b7f4edf is the requirement; this records stage 1 only. It grants no deployment authority and
 changes no data.
 
@@ -13,7 +13,7 @@ arrived yet. The guides are private customer material and are not stored in this
 
 ## Decisions
 
-1. **Settings belong to the account.** `company_bank_profile.alliance_payment_settings` (8790) holds the salary file type
+1. **Settings belong to the account.** `company_bank_profile.alliance_payment_settings` (9030) holds the salary file type
    (`bp` | `sbp`), the salary Payment Description (null = `SALARY <MON> <YEAR>` of the paid month) and one output
    (`text` | `excel` | null) for each category (salary, KWSP, SOCSO, EIS, LHDN, Zakat). Its shape check admits a value only
    on an `alliance_bank` account, and `core/bank-profile.ts`, the only writer, clears it when the bank changes. This mirrors

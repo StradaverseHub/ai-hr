@@ -8,6 +8,8 @@ import type {AccessConfigurationOwner} from './access-configuration';
 function refusal(error:unknown):never{
   const state=pgSqlState(error),messages=pgErrorChain(error).map(link=>link.message);
   if(messages.includes('access last administrator'))throw new AccessPermissionError('lastAdministrator');
+  if(messages.includes('access assigned'))throw new AccessPermissionError('assigned');
+  if(messages.includes('access built in'))throw new AccessPermissionError('builtIn');
   if(messages.includes('access unsupported'))throw new AccessPermissionError('unsupported');
   if(state==='42501')throw new AccessPermissionError('ceiling');
   if(state==='40001')throw new AccessPermissionError('changed');

@@ -18,13 +18,14 @@ import {rewardStageDue} from './calendar';
 import type {RewardRole} from './model';
 import {compareRewardHomeRows,rewardHomeDataUpdate,rewardHomePayrollOnly,rewardHomeRoles,rewardHomeStage,rewardHomeStepSeat,rewardHomeYear,type RewardHome,type RewardHomeRow} from './home-model';
 import {rewardYearState,type RewardYearStates} from './data-sync-model';
+import {rewardTimelineRemindersFrom} from './timeline-model';
 
 const uuid=z.uuid();
 type UnitRow={id:string;companyId:string;company:string;businessUnitId:string;businessUnit:string;status:string;cycle:string;year:number;
  snapshot:string;roles:string[];returned:boolean;released:boolean;uploadPending:boolean;exempt:boolean;decide:boolean;people:number|null;
  buDue:string|null;returnedDue:string|null;bgDue:string|null;grDue:string|null;ctroDue:string|null;ecDue:string|null;payrollDue:string|null};
 type Notice={unitId:string;companyId:string;company:string;businessUnitId:string;unit:string;cycle:string;year:number;expectedRelease:string|null};
-type Extra={notices:Notice[]|null;wholeGroup:boolean;offcycle:{id:string;companyId:string}[]|null;promotions:boolean;yearStates:RewardYearStates|null;
+type Extra={reminders:unknown;notices:Notice[]|null;wholeGroup:boolean;offcycle:{id:string;companyId:string}[]|null;promotions:boolean;yearStates:RewardYearStates|null;
  dataUpdates:Record<string,{changed:number;pendingAccept:boolean;at:string;mode:string}>|null};
 
 export async function rewardHome(ctx:SessionContext,companyIds:readonly string[],options:{businessUnit?:string|null;year?:number|null}={}):Promise<RewardHome>{
@@ -70,6 +71,8 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
     and cardinality(r.roles)>0 and app.reward_capability(u.id,'review.view')`);
   const unitIds=units.map(u=>u.id).filter(id=>uuid.safeParse(id).success);
   const [extra]=await tx.execute<Extra>(sql`select
+   -- 0015f666: the viewer's cycle timeline reminders (one set-based read joined to the viewer's reward roles).
+   app.reward_timeline_reminders(${today}::date) as reminders,
    -- 182c7136: each reward year's data state (provisional / final / legacy), and the "Updated to 31 Dec data" flag of
    -- the reviews read above (app.reward_data_update_flags), in this same statement.
    app.reward_year_data_states() as "yearStates",
@@ -113,8 +116,8 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
     due:null,payrollDue:null,expectedRelease:n.expectedRelease,headcount:null,waiting:false,roles:[],year:Number(n.year),cycle:n.cycle,snapshot:null,dataDate:null});
   }
   const offcycleWaiting=(extra?.offcycle??[]).map(o=>({id:String(o.id),companyId:String(o.companyId)}));
-  const promotions=!!extra?.promotions;
-  if(!rows.length)return {...empty,wholeGroup:!!extra?.wholeGroup,offcycleWaiting,promotions};
+  const promotions=!!extra?.promotions,reminders=rewardTimelineRemindersFrom(extra?.reminders);
+  if(!rows.length)return {...empty,wholeGroup:!!extra?.wholeGroup,offcycleWaiting,promotions,reminders};
   // 182c7136: the reward year in view — the one picked (URL), else the current year, else the latest; the others are
   // offered in the Reward year filter.
   const years=[...new Set(rows.map(row=>row.year))].sort((a,b)=>b-a);
@@ -132,6 +135,6 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
     due:row.due,payrollDue:row.payrollDue,expectedRelease:row.expectedRelease,headcount:row.headcount,waiting:row.waiting,roles:row.roles,dataDate:row.dataDate,dataUpdate:row.dataUpdate??null})),
    // Ordered as the table (business unit, then company), never in the database's row order.
    scope:[...current].sort(compareRewardHomeRows).map(row=>({company:row.company,businessUnit:row.businessUnit,roles:row.roles})),
-   waiting:shown.filter(row=>row.waiting).length,approved:shown.filter(row=>row.stage==='approved'||row.stage==='posted').length,offcycleWaiting,promotions};
+   waiting:shown.filter(row=>row.waiting).length,approved:shown.filter(row=>row.stage==='approved'||row.stage==='posted').length,offcycleWaiting,promotions,reminders};
  });
 }

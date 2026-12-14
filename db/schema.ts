@@ -3793,7 +3793,7 @@ export const companyBankProfile = pgTable(
     // At most one primary per company (partial unique index below). The default account a payment run
     // debits when nothing more specific is chosen.
     maybankPaymentSettings: jsonb('maybank_payment_settings').$type<import('../lib/maybank-payment-settings').MaybankPaymentSettings|null>(),
-    // 6b7f4edf (8790): Alliance BizSmart file settings; only on an alliance_bank account, NULL = not configured.
+    // 6b7f4edf (9030): Alliance BizSmart file settings; only on an alliance_bank account, NULL = not configured.
     alliancePaymentSettings: jsonb('alliance_payment_settings').$type<import('../lib/alliance-payment-settings').AlliancePaymentSettings|null>(),
     fileContactName: text('file_contact_name'),
     fileContactPhone: text('file_contact_phone'),
@@ -11631,6 +11631,8 @@ export const attendanceOvertimeLine = pgTable('attendance_overtime_line', {
   id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull().references(()=>company.id,{onDelete:'restrict'}),calculationId:uuid('calculation_id').notNull().references(()=>attendanceOvertimeCalculation.id,{onDelete:'restrict'}),
   lineKey:text('line_key').notNull(),sequence:integer('sequence').notNull(),componentId:uuid('component_id').notNull().references(()=>payComponent.id,{onDelete:'restrict'}),
   amountMinorUnits:text('amount_minor_units').notNull(),evidence:jsonb('evidence').notNull().$type<Record<string,unknown>>(),createdAt:createdAt(),
+  // Board 948d1662 (8910): a quantity-priced line (amount 0) stores its exact converted quantity; money lines keep NULL.
+  quantityUnit:text('quantity_unit').$type<'minutes'|'hours'|'days'>(),quantityNumerator:text('quantity_numerator'),quantityDenominator:text('quantity_denominator'),
 },t=>[uniqueIndex('attendance_overtime_line_key_uq').on(t.calculationId,t.lineKey)]);
 export const overtimeSourceSettlement = pgTable('overtime_source_settlement', {
   coverageEmploymentId:uuid('coverage_employment_id').references(()=>employment.id,{onDelete:'restrict'}),

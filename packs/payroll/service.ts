@@ -55,6 +55,7 @@ export {requestPayrollHistoryConfirm,requestPayrollHistoryRevert,payrollHistoryJ
 export * from '../../core/payroll-permissions-admin';
 export * from '../../core/pay-components';
 export * from '../../core/pay-rule';
+export * from '../../core/overtime-pattern-pay-item';
 export * from '../../core/pay-rule-ai';
 export * from '../../core/cp38';
 export * from '../../core/ea-override';

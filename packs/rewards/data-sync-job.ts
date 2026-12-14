@@ -8,8 +8,9 @@
  *  - the roster as at the run's date comes from one owner statement (app.reward_source_roster: the review creator's
  *    source plus its OneHR, architecture and confidentiality enrichment, the same roster the per-review refresh reads),
  *    or a data reason (the review keeps its data);
- *  - what is written is the shared plan (data-update.ts, the manual refresh's change rule): a nightly run updates only
- *    reviews still being prepared; the final run also updates reviews released or with an approver (facts kept, the
+ *  - what is written is the shared plan (data-update.ts, the manual refresh's change rule): a nightly, catch-up or
+ *    requested run (fc1ce5ce) updates only reviews at draft or with the BU CEO (released ones keep their facts and
+ *    recommendations, marked); the final run also updates reviews released or with an approver (facts kept, the
  *    engine's budget snapshot re-worked, the approver accepts before approving) and only lists the differences of
  *    reviews approved for payroll. app.reward_data_sync_record keeps every earlier source. No money is worked out here
  *    beyond the engine's own budget projection.
@@ -23,11 +24,11 @@ import {isTransientBulkJobError} from '../../core/bulk-job-worker';
 import type {BulkJobRow} from '../../core/bulk-job';
 import type {RewardEntry,RewardPolicy} from './model';
 import type {RewardGovernance,RewardPublicGovernance} from './governance-model';
-import {planRewardDataUpdate,rewardDataStage,rewardSourceRosterSchema} from './data-update';
+import {planRewardDataUpdate,rewardDataStage,rewardDataSyncInScope,rewardSourceRosterSchema} from './data-update';
 
 export const REWARD_DATA_SYNC_KIND='reward_data_sync';
 const inputSchema=z.object({runId:z.uuid()}).strict();
-const planSchema=z.object({runId:z.uuid(),year:z.number().int(),mode:z.enum(['nightly','final']),asOf:z.iso.date(),
+const planSchema=z.object({runId:z.uuid(),year:z.number().int(),mode:z.enum(['nightly','final','catchup','request']),asOf:z.iso.date(),
  units:z.array(z.object({unitId:z.uuid(),companyId:z.uuid(),apply:z.boolean()})),index:z.number().int().min(0).default(0)});
 type Plan=z.infer<typeof planSchema>;
 const forbidden=async():Promise<never>=>{throw new Error('This fixed system kind never captures a human or uses application-role steps.');};
@@ -47,7 +48,9 @@ export async function syncRewardReviewOwner(owner:postgres.ReservedSql,tenantId:
   where u.id=${target.unitId}::uuid and u.tenant_id=${tenantId}::uuid and u.deleted_at is null for update of u nowait`;
  if(!unit)return{reviews:1};
  const stage=rewardDataStage(unit,{released:unit.released,uploaded:unit.uploaded});
- if(!stage||plan.mode==='nightly'&&stage!=='open')return{reviews:1};
+ // fc1ce5ce: every run but the final one updates only reviews at draft (being prepared or with the Company CEO) or
+ // with the BU CEO (rewardDataSyncInScope); the final run also compares and updates the rest.
+ if(!stage||plan.mode!=='final'&&!rewardDataSyncInScope(unit.status))return{reviews:1};
  const record=(reason:string|null,changes:unknown[],counts:Record<string,number>,projection:unknown)=>
   owner`select app.reward_data_sync_record(${plan.runId}::uuid,${unit.id}::uuid,${unit.revision}::integer,${stage},${reason},${JSON.stringify(changes)}::text::jsonb,${JSON.stringify(counts)}::text::jsonb,${projection===null?null:JSON.stringify(projection)}::text::jsonb) as n`;
  const [read]=await owner<{value:unknown}[]>`select app.reward_source_roster(${unit.id}::uuid,${plan.asOf}::date) as value`;
@@ -55,7 +58,8 @@ export async function syncRewardReviewOwner(owner:postgres.ReservedSql,tenantId:
  if('blocked' in roster){await record(roster.blocked,[],{},null);return{reviews:1,failed:1};}
  const entries=await owner<EntryRow[]>`select id,employment_id::text as "employmentId",source,facts,recommendation from reward_entry where unit_id=${unit.id}::uuid and tenant_id=${tenantId}::uuid order by id`;
  const update=planRewardDataUpdate({entries,roster,asOf:plan.asOf,policy:unit.policy,stage,runId:plan.runId,governance:{state:unit.state,publicState:unit.publicState}});
- await record(null,update.payload,update.counts,update.projection);
+ // fc1ce5ce: the people Employee Core lists for the review, for its last check (Team Review sync line, readiness D01).
+ await record(null,update.payload,{...update.counts,_roster:Object.keys(roster.roster).length},update.projection);
  if(!update.changes.length)return{reviews:1};
  return stage==='settled'?{reviews:1,pending:1}:{reviews:1,changed:1,records:update.changes.length};
 }

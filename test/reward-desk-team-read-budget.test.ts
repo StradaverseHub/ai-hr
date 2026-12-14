@@ -8,8 +8,9 @@
  *    than for one (docs/adr/2026-11-30-reward-desk-team-review.md decision 9; owner, 1 December 2026: "Until C").
  *  - app/rewards/activity/page.tsx: one page, the capped counts and the scope choices (three statements), no wider.
  *  - app/admin/rewards/change-log/page.tsx: a redirect to Activity, no read.
- *  - app/rewards/[unitId]/team/team-actions.ts: decideTeamAction, saveTeamCell, searchSuccessorsAction and (182c7136)
- *    acceptDataUpdateAction.
+ *  - app/rewards/[unitId]/team/team-actions.ts: decideTeamAction, saveTeamCell, searchSuccessorsAction, (182c7136)
+ *    acceptDataUpdateAction, (251eb59b rev 2) lumpPlanAction and (fc1ce5ce) requestDataRefreshAction,
+ *    dataRefreshStatusAction, confirmDataChangeAction and applyTeamDataCorrectionAction.
  * The fixture is the stage 1 interim pages' (test/reward-desk-interim-pages-read-budget.test.ts): 71 companies, 1,000
  * employments, one annual review per company at every stage, calendars and seats, written as the owner with triggers off.
  * Every measurement is printed as one `RD42_TEAM_BUDGET {json}` line. All names are invented. */
@@ -44,10 +45,10 @@ import TeamReviewRoute from '../app/rewards/[unitId]/page';
 import ApprovalsRoute from '../app/rewards/approvals/page';
 import ActivityRoute from '../app/rewards/activity/page';
 import ChangeLogRoute from '../app/admin/rewards/change-log/page';
-import {acceptDataUpdateAction,decideTeamAction,saveTeamCell,searchSuccessorsAction} from '../app/rewards/[unitId]/team/team-actions';
+import {acceptDataUpdateAction,applyTeamDataCorrectionAction,confirmDataChangeAction,dataRefreshStatusAction,decideTeamAction,lumpPlanAction,requestDataRefreshAction,saveTeamCell,searchSuccessorsAction} from '../app/rewards/[unitId]/team/team-actions';
 import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
 import {defaultPolicy,emptyFacts,emptyRecommendation,type RewardEntry} from '../packs/rewards/model';
-import {rewardReviewDigest} from '../packs/rewards/service';
+import {previewRewardDataCorrection,rewardReviewDigest} from '../packs/rewards/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {addHrDays} from '../lib/today/audience';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
@@ -55,7 +56,7 @@ import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fix
 import {observeStatements} from './helpers/statement-observer';
 import {serverTreeSnapshot} from './helpers/server-tree-snapshot';
 
-type Key='team'|'approvals'|'approvalsList'|'promotions'|'archived'|'activity'|'changeLog'|'decide'|'cell'|'successors'|'accept';
+type Key='team'|'approvals'|'approvalsList'|'promotions'|'archived'|'activity'|'changeLog'|'decide'|'cell'|'successors'|'accept'|'lumpPlan'|'syncRequest'|'syncStatus'|'dataCheck'|'dataCorrect';
 /** Recorded budgets: the largest (transactions, statements) over every persona and scope below. Budgets only go down;
  * raising one needs an ADR note (docs/adr/2026-11-30-reward-desk-team-review.md). */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
@@ -93,6 +94,20 @@ const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  decide:{transactions:1,statements:30},
  cell:{transactions:1,statements:59},
  successors:{transactions:1,statements:3},
+ // 251eb59b rev 2: switching a plan's lump sum is one transaction (authority, the change, its change-log row and event),
+ // whatever the number of companies or people. Measured on the CI runner (alpha-focused-checks run 47897475466): 1 and 18.
+ lumpPlan:{transactions:1,statements:18},
+ // fc1ce5ce (migration 8860), first ceilings: "Refresh data" is one owner statement that only queues the request (the
+ // update itself runs in the worker); the status poll is one statement; "Checked – keep recommendation" is one review's
+ // read and one entry write; the correction is one review's plan (its roster in one statement) and the record, whatever
+ // the number of companies.
+ // Measured on the CI runner (alpha-focused-checks run 47923110346, 71 companies / 1,000 employments): the request 1 and
+ // 2, the poll 1 and 2, the Group Rewards correction of a review approved for payroll 1 and 16 (38 differences listed);
+ // "keep" by the BU CEO at their step, re-pinning the inputs, 1 and 16 (run 47928293216).
+ syncRequest:{transactions:1,statements:2},
+ syncStatus:{transactions:1,statements:2},
+ dataCheck:{transactions:1,statements:16},
+ dataCorrect:{transactions:1,statements:16},
 };
 type Persona='group'|'multi'|'single';
 const STAGES=['draft','bg','gr','ctro','ec','approved','posted'] as const;
@@ -243,6 +258,40 @@ describe('6cf6ad1c / efe64e48 / f156ce40: Reward Desk v42 stage 2 at group scale
   const [ec]=await owner.db.select({id:schema.rewardUnit.id,revision:schema.rewardUnit.revision}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitAt('ec').id));
   const accepted=await measure('accept','nothing-to-accept','group','all',()=>acceptDataUpdateAction(form({unitId:ec.id,revision:String(ec.revision)})));
   expect(accepted.result.navigate).toContain('error=');
+  // 251eb59b rev 2: Group Rewards switches the JG H lump sum off on a draft review.
+  const [draft]=await owner.db.select({id:schema.rewardUnit.id,revision:schema.rewardUnit.revision}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,unitAt('draft').id));
+  const switched=await measure('lumpPlan','switch-off','group','all',()=>lumpPlanAction(draft.id,draft.revision,'h',false));
+  console.log('RD42_TEAM_LUMP_PLAN_RESULT '+JSON.stringify(switched.result));
+  expect(switched.result.ok).toBe(true);
+ },300_000);
+
+ it('measures the Employee Core sync actions (fc1ce5ce)',async()=>{
+  // "Refresh data" on a review with the BU CEO queues one request; the poll reads its state.
+  const bg=unitAt('bg');
+  const requested=await measure('syncRequest','request','group','all',()=>requestDataRefreshAction(bg.id));
+  console.log('RD42_TEAM_SYNC_REQUEST_RESULT '+JSON.stringify(requested.result));
+  expect(requested.result).toMatchObject({ok:true,request:{state:'pending'}});
+  const polled=await measure('syncStatus','poll','group','all',()=>dataRefreshStatusAction(bg.id));
+  expect(polled.result).toMatchObject({ok:true,line:{busy:true,refresh:'request'}});
+  // A person on a review with its BU CEO marked "Data changed since recommendation" (written as the owner, with the
+  // submitted inputs pinned as a submission would): the BU CEO of every company keeps the recommendation.
+  const [marked]=await owner.db.select({id:schema.rewardEntry.id}).from(schema.rewardEntry).where(eq(schema.rewardEntry.unitId,bg.id)).orderBy(asc(schema.rewardEntry.id)).limit(1);
+  await owner.db.execute(sql`update reward_entry set facts=facts||jsonb_build_object('dataUpdate',jsonb_build_object('runId',${randomUUID()}::text,'asOf',${today}::text,'categories',jsonb_build_array('grade'),'recommended',true)) where id=${marked.id}::uuid`);
+  const [bgUnit]=await owner.db.select().from(schema.rewardUnit).where(eq(schema.rewardUnit.id,bg.id));
+  const bgEntries=await owner.db.select().from(schema.rewardEntry).where(eq(schema.rewardEntry.unitId,bg.id)).orderBy(asc(schema.rewardEntry.id));
+  await owner.db.update(schema.rewardUnit).set({approvedDigest:rewardReviewDigest(bgUnit,bgEntries as unknown as RewardEntry[])}).where(eq(schema.rewardUnit.id,bg.id));
+  const checked=await measure('dataCheck','keep','multi','all',()=>confirmDataChangeAction(bg.id,bgUnit.revision,marked.id));
+  console.log('RD42_TEAM_DATA_CHECK_RESULT '+JSON.stringify(checked.result));
+  expect(checked.result.ok).toBe(true);
+  // The correction of a review approved for payroll (nothing applied, the differences listed), as previewed.
+  const approved=unitAt('approved');
+  state.session=personaCtx('group');state.cookies={};
+  const preview=await previewRewardDataCorrection(personaCtx('group'),approved.id).catch((error:unknown)=>{console.log('RD42_TEAM_CORRECT_PREVIEW '+String((error as Error).message));return null;});
+  const [unit]=await owner.db.select({revision:schema.rewardUnit.revision}).from(schema.rewardUnit).where(eq(schema.rewardUnit.id,approved.id));
+  const corrected=await measure('dataCorrect','settled','group','all',()=>applyTeamDataCorrectionAction(form({unitId:approved.id,revision:String(unit.revision),
+   digest:preview?.digest??'0'.repeat(64),reason:'Fictional late Employee Core correction for the budget'})));
+  console.log('RD42_TEAM_DATA_CORRECT_RESULT '+JSON.stringify(corrected.result));
+  expect(corrected.result.navigate.startsWith(`/rewards/${approved.id}?`)).toBe(true);
  },300_000);
 
  it('never takes a write on page load',async()=>{
