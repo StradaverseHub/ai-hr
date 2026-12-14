@@ -28,7 +28,7 @@ export async function loadSubjectsTx(tx:Tx,records:ImportRecord[],lock:boolean):
   if(!codes.length)return [];
   const query=tx.select({employmentId:employment.id,personId:employment.personId,companyId:employment.companyId,
     employeeCode:employment.employeeCode,employeeName:person.fullName,archivedAt:company.archivedAt,
-    resignationDate:employment.resignationDate,lastWorkingDate:employment.lastWorkingDate,terminatedOn:employment.terminatedOn,blacklistedAt:employment.blacklistedAt})
+    resignationDate:employment.resignationDate,lastWorkingDate:employment.lastWorkingDate,terminatedOn:employment.terminatedOn,blacklistedAt:employment.blacklistedAt,hiredOn:employment.hiredOn})
     .from(employment).innerJoin(person,eq(person.id,employment.personId)).innerJoin(company,eq(company.id,employment.companyId))
     .where(and(inArray(sql`upper(trim(${employment.employeeCode}))`,codes),sql`app.is_admin_for(${employment.companyId})`,workforceEmploymentPredicate(sql`${employment.id}`,'view'),workforceEmploymentPredicate(sql`${employment.id}`,'maintain')));
   const rows=lock?await query.for('update'):await query;

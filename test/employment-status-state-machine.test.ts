@@ -98,7 +98,7 @@ describe('§1 the six statuses — each produced by a fixture, each a pure funct
   // saving anything. One employee, one unchanged set of dates, four different answers on four days.
   it('one record walks Probation → Active → Serving Notice → Resigned as time passes, with no save', () => {
     // Phase A — hired, confirmation ahead, no resignation on the books yet.
-    const before: EmploymentStatusInput = { confirmationDate: '2026-04-01' };
+    const before: Omit<EmploymentStatusInput, 'hiredOn'> = { confirmationDate: '2026-04-01' };
     expect(derive(before, '2026-03-31')).toBe('probation');
     expect(derive(before, '2026-04-01')).toBe('active'); // confirmation day itself
     expect(derive(before, '2026-08-01')).toBe('active');
@@ -106,7 +106,7 @@ describe('§1 the six statuses — each produced by a fixture, each a pure funct
     // Phase B — a resignation is RECORDED. That is the one save in this story; every step after it is the
     // calendar moving. Note the resignation outranks probation from the instant it is on the books, which
     // §2 pins as deliberate: a leaver is never shown as still serving probation.
-    const after: EmploymentStatusInput = { confirmationDate: '2026-04-01', resignationDate: '2026-09-30' };
+    const after: Omit<EmploymentStatusInput, 'hiredOn'> = { confirmationDate: '2026-04-01', resignationDate: '2026-09-30' };
     expect(derive(after, '2026-08-01')).toBe('active_serving_notice');
     expect(derive(after, '2026-09-29')).toBe('active_serving_notice');
     // Boundary: the LAST WORKING DAY itself already reads Resigned (>=, not >).
@@ -125,7 +125,7 @@ describe('§1 the six statuses — each produced by a fixture, each a pure funct
 
 describe('§2 impossible transitions — the priority ladder, pinned by counter-example', () => {
   it('blacklist outranks EVERY other input, including a payroll hold and a completed lifecycle', () => {
-    const all: EmploymentStatusInput = {
+    const all: Omit<EmploymentStatusInput, 'hiredOn'> = {
       blacklistedAt: '2026-04-01',
       payrollHoldAt: '2026-04-01',
       resignationDate: '2026-01-01',

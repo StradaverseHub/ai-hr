@@ -183,7 +183,7 @@ export function deriveEmploymentStatus(
  * in step, and test/user-lifecycle.test.ts asserts the SQL and this helper agree across a matrix.
  */
 export function isEmploymentEnded(
-  emp: EmploymentStatusInput,
+  emp: EmploymentEndInput,
   // MYT, not UTC: mirrors SQL current_date in the Asia/Kuala_Lumpur database — see lib/hr-date.ts.
   today: string = todayInKualaLumpur(),
 ): boolean {
@@ -192,12 +192,15 @@ export function isEmploymentEnded(
   return ended !== null && today > ended;
 }
 
+/** The end-of-lifecycle inputs alone: whether an employment has ended never depends on its join or confirmation dates. */
+export type EmploymentEndInput = Pick<EmploymentStatusInput, 'resignationDate' | 'lastWorkingDate' | 'terminatedOn' | 'blacklistedAt'>;
+
 /** The inputs app.login_blocked() reads, in TypeScript form. */
 export type LoginBlockInput = {
   /** Non-null ⇒ manually archived by an administrator. */
   archivedAt?: string | Date | null;
   /** Every employment of the login's person. EMPTY for a person_id-null (unlinked/external) login. */
-  employments: readonly EmploymentStatusInput[];
+  employments: readonly EmploymentEndInput[];
 };
 
 /**
