@@ -318,7 +318,7 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
   }
   for(const file of ['package.json','pnpm-lock.yaml','scripts/seed-catalogs.ts','packs/catalog.ts']){
    expect(readFileSync(join(source,file)).equals(readFileSync(join(forwardSource,file))),file+' same frozen dependency/catalogue source').toBe(true);
-   if(file!=='package.json'&&file!=='pnpm-lock.yaml')expect(readFileSync(join(source,file)).equals(readFileSync(join(root,file))),file+' current prepared catalogue source').toBe(true);
+   if(file!=='package.json'&&file!=='pnpm-lock.yaml'&&file!=='packs/catalog.ts')expect(readFileSync(join(source,file)).equals(readFileSync(join(root,file))),file+' current prepared catalogue source').toBe(true);
   }
   // Approved additive leaf only. Remove these exact bytes ONCE from the current manifest/lock
   // and require byte-for-byte equality with BOTH frozen archives above. Every pre-existing
@@ -330,6 +330,14 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     '      libphonenumber-js:\n        specifier: 1.13.16\n        version: 1.13.16\n',
     '  libphonenumber-js@1.13.16:\n    resolution: {integrity: sha512-tIOCM9yx2Go6d5/ZANe0K+G4AZek1Ymx81HxQpf19Sri4zMP95eQbKdnUGHAvFQ4nx0PeLhFqvAfisTADXj3tQ==}\n\n',
     '  libphonenumber-js@1.13.16: {}\n\n',
+   ],
+   // Board 0364a272 (owner decision, 14 December 2026, "Yes, option 1"): the Organisation names setting is an approved
+   // additive leaf of the catalogue source. Only these three lines are approved: its SETTING_CATALOG entry with its comment,
+   // and its LEGACY_SETTING_ENV_GATES row. Every other byte of packs/catalog.ts, and all of scripts/seed-catalogs.ts, still
+   // matches F8; the frozen runtime seeds without the setting, and an absent row reads the default names.
+   'packs/catalog.ts':[
+    "  // Board 0364a272: what each organisation level and its head are called on screen (lib/organisation-names.ts); words only.\n  { key: 'organisation.names', moduleCode: 'org', scope: 'tenant', valueType: 'json', defaultValue: { version: 1, revision: '00000000-0000-0000-0000-000000000000', names: {} }, defaultOnInstall: null, customerVisible: true, description: 'Display names of the organisation levels and their role titles, per language. Labels only; codes, access and routes are unchanged.', sortOrder: 330 },\n",
+    "  'organisation.names': null, // Board 0364a272: never a deployment flag; an absent row reads the default names.\n",
    ],
   };
   for(const [file,additions]of Object.entries(leafAdditions)){
