@@ -28,15 +28,16 @@ export function createAiSpendReceiptScope(binding:AiSpendReceiptBinding){
   }
  });
 }
-/** Called ONLY by the actual fixed-endpoint transport after complete bounded HTTP200 JSON.
+/** Called ONLY by the actual fixed-endpoint transport after complete bounded HTTP200 JSON, or (AI-native S5) after a
+ * complete bounded stream, whose `raw` is the one chunk that carried usage and whose record must say `streamed`.
  * Exact inline cost is cross-checked against the authenticated generation record's USD total_cost.
  * Explicit non-BYOK excludes unobserved upstream invoices. No new timeout/retry/background task. */
-export async function observeOpenRouterSpendTerminal(raw:string,cfg:ResolvedAiConfig,signal:AbortSignal,expired:()=>boolean,fetcher:typeof fetch,read:(response:Response)=>Promise<string>):Promise<void>{
+export async function observeOpenRouterSpendTerminal(raw:string,cfg:ResolvedAiConfig,signal:AbortSignal,expired:()=>boolean,fetcher:typeof fetch,read:(response:Response)=>Promise<string>,streamed=false):Promise<void>{
  const state=carrier.getStore();if(!state?.active||!state.signer||cfg.provider!=='openrouter'||state.binding.configurationDigest!==aiSpendConfigurationDigest(cfg))return;
  try{
   const inline=readOpenRouterInlineCharge(raw);if(inline.model!==cfg.model||signal.aborted||expired())return;
   const response=await fetcher('https://openrouter.ai/api/v1/generation?id='+encodeURIComponent(inline.generationId),{method:'GET',redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+cfg.apiKey},signal});
-  const confirmed=readOpenRouterGenerationCharge(await read(response));
+  const confirmed=readOpenRouterGenerationCharge(await read(response),streamed);
   if(!state.active||signal.aborted||expired()||confirmed.model!==inline.model||confirmed.generationId!==inline.generationId||confirmed.chargeNanos!==inline.chargeNanos||confirmed.exactCostUsd!==inline.exactCostUsd)return;
   if(state.terminal&&JSON.stringify(state.terminal)!==JSON.stringify(confirmed)){state.conflicting=true;state.terminal=null;return;}
   state.terminal=confirmed;

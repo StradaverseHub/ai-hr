@@ -9,11 +9,11 @@
  * provider-data source digest. No provider adapter is added; the route is the one the tenant chose. OpenRouter
  * requests carry data_collection=deny and zdr=true (lib/ai/providers/openrouter-policy.ts); the direct routes are
  * admitted only when the administrator attested their account terms (./turn.ts). */
-import {converse} from '../../lib/ai';
+import {converse,converseStream} from '../../lib/ai';
 import {fromStrictArguments,TERAS_HARNESS_CONTRACT} from '../../lib/ai/teras-harness-policy';
-import type {ResolvedAiConfig} from '../../lib/ai/types';
+import type {ConverseStreamEvent,ResolvedAiConfig} from '../../lib/ai/types';
 import {preparePrivateAiTask,withAiRunObserver} from '../ai-governance';
-import type {HarnessMessage,ModelClient,ModelRequest,ModelResponse} from '../harness/model-client';
+import type {HarnessMessage,ModelClient,ModelRequest,ModelResponse,ModelStreamEvent} from '../harness/model-client';
 import {HARNESS_SPEC} from '../harness/spec';
 
 export type ModelClientTotals={calls:number;inputTokens:number;outputTokens:number;cachedInputTokens:number;costUsd:number};
@@ -25,28 +25,38 @@ function sourceMessage(message:HarnessMessage){
  return{role:message.role,content:message.content};
 }
 
+/** AI-native S5: a gateway hint as the harness's hint. Only a call's argument fragments carry text; the harness reads
+ * the final answer's reply from them under its own checks (core/harness/stream-release.ts). */
+function harnessEvent(event:ConverseStreamEvent):ModelStreamEvent{
+ if(event.kind==='tool_call')return{kind:'tool_arguments',index:event.index,name:event.name,fragment:event.arguments};
+ return event.kind==='response'?{kind:'response'}:{kind:'content'};
+}
+
 export function gatewayModelClient(configuration:ResolvedAiConfig,totals:ModelClientTotals):ModelClient{
  let lastCredits=0;
  // OpenRouter reports its account charge per call; it is the turn's spend figure for the harness budget.
  const observed=withAiRunObserver(configuration,{observation(value){lastCredits=value.accountCostCredits??0;}});
+ /** One call, whole or (AI-native S5) streamed: the same prepared contract, admission and settlement either way. */
+ async function exchange(request:ModelRequest,onEvent:((event:ModelStreamEvent)=>void)|null):Promise<ModelResponse>{
+  if(request.signal.aborted)throw new Error('The turn time limit was reached.');
+  const declared=new Map(request.tools.map(tool=>[tool.name,tool.parameters as Record<string,unknown>]));
+  const source={version:1 as const,messages:request.messages.map(sourceMessage),tools:request.tools.map(tool=>({name:tool.name,description:tool.description,parameters:tool.parameters})),
+   maxOutputTokens:request.maxOutputTokens,timeoutMs:Math.min(HARNESS_SPEC.budgets.callTimeoutMs,120_000)};
+  const prepared=await preparePrivateAiTask(observed,TERAS_HARNESS_CONTRACT,async()=>source);
+  try{
+   if(prepared.operation!=='conversation')throw new Error('The prepared AI request could not be confirmed.');
+   lastCredits=0;totals.calls++;
+   const result=onEvent?await converseStream(prepared.configuration,prepared.args,event=>onEvent(harnessEvent(event))):await converse(prepared.configuration,prepared.args);
+   totals.inputTokens+=result.usage.inputTokens;totals.outputTokens+=result.usage.outputTokens;totals.cachedInputTokens+=result.usage.cachedInputTokens;totals.costUsd+=lastCredits;
+   return{content:result.text||null,
+    toolCalls:result.toolCalls.map(call=>({id:call.id,name:call.name,arguments:call.input===undefined?'':JSON.stringify(fromStrictArguments(declared.get(call.name),call.input))})),
+    finish:result.stop==='max_tokens'?'length':result.stop==='tool_use'?'tool_calls':result.stop==='end'?'stop':'other',
+    usage:{inputTokens:result.usage.inputTokens+result.usage.cachedInputTokens,outputTokens:result.usage.outputTokens,costUsd:lastCredits}};
+  }finally{prepared.dispose();}
+ }
  return{
   modelId:configuration.provider+'/'+configuration.model,
-  async complete(request:ModelRequest):Promise<ModelResponse>{
-   if(request.signal.aborted)throw new Error('The turn time limit was reached.');
-   const declared=new Map(request.tools.map(tool=>[tool.name,tool.parameters as Record<string,unknown>]));
-   const source={version:1 as const,messages:request.messages.map(sourceMessage),tools:request.tools.map(tool=>({name:tool.name,description:tool.description,parameters:tool.parameters})),
-    maxOutputTokens:request.maxOutputTokens,timeoutMs:Math.min(HARNESS_SPEC.budgets.callTimeoutMs,120_000)};
-   const prepared=await preparePrivateAiTask(observed,TERAS_HARNESS_CONTRACT,async()=>source);
-   try{
-    if(prepared.operation!=='conversation')throw new Error('The prepared AI request could not be confirmed.');
-    lastCredits=0;totals.calls++;
-    const result=await converse(prepared.configuration,prepared.args);
-    totals.inputTokens+=result.usage.inputTokens;totals.outputTokens+=result.usage.outputTokens;totals.cachedInputTokens+=result.usage.cachedInputTokens;totals.costUsd+=lastCredits;
-    return{content:result.text||null,
-     toolCalls:result.toolCalls.map(call=>({id:call.id,name:call.name,arguments:call.input===undefined?'':JSON.stringify(fromStrictArguments(declared.get(call.name),call.input))})),
-     finish:result.stop==='max_tokens'?'length':result.stop==='tool_use'?'tool_calls':result.stop==='end'?'stop':'other',
-     usage:{inputTokens:result.usage.inputTokens+result.usage.cachedInputTokens,outputTokens:result.usage.outputTokens,costUsd:lastCredits}};
-   }finally{prepared.dispose();}
-  },
+  complete:request=>exchange(request,null),
+  stream:(request,onEvent)=>exchange(request,onEvent),
  };
 }

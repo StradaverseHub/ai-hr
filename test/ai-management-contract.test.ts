@@ -70,7 +70,7 @@ const governedCallers:Record<string,{features:readonly string[];seams:readonly R
  // Assistant question root and hands it only to the gateway model client, which prepares every call under the reviewed
  // teras_harness_turn_v1 contract before the shared converse gateway. issuerSeams replaces the governedAiConfig default.
  'core/teras-wiring/model-client.ts':{features:['hr_assistant'],issuedBy:'core/teras-wiring/turn.ts',issuerImport:"from './model-client'",
-  seams:[/preparePrivateAiTask\(observed,TERAS_HARNESS_CONTRACT,/,/if\(prepared\.operation!=='conversation'\)throw/,/converse\(prepared\.configuration,prepared\.args\)/],
+  seams:[/preparePrivateAiTask\(observed,TERAS_HARNESS_CONTRACT,/,/if\(prepared\.operation!=='conversation'\)throw/,/converse\(prepared\.configuration,prepared\.args\)/,/converseStream\(prepared\.configuration,prepared\.args,/],
   issuerSeams:[/const cfg=await resolveActiveAiConfig\(tx,ctx,'hr_assistant'\)/,/bindAiSpendTaskTx\(tx,ctx,cfg,\{kind:'assistant_question'\}\)/,/model:gatewayModelClient\(admitted\.configuration,totals\)/]},
 };
 // Shared Performance provider seam: it resolves no configuration of its own and admits every call under the
@@ -189,7 +189,7 @@ const protectedOwners:Record<string,Record<string,string>>={
  'packs/recruitment/match-summary.ts':{suggestMatchSummary:'generateDraft'},
 };
 const analysisCalls=['generatePrivateAiAnalysis','generatePrivateAiTaskAnalysis'];
-const workloadCalls=['generateDraft','readImage','converse',...analysisCalls,...performanceSeam.calls];
+const workloadCalls=['generateDraft','readImage','converse','converseStream',...analysisCalls,...performanceSeam.calls];
 const importOwner=(file:string,specifier:string)=>{
  const path=normalize(specifier.startsWith('@/')?specifier.slice(2):specifier.startsWith('.')?join(dirname(file),specifier):specifier);
  return path==='lib/ai'||path==='lib/ai/index'?'lib/ai/index.ts':/\.[cm]?[jt]sx?$/.test(path)?path:path+'.ts';

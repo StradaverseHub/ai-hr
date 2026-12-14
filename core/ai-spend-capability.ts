@@ -14,7 +14,7 @@ import {certifiedAiSpendEnvelope,type CertifiedAiSpendEnvelope} from '../lib/ai/
 import {aiSpendConfigurationDigest} from '../lib/ai/spend-receipt';
 import {readOpenRouterOptions} from '../lib/ai/providers/openrouter-configuration';
 import {captureReviewedFreeCarrier,FIXED_FREE_CARRIER_SOURCE_DIGEST,issueReviewedFreeProof,withReviewedFreeDispatch} from '../lib/ai/providers/openrouter-fixed-free-carrier';
-import {captureReviewedMeteredCarrier,FIXED_METERED_CARRIER_SOURCE_DIGEST,issueReviewedMeteredProof,currentReviewedMeteredEnvelope,withReviewedMeteredDispatch} from '../lib/ai/providers/openrouter-fixed-metered-carrier';
+import {captureReviewedMeteredCarrier,FIXED_METERED_CARRIER_SOURCE_DIGEST,FIXED_METERED_STREAM_CARRIER_SOURCE_DIGEST,issueReviewedMeteredProof,currentReviewedMeteredEnvelope,withReviewedMeteredDispatch} from '../lib/ai/providers/openrouter-fixed-metered-carrier';
 const unavailable=():never=>{throw new AiAdmissionRefusal('spend_capability_unavailable','The current reviewed AI spend capability could not be confirmed.');};
 /** The exact USD spend-control refusals RAISEd by migrations 0651/0654 (pinned against them by test). The SQL owns
  * each decision; this only gives it the product's typed AI control refusal. Unknown cost is never zero.
@@ -62,10 +62,15 @@ export async function resolveReviewedAiSpendCapabilityTx(tx:Tx,ctx:SessionContex
  if(!signer||! /^[A-Za-z0-9_-]{1,64}$/.test(signer)||!secret||! /^[a-f0-9]{64}$/i.test(secret))return unavailable();
  const signature=createHmac('sha256',Buffer.from(secret,'hex')).update(['aihr.reviewed-carrier-signer.v1',ctx.tenantId,ctx.userId,configurationDigest,request.inputDigest].join('\n'),'utf8').digest('hex');
  const metered=!cfg.model.endsWith(':free');
+ // AI-native S5: a streamed conversation needs a record reviewed for streamed delivery (its own source digest). The free
+ // carrier has no streamed profile, so a streamed request under it is refused and the gateway falls back to a whole one.
+ const streamed=request.delivery==='stream';
+ if(streamed&&(!metered||request.operation!=='conversation'))return unavailable();
  if(metered){
-  const rows=await aiSpendAdmissionStep(()=>tx.execute<{profile:unknown}>(sql`select profile from app.ai_spend_reviewed_metered_carrier(${configurationDigest},${cfg.model},${request.operation},${FIXED_METERED_CARRIER_SOURCE_DIGEST},${signer},${signature},${request.inputDigest})`),'The current reviewed AI spend capability could not be confirmed.','spend_capability_unavailable');
+  const source=streamed?FIXED_METERED_STREAM_CARRIER_SOURCE_DIGEST:FIXED_METERED_CARRIER_SOURCE_DIGEST;
+  const rows=await aiSpendAdmissionStep(()=>tx.execute<{profile:unknown}>(sql`select profile from app.ai_spend_reviewed_metered_carrier(${configurationDigest},${cfg.model},${request.operation},${source},${signer},${signature},${request.inputDigest})`),'The current reviewed AI spend capability could not be confirmed.','spend_capability_unavailable');
   if(rows.length!==1)return unavailable();const profile=captureReviewedMeteredCarrier(rows[0].profile),routing=readOpenRouterOptions(cfg.providerOptions).routing;
-  if(profile.configurationDigest!==aiSpendConfigurationDigest(cfg)||profile.model!==cfg.model||profile.operation!==request.operation||routing.allowedProviders.length!==1||routing.allowedProviders[0]!==profile.endpointSlug||routing.allowFallbacks)return unavailable();
+  if(profile.sourceDigest!==source||profile.configurationDigest!==aiSpendConfigurationDigest(cfg)||profile.model!==cfg.model||profile.operation!==request.operation||routing.allowedProviders.length!==1||routing.allowedProviders[0]!==profile.endpointSlug||routing.allowFallbacks)return unavailable();
   const proof=issueReviewedMeteredProof(profile,cfg,request),envelope=currentReviewedMeteredEnvelope(cfg,request,proof);return keep(envelope,cfg,request,proof,'metered');
  }
  const rows=await aiSpendAdmissionStep(()=>tx.execute<{profile:unknown}>(sql`select profile from app.ai_spend_reviewed_carrier(${configurationDigest},${cfg.model},${request.operation},${FIXED_FREE_CARRIER_SOURCE_DIGEST},${signer},${signature},${request.inputDigest})`),'The current reviewed AI spend capability could not be confirmed.','spend_capability_unavailable');
