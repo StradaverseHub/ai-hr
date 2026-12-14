@@ -5,18 +5,28 @@
  * legacy and restated policy pieces for every user of the tenant, under that user's own role assignments, and counts
  * differences in value and in raising. Any difference marks the tenant's step untrusted in the database, so that
  * tenant's reads use the legacy functions until an operator re-trusts it (app.payroll_read_access_retrust, which
- * compares again and trusts only a clean result). A step in 'legacy' is not compared.
+ * compares again and trusts only a clean result). A step in 'legacy' is not compared. The 9050 step
+ * ('workforce_company_access') has its own comparison, app.workforce_company_access_compare, and its own re-trust,
+ * app.workforce_company_access_retrust.
  *
  * Output: counts per tenant and step only when they differ (the operator needs the ids to re-trust), and one summary
  * line. No person, user, employment or money value. */
-import {sql} from 'drizzle-orm';
+import {sql,type SQL} from 'drizzle-orm';
 import type {Db} from '../db/client';
 
 export type PayrollReadAccessComparison={step:string;users:number;evaluations:number;valuesDiffer:number;raisesDiffer:number;trusted:boolean};
 export type PayrollReadAccessCheck={stepsCompared:number;tenantsCompared:number;comparisonsFailed:number;comparisonsDiffering:number;untrusted:number};
 
+/** Steps that change a function body rather than policy pieces carry their own every-user comparison with the same
+ * result keys; the piece comparison would find nothing to evaluate for them and report them clean. */
+const OWN_COMPARISON:Record<string,(tenantId:string)=>SQL>={
+ // Migration 9050 (access-primitive sweep Part 1.1): app.access_workforce_company's fast path.
+ workforce_company_access:tenantId=>sql`select app.workforce_company_access_compare(${tenantId}::uuid) as r`,
+};
+
 export async function comparePayrollReadAccess(owner:Db,step:string,tenantId:string):Promise<PayrollReadAccessComparison>{
- const [row]=await owner.transaction(tx=>tx.execute<{r:Record<string,unknown>}>(sql`select app.payroll_read_access_compare(${step},${tenantId}::uuid) as r`));
+ const own=OWN_COMPARISON[step];
+ const [row]=await owner.transaction(tx=>tx.execute<{r:Record<string,unknown>}>(own?own(tenantId):sql`select app.payroll_read_access_compare(${step},${tenantId}::uuid) as r`));
  const r=row.r;
  return{step,users:Number(r.users),evaluations:Number(r.evaluations),valuesDiffer:Number(r.valuesDiffer),raisesDiffer:Number(r.raisesDiffer),trusted:r.trusted===true};
 }
@@ -48,7 +58,7 @@ export async function payrollReadAccessCheck(owner:Db,log:(line:string)=>void=()
     if(c.valuesDiffer+c.raisesDiffer>0){
      out.comparisonsDiffering++;
      log(`payroll-read-access DIFFERENCE step=${step} tenant=${id} users=${c.users} values=${c.valuesDiffer} raises=${c.raisesDiffer} (reads fall back to legacy until re-trusted)`);
-    }else if(!c.trusted)log(`payroll-read-access UNTRUSTED step=${step} tenant=${id} (clean now; re-trust with app.payroll_read_access_retrust)`);
+    }else if(!c.trusted)log(`payroll-read-access UNTRUSTED step=${step} tenant=${id} (clean now; re-trust with ${OWN_COMPARISON[step]?'app.workforce_company_access_retrust':'app.payroll_read_access_retrust'})`);
    }catch(error){
     out.comparisonsFailed++;
     log(`payroll-read-access could not compare step=${step} tenant=${id}: ${(error as Error).name}`);

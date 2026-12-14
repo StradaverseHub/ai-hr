@@ -8632,6 +8632,13 @@
       "when": 1795495008910,
       "tag": "8910_overtime_line_quantity",
       "breakpoints": true
+    },
+    {
+      "idx": 12450,
+      "version": "7",
+      "when": 1795495009050,
+      "tag": "9050_access_workforce_company_fast_path",
+      "breakpoints": true
     }
   ]
 }

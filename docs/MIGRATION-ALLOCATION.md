@@ -1,3 +1,23 @@
+# ADR access-primitive sweep Part 1.1: precomputed fast path inside `app.access_workforce_company`, 14 December 2026
+
+Reserve `9050_access_workforce_company_fast_path`, journal index `12450`, timestamp `1795495009050`, SQL SHA-256
+`5b593460a83c1a959fc9324e8698be22f99860a68150dea57f0d6cde8b34932f`. Built on main `013b98211e`, whose journal ends at
+`8910_overtime_line_quantity` (index `12310`). Competing reservations on other open branches: `8920` to `8970`, `9001` to
+`9006`, `9010` and `9030`; 9050 sits above all of them. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation: a lower number arriving after 9050 is applied would be silently skipped.
+Applies as the restricted owner.
+
+Installs inert. Adds the 7460 read-switch step `workforce_company_access` in mode `legacy` and rewrites only the body of
+`app.access_workforce_company(uuid, text)` (signature, SECURITY DEFINER, STABLE, COST, owner and grants asserted
+unchanged): it answers from 7210's `access_effective_company` only when the step is `precomputed`, the tenant is not
+untrusted for it, and 7210's own control is `precomputed` with its state trusted and in its window; otherwise it runs the
+previous body, kept as owner-only `app.access_workforce_company_legacy`. Owner-only helpers
+`app.access_workforce_company_fast`, `app.workforce_company_access_compare` and `app.workforce_company_access_retrust`;
+the nightly payroll-read-access check calls the compare for this step. A predecessor guard pins the previous body and
+the 7210 / 7460 functions the new body reads. No table, column, policy or data change apart from the one control row; no
+lock beyond the catalogue lock of CREATE OR REPLACE. Switching the step to `shadow` or `precomputed` is a separate
+config-only window. This entry carries no deployment authority.
+
 # Board a9cfdca9: Security Center Role / User Groups delete guard (renumbered from 8530), 10 December 2026
 
 Reserve `8830_access_role_group_delete_guard`, journal index `12230`, timestamp `1795495008830`, SQL SHA-256
