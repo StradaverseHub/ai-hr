@@ -1,6 +1,6 @@
 /**
  * Board 99da8d42 — My Attendance > Approval Status, RENDERED against a real database as the employee who filed
- * the requests (their own session, not an admin's), and its Excel/CSV file read back from the real route.
+ * the requests (their own session, not an admin's), and its CSV file read back from the real route.
  *
  * What the reader sees is pinned on rendered markup rather than on source text: the new title, the Submitted
  * column first with the latest submitted on top, the status buttons counting over the dates on screen, a range
@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToReadableStream } from 'react-dom/server';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import * as schema from '../db/schema';
 import type { SessionContext } from '../db/client';
@@ -76,13 +76,17 @@ const file = (employmentId: string, attendanceDate: string, createdAt: string, s
     reason: `Fictional reason for ${attendanceDate}`, status, createdAt: new Date(createdAt),
   });
 
-/** Visible markup: no scripts, and no `<!-- -->` separators React puts between adjacent text nodes. */
-const visible = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<!-- -->/g, '');
+/** Visible markup: no scripts, and no comment markers (text-node separators, boundary marks) React writes. */
+const visible = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<!--[\s\S]*?-->/g, '');
 async function render(sp: Record<string, string> = {}): Promise<string> {
   const tree = await ApprovalStatusPage({ searchParams: Promise.resolve(sp) });
-  return visible(renderToStaticMarkup(createElement(NextIntlClientProvider, {
+  // A streamed render, awaited to completion: the page holds async server components (Pager,
+  // AttendanceWorkflowProgress), which the synchronous renderToStaticMarkup cannot wait for.
+  const stream = await renderToReadableStream(createElement(NextIntlClientProvider, {
     locale: LOCALE, timeZone: 'Asia/Kuala_Lumpur', messages: MESSAGES[LOCALE], children: tree as never,
-  })));
+  }), { onError: (err) => void console.error(err) });
+  await stream.allReady;
+  return visible(await new Response(stream).text());
 }
 const strip = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 /** The wide table's body rows, as [submitted, attendance date, …] cell texts. Nonempty is asserted by callers. */
