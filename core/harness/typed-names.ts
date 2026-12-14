@@ -468,9 +468,9 @@ export class TypedNames{
   const take=(from:number,to:number)=>{if(to>reach[from])reach[from]=to;any=true;};
   for(const [from,to] of spans)take(from,to);
   // A known name: the longest one that starts at this word. Its words must follow one another as one name would.
-  if(this.known.size)for(let i=0;i<n;i++){let node=this.known.get(t[i].lower);if(!node)continue;
-   let to=i,best=node.end?i:-1;
-   while(to+1<n&&t[to+1].joined){const next=node.next.get(t[to+1].lower);if(!next)break;node=next;to++;if(node.end)best=to;}
+  if(this.known.size)for(let i=0;i<n;i++){const start=this.known.get(t[i].lower);if(!start)continue;
+   let node:Known=start,to=i,best=start.end?i:-1;
+   while(to+1<n&&t[to+1].joined){const next:Known|undefined=node.next.get(t[to+1].lower);if(!next)break;node=next;to++;if(node.end)best=to;}
    if(best>=0){take(i,best);i=best;}}
   // A capitalised word of rule 5. It is left where it is plainly the ordinary word (the header lists the three cases).
   // A neighbour that is itself being replaced, or stands across one of the harness's marks, counts as absent, so the
