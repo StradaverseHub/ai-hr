@@ -14,8 +14,11 @@ export type TraceCallStatus='ok'|'refused'|'not_offered'|'invalid_input'|'unknow
 export type TraceCall=Readonly<{step:number;tool:string;status:TraceCallStatus;argumentsDigest:string;refusal?:string}>;
 export type TraceRetry=Readonly<{step:number;reason:'truncated'|'blank'|ReplyCheckResult['check']}>;
 export type BudgetExhausted='steps'|'tokens'|'time'|'spend';
-/** Identifiers removed before sending, per part of the request; counts and kinds only, never a value. */
-export type TraceScreening=Readonly<{question:number;history:number;memory:number;tools:number;kinds:readonly string[]}>;
+/** Identifiers removed before sending, per part of the request; counts and kinds only, never a value. S6a: `names`
+ * counts the typed names replaced by placeholders in each part (./typed-names.ts), never a name; `failed` is true when
+ * that step could not vouch for its output, so the turn made no model call. */
+export type TraceScreening=Readonly<{question:number;history:number;memory:number;tools:number;kinds:readonly string[];
+ names:Readonly<{question:number;history:number;memory:number;tools:number;failed:boolean}>}>;
 export type TurnTrace=Readonly<{
  kind:'teras.turn-trace';version:1;turnId:string;conversationId:string;startedAt:string;finishedAt:string;
  spec:Readonly<{version:number;digest:string}>;

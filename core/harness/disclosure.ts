@@ -10,7 +10,8 @@
  *             placeholder (`{{T1}}`) kept in the ledger and restored locally like a figure. Review M15: the name of
  *             a person an HR administrator administers (the binding's namesInScope, every employment of the row)
  *             is kept, so "does Siti have pending leave" can be answered; their other minimum fields still leave
- *             as placeholders, and nobody outside that scope is named;
+ *             as placeholders, and nobody outside that scope is named. S6a (ADR-0169 addendum, 14 December 2026): a
+ *             withheld value that is a name the person typed this turn keeps the placeholder that name already has;
  *  - full:    kept.
  * A label marked `screen` whose value names a health, religious or similar matter (SENSITIVE_LABEL) becomes a text
  * placeholder whatever its class. Undeclared keys are removed (fail closed), at any depth, unless they are spec
@@ -22,8 +23,10 @@ import {terasEntity} from '../semantic-model/generate';
 import {OTHER_PERSON_AUDIENCES,type DisclosureClass,type EntityId,type SemanticField} from '../semantic-model/types';
 import {screenIdentifiers} from './reply-checks';
 import {HARNESS_SPEC} from './spec';
+import {typedNameKey} from './typed-names';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TEXT_PLACEHOLDER=new RegExp(HARNESS_SPEC.disclosure.textPlaceholder.replace(/[{}]/g,'\\$&').replace('#','\\d+'),'g');
 /** Leave, claim and pay item names that indicate health, pregnancy, religion, union membership or a court order,
  * in English and Malay. A denylist: a name it does not recognise passes, so tenant-specific names need review. */
 export const SENSITIVE_LABEL=/\b(?:medical|sick|ill(?:ness)?|hospital(?:i[sz]ation)?|outpatient|inpatient|clinic|dental|optical|health|surgery|quarantine|covid|cancer|chemo\w*|mental|counsell?ing|rehab\w*|disab\w*|maternity|paternity|pregnan\w*|prenatal|antenatal|miscarriage|fertility|ivf|hajj?|haji|umrah|pilgrim\w*|zakat|fitrah|religio\w*|baptism|union|court|garnish\w*|sakit|perubatan|rawatan|bersalin|kesihatan|kesatuan|mahkamah)\b/i;
@@ -38,6 +41,8 @@ export class DisclosureLedger{
  readonly texts=new Map<string,LedgerText>();
  private readonly byValue=new Map<string,string>();
  private readonly byText=new Map<string,string>();
+ /** S6a: names the person typed this turn (./typed-names.ts), by typedNameKey, each with its placeholder. */
+ private readonly byName=new Map<string,string>();
  constructor(readonly callerKey:string){}
  figure(value:number,tool:string,path:string):string{
   const key=HARNESS_SPEC.disclosure.placeholder.replace('#',String(this.figures.size+1));
@@ -48,11 +53,24 @@ export class DisclosureLedger{
   const key=HARNESS_SPEC.disclosure.handle.replace('#',String(this.handles.size+1));
   this.handles.set(key,Object.freeze({value,tool,path,callerKey:this.callerKey}));this.byValue.set(value,key);return key;
  }
- /** A withheld name, date or label. The same value from the same tool gets the same placeholder in a turn. */
+ /** A withheld name, date or label. The same value from the same tool gets the same placeholder in a turn. S6a: a
+  * value that is a name the person typed this turn keeps that name's placeholder, whichever tool returned it. */
  text(value:string,tool:string,path:string):string{
+  const typed=this.byName.get(typedNameKey(value));if(typed)return typed;
   const known=this.byText.get(tool+'\n'+value);if(known)return known;
   const key=HARNESS_SPEC.disclosure.textPlaceholder.replace('#',String(this.texts.size+1));
   this.texts.set(key,Object.freeze({value,tool,path,callerKey:this.callerKey}));this.byText.set(tool+'\n'+value,key);return key;
+ }
+ /** S6a: a name in the person's own words. One name, whatever its letter case or spacing, has one placeholder for the
+  * turn; its source is the spec's typedNames.source, never a tool, and the value kept is the words as first typed. */
+ typedName(value:string,part:string):string{
+  const name=typedNameKey(value),known=this.byName.get(name);if(known)return known;
+  const key=this.text(value,HARNESS_SPEC.typedNames.source,part);this.byName.set(name,key);return key;
+ }
+ /** S6a: typed-name placeholders in a tool call's arguments, back to the words the person typed. A placeholder a tool
+  * issued, or one this turn never issued, is left as it is. */
+ typedText(text:string):string{
+  return text.replace(TEXT_PLACEHOLDER,key=>{const row=this.texts.get(key);return row&&row.tool===HARNESS_SPEC.typedNames.source?row.value:key;});
  }
  resolveHandle(key:string):string|null{return this.handles.get(key)?.value??null;}
 }

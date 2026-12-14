@@ -147,8 +147,11 @@ export const HARNESS_SPEC=freeze({
   * (core/semantic-model/entities-attendance-on-behalf.ts: managers and administrators holding the on-behalf permission
   * key, read only, no new tool). No instruction line is added, as for v29.
   * 31: three literal public page-guidance topics for Offboarding requisitions, document signing and Payroll history records;
-  * administrator/module gates, unchanged disclosure fields, no business records and no new standalone tool or action. */
- version:31,
+  * administrator/module gates, unchanged disclosure fields, no business records and no new standalone tool or action.
+  * 32: AI-native S6a (owner decision, 14 December 2026; ADR-0169 addendum of that date): names in the person's own
+  * words leave as text placeholders. The new typedNames section below is the whole change: no instruction line, gate
+  * pattern, budget, offer or disclosure class differs from v31. */
+ version:32,
  /** The pre-read gate's pattern revision (lib/product-context/request-gate.ts). The gate is code outside this
   * spec, so a pattern change raises this and the spec version, and the trace's spec version names both. 2: step 3
   * sensitive topics, harms rule and named-possessive statutory records (step 4's run 41308136839). 3: review B2 and
@@ -356,6 +359,25 @@ export const HARNESS_SPEC=freeze({
   /** Task memory is advisory context for the model, never HR truth; it is re-authorised every turn. */
   maxCompletedReads:20,maxOpenProposals:5,maxGoalChars:300,
  },
+ /** v32, AI-native S6a: names in the person's own words leave as text placeholders (core/harness/typed-names.ts), in the
+  * question, the kept history and the task memory; a name found there keeps its placeholder in what a tool returns, and
+  * the reply restores it for the person who typed it. The step reads text only: no session, no record, no directory, so
+  * it replaces the same words for every caller and cannot tell anyone whether a person exists. The pre-read gate still
+  * runs first, on the words as typed, and is unchanged. */
+ typedNames:{
+  /** The revision of the rule and word lists in core/harness/typed-names.ts; a change there raises this and the spec version. */
+  rule:1,
+  /** The ledger source of a typed name. Never a tool's name, so the person who typed a name always gets it back. */
+  source:'@person-words',
+  /** Characters the step reads in one turn: the question, the kept history and the memory. Over it the turn fails closed. */
+  maxChars:200_000,
+  /** Joins the system text only on a turn where a typed name was replaced. */
+  note:'A placeholder such as {{T1}} in the person\'s own words, in the conversation goal or in an earlier turn stands for a name they typed; the name itself was not sent to you. Write the same placeholder wherever you refer to that person, and pass it unchanged where a tool asks for a name. Never guess who it is, and never say whether such a person exists or works here unless a tool result shows it.',
+  /** The whole reply when the step cannot vouch for its output: no model call is made. English, as every fixed reply. */
+  failureReply:'I could not prepare that message safely just now, so nothing was sent. Please try again in a moment, or open the page in the product where this is shown.',
+  /** The model-side history row of such a turn, in place of the words that were not sent. */
+  unsentQuestion:'[The person\'s message could not be prepared safely; it was not sent.]',
+ },
 } as const);
 export type HarnessSpec=typeof HARNESS_SPEC;
 export type ReplyCheckName=HarnessSpec['replyChecks']['order'][number];
@@ -404,6 +426,8 @@ export const HARNESS_SPEC_DIGESTS:Readonly<Record<number,string>>=Object.freeze(
  30:'750548d4761d28330d642919378c22a944532c8781d59784b5aa8e52c62942bd',
  // Literal public page guidance, administrator/module gated, no new data or action.
  31:'72e606d0853616c03d0c406fa0c8478996caa31de90c571ee32103758d308246',
+ // AI-native S6a: the typedNames section (names in the person's own words leave as text placeholders).
+ 32:'2a01b43f3de58c02e5bb8859b403e2e6624a32087935d0ed96999212b6047f4e',
 });
 
 /** Parallel v24 deployed before the histories converged. Its number also identifies main's payroll-learning spec. */
