@@ -64,7 +64,10 @@ export type ConversationTurn=Readonly<{
  turnId:string;reply:string;mode:string|null;slot:string|null;
  suggestion:TurnResult['suggestion'];
  /** Proposals this turn prepared, each verified by the harness for this caller. */
- proposals:TurnResult['proposals'];reads:readonly string[];
+ proposals:TurnResult['proposals'];
+ /** AI-native S3b: the checkpoint cards this turn prepared (core/change-cards/card.ts), each holding its record id on
+  * the server only. Rendered with a sealed confirm token per card; never sent to a model. */
+ changes:TurnResult['changes'];reads:readonly string[];
  /** The pre-read gate routed the turn to the HR contact (any sensitive topic), refused a judgement about someone, or met a crisis. */
  sensitive:boolean;refused:boolean;crisis:boolean;fallback:boolean;
  /** AI v2 W11: on a routed sensitive turn where the protected case route is set up for this person and company, the
@@ -152,7 +155,7 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
  const started=Date.parse(result.trace.startedAt);
  return Object.freeze({turnId:result.trace.turnId,reply:result.reply,mode:result.mode,slot:result.slot,suggestion:result.suggestion,trace:result.trace,modelTurn:result.modelTurn,
   privacyNotice:result.privacyNotice,
-  proposals:result.proposals.filter(proposal=>Date.parse(proposal.body.createdAt)>=started),reads:result.reads,
+  proposals:result.proposals.filter(proposal=>Date.parse(proposal.body.createdAt)>=started),changes:result.changes,reads:result.reads,
   sensitive:isSensitiveReason(reason),refused:reason==='workplace_harm',crisis:reason==='sensitive_crisis',fallback:result.trace.outcome.fallback,
   caseRoute:result.caseRoute&&isSensitiveReason(reason)?PRIVATE_CASE_START_PATH:null,
   continuation:issueConversationContinuation(ctx,conversation.conversationId,[...conversation.history,...result.modelTurn])});

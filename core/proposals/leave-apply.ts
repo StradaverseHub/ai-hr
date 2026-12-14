@@ -15,7 +15,11 @@
  *    review command (core/assistant-actions/leave-apply-proposal-confirm.ts), which re-runs every owner check;
  *  - form: anything else (a range, a half day, another type). No review is saved; the card carries the leave
  *    service's own preview, and the person confirms on the Request Leave form, prefilled (leaveApplyEditHref).
- * Both carry the leave type and dates as selectors for that prefill. The model never decides days or balance. */
+ * Both carry the leave type and dates as selectors for that prefill. The model never decides days or balance.
+ *
+ * AI-native S3b: the chat no longer issues these proposals; leave.apply is prepared through the checkpoint
+ * (core/change-cards). The preparers and their confirm stay so a proposal issued before the release can still be
+ * confirmed until it expires. */
 import {createHash} from 'node:crypto';
 import {withTenant,type SessionContext} from '../../db/client';
 import type {AssistantProposalHints} from '../../lib/ai/assistant-action-proposal-hints';

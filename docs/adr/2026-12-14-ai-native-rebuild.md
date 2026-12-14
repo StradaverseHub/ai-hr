@@ -911,3 +911,62 @@ What was built differs from the design above in these points:
 
 None is needed. S5 adds no migration and holds no allocation. `9500` (journal index `12900`) is S6b's
 `9500_ai_sensitive_type_mark`. The timing joins the trace's existing `budgets` group in its JSON column.
+
+## S3b build notes (protected wiring, 15 December 2026)
+
+What was built for S3b, and where it differs from the S3 addendum above (sections 5 and 7).
+
+- **The chat's change card.** `core/change-cards` holds it: `card.ts` (the card and its checks, pure), `prepare.ts`
+  (the chat's prepare through the one path), `confirm.ts` (the card's confirm and discard) and `token.ts` (the card's
+  confirm token). The suggest binding in `core/harness/tools.ts` still resolves what the person asked for from their
+  own records and words (`core/proposals/suggested.ts`); for a converted kind it now prepares through
+  `prepareChange` with the contract's own steps and the person-run server, as `prepareContractChange` does. A turn is
+  one run, and each distinct change asked for in it is one step, prepared once.
+- **Converted kinds.** `leave.apply`, `leave.cancel` (`leave.cancel_own_request` when pending,
+  `leave.request_cancellation` when approved) and `approvals.leave.decide` (`leave.decide_request`). The registry names
+  them in `checkpoint.contracts`; `CHAT_CHANGE_CONTRACTS` in `card.ts` is the same list, and a test holds them equal.
+  None of the four `core/proposals` preparers issues a signed proposal for them any more. Their confirm code, the old
+  stores and the browser routes are unchanged, so a review issued before S3b still confirms until it expires.
+- **`leave.edit` stays on its store.** S1's `leave.edit_own_request` contract exists, but the chat never prepared a
+  leave edit (the binding pointed to the review page). Converting it means the model sending new details (which
+  request, the new dates), which the hard rule leaves to the owner.
+- **`leave.set_team_minimum`.** `setLeaveTeamMinimumTx` and a read-only `previewLeaveTeamMinimumTx` are added to
+  `core/leave-team-minimum.ts`; the screen's `setLeaveTeamMinimum` now opens a transaction and calls the first. The
+  contract's steps are bound, so the fixed tool answers "ask me" for a company administrator and refuses an unchanged
+  value (`unchanged`) or anyone else (`not_allowed`). The chat has no suggest path for it.
+- **What the model sees is unchanged.** The suggest result keeps its shape and its notes: the review note for a card,
+  the form note when the leave application can only go through the form, and the pointer note otherwise. The record
+  id, digest and confirm key stay in the server-side card (`ToolRun.change`, then the turn's `changes`), as the signed
+  proposal did. No provider-data transform, field or purpose changes, so the spec stays at version 34. One visible
+  difference: a multi-day or half-day application that the owner can preview now gets a card ("ask me", the review
+  note) where it used to get the form card (the form note). Both notes were already in the spec.
+- **Where the card travels.** The turn's `changes` (`core/teras-wiring/turn.ts`, the type and the return only; the
+  import line and the stop-recheck region are untouched) and, for a streamed turn, S5's sealed card
+  (`core/teras-wiring/turn-card.ts`), which checks each card on the way in. The render action still does no database
+  work. The browser gets only what the card shows and, per "ask me" card, a confirm token: AES-256-GCM under a key
+  derived from `TERAS_PROPOSAL_SECRET` for `teras:chat-change-card:v1`, with the tenant and the login as associated
+  data, expiring with the record. The record id, digest and key are never in the page in the clear.
+- **The person's confirm.** `app/assistant/change-card-actions.ts` opens the token for the session's own login and
+  tenant (another person's, another tenant's, a changed or an expired token is refused before any read), takes only
+  the card's human inputs, and calls `confirmContractChange` with the `shownDigest` the card showed. It runs in the
+  action's review-route pause scope (`withAgentActionPauseScope`), so the per-action pause (WP12) stops it, as it
+  stopped the signed-proposal confirm. Prepare checks the module pause only, as the old chat prepare did. The replies
+  are fixed codes the card turns into its own words: done, refused (with the owner's page), changed (stale), AI
+  stopped, retired (already closed), busy and unavailable. Discard calls `declineChange`.
+- **The card in the chat.** `components/ai-centre/change-card-actions.tsx`, inside the existing reply. A decision card
+  shows the recommender's "approve" or "needs review" only, preselects nothing and keeps Confirm off until the person
+  chooses; a rejection is sent only with the reason they typed. An application card prefills the person's own words
+  from the chat and requires a remark when the leave type does. A refusal card has no buttons, only its page.
+- **Leave rules (section 5).** A decision asked for by someone who is not the current step's approver or delegate is
+  refused at birth with reason `no_authority` and the owner's code (`request_not_found`, `not_your_decision`): in a
+  person run the rule records an owner refusal for lack of authority that way. A give-back on a leave type that approves
+  give-backs itself is refused with a link to `/leave` (`use_leave_page`).
+- **Re-review items.** (a) The approver open's AI check is in S4 (`openChangeAsApprover` runs
+  `assertAiCentreRunningSharedTx` and the server's `aiGateTx` before keeping the approver's preview), and the other S3
+  re-review items are folded into 9510 and `core/checkpoint` there. S3b edits neither and has no approver card in phase
+  0. A test that an approver cannot open a card while the AI is stopped is still missing from S4's suite.
+- **Not done here.** The learning signals the old proposal card posted (`recordCardSignalAction`) are not posted for
+  change cards. The new copy in `messages/ai-centre` needs translation review for ms, ta, th, vi and zh.
+- **Re-binds for the release coordinator.** The agent source manifest and the provider-data manifest digests move
+  (`core/harness/tools.ts`, `core/proposals/*` and `core/teras-wiring/*` are in their closures); all 31 approvals in
+  `lib/ai/provider-data-approvals.ts` need re-binding. `test/provider-data-review-gate.test.ts` fails until then.

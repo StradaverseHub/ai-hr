@@ -973,7 +973,8 @@
         "hr_approval_required": "Sent to HR; changes only when HR approves",
         "hr_verification_required": "HR verifies the new bank details before they are used",
         "attendance_decision_if_checks_pass": "Recorded at your approval level if the checks still pass",
-        "letter_requested_hr_prepares": "Sent to HR, who prepare and issue the letter"
+        "letter_requested_hr_prepares": "Sent to HR, who prepare and issue the letter",
+        "decision_if_confirmed": "Recorded when you confirm"
       },
       "reads": {
         "my_leave_balances": "your leave balances",
@@ -1027,6 +1028,60 @@
         },
         "retracted": "Checking the answer again…",
         "interrupted": "The connection dropped. Ask again."
+      },
+      "change": {
+        "titles": {
+          "leave": "Leave",
+          "apply": "{leaveType}, {dates}",
+          "withdraw": "Withdraw {leaveType}, {dates}",
+          "giveBack": "Give back {leaveType}, {dates}",
+          "decide": "Decide: {leaveType}, {dates}"
+        },
+        "balanceAfter": "Balance after: {count, plural, one {# day} other {# days}}",
+        "balanceNow": "Balance now: {count, plural, one {# day} other {# days}}",
+        "othersAway": "{count, plural, =0 {No one else away then} one {# other person away then} other {# others away then}}",
+        "giveBackDays": "{count, plural, one {# day given back} other {# days given back}}",
+        "confirm": {
+          "apply": "Confirm and submit",
+          "withdraw": "Confirm and withdraw",
+          "giveBack": "Confirm and send",
+          "decide": "Confirm decision"
+        },
+        "confirming": "Checking and saving…",
+        "openPage": "Open its page",
+        "reasonLabel": "Reason (optional)",
+        "remarkLabel": "Remark for your approver (required)",
+        "decisionLegend": "Your decision",
+        "approve": "Approve",
+        "reject": "Reject",
+        "rejectReasonLabel": "Your reason for rejecting (required)",
+        "confirmOnValue": "Here, when you press Confirm. Everything is checked again first, and nothing changes if anything moved.",
+        "pageOnly": {
+          "apply": "The Request Leave form is filled in for you. Check and submit it there.",
+          "giveBack": "This leave type gives dates back straight away, so do it on the Leave page.",
+          "decide": "Decide this request on the Approvals page.",
+          "other": "Do this on its page."
+        },
+        "done": {
+          "leaveSubmitted": "Submitted for approval, not approved yet.",
+          "leaveWithdrawn": "Withdrawn. The request is cancelled.",
+          "cancellationRequested": "Sent for approval. The dates stay booked until it is approved.",
+          "decisionRecorded": "Your approval is recorded.",
+          "decisionRejected": "Rejected, with your reason. Your decision is recorded."
+        },
+        "refused": {
+          "expired": "This card has expired. Ask again for a new one.",
+          "invalid": "This card can no longer be used. Ask again for a new one.",
+          "access": "This card no longer matches your access. Ask again for a new one.",
+          "retired": "This card was already used or closed. Check the request on its page.",
+          "changed": "Something changed since this card was prepared, so nothing was saved. Ask again for a new one.",
+          "aiStopped": "The AI Centre is paused or limited right now, so nothing was saved. Use the page instead.",
+          "ownerRefused": "The leave rules refuse this now, so nothing was saved. Check it on its page.",
+          "busy": "A related change is being saved right now. Try again in a moment.",
+          "reasonRequired": "Type your reason for rejecting.",
+          "decisionRequired": "Choose Approve or Reject.",
+          "unavailable": "This could not be checked just now. Try again in a moment."
+        }
       }
     },
     "autonomy": {

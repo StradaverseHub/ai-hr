@@ -247,15 +247,12 @@ describe('the fixed tools in a session',()=>{
   }
  });
 
- it('run commits nothing: no steps, a human input from the model, or no Assistant, each answered before any record',async()=>{
+ it('run commits nothing: a human input from the model, or no Assistant, each answered before any record',async()=>{
   const before=await rowCounts(),reviews=async()=>(await owner.db.execute<{n:string}>(sql`select count(*)::text as n from app.ai_change_review`))[0]?.n;
   expect(await statusOf(requestId)).toBe('pending');
   expect(await reviews()).toBe('0');
-  // A change whose steps are not built yet (slice S3b): the checkpoint is required, and nothing is sent.
-  const admin=await open(hr);
-  const pending=await observeStatements(()=>runTool(admin,{name:'leave.set_team_minimum',input:{companyId:b.companyId,minimum:1}}));
-  expect(pending.result).toEqual({ok:false,tool:'run',name:'leave.set_team_minimum',refusal:{kind:'checkpoint_required',changed:false}});
-  expect(pending.statements).toEqual([]);
+  // Slice S3b bound the last change without steps (leave.set_team_minimum); a change without steps is still answered
+  // checkpoint_required before anything is sent (test/tool-contract.test.ts, with a fixture contract).
   // The decision is the person's, typed on the card (ADR-0151): sent by a model, it is a key the tool does not take.
   const decider=await open(boss);
   const smuggled=await observeStatements(()=>runTool(decider,{name:'leave.decide_request',input:{leaveRequestId:requestId,decision:'approved'}}));
@@ -268,6 +265,8 @@ describe('the fixed tools in a session',()=>{
    [applicant,'leave.edit_own_request',{leaveRequestId:requestId,startDate:date,endDate:date}],
    [applicant,'leave.request_cancellation',{leaveRequestId:requestId,cancelDates:[date]}],
    [colleague,'leave.apply',{employmentId:colleague.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day'}],
+   // Slice S3b: its steps are bound, so the same guard answers first.
+   [hr,'leave.set_team_minimum',{companyId:b.companyId,minimum:1}],
   ];
   for(const [who,name,input] of changes){
    const reply=await runTool(await open(who),{name,input});

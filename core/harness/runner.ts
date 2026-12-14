@@ -50,6 +50,7 @@ import {chatImportFileInput} from '../../lib/chat-import';
 import {chatImportKindsFor} from '../chat-import/kinds';
 import {destinationLabel} from '../product-context/tools';
 import {canonicalJson,type Proposal} from '../proposals/proposal';
+import {changeCardPrepared,MAX_CHANGE_CARDS,type ChatChangeCard} from '../change-cards/card';
 import {DisclosureLedger,discloseToolOutput,turnDisclosureOf,type DisclosureApplied} from './disclosure';
 import {fenceNonce,fenceUntrusted} from './fence';
 import {advanceMemory,authorityKey,emptyMemory,memoryGoal,memoryNote,reauthoriseMemory,type TaskMemory,type TaskMemoryStore} from './memory';
@@ -113,6 +114,9 @@ export type TurnResult=Readonly<{
  mode:string|null;slot:string|null;suggestion:TurnSuggestion|null;
  /** The caller's open proposals, each verified again this turn. The harness never creates or confirms one. */
  proposals:readonly Proposal[];
+ /** AI-native S3b: the checkpoint cards this turn prepared (core/change-cards), for the surface only. Never in either
+  * transcript, task memory (which keeps only their actions and expiry) or the trace. */
+ changes:readonly ChatChangeCard[];
  /** Names of reads and context tools that returned data this turn. */
  reads:readonly string[];trace:TurnTrace;memory:TaskMemory;
  /** AI v2 W11: a routed sensitive turn for a caller whose company has the protected case route set up. */
@@ -272,7 +276,9 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  const seen=new Set<string>();
  const calls:TraceCall[]=[],disclosure:DisclosureApplied[]=[],checks:{attempt:number;results:readonly ReplyCheckResult[]}[]=[],retries:TraceRetry[]=[],reads:string[]=[];
  let steps=0,inputTokens=0,outputTokens=0,spendUsd=0,repeats=0,turnCalls=0,refusedCalls=0,forceFinal=false,blankRetries=0,checkRetries=0,retryPending=false;
- const issued:Proposal[]=[];
+ const issued:Proposal[]=[],changes:ChatChangeCard[]=[];
+ // Whether the reply may say something was prepared: a signed proposal, or (S3b) a checkpoint card that prepared one.
+ const prepared=()=>issued.length>0||changes.some(changeCardPrepared);
  let suggestion:TurnSuggestion|null=null,exhausted:BudgetExhausted|null=null,reply:string|null=null,mode:string|null=null,slot:string|null=null,fallback=false;
  let attempts=0,lastFailure:string|null=null;
  const allowedPaths=()=>new Set([...candidates.destinations,...(suggestion?[suggestion.reviewRoute]:[])].map(path=>path.replace(/\/$/,'')||'/'));
@@ -289,7 +295,7 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  const show=(text:string)=>{if(!text)return;timing.firstTextMs??=since();timing.replyCompleteMs=since();emit({kind:'text',text});};
  // The release rule's checks are the judge's own, in this turn's context as it stands when the text arrives (the
  // destinations and any prepared card are known before the final call), and the restoration is step 8's.
- const releaseChecks={passes:(text:string)=>checkReply(text,allowedPaths(),S.replyChecks.order,{question:options.question,prepared:issued.length>0}).every(result=>result.ok),
+ const releaseChecks={passes:(text:string)=>checkReply(text,allowedPaths(),S.replyChecks.order,{question:options.question,prepared:prepared()}).every(result=>result.ok),
   restore:(text:string)=>restoreFigures(text,ledger,callerKey,permitted).reply};
  /** Ends one attempt's release: `accepted` is the reply the judge accepted (null for anything else). Shown text the
   * accepted reply does not start with is withdrawn, then whatever is still to show is released. */
@@ -303,7 +309,7 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  /** Runs the checks on a candidate reply; returns true when the turn may end with it. */
  const judge=(candidate:string,candidateMode:string|null,candidateSlot:string|null)=>{
   // "Prepared … for you to review and confirm" is admitted only when this turn issued a proposal (a prepared card).
-  const results=checkReply(candidate,allowedPaths(),S.replyChecks.order,{question:options.question,prepared:issued.length>0});checks.push({attempt:checks.length+1,results});
+  const results=checkReply(candidate,allowedPaths(),S.replyChecks.order,{question:options.question,prepared:prepared()});checks.push({attempt:checks.length+1,results});
   const failed=results.find(result=>!result.ok);lastFailure=failed?.check??null;
   if(!failed){reply=candidate;mode=candidateMode;slot=candidateSlot;return true;}
   if(checkRetries<S.retry.replyCheck){checkRetries++;retries.push({step:steps,reason:failed.check});retryPending=true;
@@ -416,6 +422,8 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
    if(run.ok&&binding.kind!=='suggest')reads.push(binding.name);
    if(run.suggestion)suggestion=run.suggestion;
    if(run.proposal)issued.push(run.proposal);
+   // S3b: one card per checkpoint record; the same change asked again this turn is the same card.
+   if(run.change&&!changes.some(card=>card.cardId===run.change!.cardId)&&changes.length<MAX_CHANGE_CARDS)changes.push(run.change);
    record(run.ok?'ok':'refused',content,run.refusal);
   }
  }
@@ -442,7 +450,11 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // Proposals issued this turn join the open ones, newest first; each is re-verified at the next turn's start.
  // The person's words on a routed or refused turn never become the conversation goal in task memory; any other
  // goal is stored as screened (no identifier).
- const advanced=advanceMemory({...current,openProposals:[...issued.reverse(),...current.openProposals]},{question,reads,slot,mode},finished);
+ // S3b: a card waiting for the person joins task memory as its action and expiry only (never its record), so the next
+ // turn's note still lists it as an open review item.
+ const asked=changes.flatMap(card=>card.answer==='ask_me'?[Object.freeze({action:card.action,expiresAt:card.expiresAt})]:[]).reverse();
+ const advanced=advanceMemory({...current,openProposals:[...issued.reverse(),...current.openProposals],
+  ...(asked.length||current.openChanges?.length?{openChanges:[...asked,...(current.openChanges??[])]}:{})},{question,reads,slot,mode},finished);
  // Review H2: only an ungated turn's words may become the goal; any gated turn (routed, refused, override, attachment,
  // another person) keeps the goal as it was. S6a: so does a turn whose words were not sent. The goal and the model-side
  // question are stored as typed (identifiers screened): names are replaced again, into that turn's ledger, each time
@@ -451,7 +463,7 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // AI-native S5 review: a turn that ended early (the person left, or the AI Centre was stopped) is not stored in the
  // chat, so task memory does not advance either: the re-authorised memory is saved as it was, with none of this turn's
  // goal, question or proposals. Read once more here, so a person who left during the last call counts.
- const next=halted()?current:advancedMemory;
+ const ended=Boolean(halted()),next=ended?current:advancedMemory;
  await options.memory.save(next);
  const trace:TurnTrace=Object.freeze({kind:'teras.turn-trace',version:1,turnId:randomUUID(),conversationId:options.conversationId,startedAt:started.toISOString(),finishedAt:finished.toISOString(),
   spec:{version:S.version,digest:harnessSpecDigest()},model:{id:model.modelId},
@@ -464,5 +476,7 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
     disconnected:timing.halt==='disconnected',stopped:timing.halt==='stopped',stopChecks:0,retractions:timing.retractions,modelCalls:timing.modelCalls,tools:timing.tools}},
   restoration:{restored:restoration.restored,refused:restoration.refused},memory:memoryResult,
   outcome:{mode,slot,suggestion:suggestion?.action??null,openProposals:next.openProposals.length,fallback}});
- return Object.freeze({reply:personReply,personTurn,modelTurn,mode,slot,suggestion,proposals:next.openProposals,reads:Object.freeze(reads),trace,memory:next,caseRoute,privacyNotice});
+ return Object.freeze({reply:personReply,personTurn,modelTurn,mode,slot,suggestion,proposals:next.openProposals,
+  // S3b: a turn that ended early is not stored, so its cards are not shown; their records expire unconfirmed.
+  changes:Object.freeze(ended?[]:changes),reads:Object.freeze(reads),trace,memory:next,caseRoute,privacyNotice});
 }

@@ -8,10 +8,16 @@
  * the login as associated data. The proposals on it (their signatures, authority, subject and record ids) stay as
  * unreadable to the browser as they were when the chat action rendered them on the server. It expires after ten
  * minutes. Without that secret no card is issued or accepted. Every value the renderer reads is checked again on the
- * way in; a proposal on it is still verified by its owner when the person confirms it. */
+ * way in; a proposal on it is still verified by its owner when the person confirms it.
+ *
+ * AI-native S3b: the card also carries the turn's checkpoint cards (`changes`, core/change-cards/card.ts), each with its
+ * record id, sealed like the rest. The render action reads nothing to show them: it seals each "ask me" card's own
+ * confirm token (core/change-cards/token.ts), still without a database read. A card sealed before S3b has no `changes`
+ * and is read as having none. */
 import {createCipheriv,createDecipheriv,createHmac,randomBytes} from 'node:crypto';
 import type {SessionContext} from '../../db/client';
 import type {ConversationTurn} from './turn';
+import {isChatChangeCard,MAX_CHANGE_CARDS} from '../change-cards/card';
 
 const DOMAIN='teras:streamed-turn-card:v2',PREFIX='tk2',IV_BYTES=12,TAG_BYTES=16;
 export const TURN_CARD_TTL_MS=10*60*1000;
@@ -19,7 +25,7 @@ const MAX_TOKEN_CHARS=600_000,MAX_REPLY_CHARS=70_000,MAX_PROPOSALS=16,MAX_READS=
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** What the reply renderer shows of a turn, and all the card carries. */
-export type TurnCard=Readonly<Pick<ConversationTurn,'turnId'|'reply'|'mode'|'slot'|'suggestion'|'proposals'|'reads'|'sensitive'|'refused'|'crisis'|'fallback'|'caseRoute'|'privacyNotice'>>;
+export type TurnCard=Readonly<Pick<ConversationTurn,'turnId'|'reply'|'mode'|'slot'|'suggestion'|'proposals'|'changes'|'reads'|'sensitive'|'refused'|'crisis'|'fallback'|'caseRoute'|'privacyNotice'>>;
 export class TurnCardRefused extends Error{constructor(){super('The answer card could not be confirmed.');this.name='TurnCardRefused';}}
 
 const key=():Buffer=>{
@@ -32,7 +38,7 @@ const boundTo=(ctx:SessionContext)=>Buffer.from(PREFIX+'|'+ctx.tenantId+'|'+(ctx
 type Payload={v:2;t:string;u:string;e:number;c:TurnCard};
 
 export function turnCardOf(turn:ConversationTurn):TurnCard{
- return Object.freeze({turnId:turn.turnId,reply:turn.reply,mode:turn.mode,slot:turn.slot,suggestion:turn.suggestion,proposals:turn.proposals,reads:turn.reads,
+ return Object.freeze({turnId:turn.turnId,reply:turn.reply,mode:turn.mode,slot:turn.slot,suggestion:turn.suggestion,proposals:turn.proposals,changes:turn.changes??[],reads:turn.reads,
   sensitive:turn.sensitive,refused:turn.refused,crisis:turn.crisis,fallback:turn.fallback,caseRoute:turn.caseRoute,privacyNotice:turn.privacyNotice});
 }
 
@@ -69,6 +75,9 @@ export function verifyTurnCard(ctx:SessionContext,token:unknown,now=Date.now()):
   ||![null,'strict','unavailable'].includes(card.privacyNotice as string|null)
   ||!Array.isArray(card.reads)||card.reads.length>MAX_READS||!card.reads.every(read=>text(read,80))
   ||!Array.isArray(card.proposals)||card.proposals.length>MAX_PROPOSALS||!card.proposals.every(proposal=>proposal&&typeof proposal==='object'&&typeof (proposal as {body?:{id?:unknown}}).body?.id==='string')
-  ||!(suggestion===null||suggestion&&typeof suggestion==='object'&&text(suggestion.action,120)&&text(suggestion.reviewRoute,200)&&flag(suggestion.inlineCard)))throw new TurnCardRefused();
- return Object.freeze(card as unknown as TurnCard);
+  ||!(suggestion===null||suggestion&&typeof suggestion==='object'&&text(suggestion.action,120)&&text(suggestion.reviewRoute,200)&&flag(suggestion.inlineCard))
+  // S3b: each checkpoint card as the renderer reads it, bound to this tenant and login; absent on a card sealed before S3b.
+  ||!(card.changes===undefined||Array.isArray(card.changes)&&card.changes.length<=MAX_CHANGE_CARDS&&card.changes.every(change=>isChatChangeCard(change)
+   &&(change.answer!=='ask_me'||change.tenantId===ctx.tenantId&&change.userId===ctx.userId))))throw new TurnCardRefused();
+ return Object.freeze({...card,changes:card.changes??[]} as unknown as TurnCard);
 }

@@ -19,7 +19,8 @@
  *    values unchanged;
  *  - leave.decide_request: the reviewed decision source (prepareReviewedLeaveDecisionTx, decideReviewedLeaveTx);
  *  - leave.apply: requestLeave in the given transaction;
- *  - leave.request_cancellation: requestLeaveCancellation in the given transaction.
+ *  - leave.request_cancellation: requestLeaveCancellation in the given transaction;
+ *  - leave.set_team_minimum (slice S3b): setLeaveTeamMinimumTx, the company setting's owner, in the given transaction.
  *
  * Phase 0 keeps each change to what a card can show faithfully; everything else answers `use_leave_page`:
  *  - apply is for the caller's own employment only (an administrator applying for someone else uses the Leave page),
@@ -45,8 +46,9 @@ import type {GenericOwnSubject} from '../../core/assistant-actions/generic-own-r
 import {ToolChangeInputError,ToolChangeRefusedError,type ToolChangePreview,type ToolChangeReceipt,type ToolChangeSteps,type ToolChangeSubject} from '../../core/tool-contract';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {
- cancelApprovedSettingOf,cancelDateRefusal,decideReviewedLeaveTx,leaveStepDecisionSql,leaveSubjectFactsSql,lockLeaveDependenciesWaitTx,lockLeaveRequestDependenciesTx,
- prepareReviewedLeaveDecisionTx,previewLeaveDeduction,requestLeave,requestLeaveCancellation,
+ LeaveTeamMinimumError,cancelApprovedSettingOf,cancelDateRefusal,decideReviewedLeaveTx,leaveStepDecisionSql,leaveSubjectFactsSql,lockLeaveDependenciesWaitTx,
+ lockLeaveRequestDependenciesTx,prepareReviewedLeaveDecisionTx,previewLeaveDeduction,previewLeaveTeamMinimumTx,requestLeave,requestLeaveCancellation,
+ setLeaveTeamMinimumTx,
 } from './service';
 
 // ── Shared ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -340,5 +342,41 @@ export const REQUEST_CANCELLATION_STEPS:ToolChangeSteps<CancellationInput>=Objec
   const [row]=rowsOf<{status:string}>(await tx.execute(sql`select cancellation.status as status from public.leave_cancellation_request cancellation
    where cancellation.id=${receipt.targetId}::uuid and cancellation.tenant_id=${ctx.tenantId}::uuid`));
   return row?{status:row.status}:null;
+ },
+});
+
+// ── leave.set_team_minimum ───────────────────────────────────────────────────────────────────────────────────────
+
+type TeamMinimumInput={companyId:string;minimum:number|null};
+const companySubject=(companyId:string):ToolChangeSubject=>({kind:'company',id:companyId.toLowerCase(),employmentId:null});
+const teamMinimumDigest=(ctx:SessionContext,review:Readonly<{companyId:string;before:number|null;after:number|null}>)=>
+ digest('leave.set_team_minimum:v1',callerOf(ctx),{companyId:review.companyId.toLowerCase(),before:review.before,after:review.after});
+/** Set or clear one company's "minimum people present" (setLeaveTeamMinimumTx, slice S3b). An administrator of that company
+ * only, as on the Company rules screen; the same number again is not a change, so it gets no card. */
+export const SET_TEAM_MINIMUM_STEPS:ToolChangeSteps<TeamMinimumInput>=Object.freeze({
+ // The owner takes no tenant-wide lock of its own (its company row lock is in its write). Access shared, as every
+ // reader of the company setting holds it, so the AI control check that follows joins it.
+ lock:(tx:Tx,ctx:SessionContext)=>lockAccessConfigurationTx(tx,ctx.tenantId),
+ async preview(tx:Tx,ctx:SessionContext,input:TeamMinimumInput):Promise<ToolChangePreview>{
+  let now:Awaited<ReturnType<typeof previewLeaveTeamMinimumTx>>;
+  try{now=await previewLeaveTeamMinimumTx(tx,ctx,input);}
+  catch(error){if(error instanceof LeaveTeamMinimumError)return refused(error.code);throw error;}
+  const subject=companySubject(now.companyId);
+  if(!now.changed)return refused('unchanged',now.companyId,subject);
+  const review={companyId:now.companyId,companyName:now.companyName,before:now.before,after:now.after};
+  return {allowed:true,review,companyId:now.companyId,subject,subjectIsCaller:false,reviewedDigest:teamMinimumDigest(ctx,review)};
+ },
+ async commit(tx:Tx,ctx:SessionContext,input:TeamMinimumInput,reviewed:Readonly<{reviewedDigest:string}>){
+  let done:Awaited<ReturnType<typeof setLeaveTeamMinimumTx>>;
+  try{done=await setLeaveTeamMinimumTx(tx,ctx,input);}
+  catch(error){if(error instanceof LeaveTeamMinimumError)throw new ToolChangeRefusedError(error.code);throw error;}
+  // The owner locked the company row before it read the value it replaced: that value must be the one the card showed.
+  if(!done.changed||teamMinimumDigest(ctx,done)!==reviewed.reviewedDigest)throw changed();
+  return {kind:'leave_team_minimum_set',targetId:done.companyId,eventId:done.eventId,subject:companySubject(done.companyId)};
+ },
+ async reconcile(tx:Tx,ctx:SessionContext,receipt:ToolChangeReceipt){
+  const [row]=rowsOf<{minimum:number|null}>(await tx.execute(sql`select company.leave_team_minimum_present as minimum from public.company company
+   where company.id=${receipt.targetId}::uuid and company.tenant_id=${ctx.tenantId}::uuid`));
+  return row?{minimum:row.minimum===null?null:Number(row.minimum)}:null;
  },
 });

@@ -315,11 +315,35 @@ describe('the guards of a person\'s run',()=>{
   expect(await counts()).toEqual(before);
  });
 
- it('says a change whose steps are not built yet needs the checkpoint, and sends nothing',async()=>{
-  const session=await sessionOf(hr);
-  const observed=await observeStatements(()=>runTool(session,{name:'leave.set_team_minimum',input:{companyId:b.companyId,minimum:1}}));
-  expect(observed.result).toEqual({ok:false,tool:'run',name:'leave.set_team_minimum',refusal:{kind:'checkpoint_required',changed:false}});
-  expect(observed.statements).toEqual([]);
+ it('sets the company\'s minimum people present through its owner (slice S3b), and the same number again is no change',async()=>{
+  const minimum=async()=>(await owner.db.select({value:schema.company.leaveTeamMinimumPresent}).from(schema.company).where(eq(schema.company.id,b.companyId)))[0]?.value??null;
+  const was=await minimum(),target=(was??0)+3;
+  const session=await sessionOf(hr),before=await counts();
+  const observed=await observeStatements(()=>runTool(session,{name:'leave.set_team_minimum',input:{companyId:b.companyId,minimum:target}}));
+  console.info('[read budget] run leave.set_team_minimum prepare: '+observed.statements.length+' statements, '+observed.transactions+' transaction(s)');
+  expect(observed.result).toMatchObject({ok:true,tool:'run',name:'leave.set_team_minimum',answer:'ask_me',reason:'dial_ask_first',changed:false});
+  expect(observed.transactions).toBe(1);
+  expect(observed.statements.length).toBeLessThanOrEqual(PREPARE_STATEMENTS_MAX);
+  const id=cardOf(observed.result);
+  // The subject is the company, not a person: nobody's erasure needs to find it.
+  expect(await stored(id)).toMatchObject({state:'prepared',contract:'leave.set_team_minimum',starter_user_id:hr.userId,company_id:b.companyId,
+   subject_id:b.companyId,subject_employment_id:null});
+  expect(await minimum()).toBe(was);
+  expect(await counts()).toEqual({...before,reviews:String(Number(before.reviews)+1)});
+  const confirmed=await confirmContractChange(hr.ctx,contract('leave.set_team_minimum'),id,randomUUID());
+  expect(confirmed).toMatchObject({outcome:'committed',record:{state:'committed',receiptKind:'leave_team_minimum_set',receiptTargetId:b.companyId}});
+  expect(await minimum()).toBe(target);
+  // The owner's own audit event, before and after, is the receipt's.
+  const [event]=await owner.client<{payload:Record<string,unknown>}[]>`select payload from public.domain_event
+   where id=${confirmed.outcome==='committed'?confirmed.record.receiptEventId:null}::uuid and event_type='company.leave-team-minimum.changed'`;
+  expect(event?.payload).toEqual({before:was,after:target});
+  // The same number again: the owner says it is unchanged, so the record is born refused and there is nothing to confirm.
+  expect(await runTool(session,{name:'leave.set_team_minimum',input:{companyId:b.companyId,minimum:target}}))
+   .toEqual({ok:false,tool:'run',name:'leave.set_team_minimum',refusal:{kind:'checkpoint_refused',reason:'no_authority',code:'unchanged',changed:false}});
+  // An employee administers no company: refused at birth by the owner, and nothing changes.
+  expect(await prepareContractChange(applicant.ctx,contract('leave.set_team_minimum'),run(),{companyId:b.companyId,minimum:null}))
+   .toMatchObject({record:{state:'refused',decision:{answer:'refuse',reason:'no_authority'}},ownerCode:'not_allowed'});
+  expect(await minimum()).toBe(target);
  });
 });
 
@@ -330,14 +354,14 @@ describe('undo, checked live',()=>{
   expect(changeUndoUsable(apply,{subjectIsCaller:false})).toBe(false);
   // A change that cannot be undone stays so.
   expect(changeUndoUsable(contract('leave.cancel_own_request'),{subjectIsCaller:true})).toBe(false);
-  // Undone with itself, whose steps wait for slice S3b: nobody could use that undo here yet.
-  expect(changeUndoUsable(contract('leave.set_team_minimum'),{subjectIsCaller:true})).toBe(false);
+  // Undone with itself, whose steps slice S3b bound: anyone who may set it may set it back.
+  expect(changeUndoUsable(contract('leave.set_team_minimum'),{subjectIsCaller:false})).toBe(true);
   const undoneWith=(name:string)=>defineTool({name:'leave.fixture_undo_check',pack:'leave',effect:'change',revision:1,
    purpose:'A fictional change, declared and never registered.',owner:'packs/leave/service.ts#requestLeave',ownerFunction:requestLeave,input:z.strictObject({}),
    facts:{undo:{possible:true,how:'With another contract.',with:[name]},movesMoney:false,affects:'self',regulated:false,alwaysAPerson:null,changesControls:false,decision:false},
    output:{shape:'object',audience:'self',fields:[{name:'label',type:'label',disclosure:'full',meaning:'A fictional label.'}]}} as unknown as ToolDefinition<z.ZodType,ToolOwner>);
   expect(changeUndoUsable(undoneWith('leave.cancel_own_request'),{subjectIsCaller:false})).toBe(true);
-  expect(changeUndoUsable(undoneWith('leave.set_team_minimum'),{subjectIsCaller:false})).toBe(false);
+  expect(changeUndoUsable(undoneWith('leave.set_team_minimum'),{subjectIsCaller:false})).toBe(true);
   expect(changeUndoUsable(undoneWith('leave.no_such_contract'),{subjectIsCaller:false})).toBe(false);
  });
 });
