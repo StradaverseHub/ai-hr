@@ -7,7 +7,7 @@
 import { isOrganisationTerm, ORGANISATION_NAME_DEFAULTS } from '../../lib/organisation-names';
 import { isLocale } from '../../i18n/config';
 
-const CATALOG = /[\\/]messages[\\/](?:ai-centre[\\/])?([a-z]{2})\.json$/;
+const CATALOG = /(?:^|[\\/])messages[\\/](?:ai-centre[\\/])?([a-z]{2})\.json$/;
 const TOKEN = /\[\[([A-Za-z.]+)\]\]/g;
 
 /** The locale of a catalog file path (messages/<locale>.json, messages/ai-centre/<locale>.json), or null. */
