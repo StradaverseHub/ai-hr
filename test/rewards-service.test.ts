@@ -15,6 +15,7 @@ import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModu
 import { dispatchNotificationsFromSweep, renderRewardRouted } from '../core/notifications';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { lockLeaveDependenciesTx } from '../core/leave-dependency-lock';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
 describe('Rewards persistence, authorization and atomic enactment', () => {
@@ -163,6 +164,8 @@ describe('Rewards persistence, authorization and atomic enactment', () => {
     const [adminPerson] = await owner.db.insert(schema.person).values({ tenantId: b.tenantId, fullName: 'Configuration administrator', primaryEmail: 'admin@rewards.test' }).returning();
     const userId = await createAppUser(b.tenantId, adminPerson.id, 'hr_admin');
     const otherAdmin = { ...admin, userId, personId: adminPerson.id, roles: ['hr_admin'] as SessionContext['roles'], grants: undefined };
+    // Board 6b85f06a (9010): a Security Center administrator reads and acts in Rewards only through the HR Admin (Rewards) grant the carry-over keeps.
+    await keepCarriedRewardsAdmin(otherAdmin);
     await expect(getRewardUnit(otherAdmin, unitId)).rejects.toThrow(/Rewards role does not permit/);
     // 44c00a5d: a group-wide HR Admin holds full set-up rights, the Senior plan list included (a delegated Group Rewards
     // view for that one command). It still shows no pay: the roster rows carry no salary or amount field.

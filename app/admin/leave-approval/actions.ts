@@ -11,12 +11,15 @@ import type { SaveTemplateResult } from './template-manager';
 // 706d34e8 — the rule create/update/archive imports went with the per-rule actions (see the block below).
 // The core functions still exist and are still exercised; this FILE simply no longer reaches for them.
 import { setLeaveEscalationPolicy } from '@/core/leave-approval-policy';
+import { previewApprovalTemplate, type ApprovalTemplatePreview } from '@/core/leave';
+import { requireAdmin } from '@/lib/authz';
+import { sanitizeApprovalLevels } from '@/lib/leave-approval-kinds';
+import { LeaveCcConfigError, parseLeaveCcSources } from '@/lib/leave-approval-cc';
 import {
   ApprovalTemplateRefusedError,
   assignApprovalTemplate,
   createApprovalTemplate,
   deleteApprovalTemplate,
-  duplicateApprovalTemplate,
   setApprovalTemplateActive,
   setTenantDefaultTemplate,
   unassignApprovalTemplate,
@@ -84,7 +87,7 @@ export async function saveLeaveEscalationPolicyAction(formData: FormData) {
  * the id (a CREATE's row does not exist on the client yet, and focus has to land on it) and the name as
  * stored, for the "<name> updated" confirmation the client words in the viewer's language. This reverses
  * a6fe37fc Round 2's "no action changes signature" for THIS action only, and on purpose: there was one
- * caller (ApprovalTemplateManager), it moved with the change, and keeping a redirecting twin would be two
+ * caller (ApprovalTemplateManager — since d2736b4c, the full-page template form), it moved with the change, and keeping a redirecting twin would be two
  * save paths that disagree about what a refusal does.
  *
  * AUTHORIZATION IS UNCHANGED, LINE FOR LINE: the same `getSession()`, the same two service calls with the
@@ -108,6 +111,8 @@ export async function saveApprovalTemplateAction(formData: FormData): Promise<Sa
     name: String(formData.get('name') ?? ''),
     description: str(formData.get('description')),
     levels: parseLevels(formData),
+    // d2736b4c — the CC sources, posted as one JSON field like the levels. Validated by the service.
+    cc: parseJsonList(formData.get('cc')),
   };
   try {
     const saved = templateId
@@ -122,17 +127,10 @@ export async function saveApprovalTemplateAction(formData: FormData): Promise<Sa
   }
 }
 
-/** Duplicate a template (copies name + " (copy)", description, steps; never the org-default flag). */
-export async function duplicateApprovalTemplateAction(formData: FormData) {
-  const s = await getSession();
-  const templateId = String(formData.get('templateId') ?? '');
-  try {
-    await duplicateApprovalTemplate(s, templateId);
-  } catch (e) {
-    redirect(`${PAGE}?error=${encodeURIComponent(publicErrorMessage(e))}`);
-  }
-  redirect(`${PAGE}?toast=${encodeURIComponent('Template duplicated')}`);
-}
+// d2736b4c — `duplicateApprovalTemplateAction` STOOD HERE and is retired with the drawer's Duplicate button,
+// its only caller. Copy now opens the Add page prefilled from the template (`/new?copyFrom=`), and saving
+// that goes through saveApprovalTemplateAction like every other template save, so nothing is created until
+// the administrator saves. The service `duplicateApprovalTemplate` is untouched.
 
 /** Activate / deactivate a template. Deactivation is blocked while an active rule references it. */
 export async function setApprovalTemplateActiveAction(formData: FormData) {
@@ -224,6 +222,41 @@ export async function unassignApprovalTemplateAction(formData: FormData) {
  * returned as an empty chain, which the service refuses by name ("a template needs at least one step")
  * rather than saving a silently shortened one.
  */
+/** d2736b4c — Preview on the template page: resolve the DRAFT levels and CC for one employee. Read-only.
+ *  HR admins only (the page's own guard); the employee is read under the caller's RLS, so a company-scoped
+ *  admin can preview only employees they can see. Arguments come from the client and are re-validated. */
+export async function previewApprovalTemplateAction(input: {
+  employmentId: string;
+  levels: unknown[];
+  cc: unknown[];
+}): Promise<{ ok: true; preview: ApprovalTemplatePreview | null } | { ok: false; error: string }> {
+  const s = await requireAdmin();
+  const t = await getTranslations('leaveApprovalTemplates');
+  const employmentId = typeof input?.employmentId === 'string' ? input.employmentId.trim() : '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employmentId)) return { ok: false, error: t('preview.idle') };
+  try {
+    const levels = sanitizeApprovalLevels(Array.isArray(input.levels) ? input.levels : []);
+    const cc = parseLeaveCcSources(input.cc ?? []);
+    return { ok: true, preview: await previewApprovalTemplate(s, { employmentId, levels, cc }) };
+  } catch (e) {
+    if (e instanceof LeaveCcConfigError) return { ok: false, error: e.message };
+    console.error('previewApprovalTemplateAction — unexpected failure:', e);
+    return { ok: false, error: t('preview.failed') };
+  }
+}
+
+function parseJsonList(v: FormDataEntryValue | null): unknown[] {
+  const raw = typeof v === 'string' ? v.trim() : '';
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    // Not an array: passed through as-is so the service refuses it rather than silently saving none.
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } catch {
+    return [raw];
+  }
+}
+
 function parseLevels(formData: FormData): unknown[] {
   const raw = String(formData.get('levels') ?? '').trim();
   if (raw.startsWith('[')) {

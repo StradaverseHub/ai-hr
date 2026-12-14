@@ -32,6 +32,7 @@ const accountIssueLabels = {
 export function BankDownloadDialog(p: Props) {
   const t = useTranslations('payroll.paymentSubmission');
   const mb = useTranslations('maybankPayment');
+  const ab = useTranslations('alliancePayment');
   const locale = useLocale();
   const salary = p.group === 'salary';
   const heading = t(salary ? 'bankSalaryPayment' : 'bankStatutoryPayment');
@@ -249,6 +250,7 @@ export function BankDownloadDialog(p: Props) {
           <p>{selectedFormat.verification}</p>
           {(selectedFormat.id === 'my.ocbc.lhdn' || selectedFormat.id === 'my.ocbc.zakat') && <p>{t('ocbcBlankHashNotice')}</p>}
           {selectedFormat.id.startsWith('my.maybank74.') && <p>{mb('downloadNotice')}</p>}
+          {selectedFormat.id.startsWith('my.alliance.') && <p>{ab('downloadNotice')}</p>}
         </div>}
         {preview && canDownload && <div role="status" data-bank-preview className="mt-4 rounded-lg border bg-muted/40 p-4 text-sm">
           <p className="font-medium">{t('bankPreviewTitle')}</p>
@@ -257,7 +259,7 @@ export function BankDownloadDialog(p: Props) {
           <p>{t('bankPreviewTotals', { count: preview.summary.recordCount, total: formatMoney(preview.summary.totalCents / 100, 'MYR', locale) })}</p>
           {selectedFormat?.testIndicator && <p>{testFile ? t('bankTestFile') : t('bankLiveFile')}</p>}
         </div>}
-        {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="mt-3 whitespace-pre-line text-sm text-destructive">{error}</p>}
         {generated && <p role="status" className="mt-3 text-sm">{t('bankGenerated')}</p>}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Dialog.Close asChild><ActionButton aria-busy={busy} type="button" disabled={busy} className={btnGhost}>{t('cancel')}</ActionButton></Dialog.Close>

@@ -72,14 +72,14 @@ describe('Employee Status sync — one derived status across every payload (5afc
     await setEmploymentInfo(adminCtx(b), { employmentId: probation.employmentId, confirmationDate: '2026-12-01' });
     expected.set(probation.employmentId, 'probation');
 
-    // 7595a9c5 — probation: NO Confirmation Date recorded. Before, a blank date with no other dates read Active.
+    // 7595a9c5 cut-over (8950, owner 14 Dec 2026: "Should not change old data"): joined in 2026 with NO Confirmation
+    // Date, and with a passed probation end — both keep R81 and read Active on every payload.
     const unconfirmed = await hire('Vector Unconfirmed');
-    expected.set(unconfirmed.employmentId, 'probation');
-
-    // 7595a9c5 — probation: the probation end written at hire has passed, but nobody recorded a confirmation.
-    // Before, the past provisional end stood in for a confirmation and read Active.
+    expected.set(unconfirmed.employmentId, 'active');
     const lapsed = await hire('Vector Lapsed Probation', '2026-05-01');
-    expected.set(lapsed.employmentId, 'probation');
+    expected.set(lapsed.employmentId, 'active');
+    // (A joiner from 1 January 2027 is not a vector here: these payloads read as at 2026. Its TS/SQL agreement is pinned
+    // in test/employment-status-state-machine.test.ts §5.)
 
     // active — confirmed in the past, no resignation.
     const active = await hire('Vector Active');
@@ -122,10 +122,10 @@ describe('Employee Status sync — one derived status across every payload (5afc
   // that would pass even if a stray column were quietly wired up to set one. This also asserts the reverse:
   // reading every employment through the real projections, nobody is in it.
   it('withhold derives from a payroll hold, and NOTHING in the schema can produce one', async () => {
-    expect(deriveEmploymentStatus({ payrollHoldAt: '2026-07-01' }, TODAY)).toBe('withhold');
+    expect(deriveEmploymentStatus({ hiredOn: HIRED_ON, payrollHoldAt: '2026-07-01' }, TODAY)).toBe('withhold');
     // It outranks the date ladder but not blacklist.
-    expect(deriveEmploymentStatus({ payrollHoldAt: '2026-07-01', resignationDate: '2026-01-01' }, TODAY)).toBe('withhold');
-    expect(deriveEmploymentStatus({ payrollHoldAt: '2026-07-01', blacklistedAt: '2026-01-01' }, TODAY)).toBe('blacklisted');
+    expect(deriveEmploymentStatus({ hiredOn: HIRED_ON, payrollHoldAt: '2026-07-01', resignationDate: '2026-01-01' }, TODAY)).toBe('withhold');
+    expect(deriveEmploymentStatus({ hiredOn: HIRED_ON, payrollHoldAt: '2026-07-01', blacklistedAt: '2026-01-01' }, TODAY)).toBe('blacklisted');
     // No real row reaches it, on either side of the language boundary.
     const { rows } = await listEmployeesPage(adminCtx(b), { limit: 200, offset: 0 });
     expect(rows.length).toBeGreaterThan(0);
@@ -172,11 +172,11 @@ describe('Employee Status sync — one derived status across every payload (5afc
   it('the analytics Employee Status chart tallies the same buckets (no retired stored values)', async () => {
     const d = await workforceDemographics(adminCtx(b), undefined, { asOf: TODAY });
     const counts = new Map(d.byEmploymentStatus.map((r) => [r.name, r.count]));
-    // One employee per bucket, except Probation's three vectors (7595a9c5 adds the unconfirmed and lapsed ones).
+    // One employee per bucket, except Active's three vectors (7595a9c5's two, which its 8950 cut-over keeps Active).
     for (const bucket of DB_REACHABLE_STATUSES) {
       expect(counts.get(bucket), `chart bucket ${bucket}`).toBe([...expected.values()].filter((value) => value === bucket).length);
     }
-    expect(counts.get('probation')).toBe(3);
+    expect(counts.get('active')).toBe(3);
     expect(counts.get('withhold')).toBeUndefined();
     // Nothing outside the derived buckets may reach the chart.
     expect(d.byEmploymentStatus.every((r) => (EMPLOYMENT_STATUSES as readonly string[]).includes(r.name))).toBe(true);

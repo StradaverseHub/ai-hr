@@ -8653,6 +8653,62 @@
       "when": 1795495008940,
       "tag": "8940_account_access_reasons",
       "breakpoints": true
+    },
+    {
+      "idx": 12350,
+      "version": "7",
+      "when": 1795495008950,
+      "tag": "8950_employment_status_join_cutover",
+      "breakpoints": true
+    },
+    {
+      "idx": 12370,
+      "version": "7",
+      "when": 1795495008970,
+      "tag": "8970_leave_approval_cc",
+      "breakpoints": true
+    },
+    {
+      "idx": 12390,
+      "version": "7",
+      "when": 1795495008990,
+      "tag": "8990_leave_approval_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 12410,
+      "version": "7",
+      "when": 1795495009010,
+      "tag": "9010_reward_access_single_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 12430,
+      "version": "7",
+      "when": 1795495009030,
+      "tag": "9030_alliance_payment_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 12470,
+      "version": "7",
+      "when": 1795495009070,
+      "tag": "9070_reward_data_sets_year",
+      "breakpoints": true
+    },
+    {
+      "idx": 12510,
+      "version": "7",
+      "when": 1795495009110,
+      "tag": "9110_reward_budget_sharing",
+      "breakpoints": true
+    },
+    {
+      "idx": 12550,
+      "version": "7",
+      "when": 1795495009150,
+      "tag": "9150_error_record",
+      "breakpoints": true
     }
   ]
 }

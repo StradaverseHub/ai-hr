@@ -208,6 +208,22 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
  // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable (one read-only definer, no table).
  {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
+ // 14 Dec 2026 (7595a9c5) — blank-means-Probation only for Group Join Dates from 1 Jan 2027 (function bodies, typed facts column).
+ {idx:12350,version:'7',when:1795495008950,tag:'8950_employment_status_join_cutover',breakpoints:true},
+ // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
+ {idx:12370,version:'7',when:1795495008970,tag:'8970_leave_approval_cc',breakpoints:true},
+ // 14 Dec 2026 (d2736b4c part 2) — leave type approval priority rules: two tables, the company retention guard.
+ {idx:12390,version:'7',when:1795495008990,tag:'8990_leave_approval_rules',breakpoints:true},
+ // Board 6b85f06a — Rewards access has one owner (Rewards grants only), carry-over confirmations and list reviews (two new tables, functions).
+ {idx:12410,version:'7',when:1795495009010,tag:'9010_reward_access_single_owner',breakpoints:true},
+ // 6b7f4edf (renumbered from 8790, 14 Dec 2026) — Alliance Bank file settings: one nullable jsonb column and its shape check.
+ {idx:12430,version:'7',when:1795495009030,tag:'9030_alliance_payment_settings',breakpoints:true},
+ // 14 Dec 2026 (5932fc04 rev 2) — Data Centre › Data sets without a running annual review (one read-only definer, no table).
+ {idx:12470,version:'7',when:1795495009070,tag:'9070_reward_data_sets_year',breakpoints:true},
+ // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit (five private tables, definers, two restated readers).
+ {idx:12510,version:'7',when:1795495009110,tag:'9110_reward_budget_sharing',breakpoints:true},
+ // 14 Dec 2026 (a8305c22) — error records for Search Error ID (two owner-only tables, their definers and a guard trigger).
+ {idx:12550,version:'7',when:1795495009150,tag:'9150_error_record',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

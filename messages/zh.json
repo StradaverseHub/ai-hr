@@ -350,6 +350,10 @@
       "success": "操作已完成。",
       "downloadReady": "文件已准备好：{name}。保存操作由浏览器处理。",
       "navigationUnconfirmed": "页面跳转比预期更久。请先检查页面，再重试。"
+    },
+    "errorIdSuffix": "错误编号：{id}。",
+    "errorId": {
+      "line": "错误编号：{id}。请将此编号提供给您的管理员。"
     }
   },
   "nav": {
@@ -429,10 +433,10 @@
     "attendanceClock": "网页打卡",
     "attendanceRecords": "记录",
     "myRecords": "考勤概览",
-    "attendanceRequest": "考勤异常",
+    "attendanceRequest": "例外申请",
     "planOvertime": "自助加班",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
-    "myAttendanceRequestStatus": "我的申请",
+    "myAttendanceRequestStatus": "审批状态",
     "myRoster": "我的排班",
     "attendanceImport": "导入打卡数据",
     "mobilePreview": "移动应用",
@@ -660,7 +664,8 @@
     "rewardDeskEligibility": "资格与日期",
     "rewardDeskExemptions": "豁免",
     "rewardDeskApprovalMatrix": "审批矩阵",
-    "payrollExclusion": "薪资排除"
+    "payrollExclusion": "薪资排除",
+    "searchErrorId": "搜索错误编号"
   },
   "dashboard": {
     "viewAll": "查看全部"
@@ -4925,7 +4930,7 @@
       "cancel": "取消",
       "reject": "拒绝",
       "rejectedSaved": "申请已拒绝。",
-      "noApplications": "此员工在该日期没有异常申请。",
+      "noApplications": "此员工在该日期没有例外申请。",
       "detected": "检测到：{type}。这是计算出的情况，与已提交的申请不同。",
       "saveFailed": "无法确认保存。请刷新该日期后重试。"
     },
@@ -4947,7 +4952,7 @@
     "daySecClock": "打卡数据",
     "daySecClockBreak": "打卡日期与休息时间",
     "daySecEmployee": "员工信息",
-    "daySecIrregular": "考勤异常",
+    "daySecIrregular": "例外申请",
     "daySecOt": "加班",
     "daySecShift": "班次详情",
     "dayShiftLabel": "班次",
@@ -5834,7 +5839,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "考勤异常",
+    "attendanceRequest": "例外申请",
     "requestsDescription": "提交考勤更正或加班申请。每项申请都会送交您的审批人。",
     "overtimeRequest": "加班申请",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -5965,6 +5970,38 @@
     "otViewTable": "表格",
     "otViewCalendar": "日历",
     "otViewCalendarHelp": "选择一个日期来安排加班，或查看您已提交的内容。",
+    "otRecTitle": "加班记录",
+    "otRecViewRecords": "加班记录",
+    "otRecViewApplications": "申请",
+    "otRecColDate": "日期",
+    "otRecColType": "类型",
+    "otRecColPlanned": "计划时间",
+    "otRecColActual": "实际上班 – 下班",
+    "otRecColClocked": "实际加班",
+    "otRecColPayable": "应付加班",
+    "otRecColStatus": "状态",
+    "otRecTypeInAdvance": "提前计划",
+    "otRecTypeAfterWork": "工作后申请",
+    "otRecTypeNotApplied": "未申请",
+    "otRecStatusCounted": "自动计入",
+    "otRecStatusPending": "待审批",
+    "otRecStatusPlanned": "已计划，尚未加班",
+    "otRecStatusApproved": "已批准",
+    "otRecStatusRejected": "已拒绝",
+    "otRecStatusWithdrawn": "已撤回",
+    "otRecNotFinal": "尚未确定",
+    "otRecApply": "申请",
+    "otRecApplyFor": "申请 {date} 的加班",
+    "otRecTooLate": "已超过申请期限",
+    "otRecTooLateHelp": "最早可申请到 {date}。",
+    "otRecCountedHelp": "无需申请：根据您的打卡记录计入。",
+    "otRecOlderApplications": "此日期有 {count, plural, other {# 份较早的申请}}",
+    "otRecEmptyAll": "此期间没有加班记录。",
+    "otRecEmptyStatus": "此期间没有该状态的加班记录。",
+    "otRecPayableHelp": "应付加班是考勤为薪资记录的时间，以小时和分钟表示。金额见您的工资单。",
+    "otRecNoClock": "未打卡",
+    "otApplyChangeDate": "更改日期",
+    "otApplyCancel": "取消",
     "resignationDocumentLabel": "证明文件",
     "resignationDocumentHint": "可选。附上您的辞职信或相关文件（PDF、JPG 或 PNG，每个最大 10 MB）。可附上多个文件。",
     "personalEmailLabel": "个人邮箱",
@@ -6038,10 +6075,19 @@
     "maColType": "类型",
     "maColAsked": "申请内容",
     "maColSubmitted": "提交日期",
+    "maColAttendanceDate": "考勤日期",
+    "maSubmittedFrom": "提交日期从",
+    "maSubmittedTo": "提交日期至",
+    "maSubmittedSearch": "搜索",
+    "maSubmittedClear": "清除",
+    "maSubmittedReversed": "提交日期从不能晚于提交日期至。",
+    "maSubmittedInvalid": "无效的日期已被忽略。请从日历中重新选择。",
+    "maNoRequestsInRange": "在这些日期内没有提交申请。",
+    "maSortedBySubmitted": "按提交日期排序，最新提交的在前。",
     "maNoRequests": "您尚未提交任何考勤申请。",
     "maExportExcel": "导出到 Excel",
     "maExportNone": "没有可导出的记录",
-    "maTooManyRequests": "你的申请超过 {ceiling} 项，超出本页一次可显示的数量。请在上方选择一个状态以缩小范围。",
+    "maTooManyRequests": "你的申请超过 {ceiling} 项，超出本页一次可显示的数量。请在上方选择一个状态或缩小提交日期范围。",
     "maAttachmentOnRequest": "查看附件",
     "maCancelRequest": "取消",
     "maKindOther": "考勤申请",
@@ -6055,9 +6101,9 @@
     "maFoundShort": "未达排班工时",
     "maAskedOvertime": "加班 {hours}",
     "maAskedTimes": "上班 {in} · 下班 {out}",
-    "myAttendanceRequestStatus": "我的申请",
+    "myAttendanceRequestStatus": "审批状态",
     "myAttendanceRequestStatusHelp": "你提交过的每一项考勤申请及其结果。",
-    "maSeeRequestStatus": "查看我的申请状态",
+    "maSeeRequestStatus": "查看审批状态",
     "maClose": "关闭",
     "maCancel": "取消",
     "sharedLeaveGroups": {
@@ -11113,7 +11159,13 @@
       "maybankLhdn": "Maybank2E-RC V7.4 · 所得税",
       "maybankLhdnDesc": "以保存的薪资记录及本公司配置的付款账户生成 V7.4 竖线分隔文件。",
       "maybankZakat": "Maybank2E-RC V7.4 · 天课",
-      "maybankZakatDesc": "以保存的薪资记录及本公司配置的付款账户生成 V7.4 竖线分隔文件。"
+      "maybankZakatDesc": "以保存的薪资记录及本公司配置的付款账户生成 V7.4 竖线分隔文件。",
+      "allianceSalaryBp": "Alliance BizSmart · 薪资（薪资 / 批量付款，文本）",
+      "allianceSalaryBpDesc": "根据已保存的薪资生成 BP_ 文本文件，使用本公司的 Alliance Bank 账户及其文件设置。",
+      "allianceSalarySbp": "Alliance BizSmart · 薪资（批量单笔付款，文本）",
+      "allianceSalarySbpDesc": "根据已保存的薪资生成 SBP_ 文本文件，使用本公司的 Alliance Bank 账户及其文件设置。",
+      "allianceLhdn": "Alliance BizSmart · LHDN / PCB（文本）",
+      "allianceLhdnDesc": "根据已保存的薪资生成 PCB 和 CP38 上传文件，使用为 LHDN 选择的账户。"
     },
     "payslipInformation": {
       "employee": "员工姓名",
@@ -15379,7 +15431,7 @@
         "eligibility": "谁可以申请此类休假。留空表示不限。",
         "entitlement": "多少天，以及谁适用哪张额度表。",
         "application": "此类休假的申请必须满足的条件。每张卡片单独保存。",
-        "approvers": "属于休假类型本身的审批设置。审批链在“审批链”页面创建和分配。"
+        "approvers": "谁审批此假期类型的申请：第一条符合员工和申请天数的规则决定所用的审批模板。模板在“审批链”页面创建。"
       },
       "entitlementStep": {
         "schemeExplainer": "资格（“谁有资格”标签）决定员工能否休这种假。当存在多张额度表时，福利方案决定员工获得“哪一张”额度表；没有方案涵盖的员工，则获得此处指定的默认额度表。"
@@ -17582,8 +17634,6 @@
     "escalationSpecificRole": "指定审批角色",
     "escalationRole": "审批角色",
     "escalationNotifyNote": "升级提醒将发送到通知铃铛。",
-    "templateCreationTitle": "审批模板创建",
-    "templateCreationHint": "在此创建可重复使用的审批流程及其步骤。",
     "multiStepNote": "包含两个或以上步骤的模板即为多级审批；只有一个步骤的模板即为单人审批。由您分配的模板决定，没有单独的公司开关。",
     "assignmentTemplateTitle": "分配模板",
     "assignmentTemplateHint": "决定每条审批流程适用于哪些公司、假期类型与员工。",
@@ -17650,6 +17700,187 @@
     "orLabel": "或",
     "badgeAnyOne": "任一",
     "previewAnyOne": "其中任意一位均可审批"
+  },
+  "leaveApprovalTemplates": {
+    "list": {
+      "title": "审批模板",
+      "help": "每个模板按顺序设定由谁审批休假申请，以及抄送给谁。请在下方区域将模板分配给假别。",
+      "add": "新增模板",
+      "name": "名称",
+      "levels": "审批层级",
+      "cc": "抄送",
+      "usedBy": "使用于",
+      "status": "状态",
+      "actions": "操作",
+      "view": "查看",
+      "edit": "编辑",
+      "copy": "复制",
+      "preview": "预览",
+      "makeInactive": "设为停用",
+      "activate": "设为启用",
+      "makeDefault": "设为组织默认",
+      "delete": "删除",
+      "deleteTitle": "删除 {name}？",
+      "deleteConfirm": "该模板将被永久删除。没有假别在使用它。",
+      "active": "启用",
+      "inactive": "停用",
+      "default": "组织默认",
+      "empty": "尚无审批模板。请新增一个模板以设定由谁审批休假。",
+      "ccNone": "无",
+      "ccSuperior": "直属上级",
+      "ccEmployees": "{count, plural, other {# 名员工}}",
+      "usedByNone": "未使用",
+      "usedByAll": "所有假别",
+      "usedByRules": "{count, plural, other {# 项分配}}",
+      "unknownType": "不可用的假别",
+      "inUseLocked": "使用中。请先为其假别分配其他模板，再停用或删除。",
+      "defaultLocked": "组织默认。请先将其他模板设为默认，再停用或删除此模板。"
+    },
+    "form": {
+      "newTitle": "新增审批模板",
+      "copyTitle": "复制审批模板",
+      "editTitle": "编辑 {name}",
+      "copyName": "{name}（副本）",
+      "pageHelp": "设定审批层级和抄送对象，用真实员工检查结果，然后保存。",
+      "back": "返回审批模板",
+      "sections": "模板分区",
+      "details": "模板详情",
+      "detailsHelp": "管理员在将模板分配给假别时能识别的名称。",
+      "name": "模板名称",
+      "namePlaceholder": "例如：经理后人事",
+      "description": "说明（可选）",
+      "levels": "审批层级",
+      "levelsHelp": "各层级按顺序决定。只有一个层级时，仅由该审批人决定；人事管理员仍可处理任何申请。",
+      "cc": "抄送",
+      "ccHelp": "当某一层级批准或驳回，以及申请被取消或撤回时，通过电子邮件抄送的人员。抄送不授予审批权限，也不授予查看申请的权限。申请人本人不会被抄送。",
+      "preview": "预览",
+      "previewHelp": "选择一名员工，查看按当前模板每个层级交给谁、抄送给谁。不会保存任何内容。",
+      "save": "保存",
+      "saveHelp": "更改适用于保存后提交的申请。已提交的申请保留原有的审批人和抄送对象。",
+      "saveButton": "保存模板",
+      "saving": "正在保存…",
+      "unsaved": "有未保存的更改",
+      "discard": "放弃未保存的更改？",
+      "saved": "模板已保存。",
+      "requestFailed": "无法保存模板。请重试。",
+      "copyBanner": "复制自 {name}。在您选择“保存模板”之前不会保存任何内容。",
+      "affected": "使用于 {names}（{count, plural, other {# 项分配}}）。保存后，这些假别的新申请将改由新的审批人审批。",
+      "defaultNote": "这是组织默认模板，适用于所有未分配模板的假别。"
+    },
+    "cc": {
+      "directSuperior": "申请人的直属上级",
+      "directSuperiorOption": "在提交申请时根据申请人的汇报关系确定。",
+      "employees": "指定员工",
+      "addEmployee": "添加员工",
+      "remove": "移除",
+      "limit": "一个模板最多可抄送 20 个来源。"
+    },
+    "preview": {
+      "run": "显示预览",
+      "idle": "请选择一名员工，然后点击“显示预览”。",
+      "failed": "无法为该员工生成预览。该员工可能不在您的公司范围内。",
+      "goesTo": "交给 {name}",
+      "role": "（拥有此角色的任何人）",
+      "unknown": "已跳过",
+      "left": "已离职",
+      "cc": "抄送",
+      "noCc": "不抄送任何人。",
+      "ccNoSuperior": "该员工没有记录直属上级，因此该来源不抄送任何人。",
+      "oneLevel": "单一层级：该审批人的决定即为最终决定。"
+    },
+    "view": {
+      "unavailableEmployee": "不在您公司范围内的员工"
+    },
+    "movedToLeaveType": "模板在每个假期类型的“谁来审批”标签页中分配。升级设置仍在此处。",
+    "openLeaveTypes": "打开假期类型"
+  },
+  "leaveApprovalRules": {
+    "help": "规则按优先级数字从小到大检查。第一条符合员工和申请天数的规则决定使用哪个审批模板。",
+    "priority": "优先级",
+    "appliesTo": "适用对象",
+    "days": "天数",
+    "template": "模板",
+    "actions": "操作",
+    "everyoneElse": "其他所有人",
+    "everyoneElseHelp": "不符合以上任何规则的员工。",
+    "everyoneInCompanies": "这些公司的所有员工",
+    "defaultTemplate": "{name}（默认模板）",
+    "builtIn": "内置：{chain}",
+    "noRules": "尚无规则。所有人使用最后一行。",
+    "addRule": "添加规则",
+    "edit": "编辑",
+    "close": "关闭",
+    "remove": "删除规则 {priority}",
+    "save": "保存规则",
+    "saving": "正在保存…",
+    "discard": "放弃更改",
+    "saved": "规则已保存。",
+    "unsaved": "您有未保存的更改。",
+    "editing": "优先级为 {priority} 的规则",
+    "priorityHelp": "1 到 9999 的整数。数字越小越先检查。",
+    "companies": "公司",
+    "minDays": "从（天）",
+    "maxDays": "至（天）",
+    "daysHelp": "两项都留空表示任何天数。包含两端。",
+    "daysAny": "任何天数",
+    "daysFrom": "{min} 天或以上",
+    "daysUpTo": "最多 {max} 天",
+    "daysBetween": "{min} 至 {max} 天",
+    "templatePlaceholder": "选择模板",
+    "templateInactive": "{name}（未启用）",
+    "templateMissing": "找不到模板",
+    "gradeGroup": "职级组",
+    "locked": "其他管理员的公司",
+    "rowProblem": "规则 {row}：{problem}",
+    "test": {
+      "title": "测试员工",
+      "help": "使用已保存的规则。请先保存更改再测试。",
+      "employee": "员工",
+      "searchPlaceholder": "姓名或员工编号",
+      "search": "搜索",
+      "results": "匹配的员工",
+      "days": "申请天数",
+      "run": "测试",
+      "chosen": "正在测试 {name}。",
+      "change": "更换",
+      "none": "此员工没有结果。他们可能不在您管理的公司内。",
+      "failed": "无法运行测试。请重试。",
+      "byRule": "由一条规则决定：模板 {name}。",
+      "byDefault": "没有规则符合，因此适用“其他所有人”：模板 {name}。",
+      "byBuiltIn": "没有规则符合且没有默认模板，因此适用内置审批链。",
+      "byTemplate": "由模板 {name} 决定。",
+      "byOld": "由当前分配决定。"
+    },
+    "convert": {
+      "title": "转为优先级规则",
+      "help": "目前由“审批链”页面上的分配决定谁来审批。转换会把它们变成每个假期类型上的优先级规则。请先检查转换：系统会重放每位员工和每个假期类型，只有在没有任何人的审批人改变时才会转换。",
+      "check": "检查转换",
+      "apply": "立即转换",
+      "summary": "{oldRules} 个当前分配将变为 {newRules} 条规则。已检查 {cases} 个员工、假期类型和天数的组合。",
+      "unreachable": "{count} 个分配目前永远不会被使用，不会被转入。",
+      "templatesCreated": "为自带审批层级的分配新建的模板：{names}",
+      "noDifferences": "没有任何人的审批人改变。您现在可以转换。",
+      "done": "已转换。今后请在每个假期类型上编辑规则。",
+      "differences": "{count} 个组合的审批人会改变，因此未进行任何转换。",
+      "details": "显示这些组合",
+      "failed": "无法运行检查。请重试。"
+    },
+    "errors": {
+      "invalid": "此规则中有无效内容。请从列表中重新选择。",
+      "noCompany": "请至少选择一家公司。",
+      "noTemplate": "请选择审批模板。",
+      "inactiveTemplate": "所选模板未启用。请选择已启用的模板。",
+      "duplicatePriority": "两条规则的优先级相同。请为每条规则设置不同的数字。",
+      "priorityRange": "优先级是 1 到 9999 的整数。",
+      "emptyGroup": "每个条件组至少需要一个条件。",
+      "dayRange": "天数是 0 到 366 的整数，且“从”不能大于“至”。",
+      "hidesRulesBelow": "此规则适用于所有人，因此其下方的规则永远不会被使用。请给它最大的数字。",
+      "tooMany": "一个假期类型最多可有 500 条规则。",
+      "scope": "您只能更改您所管理公司的规则。转换需要所有公司的管理员。",
+      "stale": "其他人已更改这些规则。请在保存前重新加载页面。",
+      "notConverted": "请先转换当前分配，再在此编辑规则。",
+      "failed": "出现问题，未保存任何内容。请重试。"
+    }
   },
   "feedback": {
     "kanbanScroll": "横向滚动可查看其他阶段。",
@@ -27200,7 +27431,11 @@
       "irErNominationRemoved": "已撤销提名 – IR / ER 案例",
       "crossPlan": "跨计划晋升：一名 JG H 员工被提名至数字职级。今年其加薪来自 JG H 预算。",
       "dataChanged": "建议后数据已变更：提交前请核对（保留或修改）。",
-      "leftReview": "于 {reason} 离开本次审核"
+      "leftReview": "于 {reason} 离开本次审核",
+      "transferIn": "预算调拨已批准：{plan} {part}预算池从 {company} 调入 RM {amount}。",
+      "transferOut": "预算调拨已批准：{plan} {part}预算池向 {company} 调出 RM {amount}。",
+      "transferInBonus": "预算调拨已批准：{plan} 奖金预算池从 {company} 调入 RM {amount}。",
+      "transferOutBonus": "预算调拨已批准：{plan} 奖金预算池向 {company} 调出 RM {amount}。"
     },
     "limitControlsOwned": "本奖励年度的这些数值由限额控制管理。此处为只读，评审使用限额控制版本。",
     "offcycle": {
@@ -27459,6 +27694,23 @@
       "actor": "决定人",
       "when": "日期与时间",
       "notice": "仅供通知。此邮件不授予审批或申请访问权限。",
+      "actions": {
+        "approved": "已批准",
+        "rejected": "已驳回",
+        "cancelled": "已取消",
+        "withdrawn": "已撤回"
+      }
+    },
+    "leaveCc": {
+      "subject": "休假申请{action}（抄送）",
+      "applicant": "员工",
+      "leaveType": "假别",
+      "dates": "日期",
+      "level": "审批层级",
+      "action": "操作",
+      "actor": "决定人",
+      "when": "日期与时间",
+      "notice": "您被抄送了此休假申请。仅供通知：此邮件不授予审批或访问该申请的权限。",
       "actions": {
         "approved": "已批准",
         "rejected": "已驳回",
@@ -29620,7 +29872,7 @@
   },
   "attendanceWorkflow": {
     "title": "审批流程",
-    "subtitle": "分别为考勤异常和个人加班配置独立的审批模板。",
+    "subtitle": "分别为例外申请和个人加班配置独立的审批模板。",
     "backSettings": "返回考勤设置",
     "back": "返回审批流程",
     "create": "创建审批流程",
@@ -29677,7 +29929,7 @@
     "all": "全部",
     "or": "或",
     "types": {
-      "irregularity": "考勤异常",
+      "irregularity": "例外申请",
       "self_overtime": "自助加班"
     },
     "alternativeHelp": "任一符合条件的审批人都可以完成此阶段。如果没有符合条件的审批人，人力资源部门仍可保存流程，受影响的员工需等到审批路径有效后才能提交。",
@@ -29921,7 +30173,7 @@
   },
   "attendanceHistory": {
     "title": "申请历史",
-    "subtitle": "查看访问范围内的考勤异常和个人加班申请。",
+    "subtitle": "查看访问范围内的例外申请和个人加班申请。",
     "company": "公司",
     "department": "部门",
     "businessUnit": "业务单位",
@@ -29986,7 +30238,7 @@
     "assigned": "指定审批人",
     "actualActor": "实际操作人",
     "types": {
-      "irregularity": "考勤异常",
+      "irregularity": "例外申请",
       "self_overtime": "自助加班"
     },
     "statuses": {
@@ -30184,6 +30436,27 @@
     "newPassword": "新密码",
     "confirmation": "确认密码",
     "passwordHelp": "请遵循组织的密码策略。请勿包含用户名或电子邮箱地址。",
+    "passwordSaved": "您的新密码已保存。",
+    "rules": {
+      "title": "密码要求",
+      "source": "由您的组织在安全中心中设置",
+      "waiting": "满足所有要求后即可继续。",
+      "minLength": "至少 {count} 个字符",
+      "maxLength": "不超过 {count} 个字符",
+      "uppercase": "包含大写字母（A–Z）",
+      "lowercase": "包含小写字母（a–z）",
+      "numbers": "包含数字（0–9）",
+      "special": "包含特殊字符，例如 ! @ # $",
+      "notIdentifier": "不包含您的用户名或电子邮件地址",
+      "characters": "仅使用支持的字符",
+      "match": "两次输入的密码一致",
+      "met": "已满足",
+      "notMet": "尚未满足",
+      "history": "{count, plural, other {不能与最近 # 个密码相同}}",
+      "historyAll": "不能使用以前用过的密码",
+      "expiryDays": "{count, plural, other {每 # 天必须更换一次}}",
+      "expiryMonths": "{count, plural, other {每 # 个月必须更换一次}}"
+    },
     "passwordTitle": "设置您自己的密码",
     "enrollTitle": "设置身份验证器",
     "enrollHelp": "请先打开身份验证器应用，选择添加账户，再使用应用内的扫描功能扫描此二维码。您也可以手动输入设置密钥。然后返回此处，输入当前的六位验证码。",
@@ -30215,7 +30488,11 @@
     "acceptTitle": "接受邀请",
     "acceptHelp": "使用当前已登录并通过验证的账号接受邀请。",
     "errors": {
-      "invalidLogin": "组织、用户名或密码不正确，或此账号不可用。",
+      "invalidLogin": "用户名或密码不正确，请重试。",
+      "organizationUnknown": "组织代码不正确，请检查后重试。",
+      "accountUnavailable": "您的账户目前不可用，请联系您的人力资源管理员。",
+      "temporaryExpired": "您的首次登录密码已过期，请向人力资源管理员索取新密码。",
+      "historyReused": "您以前使用过此密码，请选择近期未使用过的密码。",
       "invalidChallenge": "此设置或恢复链接已过期或失效，请重新开始。",
       "invalidCode": "此验证码不正确、已过期或已使用，请尝试下一个身份验证码或未使用的恢复码。",
       "passwordPolicy": "请选择符合组织密码策略且不包含用户名和电子邮箱的密码。",
@@ -36925,37 +37202,31 @@
   },
   "securityCenter": {
     "title": "安全中心",
-    "description": "管理安全设置、账户创建和用户访问权限。",
-    "back": "返回安全中心",
     "invitationSent": "邀请已发送。",
     "legacyHelp": "请选择此账户设置的页面。",
     "permissions": {
-      "title": "安全与权限",
-      "description": "配置访问规则、受保护群组和权限。"
+      "title": "安全与权限"
     },
     "roles": {
-      "title": "角色 / 用户组",
-      "description": "列出角色，配置其查看、新增、编辑和删除权限，并分配用户。"
+      "title": "角色 / 用户组"
     },
     "functions": {
-      "title": "功能访问",
-      "description": "查看哪些角色可以打开各个页面。"
+      "title": "功能访问"
     },
     "create": {
-      "title": "手动创建登录账户",
-      "description": "创建登录账户并完成待处理的账户设置。"
+      "title": "手动创建登录账户"
     },
     "invite": {
-      "title": "邀请用户",
-      "description": "向指定人员发送电子邮件邀请。"
+      "title": "邀请用户"
     },
     "users": {
-      "title": "用户",
-      "description": "查找用户并管理角色、邀请和账户访问权限。"
+      "title": "用户"
     },
     "passwordPolicy": {
-      "title": "密码策略",
-      "description": "创建、更改或重置密码时应用新的复杂度规则。外部组织登录仍采用其提供商的密码策略。"
+      "title": "密码策略"
+    },
+    "errors": {
+      "title": "搜索错误编号"
     }
   },
   "payFormula": {
@@ -40716,7 +40987,7 @@
       "PRO-01": "标准晋升加薪 {percent}%；可升一至 {grades} 级，最高 JG {maximum}。独立预算为 {pool}%。",
       "PRO-02": "校准名单以外的晋升须提供业务理由。",
       "POOL-04": "CR 低于 {cr} 的 STAR/SSTAR 可获追补及补至区间最低值，受 {percent}% 预算限制。",
-      "POOL-03": "各公司及各类预算独立。超支会阻止提交。",
+      "POOL-03": "资金不能在三类预算之间、标准与 JG H 计划之间调拨，也不能从一家公司转到另一家公司，除非是在持有预算共享豁免（POOL-11）的业务单元内。任一预算超支都会阻止提交。",
       "POOL-10": "JG H 独立使用绩效调薪 {merit}%、晋升 {promotion}% 及特别调整 {special}% 预算。",
       "POOL-09": "EC 直属员工使用独立酌情方案；矩阵仅供参考。",
       "SNR-01": "指定 Senior 方案成员采用经复核的线下奖励，不计入一般预算。",
@@ -40740,7 +41011,8 @@
       "OC-01": "{from} 至 {to} 禁止周期外调整。",
       "UPL-01": "上传奖励须使用有效公司员工、在用职级及非负金额，不可减薪。",
       "UPL-02": "上传奖励的一般资格仅作警告，包括入职截止日 {cutoff} 及 {from} 至 {to} 的薪资调整。",
-      "ARCH-01": "员工职级与已批准的岗位职级不同。请审查映射或提出有生效日期的职级变动；已记录的员工职级保持不变。"
+      "ARCH-01": "员工职级与已批准的岗位职级不同。请审查映射或提出有生效日期的职级变动；已记录的员工职级保持不变。",
+      "POOL-11": "获特别批准的业务单元可将其旗下一家公司的加薪或奖金预算结余调拨至另一家公司，但须在同一预算和计划内。每笔调拨均由 Group Rewards 批准、记录在案，并显示在两家公司的预算中。业务单元合计不得超过其各公司预算之和。"
     },
     "plainHeading": "每条规则的作用",
     "plainLegend": "审查中的检查会告诉您需要修正什么，以及是否会阻止提交。背后的限额由 Group Rewards 管理。",
@@ -42024,6 +42296,13 @@
         "activity": "活动",
         "milestone": "里程碑"
       }
+    },
+    "unitLine": {
+      "label": "{unit} 的业务单元预算",
+      "title": "{unit} · 业务单元预算 · {count, plural, one {# 家公司} other {# 家公司}}",
+      "salary": "加薪",
+      "bonus": "奖金",
+      "figures": "资金池 {pool} · 已用 {used} · 余额 {balance}"
     }
   },
   "rewardDeskBudgets": {
@@ -42146,6 +42425,68 @@
       "reason": "请填写至少 10 个字符的原因。",
       "changed": "豁免已更改。请在保存前重新加载。",
       "system": "无法保存豁免。请重试。"
+    },
+    "sharing": {
+      "heading": "业务单元内预算共享 · {count} 项生效",
+      "appliesTo": "适用于年终周期",
+      "notes": {
+        "what": "获特别批准的业务单元可将其旗下一家公司的加薪或奖金预算结余调拨至另一家公司，但须在同一预算、计划和资金池内。",
+        "approval": "每笔调拨由 BU CEO、Group Rewards 或 CTRO 发起，并由 Group Rewards 批准；调拨会在两家公司的审核中显示为例外。",
+        "limits": "调拨后，资金池检查仍适用于每家公司，且业务单元合计绝不超过其各公司资金池之和。个人限额不变。",
+        "remove": "取消豁免后将不能发起新的调拨；已批准的调拨保留。"
+      },
+      "table": {
+        "title": "共享预算的业务单元",
+        "add": "为业务单元添加预算共享",
+        "choose": "选择业务单元",
+        "businessUnit": "业务单元",
+        "companies": "包含的公司",
+        "budgets": "涵盖的预算",
+        "approval": "审批",
+        "reason": "原因",
+        "lastChange": "最近更改",
+        "actions": "操作",
+        "approvalLine": "{by} · {date} · 编号 {reference}",
+        "change": "更改",
+        "remove": "取消预算共享",
+        "removeFor": "取消 {unit} 的预算共享",
+        "none": "无 · 本周期没有业务单元共享预算。",
+        "noUnits": "本周期没有业务单元拥有两家或以上公司的年终审核。",
+        "attach": "添加附件"
+      },
+      "budget": {
+        "salary": "加薪",
+        "bonus": "奖金",
+        "both": "加薪和奖金"
+      },
+      "form": {
+        "label": "{unit} 的预算共享",
+        "companies": "包含的公司",
+        "budgets": "涵盖的预算",
+        "approvedBy": "批准人",
+        "approvalDate": "批准日期",
+        "reference": "审批编号",
+        "attachment": "审批附件（可选；PDF、PNG 或 JPEG，最大 5 MB）",
+        "reasonNext": "您将在下一步“保存前查看”中填写原因。",
+        "continue": "查看并保存",
+        "cancel": "取消"
+      },
+      "dialog": {
+        "add": "允许 {unit} 在 {cycle} 中于其旗下公司之间调拨预算结余。下方原因将与豁免一同保存。",
+        "change": "更改 {unit} 的预算共享豁免。",
+        "remove": "取消 {unit} 的预算共享。将不能发起或批准新的调拨；已批准的调拨保留。",
+        "save": "保存豁免",
+        "removeConfirm": "取消预算共享"
+      },
+      "errors": {
+        "unit": "请选择业务单元。",
+        "budgets": "请选择豁免涵盖的预算。",
+        "companies": "请至少包含两家公司。",
+        "approval": "请记录豁免的批准人、批准时间和审批编号。",
+        "file": "请附加不超过 5 MB 的 PDF、PNG 或 JPEG 文件。",
+        "files": "每项豁免最多可有五个附件。",
+        "system": "无法保存预算共享豁免。请重试。"
+      }
     }
   },
   "rewardDeskRules": {
@@ -42226,8 +42567,13 @@
       },
       "separate": {
         "title": "资金池保持独立",
-        "what": "资金不能在三个资金池之间调拨，也不能从一家公司转到另一家公司。",
+        "what": "资金不能在三个资金池之间、标准与 JG H 计划之间调拨，也不能从一家公司转到另一家公司，除非是在持有预算共享豁免（POOL-11）的业务单元内。",
         "limit": "超出任何资金池都会阻止提交"
+      },
+      "sharing": {
+        "title": "业务单元内预算共享",
+        "what": "获特别批准的业务单元可将其旗下一家公司的加薪或奖金预算结余调拨至另一家公司，但须在同一预算和计划内。每笔调拨均由 Group Rewards 批准、记录在案，并显示在两家公司的预算中。业务单元合计不得超过其各公司资金池之和。",
+        "limit": "每笔调拨由 Group Rewards 批准 · 记录在案"
       },
       "jgh": {
         "title": "JG H 计划",
@@ -42331,7 +42677,7 @@
       },
       "exempt": {
         "title": "豁免公司",
-        "what": "Group Rewards 维护一份豁免预算上限的公司名单：加薪资金池（标准及 JG H）和 {cap}% 奖金上限。获豁免公司的超支会被记录，而不会阻止提交。个人限额、资格和审批路线仍然适用。每项豁免都附有原因。",
+        "what": "Group Rewards 维护一份豁免预算上限的公司名单：加薪资金池（标准及 JG H）和 {cap}% 奖金上限。获豁免公司的超支会被记录，而不会阻止提交。个人限额、资格和审批路线仍然适用。每项豁免都附有原因。第二种豁免为业务单元内预算共享（POOL-11），允许获特别批准的业务单元在其自身旗下公司之间调拨预算结余；每笔调拨由 Group Rewards 批准。",
         "limit": "记录在案 · 必须填写原因"
       },
       "dataCentre": {
@@ -42493,7 +42839,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "代理 BU CEO",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42595,7 +42941,7 @@
       "viewAs": "以此用户查看",
       "viewAsFor": "以 {name} 的身份查看 Reward Desk",
       "empty": "尚无人拥有 Reward Desk 访问权限。",
-      "help": "Company CEO 和 BU CEO 在组织与流程中更改。不能移除必需角色中最后一位有效人员：请先添加替代人员。离职人员的访问权限会自动变为无效，其历史记录会保留。",
+      "help": "每个 Rewards 角色都在此授予、更改或撤销。Security Center 角色不提供 Rewards 权限。不能移除必需角色中最后一位有效人员：请先添加替代人员。离职人员的访问权限会自动变为无效，其历史记录会保留。",
       "noCompanyCeo": "{company} 没有有效的 Company CEO",
       "noBuCeo": "{unit} 没有有效的 BU CEO",
       "gaps": "{count, plural, one {# 个缺口：} other {# 个缺口：}}",
@@ -42620,7 +42966,6 @@
       "setInOrganisation": "在组织与流程中设置",
       "groupGap": "{role}：{count, plural, other {# 个评审}}没有有效人员",
       "groupCovered": "Group Rewards、CTRO、Executive Chairman 和 Payroll：已覆盖整个集团。",
-      "noCycle": "尚无年度评审周期。",
       "conflicts": "{count, plural, other {# 个访问冲突}}需在改为按公司范围后处理",
       "conflict": {
         "several-people": "{scope} 的 {role}：由多人担任（{people}）",
@@ -42647,6 +42992,7 @@
         "validFrom": "生效日期",
         "validTo": "截止日期（可选）",
         "validToRequired": "截止日期（代理必填）",
+        "validToEnd": "有效期至（必填）",
         "extra": "额外页面访问",
         "extraWholeGroup": "整个集团角色可打开其角色允许的所有页面。",
         "extraGroupRewards": "只有 Group Rewards 设置权限可更改额外页面。",
@@ -42665,13 +43011,23 @@
           "validFrom": "请填写开始日期。",
           "dates": "截止日期必须不早于开始日期。",
           "reason": "请填写原因后保存。",
-          "roleAuthority": "您不能授予此角色。"
+          "roleAuthority": "您不能授予此角色。",
+          "orgScope": "请选择公司或 Business Unit。",
+          "employee": "请选择员工。",
+          "decision": "请选择保留或撤销。",
+          "endDate": "请输入结束日期。"
         },
         "wholeGroupFixedRole": "整个集团（此角色固定）",
-        "groupOnly": "只有 Group Rewards、HR Admin、CTRO 或集团管理员可以授予此角色",
-        "ecOnly": "只有集团管理员可以授予此角色",
+        "groupOnly": "只有 Group Rewards、HR Admin (Rewards) 或 CTRO 可以授予此角色",
+        "ecOnly": "只有 Group Rewards、HR Admin (Rewards) 或 CTRO 可以授予此角色",
         "convertOld": "保存后此授权变为整个集团，并结束旧的公司设置授权。",
-        "revokeOld": "保存后结束此旧的公司设置授权。"
+        "revokeOld": "保存后结束此旧的公司设置授权。",
+        "endTitle": "设置结束日期",
+        "revokeTitle": "撤销权限",
+        "revokeNote": "保存后将撤销 {name} 在此角色中的 Rewards 权限。",
+        "logged": "已记录在活动中。该人员和 Group Rewards 会收到通知。",
+        "searchEmployee": "按姓名或员工编号搜索在职员工",
+        "employeeChosen": "已选择：{name}"
       },
       "errors": {
         "self": "您不能更改自己的访问权限。请联系其他管理员。",
@@ -42700,12 +43056,49 @@
         "lastHolderGroup": "您是最后一位有效的 {role} 持有人。请先添加另一位持有人。"
       },
       "oldSetupGrant": "（旧设置）",
-      "fromSecurity": "来自安全中心",
-      "changeInSecurity": "请在安全中心更改",
       "revoke": "撤销",
-      "revokeFor": "撤销 {name} 的旧设置权限"
+      "revokeFor": "撤销 {name} 的权限",
+      "pending": "待确认",
+      "actions": "操作",
+      "actionsFor": "{name} 的操作",
+      "setEnd": "设置结束日期",
+      "setEndFor": "为 {name} 的权限设置结束日期",
+      "keepFor": "保留 {name} 的权限",
+      "carriedFrom": "原为：{source}（Security Center）",
+      "waitingForGroupRewards": "等待 Group Rewards",
+      "pendingBanner": "{count, plural, other {# 人}}正在等待确认。在 Group Rewards 保留或撤销之前，他们没有 Rewards 权限。",
+      "showPending": "只显示这些",
+      "showAll": "显示全部",
+      "bootstrap": "此公司集团还没有 Group Rewards 人员。作为系统管理员，您可以指定第一位 Group Rewards 人员，仅限一次（不能是您本人）。之后，所有 Rewards 权限由 Group Rewards、HR Admin (Rewards) 和 CTRO 管理。",
+      "review": {
+        "last": "最近一次审核：{date}，审核人 {name}",
+        "never": "此列表尚未审核。",
+        "due": "需要审核：已超过 90 天。",
+        "mark": "将列表标记为已审核"
+      },
+      "confirm": {
+        "title": "确认 Rewards 权限 — {name}",
+        "source": "Rewards 权限来自 Security Center：{source}。在您决定之前不提供任何权限。",
+        "keep": "保留",
+        "revoke": "撤销",
+        "role": "Rewards 角色",
+        "revokeNote": "{name} 将没有 Rewards 权限。其 Security Center 角色不变。",
+        "logged": "已记录在活动中。{name} 和 Group Rewards 会收到通知。",
+        "save": "确认",
+        "from": {
+          "super_admin": "系统管理员",
+          "hr_admin_group": "HR Admin（整个集团）",
+          "hr_admin_company": "HR Admin（公司）"
+        }
+      }
     },
-    "approvalsOnly": "仅审批"
+    "approvalsOnly": "仅审批",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "Maybank 付款文件设置",
@@ -42724,6 +43117,28 @@
     "resident": "居民",
     "nonResident": "非居民",
     "residencyHelp": "请记录收款人的居民身份以供付款申报，包括自定义账户持有人。此资料与员工税务居民身份分开。"
+  },
+  "alliancePayment": {
+    "settings": "Alliance Bank 文件设置",
+    "settingsHelp": "用于从此账户生成的 Alliance BizSmart 文件。每个类别单独设置；更改其中一个不会影响其他类别。",
+    "salaryFileType": "薪资付款文件类型",
+    "fileTypeBp": "薪资 / 批量付款",
+    "fileTypeSbp": "批量单笔付款",
+    "category_salary": "薪资",
+    "category_kwsp": "KWSP / EPF",
+    "category_socso": "SOCSO / PERKESO",
+    "category_eis": "SOCSO EIS / SIP",
+    "category_lhdn": "LHDN / PCB",
+    "category_zakat": "Zakat",
+    "output_text": "文本",
+    "output_excel": "Excel",
+    "output_off": "不生成",
+    "waitingLayout": "等待银行提供格式",
+    "description": "薪资付款说明",
+    "descriptionPlaceholder": "SALARY MMM YYYY",
+    "descriptionHelp": "最多 20 个字符，显示在每位员工的银行对账单上。留空则使用 SALARY 加付款月份，例如 SALARY JAN 2027。",
+    "idCheck": "将每位员工的身份证或护照号码发送给银行进行身份核对",
+    "downloadNotice": "使用本公司配置的类别账户。正式使用前请先在 Alliance BizSmart 中测试上传；下载不会记录付款。"
   },
   "attendanceFormula": {
     "retiredHistory": "考勤公式历史记录",
@@ -43797,7 +44212,7 @@
       "pool_h_merit": "绩效加薪池（占合资格工资的 %）",
       "pool_h_promotion": "晋升池（占合资格工资的 %）",
       "pool_h_special": "特别调整池（占合资格工资的 %）",
-      "pool_separate": "各池之间及不同公司之间不得相互调拨",
+      "pool_separate": "各池之间及不同公司之间不得相互调拨，经批准的预算共享调拨（POOL-11）除外",
       "increase_withoutPromotion": "未晋升的总加薪超过",
       "increase_withPromotion": "晋升的总加薪达到或超过",
       "promotion_increment": "晋升加薪幅度",
@@ -43960,7 +44375,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "代为申请",
-    "requestHelp": "选择员工，然后在常用页面为其提交考勤异常或自报加班。申请将遵循该员工自己的工作流程和审批人。",
+    "requestHelp": "选择员工，然后在常用页面为其提交例外申请或自报加班。申请将遵循该员工自己的工作流程和审批人。",
     "approveTitle": "代为审批",
     "approveHelp": "选择您需要代为处理其待审批考勤申请的指定审批人。",
     "approveListHelp": "等待 {name} 审批、您可代为决定的申请。",
@@ -43977,7 +44392,7 @@
     "department": "部门",
     "changeEmployee": "更换员工",
     "chooseCategory": "您要提交哪类申请？",
-    "irregularity": "考勤异常",
+    "irregularity": "例外申请",
     "irregularityHelp": "员工本人日期的缺失或错误打卡、工时不足或缺勤。",
     "selfOvertime": "自报加班",
     "selfOvertimeHelp": "按员工本人的排班组和加班规则计划或申报加班。",
@@ -50819,6 +51234,71 @@
         "moved": "于 {date} 调出",
         "deleted": "记录已在 Employee Core 中删除（{date}）"
       }
+    },
+    "transfers": {
+      "line": "自有资金池 {own} · 调入 / 调出 {in} / {out} · 可用 {available}",
+      "pendingOut": "（{amount} 待审批）",
+      "hoverIn": "从 {company} 调入 {amount}（{part}）",
+      "hoverOut": "向 {company} 调出 {amount}（{part}）",
+      "anotherCompany": "另一家公司",
+      "listLabel": "预算调拨",
+      "itemIn": "从 {company} 调入 {amount} · {part}",
+      "itemOut": "向 {company} 调出 {amount} · {part}",
+      "status": {
+        "requested": "等待 Group Rewards",
+        "approved": "已批准",
+        "returned": "已退回",
+        "reversed": "已撤销"
+      },
+      "reasonLine": "原因：{reason}",
+      "decisionLine": "Group Rewards：{reason}",
+      "approve": "批准",
+      "return": "退回",
+      "reverse": "撤销",
+      "cancel": "取消",
+      "confirm": {
+        "approve": "批准调拨",
+        "return": "退回调拨",
+        "reverse": "撤销调拨"
+      },
+      "noteLabel": "备注（可选）",
+      "notePlaceholder": "记入历史的备注（可选）",
+      "reasonLabel": "原因",
+      "reasonPlaceholder": "原因（至少 10 个字符）",
+      "raise": "调拨预算",
+      "formLabel": "调拨预算",
+      "formTitle": "调拨预算 · {budget}",
+      "from": "调出公司",
+      "to": "调入公司",
+      "choose": "选择公司",
+      "plan": "计划",
+      "poolLabel": "资金池",
+      "amount": "金额（MYR，整数令吉）",
+      "formHelp": "只能调拨调出公司的结余：其资金池减去已建议的金额和仍在等待的调拨。每笔调拨由 Group Rewards 批准。",
+      "send": "提交审批",
+      "pool": {
+        "merit": "绩效加薪",
+        "promotion": "晋升",
+        "special": "特别调整"
+      },
+      "budget": {
+        "salary": "加薪",
+        "bonus": "奖金"
+      },
+      "errors": {
+        "surplus": "调出公司仅有 {amount} 可调拨。",
+        "exemption": "该业务单元没有涵盖此调拨的有效预算共享豁免。",
+        "budget": "该豁免不涵盖此预算。",
+        "included": "两家公司都必须包含在豁免中。",
+        "stage": "只有在任一审核到达 Group Rewards 之前才能发起或撤销调拨，且只能在 Group Rewards 批准之前批准调拨。",
+        "uploaded": "已上传的审核不能共享预算。",
+        "changed": "此调拨已更改。请重新加载页面。",
+        "input": "请检查公司、金额（大于零的整数令吉）和原因。",
+        "pair": "请选择同一业务单元内的两家不同公司。",
+        "reason": "请填写至少 10 个字符的原因。",
+        "forbidden": "您不能在这些公司之间调拨预算。",
+        "system": "无法保存调拨。请重试。"
+      }
     }
   },
   "rewardApprovals": {
@@ -50984,7 +51464,8 @@
       "configuration": "配置",
       "access": "权限",
       "figures": "数字更改",
-      "decision": "决定"
+      "decision": "决定",
+      "transfer": "预算调拨"
     },
     "what": {
       "submit": "已提交给 BU CEO",
@@ -51004,7 +51485,13 @@
       "system": "记录了 {item}",
       "decision": "记录了一个决定",
       "reviewCancelled": "取消了评审 {item}",
-      "reviewRestored": "恢复了评审 {item}"
+      "reviewRestored": "恢复了评审 {item}",
+      "transfer": {
+        "raised": "发起了从 {from} 到 {to} 的预算调拨 {amount}（{part}）",
+        "approved": "批准了从 {from} 到 {to} 的预算调拨 {amount}（{part}）",
+        "returned": "退回了从 {from} 到 {to} 的预算调拨 {amount}（{part}）",
+        "reversed": "撤销了从 {from} 到 {to} 的预算调拨 {amount}（{part}）"
+      }
     },
     "field": {
       "meritBp": "绩效加薪",
@@ -51041,7 +51528,18 @@
       "payroll": "Payroll：仅批准记录，且仅限其公司中已批准转入薪资的资料包。",
       "own": "任何人都看不到关于自己薪酬的记录。",
       "ec": "Executive Chairman 的直接下属：仅 Group Rewards、CTRO 和 Executive Chairman 可见。"
-    }
+    },
+    "transferPart": {
+      "merit": "{plan} 绩效加薪资金池",
+      "promotion": "{plan} 晋升资金池",
+      "special": "{plan} 特别调整资金池",
+      "bonus": "{plan} 奖金资金池"
+    },
+    "transferPlan": {
+      "standard": "标准",
+      "h": "JG H"
+    },
+    "transferAvailable": "{company} 可用"
   },
   "rewardDeskAnalytics": {
     "subtitle": "所显示公司的调薪前后薪资及奖金发放。数据依据当前建议。",
@@ -51731,8 +52229,10 @@
         "ratingsLine": "{people} 人中已评级 {rated} 人 · 缺少 {missing} 人，已列在数据检查中",
         "history": "薪酬历史 · 最近三年",
         "historyLine": "来自 AIHR 中的以往评审，以及 AIHR 之前年份的历史上传",
-        "upload": "上传 AIHR 之前年份的历史"
-      }
+        "upload": "上传 AIHR 之前年份的历史",
+        "noReview": "{year} 年没有正在进行的年度评审。创建该年度的年度评审后，评级才会载入。"
+      },
+      "year": "奖励年度"
     },
     "sync": {
       "asAt": "数据截至 {year} 年 12 月 31 日",
@@ -52014,6 +52514,11 @@
         "closed": "已关闭案例",
         "uploadStarted": "上传已开始：正在保存 {count, plural, other {# 行}}。保存后列表会更新。"
       }
+    },
+    "noReview": {
+      "title": "{year} 年没有正在进行的年度评审",
+      "body": "数据检查基于正在进行的年度评审。请创建该年度的年度评审以检查其数据。在此期间，可在数据集中维护薪资结构。",
+      "create": "创建 {year} 年度评审"
     }
   },
   "rewardMatrices": {
@@ -52341,6 +52846,249 @@
       "saved": "YER Branch 已保存。",
       "savedQueued": "YER Branch 已保存。使用它的进行中评审正在重新计算，并已通知其审批人。",
       "copied": "已从去年复制 {count, plural, other {# 人}}。"
+    }
+  },
+  "errorRecords": {
+    "title": "搜索错误编号",
+    "description": "每个意外故障都会获得一个错误编号。搜索某个编号或筛选列表，即可查看影响了谁、发生的地点和时间、可以尝试什么，以及是否需要开发团队。",
+    "searchLabel": "搜索错误记录",
+    "filters": {
+      "errorId": "错误编号或参考号",
+      "from": "开始日期",
+      "to": "结束日期",
+      "module": "模块",
+      "screen": "页面",
+      "kind": "错误类型",
+      "status": "状态",
+      "company": "公司",
+      "user": "用户",
+      "employee": "员工",
+      "order": "排序",
+      "newest": "最新优先",
+      "oldest": "最早优先",
+      "all": "全部",
+      "search": "搜索",
+      "clear": "清除筛选"
+    },
+    "columns": {
+      "errorId": "错误编号",
+      "summary": "摘要",
+      "module": "模块",
+      "kind": "错误类型",
+      "user": "用户",
+      "employee": "员工",
+      "company": "公司",
+      "occurredAt": "日期和时间",
+      "status": "状态",
+      "action": "操作"
+    },
+    "view": "查看",
+    "viewLabel": "查看 {id}",
+    "none": "—",
+    "empty": "尚未记录任何错误。",
+    "noMatch": "未找到错误记录。请检查错误编号或更改筛选条件。",
+    "invalidSearch": "这不是错误编号。错误编号的格式如 ERR-8K3M-Q7TZ；旧参考号的格式如 DB-S-7F3A2C。",
+    "kinds": {
+      "system": "系统错误",
+      "permission": "权限被拒绝",
+      "duplicate": "重复记录",
+      "linked": "关联记录",
+      "invalidValue": "无效值",
+      "rule": "系统规则",
+      "nricDuplicate": "身份证号码重复",
+      "busy": "系统繁忙",
+      "job_failed": "后台任务失败",
+      "timeout": "耗时过长",
+      "unexpected": "意外错误"
+    },
+    "statuses": {
+      "new": "新建",
+      "investigating": "调查中",
+      "resolved": "已解决",
+      "not_fault": "非故障"
+    },
+    "sources": {
+      "page": "页面",
+      "action": "按钮操作（保存、提交）",
+      "api": "后台请求",
+      "job": "后台任务",
+      "mobile": "移动应用"
+    },
+    "confidence": {
+      "confirmed": "已确认原因",
+      "likely": "可能原因",
+      "unknown": "原因尚不明确：请将此错误编号发送给支持团队"
+    },
+    "fixers": {
+      "hr_admin": "人事管理员",
+      "system_admin": "系统管理员",
+      "developer": "开发团队"
+    },
+    "noteKinds": {
+      "note": "备注",
+      "resolution": "解决说明",
+      "status": "状态变更"
+    },
+    "seen": {
+      "job": "后台任务已停止并显示为失败。",
+      "mobile": "移动应用提示请求无法完成。"
+    },
+    "detail": {
+      "title": "错误 {id}",
+      "backToList": "返回搜索错误编号",
+      "overview": "概览",
+      "messageSeen": "用户看到的消息",
+      "occurrences": "重复次数",
+      "occurrencesValue": "{count} 次，最后一次于 {last}",
+      "origin": "发生位置",
+      "screen": "页面或功能",
+      "action": "正在进行的操作",
+      "source": "失败位置",
+      "roles": "用户当时的角色",
+      "explanation": "说明和后续步骤",
+      "steps": "建议步骤",
+      "whoFixes": "可修复者：",
+      "technical": "技术参考",
+      "technicalNote": "技术日志、错误追踪和请求内容不会保存在这里，因为其中可能包含密码、薪资或个人信息。支持团队会通过此错误编号在安装的服务器日志中查找它们。",
+      "legacyRef": "旧参考号",
+      "appVersion": "应用版本",
+      "investigation": "调查",
+      "statusChanged": "状态最后由 {name} 于 {at} 更改。",
+      "noNotes": "暂无备注。",
+      "statusMove": "状态从 {from} 改为 {to}。"
+    },
+    "review": {
+      "status": "状态",
+      "noteKind": "备注类型",
+      "body": "备注",
+      "bodyHint": "检查了什么、发现了什么或做了什么。备注以后不能修改或删除。",
+      "submit": "保存",
+      "saved": "调查已更新。",
+      "notFound": "未找到此错误记录。",
+      "invalid": "请选择其他状态或填写备注（最多 2,000 个字符）。",
+      "forbidden": "只有集团管理员可以更新错误调查。"
+    },
+    "explanations": {
+      "dateOrder": {
+        "summary": "日期会使记录在开始前结束",
+        "cause": "数据库拒绝了此更改，因为结束日期早于开始日期，例如生效日期早于当前的薪资、职位或分配记录。",
+        "steps": "1. 打开正在更改的记录。\n2. 使用不早于所更改记录开始日期的生效日期。\n3. 再次保存。"
+      },
+      "required": {
+        "summary": "必填字段为空",
+        "cause": "数据库拒绝了此更改，因为所需字段为空。",
+        "steps": "1. 填写所有必填字段。\n2. 再次保存。"
+      },
+      "textTooLong": {
+        "summary": "文本超出字段长度",
+        "cause": "其中一项文本超出了字段允许的长度。",
+        "steps": "1. 缩短该文本。\n2. 再次保存。"
+      },
+      "numberOutOfRange": {
+        "summary": "数字超出允许范围",
+        "cause": "其中一个数字为负数或对该字段而言过大。",
+        "steps": "1. 更正该数字。\n2. 再次保存。"
+      },
+      "invalidDate": {
+        "summary": "日期不存在",
+        "cause": "其中一个日期不是真实的日历日期，或超出支持的范围。",
+        "steps": "1. 检查输入的日期。\n2. 再次保存。"
+      },
+      "wrongFormat": {
+        "summary": "值的格式错误",
+        "cause": "某个值的格式错误，例如在数字字段中输入了字母。",
+        "steps": "1. 按字段格式检查输入内容。\n2. 再次保存。"
+      },
+      "choiceNotAllowed": {
+        "summary": "选项已不再被接受",
+        "cause": "其中一个所选选项已不再被接受，通常是因为页面打开期间列表发生了变化。",
+        "steps": "1. 重新加载页面。\n2. 从列表中重新选择并保存。"
+      },
+      "overlap": {
+        "summary": "日期与其他记录重叠",
+        "cause": "此更改会与覆盖相同日期的另一条记录重叠。",
+        "steps": "1. 找到这些日期的现有记录。\n2. 修改日期使其不重叠，或改为编辑现有记录。"
+      },
+      "missingReference": {
+        "summary": "所引用的内容已不存在",
+        "cause": "该记录引用的公司、部门、职位或员工已不存在。",
+        "steps": "1. 重新加载页面。\n2. 重新选择公司、部门、职位或员工。\n3. 再次保存。"
+      },
+      "inUse": {
+        "summary": "记录仍在使用中",
+        "cause": "其他记录仍在使用此记录，因此无法删除。",
+        "steps": "1. 找到使用它的记录。\n2. 先删除或更改这些记录，然后重试。"
+      },
+      "closedPayroll": {
+        "summary": "该期间的薪资已关闭",
+        "cause": "该期间的薪资已关闭，因此已支付的记录无法更改。",
+        "steps": "1. 使用最后一个已关闭薪资月份之后的日期。\n2. 或在允许的情况下请薪资部门重新开启该期间。"
+      },
+      "locked": {
+        "summary": "记录已锁定",
+        "cause": "该记录已锁定，无法再更改。",
+        "steps": "1. 新建一条记录，而不是编辑已锁定的记录。"
+      },
+      "changedMeanwhile": {
+        "summary": "其他人已更改该记录",
+        "cause": "在记录打开期间有其他人更改了它，因此更改未保存。",
+        "steps": "1. 重新加载页面。\n2. 再次进行更改。"
+      },
+      "outsideScope": {
+        "summary": "超出用户的公司访问范围",
+        "cause": "该记录属于用户无权更改的公司或范围。",
+        "steps": "1. 在安全中心检查用户的角色。\n2. 如果用户应有权限，请授予该公司的访问权限。"
+      },
+      "permission": {
+        "summary": "账户缺少权限",
+        "cause": "该账户无权执行此操作。通常是其角色未涵盖该操作或公司。",
+        "steps": "1. 在安全中心检查用户的角色和公司。\n2. 如果用户应被允许，请进行更改。\n3. 如果角色看起来正确，请将此错误编号发送给支持团队。"
+      },
+      "duplicate": {
+        "summary": "已存在相同的记录",
+        "cause": "已存在具有相同详细信息的记录。",
+        "steps": "1. 搜索现有记录。\n2. 更新该记录，而不是新建记录。"
+      },
+      "linked": {
+        "summary": "关联记录阻止了更改",
+        "cause": "其他记录与此记录关联，或其引用的记录缺失。",
+        "steps": "1. 检查关联记录。\n2. 先更改或删除这些记录，然后重试。"
+      },
+      "invalidValue": {
+        "summary": "值缺失或无效",
+        "cause": "一个或多个值缺失或格式不被接受。",
+        "steps": "1. 检查必填字段和格式。\n2. 再次保存。"
+      },
+      "rule": {
+        "summary": "系统规则阻止了更改",
+        "cause": "系统规则拒绝了此更改，通常是因为期间已关闭或记录状态。",
+        "steps": "1. 检查记录的状态以及是否有已关闭的期间。\n2. 如果应被允许，请将此错误编号发送给支持团队。"
+      },
+      "nricDuplicate": {
+        "summary": "身份证号码已被其他员工使用",
+        "cause": "另一条员工记录已使用此身份证号码。",
+        "steps": "1. 检查该号码。\n2. 在新建之前先搜索现有的员工记录。"
+      },
+      "busy": {
+        "summary": "系统繁忙",
+        "cause": "当时系统繁忙，无法及时完成。",
+        "steps": "1. 刷新并检查操作是否已完成。\n2. 如未完成请重试。\n3. 如果持续发生，请将此错误编号发送给支持团队。"
+      },
+      "timeout": {
+        "summary": "请求耗时过长",
+        "cause": "请求耗时过长，已被停止。",
+        "steps": "1. 重试。\n2. 如果持续发生，请将此错误编号发送给支持团队。"
+      },
+      "unknown": {
+        "summary": "意外的系统错误",
+        "cause": "原因尚不明确。记录中没有任何内容指向可在此处更正的设置或输入。",
+        "steps": "1. 将此错误编号发送给支持团队，以便他们在服务器日志中查找技术细节。\n2. 在调查期间将状态设为“调查中”。"
+      },
+      "jobFailed": {
+        "summary": "后台任务失败",
+        "cause": "后台任务（例如导入或薪资步骤）因错误而停止。原因尚不明确。",
+        "steps": "1. 打开该任务的页面并查看其错误列表。\n2. 更正其中指出的文件或记录，然后重新运行。\n3. 如果没有显示原因，请将此错误编号发送给支持团队。"
+      }
     }
   }
 }

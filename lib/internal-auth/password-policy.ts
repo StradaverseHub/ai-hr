@@ -52,7 +52,7 @@ export async function replacePassword(tx: AuthSql, c: Credential, password: stri
       c.password&&await passwordMatches(password,c.password) ||
       fingerprints.slice(0,policy.requirements.historyCount).includes(fingerprint) ||
       legacyHash&&legacyHash!==c.password&&legacyDepth<=policy.requirements.historyCount&&await passwordMatches(password,legacyHash)
-    ))throw new InternalAuthError('passwordPolicy');
+    ))throw new InternalAuthError('historyReused');
     const next=[...(configured?[stored.currentFingerprint!]:[]),...fingerprints].slice(0,100);
     c.password=await passwordHash(password);c.passwordChangedAt=Date.now();
     await writeRecord(tx,historyKey,{salt,currentFingerprint:fingerprint,fingerprints:next,
@@ -66,7 +66,8 @@ export async function replacePassword(tx: AuthSql, c: Credential, password: stri
   if (await readRecord(tx, marker) ||
       (c.password && await passwordMatches(password, c.password)) ||
       (history.legacyHash && history.legacyHash !== c.password && await passwordMatches(password, history.legacyHash))) {
-    throw new InternalAuthError('passwordPolicy');
+    // Board 9a318f96: a reused password is said as such; only the server can check history.
+    throw new InternalAuthError('historyReused');
   }
   c.password = await passwordHash(password);
   c.passwordChangedAt = Date.now();

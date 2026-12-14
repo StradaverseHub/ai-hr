@@ -9,6 +9,7 @@ import {defaultPolicy,rewardPolicyMemberships,saveRewardPolicyGroup} from '../pa
 import {REWARD_POLICY_GRADES} from '../packs/rewards/policy-grid-validation';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 let base:Base,admin:SessionContext,otherCompany:string,globalUnit:string,localUnit:string;
 beforeAll(async()=>{
@@ -18,6 +19,8 @@ beforeAll(async()=>{
 });afterAll(closeAll);
 beforeEach(async()=>{
  await resetDb();base=await seedBase();await setModule(base.tenantId,'rewards','active');admin=await entitledCtx(base);
+ // Board 6b85f06a (9010): Security Center roles give no Rewards access; the administrator acts as the kept HR Admin (Rewards).
+ await keepCarriedRewardsAdmin(admin);
  const [company]=await owner.db.insert(schema.company).values({tenantId:base.tenantId,legalName:'Unassigned fixture company'}).returning();otherCompany=company.id;
  const units=await owner.withTenant(admin,tx=>tx.insert(schema.businessUnit).values([{tenantId:base.tenantId,companyId:base.companyId,code:'MEMBERSHIP-GLOBAL',name:'Global catalogue only',isGlobal:true},{tenantId:base.tenantId,companyId:base.companyId,code:'MEMBERSHIP-LOCAL',name:'Local creation ownership only'}]).returning());
  globalUnit=units.find(unit=>unit.isGlobal)!.id;localUnit=units.find(unit=>!unit.isGlobal)!.id;

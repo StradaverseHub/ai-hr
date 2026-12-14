@@ -114,7 +114,11 @@ export type RewardLimits={source:'baseline'|'version';versionId:string|null;revi
  /** Board ce856fee: the company's budget-limit exemption for the review's cycle from its owner (Configuration ›
   *  Exemptions), or undefined/null when the company has no exemption row there (the review's earlier own exemption,
   *  policy.exemptReason, then applies). Never set for off-cycle requests. */
- budgetExemption?:boolean|null};
+ budgetExemption?:boolean|null;
+ /** Board 189d139a: the review's budget-sharing transfers (app.reward_unit_budget_transfers), or undefined/null outside a
+  *  Business Unit with a budget-sharing exemption. Approved transfers adjust the pools the engine checks. Never set for
+  *  off-cycle requests (their year-end remainder is frozen after transfers when the annual review is posted). */
+ transfers?:import('./budget-sharing-model').RewardUnitTransfers|null};
 export const baselineRewardLimits=(policy?:Pick<RewardPolicy,'standardPools'|'hPools'|'lumpShareBp'|'lumpStepCents'|'lumpCapCents'>|null):RewardLimits=>{
  const values=baselineRewardLimitValues();
  if(policy){
@@ -190,7 +194,7 @@ export const rewardLimitReapplicableStages=['bg','gr','ctro','ec'] as const;
 export const rewardLimitLabels:Record<RewardLimitKey,string>={
  'pool.standard.merit':'Merit pool (Standard plan)','pool.standard.promotion':'Promotion pool (Standard plan)','pool.standard.special':'Special adjustment pool (Standard plan)',
  'pool.h.merit':'Merit pool (JG H plan)','pool.h.promotion':'Promotion pool (JG H plan)','pool.h.special':'Special adjustment pool (JG H plan)',
- 'pool.separate':'Pools cannot fund each other or another company',
+ 'pool.separate':'Pools cannot fund each other or another company, except an approved budget-sharing transfer (POOL-11)',
  'increase.withoutPromotion':'Total increase without promotion','increase.withPromotion':'Total increase with promotion','promotion.increment':'Promotion increment',
  'promotion.maxGrades':'Maximum grades up','promotion.successorFrom':'Successor compulsory from (current grade)','promotion.maxGrade':'Highest grade after promotion','catchUp.crFloor':'CR catch-up floor (STAR/SSTAR)','salary.noReduction':'No salary reduction',
  'bonus.poolCap':'Bonus pool cap','bonus.underUse':'Bonus under-use warning','bonus.individualCeiling':'Individual bonus ceiling','bonus.rounding':'Bonus payout rounding (round down)',

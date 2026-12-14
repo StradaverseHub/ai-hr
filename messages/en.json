@@ -350,6 +350,10 @@
       "success": "Action completed.",
       "downloadReady": "File prepared: {name}. Your browser handles saving it.",
       "navigationUnconfirmed": "Navigation is taking longer than expected. Check the page before trying again."
+    },
+    "errorIdSuffix": "Error ID: {id}.",
+    "errorId": {
+      "line": "Error ID: {id}. Give this to your administrator."
     }
   },
   "nav": {
@@ -429,10 +433,10 @@
     "attendanceClock": "Web Clocking",
     "attendanceRecords": "Records",
     "myRecords": "Attendance Overview",
-    "attendanceRequest": "Attendance Irregularity",
+    "attendanceRequest": "Exception Request",
     "planOvertime": "Self Overtime",
     "myTravel": "[retired r362 — the My Travel row under My Attendance. Item b833a077 removed the feature completely: the row, the screen, the form and the approvals section are gone, and /attendance/travel now redirects to Clock in/out. The travel_request rows are kept for audit and are reachable from no screen]",
-    "myAttendanceRequestStatus": "My Request",
+    "myAttendanceRequestStatus": "Approval Status",
     "myRoster": "My Roster",
     "attendanceImport": "Import Clocking Data",
     "mobilePreview": "Mobile App",
@@ -660,7 +664,8 @@
     "rewardDeskEligibility": "Eligibility & dates",
     "rewardDeskExemptions": "Exemptions",
     "rewardDeskApprovalMatrix": "Approval Matrix",
-    "payrollExclusion": "Payroll Exclusion"
+    "payrollExclusion": "Payroll Exclusion",
+    "searchErrorId": "Search Error ID"
   },
   "dashboard": {
     "viewAll": "View all"
@@ -4925,7 +4930,7 @@
       "cancel": "Cancel",
       "reject": "Reject",
       "rejectedSaved": "Request rejected.",
-      "noApplications": "No irregularity requests for this employee and date.",
+      "noApplications": "No exception requests for this employee and date.",
       "detected": "Detected: {type}. This is a calculated condition, separate from submitted requests.",
       "saveFailed": "The save could not be confirmed. Reload the day before trying again."
     },
@@ -4947,7 +4952,7 @@
     "daySecClock": "Clock data",
     "daySecClockBreak": "Clock date and break time",
     "daySecEmployee": "Employee information",
-    "daySecIrregular": "Attendance irregularity",
+    "daySecIrregular": "Exception Request",
     "daySecOt": "Overtime",
     "daySecShift": "Shift details",
     "dayShiftLabel": "Shift",
@@ -5834,7 +5839,7 @@
     "travelToLabel": "[retired r362 — the To date label on the removed My Travel form and its history table (item b833a077). Nothing else rendered it; the other To labels are their own keys]",
     "travelRemarksPlaceholder": "[retired r362 — the Reason placeholder, 'Where and why you were off-site', on the removed My Travel form (item b833a077)]",
     "requestTravelButton": "[retired r362 — the 'Submit travel request' button on the removed My Travel form (item b833a077). No travel request can be created any more]",
-    "attendanceRequest": "Attendance Irregularity",
+    "attendanceRequest": "Exception Request",
     "requestsDescription": "File an attendance correction or overtime request. Each one goes to your approver.",
     "overtimeRequest": "Overtime Request",
     "travelRequest": "[retired r362 — the 'Travel Request' card heading on the removed My Travel screen (item b833a077). No travel request can be created any more]",
@@ -5965,6 +5970,38 @@
     "otViewTable": "Table",
     "otViewCalendar": "Calendar",
     "otViewCalendarHelp": "Pick a date to plan overtime for it, or to see what you have already filed.",
+    "otRecTitle": "Overtime Records",
+    "otRecViewRecords": "Overtime Records",
+    "otRecViewApplications": "Applications",
+    "otRecColDate": "Date",
+    "otRecColType": "Type",
+    "otRecColPlanned": "Planned time",
+    "otRecColActual": "Actual clock-in – out",
+    "otRecColClocked": "Actual overtime",
+    "otRecColPayable": "Payable overtime",
+    "otRecColStatus": "Status",
+    "otRecTypeInAdvance": "Planned in advance",
+    "otRecTypeAfterWork": "Applied after working",
+    "otRecTypeNotApplied": "Not applied",
+    "otRecStatusCounted": "Counted automatically",
+    "otRecStatusPending": "Pending Approval",
+    "otRecStatusPlanned": "Planned, not worked yet",
+    "otRecStatusApproved": "Approved",
+    "otRecStatusRejected": "Rejected",
+    "otRecStatusWithdrawn": "Withdrawn",
+    "otRecNotFinal": "Not final yet",
+    "otRecApply": "Apply",
+    "otRecApplyFor": "Apply for overtime on {date}",
+    "otRecTooLate": "Too late to apply",
+    "otRecTooLateHelp": "Applications can go back to {date}.",
+    "otRecCountedHelp": "No application needed: counted from your clocking.",
+    "otRecOlderApplications": "{count, plural, one {# earlier application} other {# earlier applications}} for this date",
+    "otRecEmptyAll": "No overtime records in this period.",
+    "otRecEmptyStatus": "No overtime records with this status in this period.",
+    "otRecPayableHelp": "Payable overtime is the time attendance recorded for payroll, in hours and minutes. The amount is on your payslip.",
+    "otRecNoClock": "Not clocked",
+    "otApplyChangeDate": "Change date",
+    "otApplyCancel": "Cancel",
     "resignationDocumentLabel": "Supporting document",
     "resignationDocumentHint": "Optional. Attach your resignation letter or supporting files (PDF, JPG or PNG, up to 10 MB each). You can attach more than one.",
     "personalEmailLabel": "Personal email",
@@ -6038,10 +6075,19 @@
     "maColType": "Type",
     "maColAsked": "What was asked for",
     "maColSubmitted": "Submitted",
+    "maColAttendanceDate": "Attendance date",
+    "maSubmittedFrom": "Submitted from",
+    "maSubmittedTo": "Submitted to",
+    "maSubmittedSearch": "Search",
+    "maSubmittedClear": "Clear",
+    "maSubmittedReversed": "Submitted from cannot be later than Submitted to.",
+    "maSubmittedInvalid": "A date that is not a real day was ignored. Pick it again from the calendar.",
+    "maNoRequestsInRange": "No requests were submitted in these dates.",
+    "maSortedBySubmitted": "Sorted by submitted date, latest first.",
     "maNoRequests": "You have not filed any attendance requests.",
     "maExportExcel": "Export to Excel",
     "maExportNone": "No records to export",
-    "maTooManyRequests": "You have more than {ceiling} requests, which is more than this page can show at once. Pick a status above to narrow the list.",
+    "maTooManyRequests": "You have more than {ceiling} requests, which is more than this page can show at once. Pick a status or narrow the submitted dates above.",
     "maAttachmentOnRequest": "View the attached file",
     "maCancelRequest": "Cancel",
     "maKindOther": "Attendance request",
@@ -6055,9 +6101,9 @@
     "maFoundShort": "Short of the scheduled hours",
     "maAskedOvertime": "{hours} overtime",
     "maAskedTimes": "Clock in {in} · Clock out {out}",
-    "myAttendanceRequestStatus": "My Request",
+    "myAttendanceRequestStatus": "Approval Status",
     "myAttendanceRequestStatusHelp": "Every attendance request you have filed, and what happened to it.",
-    "maSeeRequestStatus": "See my request status",
+    "maSeeRequestStatus": "See approval status",
     "maClose": "Close",
     "maCancel": "Cancel",
     "sharedLeaveGroups": {
@@ -11113,7 +11159,13 @@
       "maybankLhdn": "Maybank2E-RC V7.4 · LHDN",
       "maybankLhdnDesc": "Pipe-delimited V7.4 file from saved payroll, using this company’s configured payment account.",
       "maybankZakat": "Maybank2E-RC V7.4 · Zakat",
-      "maybankZakatDesc": "Pipe-delimited V7.4 file from saved payroll, using this company’s configured payment account."
+      "maybankZakatDesc": "Pipe-delimited V7.4 file from saved payroll, using this company’s configured payment account.",
+      "allianceSalaryBp": "Alliance BizSmart · Salary (Payroll / Bulk Payment, text)",
+      "allianceSalaryBpDesc": "BP_ text file from saved payroll, using this company’s Alliance Bank account and its file settings.",
+      "allianceSalarySbp": "Alliance BizSmart · Salary (Bulk Single Payment, text)",
+      "allianceSalarySbpDesc": "SBP_ text file from saved payroll, using this company’s Alliance Bank account and its file settings.",
+      "allianceLhdn": "Alliance BizSmart · LHDN / PCB (text)",
+      "allianceLhdnDesc": "PCB and CP38 upload file from saved payroll, using the account chosen for LHDN."
     },
     "payslipInformation": {
       "employee": "Employee Name",
@@ -15379,7 +15431,7 @@
         "eligibility": "Who may take this leave at all. Leave a field empty to mean anyone.",
         "entitlement": "How many days, and who receives which table.",
         "application": "What an application for this leave type has to satisfy. Each card saves on its own.",
-        "approvers": "The approval settings that belong to the leave type itself. Approval chains are built and assigned on the Approval chain screen."
+        "approvers": "Who approves requests for this leave type: the first rule that fits the employee and the length of the request chooses the approval template. Templates are built on the Approval chain screen."
       },
       "entitlementStep": {
         "schemeExplainer": "Eligibility (the Who is eligible tab) decides whether an employee can take this leave type. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here."
@@ -17582,8 +17634,6 @@
     "escalationSpecificRole": "A specific approval role",
     "escalationRole": "Approval role",
     "escalationNotifyNote": "Escalation alerts are delivered to the notification bell.",
-    "templateCreationTitle": "Approval Template Creation",
-    "templateCreationHint": "Build a reusable approval flow and its steps here.",
     "multiStepNote": "A template with two or more steps is a multi-step approval; a one-step template is a single approver. The template you assign decides — there is no separate company switch.",
     "assignmentTemplateTitle": "Assignment Template",
     "assignmentTemplateHint": "Decide which companies, leave types and employees each approval flow applies to.",
@@ -17650,6 +17700,187 @@
     "orLabel": "or",
     "badgeAnyOne": "Any one",
     "previewAnyOne": "Any one of these can approve"
+  },
+  "leaveApprovalTemplates": {
+    "list": {
+      "title": "Approval templates",
+      "help": "Each template sets who approves a leave request, in order, and who is copied. Assign a template to leave types in the section below.",
+      "add": "Add template",
+      "name": "Name",
+      "levels": "Approval levels",
+      "cc": "CC",
+      "usedBy": "Used by",
+      "status": "Status",
+      "actions": "Actions",
+      "view": "View",
+      "edit": "Edit",
+      "copy": "Copy",
+      "preview": "Preview",
+      "makeInactive": "Make inactive",
+      "activate": "Make active",
+      "makeDefault": "Make organisation default",
+      "delete": "Delete",
+      "deleteTitle": "Delete {name}?",
+      "deleteConfirm": "The template is removed permanently. No leave type uses it.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "default": "Organisation default",
+      "empty": "No approval templates yet. Add one to set who approves leave.",
+      "ccNone": "None",
+      "ccSuperior": "Direct Superior",
+      "ccEmployees": "{count, plural, one {# employee} other {# employees}}",
+      "usedByNone": "Not used",
+      "usedByAll": "All leave types",
+      "usedByRules": "{count, plural, one {# assignment} other {# assignments}}",
+      "unknownType": "Unavailable leave type",
+      "inUseLocked": "In use. Assign its leave types another template before making it inactive or deleting it.",
+      "defaultLocked": "Organisation default. Make another template the default before making this one inactive or deleting it."
+    },
+    "form": {
+      "newTitle": "Add approval template",
+      "copyTitle": "Copy approval template",
+      "editTitle": "Edit {name}",
+      "copyName": "{name} (copy)",
+      "pageHelp": "Set the approval levels and who is copied, check the result for a real employee, then save.",
+      "back": "Back to approval templates",
+      "sections": "Template sections",
+      "details": "Template details",
+      "detailsHelp": "A name administrators recognise when assigning the template to leave types.",
+      "name": "Template name",
+      "namePlaceholder": "e.g. Manager then HR",
+      "description": "Description (optional)",
+      "levels": "Approval levels",
+      "levelsHelp": "Levels decide in order. With one level, only that approver decides; HR Admin can still act on any request.",
+      "cc": "CC",
+      "ccHelp": "People copied by email when a level approves or rejects, and when the request is cancelled or withdrawn. CC gives no approval rights and no access to the request. The applicant is never copied.",
+      "preview": "Preview",
+      "previewHelp": "Choose an employee to see who each level goes to and who is copied, using this template as it is now. Nothing is saved.",
+      "save": "Save",
+      "saveHelp": "Changes apply to requests submitted after saving. Requests already submitted keep their approvers and CC.",
+      "saveButton": "Save template",
+      "saving": "Saving…",
+      "unsaved": "Unsaved changes",
+      "discard": "Discard your unsaved changes?",
+      "saved": "Template saved.",
+      "requestFailed": "The template could not be saved. Try again.",
+      "copyBanner": "Copied from {name}. Nothing is saved until you select Save template.",
+      "affected": "Used by {names} ({count, plural, one {# assignment} other {# assignments}}). Saving changes who approves new requests for these leave types.",
+      "defaultNote": "This is the organisation default. It applies to every leave type with no template assigned."
+    },
+    "cc": {
+      "directSuperior": "Applicant's Direct Superior",
+      "directSuperiorOption": "Taken from the applicant's reporting line when the request is submitted.",
+      "employees": "Selected employees",
+      "addEmployee": "Add an employee",
+      "remove": "Remove",
+      "limit": "A template can copy up to 20 sources."
+    },
+    "preview": {
+      "run": "Show preview",
+      "idle": "Choose an employee, then select Show preview.",
+      "failed": "No preview for this employee. They may be outside your companies.",
+      "goesTo": "Goes to {name}",
+      "role": "(anyone with this role)",
+      "unknown": "Skipped",
+      "left": "Has left",
+      "cc": "Copied (CC)",
+      "noCc": "Nobody is copied.",
+      "ccNoSuperior": "This employee has no Direct Superior recorded, so nobody is copied for that source.",
+      "oneLevel": "One level: this approver's decision is final."
+    },
+    "view": {
+      "unavailableEmployee": "Employee outside your companies"
+    },
+    "movedToLeaveType": "Templates are assigned on each leave type's Who approves it tab. Escalation stays here.",
+    "openLeaveTypes": "Open Leave types"
+  },
+  "leaveApprovalRules": {
+    "help": "Rules are checked from the lowest priority number. The first rule that fits the employee and the length of the request decides which approval template is used.",
+    "priority": "Priority",
+    "appliesTo": "Who it applies to",
+    "days": "Days",
+    "template": "Template",
+    "actions": "Actions",
+    "everyoneElse": "Everyone else",
+    "everyoneElseHelp": "Employees no rule above fits.",
+    "everyoneInCompanies": "Everyone in these companies",
+    "defaultTemplate": "{name} (default template)",
+    "builtIn": "Built-in: {chain}",
+    "noRules": "No rules yet. Everyone uses the last line.",
+    "addRule": "Add rule",
+    "edit": "Edit",
+    "close": "Close",
+    "remove": "Remove rule {priority}",
+    "save": "Save rules",
+    "saving": "Saving…",
+    "discard": "Discard changes",
+    "saved": "Rules saved.",
+    "unsaved": "You have unsaved changes.",
+    "editing": "Rule with priority {priority}",
+    "priorityHelp": "A whole number from 1 to 9999. Lower numbers are checked first.",
+    "companies": "Companies",
+    "minDays": "From (days)",
+    "maxDays": "To (days)",
+    "daysHelp": "Leave both empty for any length. Both ends are included.",
+    "daysAny": "Any length",
+    "daysFrom": "{min} days or more",
+    "daysUpTo": "Up to {max} days",
+    "daysBetween": "{min} to {max} days",
+    "templatePlaceholder": "Choose a template",
+    "templateInactive": "{name} (inactive)",
+    "templateMissing": "Template not found",
+    "gradeGroup": "Grade group",
+    "locked": "Another administrator's companies",
+    "rowProblem": "Rule {row}: {problem}",
+    "test": {
+      "title": "Test an employee",
+      "help": "Uses the saved rules. Save your changes first to test them.",
+      "employee": "Employee",
+      "searchPlaceholder": "Name or Employee ID",
+      "search": "Search",
+      "results": "Matching employees",
+      "days": "Days requested",
+      "run": "Test",
+      "chosen": "Testing {name}.",
+      "change": "Change",
+      "none": "No result for this employee. They may be outside your companies.",
+      "failed": "The test could not be run. Try again.",
+      "byRule": "A rule decides: template {name}.",
+      "byDefault": "No rule fits, so Everyone else applies: template {name}.",
+      "byBuiltIn": "No rule fits and there is no default template, so the built-in chain applies.",
+      "byTemplate": "Template {name} decides.",
+      "byOld": "The current assignments decide."
+    },
+    "convert": {
+      "title": "Move to priority rules",
+      "help": "Today the assignments on the Approval chain screen decide who approves. Converting turns them into priority rules on each leave type. First check the conversion: every employee and leave type is replayed, and nothing changes unless nobody's approver moves.",
+      "check": "Check the conversion",
+      "apply": "Convert now",
+      "summary": "{oldRules} current assignments become {newRules} rules. {cases} employee, leave type and length combinations were checked.",
+      "unreachable": "{count} assignments can never be used today and are not carried over.",
+      "templatesCreated": "New templates for assignments that had their own levels: {names}",
+      "noDifferences": "Nobody's approver changes. You can convert now.",
+      "done": "Converted. Edit the rules on each leave type from now on.",
+      "differences": "{count} combinations would get a different approver, so nothing was converted.",
+      "details": "Show the combinations",
+      "failed": "The check could not be run. Try again."
+    },
+    "errors": {
+      "invalid": "Something in this rule is not valid. Choose again from the lists.",
+      "noCompany": "Choose at least one company.",
+      "noTemplate": "Choose an approval template.",
+      "inactiveTemplate": "The chosen template is inactive. Choose an active template.",
+      "duplicatePriority": "Two rules have the same priority. Give each rule its own number.",
+      "priorityRange": "Priority is a whole number from 1 to 9999.",
+      "emptyGroup": "Every condition group needs at least one condition.",
+      "dayRange": "Days are whole numbers from 0 to 366, and From cannot be more than To.",
+      "hidesRulesBelow": "This rule applies to everyone, so the rules below it would never be used. Give it the highest number.",
+      "tooMany": "A leave type can have at most 500 rules.",
+      "scope": "You can change only rules whose companies you look after. Converting needs an administrator of every company.",
+      "stale": "Someone else changed these rules. Reload the page before saving.",
+      "notConverted": "Convert the current assignments before editing rules here.",
+      "failed": "Something went wrong. Nothing was saved. Try again."
+    }
   },
   "feedback": {
     "kanbanScroll": "Scroll sideways to see other stages.",
@@ -27200,7 +27431,11 @@
       "irErNominationRemoved": "Nomination removed – IR / ER case",
       "crossPlan": "Cross-plan promotion: a JG H person is nominated into a numbered grade. This year their increase comes from the JG H budget.",
       "dataChanged": "Data changed since recommendation: check it (keep or edit) before submitting.",
-      "leftReview": "Left the review on {reason}"
+      "leftReview": "Left the review on {reason}",
+      "transferIn": "Budget transfer approved: {plan} {part} pool RM {amount} in from {company}.",
+      "transferOut": "Budget transfer approved: {plan} {part} pool RM {amount} out to {company}.",
+      "transferInBonus": "Budget transfer approved: {plan} bonus pool RM {amount} in from {company}.",
+      "transferOutBonus": "Budget transfer approved: {plan} bonus pool RM {amount} out to {company}."
     },
     "limitControlsOwned": "Limit Controls own these values for this reward year. They are read-only here and the review uses the Limit Controls version.",
     "offcycle": {
@@ -27459,6 +27694,23 @@
       "actor": "Deciding approver",
       "when": "Date/time",
       "notice": "Notification only. This email grants no approval or application access.",
+      "actions": {
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled",
+        "withdrawn": "Withdrawn"
+      }
+    },
+    "leaveCc": {
+      "subject": "Leave request: {action} (copy)",
+      "applicant": "Employee",
+      "leaveType": "Leave type",
+      "dates": "Dates",
+      "level": "Level",
+      "action": "Action",
+      "actor": "Decided by",
+      "when": "Date/time",
+      "notice": "You are copied on this leave request. Notification only: this email grants no approval or access to the request.",
       "actions": {
         "approved": "Approved",
         "rejected": "Rejected",
@@ -29620,7 +29872,7 @@
   },
   "attendanceWorkflow": {
     "title": "Approval Workflow",
-    "subtitle": "Configure independent approval templates for Attendance Irregularity and Self Overtime.",
+    "subtitle": "Configure independent approval templates for Exception Request and Self Overtime.",
     "backSettings": "Back to Attendance Settings",
     "back": "Back to workflows",
     "create": "Create workflow",
@@ -29677,7 +29929,7 @@
     "all": "All",
     "or": "or",
     "types": {
-      "irregularity": "Attendance Irregularity",
+      "irregularity": "Exception Request",
       "self_overtime": "Self Overtime"
     },
     "alternativeHelp": "Any eligible approver can complete an any-one stage. If no eligible approver is available, HR can still save the workflow and affected employees must wait for a valid route before submitting.",
@@ -29921,7 +30173,7 @@
   },
   "attendanceHistory": {
     "title": "Application History",
-    "subtitle": "Review Attendance Irregularity and Self Overtime applications within your access.",
+    "subtitle": "Review Exception Request and Self Overtime applications within your access.",
     "company": "Company",
     "department": "Department",
     "businessUnit": "Business Unit",
@@ -29986,7 +30238,7 @@
     "assigned": "Assigned approver",
     "actualActor": "Actual actor",
     "types": {
-      "irregularity": "Attendance Irregularity",
+      "irregularity": "Exception Request",
       "self_overtime": "Self Overtime"
     },
     "statuses": {
@@ -30184,6 +30436,27 @@
     "newPassword": "New password",
     "confirmation": "Confirm password",
     "passwordHelp": "Follow your organisation’s password policy. Do not include your username or email address.",
+    "passwordSaved": "Your new password has been saved.",
+    "rules": {
+      "title": "Password requirements",
+      "source": "Set by your organisation in Security Center",
+      "waiting": "You can continue once every requirement is met.",
+      "minLength": "At least {count} characters",
+      "maxLength": "No more than {count} characters",
+      "uppercase": "An uppercase letter (A–Z)",
+      "lowercase": "A lowercase letter (a–z)",
+      "numbers": "A number (0–9)",
+      "special": "A special character, such as ! @ # $",
+      "notIdentifier": "Does not contain your username or email address",
+      "characters": "Only supported characters",
+      "match": "Passwords match",
+      "met": "Met",
+      "notMet": "Not yet met",
+      "history": "{count, plural, one {Cannot be your previous password} other {Cannot be one of your last # passwords}}",
+      "historyAll": "Cannot be a password you have used before",
+      "expiryDays": "{count, plural, one {Must be changed every day} other {Must be changed every # days}}",
+      "expiryMonths": "{count, plural, one {Must be changed every month} other {Must be changed every # months}}"
+    },
     "passwordTitle": "Choose your own password",
     "enrollTitle": "Set up your authenticator",
     "enrollHelp": "Open your authenticator app first, choose Add account, then use its built-in scanner to scan this QR code. You can also enter the manual setup key. Return here and enter the current six-digit code.",
@@ -30215,7 +30488,11 @@
     "acceptTitle": "Accept your invitation",
     "acceptHelp": "Accept this invitation using your signed-in, verified account.",
     "errors": {
-      "invalidLogin": "The organization, username or password is incorrect, or this account is unavailable.",
+      "invalidLogin": "The username or password is incorrect. Please try again.",
+      "organizationUnknown": "The Organization Code is incorrect. Please check and try again.",
+      "accountUnavailable": "Your account is currently unavailable. Please contact your HR Administrator.",
+      "temporaryExpired": "Your first-time password has expired. Please ask your HR Administrator for a new one.",
+      "historyReused": "You have used this password before. Choose a password you have not used recently.",
       "invalidChallenge": "This setup or recovery link has expired or is no longer valid. Start again.",
       "invalidCode": "This code is incorrect, expired or already used. Try the next authenticator code or an unused recovery code.",
       "passwordPolicy": "Choose a password that meets your organisation’s password policy and excludes your username and email.",
@@ -36925,37 +37202,31 @@
   },
   "securityCenter": {
     "title": "Security Center",
-    "description": "Manage security settings, account creation and user access.",
-    "back": "Back to Security Center",
     "invitationSent": "Invitation sent.",
     "legacyHelp": "Choose the page for this account setup.",
     "permissions": {
-      "title": "Security & Permissions",
-      "description": "Configure access rules, protected groups and permissions."
+      "title": "Security & Permissions"
     },
     "roles": {
-      "title": "Role / User Groups",
-      "description": "List roles, configure their View, Add, Edit and Delete permissions and assign users."
+      "title": "Role / User Groups"
     },
     "functions": {
-      "title": "Function Access",
-      "description": "Review which roles can open each screen."
+      "title": "Function Access"
     },
     "create": {
-      "title": "Create a Login Manually",
-      "description": "Create a login and finish pending account setup."
+      "title": "Create a Login Manually"
     },
     "invite": {
-      "title": "Invite a User",
-      "description": "Send an email invitation to a named person."
+      "title": "Invite a User"
     },
     "users": {
-      "title": "Users",
-      "description": "Find users and manage roles, invitations and account access."
+      "title": "Users"
     },
     "passwordPolicy": {
-      "title": "Password Policy",
-      "description": "New complexity rules apply when a password is created, changed or reset. External organisation sign-ins keep their provider’s password policy."
+      "title": "Password Policy"
+    },
+    "errors": {
+      "title": "Search Error ID"
     }
   },
   "payFormula": {
@@ -40716,7 +40987,7 @@
       "PRO-01": "Standard promotion is {percent}%; one to {grades} grades, up to JG {maximum}. Its separate pool is {pool}%.",
       "PRO-02": "A promotion outside calibration requires a business case.",
       "POOL-04": "STAR/SSTAR below CR {cr} may receive catch-up and a top-up to range minimum, within the {percent}% pool.",
-      "POOL-03": "Each company and each pool stays separate. Exceeding any pool blocks submission.",
+      "POOL-03": "Money cannot move between the three pools, between the Standard and JG H plans, or from one company to another, except within a Business Unit that holds a budget-sharing exemption (POOL-11). Exceeding any pool blocks submission.",
       "POOL-10": "JG H has its own merit {merit}%, promotion {promotion}% and special-adjustment {special}% pools.",
       "POOL-09": "EC direct reports use a separate discretionary plan; the matrix is advisory.",
       "SNR-01": "Handpicked Senior plan members have checked offline awards, outside general pools.",
@@ -40740,7 +41011,8 @@
       "OC-01": "Off-cycle changes are blocked from {from} to {to}.",
       "UPL-01": "Uploaded awards must have valid company employees, active grades, nonnegative amounts and no salary reduction.",
       "UPL-02": "General eligibility is warning-only for uploaded awards, including joining cutoff {cutoff} and salary changes {from} to {to}.",
-      "ARCH-01": "The employee grade differs from the approved position grade. Review the mapping or propose a dated grade movement; the recorded employee grade stays unchanged."
+      "ARCH-01": "The employee grade differs from the approved position grade. Review the mapping or propose a dated grade movement; the recorded employee grade stays unchanged.",
+      "POOL-11": "A Business Unit with special approval may move surplus salary increase or bonus budget from one of its companies to another, within the same budget and plan. Each transfer is approved by Group Rewards, logged, and shown on both companies' budgets. The Business Unit total cannot exceed the sum of its companies' pools."
     },
     "plainHeading": "What each rule does",
     "plainLegend": "Checks on the review tell you what to fix and whether it stops submission. Group Rewards manages the limits behind them.",
@@ -42024,6 +42296,13 @@
         "activity": "Activity",
         "milestone": "Milestone"
       }
+    },
+    "unitLine": {
+      "label": "Business Unit budget for {unit}",
+      "title": "{unit} · Business Unit budget · {count, plural, one {# company} other {# companies}}",
+      "salary": "Salary increase",
+      "bonus": "Bonus",
+      "figures": "Pool {pool} · Used {used} · Balance {balance}"
     }
   },
   "rewardDeskBudgets": {
@@ -42146,6 +42425,68 @@
       "reason": "Give a reason of at least 10 characters.",
       "changed": "The exemptions changed. Reload before saving.",
       "system": "The exemption could not be saved. Try again."
+    },
+    "sharing": {
+      "heading": "Budget sharing within Business Unit · {count} active",
+      "appliesTo": "Applies to the year-end cycle",
+      "notes": {
+        "what": "A Business Unit with special approval may move surplus salary increase or bonus budget from one of its companies to another, within the same budget, plan and pool.",
+        "approval": "The BU CEO, Group Rewards or the CTRO raises each transfer and Group Rewards approves it; it shows as an exception on both companies' reviews.",
+        "limits": "Pool checks still apply to each company after transfers, and the Business Unit total never exceeds the sum of its companies' pools. Per-person limits do not change.",
+        "remove": "Removing the exemption stops new transfers; approved transfers stay."
+      },
+      "table": {
+        "title": "Business Units sharing budget",
+        "add": "Add budget sharing for a Business Unit",
+        "choose": "Choose a Business Unit",
+        "businessUnit": "Business Unit",
+        "companies": "Companies included",
+        "budgets": "Budgets covered",
+        "approval": "Approval",
+        "reason": "Reason",
+        "lastChange": "Last change",
+        "actions": "Actions",
+        "approvalLine": "{by} · {date} · Ref. {reference}",
+        "change": "Change",
+        "remove": "Remove budget sharing",
+        "removeFor": "Remove budget sharing for {unit}",
+        "none": "None · no Business Unit shares budget in this cycle.",
+        "noUnits": "No Business Unit has year-end reviews of two or more companies in this cycle.",
+        "attach": "Add an attachment"
+      },
+      "budget": {
+        "salary": "Salary increase",
+        "bonus": "Bonus",
+        "both": "Salary increase and bonus"
+      },
+      "form": {
+        "label": "Budget sharing for {unit}",
+        "companies": "Companies included",
+        "budgets": "Budgets covered",
+        "approvedBy": "Approved by",
+        "approvalDate": "Approval date",
+        "reference": "Approval reference",
+        "attachment": "Approval attachment (optional; PDF, PNG or JPEG, up to 5 MB)",
+        "reasonNext": "You give the reason in the next step, Review before saving.",
+        "continue": "Review and save",
+        "cancel": "Cancel"
+      },
+      "dialog": {
+        "add": "Let {unit} move surplus budget between its companies in {cycle}. The reason below is stored with the exemption.",
+        "change": "Change the budget-sharing exemption for {unit}.",
+        "remove": "Remove budget sharing for {unit}. No new transfer can be raised or approved; approved transfers stay.",
+        "save": "Save exemption",
+        "removeConfirm": "Remove budget sharing"
+      },
+      "errors": {
+        "unit": "Choose a Business Unit.",
+        "budgets": "Choose the budgets the exemption covers.",
+        "companies": "Include at least two companies.",
+        "approval": "Record who approved the exemption, when, and the approval reference.",
+        "file": "Attach a PDF, PNG or JPEG of at most 5 MB.",
+        "files": "An exemption can hold at most five attachments.",
+        "system": "The budget-sharing exemption could not be saved. Try again."
+      }
     }
   },
   "rewardDeskRules": {
@@ -42226,8 +42567,13 @@
       },
       "separate": {
         "title": "Pools stay separate",
-        "what": "Money cannot move between the three pools, or from one company to another.",
+        "what": "Money cannot move between the three pools, between the Standard and JG H plans, or from one company to another, except within a Business Unit that holds a budget-sharing exemption (POOL-11).",
         "limit": "Over any pool blocks submission"
+      },
+      "sharing": {
+        "title": "Budget sharing within Business Unit",
+        "what": "A Business Unit with special approval may move surplus salary increase or bonus budget from one of its companies to another, within the same budget and plan. Each transfer is approved by Group Rewards, logged, and shown on both companies' budgets. The Business Unit total cannot exceed the sum of its companies' pools.",
+        "limit": "Group Rewards approves each transfer · logged"
       },
       "jgh": {
         "title": "JG H plan",
@@ -42331,7 +42677,7 @@
       },
       "exempt": {
         "title": "Exempt companies",
-        "what": "Group Rewards keeps a list of companies exempt from the budget caps: the salary increase pools (standard and JG H) and the {cap}% bonus cap. Overspend in an exempt company is noted instead of blocking. Per-person limits, eligibility and the approval route still apply. Each exemption carries a reason.",
+        "what": "Group Rewards keeps a list of companies exempt from the budget caps: the salary increase pools (standard and JG H) and the {cap}% bonus cap. Overspend in an exempt company is noted instead of blocking. Per-person limits, eligibility and the approval route still apply. Each exemption carries a reason. A second exemption, budget sharing within a Business Unit (POOL-11), lets a Business Unit with special approval move surplus budget between its own companies; Group Rewards approves each transfer.",
         "limit": "Logged · reason required"
       },
       "dataCentre": {
@@ -42493,7 +42839,7 @@
       "pbp": "PBP team",
       "payroll": "Payroll",
       "proxy_bg": "BU CEO’s proxy",
-      "hr_admin": "HR Admin",
+      "hr_admin": "HR Admin (Rewards)",
       "er_contact": "Group ER contact"
     },
     "groups": {
@@ -42595,7 +42941,7 @@
       "viewAs": "View as",
       "viewAsFor": "View Reward Desk as {name}",
       "empty": "No one has Reward Desk access yet.",
-      "help": "Company CEO and BU CEO are changed in Organisation & route. Removing the last active person in a required role is blocked: add a replacement first. A leaver’s access turns Inactive automatically and their history is kept.",
+      "help": "Every Rewards role is given, changed or revoked here. Security Center roles give no Rewards access. Removing the last active person in a required role is blocked: add a replacement first. A leaver’s access turns Inactive automatically and their history is kept.",
       "noCompanyCeo": "{company} has no active Company CEO",
       "noBuCeo": "{unit} has no active BU CEO",
       "gaps": "{count, plural, one {# gap:} other {# gaps:}}",
@@ -42620,7 +42966,6 @@
       "setInOrganisation": "Set them in Organisation & route",
       "groupGap": "{role}: no active person for {count, plural, one {# review} other {# reviews}}",
       "groupCovered": "Group Rewards, CTRO, Executive Chairman and Payroll: covered for the whole group.",
-      "noCycle": "No annual review cycle yet.",
       "conflicts": "{count, plural, one {# access conflict} other {# access conflicts}} to settle from the move to company scope",
       "conflict": {
         "several-people": "{role} for {scope}: several people held it ({people})",
@@ -42647,6 +42992,7 @@
         "validFrom": "Valid from",
         "validTo": "Valid to (optional)",
         "validToRequired": "Valid to (required for proxies)",
+        "validToEnd": "Valid to (required)",
         "extra": "Extra page access",
         "extraWholeGroup": "Whole-group roles open every page their role permits.",
         "extraGroupRewards": "Only Group Rewards set-up can change extra pages.",
@@ -42665,13 +43011,23 @@
           "validFrom": "Enter a start date.",
           "dates": "The end date must be on or after the start date.",
           "reason": "Enter a reason to save.",
-          "roleAuthority": "You cannot grant this role."
+          "roleAuthority": "You cannot grant this role.",
+          "orgScope": "Choose a company or Business Unit.",
+          "employee": "Choose an employee.",
+          "decision": "Choose Keep or Revoke.",
+          "endDate": "Enter an end date."
         },
         "wholeGroupFixedRole": "Whole group (fixed for this role)",
-        "groupOnly": "Only Group Rewards, HR Admin, CTRO or a Group Administrator can grant this role",
-        "ecOnly": "Only a Group Administrator can grant this role",
+        "groupOnly": "Only Group Rewards, HR Admin (Rewards) or CTRO can grant this role",
+        "ecOnly": "Only Group Rewards, HR Admin (Rewards) or CTRO can grant this role",
         "convertOld": "Saving makes this grant Whole group and ends the old company set-up grant.",
-        "revokeOld": "Saving ends this old company set-up grant."
+        "revokeOld": "Saving ends this old company set-up grant.",
+        "endTitle": "Set end date",
+        "revokeTitle": "Revoke access",
+        "revokeNote": "Saving revokes {name}'s Rewards access in this role.",
+        "logged": "Logged in Activity. The person and Group Rewards are notified.",
+        "searchEmployee": "Search active employees by name or employee code",
+        "employeeChosen": "Chosen: {name}"
       },
       "errors": {
         "self": "You cannot change your own access. Ask another administrator.",
@@ -42700,12 +43056,49 @@
         "lastHolderGroup": "You are the last active {role} holder. Add another holder first."
       },
       "oldSetupGrant": "(old set-up)",
-      "fromSecurity": "from Security Center",
-      "changeInSecurity": "Change in Security Center",
       "revoke": "Revoke",
-      "revokeFor": "Revoke {name}'s old set-up access"
+      "revokeFor": "Revoke {name}'s access",
+      "pending": "Pending confirmation",
+      "actions": "Actions",
+      "actionsFor": "Actions for {name}",
+      "setEnd": "Set end date",
+      "setEndFor": "Set an end date for {name}'s access",
+      "keepFor": "Keep {name}'s access",
+      "carriedFrom": "Was: {source} (Security Center)",
+      "waitingForGroupRewards": "Waiting for Group Rewards",
+      "pendingBanner": "{count, plural, one {# person is} other {# people are}} waiting for confirmation. They have no Rewards access until Group Rewards keeps or revokes them.",
+      "showPending": "Show only these",
+      "showAll": "Show everyone",
+      "bootstrap": "This company group has no Group Rewards person yet. As a system administrator you may name the first Group Rewards person once (never yourself). After that, Group Rewards, HR Admin (Rewards) and CTRO manage all Rewards access.",
+      "review": {
+        "last": "Last reviewed {date} by {name}",
+        "never": "This list has not been reviewed yet.",
+        "due": "Review due: 90 days have passed.",
+        "mark": "Mark list as reviewed"
+      },
+      "confirm": {
+        "title": "Confirm Rewards access — {name}",
+        "source": "Rewards access came from Security Center: {source}. It gives no access until you decide.",
+        "keep": "Keep",
+        "revoke": "Revoke",
+        "role": "Rewards role",
+        "revokeNote": "{name} will have no Rewards access. Their Security Center role does not change.",
+        "logged": "Logged in Activity. {name} and Group Rewards are notified.",
+        "save": "Confirm",
+        "from": {
+          "super_admin": "System administrator",
+          "hr_admin_group": "HR Admin (whole group)",
+          "hr_admin_company": "HR Admin (companies)"
+        }
+      }
     },
-    "approvalsOnly": "Approvals only"
+    "approvalsOnly": "Approvals only",
+    "extra": {
+      "review": "Team Review",
+      "analytics": "Analytics",
+      "approvals": "Approvals",
+      "rules": "Rules"
+    }
   },
   "maybankPayment": {
     "settings": "Maybank payment file settings",
@@ -42724,6 +43117,28 @@
     "resident": "Resident",
     "nonResident": "Non-resident",
     "residencyHelp": "Record the bank payee’s residency for payment reporting, including a custom account holder. This is separate from employee tax residency."
+  },
+  "alliancePayment": {
+    "settings": "Alliance Bank file settings",
+    "settingsHelp": "Used for Alliance BizSmart files made from this account. Each category is set separately; changing one never changes another.",
+    "salaryFileType": "Salary payment file type",
+    "fileTypeBp": "Payroll / Bulk Payment",
+    "fileTypeSbp": "Bulk Single Payment",
+    "category_salary": "Salary",
+    "category_kwsp": "KWSP / EPF",
+    "category_socso": "SOCSO / PERKESO",
+    "category_eis": "SOCSO EIS / SIP",
+    "category_lhdn": "LHDN / PCB",
+    "category_zakat": "Zakat",
+    "output_text": "Text",
+    "output_excel": "Excel",
+    "output_off": "Not produced",
+    "waitingLayout": "Waiting for the bank's layout",
+    "description": "Salary payment description",
+    "descriptionPlaceholder": "SALARY MMM YYYY",
+    "descriptionHelp": "Up to 20 characters, shown on each employee's bank statement. Leave it blank to use SALARY and the paid month, for example SALARY JAN 2027.",
+    "idCheck": "Send each employee's IC or passport number to the bank for ID checking",
+    "downloadNotice": "Uses this company’s configured category account. Do a test upload in Alliance BizSmart before live use; downloading records no payment."
   },
   "attendanceFormula": {
     "retiredHistory": "Attendance formula history",
@@ -43797,7 +44212,7 @@
       "pool_h_merit": "Merit pool (% of eligible payroll)",
       "pool_h_promotion": "Promotion pool (% of eligible payroll)",
       "pool_h_special": "Special adjustment pool (% of eligible payroll)",
-      "pool_separate": "Pools can't fund each other or another company",
+      "pool_separate": "Pools cannot fund each other or another company, except an approved budget-sharing transfer (POOL-11)",
       "increase_withoutPromotion": "Total increase without promotion above",
       "increase_withPromotion": "Total increase with promotion at or above",
       "promotion_increment": "Promotion increment",
@@ -43960,7 +44375,7 @@
   },
   "attendanceOnBehalf": {
     "requestTitle": "Request On Behalf",
-    "requestHelp": "Choose the employee, then file Attendance Irregularity or Self Overtime for them on the usual screens. The request follows their own workflow and approvers.",
+    "requestHelp": "Choose the employee, then file an Exception Request or Self Overtime for them on the usual screens. The request follows their own workflow and approvers.",
     "approveTitle": "Approve On Behalf",
     "approveHelp": "Choose the designated approver whose pending attendance requests you need to handle.",
     "approveListHelp": "Requests waiting for {name} that you may decide on their behalf.",
@@ -43977,7 +44392,7 @@
     "department": "Department",
     "changeEmployee": "Change employee",
     "chooseCategory": "What would you like to file?",
-    "irregularity": "Attendance Irregularity",
+    "irregularity": "Exception Request",
     "irregularityHelp": "Missing or wrong clock times, short hours or absence, for the employee's own days.",
     "selfOvertime": "Self Overtime",
     "selfOvertimeHelp": "Plan or claim overtime under the employee's own Schedule Group and overtime rules.",
@@ -50819,6 +51234,71 @@
         "moved": "Moved out on {date}",
         "deleted": "Record deleted in Employee Core ({date})"
       }
+    },
+    "transfers": {
+      "line": "Own pool {own} · Transferred in / out {in} / {out} · Available {available}",
+      "pendingOut": "({amount} waiting for approval)",
+      "hoverIn": "{amount} in from {company} ({part})",
+      "hoverOut": "{amount} out to {company} ({part})",
+      "anotherCompany": "another company",
+      "listLabel": "Budget transfers",
+      "itemIn": "{amount} in from {company} · {part}",
+      "itemOut": "{amount} out to {company} · {part}",
+      "status": {
+        "requested": "Waiting for Group Rewards",
+        "approved": "Approved",
+        "returned": "Returned",
+        "reversed": "Reversed"
+      },
+      "reasonLine": "Reason: {reason}",
+      "decisionLine": "Group Rewards: {reason}",
+      "approve": "Approve",
+      "return": "Return",
+      "reverse": "Reverse",
+      "cancel": "Cancel",
+      "confirm": {
+        "approve": "Approve transfer",
+        "return": "Return transfer",
+        "reverse": "Reverse transfer"
+      },
+      "noteLabel": "Note (optional)",
+      "notePlaceholder": "A note for the history (optional)",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "Why (at least 10 characters)",
+      "raise": "Transfer budget",
+      "formLabel": "Transfer budget",
+      "formTitle": "Transfer budget · {budget}",
+      "from": "From company",
+      "to": "To company",
+      "choose": "Choose a company",
+      "plan": "Plan",
+      "poolLabel": "Pool",
+      "amount": "Amount (MYR, whole ringgit)",
+      "formHelp": "Only the giving company's surplus can move: its pool, less what is already recommended and transfers still waiting. Group Rewards approves each transfer.",
+      "send": "Send for approval",
+      "pool": {
+        "merit": "Merit",
+        "promotion": "Promotion",
+        "special": "Special adjustment"
+      },
+      "budget": {
+        "salary": "Salary increase",
+        "bonus": "Bonus"
+      },
+      "errors": {
+        "surplus": "Only {amount} is available to move from the giving company.",
+        "exemption": "This Business Unit has no active budget-sharing exemption covering this transfer.",
+        "budget": "The exemption does not cover this budget.",
+        "included": "Both companies must be included in the exemption.",
+        "stage": "A transfer can be raised or reversed only before either review reaches Group Rewards, and approved only until Group Rewards approves.",
+        "uploaded": "Uploaded reviews cannot share budget.",
+        "changed": "This transfer changed. Reload the page.",
+        "input": "Check the companies, the amount (whole ringgit above zero) and the reason.",
+        "pair": "Choose two different companies of the same Business Unit.",
+        "reason": "Give a reason of at least 10 characters.",
+        "forbidden": "You cannot move budget between these companies.",
+        "system": "The transfer could not be saved. Try again."
+      }
     }
   },
   "rewardApprovals": {
@@ -50984,7 +51464,8 @@
       "configuration": "Configuration",
       "access": "Access",
       "figures": "Figures edited",
-      "decision": "Decision"
+      "decision": "Decision",
+      "transfer": "Budget transfers"
     },
     "what": {
       "submit": "submitted to the BU CEO",
@@ -51004,7 +51485,13 @@
       "system": "recorded {item}",
       "decision": "recorded a decision",
       "reviewCancelled": "cancelled the review {item}",
-      "reviewRestored": "restored the review {item}"
+      "reviewRestored": "restored the review {item}",
+      "transfer": {
+        "raised": "raised a budget transfer of {amount} ({part}) from {from} to {to}",
+        "approved": "approved a budget transfer of {amount} ({part}) from {from} to {to}",
+        "returned": "returned a budget transfer of {amount} ({part}) from {from} to {to}",
+        "reversed": "reversed a budget transfer of {amount} ({part}) from {from} to {to}"
+      }
     },
     "field": {
       "meritBp": "Merit",
@@ -51041,7 +51528,18 @@
       "payroll": "Payroll: approvals only, for packs approved for payroll in their companies.",
       "own": "Nobody sees entries about their own pay.",
       "ec": "Executive Chairman's direct reports: only Group Rewards, CTRO and Executive Chairman."
-    }
+    },
+    "transferPart": {
+      "merit": "{plan} merit pool",
+      "promotion": "{plan} promotion pool",
+      "special": "{plan} special adjustment pool",
+      "bonus": "{plan} bonus pool"
+    },
+    "transferPlan": {
+      "standard": "Standard",
+      "h": "JG H"
+    },
+    "transferAvailable": "{company} available"
   },
   "rewardDeskAnalytics": {
     "subtitle": "Salaries before and after the increase, and the bonus payout, for the companies in view. Figures follow the current recommendations.",
@@ -51731,8 +52229,10 @@
         "ratingsLine": "{rated} of {people} people rated · {missing} missing, listed in the Data check",
         "history": "Reward history · last three years",
         "historyLine": "From past reviews in AIHR, and the earlier history upload for years before AIHR",
-        "upload": "Upload history for years before AIHR"
-      }
+        "upload": "Upload history for years before AIHR",
+        "noReview": "No annual review is running for {year}. Ratings come in when the year's annual review is created."
+      },
+      "year": "Reward year"
     },
     "sync": {
       "asAt": "Data as at 31 Dec {year}",
@@ -52014,6 +52514,11 @@
         "closed": "Case closed",
         "uploadStarted": "Upload started: {count, plural, one {# row is} other {# rows are}} being saved. The list updates as they are saved."
       }
+    },
+    "noReview": {
+      "title": "No annual review is running for {year}",
+      "body": "The Data check is built from the annual reviews that are running. Create the year's annual review to check its data. The salary structure can be maintained in Data sets meanwhile.",
+      "create": "Create the {year} annual review"
     }
   },
   "rewardMatrices": {
@@ -52341,6 +52846,249 @@
       "saved": "YER Branch saved.",
       "savedQueued": "YER Branch saved. Open reviews that use it are being recalculated and their approvers told.",
       "copied": "{count, plural, one {# person} other {# people}} copied from last year."
+    }
+  },
+  "errorRecords": {
+    "title": "Search Error ID",
+    "description": "Every unexpected failure gets an Error ID. Search for one, or filter the list, to see who it happened to, where and when, what to try, and whether the development team is needed.",
+    "searchLabel": "Search error records",
+    "filters": {
+      "errorId": "Error ID or reference",
+      "from": "From",
+      "to": "To",
+      "module": "Module",
+      "screen": "Page",
+      "kind": "Error type",
+      "status": "Status",
+      "company": "Company",
+      "user": "User",
+      "employee": "Employee",
+      "order": "Sort",
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "all": "All",
+      "search": "Search",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "errorId": "Error ID",
+      "summary": "Summary",
+      "module": "Module",
+      "kind": "Error type",
+      "user": "User",
+      "employee": "Employee",
+      "company": "Company",
+      "occurredAt": "Date and time",
+      "status": "Status",
+      "action": "Action"
+    },
+    "view": "View",
+    "viewLabel": "View {id}",
+    "none": "—",
+    "empty": "No errors have been recorded yet.",
+    "noMatch": "No error record was found. Check the Error ID, or change the filters.",
+    "invalidSearch": "This is not an Error ID. An Error ID looks like ERR-8K3M-Q7TZ; older references look like DB-S-7F3A2C.",
+    "kinds": {
+      "system": "System error",
+      "permission": "Permission refused",
+      "duplicate": "Duplicate record",
+      "linked": "Linked records",
+      "invalidValue": "Invalid value",
+      "rule": "System rule",
+      "nricDuplicate": "Duplicate NRIC",
+      "busy": "System busy",
+      "job_failed": "Background job failed",
+      "timeout": "Took too long",
+      "unexpected": "Unexpected error"
+    },
+    "statuses": {
+      "new": "New",
+      "investigating": "Investigating",
+      "resolved": "Resolved",
+      "not_fault": "Not a fault"
+    },
+    "sources": {
+      "page": "Page",
+      "action": "Button action (save, submit)",
+      "api": "Background request",
+      "job": "Background job",
+      "mobile": "Mobile app"
+    },
+    "confidence": {
+      "confirmed": "Confirmed cause",
+      "likely": "Likely cause",
+      "unknown": "Cause not known yet: send this Error ID to support"
+    },
+    "fixers": {
+      "hr_admin": "HR administrator",
+      "system_admin": "System administrator",
+      "developer": "Development team"
+    },
+    "noteKinds": {
+      "note": "Note",
+      "resolution": "Resolution remark",
+      "status": "Status change"
+    },
+    "seen": {
+      "job": "The background job stopped and showed it as failed.",
+      "mobile": "The mobile app said the request could not be completed."
+    },
+    "detail": {
+      "title": "Error {id}",
+      "backToList": "Back to Search Error ID",
+      "overview": "Overview",
+      "messageSeen": "Message the person saw",
+      "occurrences": "Repeated",
+      "occurrencesValue": "{count} times, last at {last}",
+      "origin": "Where it happened",
+      "screen": "Page or function",
+      "action": "What was being done",
+      "source": "Where it failed",
+      "roles": "User's roles at the time",
+      "explanation": "Explanation and next steps",
+      "steps": "Recommended steps",
+      "whoFixes": "Who can fix it:",
+      "technical": "Technical reference",
+      "technicalNote": "Technical logs, error traces and request contents are not stored here, because they can contain passwords, salaries or personal details. The support team finds them in the installation's server log by this Error ID.",
+      "legacyRef": "Older reference",
+      "appVersion": "Application version",
+      "investigation": "Investigation",
+      "statusChanged": "Status last changed by {name} at {at}.",
+      "noNotes": "No notes yet.",
+      "statusMove": "Status changed from {from} to {to}."
+    },
+    "review": {
+      "status": "Status",
+      "noteKind": "Note type",
+      "body": "Note",
+      "bodyHint": "What was checked, found or done. Notes cannot be edited or removed later.",
+      "submit": "Save",
+      "saved": "Investigation updated.",
+      "notFound": "This error record was not found.",
+      "invalid": "Choose a different status or write a note (up to 2,000 characters).",
+      "forbidden": "Only group administrators can update error investigations."
+    },
+    "explanations": {
+      "dateOrder": {
+        "summary": "Dates would end a record before it starts",
+        "cause": "The database refused the change because an end date would come before its start date, for example an effective date earlier than the current salary, position or assignment record.",
+        "steps": "1. Open the record that was being changed.\n2. Use an effective date on or after the start of the record it changes.\n3. Save again."
+      },
+      "required": {
+        "summary": "A required field was empty",
+        "cause": "The database refused the change because a field it needs was left empty.",
+        "steps": "1. Fill in every required field.\n2. Save again."
+      },
+      "textTooLong": {
+        "summary": "Text longer than the field allows",
+        "cause": "One of the text entries was longer than its field can hold.",
+        "steps": "1. Shorten the long entry.\n2. Save again."
+      },
+      "numberOutOfRange": {
+        "summary": "A number outside the allowed range",
+        "cause": "One of the numbers was negative or too large for its field.",
+        "steps": "1. Correct the number.\n2. Save again."
+      },
+      "invalidDate": {
+        "summary": "A date that does not exist",
+        "cause": "One of the dates was not a real calendar date or was outside the supported range.",
+        "steps": "1. Check the dates entered.\n2. Save again."
+      },
+      "wrongFormat": {
+        "summary": "A value in the wrong format",
+        "cause": "A value had the wrong format, for example letters in a number field.",
+        "steps": "1. Check the entries against the field's format.\n2. Save again."
+      },
+      "choiceNotAllowed": {
+        "summary": "An option that is no longer accepted",
+        "cause": "One of the chosen options is no longer accepted, usually because the list changed while the page was open.",
+        "steps": "1. Reload the page.\n2. Choose again from the list and save."
+      },
+      "overlap": {
+        "summary": "Dates overlap another record",
+        "cause": "The change would overlap another record that covers the same dates.",
+        "steps": "1. Find the existing record for those dates.\n2. Change the dates so they do not overlap, or edit the existing record instead."
+      },
+      "missingReference": {
+        "summary": "Something it points to no longer exists",
+        "cause": "The record points to a company, department, position or employee that no longer exists.",
+        "steps": "1. Reload the page.\n2. Choose the company, department, position or employee again.\n3. Save again."
+      },
+      "inUse": {
+        "summary": "The record is still in use",
+        "cause": "Other records still use this record, so it cannot be removed.",
+        "steps": "1. Find the records that use it.\n2. Remove or change them first, then try again."
+      },
+      "closedPayroll": {
+        "summary": "Payroll for the period is closed",
+        "cause": "Payroll for this period is already closed, so the records it paid cannot be changed.",
+        "steps": "1. Use a date after the last closed payroll month.\n2. Or ask payroll to reopen the period, if that is allowed."
+      },
+      "locked": {
+        "summary": "The record is locked",
+        "cause": "The record is locked and can no longer be changed.",
+        "steps": "1. Create a new entry instead of editing the locked one."
+      },
+      "changedMeanwhile": {
+        "summary": "Someone else changed the record",
+        "cause": "Someone else changed the record while it was open, so the change was not saved.",
+        "steps": "1. Reload the page.\n2. Make the change again."
+      },
+      "outsideScope": {
+        "summary": "Outside the user's company access",
+        "cause": "The record belongs to a company or area the user is not allowed to change.",
+        "steps": "1. Check the user's roles in Security Center.\n2. Give access to that company if the user should have it."
+      },
+      "permission": {
+        "summary": "The account lacked permission",
+        "cause": "The account was not allowed to do this. Usually its roles do not cover the action or the company.",
+        "steps": "1. Check the user's roles and companies in Security Center.\n2. Change them if the user should be allowed.\n3. If the roles look right, send this Error ID to support."
+      },
+      "duplicate": {
+        "summary": "A matching record already exists",
+        "cause": "A record with the same details already exists.",
+        "steps": "1. Search for the existing record.\n2. Update it instead of creating a new one."
+      },
+      "linked": {
+        "summary": "Linked records prevented the change",
+        "cause": "Other records are linked to this one, or a record it links to is missing.",
+        "steps": "1. Review the linked records.\n2. Change or remove them first, then try again."
+      },
+      "invalidValue": {
+        "summary": "A value was missing or invalid",
+        "cause": "One or more values were missing or not in an accepted format.",
+        "steps": "1. Check required fields and formats.\n2. Save again."
+      },
+      "rule": {
+        "summary": "A system rule prevented the change",
+        "cause": "A system rule refused the change, often a closed period or the record's status.",
+        "steps": "1. Check the record's status and any closed periods.\n2. If it should be allowed, send this Error ID to support."
+      },
+      "nricDuplicate": {
+        "summary": "NRIC already used by another employee",
+        "cause": "Another employee record already uses this NRIC.",
+        "steps": "1. Check the number.\n2. Search for the existing employee record before creating another one."
+      },
+      "busy": {
+        "summary": "The system was busy",
+        "cause": "The system was busy at that moment and could not finish in time.",
+        "steps": "1. Refresh and check whether the action completed.\n2. Retry if it did not.\n3. If it keeps happening, send this Error ID to support."
+      },
+      "timeout": {
+        "summary": "The request took too long",
+        "cause": "The request took too long and was stopped.",
+        "steps": "1. Retry.\n2. If it keeps happening, send this Error ID to support."
+      },
+      "unknown": {
+        "summary": "Unexpected system error",
+        "cause": "The cause is not known yet. Nothing in the record points to a setting or an entry that can be corrected here.",
+        "steps": "1. Send this Error ID to support so they can find the technical details in the server log.\n2. Set the status to Investigating while it is looked at."
+      },
+      "jobFailed": {
+        "summary": "A background job failed",
+        "cause": "A background job (such as an import or a payroll step) stopped with an error. The cause is not known yet.",
+        "steps": "1. Open the job's page and read its error list.\n2. Correct the file or the records it names, and run it again.\n3. If no reason is shown, send this Error ID to support."
+      }
     }
   }
 }

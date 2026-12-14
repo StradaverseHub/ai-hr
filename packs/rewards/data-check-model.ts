@@ -68,6 +68,15 @@ export type RewardDataCheck = {
 };
 
 /** The increment pill: Eligible, Nil (IMPRO / PIP or PIP stands), Decide (an undecided case) or Not eligible. */
+/** 5932fc04 rev 2: the Data sets tab's year-scoped read (app.reward_data_sets, migration 9070). It does not depend on a
+ *  running annual review: the salary structure is maintained before a review exists. `years` are this year and the 2
+ *  previous years (Kuala Lumpur); `reviews` counts the year's live annual reviews; ratings are counts only. */
+export type RewardDataSets = { year: number; years: number[]; canAct: boolean; erCases: boolean; reviews: number; companies: number; people: number; rated: number };
+/** The reward year asked for in the address, when it is a four-digit year (the read clamps it to its window). */
+export function rewardDataSetsYear(raw: unknown): number | null {
+  return typeof raw === 'string' && /^\d{4}$/.test(raw) ? Number(raw) : null;
+}
+
 export function rewardIncrementState(row: Pick<RewardDataCheckRow, 'incrementReason' | 'case'>): 'eligible' | 'nil' | 'decide' | 'out' {
   if (row.case.er && row.case.erDecision === 'pending' || row.case.pip && row.case.pipDecision === 'pending') return 'decide';
   if (!row.incrementReason) return 'eligible';

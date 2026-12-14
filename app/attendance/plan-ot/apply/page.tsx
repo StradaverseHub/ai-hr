@@ -63,6 +63,12 @@ import { PlanOtFields } from './plan-ot-fields';
  * every one of those figures is a month figure. Nothing is saved until Submit, so moving the selection
  * costs nothing.
  *
+ * ── d1ac7134 (Part 1) — THE SIMPLER SCREEN ───────────────────────────────────────────────────────────
+ * Opened for a chosen date (`?date=`, e.g. from a row's Apply on Overtime Records), the screen leads with that day
+ * (shift, plan, actual clocking, overtime recorded) and the one form, ending in Submit and Cancel. The month calendar
+ * and month totals move behind a server-rendered "Change date" disclosure; opened without a date it starts open, so
+ * picking a date still starts from the calendar. Nothing about submission changed: same action, same validation.
+ *
  * IMPORT DISCIPLINE: attendance services come from @/packs/attendance/service, never @/core/attendance —
  * test/attendance-pack-drift.test.ts is a shrink-only ratchet and the existing direct importers are
  * grandfathered debt, not a pattern to copy.
@@ -104,7 +110,8 @@ export default async function ApplyOtPlanPage({
   // Attendance Request screen documents on its yesterday helper). Adding a day to a date-only string is
   // plain UTC arithmetic on a KNOWN date, which is the form that must stay UTC.
   const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? '') ? sp.date! : tomorrow;
+  const hasDate = /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? '');
+  const date = hasDate ? sp.date! : tomorrow;
   const month = date.slice(0, 7);
   const { from: monthFrom, to: monthTo } = monthRange(month);
   const isPast = date <= today;
@@ -243,9 +250,14 @@ export default async function ApplyOtPlanPage({
       {onBehalf && <OnBehalfBanner name={onBehalf.name} employeeCode={onBehalf.employeeCode} />}
       <ErrorBanner message={sp.error} />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        {/* ── LEFT: the month, and what the month adds up to ─────────────────────────────────────── */}
-        <div className="space-y-4">
+      <div className={`grid gap-4 ${hasDate ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'}`}>
+        {/* ── The month, and what the month adds up to — behind "Change date" (d1ac7134). Open when no date was
+            chosen yet; closed, and placed after the form, when the screen was opened for a date. ─────────── */}
+        <details open={!hasDate} className={`space-y-4 ${hasDate ? 'order-2' : 'order-1'}`} data-change-date>
+          <summary className="cursor-pointer rounded-md py-1 text-sm font-medium text-primary underline-offset-2 hover:underline">
+            {t('otApplyChangeDate')}
+          </summary>
+          <div className="mt-3 space-y-4">
           <Card className="p-4">
             <OtPlanCalendar
               month={month}
@@ -296,10 +308,11 @@ export default async function ApplyOtPlanPage({
               </div>}
             </div>
           </Card>
-        </div>
+          </div>
+        </details>
 
-        {/* ── RIGHT: the day you picked, then the overtime you are filing against it ──────────────── */}
-        <div className="space-y-4">
+        {/* ── The day you picked, then the overtime you are filing against it ──────────────── */}
+        <div className={`space-y-4 ${hasDate ? 'order-1' : 'order-2'}`}>
           <Card className="p-4" id="ot-day-panel">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-sm font-semibold">{longFmt.format(utc(date))}</h2>
@@ -436,9 +449,15 @@ export default async function ApplyOtPlanPage({
                   disagree with the layout for the 768–1023px band. */}
               <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-between gap-3 rounded-b-[1.25rem] border-t border-border bg-card px-4 py-3 lg:static lg:mx-0 lg:mb-0 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:pb-0">
                 <p className="text-[11px] text-muted-foreground">{t('otStaysOnCalendarHelp')}</p>
-                <AttendanceSubmissionButton type="submit" size="sm" className="shrink-0" disabled={!route.available}>
-                  {t('otSubmitPlan')}
-                </AttendanceSubmissionButton>
+                <div className="flex shrink-0 items-center gap-2">
+                  {/* d1ac7134 — Cancel saves nothing and goes back to Self Overtime. */}
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/attendance/plan-ot" data-apply-cancel>{t('otApplyCancel')}</Link>
+                  </Button>
+                  <AttendanceSubmissionButton type="submit" size="sm" className="shrink-0" disabled={!route.available}>
+                    {t('otSubmitPlan')}
+                  </AttendanceSubmissionButton>
+                </div>
               </div>
             </AttendanceSubmissionForm>
             {/* NO STANDING "you already have an approved plan" NOTE HERE, deliberately. It used to render

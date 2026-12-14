@@ -39,7 +39,7 @@ export default async function ActivationPage({params}:{params:Promise<{personId:
  const kind=person.hasEmployment?'internal':'external';
  const info:[string,string][]=[[d('employeeName'),person.name],[d('employeeId'),person.employeeCode??'—'],[d('email'),person.email??'—'],[d('userTypeColumn'),d(`userTypeValue.${kind}`)],
   [d('accountStatus'),`${d('tier.pending')} · ${u(`status.${person.setupInProgress?'preparing':invitation?'invited':'pending'}`)}`]];
- return <div className="mx-auto w-full space-y-6"><SecurityPageHeader title={t('title',{name:person.name})}/>
+ return <div className="mx-auto w-full space-y-6"><SecurityPageHeader title={t('title',{name:person.name})} back="users"/>
   <section aria-labelledby="activation-information" className="space-y-3"><h2 id="activation-information" className="font-medium">{t('information')}</h2>
    <dl className="grid gap-4 rounded-lg border border-border p-5 sm:grid-cols-2 lg:grid-cols-3">{info.map(([label,value])=><div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}
     {person.profileEmploymentId&&<div className="sm:col-span-2 lg:col-span-3"><dt className="text-sm text-muted-foreground">{t('personnelProfile')}</dt><dd><Link href={`/admin/personnel/${person.profileEmploymentId}`} className="text-primary underline underline-offset-4">{t('openPersonnelProfile')}</Link></dd></div>}

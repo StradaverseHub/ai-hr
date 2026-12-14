@@ -6,6 +6,7 @@ import * as s from '../db/schema';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {previewRewardAccessChange as nativePreview,previewRewardAccessBatch as nativeBatchPreview,saveRewardAccessChange as nativeSave,saveRewardAccessBatch as nativeBatchSave,setRewardMember as nativeSet,decideRewardAccessRequest,type RewardAccessChange} from '../packs/rewards/service';
 import {owner,createAppUser} from './harness';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 /** Existing fictional CEO logins now need real People scope. Do not rewrite an existing employment. */
 async function fixturePeople(ctx:SessionContext,change:RewardAccessChange){
  if(change.after?.role!=='bu')return;
@@ -31,13 +32,16 @@ async function independentChecker(ctx:SessionContext,changes:RewardAccessChange[
  return {...ctx,userId:user.id,personId:user.personId??undefined,roles:['employee'],grants:[{role:'employee',companyId:null}]} satisfies SessionContext;
 }
 export async function previewRewardAccessChange(ctx:SessionContext,raw:unknown){
+ await keepCarriedRewardsAdmin(ctx);
  await fixturePeople(ctx,raw as RewardAccessChange);const {pending:_,...preview}=await nativePreview(ctx,{...(raw as object),reason:'Fictional access fixture change'});return preview;
 }
 export async function previewRewardAccessBatch(ctx:SessionContext,raw:unknown){
+ await keepCarriedRewardsAdmin(ctx);
  for(const change of (raw as {changes:RewardAccessChange[]}).changes)await fixturePeople(ctx,change);
  return nativeBatchPreview(ctx,{...(raw as object),reason:'Fictional access fixture change'});
 }
 export async function saveRewardAccessChange(...args:Parameters<typeof nativeSave>){
+ await keepCarriedRewardsAdmin(args[0]);
  const result=await nativeSave(args[0],{...(args[1] as object),reason:'Fictional access fixture change'},args[2]);
  if(!result.pending)return result;
  const checker=await independentChecker(args[0],[args[1] as RewardAccessChange]);
@@ -46,11 +50,13 @@ export async function saveRewardAccessChange(...args:Parameters<typeof nativeSav
  return result;
 }
 export async function saveRewardAccessBatch(...args:Parameters<typeof nativeBatchSave>){
+ await keepCarriedRewardsAdmin(args[0]);
  const result=await nativeBatchSave(args[0],{...(args[1] as object),reason:'Fictional access fixture change'},args[2]);
  if(result.requestId&&result.pending){const checker=await independentChecker(args[0],(args[1] as {changes:RewardAccessChange[]}).changes);const decision=await decideRewardAccessRequest(checker,result.requestId,true);if(decision.status!=='approved')throw Error('Access fixture approval lapsed');}
  return result;
 }
 export async function setRewardMember(...args:Parameters<typeof nativeSet>){
+ await keepCarriedRewardsAdmin(args[0]);
  const [ctx,unitId,revision,userId,role,remove]=args;
  const change={unitId,revision,before:remove?{userId,role}:null,after:remove?null:{userId,role}};
  await fixturePeople(ctx,change);

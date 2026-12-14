@@ -13,10 +13,21 @@ import {BankPaymentFileError,type BankPaymentCategory,type BankPaymentFiles,type
 import {buildOcbcFile,ocbcLhdnTaxIdentity,OcbcFileError,type OcbcInput,type OcbcRow} from './ocbc-file';
 import {buildMaybankV74File,type MaybankInput,type MaybankRow} from './maybank-v74-file';
 import {todayInKualaLumpur} from '../../lib/hr-date';
+import {savedAllianceSettings} from '../../lib/alliance-payment-settings';
+import {AllianceFileError,buildAllianceFile,type AllianceInput,type AllianceLhdnRow,type AllianceSalaryRow} from './alliance-file';
 import {monthWagesFrom,monthWageFor} from './statutory-month-wage';
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const requestFingerprint=(p:BankPaymentRequest)=>hash({companyId:p.companyId,bankProfileId:p.bankProfileId,formatId:p.formatId,periodKey:p.periodKey,paymentDate:p.paymentDate,runSeq:p.runSeq??null,testFile:p.testFile,reference:p.reference});
-const FORMATS={'my.ocbc.salary':'salary','my.ocbc.kwsp':'kwsp','my.ocbc.socso':'socso','my.ocbc.lhdn':'lhdn','my.ocbc.zakat':'zakat','my.maybank74.salary':'salary','my.maybank74.kwsp':'kwsp','my.maybank74.socso':'socso','my.maybank74.lhdn':'lhdn','my.maybank74.zakat':'zakat'} as const;
+const FORMATS={'my.ocbc.salary':'salary','my.ocbc.kwsp':'kwsp','my.ocbc.socso':'socso','my.ocbc.lhdn':'lhdn','my.ocbc.zakat':'zakat','my.maybank74.salary':'salary','my.maybank74.kwsp':'kwsp','my.maybank74.socso':'socso','my.maybank74.lhdn':'lhdn','my.maybank74.zakat':'zakat','my.alliance.salary_bp':'salary','my.alliance.salary_sbp':'salary','my.alliance.lhdn':'lhdn'} as const;
+/** Board 6b7f4edf — the Alliance format an account offers for a category: only what its saved settings chose and a
+ *  built layout supports (stage 1: salary BP or SBP text, LHDN text). */
+function allianceFormatId(profile:typeof companyBankProfile.$inferSelect,category:BankPaymentCategory):string|null{
+ const settings=savedAllianceSettings(profile.alliancePaymentSettings);
+ if(!settings)return null;
+ if(category==='salary')return settings.formats.salary==='text'?'my.alliance.salary_'+settings.salaryFileType:null;
+ if(category==='lhdn')return settings.formats.lhdn==='text'?'my.alliance.lhdn':null;
+ return null;
+}
 function cents(value:unknown,label:string){const raw=String(value??'');if(!/^\d+(\.\d{1,2})?$/.test(raw))throw new OcbcFileError(`${label}: saved payroll amount is missing, negative or invalid.`);const [whole,fraction='']=raw.split('.');const amount=Number(whole)*100+Number(fraction.padEnd(2,'0'));if(!Number.isSafeInteger(amount))throw new OcbcFileError(`${label}: amount exceeds supported precision.`);return amount;}
 async function authorize(tx:Tx,ctx:SessionContext,companyId:string,submission=false){
  assertModuleEnabled(ctx,'payroll',companyId);
@@ -48,6 +59,7 @@ async function submissionAccounts(
   const accounts = candidates.flatMap(profile => {
     if (profile.currency !== 'MYR' || !profile.debitAccountNo.trim()) return [];
     if (profile.bank === 'ocbc_bank') return [{ profile, formatId: 'my.ocbc.' + category }];
+    if (profile.bank === 'alliance_bank') { const formatId = allianceFormatId(profile, category); return formatId ? [{ profile, formatId }] : []; }
     if (profile.bank !== 'maybank' || (profile.maybankPaymentSettings ?? DEFAULT_MAYBANK_PAYMENT_SETTINGS).version !== '7.4') return [];
     if (category === 'salary' ? profile.txnType !== 'IBG' : profile.id !== mappedId) return [];
     return [{ profile, formatId: 'my.maybank74.' + category }];
@@ -108,7 +120,9 @@ async function source(tx:Tx,ctx:SessionContext,p:BankPaymentRequest){
  await authorize(tx,ctx,p.companyId,p.closedPayrollOnly);
  const format = Object.hasOwn(FORMATS, p.formatId) ? FORMATS[p.formatId as keyof typeof FORMATS] : undefined;
  if(!format)throw new OcbcFileError('Unknown bank payment format.');
- const maybank=p.formatId.startsWith('my.maybank74.');let maybankEmployerReference:string|undefined;
+ const maybank=p.formatId.startsWith('my.maybank74.'),alliance=p.formatId.startsWith('my.alliance.');let maybankEmployerReference:string|undefined;
+ // 6b7f4edf — an Alliance file names every problem of every employee at once; the other banks stop at the first.
+ const problems:string[]=[];
  if(format==='salary'&&(!Number.isInteger(p.runSeq)||p.runSeq!<1||p.runSeq!>9999))throw new OcbcFileError('Choose exactly one ready payroll run for salary payment.');
  if(format!=='salary'&&p.runSeq!==undefined)throw new OcbcFileError('Statutory bank files cover the whole month. Remove the payroll run selection.');
  if(format==='salary'&&p.testFile)throw new OcbcFileError('Salary files cannot use the statutory test indicator.');
@@ -126,7 +140,7 @@ async function source(tx:Tx,ctx:SessionContext,p:BankPaymentRequest){
   maybankEmployerReference = options.employerReference;
  } else {
   [bank]=await tx.select().from(companyBankProfile).where(and(eq(companyBankProfile.id,p.bankProfileId),eq(companyBankProfile.companyId,p.companyId),eq(companyBankProfile.tenantId,ctx.tenantId))).for('share');
-  if(!bank||bank.bank!==(maybank?'maybank':'ocbc_bank')||bank.currency!=='MYR')throw new OcbcFileError('Choose a configured MYR bank account matching this file format and company.');
+  if(!bank||bank.bank!==(maybank?'maybank':alliance?'alliance_bank':'ocbc_bank')||bank.currency!=='MYR'||alliance&&allianceFormatId(bank,format)!==p.formatId)throw new OcbcFileError('Choose a configured MYR bank account matching this file format and company.');
   if(maybank){
    const [mapping]=format==='salary'?[]:await tx.select({bankProfileId:companyStatutoryAuthority.bankProfileId,accountNo:companyStatutoryAuthority.accountNo}).from(companyStatutoryAuthority).where(and(eq(companyStatutoryAuthority.companyId,p.companyId),eq(companyStatutoryAuthority.tenantId,ctx.tenantId),eq(companyStatutoryAuthority.authority,format==='kwsp'?'epf':format)));
    maybankEmployerReference=mapping?.accountNo?.trim()||undefined;
@@ -153,6 +167,7 @@ async function source(tx:Tx,ctx:SessionContext,p:BankPaymentRequest){
  const wages=monthWagesFrom(rows),grouped=new Map<string,MaybankRow>();
  for(const r of rows){
   const key=r.code||r.employmentId,st=r.statutory as Record<string,unknown>|null;
+  try{
   if(format==='salary'){
    if(r.method==='cash'||r.method==='cheque')continue;
    if(r.method!=='bank_transfer')throw new OcbcFileError(`${key}: set the employee payment method before generating a bank file.`);
@@ -168,18 +183,37 @@ async function source(tx:Tx,ctx:SessionContext,p:BankPaymentRequest){
    const prior=grouped.get(r.employmentId);grouped.set(r.employmentId,{key,name:r.name,identity:r.ic?.trim().replace(/[-\s]/g,'')||(maybank?'':r.socsoNumber?.trim()||''),amountCents:(prior?.amountCents??0)+amount,...(maybank?{employeeCents:(prior?.employeeCents??0)+ee,employerCents:(prior?.employerCents??0)+er,skbbkCents:(prior?.skbbkCents??0)+skbbk,socialSecurityNumber:r.socsoNumber??''}:{})});
   }else if(format==='lhdn'){
    const pcb=cents(st?.pcb??0,key+' PCB'),cp38=cents(st?.cp38??0,key+' CP38');if(!pcb&&!cp38)continue;
-   let taxIdentity;try{taxIdentity=maybank?{taxNumber:(r.taxNumber??'').replace(/[-\s()]/g,''),wifeCode:(r.taxNumber??'').replace(/[-\s()]/g,'').slice(-1)}:ocbcLhdnTaxIdentity(r.taxNumber);}catch(error){if(error instanceof OcbcFileError)throw new OcbcFileError(`${key}: ${error.message}`);throw error;}
+   let taxIdentity;try{taxIdentity=alliance?{taxNumber:r.taxNumber??'',wifeCode:''}:maybank?{taxNumber:(r.taxNumber??'').replace(/[-\s()]/g,''),wifeCode:(r.taxNumber??'').replace(/[-\s()]/g,'').slice(-1)}:ocbcLhdnTaxIdentity(r.taxNumber);}catch(error){if(error instanceof OcbcFileError)throw new OcbcFileError(`${key}: ${error.message}`);throw error;}
    const prior=grouped.get(r.employmentId);grouped.set(r.employmentId,{key,name:r.name,employeeCode:r.code??'',...taxIdentity,identity:r.ic?.trim().replace(/[-\s]/g,'')||'',oldIdentity:r.oldIc??'',passport:r.passport??'',countryCode:r.countryCode??'',pcbCents:(prior?.pcbCents??0)+pcb,cp38Cents:(prior?.cp38Cents??0)+cp38,amountCents:0,...(maybank?{citizen:r.citizenship==='citizen'}:{})});
   }else if(format==='zakat'){
    const amount=cents(st?.zakat??0,key+' salary-deducted Zakat');if(!amount)continue;const prior=grouped.get(r.employmentId);
    grouped.set(r.employmentId,{key,name:r.name,identity:r.ic?.trim().replace(/[-\s]/g,'')||'',oldIdentity:r.oldIc??'',passport:r.passport??'',paymentType:'PENDAPATAN',amountCents:(prior?.amountCents??0)+amount});
   }
+  }catch(error){if(alliance&&error instanceof OcbcFileError&&!problems.includes(error.message)){problems.push(error.message);continue;}throw error;}
  }
+ if(problems.length)throw new AllianceFileError(problems);
  const [statutory]=await tx.select().from(companyStatutoryMy).where(eq(companyStatutoryMy.companyId,p.companyId));
  const [zakatAuthority]=format==='zakat'?await tx.select({accountNo:companyStatutoryAuthority.accountNo}).from(companyStatutoryAuthority).where(and(eq(companyStatutoryAuthority.companyId,p.companyId),eq(companyStatutoryAuthority.tenantId,ctx.tenantId),eq(companyStatutoryAuthority.authority,'zakat'))):[];
  const input:OcbcInput={format,payer:{name:bank.orgName?.trim()||bank.accountName?.trim()||co.name,corporateId:bank.corporateId,account:bank.debitAccountNo,branch:bank.branch??'',employerReference:format==='kwsp'?statutory?.epfEmployerNo??'':format==='lhdn'?(statutory?.lhdnEmployerNo??'').replace(/\D/g,''):format==='zakat'?zakatAuthority?.accountNo??'':statutory?.socsoEmployerCode??'',settings:{contactName:bank.fileContactName??'',contactPhone:bank.fileContactPhone??'',stateCode:bank.fileStateCode??'',requireIdCheck:bank.requirePayeeIdCheck}},paymentDate:p.paymentDate,periodKey:p.periodKey,tapeId:1,testFile:p.testFile,reference:p.reference,rows:[...grouped.values()]};
  const maybankInput:MaybankInput|null=maybank?{format,payer:{name:bank.orgName?.trim()||bank.accountName?.trim()||co.name,corporateId:bank.corporateId,account:bank.debitAccountNo,employerReference:maybankEmployerReference??'',registrationNo:co.registrationNo??'',settings:bank.maybankPaymentSettings??DEFAULT_MAYBANK_PAYMENT_SETTINGS,contactName:bank.fileContactName??'',contactPhone:bank.fileContactPhone??'',stateCode:bank.fileStateCode??''},paymentDate:p.paymentDate,periodKey:p.periodKey,tapeId:1,testFile:p.testFile,reference:p.reference,rows:[...grouped.values()]}:null;
- const built=maybankInput?buildMaybankV74File(maybankInput):buildOcbcFile(input);return {input,maybankInput,built,digest:hash({selection:{companyId:p.companyId,bankProfileId:p.bankProfileId,formatId:p.formatId,periodKey:p.periodKey,runSeq:p.runSeq??null},input,...(maybankInput?{maybankInput}:{})}),companyName:co.name};
+ const allianceInput:AllianceInput|null=!alliance?null:format==='lhdn'?{format:'lhdn',paymentDate:p.paymentDate,periodKey:p.periodKey,tapeId:1,employerNumber:(statutory?.lhdnEmployerNo??'').replace(/\D/g,''),
+  rows:[...grouped.values()].map((row):AllianceLhdnRow=>({key:row.key,name:row.name,employeeCode:row.employeeCode??'',taxNumber:row.taxNumber??null,identity:row.identity??'',oldIdentity:row.oldIdentity??'',passport:row.passport??'',countryCode:row.countryCode??'',pcbCents:row.pcbCents??0,cp38Cents:row.cp38Cents??0}))}
+  :{format:p.formatId==='my.alliance.salary_sbp'?'salary_sbp':'salary_bp',paymentDate:p.paymentDate,periodKey:p.periodKey,tapeId:1,description:savedAllianceSettings(bank.alliancePaymentSettings)?.description??null,idCheck:bank.requirePayeeIdCheck,
+  rows:[...grouped.values()].map((row):AllianceSalaryRow=>({key:row.key,name:row.name,employeeCode:row.employeeCode??'',bank:row.bank??'',account:row.account??'',amountCents:row.amountCents,identity:row.identity??''}))};
+ const built=allianceInput?buildAllianceFile(allianceInput):maybankInput?buildMaybankV74File(maybankInput):buildOcbcFile(input);return {input,maybankInput,allianceInput,built,digest:hash({selection:{companyId:p.companyId,bankProfileId:p.bankProfileId,formatId:p.formatId,periodKey:p.periodKey,runSeq:p.runSeq??null},input,...(maybankInput?{maybankInput}:{}),...(allianceInput?{allianceInput}:{})}),companyName:co.name};
+}
+/** 6b7f4edf — a refused Alliance file leaves a record of who tried what, and how many problems stopped it, in its own
+ *  transaction after the refusing one has rolled back. No file and no row detail are stored: the problems name
+ *  employees and the person who asked already sees them. Recording never hides the refusal itself. */
+async function recordAllianceRefusal(ctx:SessionContext,p:BankPaymentRequest,error:unknown){
+ if(!(error instanceof AllianceFileError)||!p.formatId.startsWith('my.alliance.'))return;
+ try{
+  await withPayrollHistoryTenant(ctx,tx=>appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'company-bank-profile',aggregateId:p.bankProfileId,eventType:'bank-payment-file.refused',actor:actorOf(ctx),
+   payload:{companyId:p.companyId,bankProfileId:p.bankProfileId,format:p.formatId,periodKey:p.periodKey,runSeq:p.runSeq??null,problemCount:error.problems.length}}));
+ }catch(recordError){console.error('[alliance-file] refusal record failed',recordError instanceof Error?recordError.message:recordError);}
+}
+async function refusalRecorded<T>(ctx:SessionContext,p:BankPaymentRequest,run:()=>Promise<T>):Promise<T>{
+ try{return await run();}catch(error){await recordAllianceRefusal(ctx,p,error);throw error;}
 }
 const previewOf=(value:Awaited<ReturnType<typeof source>>,p:{paymentDate:string;periodKey:string})=>({digest:value.digest,recordCount:value.built.recordCount,totalCents:value.built.totalCents,companyName:value.companyName,paymentDate:p.paymentDate,periodKey:p.periodKey});
 export const ocbcBankPaymentFiles:BankPaymentFiles={
@@ -210,7 +244,7 @@ export const ocbcBankPaymentFiles:BankPaymentFiles={
    })),
   };
  }),
- preview:(ctx,p)=>withPayrollHistoryTenant(ctx,async tx=>previewOf(await source(tx,ctx,p),p)),
+ preview:(ctx,p)=>refusalRecorded(ctx,p,()=>withPayrollHistoryTenant(ctx,async tx=>previewOf(await source(tx,ctx,p),p))),
  // AI v2 P2-2a: the Salary payroll loop's bank check. The company's first OCBC MYR account (the bank file screen
  // offers the same accounts) and the salary format; a preview only, so no Tape ID is used and nothing is recorded.
  salaryRunPreview:(ctx,p)=>withPayrollHistoryTenant(ctx,async tx=>{
@@ -221,7 +255,7 @@ export const ocbcBankPaymentFiles:BankPaymentFiles={
   const request={companyId:p.companyId,bankProfileId:account.id,formatId:'my.ocbc.salary',periodKey:p.periodKey,paymentDate:p.paymentDate,runSeq:p.runSeq,testFile:false,reference:'PAYROLL CHECK'};
   return previewOf(await source(tx,ctx,request),request);
  }),
- download:(ctx,p)=>withPayrollHistoryTenant(ctx,async tx=>{
+ download:(ctx,p)=>refusalRecorded(ctx,p,()=>withPayrollHistoryTenant(ctx,async tx=>{
   await authorize(tx,ctx,p.companyId,p.closedPayrollOnly);
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'bank-file-request:'+ctx.tenantId+':'+ctx.userId+':'+p.requestKey},0))`);
   const [existing]=await tx.select().from(bankPaymentExport).where(and(eq(bankPaymentExport.tenantId,ctx.tenantId),eq(bankPaymentExport.actorUserId,ctx.userId!),eq(bankPaymentExport.requestKey,p.requestKey)));
@@ -232,9 +266,9 @@ export const ocbcBankPaymentFiles:BankPaymentFiles={
   const [sequence]=await tx.execute<{tape_id:number}>(sql`select app.next_bank_payment_tape(${p.companyId}::uuid,${p.paymentDate}::date) as tape_id`);
   const tapeId=Number(sequence.tape_id);
   if(!Number.isInteger(tapeId)||tapeId<1||tapeId>999)throw new OcbcFileError('All 999 bank Tape IDs for this value date have been used. Choose another payment date.');
-  const built=value.maybankInput?buildMaybankV74File({...value.maybankInput,tapeId}):buildOcbcFile({...value.input,tapeId});
+  const built=value.allianceInput?buildAllianceFile({...value.allianceInput,tapeId}):value.maybankInput?buildMaybankV74File({...value.maybankInput,tapeId}):buildOcbcFile({...value.input,tapeId});
   const [saved]=await tx.insert(bankPaymentExport).values({tenantId:ctx.tenantId,companyId:p.companyId,bankProfileId:p.bankProfileId,actorUserId:ctx.userId!,requestKey,requestFingerprint:requestFingerprint(request),valueDate:p.paymentDate,tapeId,format:p.formatId,sourceDigest:value.digest,filename:built.filename,content:built.content,recordCount:built.recordCount,totalCents:built.totalCents}).returning({id:bankPaymentExport.id});
   await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'bank-payment-export',aggregateId:saved.id,eventType:'bank-payment-file.generated',actor:actorOf(ctx),payload:{companyId:p.companyId,bankProfileId:p.bankProfileId,format:p.formatId,periodKey:p.periodKey,recordCount:built.recordCount,totalCents:built.totalCents,testFile:p.testFile}});
   return{content:built.content,filename:built.filename};
- }),
+ })),
 };
