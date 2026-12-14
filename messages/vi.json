@@ -30153,6 +30153,8 @@
     "passwordSaved": "Mật khẩu mới của bạn đã được lưu.",
     "rules": {
       "title": "Yêu cầu về mật khẩu",
+      "source": "Do tổ chức của bạn thiết lập trong Trung tâm bảo mật",
+      "waiting": "Bạn có thể tiếp tục khi đã đạt mọi yêu cầu.",
       "minLength": "Ít nhất {count} ký tự",
       "maxLength": "Không quá {count} ký tự",
       "uppercase": "Một chữ hoa (A–Z)",

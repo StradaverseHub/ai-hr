@@ -37,7 +37,11 @@ the page must not reveal which usernames exist. Those two asks conflict. The pla
 6. **Remembering the code is the browser's choice.** "Remember Organization Code on this browser" is ticked by
    default, which keeps the previous behaviour. Unticked, sign-in removes any saved code; "Forget this code" removes it
    at once. Only the code is stored. A remembered code skips the Organization Code step, and an explicit link still
-   wins.
+   wins. The tickbox says that only the code is kept and to untick it on a shared computer. The sign-in step shows
+   "Organization: <code>" with Change.
+7. **Screens follow the approved mockups.** The rules box sits under the new password with its source ("Set by your
+   organisation in Security Center"); "Passwords match" sits under the confirmation; while Continue waits, a line under
+   it says why. "Forgot password?" sits inside the username-or-password refusal only.
 
 ## Consequences
 

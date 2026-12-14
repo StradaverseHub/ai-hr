@@ -30153,6 +30153,8 @@
     "passwordSaved": "Kata laluan baharu anda telah disimpan.",
     "rules": {
       "title": "Keperluan kata laluan",
+      "source": "Ditetapkan oleh organisasi anda dalam Pusat Keselamatan",
+      "waiting": "Anda boleh meneruskan setelah setiap keperluan dipenuhi.",
       "minLength": "Sekurang-kurangnya {count} aksara",
       "maxLength": "Tidak melebihi {count} aksara",
       "uppercase": "Huruf besar (A–Z)",

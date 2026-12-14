@@ -33,7 +33,9 @@ const custom: PasswordRulesView = {
   history: 3, expiry: { interval: 90, unit: 'days' }, username: 'employee', email: 'employee@example.test',
 };
 const checklist = () => screen.getByText(r.title).closest('[data-password-checklist]') as HTMLElement;
-const met = (rule: string) => checklist().querySelector(`[data-rule="${rule}"]`)?.getAttribute('data-met');
+// The rules box sits under the new password; "Passwords match" sits under the confirmation (approved mockup).
+const met = (rule: string) => document.querySelector(`[data-rule="${rule}"]`)?.getAttribute('data-met');
+const waiting = () => screen.queryByText(r.waiting);
 async function signIn(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: enEditorial.continueLabel }));
   await user.type(await screen.findByLabelText(enBase.internalAuth.username), 'employee');
@@ -49,24 +51,28 @@ describe('first-time password rules (board 9a318f96)', () => {
     await signIn(user);
     expect(await screen.findByText(r.title)).toBeInTheDocument();
     expect(within(checklist()).getAllByRole('listitem').map(li => li.getAttribute('data-rule')).filter(Boolean))
-      .toEqual(['minLength', 'maxLength', 'uppercase', 'numbers', 'special', 'notIdentifier', 'match']);
+      .toEqual(['minLength', 'maxLength', 'uppercase', 'numbers', 'special', 'notIdentifier']);
+    expect(within(checklist()).getByText(r.source)).toBeInTheDocument();
+    // Order on the page: new password, its rules, confirmation, then "Passwords match".
+    const order = [screen.getByLabelText(enBase.internalAuth.newPassword), checklist(), screen.getByLabelText(enBase.internalAuth.confirmation), document.querySelector('[data-password-match]')!];
+    for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING, String(i)).toBeTruthy();
     expect(within(checklist()).getByText(r.minLength.replace('{count}', '10'), { exact: false })).toBeInTheDocument();
     expect(within(checklist()).getByText('Cannot be one of your last 3 passwords')).toBeInTheDocument();
     expect(within(checklist()).getByText('Must be changed every 90 days')).toBeInTheDocument();
     expect(screen.queryByText(enBase.internalAuth.passwordHelp)).toBeNull();
     const submit = screen.getByRole('button', { name: enBase.internalAuth.continue });
-    expect(submit).toBeDisabled();
+    expect(submit).toBeDisabled(); expect(waiting()).toBeInTheDocument();
     const password = screen.getByLabelText(enBase.internalAuth.newPassword), confirmation = screen.getByLabelText(enBase.internalAuth.confirmation);
     await user.type(password, 'short');
     expect(met('minLength')).toBe('false'); expect(met('uppercase')).toBe('false'); expect(met('maxLength')).toBe('true');
-    expect(within(checklist()).getAllByText(`(${r.notMet})`).length).toBeGreaterThan(0);
+    expect(within(checklist()).getAllByText(r.notMet).length).toBeGreaterThan(0);
     await user.clear(password); await user.type(password, 'Employee 2026!');
     expect(met('notIdentifier')).toBe('false');
     await user.clear(password); await user.type(password, 'Bright River 42!');
     for (const rule of ['minLength', 'maxLength', 'uppercase', 'numbers', 'special', 'notIdentifier']) expect(met(rule), rule).toBe('true');
     expect(met('match')).toBe('false'); expect(submit).toBeDisabled();
     await user.type(confirmation, 'Bright River 42!');
-    expect(met('match')).toBe('true'); expect(submit).toBeEnabled();
+    expect(met('match')).toBe('true'); expect(submit).toBeEnabled(); expect(waiting()).toBeNull();
     await user.click(submit);
     expect(await screen.findByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(enBase.internalAuth.passwordSaved);
@@ -95,6 +101,19 @@ describe('first-time password rules (board 9a318f96)', () => {
       cleanup(); window.localStorage.clear();
     }
     expect(e.invalidLogin).toBe('The username or password is incorrect. Please try again.');
+  });
+
+  it('offers "Forgot password?" inside the one username-or-password refusal only', async () => {
+    fetcher.mockResolvedValueOnce(Response.json({ error: 'invalidLogin' }, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ error: 'accountUnavailable' }, { status: 403 }));
+    view(); const user = userEvent.setup();
+    await signIn(user);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(e.invalidLogin);
+    expect(within(alert).getByRole('link', { name: enBase.internalAuth.forgot })).toHaveAttribute('href', '/reset-password');
+    await user.click(screen.getByRole('button', { name: enBase.internalAuth.signIn }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(e.accountUnavailable));
+    expect(within(screen.getByRole('alert')).queryByRole('link')).toBeNull();
   });
 
   it('reads a reset link\'s rules by POST body only, and shows the legacy contract the server enforces', async () => {

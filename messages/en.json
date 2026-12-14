@@ -30153,6 +30153,8 @@
     "passwordSaved": "Your new password has been saved.",
     "rules": {
       "title": "Password requirements",
+      "source": "Set by your organisation in Security Center",
+      "waiting": "You can continue once every requirement is met.",
       "minLength": "At least {count} characters",
       "maxLength": "No more than {count} characters",
       "uppercase": "An uppercase letter (A–Z)",

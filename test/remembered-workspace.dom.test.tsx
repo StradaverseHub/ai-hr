@@ -32,7 +32,7 @@ describe('remembered login workspace', () => {
     window.localStorage.setItem(REMEMBERED_WORKSPACE_KEY, 'fictional-co');
     mount({ organization: 'operator' });
     expect(await screen.findByLabelText(en.internalAuth.username)).toHaveValue('');
-    expect(screen.getByText('fictional-co')).toBeInTheDocument();
+    expect(screen.getByText('fictional-co').closest('.login-workspace-context')).toHaveTextContent(`${en.loginEditorial.organizationLabel} fictional-co`);
     expect(screen.getByRole('button', { name: en.loginEditorial.changeOrganization })).toBeInTheDocument();
     expect(organizationCheck).not.toHaveBeenCalled();
   });
@@ -72,6 +72,8 @@ describe('remembered login workspace', () => {
     mount(); const user = userEvent.setup();
     await waitFor(() => expect(workspace()).toBeEnabled());
     expect(screen.getByRole('checkbox', { name: en.loginEditorial.rememberCode })).toBeChecked();
+    // Board 9a318f96 plan: the tickbox says only the code is kept, and to untick on a shared computer.
+    expect(screen.getByRole('checkbox', { name: en.loginEditorial.rememberCode })).toHaveAccessibleDescription(en.loginEditorial.rememberNote);
     expect(screen.queryByRole('button', { name: en.loginEditorial.forgetCode })).toBeNull();
     await user.type(workspace(), ' Fictional-Co ');
     await user.keyboard('{Enter}');

@@ -8,7 +8,7 @@ import { rememberedMfaCopy } from '@/lib/remembered-mfa-copy';
 import { activationLoginHref } from '@/lib/internal-auth/login-navigation';
 import { forgetWorkspace, rememberedWorkspace, rememberWorkspace } from '@/lib/internal-auth/remembered-workspace';
 import type { PasswordRulesView } from '@/lib/password-policy';
-import { PasswordChecklist, passwordChecklistMet } from './password-checklist';
+import { PasswordChecklist, PasswordMatch, passwordChecklistMet } from './password-checklist';
 import { Eye, EyeOff } from 'lucide-react';
 import { LoginShell } from './login-shell';
 import { useMicrosoftLogin } from '@/lib/entra/use-microsoft-login';
@@ -134,11 +134,13 @@ function InternalAuthFields({ organization = '', organizationFromLink = false, r
     <section aria-labelledby="internal-auth-title" className="login-auth space-y-8">
       <header className="space-y-3">
         <h1 ref={heading} tabIndex={-1} className="outline-none" id="internal-auth-title">{state.step === 'login' ? editorial('accountTitle') : t(title)}</h1>
-        {state.step === 'login' && <><p>{editorial('accountSubtitle')}</p><div className="login-workspace-context"><span>{microsoftOrganization}</span><button type="button" onClick={() => setWorkspaceReady(false)}>{editorial('changeOrganization')}</button></div></>}
+        {state.step === 'login' && <><p>{editorial('accountSubtitle')}</p><div className="login-workspace-context"><span>{editorial('organizationLabel')} <strong>{microsoftOrganization}</strong></span><button type="button" onClick={() => setWorkspaceReady(false)}>{editorial('changeOrganization')}</button></div></>}
       </header>
       {idleSignedOut && state.step === 'login' && !error && <p role="status" data-idle-signed-out className="rounded-lg border border-border bg-muted/40 p-3 text-sm">{t('idleSignedOut')}</p>}
       {entraError && state.step==='login' && <p role="alert" className="text-sm text-destructive">{t('microsoftError')}</p>}
-      {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{t(`errors.${errors.includes(error) ? error : 'unavailable'}`)}</p>}
+      {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{t(`errors.${errors.includes(error) ? error : 'unavailable'}`)}
+        {/* Board 9a318f96: "Forgot password?" beside the one username-or-password refusal. */}
+        {state.step === 'login' && error === 'invalidLogin' && <> <a href="/reset-password" className="font-medium underline">{t('forgot')}</a></>}</p>}
       {saved && !choosingPassword && !error && <p role="status" data-password-saved className="rounded-lg border border-border bg-muted/40 p-3 text-sm">{t('passwordSaved')}</p>}
       {state.step === 'signing-in' ? <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{t('signingInHelp')}</p>
       : state.step === 'resetDone' ? <div className="space-y-4"><p role="status" className="text-sm">{t('resetDoneHelp')}</p><a href="/login" className="text-sm underline">{t('back')}</a></div> : state.step === 'sent' ? <div className="space-y-4"><p role="status" className="text-sm leading-relaxed">{t('sentHelp')}</p><a className="text-sm underline" href="/login">{t('back')}</a></div>
@@ -164,9 +166,10 @@ function InternalAuthFields({ organization = '', organizationFromLink = false, r
         {state.step === 'invite' && <label className="block space-y-1.5"><span className="text-sm font-medium">{t('username')}</span><input name="username" required minLength={3} maxLength={64} autoComplete="username" autoCapitalize="none" spellCheck={false} className={field} value={inviteUsername} onChange={event => setInviteUsername(event.target.value)}/></label>}
         {['login','password','reset','invite'].includes(state.step) && <div className="space-y-1.5"><label htmlFor={passwordId} className="block text-sm font-medium">{t(state.step === 'login' ? 'password' : 'newPassword')}</label><div className="login-password"><input key={choosingPassword ? 'new-password' : 'current-password'} id={passwordId} className={field} name="password" type={showPassword ? 'text' : 'password'} required minLength={1} maxLength={128} autoComplete={state.step === 'login' ? 'current-password' : 'new-password'}
           {...(choosingPassword ? { value: newPassword, onChange: (event: ChangeEvent<HTMLInputElement>) => setNewPassword(event.target.value) } : {})}/><button type="button" className="login-password-toggle" aria-label={copy(showPassword ? 'hidePassword' : 'showPassword')} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={20}/> : <Eye size={20}/>}</button></div></div>}
+        {choosingPassword && rules && <PasswordChecklist rules={rules} password={newPassword} username={inviteUsername}/>}
         {['password','reset','invite'].includes(state.step) && <>
           <label className="block space-y-1.5"><span className="text-sm font-medium">{t('confirmation')}</span><input className={field} name="confirmation" type="password" required minLength={1} maxLength={128} autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)}/></label>
-          {rules ? <PasswordChecklist rules={rules} password={newPassword} confirmation={confirmation} username={inviteUsername}/> : <p className="text-xs leading-relaxed text-muted-foreground">{t('passwordHelp')}</p>}
+          {rules ? <PasswordMatch password={newPassword} confirmation={confirmation}/> : <p className="text-xs leading-relaxed text-muted-foreground">{t('passwordHelp')}</p>}
         </>}
         {state.step === 'enroll' && <div className="space-y-4">
           <p className="text-sm leading-relaxed text-muted-foreground">{t('enrollHelp')}</p>
@@ -181,6 +184,7 @@ function InternalAuthFields({ organization = '', organizationFromLink = false, r
         {['enroll', 'mfa'].includes(state.step) && !!state.rememberDays && <div className="space-y-2"><label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="rememberDevice" aria-describedby="remembered-device-help"/>{rememberedCopy.rememberWeb.replace('{days}', String(state.rememberDays))}</label><p id="remembered-device-help" className="text-xs leading-relaxed text-muted-foreground">{rememberedCopy.personalOnly}</p></div>}
         {state.step === 'accept' && <p className="text-sm leading-relaxed">{t('acceptHelp')}</p>}
         <ActionButton aria-busy={busy} type="submit" disabled={busy || checklistBlocks} guardNavigation={false} className={button}>{busy ? t('working') : t(state.step === 'login' ? 'signIn' : state.step === 'recovery' ? 'sendLink' : state.step === 'reset' ? 'resetSubmit' : 'continue')}</ActionButton>
+        {checklistBlocks && <p className="text-center text-xs text-muted-foreground" data-password-waiting>{t('rules.waiting')}</p>}
         {state.step === 'login' && <a href="/reset-password" className="block text-sm font-medium underline">{t('forgot')}</a>}
         {state.step === 'invite' && <a href={`/login?returnTo=${encodeURIComponent(`/invite/${invitation}/activate`)}`} className="block text-center text-sm underline">{t('existingLogin')}</a>}
         {!['login','invite','accept'].includes(state.step) && <a href="/login" className="block text-center text-sm underline">{t('back')}</a>}

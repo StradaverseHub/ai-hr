@@ -30153,6 +30153,8 @@
     "passwordSaved": "您的新密码已保存。",
     "rules": {
       "title": "密码要求",
+      "source": "由您的组织在安全中心中设置",
+      "waiting": "满足所有要求后即可继续。",
       "minLength": "至少 {count} 个字符",
       "maxLength": "不超过 {count} 个字符",
       "uppercase": "包含大写字母（A–Z）",
