@@ -1,3 +1,22 @@
+# Board 189d139a: budget sharing within a Business Unit, 14 December 2026
+
+Reserve `9110_reward_budget_sharing`, journal index `12510`, timestamp `1795495009110`, SQL SHA-256
+`e9b33cf82eec8437721998ab8b09ace3d3077a395e99b6dd71b2c11acc6b8394`. Source reservation recorded in the coordinator's
+shared notes on 14 December 2026 beside 9070 (board 5932fc04) and 9090 (board a8305c22); 9010, 9030 and 9050 are open on
+other branches. Built on main `fb1623d233`, whose journal ends at `8940_account_access_reasons` (index `12340`). Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner. Its advisory lock keys use the namespace 9110.
+
+Five new tables, each with row security on, no policy and no grant to `ai_hr_app` (reached only through definers):
+`reward_budget_sharing` (one row per tenant, year-end cycle and Business Unit), `reward_budget_sharing_company`,
+`reward_budget_sharing_evidence`, `reward_budget_transfer` and `reward_budget_transfer_event`. Definers executable by
+`ai_hr_app`: `app.reward_save_budget_sharing`, `app.reward_budget_sharing_evidence_add`,
+`app.reward_budget_sharing_evidence_read`, `app.reward_unit_budget_transfers`, `app.reward_budget_transfer_lock`,
+`app.reward_budget_transfer_raise`, `app.reward_budget_transfer_locked`, `app.reward_budget_transfer_decide` and
+`app.reward_budget_transfer_reverse`; owner-only helpers `app.reward_budget_sharing_section`,
+`app.reward_budget_transfer_pair` and `app.reward_budget_transfer_row`. Restates `app.reward_budget_exemption_page` (7980
+body plus the `sharing` section) and `app.reward_activity_page` (8850 body plus the `transfers` branch). No existing
+table, column, policy or data change. This entry carries no deployment authority.
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256

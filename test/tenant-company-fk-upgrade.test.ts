@@ -414,6 +414,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
  // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable (one read-only definer, no table).
  {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
+ // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit (five private tables, definers, two restated readers).
+ {idx:12510,version:'7',when:1795495009110,tag:'9110_reward_budget_sharing',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1969,6 +1971,20 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.personnel_details_export_store(uuid,integer,bytea)',app:true},
    // 8940 (b390f05c, renumbered from 8750): the reason a login's account actions are unavailable; a read the account page and Users list make.
    {fn:'app.account_access_reasons(uuid[],text)',app:true},
+   // 9110 (189d139a): budget sharing within a Business Unit — the exemption's save and attachments, a review's transfers,
+   // and the transfer commands (lock, raise, decide, reverse); the pair check, row read and Exemptions section stay owner-only.
+   {fn:'app.reward_budget_sharing_section(uuid,uuid)',app:false},
+   {fn:'app.reward_save_budget_sharing(uuid,uuid,boolean,boolean,boolean,uuid[],text,date,text,text,integer)',app:true},
+   {fn:'app.reward_budget_sharing_evidence_add(uuid,text,text,text)',app:true},
+   {fn:'app.reward_budget_sharing_evidence_read(uuid)',app:true},
+   {fn:'app.reward_unit_budget_transfers(uuid)',app:true},
+   {fn:'app.reward_budget_transfer_pair(uuid,uuid,text[])',app:false},
+   {fn:'app.reward_budget_transfer_lock(uuid,uuid,text)',app:true},
+   {fn:'app.reward_budget_transfer_raise(uuid,uuid,text,text,text,bigint,text,jsonb)',app:true},
+   {fn:'app.reward_budget_transfer_row(uuid)',app:false},
+   {fn:'app.reward_budget_transfer_locked(uuid,text)',app:true},
+   {fn:'app.reward_budget_transfer_decide(uuid,text,text,integer,jsonb)',app:true},
+   {fn:'app.reward_budget_transfer_reverse(uuid,text,integer,jsonb)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3185,6 +3201,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'reward_catch_up_legacy':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 7980 (ce856fee): budget-limit exemptions per company and cycle; no application grant, reached only through the 7980 definers.
    'reward_budget_exemption':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9110 (189d139a): budget sharing within a Business Unit; no application grant, reached only through the 9110 definers.
+   'reward_budget_sharing':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_budget_sharing_company':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_budget_sharing_evidence':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_budget_transfer':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'reward_budget_transfer_event':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    // 8170 (3ce28eef): the year cycle, the list last seen and the organisation changes; no application grant (8170 definers only).
    'reward_year_cycle':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_org_seen':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
