@@ -100,7 +100,11 @@ describe('filling tokens', () => {
   });
   it('renders a tenant’s names through the request catalog, defaults elsewhere', async () => {
     const renamed = await messagesForLocale('en', { 'legalEntity.one': 'Entity' });
-    expect(renamed).not.toBe(await messagesForLocale('en'));
+    // Same words as the default catalog wherever no token is written, a separate cached variant per set of names.
+    expect(renamed).toEqual(await messagesForLocale('en'));
+    expect(await messagesForLocale('en', { 'legalEntity.one': 'Entity' })).toBe(renamed);
+    expect(fillOrganisationCatalog({ a: { b: 'One [[legalEntity.one]]', c: 'plain' } }, { ...ORGANISATION_NAME_DEFAULTS.en, 'legalEntity.one': 'Entity' }))
+      .toEqual({ a: { b: 'One Entity', c: 'plain' } });
     expect(await messagesForLocale('en', {})).toBe(await messagesForLocale('en'));
   });
 });

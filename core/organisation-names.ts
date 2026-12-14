@@ -84,7 +84,8 @@ export function normaliseOrganisationNames(
     const own: Partial<OrganisationTerms> = {};
     for (const [term, raw] of Object.entries(terms)) {
       if (!(ORGANISATION_TERMS as readonly string[]).includes(term)) throw new OrganisationNamesError('invalid');
-      const value = String(raw ?? '').trim().replace(/\s+/g, ' ');
+      // Spaces and tabs collapse; a line break stays and is refused below (each name is one line).
+      const value = String(raw ?? '').trim().replace(/[ \t\u00a0]+/g, ' ');
       if (!value || value === defaults[locale as Locale][term as OrganisationTerm]) continue;
       if (!isValidOrganisationName(value)) throw new OrganisationNamesError('invalid');
       own[term as OrganisationTerm] = value;

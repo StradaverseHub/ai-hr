@@ -52385,7 +52385,7 @@
     "result": {
       "saved": "Đã lưu tên. Đang tải lại để mọi màn hình dùng tên mới…",
       "unchanged": "Không có thay đổi.",
-      "invalid": "Mỗi tên phải là một dòng văn bản thuần, tối đa 60 ký tự, không chứa { } < > hoặc [[ ]].",
+      "invalid": "Mỗi tên phải là một dòng văn bản thuần, tối đa 60 ký tự, không chứa dấu ngoặc nhọn, dấu ngoặc góc hoặc dấu ngoặc vuông kép.",
       "stale": "Người khác đã lưu các tên này sau khi bạn mở trang. Hãy tải lại và thử lại.",
       "forbidden": "Chỉ quản trị viên hệ thống toàn tập đoàn mới có thể thay đổi các tên này.",
       "readOnly": "Chưa thể thay đổi các tên này.",

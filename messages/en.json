@@ -52385,7 +52385,7 @@
     "result": {
       "saved": "Names saved. Reloading so every screen uses them…",
       "unchanged": "Nothing changed.",
-      "invalid": "Each name must be one line of plain text, up to 60 characters, without { } < > or [[ ]].",
+      "invalid": "Each name must be one line of plain text, up to 60 characters, without curly braces, angle brackets or double square brackets.",
       "stale": "Someone else saved these names since you opened this page. Reload and try again.",
       "forbidden": "Only a full-group system administrator can change these names.",
       "readOnly": "These names cannot be changed yet.",
