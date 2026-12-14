@@ -1955,11 +1955,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_timeline_item_json(reward_cycle_timeline_item)',app:false},
    {fn:'app.reward_timeline_applies(jsonb)',app:false},
    // 9050 (access-primitive sweep Part 1.1): app.access_workforce_company's previous body and fast branch (the two sides
-   // its body is assembled from), and the step's every-user comparison and re-trust, are owner only.
+   // its body is assembled from), and the step's own comparison, are owner only.
    {fn:'app.access_workforce_company_legacy(uuid,text)',app:false},
    {fn:'app.access_workforce_company_fast(uuid,text)',app:false},
    {fn:'app.workforce_company_access_compare(uuid)',app:false},
-   {fn:'app.workforce_company_access_retrust(uuid)',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

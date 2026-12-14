@@ -124,7 +124,7 @@ it('pins the Access owner bodies and security attributes used by the derived hum
   ['app.access_capability_effective(uuid)','f35838b8412fdb126145a42e65b499ee','sql',false,null],
   // 9050 keeps this body byte for byte in access_workforce_company_legacy and serves it unless the
   // 'workforce_company_access' read step serves the session, with identical answers (test/access-workforce-company-fast-path.test.ts).
-  ['app.access_workforce_company(uuid,text)','f2ab904d96ab16e53f42570fb1777a4d','sql',true,'search_path=pg_catalog, public, pg_temp'],
+  ['app.access_workforce_company(uuid,text)','74aadfb8ee71c61fadf0017cef61009e','sql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.access_workforce_company_legacy(uuid,text)','553170b575b843a2cc2aae888eeeec2d','sql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.access_workforce_employment(uuid,text)','dcdb6797287dc5c3339ffab3873fd892','sql',true,'search_path=pg_catalog, public, pg_temp'],
   ['app.access_allowed_for_tenant(uuid,uuid,text,uuid)','1aadfa3400577c5ca1215a4d8d8bd7eb','plpgsql',true,'search_path=pg_catalog, public, pg_temp'],
