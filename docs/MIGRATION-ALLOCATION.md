@@ -1,3 +1,20 @@
+# Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
+
+Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256
+`67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1` (bytes unchanged from the 8750 reservation).
+Renumbered from `8750_account_access_reasons` (index `12150`, timestamp `1795495008750`, now released) under the owner's
+decision of 8 December 2026 recorded in the 8690 entry. Integrated last, after 8920 (board 7595a9c5) and 8930 (board
+5b6320fd), in one staging candidate on main `013b98211e` (journal ends at `8910`, index `12310`). 8830 restates two
+Access configuration functions but not `app.account_management_subject` or `app.manual_identity_target`, which this
+definer mirrors. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+One new read-only definer, `app.account_access_reasons(uuid[],text)` (application), set-based over the requested
+logins: `ok`, `out_of_scope` (with the legal names of the companies the caller does not administer), `other_provider`
+or `no_login`, and whether `app.manual_identity_target` would admit creating that person's login. It uses 2106's scope
+predicate without changing `app.account_management_subject`, which remains the only admission for account actions.
+No table, column, policy, grant change to existing objects, index or data change; no Access configuration lock and no
+row locks. This entry carries no deployment authority.
 # Board 5b6320fd: Personnel All Employee Details as a background export (renumbered from 8730), 14 December 2026
 
 Reserve `8930_personnel_details_export`, journal index `12330`, timestamp `1795495008930`, SQL SHA-256

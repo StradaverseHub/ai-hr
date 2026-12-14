@@ -412,6 +412,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12320,version:'7',when:1795495008920,tag:'8920_employment_status_confirmation',breakpoints:true},
  // 8 Dec 2026 (5b6320fd) — Personnel All Employee Details export (a job kind and a private parts table; no key).
  {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
+ // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable (one read-only definer, no table).
+ {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1965,6 +1967,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 8930 (5b6320fd, renumbered from 8730): the Personnel export's parts, stored by the finalizing job and read by its creator only.
    {fn:'app.personnel_details_export_read(uuid,integer)',app:true},
    {fn:'app.personnel_details_export_store(uuid,integer,bytea)',app:true},
+   // 8940 (b390f05c, renumbered from 8750): the reason a login's account actions are unavailable; a read the account page and Users list make.
+   {fn:'app.account_access_reasons(uuid[],text)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

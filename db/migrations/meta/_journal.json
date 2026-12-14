@@ -8646,6 +8646,13 @@
       "when": 1795495008930,
       "tag": "8930_personnel_details_export",
       "breakpoints": true
+    },
+    {
+      "idx": 12340,
+      "version": "7",
+      "when": 1795495008940,
+      "tag": "8940_account_access_reasons",
+      "breakpoints": true
     }
   ]
 }
