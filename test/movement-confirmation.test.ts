@@ -142,7 +142,7 @@ describe('3ced1040 — Confirmation behaves like Promotion', () => {
     expect(emp.confirmationDate).toBe(PAST);
     // No status column exists: writing the date IS the Probation → Confirmed flip.
     expect(emp.finalConfirmationDate).toBe(PAST);
-    expect(deriveEmploymentStatus({ ...emp }, TODAY)).toBe('active');
+    expect(deriveEmploymentStatus({ hiredOn: null, ...emp }, TODAY)).toBe('active');
     expect(emp.gradeId).toBe(grade.id);
     expect(emp.orgDivision).toBe('Retail');
 
@@ -266,7 +266,7 @@ describe('3ced1040 — Confirmation behaves like Promotion', () => {
     expect(emp.orgDivision).toBeNull();
     expect((await openCompensation(hire.employmentId)).basicSalary).toBe('4000.00');
     // Back on probation, derived — nothing wrote a status either way.
-    expect(deriveEmploymentStatus({ ...emp, probationEndDate: FUTURE }, TODAY)).toBe('probation');
+    expect(deriveEmploymentStatus({ hiredOn: null, ...emp, probationEndDate: FUTURE }, TODAY)).toBe('probation');
 
     // The row STAYS, marked reversed (9064cffb option a) — a rollback is never an erasure.
     const after = (await movementHistory(adminCtx(b), hire.employmentId)).find((r) => r.id === move.id)!;

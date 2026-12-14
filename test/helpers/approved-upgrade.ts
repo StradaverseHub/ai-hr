@@ -640,6 +640,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12330,when:1795495008930,tag:'8930_personnel_details_export'},
  // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable: one read-only definer, no table.
  {idx:12340,when:1795495008940,tag:'8940_account_access_reasons'},
+ // 14 Dec 2026 (7595a9c5) — the blank-means-Probation rule only for Group Join Dates from 1 Jan 2027 (function bodies, typed facts column).
+ {idx:12350,when:1795495008950,tag:'8950_employment_status_join_cutover'},
  // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
  {idx:12370,when:1795495008970,tag:'8970_leave_approval_cc'},
  // 14 Dec 2026 (d2736b4c part 2) — leave type approval priority rules: two tables, the company retention guard (no data change).
@@ -731,6 +733,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
  '8940_account_access_reasons':'67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1',
+ '8950_employment_status_join_cutover':'c4a4680a79a7174b93edb4d7a82adb2f2be87d4b0694b867b4106a05606c7efd',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
