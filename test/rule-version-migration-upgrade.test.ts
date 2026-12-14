@@ -69,7 +69,14 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
    expect(value.pending_year_cycle_job_id,'leave_type.pending_year_cycle_job_id').toBeNull();
    const original={...value};delete original.pending_year_cycle_job_id;return {value:original};
   })});
-  expect(withoutPendingYearCycle(await snapshot())).toEqual(old);
+  // 8970 (d2736b4c) appends leave_approval_template.cc, NOT NULL default '[]': present and empty on every retained
+  // template, and only then compared without it.
+  const withoutTemplateCc=(out:Record<string,unknown>)=>({...out,leave_approval_template:(out.leave_approval_template as {value:Record<string,unknown>}[]).map(({value})=>{
+   expect(Object.hasOwn(value,'cc'),'leave_approval_template.cc added by the tail').toBe(true);
+   expect(value.cc,'leave_approval_template.cc').toEqual([]);
+   const original={...value};delete original.cc;return {value:original};
+  })});
+  expect(withoutTemplateCc(withoutPendingYearCycle(await snapshot()))).toEqual(old);
   const afterLedger=await target.db.execute<{hash:string;created_at:string}>(sql`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`);
   expect(afterLedger.slice(0,installed.length)).toEqual(beforeLedger);
   expect(afterLedger.slice(installed.length)).toEqual(tail.map(({tag,when})=>({hash:createHash('sha256').update(readFileSync(`db/migrations/${tag}.sql`)).digest('hex'),created_at:String(when)})));

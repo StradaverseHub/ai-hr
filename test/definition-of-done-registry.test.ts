@@ -56,7 +56,11 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside the other Security Center pages.
 // Board 7288d2cc: the Security Center overview is a guarded forward stub, outside LINKABLE_PAGES, so its entry
 // (semantic, guide, corpus) closed: lowered to the counts after it (363/352/232/4/346 before, 362/351/231/4/345 after).
-const CEILING={entries:362,semantic:351,guide:231,readiness:4,corpus:345} as const;
+// Owner standing staging approval 2 Dec 2026 (routine sibling-style exemption), applied 14 Dec 2026 for board d2736b4c: a new
+// AI guidance purpose is outside this change. page:/admin/leave-config/approval-chains/new, +1 entry (semantic, corpus; its
+// guide gap is closed by admin-leave-attendance) beside its parent and the sibling /new pages.
+// Combined 14 Dec staging release: 7288d2cc closes one entry, d2736b4c adds one, so the counts are 363/352/231/4/346.
+const CEILING={entries:363,semantic:352,guide:231,readiness:4,corpus:346} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){
