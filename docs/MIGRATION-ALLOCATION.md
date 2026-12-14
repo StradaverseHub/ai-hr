@@ -1,3 +1,30 @@
+# ADR access-primitive sweep Part 1.1: precomputed fast path inside `app.access_workforce_company`, 14 December 2026
+
+Reserve `9170_access_workforce_company_fast_path`, journal index `12570`, timestamp `1795495009170`, SQL SHA-256
+`84afdb6135611d6012927e81734a6a3a486835e3e22ae180ac649f6dc25cfe04`. Number given by the staging release coordinator on
+14 December 2026 (free in history, open branches and this file). It replaces two reservations, neither installed and
+both released: `9050_access_workforce_company_fast_path` (index `12450`, timestamp `1795495009050`, SHA-256
+`80375567f7b0d90efddd825417ef7061d18f74ddb5398bc60cd51b06bd5255ef`) and `9130_access_workforce_company_fast_path`
+(index `12530`, timestamp `1795495009130`, SHA-256 `bf453c363726a00b38784c5715da871fb1b23c781c51e044202f65f46ba5d067`).
+9130 renumbered 9050 above board batch 3 (`9070`, `9110`); 9170 also changes the statements: the public function's
+body is now PL/pgSQL (ADR 2026-12-14 access-primitive sweep, amendment of the same day), after 9130's single SQL
+statement timed out a contract posting test. Admission must recheck both installations' watermarks, ordered applied
+hashes and every competing reservation: a lower number arriving after 9170 is applied would be silently skipped. Applies as the restricted owner.
+
+Installs inert. Adds the 7460 read-switch step `workforce_company_access` in mode `legacy` and rewrites the body of
+`app.access_workforce_company(uuid, text)` as PL/pgSQL (signature, SECURITY DEFINER, search path, STABLE, COST, ROWS,
+owner and grants asserted unchanged): it answers from 7210's `access_effective_company` only when the step is `precomputed`, the tenant has a
+trusted row for the step from a clean comparison in the last two days, and 7210's own control is `precomputed` with its
+state trusted and in its window; otherwise it runs the previous body, kept as owner-only
+`app.access_workforce_company_legacy`. Owner-only helpers `app.access_workforce_company_fast` and
+`app.workforce_company_access_compare` (runs 7210's verification, then compares the two branches for every
+administrator under each sign-in shape; a difference distrusts the step and 7210 for the tenant). One line added to the
+generic `app.payroll_read_access_compare` hands this step to its own comparison, so the generic re-trust and the nightly
+check work unchanged. A predecessor guard pins the previous body, the 7210 / 7460 functions, the live rules 7210 mirrors,
+its maintenance trigger functions and its 36 statement triggers (present and enabled). No table, column, policy or data
+change apart from the one control row; no lock beyond the catalogue lock of CREATE OR REPLACE. Switching the step to
+`shadow` or `precomputed` is a separate config-only window. This entry carries no deployment authority.
+
 # Board 189d139a: budget sharing within a Business Unit, 14 December 2026
 
 Reserve `9110_reward_budget_sharing`, journal index `12510`, timestamp `1795495009110`, SQL SHA-256

@@ -224,6 +224,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12510,version:'7',when:1795495009110,tag:'9110_reward_budget_sharing',breakpoints:true},
  // 14 Dec 2026 (a8305c22) — error records for Search Error ID (two owner-only tables, their definers and a guard trigger).
  {idx:12550,version:'7',when:1795495009150,tag:'9150_error_record',breakpoints:true},
+ // (Renumbered from 9050 and 9130, 14 Dec 2026.) Access sweep Part 1.1 — app.access_workforce_company's fast path, installed legacy (function bodies, one control row).
+ {idx:12570,version:'7',when:1795495009170,tag:'9170_access_workforce_company_fast_path',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

@@ -430,6 +430,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12510,version:'7',when:1795495009110,tag:'9110_reward_budget_sharing',breakpoints:true},
  // 14 Dec 2026 (a8305c22) — error records for Search Error ID (two owner-only tables; the record's company/tenant key).
  {idx:12550,version:'7',when:1795495009150,tag:'9150_error_record',breakpoints:true},
+ // (Renumbered from 9050 and 9130, 14 Dec 2026.) Access sweep Part 1.1 — app.access_workforce_company's fast path, installed legacy (no company or tenant key).
+ {idx:12570,version:'7',when:1795495009170,tag:'9170_access_workforce_company_fast_path',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2013,6 +2015,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_access_owner_state()',app:true},
    // The one-time carry-over (run once by the migration, re-runnable, lists nobody twice) is owner only.
    {fn:'app.reward_access_carryover_populate()',app:false},
+   // 9170 (access-primitive sweep Part 1.1): app.access_workforce_company's previous body and fast branch (the two sides
+   // its body is assembled from), and the step's own comparison, are owner only.
+   {fn:'app.access_workforce_company_legacy(uuid,text)',app:false},
+   {fn:'app.access_workforce_company_fast(uuid,text)',app:false},
+   {fn:'app.workforce_company_access_compare(uuid)',app:false},
    // 9070 (5932fc04 rev 2): the Data Centre's year-scoped Data sets read, asked in the page's one statement.
    {fn:'app.reward_data_sets(integer)',app:true},
    // 9150 (a8305c22, renumbered from 9090): error records; the request's own transaction captures, the person reads back their own page error's

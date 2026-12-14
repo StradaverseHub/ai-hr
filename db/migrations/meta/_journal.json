@@ -8709,6 +8709,13 @@
       "when": 1795495009150,
       "tag": "9150_error_record",
       "breakpoints": true
+    },
+    {
+      "idx": 12570,
+      "version": "7",
+      "when": 1795495009170,
+      "tag": "9170_access_workforce_company_fast_path",
+      "breakpoints": true
     }
   ]
 }
