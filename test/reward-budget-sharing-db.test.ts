@@ -235,14 +235,14 @@ describe('transfers',()=>{
  },120_000);
 });
 
-/** First-measurement budgets (transactions, statements) for the six server actions; lowered to the CI values. Only down. */
+/** Measured budgets (transactions, statements) for the six server actions: alpha-focused-checks run 49303307030. Only down. */
 const ACTION_BUDGETS={
- previewSharingAction:{transactions:2,statements:30},
- saveSharingAction:{transactions:2,statements:40},
- addSharingEvidenceAction:{transactions:2,statements:20},
- raiseTransferAction:{transactions:2,statements:60},
- decideTransferAction:{transactions:2,statements:60},
- reverseTransferAction:{transactions:2,statements:60},
+ previewSharingAction:{transactions:1,statements:4},
+ saveSharingAction:{transactions:1,statements:10},
+ addSharingEvidenceAction:{transactions:1,statements:6},
+ raiseTransferAction:{transactions:1,statements:9},
+ decideTransferAction:{transactions:1,statements:9},
+ reverseTransferAction:{transactions:1,statements:9},
 } as const;
 async function measured<T>(key:keyof typeof ACTION_BUDGETS,ctx:SessionContext,work:()=>Promise<T>){
  state.session=ctx;
@@ -252,7 +252,6 @@ async function measured<T>(key:keyof typeof ACTION_BUDGETS,ctx:SessionContext,wo
  expect(row.transactions,`${key} transactions`).toBeGreaterThan(0);
  expect(row.transactions,`${key} transactions`).toBeLessThanOrEqual(ACTION_BUDGETS[key].transactions);
  expect(row.statements,`${key} statements`).toBeLessThanOrEqual(ACTION_BUDGETS[key].statements);
- // No per-company or per-transfer loop: a command reads a fixed set, never one statement per review of the cycle.
  return o.result;
 }
 

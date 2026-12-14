@@ -135,7 +135,7 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
   const roles=rewardHomeRoles(new Set(current.flatMap(row=>row.roles))) as RewardRole[];
   return {today,cycle:{year,names:[...new Set(current.map(row=>row.cycle))].sort()},snapshot:snapshots.at(-1)??null,years,yearData,roles,wholeGroup:!!extra?.wholeGroup,
    businessUnits,businessUnit,rows:shown.map(row=>({id:row.id,companyId:row.companyId,company:row.company,businessUnitId:row.businessUnitId,businessUnit:row.businessUnit,stage:row.stage,exempt:row.exempt,
-    due:row.due,payrollDue:row.payrollDue,expectedRelease:row.expectedRelease,headcount:row.headcount,waiting:row.waiting,roles:row.roles,dataDate:row.dataDate,dataUpdate:row.dataUpdate??null})),
+    due:row.due,payrollDue:row.payrollDue,expectedRelease:row.expectedRelease,headcount:row.headcount,waiting:row.waiting,roles:row.roles,dataDate:row.dataDate,dataUpdate:row.dataUpdate??null,sharesBudget:!!row.sharesBudget})),
    // Ordered as the table (business unit, then company), never in the database's row order.
    scope:[...current].sort(compareRewardHomeRows).map(row=>({company:row.company,businessUnit:row.businessUnit,roles:row.roles})),
    waiting:shown.filter(row=>row.waiting).length,approved:shown.filter(row=>row.stage==='approved'||row.stage==='posted').length,offcycleWaiting,promotions,reminders};
