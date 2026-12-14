@@ -311,8 +311,9 @@ const editOwnRequest=defineTool({
   reason:z.string().min(1).max(TEXT_MAX).optional(),employeeRemark:z.string().min(1).max(TEXT_MAX).optional()}),
  // The reason and the remark are the person's words: they type them on the card. Left out, the request keeps its own.
  revision:1,humanInputs:['reason','employeeRemark'],steps:EDIT_OWN_REQUEST_STEPS,
+ // Regulated, as leave.apply is: it moves a request for statutory leave (annual, sick, maternity) to other dates.
  facts:{undo:{possible:true,onlyBy:'affected_person',how:'Edit the request again with the earlier dates while it is still pending.',with:['leave.edit_own_request']},
-  movesMoney:false,affects:'self',regulated:false,alwaysAPerson:null,changesControls:false,decision:false},
+  movesMoney:false,affects:'self',regulated:true,alwaysAPerson:null,changesControls:false,decision:false},
  output:{shape:'object',audience:'self',fields:[f('leaveRequestId','id','never','Record id of the request.'),
   f('days','number','minimum','Days the request now deducts.')]},
  refusals:[refusal('edit_not_allowed',LeaveEditNotAllowedError),refusal('insufficient_balance',InsufficientLeaveBalanceOnSubmitError),

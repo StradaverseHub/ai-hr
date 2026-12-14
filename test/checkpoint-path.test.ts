@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {client,withTenant} from '../db/client';
 import {lockAccessConfigurationWriteTx} from '../core/access-configuration-lock';
-import {confirmChange,declineChange,openChangeAsApprover,prepareChange,type ChangeRun} from '../core/checkpoint/path';
+import {ChangeGuardRefusal,confirmChange,declineChange,openChangeAsApprover,prepareChange,type ChangePreview,type ChangeRun} from '../core/checkpoint/path';
 import {ChangeReviewError,changeReviewsToApproveTx,myChangeReviewsTx} from '../core/checkpoint/record';
 import {closeAll,migrateTestDb,owner,resetDb} from './harness';
 import {
@@ -105,11 +105,8 @@ describe('confirm',()=>{
   expect(k.calls.commit).toBe(1);
  });
 
- it.each([
-  ['X','the owner\'s exclusive lock'],
-  ['S','the AI control check (the owner\'s lock is shared)'],
- ] as const)('serialises a double submit from two connections on %s (%s): one commit, the second sees it',async(mode,_waitsOn)=>{
-  k.lockMode=mode;
+ it('serialises a double submit from two connections on the owner\'s exclusive lock: one commit, the second sees it',async()=>{
+  k.lockMode='X';
   for(const sameKey of [true,false]){
    k.calls.commit=0;
    const id=await prepareAlice(),firstKey=randomUUID(),secondKey=sameKey?firstKey:randomUUID();
@@ -132,6 +129,45 @@ describe('confirm',()=>{
   }
  },30_000);
 
+ it('answers busy to a double submit on an owner that only shares Access: the row is never waited on, and nothing doubles',async()=>{
+  k.lockMode='S';
+  for(const sameKey of [true,false]){
+   k.calls.commit=0;
+   const id=await prepareAlice(),firstKey=randomUUID(),secondKey=sameKey?firstKey:randomUUID();
+   const inCommit=signal(),release=signal();
+   k.inCommit=async()=>{inCommit.resolve();await release.promise;};
+   const first=confirmChange(world.alice.ctx,testServer(k),testOwner(k),id,firstKey);
+   try{
+    await inCommit.promise;
+    const started=Date.now();
+    expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),id,secondKey)).toEqual({outcome:'busy'});
+    expect(Date.now()-started).toBeLessThan(4000);
+   }finally{release.resolve();}
+   expect(await first).toMatchObject({outcome:'committed',replayed:false});
+   // Read again afterwards, the second card finds the one commit.
+   expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),id,secondKey))
+    .toMatchObject(sameKey?{outcome:'committed',replayed:true}:{outcome:'closed',record:{state:'committed'}});
+   expect(k.calls.commit).toBe(1);
+   k.inCommit=undefined;
+  }
+ },30_000);
+
+ it('holds the tenant\'s AI-control lock only for the write: free during the owner\'s preview, held through the commit',async()=>{
+  const tryControl=async()=>{
+   const [row]=await owner.client.begin(tx=>tx`select pg_try_advisory_xact_lock(hashtext('ai-control'),hashtext(${world.base.tenantId}::text)) as free`);
+   return row.free===true;
+  };
+  const free:boolean[]=[];
+  k.inPreview=async()=>{free.push(await tryControl());};
+  const id=await prepareAlice();
+  expect(free,'prepare: during the owner\'s preview').toEqual([true]);
+  let inCommit:boolean|undefined;
+  k.inCommit=async()=>{inCommit=await tryControl();};
+  expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),id,randomUUID())).toMatchObject({outcome:'committed'});
+  expect(free,'confirm: during the owner\'s preview').toEqual([true,true]);
+  expect(inCommit,'confirm: during the owner\'s write').toBe(false);
+ });
+
  const refusals:readonly (readonly [string,string,(o:OwnerKnobs,w:CheckpointWorld)=>void])[]=[
   ['stale','the owner\'s preview changed',o=>{o.version=2;}],
   ['owner_refused','the owner refuses the confirmer now',(o,w)=>{o.allowed.delete(w.alice.userId);}],
@@ -147,6 +183,26 @@ describe('confirm',()=>{
   // Ended: a later confirm finds it closed and writes nothing.
   expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),id,randomUUID())).toMatchObject({outcome:'closed'});
   expect(k.calls.commit).toBe(0);
+ });
+ it('refuses version_changed, recorded, before it reads a sealed input that today\'s schema no longer accepts',async()=>{
+  const id=await prepareAlice();
+  const revised={...testOwner(k),revision:2,parseInput:():never=>{throw new TypeError('input');}};
+  expect(await confirmChange(world.alice.ctx,testServer(k),revised,id,randomUUID())).toMatchObject({outcome:'refused',reason:'version_changed',recorded:true});
+  expect(await storedReview(id)).toMatchObject({state:'refused',closed_reason:'version_changed',pending:0});
+  expect(k.calls.lock).toBe(0);expect(k.calls.commit).toBe(0);
+ });
+ it('records a typed guard refusal (a pause as ai_stopped) and throws any other guard failure without recording it',async()=>{
+  const paused=await prepareAlice();
+  k.guardError=new ChangeGuardRefusal('ai_stopped');
+  expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),paused,randomUUID())).toMatchObject({outcome:'refused',reason:'ai_stopped',recorded:true});
+  // A fault (a statement timeout, a lost connection) is not the guard's answer: the card stays open for a retry.
+  const faulted=await prepareAlice(),fault=new Error('Fictional statement timeout');
+  k.guardError=fault;
+  await expect(confirmChange(world.alice.ctx,testServer(k),testOwner(k),faulted,randomUUID())).rejects.toBe(fault);
+  expect(await storedReview(faulted)).toMatchObject({state:'prepared',pending:1});
+  k.guardError=undefined;
+  expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),faulted,randomUUID())).toMatchObject({outcome:'committed'});
+  expect(k.calls.commit).toBe(1);
  });
  it('refuses version_changed when the contract revision moved',async()=>{
   const id=await prepareAlice();
@@ -217,6 +273,11 @@ describe('confirm',()=>{
 });
 
 describe('send to approver',()=>{
+ /** What an approver's card carries: the digest of the preview it opened. */
+ const shownBy=(opened:Readonly<{preview:ChangePreview}>)=>{
+  if(!opened.preview.allowed)throw Error('expected the approver\'s preview');
+  return {shownDigest:opened.preview.reviewedDigest};
+ };
  async function prepareMandate(){
   k.decision=true;k.approvers=[{userId:world.bob.userId,source:'step_approver',stepId:randomUUID()}];
   const mandateId=await mandate(world.base.tenantId,world.alice),agent=await agentCtx(world.base.tenantId);
@@ -237,7 +298,7 @@ describe('send to approver',()=>{
   await expect(openChangeAsApprover(world.alice.ctx,testServer(k),testOwner(k),id)).rejects.toMatchObject({code:'not_yours'});
   await expect(confirmChange(world.alice.ctx,testServer(k),testOwner(k),id,randomUUID())).rejects.toBeInstanceOf(ChangeReviewError);
   expect(k.calls.commit).toBe(0);
-  const done=await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID());
+  const done=await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(opened));
   expect(done).toMatchObject({outcome:'committed',record:{state:'committed',decidedAs:'approver',decidedByUserId:world.bob.userId}});
   const [approver]=await owner.client`select state from app.ai_change_review_approver where review_id=${id}::uuid`;
   expect(approver.state).toBe('acted');
@@ -247,19 +308,43 @@ describe('send to approver',()=>{
  });
  it('refuses mandate_ended when the mandate no longer covers the change',async()=>{
   const id=await prepareMandate();
-  await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
+  const opened=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
   k.mandate='ended';
-  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID())).toMatchObject({outcome:'refused',reason:'mandate_ended',recorded:true});
+  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(opened)))
+   .toMatchObject({outcome:'refused',reason:'mandate_ended',recorded:true});
   expect(k.calls.commit).toBe(0);
   const [approver]=await owner.client`select state from app.ai_change_review_approver where review_id=${id}::uuid`;
   expect(approver.state).toBe('stale');
  });
  it('refuses stale when the approver confirms against a preview other than the one they opened',async()=>{
   const id=await prepareMandate();
-  await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
+  const opened=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
   k.version=3;
-  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID())).toMatchObject({outcome:'refused',reason:'stale'});
+  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(opened))).toMatchObject({outcome:'refused',reason:'stale'});
   expect(k.calls.commit).toBe(0);
+ });
+ it('refuses the older of two cards: a tab drawn on other facts never commits what a later tab showed',async()=>{
+  const id=await prepareMandate();
+  const tabA=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
+  k.version=4;
+  const tabB=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
+  expect(shownBy(tabA).shownDigest).not.toBe(shownBy(tabB).shownDigest);
+  // Tab A showed the old facts: its confirm would write what tab B showed, so it is refused and recorded.
+  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(tabA)))
+   .toMatchObject({outcome:'refused',reason:'stale',recorded:true});
+  expect(k.calls.commit).toBe(0);
+  // Two tabs drawn on the same facts are the same card.
+  const again=await prepareMandate();
+  const first=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),again);
+  await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),again);
+  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),again,randomUUID(),{},shownBy(first))).toMatchObject({outcome:'committed'});
+ });
+ it('refuses an approver\'s confirm that does not say what its card showed, and records nothing',async()=>{
+  const id=await prepareMandate();
+  await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
+  await expect(confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID())).rejects.toMatchObject({code:'malformed'});
+  await expect(confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},{shownDigest:'not-a-digest'})).rejects.toMatchObject({code:'malformed'});
+  expect(await storedReview(id)).toMatchObject({state:'prepared',pending:1});expect(k.calls.commit).toBe(0);
  });
  it('lets the approver decline it, which ends it for everyone',async()=>{
   const id=await prepareMandate();

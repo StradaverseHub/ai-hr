@@ -206,7 +206,7 @@ describe('the Leave pilot',()=>{
    .toEqual({'leave.apply':[false,true,'others',false,false,1,['reason','employeeRemark'],'bound'],
     'leave.cancel_own_request':[false,false,'self',false,false,1,[],'bound'],
     'leave.decide_request':[true,true,'others',false,true,1,['decision','rejectReason'],'bound'],
-    'leave.edit_own_request':[false,false,'self',false,false,1,['reason','employeeRemark'],'bound'],
+    'leave.edit_own_request':[false,true,'self',false,false,1,['reason','employeeRemark'],'bound'],
     'leave.request_cancellation':[true,true,'self',false,false,1,['reason'],'bound'],
     'leave.set_team_minimum':[false,false,'many',false,false,1,[],'pending']});
   // ADR-0151: a decision on another person's leave is the person's, never the model's.

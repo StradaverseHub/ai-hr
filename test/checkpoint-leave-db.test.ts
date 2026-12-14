@@ -13,16 +13,26 @@
  *     nothing of the change is written.
  *  6. The guards: a person without the Assistant gets `not_allowed` and nothing is recorded; a context claiming a role
  *     its login does not hold gets `caller_not_confirmed`.
- *  7. Undo, checked live: usable only by the affected person, and only through contracts that can run here. */
+ *  7. Undo, checked live: usable only by the affected person, and only through contracts that can run here.
+ *  8. A retried run this turn (same change, same input) is one record; outside text counts unless the runner says not.
+ *  9. The owner's date gate for asking dates back is read at prepare; a refusal that names no subject employment keeps
+ *     no input in its digest.
+ * 10. Two real connections on a real Leave owner: a double submit writes one request, and a stop during a confirm
+ *     waits for that confirm, after which a confirm is refused as ai_stopped. */
 import {randomUUID} from 'node:crypto';
 import {eq} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
 import {z} from 'zod';
 import * as schema from '../db/schema';
-import type {SessionContext} from '../db/client';
+import {withTenant,type SessionContext} from '../db/client';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {grantAssistant} from '../core/assistant-grant';
-import {requestLeave} from '../packs/leave/service';
+import {lockLeaveDependenciesWaitTx,requestLeave} from '../packs/leave/service';
+import {lockAccessConfigurationTx} from '../core/access-configuration-lock';
+import {setMandateStopSwitch} from '../core/mandates/mandates';
+import {changeIntentDigest} from '../core/checkpoint/path';
+import {CHECKPOINT_RULE_VERSION} from '../core/checkpoint/rule';
+import {signal} from './helpers/checkpoint-fixture';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {openToolSession,runTool,type FixedToolReply} from '../core/tool-catalogue';
 import {defineTool,revealHeld,toolByName,type HeldValue,type ToolContract,type ToolDefinition,type ToolOwner} from '../core/tool-contract';
@@ -63,8 +73,8 @@ const cardOf=(reply:FixedToolReply):string=>{
 };
 async function stored(id:string){
  const [row]=await owner.client<{state:string;closed_reason:string|null;contract:string;starter_user_id:string;company_id:string|null;subject_id:string|null;
-  subject_employment_id:string|null;receipt_kind:string|null;receipt_target_id:string|null;facts:Record<string,unknown>}[]>`select state::text,closed_reason::text,contract,
-  starter_user_id::text,company_id::text,subject_id::text,subject_employment_id::text,receipt_kind,receipt_target_id::text,
+  subject_employment_id:string|null;receipt_kind:string|null;receipt_target_id:string|null;outside_text:boolean;facts:Record<string,unknown>}[]>`select state::text,
+  closed_reason::text,contract,starter_user_id::text,company_id::text,subject_id::text,subject_employment_id::text,receipt_kind,receipt_target_id::text,outside_text,
   jsonb_build_object('undo',undo,'movesMoney',moves_money,'affects',affects,'regulated',regulated,'decision',decision,
    'changesControls',changes_controls) as facts
   from app.ai_change_review where id=${id}::uuid`;
@@ -97,7 +107,7 @@ beforeAll(async()=>{
  outsider=await login(b,'Fictional Checkpoint Colleague Without Assistant','employee',false);
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:applicant.employmentId,managerEmploymentId:hr.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
  days=[weekdayAfter(todayInKualaLumpur())];
- while(days.length<6)days.push(weekdayAfter(days[days.length-1]));
+ while(days.length<9)days.push(weekdayAfter(days[days.length-1]));
  // Ten days in every leave year the fixture's dates touch, so no day becomes unpaid.
  for(const year of new Set(days.map(day=>day.slice(0,4)))){
   const effectiveOn=year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01';
@@ -196,6 +206,12 @@ describe('a Leave change through the checkpoint',()=>{
  });
 
  it('asks for approved dates back with the person\'s reason, waiting for an approver',async()=>{
+  // The owner's date gate is read at prepare: a date nearer than the type's notice gets no card.
+  await owner.db.update(schema.leaveType).set({cancelNoticeDays:365}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
+  try{
+   expect(await runTool(await sessionOf(applicant),{name:'leave.request_cancellation',input:{leaveRequestId:applied,cancelDates:[days[4]]}}))
+    .toEqual({ok:false,tool:'run',name:'leave.request_cancellation',refusal:{kind:'checkpoint_refused',reason:'no_authority',code:'too_close',changed:false}});
+  }finally{await owner.db.update(schema.leaveType).set({cancelNoticeDays:0}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));}
   const session=await sessionOf(applicant),before=await counts();
   const id=cardOf(await runTool(session,{name:'leave.request_cancellation',input:{leaveRequestId:applied,cancelDates:[days[4]]}}));
   expect(await stored(id)).toMatchObject({state:'prepared',subject_id:applied,facts:{movesMoney:true,regulated:true,undo:false}});
@@ -250,8 +266,37 @@ describe('a Leave change through the checkpoint',()=>{
  it('an owner refusal at prepare is a refusal at birth, with the owner\'s code and no card',async()=>{
   const session=await sessionOf(applicant);
   // Someone else's request: not the caller's own leave.
-  const reply=await runTool(session,{name:'leave.apply',input:{employmentId:outsider.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:days[5],endDate:days[5]}});
+  const input={employmentId:outsider.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:days[5],endDate:days[5]};
+  const reply=await runTool(session,{name:'leave.apply',input});
   expect(reply).toEqual({ok:false,tool:'run',name:'leave.apply',refusal:{kind:'checkpoint_refused',reason:'no_authority',code:'own_leave_only',changed:false}});
+  // The owner named no subject, so erasure of the colleague could not find this record: its digest holds none of
+  // their ids or dates.
+  const [row]=await owner.client<{intent_digest:string;company_id:string|null;subject_employment_id:string|null}[]>`select intent_digest,
+   company_id::text,subject_employment_id::text from app.ai_change_review where starter_user_id=${applicant.userId}::uuid and contract='leave.apply'
+   order by created_at desc limit 1`;
+  const digestOf=(digested:unknown)=>changeIntentDigest({contract:'leave.apply',revision:1,ruleVersion:CHECKPOINT_RULE_VERSION,input:digested,
+   companyId:null,subjectKind:null,subjectId:null,subjectEmploymentId:null});
+  expect(row).toMatchObject({company_id:null,subject_employment_id:null});
+  expect(row.intent_digest).toBe(digestOf(null));
+  expect(row.intent_digest).not.toBe(digestOf(input));
+ });
+
+ it('asks once for a run retried this turn, and counts outside text unless the runner says otherwise',async()=>{
+  const before=await counts(),reviews=(added:number)=>({...before,reviews:String(Number(before.reviews)+added)});
+  const input={employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:days[5],endDate:days[5]};
+  // No run named: outside text fails closed.
+  const session=await openToolSession(applicant.ctx,{companyId:b.companyId});
+  const first=cardOf(await runTool(session,{name:'leave.apply',input}));
+  expect(cardOf(await runTool(session,{name:'leave.apply',input:{...input}}))).toBe(first);
+  expect(await counts()).toEqual(reviews(1));
+  expect(await stored(first)).toMatchObject({state:'prepared',outside_text:true});
+  // Another input is another step, and another record.
+  await runTool(session,{name:'leave.apply',input:{...input,startDate:days[6],endDate:days[6]}});
+  expect(await counts()).toEqual(reviews(2));
+  // A run the runner names as free of outside text.
+  const clean=await openToolSession(applicant.ctx,{companyId:b.companyId,run:{runId:randomUUID(),outsideText:false}});
+  expect(await stored(cardOf(await runTool(clean,{name:'leave.apply',input})))).toMatchObject({outside_text:false});
+  expect(await counts()).toEqual(reviews(3));
  });
 });
 
@@ -295,4 +340,65 @@ describe('undo, checked live',()=>{
   expect(changeUndoUsable(undoneWith('leave.set_team_minimum'),{subjectIsCaller:false})).toBe(false);
   expect(changeUndoUsable(undoneWith('leave.no_such_contract'),{subjectIsCaller:false})).toBe(false);
  });
+});
+
+describe('two real connections on a real Leave owner',()=>{
+ /** Backends of this test database waiting on a lock they have not been granted. */
+ async function untilWaiting(count:number):Promise<void>{
+  for(let attempt=0;attempt<300;attempt++){
+   const [row]=await owner.client<{n:number}[]>`select count(distinct pid)::int as n from pg_locks where not granted
+    and database=(select oid from pg_database where datname=current_database())`;
+   if(row.n>=count)return;
+   await new Promise(resolve=>setTimeout(resolve,10));
+  }
+  throw Error('expected '+count+' waiting backend(s)');
+ }
+ /** Holds the applicant's leave dependencies, as requestLeave takes them (Access shared, then the employment's lock). */
+ async function holdDependencies(){
+  const held=signal(),release=signal();
+  const done=withTenant(hr.ctx,async tx=>{
+   await lockAccessConfigurationTx(tx,b.tenantId);await lockLeaveDependenciesWaitTx(tx,b.tenantId,[applicant.employmentId]);
+   held.resolve();await release.promise;
+  });
+  await held.promise;
+  return {release:async()=>{release.resolve();await done;}};
+ }
+ const cardFor=async(day:string)=>cardOf(await runTool(await sessionOf(applicant),
+  {name:'leave.apply',input:{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day}}));
+ const confirmApply=(id:string,key:string)=>confirmContractChange(applicant.ctx,contract('leave.apply'),id,key,{reason:'Fictional concurrent day'});
+
+ it('serialises a double submit on the leave dependencies: one leave request, and the second confirm reads the commit',async()=>{
+  for(const [day,sameKey] of [[days[6],false],[days[7],true]] as const){
+   const id=await cardFor(day),firstKey=randomUUID(),secondKey=sameKey?firstKey:randomUUID(),before=await counts();
+   const hold=await holdDependencies();
+   const first=confirmApply(id,firstKey),second=confirmApply(id,secondKey);
+   try{await untilWaiting(2);}finally{await hold.release();}
+   const results=await Promise.all([first,second]);
+   const committed=results.filter(result=>result.outcome==='committed'&&!result.replayed);
+   expect(committed,JSON.stringify(results)).toHaveLength(1);
+   expect(results.find(result=>result!==committed[0]))
+    .toMatchObject(sameKey?{outcome:'committed',replayed:true}:{outcome:'closed',record:{state:'committed'}});
+   expect(Number((await counts()).requests)).toBe(Number(before.requests)+1);
+  }
+ },30_000);
+
+ it('a stop during a confirm waits for that confirm, which commits; the next confirm is refused as ai_stopped and writes nothing',async()=>{
+  const id=await cardFor(days[8]),next=await cardFor(days[5]),before=await counts();
+  const hold=await holdDependencies();
+  const confirming=confirmApply(id,randomUUID());
+  let stopping:Promise<unknown>|undefined;
+  try{
+   // The confirm holds Access shared and waits on the dependencies; the stop then waits on Access, behind it.
+   await untilWaiting(1);
+   stopping=setMandateStopSwitch(hr.ctx,true,{reason:'Fictional stop during a confirm'});
+   await untilWaiting(2);
+  }finally{await hold.release();}
+  try{
+   expect(await confirming).toMatchObject({outcome:'committed'});
+   await stopping;
+   expect(Number((await counts()).requests)).toBe(Number(before.requests)+1);
+   expect(await confirmApply(next,randomUUID())).toMatchObject({outcome:'refused',reason:'ai_stopped',recorded:true,record:{state:'refused'}});
+   expect(Number((await counts()).requests)).toBe(Number(before.requests)+1);
+  }finally{await stopping?.catch(()=>undefined);await setMandateStopSwitch(hr.ctx,false);}
+ },30_000);
 });

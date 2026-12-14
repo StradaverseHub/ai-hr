@@ -39,8 +39,11 @@ import {catalogueEntry,type CatalogueEntry} from './catalogue';
 import {menuOffers,toolModule} from './menu';
 
 /** The run a session belongs to, as the runner (slice S4) knows it: its id, the step its first change call takes (each
- * run call in the session takes the next one), and whether the run has read an uploaded file or other outside text.
- * The model supplies none of it. Without it (no runner yet) a session is a run of its own, from step 0. */
+ * run call in the session for a change it has not asked for yet takes the next one; asking again for the same change
+ * with the same input reuses its step, so the checkpoint returns the same record), and whether the run has read an
+ * uploaded file or other outside text. The model supplies none of it. Without it (no runner yet) a session is a run of
+ * its own, from step 0. Outside text fails closed: the run counts as having read some unless the runner says
+ * `outsideText: false` for a run it names. */
 export type ToolSessionRun=Readonly<{runId:string;firstStep?:number;outsideText?:boolean}>;
 export type ToolSessionScope=Readonly<{companyId:string;run?:ToolSessionRun}>;
 /** What one caller may see this turn. `companyId` is null when the company or the login could not be confirmed;
@@ -50,8 +53,9 @@ export type ToolSessionScope=Readonly<{companyId:string;run?:ToolSessionRun}>;
  * scope (a grant for that company, an employment in it), and nothing here checks that. Never use it to decide what
  * the caller may see or change in that company: every owner decides that itself, as the caller. */
 export type ToolSession=Readonly<{companyId:string|null;tools:readonly CatalogueEntry[]}>;
-/** The run, with the step the next change call takes. */
-type BoundRun={readonly runId:string;readonly outsideText:boolean;nextStep:number};
+/** The run, with the step the next change call takes and the step each change already asked for this turn took
+ * (by contract name and canonical input). */
+type BoundRun={readonly runId:string;readonly outsideText:boolean;nextStep:number;readonly asked:Map<string,number>};
 type Bound=Readonly<{ctx:SessionContext;byName:ReadonlyMap<string,CatalogueEntry>;run:BoundRun}>;
 
 /** A value that is not a session made by openToolSession. A wiring fault, never an answer for the model. */
@@ -84,7 +88,8 @@ const RUN_STEP_MAX=100_000;
 function runOf(run:ToolSessionRun|undefined):BoundRun{
  const valid=typeof run?.runId==='string'&&GUID.test(run.runId);
  const first=valid&&Number.isInteger(run?.firstStep)&&(run?.firstStep as number)>=0&&(run?.firstStep as number)<=RUN_STEP_MAX?run?.firstStep as number:0;
- return {runId:valid?(run?.runId as string).toLowerCase():randomUUID(),outsideText:valid&&run?.outsideText===true,nextStep:first};
+ return {runId:valid?(run?.runId as string).toLowerCase():randomUUID(),outsideText:!(valid&&run?.outsideText===false),nextStep:first,
+  asked:new Map()};
 }
 function bind(ctx:SessionContext,companyId:string|null,tools:readonly CatalogueEntry[],run?:ToolSessionRun):ToolSession{
  const session:ToolSession=Object.freeze({companyId,tools:Object.freeze(tools.slice())});

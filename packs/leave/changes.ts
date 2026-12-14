@@ -45,7 +45,7 @@ import type {GenericOwnSubject} from '../../core/assistant-actions/generic-own-r
 import {ToolChangeInputError,ToolChangeRefusedError,type ToolChangePreview,type ToolChangeReceipt,type ToolChangeSteps,type ToolChangeSubject} from '../../core/tool-contract';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {
- cancelApprovedSettingOf,decideReviewedLeaveTx,leaveStepDecisionSql,leaveSubjectFactsSql,lockLeaveDependenciesWaitTx,lockLeaveRequestDependenciesTx,
+ cancelApprovedSettingOf,cancelDateRefusal,decideReviewedLeaveTx,leaveStepDecisionSql,leaveSubjectFactsSql,lockLeaveDependenciesWaitTx,lockLeaveRequestDependenciesTx,
  prepareReviewedLeaveDecisionTx,previewLeaveDeduction,requestLeave,requestLeaveCancellation,
 } from './service';
 
@@ -315,6 +315,11 @@ export const REQUEST_CANCELLATION_STEPS:ToolChangeSteps<CancellationInput>=Objec
   if(setting.autoApprove)return refused('use_leave_page',row.companyId,subject);
   const cancelDates=[...new Set(input.cancelDates)].sort();
   if(cancelDates.some(day=>!isDay(day)||day<row.startDate||day>row.endDate))return refused('date_invalid',row.companyId,subject);
+  // The owner's per-date gate (cancelDateRefusal, the same predicate as its service and both screens): a date that has
+  // started, or is nearer than the type's notice, is refused here rather than offered on a card and refused at confirm.
+  const today=todayInKualaLumpur(),late=cancelDates.map(day=>cancelDateRefusal(day,today,setting.noticeDays)).find(gate=>gate!==null);
+  if(late==='started')return refused('too_late',row.companyId,subject);
+  if(late==='too_close')return refused('too_close',row.companyId,subject);
   const review={leaveRequestId:row.leaveRequestId,leaveTypeName:row.leaveTypeName,startDate:row.startDate,endDate:row.endDate,days:Number(row.days),cancelDates};
   return {allowed:true,review,companyId:row.companyId,subject,subjectIsCaller:true,
    reviewedDigest:digest('leave.request_cancellation:v1',callerOf(ctx),{version:row.version,setting},review)};

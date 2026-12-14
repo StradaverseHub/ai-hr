@@ -282,9 +282,9 @@ preview and does the write.
 
 | Step | What happens | Locks |
 |---|---|---|
-| Prepare | The run asks for a change by contract name and input. The server adds the actor, run, dial and outside-text mark. One transaction runs `withAgentActionGuard` (principal, grant, module, pause), `assertAiCentreRunningSharedTx`, the input check, the owner's preview as the starter, live facts, approvers when needed, and the rule. It writes the record. For "ask me" and "send to approver" it also writes the sealed input. | Shared Access only. Prepare never takes exclusive Access. |
+| Prepare | The run asks for a change by contract name and input. The server adds the actor, run, dial and outside-text mark (outside text counts as read unless the runner says otherwise). One transaction takes Access shared, then runs the guard (principal, grant, module), the input check, the owner's preview as the starter, live facts, approvers when needed, and the rule. Last, just before the write, it runs `assertAiCentreRunningSharedTx` and the AI pause check, which take the tenant's AI-control lock. It writes the record. For "ask me" and "send to approver" it also writes the sealed input. | Shared Access only. Prepare never takes exclusive Access. The AI-control lock is held only for the write. |
 | Card | The card shows the owner's preview, recomputed under the reader. It shows the five answers as labels, the reason, the expiry, and Confirm, Not now and Open the page. Inputs that only a person may give, such as a rejection reason, are typed on the card. | One read. |
-| Confirm | One transaction, in this order: (1) the owner's own lock in the owner's mode, for a Leave request that exists `lockLeaveRequestDependenciesTx` (the Access write lock, then the request's dependency locks); (2) `assertAiCentreRunningTx`, which joins the Access mode already held and never upgrades, and the AI generation must equal the one stored at prepare (for a new application, with no request yet, this step comes first and takes the Access write lock itself; `requestLeave` then compares the reviewed effect inside its own locks); (3) the record row `FOR UPDATE NOWAIT`; (4) the guards again under the confirmer's fresh session, and the mandate again for a mandate run; (5) contract revision and rule version must match; (6) the owner's preview again as the confirmer, and its digest must equal the digest the confirmer saw; (7) the rule again with fresh live facts; (8) the owner's commit in the same transaction; (9) the record becomes `committed` with the receipt, and the sealed input is deleted. | Access, then AI control, then the record row, as everywhere else. |
+| Confirm | One transaction, in this order: (0) contract revision and rule version must match, before the sealed input is read with today's schema; (1) the owner's own lock in the owner's mode, for a Leave request that exists `lockLeaveRequestDependenciesTx` (the Access write lock, then the request's dependency locks), for a new application Access shared and the employment's leave dependencies, as `requestLeave` takes them; (2) the record row `FOR UPDATE NOWAIT`; (3) the guards again under the confirmer's fresh session, and the mandate again for a mandate run (a guard's typed refusal is recorded; any other guard failure is a fault, thrown and not recorded); (4) the owner's preview again as the confirmer, and its digest must equal both the digest the record holds and the digest of the preview the card showed (an approver's card carries the one it opened); (5) the rule again with fresh live facts; (6) `assertAiCentreRunningTx`, which joins the Access mode already held and never upgrades, at the AI generation stored at prepare, with the AI pause check; (7) the owner's commit in the same transaction; (8) the record becomes `committed` with the receipt, and the sealed input is deleted. | Access, then the record row (never waited on), then AI control just before the write. The stop switch takes Access exclusively before AI control, so it waits for a confirm that holds Access. |
 | Refusal | Any refusal rolls the transaction back. A second short transaction records the state and reason (ADR-0084: a refusal is recorded on its own). "Busy" is not recorded: the card reads the result instead. | The record row only. |
 | Afterwards | The card reads the record. `committed` shows the receipt, read back through the owner's reconcile. A lost response is settled by reading, never by sending the confirm again blindly. | One read. |
 
@@ -401,6 +401,14 @@ The leave's own effective dates stay with the leave owner.
 
 **Read budgets.** The card read, "my pending changes", confirm, the approver list and the administrator list are
 each registered in `test/read-cost-ratchets/read-budget-registry.json`. None is added to the unbudgeted list.
+
+**Stopgap: the administrator readers in legacy access mode.** The administrator list and the administrator's card
+read scope rows through `app.access_workforce_companies('workforce.view')`. In legacy mode that function works out each
+company one by one: about 0.3 to 0.6 s for an administrator of a 71-company group (measured on Actions, run
+49328866628: 267 ms of a 281 ms read). The reader's own cost on top is held to 500 ms by the 9510 timing test. This is
+a stopgap, and the access-primitive sweep (`docs/adr/2026-12-14-access-primitive-sweep.md`) owns the fix: these readers
+move to the fixed shared primitive (precomputed scope) with the rest of that sweep, and no new reader may copy the
+legacy call.
 
 ### 4. Approver routing
 
@@ -532,8 +540,8 @@ the retention tick and the scope).
 The confirm transaction. In one transaction it must:
 
 - take the owner's lock first (for Leave, the Access write lock);
-- let the AI-control check join that lock without upgrading;
 - lock the record without waiting;
+- let the AI-control check join that lock without upgrading, as late as possible, just before the write;
 - re-run the guards and the owner's preview under the confirmer;
 - commit the owner's write and the record together.
 
@@ -542,7 +550,7 @@ previewed on other facts. For a mandate card, an approver could confirm a change
 lowers this risk in three ways:
 
 - it reuses the Leave sources that already work this way (`decideReviewedLeaveTx`, the own-leave store's confirm);
-- it fixes one lock order: Access, then AI control, then the record;
+- it fixes one lock order: Access, then the record row (`NOWAIT`), then AI control just before the write;
 - the concurrency tests run on Actions: two confirms, stop-all during confirm, the sweep during confirm, and a
   screen decision between preview and confirm.
 

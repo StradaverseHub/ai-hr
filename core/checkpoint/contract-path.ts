@@ -12,10 +12,11 @@
  *  - who is affected, raised (never lowered) by the preview.
  *
  * The person-run server: the guards a person's run passes at prepare and again at confirm, under that person's fresh
- * session. The calling login is current; the tenant's entitlements, read again in this transaction, enable the Assistant
- * and the contract's pack; the person holds an Assistant grant; and the Assistant's AI actions are not paused. It runs
- * after the path has taken Access (shared at prepare, the owner's mode at confirm), so it never takes Access
- * exclusively at prepare.
+ * session. The guard, early: the calling login is current; the tenant's entitlements, read again in this transaction,
+ * enable the Assistant and the contract's pack; and the person holds an Assistant grant. The AI gate, last (with the
+ * path's AI control check, just before the write, because it takes the tenant's AI-control lock): the Assistant's AI
+ * actions are not paused. Both run after the path has taken Access (shared at prepare, the owner's mode at confirm),
+ * so neither takes Access exclusively at prepare.
  *
  * Dormant: core/tool-catalogue's run tool is the only caller, and nothing at run time calls the catalogue yet. */
 import type {SessionContext,Tx} from '../../db/client';
@@ -27,18 +28,16 @@ import {AiAllowanceError} from '../../lib/ai/types';
 import {ToolLoginNotConfirmedError,ToolChangeInputError,ToolChangeRefusedError,toolByName,type ToolChangePreview,type ToolContract} from '../tool-contract';
 import {invokeChangeTx} from '../tool-contract/contract';
 import {
- ChangeOwnerRefusal,confirmChange,declineChange,prepareChange,
- type ChangeConfirmed,type ChangeOwnerSteps,type ChangePathServer,type ChangePrepared,type ChangePreview,type ChangeRun,type ChangeStaticFacts,
+ ChangeGuardRefusal,ChangeOwnerRefusal,confirmChange,declineChange,prepareChange,
+ type ChangeCard,type ChangeConfirmed,type ChangeOwnerSteps,type ChangePathServer,type ChangePrepared,type ChangePreview,type ChangeRun,
+ type ChangeStaticFacts,
 } from './path';
 import {ChangeReviewError,type ChangeReviewReceipt} from './record';
 
 type Input=Readonly<Record<string,unknown>>;
 
-/** Why the person-run guard refused. The run tool answers with the code; nothing else leaves. */
-export type ChangeGuardCode='caller_not_confirmed'|'not_allowed'|'ai_stopped';
-export class ChangeGuardRefusal extends Error{
- constructor(readonly code:ChangeGuardCode){super('The change cannot be asked for now.');this.name='ChangeGuardRefusal';}
-}
+/** Why the person-run guard refused (core/checkpoint/path.ts). The run tool answers with the code; nothing else leaves. */
+export {ChangeGuardRefusal,type ChangeGuardCode} from './path';
 
 /** The guards of a person's run for one pack (see the header). Throws ChangeGuardRefusal. */
 export function personRunServer(pack:string):ChangePathServer{
@@ -50,7 +49,11 @@ export function personRunServer(pack:string):ChangePathServer{
    let enabled:boolean;
    try{enabled=isModuleEnabled(fresh,'assistant')&&isModuleEnabled(fresh,pack);}catch{enabled=false;}
    if(!enabled||!(await mayUseAssistant(fresh,tx)).allowed)throw new ChangeGuardRefusal('not_allowed');
-   try{await assertAiActionUnpausedTx(tx,fresh,'hr_assistant');}
+  },
+  async aiGateTx(tx:Tx,supplied:SessionContext){
+   // The pause read resolves the tenant's entitlements itself.
+   const ctx:SessionContext={...supplied,roles:supplied.roles?.slice(),grants:supplied.grants?.map(grant=>({...grant}))};
+   try{await assertAiActionUnpausedTx(tx,ctx,'hr_assistant');}
    catch(error){if(error instanceof AiAllowanceError)throw new ChangeGuardRefusal('ai_stopped');throw error;}
   },
  });
@@ -129,9 +132,10 @@ export function prepareContractChange(ctx:SessionContext,contract:ToolContract,r
  return prepareChange(ctx,personRunServer(contract.pack),steps,changeRun,input);
 }
 
-/** Confirm a prepared record of a registered change, as the person on the card, with what they typed (`human`). */
+/** Confirm a prepared record of a registered change, as the person on the card, with what they typed (`human`) and
+ * what the card showed (`card`). */
 export function confirmContractChange(ctx:SessionContext,contract:ToolContract,reviewId:string,confirmKey:string,
- human:Readonly<Record<string,unknown>>={}):Promise<ChangeConfirmed>{
- return confirmChange(ctx,personRunServer(contract.pack),contractChangeSteps(contract),reviewId,confirmKey,human);
+ human:Readonly<Record<string,unknown>>={},card:ChangeCard={}):Promise<ChangeConfirmed>{
+ return confirmChange(ctx,personRunServer(contract.pack),contractChangeSteps(contract),reviewId,confirmKey,human,card);
 }
 export {declineChange};

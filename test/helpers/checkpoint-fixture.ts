@@ -9,7 +9,7 @@ import * as schema from '../../db/schema';
 import {hireEmployee} from '../../core/org';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {lockAccessConfigurationTx,lockAccessConfigurationWriteTx} from '../../core/access-configuration-lock';
-import type {ChangeOwnerSteps,ChangePathServer,ChangeRun} from '../../core/checkpoint/path';
+import {ChangeGuardRefusal,type ChangeOwnerSteps,type ChangePathServer,type ChangeRun} from '../../core/checkpoint/path';
 import type {ChangeReviewApproverInput} from '../../core/checkpoint/record';
 import {adminCtx,owner,seedBase,type Base} from '../harness';
 
@@ -72,11 +72,15 @@ export type OwnerKnobs={
  /** What the owner's unusual check answers (read only when "do it" is otherwise possible). */
  unusual:boolean;
  approvers:ChangeReviewApproverInput[];
+ /** The guard refuses, typed (ChangeGuardRefusal 'not_allowed'). */
  guardFails:boolean;
+ /** Anything else the guard throws instead (a typed refusal with another code, or a fault). */
+ guardError?:unknown;
  mandate:'covers'|'outside'|'ended';
  calls:{lock:number;preview:number;commit:number;unusual:number};
  receipts:string[];
  beforeLock?:(tx:Tx,call:number)=>Promise<void>;
+ inPreview?:(tx:Tx,call:number)=>Promise<void>;
  inCommit?:(tx:Tx,call:number)=>Promise<void>;
 };
 export function knobs(world:CheckpointWorld):OwnerKnobs{
@@ -100,8 +104,9 @@ export function testOwner(k:OwnerKnobs):ChangeOwnerSteps<TestInput>{
    await k.beforeLock?.(tx,call);
    if(k.lockMode==='X')await lockAccessConfigurationWriteTx(tx,ctx.tenantId);else await lockAccessConfigurationTx(tx,ctx.tenantId);
   },
-  async previewTx(_tx,ctx,input){
-   k.calls.preview++;
+  async previewTx(tx,ctx,input){
+   const call=++k.calls.preview;
+   await k.inPreview?.(tx,call);
    const companyId=k.company.get(input.employmentId)??null,subject={kind:'employment',id:input.employmentId,employmentId:input.employmentId};
    if(!ctx.userId||!k.allowed.has(ctx.userId)||companyId===null)return {allowed:false,companyId,subject};
    return {allowed:true,companyId,subject,
@@ -119,7 +124,10 @@ export function testOwner(k:OwnerKnobs):ChangeOwnerSteps<TestInput>{
  };
 }
 export function testServer(k:OwnerKnobs):ChangePathServer{
- return {guardTx:async()=>{if(k.guardFails)throw new Error('Fictional guard refusal');},mandateTx:async()=>k.mandate};
+ return {guardTx:async()=>{
+  if(k.guardError!==undefined)throw k.guardError;
+  if(k.guardFails)throw new ChangeGuardRefusal('not_allowed');
+ },mandateTx:async()=>k.mandate};
 }
 export const personRun=(step=1,dial:'ask_first'|'do_and_tell'|'suggest'='ask_first'):ChangeRun=>
  ({kind:'person',runId:randomUUID(),step,dial,outsideText:false});

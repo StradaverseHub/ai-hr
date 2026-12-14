@@ -4,15 +4,21 @@
  * or a recorded refusal. The owner keeps its preview and its write; this module owns the order, the locks around them,
  * the digests, the sealed input and the record. Part 1 is dormant: no live tool calls it until S3b converts a contract.
  *
- * Lock order at confirm (the same as the screen path, so neither can deadlock the other):
- *  1. the owner's own lock in the owner's mode (ChangeOwnerSteps.lockTx);
- *  2. the AI control check, which joins the Access mode now held and never upgrades, at the generation stored at prepare;
- *  3. the record row FOR UPDATE NOWAIT.
- * Then the server's guards under the confirmer's fresh session, the versions, the owner's preview again (its digest
- * must equal the one reviewed), the rule again, the owner's write and the receipt, all in that one transaction. Any
- * refusal rolls it back; a second short transaction records the refusal (ADR-0084). "Busy" and "not yours" are not
- * recorded. Prepare holds Access shared only and never takes it exclusively: it takes the shared lock first, so every
- * later check (the server's guard, the owner's preview) joins it.
+ * Lock order (the same as the screen path and the AI Centre's stop switch, so none can deadlock another):
+ *  1. Access: at confirm the owner's own lock in the owner's mode (ChangeOwnerSteps.lockTx); at prepare Access shared,
+ *     which every later check (the server's guard, the owner's preview) joins. Prepare never takes it exclusively;
+ *  2. at confirm, the record row FOR UPDATE NOWAIT: it never waits, so it cannot close a cycle;
+ *  3. the AI control check, last, just before the write: it joins the Access mode held, never upgrades, and takes the
+ *     tenant's AI-control lock, which is then held only from there to commit, so prepares and confirms of one tenant
+ *     do not queue behind each other's previews. Every holder of that lock takes Access first (the stop switch takes
+ *     it exclusively), so a stop waits for a prepare or confirm that already holds Access, and one that comes after
+ *     a stop waits on Access and then sees it.
+ * At confirm, between the record row and the AI control check: the server's guards under the confirmer's fresh
+ * session, the owner's preview again (its digest must equal the one the card showed and the one reviewed) and the
+ * rule again; after it, the owner's write and the receipt, all in that one transaction. The contract and rule
+ * versions are compared first, before the sealed input is read with today's schema. Any refusal rolls the
+ * transaction back; a second short transaction records the refusal (ADR-0084). "Busy", "not yours" and faults (a
+ * timeout, a lost connection) are not recorded, and the card stays open.
  *
  * Human inputs (a reason, a decision) are never part of what the model asks for: prepare refuses an input that carries
  * one, the intent digest covers the model's input only, and the person types them on the card. Confirm merges them in,
@@ -81,9 +87,19 @@ export interface ChangeOwnerSteps<I>{
 export type ChangeRun=Readonly<{kind:'person';runId:string;step:number;dial:CheckpointDial;outsideText:boolean}>
  |Readonly<{kind:'mandate';runId:string;step:number;dial:CheckpointDial;outsideText:boolean;mandateId:string;
   mandate:'covers'|'outside'|'ended'}>;
-/** The server's own guards (principal, grant, module, pause), checked again under the confirmer at confirm. */
+/** Why the server's guard refused, by its code: a typed refusal is recorded at confirm (`ai_stopped` as itself, any
+ * other code as `access_changed`); any other error a guard throws is a fault, thrown and not recorded. */
+export type ChangeGuardCode='caller_not_confirmed'|'not_allowed'|'ai_stopped';
+export class ChangeGuardRefusal extends Error{
+ constructor(readonly code:ChangeGuardCode){super('The change cannot be asked for now.');this.name='ChangeGuardRefusal';}
+}
+/** The server's own guards, checked at prepare and again under the confirmer at confirm. */
 export type ChangePathServer=Readonly<{
+ /** Principal, grant and module. Runs early, under Access only: it must not take the AI-control lock. */
  guardTx(tx:Tx,ctx:SessionContext):Promise<void>;
+ /** The server's AI pause checks, run with the AI control check just before the write. They may take the AI-control
+  * lock. Throws ChangeGuardRefusal('ai_stopped') or AiAllowanceError. */
+ aiGateTx?(tx:Tx,ctx:SessionContext):Promise<void>;
  /** A mandate run's mandate now: does it still cover this contract? */
  mandateTx?(tx:Tx,ctx:SessionContext,mandateId:string,contract:string):Promise<'covers'|'outside'|'ended'>;
 }>;
@@ -131,15 +147,20 @@ export type ChangePrepared=Readonly<{record:ChangeReviewRecord;replayed:boolean;
  ownerCode:string|null}>;
 const carriesHumanInput=(steps:Readonly<{humanInputs:readonly string[]}>,value:unknown)=>
  typeof value==='object'&&value!==null&&steps.humanInputs.some(key=>Object.prototype.hasOwnProperty.call(value,key));
-/** Prepare: one transaction, Access shared only. The server's guard, the AI control check, the input check, the
- * owner's preview as the starter, live facts, approvers when needed, the rule, then the record (and, for "ask me" and
- * "send to approver", the sealed input). "Do it" is not carried out in S3 and throws `not_enabled`. */
+/** Prepare: one transaction, Access shared only. The server's guard, the input check, the owner's preview as the
+ * starter, live facts, approvers when needed, the rule, then (last, see the lock order) the AI control check and the
+ * server's AI gate, and the record (and, for "ask me" and "send to approver", the sealed input). "Do it" is not carried
+ * out in S3 and throws `not_enabled`.
+ *
+ * A refusal at birth whose owner named no subject employment keeps no input in its intent digest: erasure finds a
+ * record by its subject employment or its starter, so a digest over someone else's ids and dates would outlive their
+ * erasure. */
 export async function prepareChange<I>(ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,run:ChangeRun,
  rawInput:unknown,options:Readonly<{undoesReviewId?:string|null}>={}):Promise<ChangePrepared>{
  if(carriesHumanInput(steps,rawInput))throw new ChangeReviewError('malformed');
  return withTenant(ctx,async tx=>{
   // Access shared first: the guard and the owner's preview join it, and nothing here takes it exclusively.
-  const generation=await assertAiCentreRunningSharedTx(tx,ctx);
+  await lockAccessConfigurationTx(tx,ctx.tenantId);
   await server.guardTx(tx,ctx);
   const input=steps.parseInput(rawInput);
   const preview=await steps.previewTx(tx,ctx,input);
@@ -155,8 +176,14 @@ export async function prepareChange<I>(ctx:SessionContext,server:ChangePathServe
   const final:CheckpointFacts={...facts,unusual};
   const decision=decideCheckpoint(final);
   if(decision.answer==='do_it')throw new ChangeReviewError('not_enabled');
+  // The AI control check last: its tenant-wide lock is held only for the write that follows.
+  const generation=await assertAiCentreRunningSharedTx(tx,ctx);
+  await server.aiGateTx?.(tx,ctx);
   const id=randomUUID(),companyId=preview.companyId,subject=preview.subject;
-  const intentDigest=changeIntentDigest({contract:steps.contract,revision:steps.revision,ruleVersion:CHECKPOINT_RULE_VERSION,input,
+  // A refusal at birth keeps no sealed input, so nothing needs its input digested; a sealed answer's digest is
+  // checked against the sealed input at confirm.
+  const digested=decision.answer==='refuse'&&!subject?.employmentId?null:input;
+  const intentDigest=changeIntentDigest({contract:steps.contract,revision:steps.revision,ruleVersion:CHECKPOINT_RULE_VERSION,input:digested,
    companyId,subjectKind:subject?.kind??null,subjectId:subject?.id??null,subjectEmploymentId:subject?.employmentId??null});
   const sealedAnswer=decision.answer==='ask_me'||decision.answer==='send_to_approver';
   const sealed=sealedAnswer?envelopeFor(steps).seal({tenantId:ctx.tenantId,reviewId:id,contract:steps.contract,intentDigest},input):null;
@@ -188,18 +215,45 @@ function settled(record:ChangeReviewCustody,ctx:SessionContext,confirmKey:string
  return Object.freeze({outcome:'closed',record:publicChangeReview(record)});
 }
 
+/** What the card that asks for the confirm showed. `shownDigest` is the digest of the owner's preview the card was drawn
+ * with: an approver's card carries the one openChangeAsApprover returned (required); a starter's card may carry the
+ * prepare preview's. Confirm compares it with the record's and with the owner's preview now, so a card drawn on other
+ * facts (an older tab) never commits what a later one showed. */
+export type ChangeCard=Readonly<{shownDigest?:string}>;
+
+const versionsMoved=(record:ChangeReviewCustody,steps:Readonly<{revision:number;unusualVersion?:string}>)=>
+ record.contractRevision!==steps.revision||record.ruleVersion!==CHECKPOINT_RULE_VERSION
+ ||(record.unusualVersion!==null&&record.unusualVersion!==(steps.unusualVersion??null));
+
+/** A guard's typed refusal becomes a recorded refusal (a pause is `ai_stopped`, anything else it names
+ * `access_changed`); any other error (a statement timeout, a lost connection) is a fault: thrown, not recorded, and
+ * the card stays open. */
+async function guardedAgain(work:()=>Promise<void>):Promise<void>{
+ try{await work();}
+ catch(error){
+  if(error instanceof ChangeGuardRefusal)throw new Refused(error.code==='ai_stopped'?'ai_stopped':'access_changed');
+  if(error instanceof AiAllowanceError)throw new Refused('ai_stopped');
+  throw error;
+ }
+}
+
 /** Confirm a prepared record as its starter ("ask me") or an open approver ("send to approver"). `confirmKey` is the
  * random id the card drew: the same key again returns the same receipt. `human` holds what the person typed on the card,
- * only keys of the contract's human inputs (anything else is `malformed`). */
+ * only keys of the contract's human inputs (anything else is `malformed`). `card` says what the card showed. */
 export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,
- reviewId:string,confirmKey:string,human:Readonly<Record<string,unknown>>={}):Promise<ChangeConfirmed>{
+ reviewId:string,confirmKey:string,human:Readonly<Record<string,unknown>>={},card:ChangeCard={}):Promise<ChangeConfirmed>{
  if(typeof human!=='object'||human===null||Array.isArray(human)||Object.keys(human).some(key=>!steps.humanInputs.includes(key)))
   throw new ChangeReviewError('malformed');
+ const shown=card?.shownDigest;
+ if(shown!==undefined&&(typeof shown!=='string'||!HEX64.test(shown)))throw new ChangeReviewError('malformed');
  try{
   return await withTenant(ctx,async tx=>{
    const nominated=await nominateChangeReviewTx(tx,reviewId),stored=nominated.record;
    if(stored.contract!==steps.contract)throw new ChangeReviewError('not_yours');
    if(stored.state!=='prepared')return settled(stored,ctx,confirmKey);
+   // The contract and rule versions the record was made under come first: a card from before a revision is refused
+   // as version_changed (and recorded), never lost as unreadable under today's schema.
+   if(versionsMoved(stored,steps))throw new Refused('version_changed');
    if(!nominated.sealed||!stored.intentDigest||!HEX64.test(stored.intentDigest))throw new ChangeReviewError('unavailable');
    const sealedInput=envelopeFor(steps).unseal({tenantId:ctx.tenantId,reviewId:stored.id,contract:stored.contract,intentDigest:stored.intentDigest},nominated.sealed);
    if(carriesHumanInput(steps,sealedInput)||changeIntentDigest({contract:stored.contract,revision:stored.contractRevision,ruleVersion:stored.ruleVersion,
@@ -209,36 +263,37 @@ export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServe
    const input=Object.keys(human).length?steps.parseInput({...(sealedInput as object),...human}):sealedInput;
    // 1. The owner's lock, in the owner's mode.
    await steps.lockTx(tx,ctx,input);
-   // 2. The AI control check, joining that mode, at the generation stored at prepare.
-   try{await assertAiCentreRunningTx(tx,ctx,stored.aiGeneration);}
-   catch(error){if(error instanceof AiAllowanceError)throw new Refused('ai_stopped');throw error;}
-   // 3. The record row, NOWAIT. It may have ended while this confirm waited on the owner's lock.
+   // 2. The record row, NOWAIT. It may have ended while this confirm waited on the owner's lock.
    const locked=await lockChangeReviewTx(tx,reviewId),record=locked.record;
    if(record.state!=='prepared')return settled(record,ctx,confirmKey);
    const approverOpen=locked.part==='approver'&&locked.approver?.state==='open';
    if(record.decision.answer==='ask_me'?locked.part!=='starter':!(record.decision.answer==='send_to_approver'&&approverOpen))
     throw new ChangeReviewError('not_yours');
+   // An approver confirms the preview their card showed: a card that does not say which is not a confirm.
+   if(record.decision.answer==='send_to_approver'&&shown===undefined)throw new ChangeReviewError('malformed');
    if(locked.expired)throw new Refused('expired');
-   // 4. The guards again under this session, and a mandate run's mandate again.
-   try{await server.guardTx(tx,ctx);}catch{throw new Refused('access_changed');}
+   // 3. The guards again under this session, and a mandate run's mandate again.
+   await guardedAgain(()=>server.guardTx(tx,ctx));
    if(record.runKind==='mandate'){
     const now=record.mandateId&&server.mandateTx?await server.mandateTx(tx,ctx,record.mandateId,record.contract):'ended';
     if(now!=='covers')throw new Refused('mandate_ended');
    }
-   // 5. The contract and rule versions the record was made under.
-   if(record.contractRevision!==steps.revision||record.ruleVersion!==CHECKPOINT_RULE_VERSION
-    ||(record.unusualVersion!==null&&record.unusualVersion!==(steps.unusualVersion??null)))throw new Refused('version_changed');
-   // 6. The owner's preview again, under the confirmer: the same digest the confirmer reviewed, the same subject.
+   // 4. The owner's preview again, under the confirmer. Its digest must equal the one the record holds (prepare's for
+   // the starter, the approver's latest open for an approver) and the one this card showed; the subject is the same.
    const preview=await steps.previewTx(tx,ctx,input);
    if(!preview.allowed)throw new Refused('owner_refused');
    const reviewed=record.decision.answer==='ask_me'?record.reviewedDigest:locked.approver?.openedDigest??null;
-   if(!reviewed||preview.reviewedDigest!==reviewed||preview.companyId!==record.companyId
+   if(!reviewed||(shown!==undefined&&shown!==reviewed)||preview.reviewedDigest!==reviewed||preview.companyId!==record.companyId
     ||(record.subjectId!==null&&preview.subject?.id!==record.subjectId))throw new Refused('stale');
-   // 7. The rule again, with the live facts now. The answer must not have changed.
+   // 5. The rule again, with the live facts now. The answer must not have changed.
    const live=tightened(steps.facts,preview.live);
    const again:CheckpointDecision=decideCheckpoint({...record.facts,...live});
    if(again.answer!==record.decision.answer)throw new Refused('answer_changed');
-   // 8. The owner's write, then the receipt, in this transaction.
+   // 6. The AI control check, last before the write, at the generation stored at prepare, with the server's AI gate.
+   try{await assertAiCentreRunningTx(tx,ctx,stored.aiGeneration);}
+   catch(error){if(error instanceof AiAllowanceError)throw new Refused('ai_stopped');throw error;}
+   if(server.aiGateTx)await guardedAgain(()=>server.aiGateTx!(tx,ctx));
+   // 7. The owner's write, then the receipt, in this transaction.
    let receipt:ChangeReviewReceipt;
    try{receipt=await steps.commitTx(tx,ctx,input,preview);}
    catch(error){if(error instanceof ChangeOwnerRefusal)throw new Refused('owner_refused');throw error;}

@@ -321,7 +321,7 @@
    },
    "movesMoney": false,
    "affects": "self",
-   "regulated": false,
+   "regulated": true,
    "alwaysAPerson": null,
    "changesControls": false,
    "decision": false,

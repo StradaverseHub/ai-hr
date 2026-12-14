@@ -32,7 +32,9 @@
  *                         held, for the product to draw) or a refusal with its reason. Nothing is changed: prepare
  *                         writes only the review record, and the person confirms on the card, a separate human step.
  *                         An input that carries a human input (a reason, a decision) is refused; a change whose steps
- *                         are not built yet answers "checkpoint required" and sends nothing.
+ *                         are not built yet answers "checkpoint required" and sends nothing. Asking again for the
+ *                         same change with the same input in one session reuses its run step, so prepare returns
+ *                         the same record (the same card, or the same refusal) and nothing doubles.
  *                         Read budget: prepare's one transaction (the AI control check, the guards, the owner's
  *                         preview and the record), counted in test/checkpoint-leave-db.test.ts.
  *
@@ -51,6 +53,7 @@ import {z} from 'zod';
 import {withSharedReadSnapshot} from '../../db/client';
 import {AiAllowanceError} from '../../lib/ai/types';
 import {ChangeGuardRefusal,prepareContractChange} from '../checkpoint/contract-path';
+import {canonicalChangeJson} from '../checkpoint/path';
 import {ChangeReviewError} from '../checkpoint/record';
 import {HeldValue,invokePreview,invokeRead,toolByName,type ClassifiedOutput,type ToolContract,type ToolEffect,type ToolReadResult,
  type ToolRefusal} from '../tool-contract';
@@ -254,9 +257,17 @@ export function runTool(session:ToolSession,args:unknown):Promise<FixedToolReply
  const checked=found.contract.input.safeParse(input);
  if(!checked.success)return Promise.resolve(refuse('run',{kind:'invalid_input',issues:issuesFor(found.entry.input,zodIssues(checked.error))},name));
  if(found.contract.change?.steps!=='bound')return Promise.resolve(refuse('run',{kind:'checkpoint_required',changed:false},name));
- const step=bound.run.nextStep;
- if(step>RUN_STEP_MAX)return Promise.resolve(unavailable(name,'admission'));
- bound.run.nextStep=step+1;
+ // A model that asks again for the same change with the same input this turn (a retry) gets the same step, so the
+ // checkpoint's prepare key returns the record it already made: one card, never two.
+ let asked:string|null;
+ try{asked=name+'\n'+canonicalChangeJson(checked.data);}catch{asked=null;}
+ let step=asked===null?undefined:bound.run.asked.get(asked);
+ if(step===undefined){
+  step=bound.run.nextStep;
+  if(step>RUN_STEP_MAX)return Promise.resolve(unavailable(name,'admission'));
+  bound.run.nextStep=step+1;
+  if(asked!==null)bound.run.asked.set(asked,step);
+ }
  return prepareContractChange(bound.ctx,found.contract,{runId:bound.run.runId,step,outsideText:bound.run.outsideText},checked.data)
   .then((prepared):FixedToolReply=>{
    const {answer,reason}=prepared.record.decision,id=prepared.record.id;
