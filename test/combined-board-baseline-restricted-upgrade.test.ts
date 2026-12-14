@@ -202,6 +202,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12280,version:'7',when:1795495008880,tag:'8880_reward_cycle_timeline',breakpoints:true},
  // Board 948d1662 — a quantity-priced overtime line (three nullable columns and a CHECK).
  {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
+ // Access sweep Part 1.1 — app.access_workforce_company's fast path, installed legacy (function bodies, one control row).
+ {idx:12450,version:'7',when:1795495009050,tag:'9050_access_workforce_company_fast_path',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

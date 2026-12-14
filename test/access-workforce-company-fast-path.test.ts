@@ -17,7 +17,9 @@
  *  - the comparison: clean on the fixture, counts a corrupted row, marks the tenant's step and its 7210 state untrusted
  *    (which then serves the previous body), and the generic re-trust trusts only after repair; the generic comparison
  *    and the nightly check hand the step to it;
- *  - a deterministic per-call buffer bound, and the previous body failing it (the negative control). */
+ *  - a deterministic per-call buffer bound, and the previous body failing it (the negative control); and the
+ *    migration's access-rule timing (policy-rewrite-evidence.json): a reader calling the function once per row over
+ *    the fixture's 1,000 employments joined to their people, old and new body, EXPLAIN ANALYZE (POLICY_TIMING_9050). */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -343,7 +345,7 @@ describe('access_workforce_company fast path (9050)',()=>{
  },900_000);
 
 
- it('holds a deterministic per-call buffer bound, which the previous body fails',async()=>{
+ it('holds a deterministic per-call buffer bound (the previous body fails it), and times a per-row reader at scale (POLICY_TIMING_9050)',async()=>{
   const BOUND_MISS=14,BOUND_HIT=32;
   /** Shared buffers per call over all 70 companies, second run (the first warms the function's cached plan). */
   const perCall=async(ctx:SessionContext)=>withTenant(ctx,async tx=>{
@@ -353,19 +355,42 @@ describe('access_workforce_company fast path (9050)',()=>{
    const p=r['QUERY PLAN'][0];
    return{buffers:(p.Plan['Shared Hit Blocks']+p.Plan['Shared Read Blocks'])/allB.length,us:Math.round(p['Execution Time']*1000/allB.length)};
   });
+  /** A reader that calls the function once per row, as 42 callers do: the fixture's 1,000 employments joined to their
+   * people, under row security as the application role. Second run; its count read separately. */
+  const reader=async(ctx:SessionContext)=>withTenant(ctx,async tx=>{
+   const body=sql`from employment e join person p on p.id=e.person_id where app.access_workforce_company(e.company_id,'workforce.view')`;
+   const q=sql`explain (analyze, buffers, format json) select count(*) ${body}`;
+   await tx.execute(q);
+   const[r]=await tx.execute<{'QUERY PLAN':[{Plan:Record<string,number>;'Execution Time':number}]}>(q);
+   const[c]=await tx.execute<{n:number}>(sql`select count(*)::int as n ${body}`);
+   const p=r['QUERY PLAN'][0];
+   return{rows:c.n,ms:Math.round(p['Execution Time']*10)/10,buffers:p.Plan['Shared Hit Blocks']+p.Plan['Shared Read Blocks']};
+  });
   await owner.client`select app.access_effective_company_retrust(${b.tenantId}::uuid)`;
   await set7210('precomputed');
   const personas={'group administrator':actors['group administrator'],'leaf administrator':actors['leaf administrator'],'employee':actors['employee'],'manager':actors['manager']};
   const legacy:Record<string,{buffers:number;us:number}>={},fast:Record<string,{buffers:number;us:number}>={};
   for(const[label,ctx]of Object.entries(personas))legacy[label]=await perCall(ctx);
-  await setStep('precomputed');
-  try{for(const[label,ctx]of Object.entries(personas))fast[label]=await perCall(ctx);}finally{await setStep('legacy');}
+  const readerLegacy=await reader(actors['group administrator']);
+  await stepTrust(true);await setStep('precomputed');
+  let readerFast:Awaited<ReturnType<typeof reader>>;
+  try{
+   expect(await servedFromStore(actors['group administrator'],root)).toBe(true);
+   for(const[label,ctx]of Object.entries(personas))fast[label]=await perCall(ctx);
+   readerFast=await reader(actors['group administrator']);
+  }finally{await setStep('legacy');}
   console.log(`[access-workforce-company] per call (shared buffers, µs) legacy ${JSON.stringify(legacy)} fast ${JSON.stringify(fast)}`);
+  console.log(`POLICY_TIMING_9050 ${JSON.stringify({reader:'employment join person, group administrator',legacy:readerLegacy,fast:readerFast})}`);
   // A session with no row for the company (69 of the leaf administrator's 70, all of a non-administrator's) is one
   // lookup; a covered company adds the session checks.
   for(const label of ['leaf administrator','employee','manager'])expect(fast[label].buffers,label).toBeLessThanOrEqual(BOUND_MISS);
   expect(fast['group administrator'].buffers).toBeLessThanOrEqual(BOUND_HIT);
-  // Negative control: the same measurement of the previous body exceeds the bound for the same sessions.
-  for(const label of ['leaf administrator','employee','manager'])expect(legacy[label].buffers,label).toBeGreaterThan(BOUND_MISS);
+  // Negative control: the same measurement of the previous body exceeds the bound for an administrator whose scope
+  // excludes most companies (a non-administrator's previous answer is already cheap, so it does not discriminate).
+  expect(legacy['leaf administrator'].buffers).toBeGreaterThan(BOUND_MISS);
+  // The per-row reader: the same rows, and no slower than the previous body (it re-derives the role scope per row).
+  expect(readerFast.rows).toBe(readerLegacy.rows);
+  expect(readerLegacy.rows).toBeGreaterThan(900);
+  expect(readerFast.ms).toBeLessThan(readerLegacy.ms);
  },600_000);
 });

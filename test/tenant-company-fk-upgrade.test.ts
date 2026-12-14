@@ -408,6 +408,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12280,version:'7',when:1795495008880,tag:'8880_reward_cycle_timeline',breakpoints:true},
  // Board 948d1662 — a quantity-priced overtime line (no company or tenant key).
  {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
+ // Access sweep Part 1.1 — app.access_workforce_company's fast path, installed legacy (no company or tenant key).
+ {idx:12450,version:'7',when:1795495009050,tag:'9050_access_workforce_company_fast_path',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
