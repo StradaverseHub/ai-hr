@@ -91,7 +91,7 @@ export function createOpenRouterAdapter(fetcher: typeof fetch): AiAdapter {
     converse: (cfg, args) => exchange(cfg, args),
     // AI-native S5: the same exchange as a stream. No caller signal: a closed tab never cuts a call short, so its
     // usage and charge settle exactly; only the call's own limits end it early.
-    converseStream: (cfg, args, onEvent) => exchange(cfg, args, { onEvent }),
+    converseStream: (cfg, args, onEvent, limits) => exchange(cfg, args, { onEvent, ...(limits ? { limits } : {}) }),
     validate: cfg => metadata(fetcher, cfg),
   };
 }

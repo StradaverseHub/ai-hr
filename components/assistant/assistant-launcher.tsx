@@ -9,13 +9,16 @@ import { resolvePageContext, type PageArea } from '@/lib/ai/page-context';
 import {useShellApprovalFacts} from '@/components/shell-approval-facts';
 import {RECRUITMENT_TASK_KINDS} from '@/lib/assigned-work';
 import {AssistantChatBoundary} from './chat-reply-boundary';
-import {ThinkingIndicator} from './thinking-indicator';
+import {askStreamed,LiveReply} from './streamed-turn';
+import type {TurnStreamView} from './use-turn-stream';
 import { askFromLauncherAction } from '@/app/assistant/launcher-actions';
 import { aiCentreName } from '@/lib/ai-centre/brand';
 import { ASK_AI_CENTRE_EVENT, unclaimedAskQuestion } from '@/lib/command-bar-events';
 
 const RECRUITMENT_KINDS:ReadonlySet<string>=new Set<string>(RECRUITMENT_TASK_KINDS);
-type Turn = { id: number; question: string; area: PageArea | null; stale?: true; reply?: { ok: true; exchangeId: string; answer: React.ReactNode; conversationToken?: string; clarificationRequired?:true; chatId?: string } | { ok: false; message: string } };
+type Turn = { id: number; question: string; area: PageArea | null; stale?: true;
+  /** AI-native S5: what a streamed turn has shown so far, until its reply arrives. */
+  live?: TurnStreamView; reply?: { ok: true; exchangeId: string; answer: React.ReactNode; conversationToken?: string; clarificationRequired?:true; chatId?: string } | { ok: false; message: string } };
 
 /** The floating Assistant. Rendered only when the shell decided this login may see it (see
  * core/assistant-launcher.ts); every question still goes through the Assistant's own checks. It opens as a
@@ -23,13 +26,19 @@ type Turn = { id: number; question: string; area: PageArea | null; stale?: true;
  * record id from the address, never what is on the screen. */
 /** `inboxCount` (AI centre): the decision count the shell already read for the notification bell; the
  * launcher links to the Inbox and never reads anything itself. */
-export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxCount }: { position: 'bottom-right' | 'bottom-left'; hiddenAreas: readonly PageArea[]; inboxCount?: number }) {
+/** AI-native S5: `streamReplies` tries the streamed route (app/api/assistant/turn-stream) first. The route still decides:
+ * when it will not stream (the closed grammar answers 409) this window asks through the chat action from then on. Off,
+ * every turn uses the chat action exactly as before. */
+export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxCount, streamReplies = false }: { position: 'bottom-right' | 'bottom-left'; hiddenAreas: readonly PageArea[]; inboxCount?: number; streamReplies?: boolean }) {
  const approvals=useShellApprovalFacts()?.result;
  // Recruitment slice 9 (D-034): the bell's list carries the recruitment to-dos; the launcher opens Home, which does
  // not list them, so its count leaves them out (core/approvals-inbox.ts withoutRecruitmentTasks, the same kinds).
  const inboxCount=approvals?.state==='ready'?approvals.items.filter(item=>!RECRUITMENT_KINDS.has(item.kind)).length:baseInboxCount;
  const chatCopy=useTranslations('assistant.workspace.chat'),privacyNotice=chatCopy('privacy');
   const t = useTranslations('assistant.launcher'), areas = useTranslations('assistant.launcher.areas'), tCentre = useTranslations('aiCentre.launcher'), centreName = aiCentreName(useTranslations('aiCentre')('genericName'));
+  // AI-native S5: with streamReplies, a turn streams unless the server would not stream it (the closed grammar answers
+  // 409); then this panel asks through the chat action from there on.
+  const tc = useTranslations('aiCentre.conversation'), streamable = React.useRef(streamReplies);
   const pathname = usePathname() ?? '/';
   const context = resolvePageContext(pathname);
   const [open, setOpen] = React.useState(false), [docked, setDocked] = React.useState(false);
@@ -98,14 +107,22 @@ export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxC
     setTurns(list => [...list, { id, question: text, area: context?.area ?? null }]);
     if(!clarification&&typed===undefined)setQuestion(''); setPending(true);
     try {
-      const reply = await askFromLauncherAction({ question: text, path: pathname,
+      // A closed-grammar clarification goes through the chat action as before.
+      const tried = !clarificationId && streamable.current;
+      const streamed = tried ? await askStreamed({ question: text, ...(previous ? { previousConversationToken: previous.token } : {}) },
+        view => setTurns(list => list.map(turn => turn.id === id ? { ...turn, live: view } : turn)),
+        { error: code => tc.has(`errors.${code}`) ? tc(`errors.${code}`) : tc('errors.provider_error'), dropped: tc('stream.interrupted') }) : null;
+      // Only a refused stream turns streaming off: a clarification never tried it.
+      if (tried && !streamed) streamable.current = false;
+      const reply = streamed?.reply ?? await askFromLauncherAction({ question: text, path: pathname,
         ...(clarificationId?{clarificationExchangeId:clarificationId}:previous ? { previousExchangeId: previous.id, previousConversationToken: previous.token } : {}) });
-      if (generation === pageGeneration.current) {
+      // A dropped stream has no resume: the person asks again, and the conversation goes on from the continuation held.
+      if (generation === pageGeneration.current && !streamed?.dropped) {
         previousExchange.current = reply.ok && reply.conversationToken ? { path: pathname, id: reply.exchangeId, token: reply.conversationToken } : null;
         awaitingClarification.current=reply.ok&&reply.clarificationRequired?reply.exchangeId:null;
         if(!reply.ok||(!reply.conversationToken&&!reply.clarificationRequired))setUncertain(true);
       }
-      setTurns(list => list.map(turn => turn.id === id ? { ...turn, reply } : turn));
+      setTurns(list => list.map(turn => turn.id === id ? { ...turn, reply, live: undefined } : turn));
     } catch {
       if(generation===pageGeneration.current){previousExchange.current=null;awaitingClarification.current=null;setUncertain(true);}
       setTurns(list => list.map(turn => turn.id === id ? { ...turn, reply: { ok: false, message: t('failed') } } : turn));
@@ -151,7 +168,7 @@ export function AssistantLauncher({ position, hiddenAreas, inboxCount:baseInboxC
           {turn.stale && turn.area && turns[index - 1]?.area !== turn.area && <p className="text-center text-xs text-muted-foreground">{t('contextNote', { area: areas(turn.area) })}</p>}
           <p data-message-role="user" className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-primary/10 px-4 py-3 leading-relaxed">{turn.question}</p>
           <fieldset disabled={uncertain || turn.stale} data-message-role="assistant" className={turn.reply?"mr-5 min-w-0 max-w-full break-words px-1 py-2 leading-relaxed":"min-w-0 px-1"}>
-            {!turn.reply ? <ThinkingIndicator label={t('working')}/>
+            {!turn.reply ? <LiveReply view={turn.live} thinkingLabel={t('working')}/>
               : !turn.reply.ok ? <p role="alert">{turn.reply.message}</p>
               : <div className="space-y-2">{turn.reply.answer ?? <p className="text-muted-foreground">{t('noCard')}</p>}
                   {/* AI Centre issue 18: a stored chat opens in Ask and continues there; a closed-grammar exchange opens as before. */}

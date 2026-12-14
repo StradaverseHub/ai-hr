@@ -11,7 +11,7 @@ import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import {HARNESS_SPEC,HARNESS_SPEC_DIGESTS,harnessSpecDigest} from '../core/harness/spec';
 import {AI_TYPE_NAMES_MAX} from '../core/ai-sensitivity';
-import {v32ShapedSpec} from './harness-spec-shapes';
+import {v32ShapedSpec,v33ShapedSpec} from './harness-spec-shapes';
 
 const DISCLOSURE_POLICY={rule:2,typeNames:'ai_sensitive_mark',maxTypeNames:20_000,onReadFailure:'strict_no_type_names',
  strictScope:'chat_company_or_administered',strictTypeNames:'none',tenantStrictTypeNames:'none',typeNameArguments:'declared_inputs',
@@ -23,10 +23,12 @@ describe('spec v33',()=>{
   expect(v32.version).toBe(32);expect('disclosurePolicy' in v32).toBe(false);
   expect(harnessSpecDigest(v32)).toBe(HARNESS_SPEC_DIGESTS[32]);
   expect(HARNESS_SPEC_DIGESTS[32]).toBe('d0e596b148e39b7bb35bba5bddac101a34fe8073fa90da402256be1502f1bfb7');
-  expect(HARNESS_SPEC).toEqual({...v32,version:33,disclosurePolicy:DISCLOSURE_POLICY});
-  expect(HARNESS_SPEC.version).toBe(33);expect(harnessSpecDigest()).toBe(HARNESS_SPEC_DIGESTS[33]);
+  // v34 (S5) adds its own section after this one: the v33-shaped spec is today's with that section removed.
+  const v33=v33ShapedSpec();
+  expect(v33).toEqual({...v32,version:33,disclosurePolicy:DISCLOSURE_POLICY});
+  expect(harnessSpecDigest(v33)).toBe(HARNESS_SPEC_DIGESTS[33]);
   expect(HARNESS_SPEC_DIGESTS[33]).toBe('6d63cc3560e82a360a998147f4efa93b71bc399c3b283cee44b349561674c1b5');
-  expect(Object.keys(HARNESS_SPEC_DIGESTS).map(Number).at(-1)).toBe(33);
+  expect(HARNESS_SPEC.disclosurePolicy).toEqual(DISCLOSURE_POLICY);
  });
  it('adds no instruction line and leaves the gate, the budgets, the offer, the disclosure section and the typed names as they were',()=>{
   const v32=v32ShapedSpec();

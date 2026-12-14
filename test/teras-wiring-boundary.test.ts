@@ -40,9 +40,14 @@ describe('import boundaries',()=>{
   const importers=PRODUCTION.filter(file=>!file.startsWith('core/harness/')&&importsOf(file).some(spec=>/(^|\/)harness\//.test(spec)&&!/harness-/.test(spec)));
   expect(importers.every(file=>file.startsWith('core/teras-wiring/')),importers.join(', ')).toBe(true);
  });
- it('only the chat command and the reply renderer import the wiring',()=>{
+ it('only the chat command, the streamed turn and the reply renderer import the wiring',()=>{
   const importers=PRODUCTION.filter(file=>!file.startsWith('core/teras-wiring/')&&importsOf(file).some(spec=>spec.includes('teras-wiring/')));
-  expect(importers.sort()).toEqual(['app/assistant/launcher-actions.ts','components/ai-centre/conversation-reply.tsx']);
+  // AI-native S5: app/assistant/turn-stream.ts serves the streamed turn (its route, app/api/assistant/turn-stream, imports
+  // only that module), and loads the wiring when a turn runs, as the chat command does.
+  expect(importers.sort()).toEqual(['app/assistant/launcher-actions.ts','app/assistant/turn-stream.ts','components/ai-centre/conversation-reply.tsx']);
+  expect(importsOf('app/api/assistant/turn-stream/route.ts')).toEqual(['@/app/assistant/turn-stream']);
+  // A client component never loads the wiring: the streamed surface reads the route and renders through the chat command.
+  for(const file of ['components/assistant/streamed-turn.tsx','components/assistant/use-turn-stream.ts'])expect(importsOf(file).filter(spec=>/teras-wiring|core\/harness|app\/assistant\/turn-stream$/.test(spec)),file).toEqual([]);
   // The renderer takes the turn's type only.
   expect(readFileSync(join(root,'components/ai-centre/conversation-reply.tsx'),'utf8')).toMatch(/import type \{ ConversationTurn \} from '@\/core\/teras-wiring\/turn'/);
  });

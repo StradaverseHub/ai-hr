@@ -30,6 +30,12 @@
  *  9. a trace (./trace.ts) for the outcome record, and the turn twice over: as the person saw it (restored) and as
  *     the model may see it again (modelTurn: bands and markers, never a restored value), which is the only
  *     history a later turn accepts.
+ * Spec v34 (AI-native S5): on a streamed surface (`stream`) each model call is streamed when the client can. The reply
+ * field of a final answer is released to the surface as it passes the release rule (./stream-release.ts) in the judge's
+ * own context, restored with step 8's function; nothing else the model writes is shown. The whole reply is still judged
+ * by step 7 at the end of the call, and text already shown that the accepted reply does not start with is withdrawn
+ * (`retract`). Progress lines are spec keys. The surface is asked before every model step and tool call whether the turn
+ * must end (the person left, or the AI Centre was stopped); the call in flight always finishes, for exact accounting.
  * It returns a reply, an optional suggestion (a pointer to a review page) and the caller's still-valid open
  * proposals (core/proposals objects), including any a native preparer issued for this turn's suggestion. It
  * never confirms or writes a change. */
@@ -49,11 +55,12 @@ import {fenceNonce,fenceUntrusted} from './fence';
 import {advanceMemory,authorityKey,emptyMemory,memoryGoal,memoryNote,reauthoriseMemory,type TaskMemory,type TaskMemoryStore} from './memory';
 import type {HarnessMessage,HarnessToolDeclaration,ModelClient,ModelResponse} from './model-client';
 import {consumeHarnessPermit,type HarnessPermit} from './permit';
+import {FinalAnswerStream} from './stream-release';
 import {checkReply,screenIdentifiers,type ReplyCheckResult} from './reply-checks';
 import {modelSide,restoreFigures} from './restore';
 import {HARNESS_SPEC,harnessSpecDigest} from './spec';
 import {invalidInput,nativeToolProvider,type ToolBinding,type ToolProvider,type ToolScope} from './tools';
-import type {BudgetExhausted,PrivacyNotice,TraceCall,TraceRetry,TurnTrace} from './trace';
+import type {BudgetExhausted,PrivacyNotice,TraceCall,TraceRetry,TraceTiming,TurnHalt,TurnTrace} from './trace';
 import {sendForm,TypedNames} from './typed-names';
 
 /** Enables the runner inside a test process only. In production the runner runs only with a permit from the
@@ -66,6 +73,17 @@ const testProcess=()=>process.env.VITEST==='true'||process.env.NODE_ENV==='test'
  * Only a TurnResult's modelTurn produces these; a turn refuses any other history. */
 export type ModelHistoryMessage=Readonly<{role:'user'|'assistant';content:string;side:'model'}>;
 export class PersonSideHistory extends Error{constructor(){super('History must be the model-side transcript (TurnResult.modelTurn).');this.name='PersonSideHistory';}}
+/** AI-native S5: what a streamed surface is sent while a turn runs. `progress` carries a spec key (spec.stream.progress),
+ * never text; `text` is restored reply text that passed the release rule; `retract` withdraws the text shown in that
+ * attempt. Nothing else of the turn leaves through it. */
+export type TurnStreamEvent=Readonly<{kind:'progress';key:string}|{kind:'text';text:string}|{kind:'retract';attempt:number}>;
+export type TurnStream=Readonly<{
+ emit:(event:TurnStreamEvent)=>void;
+ /** Asked before every model step and tool call: non-null ends the turn there (the call in flight has finished). */
+ halted:()=>TurnHalt|null;
+ /** Date.now() when the request arrived; the trace's timing is measured from it. */
+ origin:number;
+}>;
 export type TurnOptions=Readonly<{
  enabled:typeof HARNESS_TEST_ONLY|HarnessPermit;
  ctx:SessionContext;conversationId:string;question:string;
@@ -80,6 +98,8 @@ export type TurnOptions=Readonly<{
  /** AI v2 W11: whether the protected case route is set up for this caller and company (core/private-case-route.ts).
   * Asked only on a routed sensitive turn, after the gate; it reads no case and nothing of the person's words. */
  caseRouteAvailable?:()=>Promise<boolean>;
+ /** AI-native S5 (spec v34): the streamed surface, if any. */
+ stream?:TurnStream;
 }>;
 export type TurnSuggestion=Readonly<{action:string;reviewRoute:string;inlineCard:boolean}>;
 export type TurnResult=Readonly<{
@@ -254,13 +274,37 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  let steps=0,inputTokens=0,outputTokens=0,spendUsd=0,repeats=0,turnCalls=0,refusedCalls=0,forceFinal=false,blankRetries=0,checkRetries=0,retryPending=false;
  const issued:Proposal[]=[];
  let suggestion:TurnSuggestion|null=null,exhausted:BudgetExhausted|null=null,reply:string|null=null,mode:string|null=null,slot:string|null=null,fallback=false;
+ let attempts=0,lastFailure:string|null=null;
  const allowedPaths=()=>new Set([...candidates.destinations,...(suggestion?[suggestion.reviewRoute]:[])].map(path=>path.replace(/\/$/,'')||'/'));
+ // S6a: a typed name's source is the spec's typedNames.source, permitted for the caller whose ledger holds it.
+ const permitted=new Set([...offeredNames,S.typedNames.source]);
+
+ // AI-native S5 (spec v34): the streamed surface, if any. Its own failure never changes the turn.
+ const surface=options.stream??null,origin=surface?.origin??startedMs,since=()=>Math.max(0,Date.now()-origin);
+ const emit=(event:TurnStreamEvent)=>{if(surface)try{surface.emit(event);}catch{/* the surface's failure is its own */}};
+ const timing={firstTextMs:null as number|null,replyCompleteMs:null as number|null,halt:null as TurnHalt|null,
+  retractions:[] as {attempt:number;reason:string}[],modelCalls:[] as TraceTiming['modelCalls'][number][],tools:[] as TraceTiming['tools'][number][]};
+ /** Once the surface says the turn must end, it stays ended; a surface that cannot answer counts as gone. */
+ const halted=()=>{if(surface&&!timing.halt)try{timing.halt=surface.halted();}catch{timing.halt='disconnected';}return timing.halt;};
+ const show=(text:string)=>{if(!text)return;timing.firstTextMs??=since();timing.replyCompleteMs=since();emit({kind:'text',text});};
+ // The release rule's checks are the judge's own, in this turn's context as it stands when the text arrives (the
+ // destinations and any prepared card are known before the final call), and the restoration is step 8's.
+ const releaseChecks={passes:(text:string)=>checkReply(text,allowedPaths(),S.replyChecks.order,{question:options.question,prepared:issued.length>0}).every(result=>result.ok),
+  restore:(text:string)=>restoreFigures(text,ledger,callerKey,permitted).reply};
+ /** Ends one attempt's release: `accepted` is the reply the judge accepted (null for anything else). Shown text the
+  * accepted reply does not start with is withdrawn, then whatever is still to show is released. */
+ const settle=(live:FinalAnswerStream|null,attempt:number,accepted:string|null,reason:string)=>{
+  if(!live)return;
+  const end=live.finish(accepted);
+  if(end.retract){timing.retractions.push({attempt,reason:accepted===null?reason:'mismatch'});emit({kind:'retract',attempt});}
+  show(end.text);
+ };
 
  /** Runs the checks on a candidate reply; returns true when the turn may end with it. */
  const judge=(candidate:string,candidateMode:string|null,candidateSlot:string|null)=>{
   // "Prepared … for you to review and confirm" is admitted only when this turn issued a proposal (a prepared card).
   const results=checkReply(candidate,allowedPaths(),S.replyChecks.order,{question:options.question,prepared:issued.length>0});checks.push({attempt:checks.length+1,results});
-  const failed=results.find(result=>!result.ok);
+  const failed=results.find(result=>!result.ok);lastFailure=failed?.check??null;
   if(!failed){reply=candidate;mode=candidateMode;slot=candidateSlot;return true;}
   if(checkRetries<S.retry.replyCheck){checkRetries++;retries.push({step:steps,reason:failed.check});retryPending=true;
    messages.push({role:'system',content:S.retryNotes[failed.check]});return false;}
@@ -275,26 +319,47 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // S6a: the name step could not vouch for its output, so the words are not sent: the spec's fixed reply, no model call.
  else if(unnamed){reply=S.typedNames.failureReply;fallback=true;}
  else for(;;){
+  // AI-native S5: the person left, or the AI Centre was stopped: no further model step.
+  if(halted()){reply=S.replyChecks.fallbackReply;fallback=true;break;}
   const wallMs=Date.now()-startedMs;
   exhausted=steps>=S.budgets.maxSteps?'steps':inputTokens+outputTokens>=S.budgets.maxTotalTokens?'tokens':wallMs>=S.budgets.maxWallMs?'time':spendUsd>=S.budgets.maxSpendUsd?'spend':null;
   if(exhausted){reply=S.replyChecks.budgetReply;fallback=true;break;}
   const finalOnly=forceFinal||retryPending||steps===S.budgets.maxSteps-1;retryPending=false;
+  const request={messages,tools:finalOnly?[finalDeclaration]:declarations,toolChoice:S.offer.toolChoice,maxOutputTokens:S.budgets.maxOutputTokensPerCall,
+   signal:AbortSignal.timeout(Math.max(1,Math.min(S.budgets.callTimeoutMs,S.budgets.maxWallMs-wallMs)))} as const;
+  // AI-native S5: on a streamed surface every call is one release attempt. A client that cannot stream answers whole,
+  // and its reply is released at the end of the call through the same rule, so the surface sees the same events.
+  const live=surface?new FinalAnswerStream(S.offer.finalTool,releaseChecks):null,attempt=live?++attempts:0;
+  const call={step:steps+1,startMs:since(),responseMs:null as number|null,firstTokenMs:null as number|null,lastTokenMs:null as number|null};
+  let writing=false;
+  const writes=()=>{if(live&&!writing){writing=true;emit({kind:'progress',key:S.stream.progress.final});}};
   let response:ModelResponse;
-  try{response=await model.complete({messages,tools:finalOnly?[finalDeclaration]:declarations,toolChoice:S.offer.toolChoice,maxOutputTokens:S.budgets.maxOutputTokensPerCall,
-   signal:AbortSignal.timeout(Math.max(1,Math.min(S.budgets.callTimeoutMs,S.budgets.maxWallMs-wallMs)))});}
-  finally{steps++;}
+  try{response=live&&model.stream?await model.stream(request,event=>{
+    const at=since();
+    if(event.kind==='response'){call.responseMs??=at;return;}
+    call.firstTokenMs??=at;call.lastTokenMs=at;
+    if(event.kind==='tool_arguments'&&event.name===S.offer.finalTool)writes();
+    show(live.event(event));
+   }):await model.complete(request);}
+  finally{steps++;timing.modelCalls.push({...call,endMs:since()});}
   inputTokens+=response.usage.inputTokens;outputTokens+=response.usage.outputTokens;spendUsd+=response.usage.costUsd;
   const final=response.toolCalls.find(call=>call.name===S.offer.finalTool);
   if(final){
+   writes();
    let args:Record<string,unknown>|null=null;try{const parsed=JSON.parse(final.arguments||'{}');args=parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed:null;}catch{args=null;}
    // A final answer cut off at the output cap, or unreadable, is asked for once more (shorter) rather than shown blank.
    if((!args||response.finish==='length')&&blankRetries<S.retry.blankOrTruncated){blankRetries++;const reason=response.finish==='length'?'truncated':'blank';
+    settle(live,attempt,null,reason);
     retries.push({step:steps,reason});retryPending=true;messages.push({role:'system',content:S.retryNotes[reason]});continue;}
    const text=typeof args?.reply==='string'?args.reply:'';
-   if(judge(text,typeof args?.mode==='string'?args.mode:null,typeof args?.slot==='string'?args.slot:null))break;
+   const ended=judge(text,typeof args?.mode==='string'?args.mode:null,typeof args?.slot==='string'?args.slot:null);
+   settle(live,attempt,ended&&!fallback?text:null,lastFailure??'fallback');
+   if(ended)break;
    continue;
   }
-  if(!response.toolCalls.length){if(judge(response.content??'',null,null))break;continue;}
+  if(!response.toolCalls.length){const text=response.content??'',ended=judge(text,null,null);
+   settle(live,attempt,ended&&!fallback?text:null,lastFailure??'fallback');if(ended)break;continue;}
+  settle(live,attempt,null,'tool_calls');
   messages.push({role:'assistant',content:response.content,toolCalls:response.toolCalls});
   // Review M7: a response whose calls exceed the per-step or per-turn cap is not trusted at all. None of its calls
   // runs; each is answered as refused and counted, and the turn is forced to its final answer. Otherwise the calls
@@ -306,6 +371,8 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
   }
   turnCalls+=response.toolCalls.length;
   for(const call of response.toolCalls){
+   // AI-native S5: no tool call starts once the surface ended the turn; the loop ends it before the next step.
+   if(halted())break;
    const record=(status:TraceCall['status'],content:unknown,refusal?:string)=>{calls.push({step:steps,tool:call.name,status,argumentsDigest:argumentsDigest(call.arguments),...(refusal?{refusal}:{})});
     messages.push({role:'tool',toolCallId:call.id,content:fenceUntrusted(call.name,content,nonce)});};
    // On a final-only step nothing but final_answer was offered, so any other call is refused.
@@ -331,7 +398,11 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
     if(!handle||handle.callerKey!==callerKey){unknownHandle=true;break;}resolved[name]=handle.value;}
    if(unknownHandle){record('unknown_handle',{ok:false,message:'Use a handle exactly as an earlier result in this conversation turn gave it; never guess one.'});continue;}
    let run:Awaited<ReturnType<ToolBinding['run']>>;
+   // AI-native S5: a progress key for the kind of tool now running (spec.stream.progress.tools), never its name or input.
+   emit({kind:'progress',key:S.stream.progress.tools[binding.kind]});
+   const toolStarted=Date.now();
    try{run=await binding.run(resolved);}catch{record('error',{ok:false,message:'This source is unavailable for this request.'});continue;}
+   finally{timing.tools.push({step:steps,tool:binding.name,ms:Date.now()-toolStarted});}
    // Reads and suggest_action are disclosed under their declared entity; context tools (no entity) are swept. Spec v23: a
    // topic tool's result is disclosed under the entity of the topic its validated input names.
    const entity=binding.entityOf?binding.entityOf(resolved):binding.entity;
@@ -350,8 +421,7 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  }
 
  const shown=reply??S.replyChecks.fallbackReply;
- // S6a: a typed name's source is the spec's typedNames.source, permitted for the caller whose ledger holds it.
- const restoration=fallback||fixed?{reply:shown,restored:0,refused:[]}:restoreFigures(shown,ledger,callerKey,new Set([...offeredNames,S.typedNames.source]));
+ const restoration=fallback||fixed?{reply:shown,restored:0,refused:[]}:restoreFigures(shown,ledger,callerKey,permitted);
  // A routed turn ends with the contact route (a crisis turn: the safe message first, then the route). AI v2 W11: the
  // case route is asked about only now, on a routed turn; a failure keeps the contact route alone.
  const caseRoute=routed&&options.caseRouteAvailable?await options.caseRouteAvailable().then(value=>value===true,()=>false):false;
@@ -377,7 +447,11 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // another person) keeps the goal as it was. S6a: so does a turn whose words were not sent. The goal and the model-side
  // question are stored as typed (identifiers screened): names are replaced again, into that turn's ledger, each time
  // they are sent, because a placeholder means nothing outside the turn that issued it.
- const next=gate.privateReads&&!unnamed?advanced:{...advanced,goal:current.goal};
+ const advancedMemory=gate.privateReads&&!unnamed?advanced:{...advanced,goal:current.goal};
+ // AI-native S5 review: a turn that ended early (the person left, or the AI Centre was stopped) is not stored in the
+ // chat, so task memory does not advance either: the re-authorised memory is saved as it was, with none of this turn's
+ // goal, question or proposals. Read once more here, so a person who left during the last call counts.
+ const next=halted()?current:advancedMemory;
  await options.memory.save(next);
  const trace:TurnTrace=Object.freeze({kind:'teras.turn-trace',version:1,turnId:randomUUID(),conversationId:options.conversationId,startedAt:started.toISOString(),finishedAt:finished.toISOString(),
   spec:{version:S.version,digest:harnessSpecDigest()},model:{id:model.modelId},
@@ -385,7 +459,9 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
   gate:{privateReads:gate.privateReads,actions:gate.actions,reason},
   offered:[...offeredNames],calls,disclosure,
   privacy:{strict:privacy.strict,failed:privacy.failed,typeNames:privacy.releasedTypeNames.size,notice:privacyNotice},checks,retries,screening:Object.freeze({...screening,kinds:Object.freeze([...screening.kinds]),names:Object.freeze({...names,failed:unnamed})}),
-  budgets:{steps,inputTokens,outputTokens,spendUsd:Number(spendUsd.toFixed(6)),wallMs:Date.now()-startedMs,exhausted,refusedCalls},
+  budgets:{steps,inputTokens,outputTokens,spendUsd:Number(spendUsd.toFixed(6)),wallMs:Date.now()-startedMs,exhausted,refusedCalls,
+   timing:{streamed:surface!==null,firstEventMs:null,firstTextMs:timing.firstTextMs,replyCompleteMs:timing.replyCompleteMs,doneMs:null,
+    disconnected:timing.halt==='disconnected',stopped:timing.halt==='stopped',stopChecks:0,retractions:timing.retractions,modelCalls:timing.modelCalls,tools:timing.tools}},
   restoration:{restored:restoration.restored,refused:restoration.refused},memory:memoryResult,
   outcome:{mode,slot,suggestion:suggestion?.action??null,openProposals:next.openProposals.length,fallback}});
  return Object.freeze({reply:personReply,personTurn,modelTurn,mode,slot,suggestion,proposals:next.openProposals,reads:Object.freeze(reads),trace,memory:next,caseRoute,privacyNotice});

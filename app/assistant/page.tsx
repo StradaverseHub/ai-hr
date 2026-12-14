@@ -277,7 +277,7 @@ export default async function AssistantPage({
           </aside>
           <div data-ask-conversation className="flex min-h-0 min-w-0 flex-col">
             <AskChatHeader/>
-            <WorkspaceConversation key={scopeReset+':'+(sp.e??'')+':'+(sp.chat&&!sp.e?'chat-'+sp.chat:'')+':'+(sp.chatReset??'')} fullHeight fill acceptCommandBar resetKey={(sp.chatReset??'')+':'+scopeReset} fileImport={(s.roles??[]).some(role=>role==='hr_admin'||role==='super_admin')} chatImport={chatImport} tasks={tasks}
+            <WorkspaceConversation key={scopeReset+':'+(sp.e??'')+':'+(sp.chat&&!sp.e?'chat-'+sp.chat:'')+':'+(sp.chatReset??'')} fullHeight fill acceptCommandBar streamReplies resetKey={(sp.chatReset??'')+':'+scopeReset} fileImport={(s.roles??[]).some(role=>role==='hr_admin'||role==='super_admin')} chatImport={chatImport} tasks={tasks}
               initialTurns={initialTurns} acceptHandoff={!sp.e&&!sp.chat} historyReadOnly={Boolean((sp.e&&!selectedChat?.resume)||(storedChat&&!storedResume))} initialResume={selectedChat?.resume??storedResume} historyTailId={sp.e} olderCursor={selectedChat?.olderCursor??undefined}/>
             {/* Phones: the column is a drawer, so its footer also sits under the composer and Your data and privacy
                 stays within two clicks of every AI Centre page. */}

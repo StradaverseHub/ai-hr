@@ -16,6 +16,7 @@ import {preparePrivateAiTask,withAiRunObserver} from '../ai-governance';
 import type {HarnessMessage,ModelClient,ModelRequest,ModelResponse,ModelStreamEvent} from '../harness/model-client';
 import {HARNESS_SPEC} from '../harness/spec';
 
+const STREAM_LIMITS=Object.freeze({firstTokenMs:HARNESS_SPEC.stream.firstTokenMs,idleMs:HARNESS_SPEC.stream.idleMs});
 export type ModelClientTotals={calls:number;inputTokens:number;outputTokens:number;cachedInputTokens:number;costUsd:number};
 
 /** The harness message in the contract's exact shape (an assistant message always lists its tool calls). */
@@ -46,7 +47,8 @@ export function gatewayModelClient(configuration:ResolvedAiConfig,totals:ModelCl
   try{
    if(prepared.operation!=='conversation')throw new Error('The prepared AI request could not be confirmed.');
    lastCredits=0;totals.calls++;
-   const result=onEvent?await converseStream(prepared.configuration,prepared.args,event=>onEvent(harnessEvent(event))):await converse(prepared.configuration,prepared.args);
+   // Spec v34: the streamed call's first-token and idle limits are the harness spec's.
+   const result=onEvent?await converseStream(prepared.configuration,prepared.args,event=>onEvent(harnessEvent(event)),STREAM_LIMITS):await converse(prepared.configuration,prepared.args);
    totals.inputTokens+=result.usage.inputTokens;totals.outputTokens+=result.usage.outputTokens;totals.cachedInputTokens+=result.usage.cachedInputTokens;totals.costUsd+=lastCredits;
    return{content:result.text||null,
     toolCalls:result.toolCalls.map(call=>({id:call.id,name:call.name,arguments:call.input===undefined?'':JSON.stringify(fromStrictArguments(declared.get(call.name),call.input))})),

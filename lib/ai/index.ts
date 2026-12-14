@@ -34,6 +34,7 @@ import {
   type ConverseArgs,
   type ConverseResult,
   type ConverseStreamEvent,
+  type ConverseStreamLimits,
   type GenerateArgs,
   type ResolvedAiConfig,
 } from './types';
@@ -52,6 +53,7 @@ export type {
   ConverseArgs,
   ConverseResult,
   ConverseStreamEvent,
+  ConverseStreamLimits,
 } from './types';
 export { PROVIDERS, PROVIDER_META, isProvider, defaultModelFor, envFallbackConfig, hasEnvFallback } from './registry';
 export { isSecretStorable, SecretConfigError } from './crypto';
@@ -172,16 +174,20 @@ export async function converse(cfg: ResolvedAiConfig, args: ConverseArgs): Promi
  * carrier has no streamed profile (a refused admission makes no reservation and no provider call, and leaves the
  * one-use privacy binding unused). The caller treats both deliveries alike.
  */
-export async function converseStream(cfg: ResolvedAiConfig, args: ConverseArgs, onEvent: (event: ConverseStreamEvent) => void): Promise<ConverseResult> {
+export async function converseStream(cfg: ResolvedAiConfig, args: ConverseArgs, onEvent: (event: ConverseStreamEvent) => void, limits?: ConverseStreamLimits): Promise<ConverseResult> {
   if (typeof onEvent !== 'function') throw new AiGatewayError('The AI stream could not be confirmed.');
-  try { return await exchange(cfg,args,onEvent); }
+  // The adapter clamps both into the call's own timeout; anything that is not a pair of whole milliseconds is refused.
+  if (limits !== undefined && !(limits && Number.isSafeInteger(limits.firstTokenMs) && Number.isSafeInteger(limits.idleMs) && limits.firstTokenMs > 0 && limits.idleMs > 0))
+    throw new AiGatewayError('The AI stream could not be confirmed.');
+  const timing = limits === undefined ? undefined : Object.freeze({ firstTokenMs: limits.firstTokenMs, idleMs: limits.idleMs });
+  try { return await exchange(cfg,args,onEvent,timing); }
   catch (error) {
     if (error instanceof AiAdmissionRefusal && error.code === 'spend_capability_unavailable' && adapterFor(cfg.provider).converseStream) return exchange(cfg,args,null);
     throw error;
   }
 }
 
-async function exchange(cfg: ResolvedAiConfig, args: ConverseArgs, onEvent: ((event: ConverseStreamEvent) => void) | null): Promise<ConverseResult> {
+async function exchange(cfg: ResolvedAiConfig, args: ConverseArgs, onEvent: ((event: ConverseStreamEvent) => void) | null, limits?: ConverseStreamLimits): Promise<ConverseResult> {
   cfg=captureAiConfig(cfg);
   args=captureConversationInput(args);
   const adapter = adapterFor(cfg.provider);
@@ -197,7 +203,7 @@ async function exchange(cfg: ResolvedAiConfig, args: ConverseArgs, onEvent: ((ev
    return withProviderEgressDispatch(cfg,{operation:'conversation',inputDigest},async()=>{let terminalObserved=false;const terminal:{usage:AiRunObservation['usage']}={usage:null};const request={...args,...(cfg.provider==='openrouter'?{onObservation:(observation:AiRunObservation)=>{
    terminalObserved=true;terminal.usage=observation.usage;observe?.(observation);if(observation.usage)record(observation.usage);
   }}:{}),maxTokens:args.maxTokens??2048,timeoutMs:args.timeoutMs??120_000};
-  const result=stream?await stream.adapter(cfg,request,stream.onEvent):await adapter.converse!(cfg,request);
+  const result=stream?await stream.adapter(cfg,request,stream.onEvent,limits):await adapter.converse!(cfg,request);
   if(terminalObserved){const usage=terminal.usage,reported=result.usageReported===true;if(reported?(!usage||usage.inputTokens!==result.usage.inputTokens||usage.outputTokens!==result.usage.outputTokens||usage.cachedInputTokens!==result.usage.cachedInputTokens):usage!==null)throw new AiGatewayError('The AI provider usage could not be confirmed.');}
   // A charged-but-rejected completion may never return. Actual terminal usage is already recorded
   // by the trusted adapter callback; do not double-record successful OpenRouter counters.

@@ -1016,6 +1016,17 @@
       "privacy": {
         "strict": "“Jangan hantar sebarang nama kepada AI” dihidupkan, jadi tiada nama dihantar kepada AI untuk jawapan ini: nama orang dan nama jenis cuti, tuntutan dan item gaji telah digantikan dengan pemegang tempat. Nama yang dipaparkan di sini diisi semula pada skrin ini sahaja.",
         "unavailable": "Tetapan privasi tidak dapat disemak, jadi tiada nama dihantar kepada AI untuk jawapan ini: nama orang dan nama jenis cuti, tuntutan dan item gaji telah digantikan dengan pemegang tempat. Nama yang dipaparkan di sini diisi semula pada skrin ini sahaja."
+      },
+      "stream": {
+        "progress": {
+          "reading": "Membaca soalan anda",
+          "looking_up": "Mencari rekod",
+          "checking": "Menyemak panduan",
+          "preparing": "Menyediakan permohonan",
+          "writing": "Menulis jawapan"
+        },
+        "retracted": "Menyemak jawapan sekali lagi…",
+        "interrupted": "Sambungan terputus. Sila tanya sekali lagi."
       }
     },
     "autonomy": {
