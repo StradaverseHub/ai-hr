@@ -208,11 +208,14 @@ describe('d2736b4c part 2 — the list checks and the company scope', () => {
     expect((await refusal(save(onlyB, changeA, basisOf(afterB)))).code).toBe('scope');
     const removeA = asDrafts(afterB).slice(1);
     expect((await refusal(save(onlyB, removeA, basisOf(afterB)))).code).toBe('scope');
-    // Insert path: a new rule naming company A fails the insert's WITH CHECK (42501).
-    const addA = [...asDrafts(afterB), { ...rule(5, [b.companyId], { departmentIds: [b.deptB] }) }];
-    expect((await refusal(save(onlyB, addA, basisOf(afterB)))).code).toBe('scope');
-    const addBoth = [...asDrafts(afterB), { ...rule(5, [b.companyId, companyB], { departmentIds: [deptB1] }) }];
-    expect((await refusal(save(onlyB, addBoth, basisOf(afterB)))).code).toBe('scope');
+    // Insert path: a new rule naming a company B does not administer fails the insert's WITH CHECK (42501). A third
+    // company with no rules yet, so the list checks (a rule for everyone above) pass and row security decides.
+    const [c3] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Fictional Third Sdn Bhd' }).returning({ id: schema.company.id });
+    const addOther = [...asDrafts(afterB), { ...rule(5, [c3.id]) }];
+    expect((await refusal(save(onlyB, addOther, basisOf(afterB)))).code).toBe('scope');
+    // And alongside a change B may make (its own rule moved down): the whole save rolls back.
+    const mixed = asDrafts(afterB).map((d) => (d.priority === 4 ? { ...d, priority: 7 } : d));
+    expect((await refusal(save(onlyB, [...mixed, { ...rule(6, [c3.id, companyB], { departmentIds: [deptB1] }) }], basisOf(afterB)))).code).toBe('scope');
     expect(await currentRules(), 'every refused save rolled back').toEqual(afterB);
     // Row security refuses the same write made directly.
     const refused = await withTenant(onlyB, (tx) => tx.update(schema.leaveApprovalRule).set({ supersededAt: sql`now()` })
