@@ -2,10 +2,10 @@
  * No DB owner access, cookies/auth bypass, provider call, fixture mutation or extra browser context.
  */
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {wholeSystemOrgRoster} from './fixture-workload.mjs';
+import { readFilledCatalog } from '../organisation-names/filled-catalog.mjs';
 
 const orgOrigin='https://localhost:3443';
 
@@ -16,7 +16,7 @@ export async function exerciseOrgExplorer({page,user,fixture,report,save,phase})
  const known=new Map(cohort.map(actor=>[actor.employmentId,actor]));
  const rewardMember=cohort.find(actor=>actor.role==='reward-fixture');
  const companyIds=fixture.tenants[user.tenant].companies.map(company=>company.companyId).sort();
- const catalog=locale=>JSON.parse(readFileSync(new URL(`../../messages/${locale}.json`,import.meta.url),'utf8'));
+ const catalog=locale=>readFilledCatalog(new URL(`../../messages/${locale}.json`,import.meta.url));
  const results=[];let stage='navigation',locale='en';
  const explorer=()=>page.locator('[data-org-explorer]');
  const picker=page.locator('[data-company-switcher]');

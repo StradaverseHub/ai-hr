@@ -76,7 +76,7 @@
       },
       "on": "On",
       "off": "Off",
-      "stopped": "Stopped by the company stop switch",
+      "stopped": "Stopped by the [[legalEntity.oneLower]] stop switch",
       "turnOn": "Turn on",
       "turnOff": "Turn off",
       "never": "Not run yet",
@@ -90,10 +90,10 @@
       "changedRate": "{rate} ({count, plural, one {# card} other {# cards}})",
       "sponsorUnnamed": "An administrator",
       "noSponsor": "None while off",
-      "pausedIn": "{count, plural, one {Paused in # company} other {Paused in # companies}}",
+      "pausedIn": "{count, plural, one {Paused in # [[legalEntity.oneLower]]} other {Paused in # [[legalEntity.otherLower]]}}",
       "saved": "Saved.",
-      "switchNote": "Switching a loop on or off applies to every company in the group, and whoever switches it on becomes its sponsor. Pause it for one company on its own page.",
-      "switchNoteCompany": "Only a group administrator switches loops on or off. You can pause a loop for your companies on its own page.",
+      "switchNote": "Switching a loop on or off applies to every [[legalEntity.oneLower]] in the group, and whoever switches it on becomes its sponsor. Pause it for one [[legalEntity.oneLower]] on its own page.",
+      "switchNoteCompany": "Only a group administrator switches loops on or off. You can pause a loop for your [[legalEntity.otherLower]] on its own page.",
       "cap": "Pay, employment status, system access and discipline stay at Prepare: a person always decides.",
       "errors": {
         "invalid": "That change was not understood.",
@@ -117,7 +117,7 @@
           "verify": "Closed when a decision is recorded. A new end date with no decision reopens it."
         },
         "loop_payroll_inputs": {
-          "detect": "From the start of the payroll period to the cut-off, at each company's interval: timesheets, overtime, leave, claims, joiners and leavers, bank and statutory details, pay changes and payroll set-up.",
+          "detect": "From the start of the payroll period to the cut-off, at each [[legalEntity.oneLower]]'s interval: timesheets, overtime, leave, claims, joiners and leavers, bank and statutory details, pay changes and payroll set-up.",
           "diagnose": "Each check's open, waiting and to-review items, read from the owner of each.",
           "prepare": "A case for payroll administrators on the Payroll cycle page, and a Today card in the last 7 days before the cut-off. Each check links to the page where it is fixed.",
           "verify": "Done when nothing is open or waiting before the cut-off. A new blocker before the cut-off reopens it."
@@ -141,7 +141,7 @@
           "verify": "Closed when a renewed expiry date is recorded. An expiry moved back into the window reopens it."
         },
         "loop_salary_payroll": {
-          "detect": "After the cut-off, each company's runs for the month: salary, bonus and off-cycle. A run not yet started is prepared for HR to start.",
+          "detect": "After the cut-off, each [[legalEntity.oneLower]]'s runs for the month: salary, bonus and off-cycle. A run not yet started is prepared for HR to start.",
           "diagnose": "The 11 anomaly checks, the change against last month by cause, net-swing flags, statutory rule versions and the bank file against net pay.",
           "prepare": "A case per run for payroll administrators, and a flag per person for payroll HR to mark expected or a real problem. It never runs, approves or closes payroll.",
           "verify": "Done when a person has closed the run and the bank file matches. A run reopened after close reopens it."
@@ -155,11 +155,11 @@
         "noSpend": "No AI spend: these loops use rules only, never a model."
       },
       "openWaiting": "{open} open · {waiting} waiting",
-      "companySettings": "Company settings",
+      "companySettings": "[[legalEntity.one]] settings",
       "pause": {
-        "title": "Pause for a company",
-        "help": "A paused loop neither runs nor shows its cards in that company. Switching it off stops it everywhere.",
-        "none": "You administer no company here.",
+        "title": "Pause for a [[legalEntity.oneLower]]",
+        "help": "A paused loop neither runs nor shows its cards in that [[legalEntity.oneLower]]. Switching it off stops it everywhere.",
+        "none": "You administer no [[legalEntity.oneLower]] here.",
         "paused": "Paused",
         "running": "Running",
         "pause": "Pause",
@@ -203,11 +203,11 @@
         "confirm": "It changes no record: it prepares a card and a person confirms on the usual page.",
         "scope": "It reads only what its sponsor may see, and stops if the sponsor loses administrator access.",
         "model": "It calls no AI model.",
-        "cap": "At most 200 new cards a night for each company."
+        "cap": "At most 200 new cards a night for each [[legalEntity.oneLower]]."
       },
       "owner": {
         "title": "Who answers for it",
-        "agent": "Agent: the {name} loop, run as the company's agent principal",
+        "agent": "Agent: the {name} loop, run as the [[legalEntity.oneLower]]'s agent principal",
         "sponsor": "Sponsor: {name}",
         "noSponsor": "No sponsor while it is off",
         "note": "The sponsor is the group administrator who switched it on. Every run is recorded with its rule version."
@@ -223,17 +223,17 @@
     "capacity": {
       "title": "HR capacity",
       "descriptionCompany": "What AI Centre did for the HR team of {company}, measured against its own baseline.",
-      "descriptionAll": "What AI Centre did for the HR teams of the companies you administer, each measured against its own baseline.",
+      "descriptionAll": "What AI Centre did for the HR teams of the [[legalEntity.otherLower]] you administer, each measured against its own baseline.",
       "periodLabel": "Period",
       "periods": {
         "last30": "Last 30 days",
         "quarter": "This quarter",
         "year": "This year"
       },
-      "companyLabel": "Company",
-      "allCompanies": "All your companies ({count})",
+      "companyLabel": "[[legalEntity.one]]",
+      "allCompanies": "All your [[legalEntity.otherLower]] ({count})",
       "show": "Show",
-      "noCompanies": "You do not administer any company yet.",
+      "noCompanies": "You do not administer any [[legalEntity.oneLower]] yet.",
       "hours": "{hours} h",
       "minutes": "{minutes} min",
       "items": {
@@ -274,29 +274,29 @@
         "noWork": "No work done in this period yet.",
         "notInBaseline": "Not in the baseline",
         "withoutBaseline": "{count, plural, one {# done where the baseline has no minutes for it} other {# done where the baseline has no minutes for them}}",
-        "averaged": "Where your companies' baselines differ, the manual time each is their average, weighted by the work done."
+        "averaged": "Where your [[legalEntity.otherLower]]' baselines differ, the manual time each is their average, weighted by the work done."
       },
       "method": {
         "summary": "How it's measured: hours freed = work done × your own manual time per item (measured from the event log before Autopilot) − the time people spent reviewing. Nothing is estimated from industry averages.",
         "link": "Full method",
         "work": "Work done: every loop card a person completed in the period, every employee question AI Centre answered, and every action AI Centre prepared that a person confirmed. Payroll errors caught are anomaly findings fixed before the payroll run closed; they are counted, not turned into hours.",
-        "baseline": "Your manual time each comes from your baseline: a period before Autopilot started in the company. For missed clock-outs and missing employee data, the event log measures the staff actions per case in that period (attendance corrections and profile changes), and your minutes per staff action turn them into time. For other work, it is the minutes you entered. A company without a baseline counts its work as done, freeing no time.",
+        "baseline": "Your manual time each comes from your baseline: a period before Autopilot started in the [[legalEntity.oneLower]]. For missed clock-outs and missing employee data, the event log measures the staff actions per case in that period (attendance corrections and profile changes), and your minutes per staff action turn them into time. For other work, it is the minutes you entered. A [[legalEntity.oneLower]] without a baseline counts its work as done, freeing no time.",
         "review": "Review time: for each item, the time between AI Centre preparing it and a person confirming it, up to {cap} minutes and never more than the item's own manual time. A longer gap means the item waited, not that someone worked on it. A loop records the confirmation when it next checks, so most items count the full allowance: the ledger under-states the time freed rather than over-states it. Answered questions have no review step.",
-        "arithmetic": "Hours freed = work done × your manual time each − review time, per company with its own baseline, then added up. A working day is {hours} hours.",
-        "access": "HR and group administrators see this for the companies they administer. Question and confirmed-action counts come from AI Centre's outcome records, which only group administrators may read across people, so other administrators do not see them.",
+        "arithmetic": "Hours freed = work done × your manual time each − review time, per [[legalEntity.oneLower]] with its own baseline, then added up. A working day is {hours} hours.",
+        "access": "HR and group administrators see this for the [[legalEntity.otherLower]] they administer. Question and confirmed-action counts come from AI Centre's outcome records, which only group administrators may read across people, so other administrators do not see them.",
         "records": "Every figure comes from the records: loop cards, outcome records and payroll anomaly findings, read with your own access. Nothing is estimated from industry averages."
       },
       "baseline": {
         "set": "Set baseline",
         "notSet": "Baseline not set",
         "notSetBody": "Hours freed are measured against your own manual time before Autopilot started. Set the baseline to see them; the event log measures what it can, and you add the minutes it cannot know.",
-        "missingSome": "{count, plural, one {# company has no baseline yet, so its work counts as done without freeing time.} other {# companies have no baseline yet, so their work counts as done without freeing time.}}",
+        "missingSome": "{count, plural, one {# [[legalEntity.oneLower]] has no baseline yet, so its work counts as done without freeing time.} other {# [[legalEntity.otherLower]] have no baseline yet, so their work counts as done without freeing time.}}",
         "setFor": "Set the baseline for {company}",
         "saved": "Baseline saved (version {version}).",
         "errors": {
           "invalid": "Enter minutes as a number up to {max}, with at most one decimal, or leave the field blank.",
           "empty": "Enter at least one figure, or your minutes per staff action where the event log can measure the work.",
-          "not_administrator": "You can only set the baseline of a company you administer.",
+          "not_administrator": "You can only set the baseline of a [[legalEntity.oneLower]] you administer.",
           "conflict": "Someone saved a baseline at the same time. Try again.",
           "failed": "The baseline could not be saved. Try again."
         }
@@ -338,7 +338,7 @@
         "estimateLabel": "Estimated with the stored baseline’s {minutes} minutes per staff action, not a measurement.",
         "minutesFromBaseline": "Hours are estimated from {company}’s stored baseline: {minutes} minutes per staff action.",
         "minutesNoBaseline": "Set {company}’s baseline to estimate hours: its minutes per staff action are the only minutes used here.",
-        "minutesSeveral": "These figures cover every company you administer, so no hours are estimated: a company’s stored baseline describes that company only.",
+        "minutesSeveral": "These figures cover every [[legalEntity.oneLower]] you administer, so no hours are estimated: a [[legalEntity.oneLower]]’s stored baseline describes that [[legalEntity.oneLower]] only.",
         "limitHours": "Hours appear only from a stored baseline’s minutes per staff action, never as a headcount. No savings are claimed until an agent runs and the before-and-after is measured.",
         "setBaseline": "Set the baseline for {company}"
       }
@@ -361,7 +361,7 @@
     },
     "descriptions": {
       "workers": "Every automated worker, grouped by what it does, with its switch and what it did last.",
-      "setup": "Whether the AI can run for your company, and how the assistant is offered.",
+      "setup": "Whether the AI can run for your [[legalEntity.oneLower]], and how the assistant is offered.",
       "spend": "Allowances, spending, the model provider and recent model calls.",
       "buildList": "Agent capabilities ranked by the handling they would take off HR, measured from your records, with the complete export. For group administrators."
     },
@@ -380,7 +380,7 @@
         "prepared": "Prepared for you",
         "preparedHelp": "Requests the assistant prepares for you wait on their review page until you confirm them. Open a saved chat in Ask to return to one.",
         "findings": "For your information",
-        "findingsHelp": "Findings the system's own checks raised for your company."
+        "findingsHelp": "Findings the system's own checks raised for your [[legalEntity.oneLower]]."
       },
       "empty": "Nothing is waiting for you.",
       "emptyHelp": "When an approval or a finding needs you, it appears here.",
@@ -421,13 +421,13 @@
       "approvalAuthority": "You are the assigned approver",
       "approvalRead": "The request, read by its own module as you",
       "noModel": "None. This item comes from the module itself.",
-      "findingAuthority": "Your company's switch for this check",
+      "findingAuthority": "Your [[legalEntity.oneLower]]'s switch for this check",
       "findingRead": "Records in your administration scope",
       "findingModel": "None for the finding. Plain-language wording, where switched on, is shown on its page."
     },
     "insights": {
       "title": "Insights",
-      "description": "HR capacity and AI quality, for the companies you administer."
+      "description": "HR capacity and AI quality, for the [[legalEntity.otherLower]] you administer."
     },
     "jobs": {
       "title": "Delegated jobs",
@@ -435,7 +435,7 @@
       "leadStrong": "Nothing is delegated unless you choose to.",
       "lead": "A delegated job lets an AI worker do one named job for you, within what you can already do, until its end date. You can stop it at any time, and so can your administrator.",
       "none": "You have no delegated jobs.",
-      "noneHelp": "Delegated jobs are not available for your company yet. When your company allows a job type, you can delegate it here.",
+      "noneHelp": "Delegated jobs are not available for your [[legalEntity.oneLower]] yet. When your [[legalEntity.oneLower]] allows a job type, you can delegate it here.",
       "neverTitle": "Never delegable",
       "neverHelp": "These always need a person, whatever the settings.",
       "never": {
@@ -550,7 +550,7 @@
         "s1Quote": "“Can I take Friday off?”",
         "s2": "The guard checks first",
         "s2Body": "Before any model sees the question, code checks it.",
-        "s2c1": "AI is on for this company",
+        "s2c1": "AI is on for this [[legalEntity.oneLower]]",
         "s2c2": "Within today's allowance",
         "s2c3": "Not a sensitive topic",
         "s2c4": "About Aina's own records only",
@@ -566,7 +566,7 @@
         "s5": "A capability prepares",
         "s5Body": "The leave preparer asks the leave service to check the request. Nothing has changed yet, and the model computes no figure.",
         "s6": "The system of record decides",
-        "s6Body": "The leave service checks the request against the company's current rule version. Only here are days and money calculated.",
+        "s6Body": "The leave service checks the request against the [[legalEntity.oneLower]]'s current rule version. Only here are days and money calculated.",
         "s6c1": "Balance covers the request",
         "s6c2": "No overlap with other leave",
         "s6c3": "Not a public holiday",
@@ -577,7 +577,7 @@
         "s8Mark": "Confirmed by Aina"
       },
       "jobs": {
-        "k1": "The company allows a job",
+        "k1": "The [[legalEntity.oneLower]] allows a job",
         "k1Body": "An administrator chooses which jobs may be delegated at all, with limits. By default none are.",
         "k2": "A person delegates it",
         "k2Body": "Within their own authority, for a set period, with limits and a choice of notifications.",
@@ -608,7 +608,7 @@
         "n6": "Send identity numbers to a provider",
         "n6Body": "IC, passport, bank and tax numbers never leave."
       },
-      "adminLink": "See what is switched on for your company",
+      "adminLink": "See what is switched on for your [[legalEntity.oneLower]]",
       "walkthroughLink": "Follow a request through the AI, step by step",
       "figureCaption": "Exploded view · like a watch movement",
       "parts": {
@@ -665,22 +665,22 @@
       },
       "authority": {
         "requester": "The person asking",
-        "agent_principal": "The company's switch, as the agent principal",
+        "agent_principal": "The [[legalEntity.oneLower]]'s switch, as the agent principal",
         "mandate": "A person's delegated job"
       },
       "mandates": "{active} of {total} delegated jobs active",
       "on": "On",
       "off": "Off",
-      "stopped": "Stopped by the company stop switch",
+      "stopped": "Stopped by the [[legalEntity.oneLower]] stop switch",
       "unattributed": "On, but not attributed to an administrator, so it does not run",
-      "stopPending": "Cannot check the company stop switch yet",
+      "stopPending": "Cannot check the [[legalEntity.oneLower]] stop switch yet",
       "turnOn": "Turn on",
       "turnOff": "Turn off",
       "switchOwner": {
         "tenant_setting": "Change on the feature switches",
         "ai_provider": "Change on the feature switches",
         "job_type": "Manage recurring work types",
-        "worker_control": "Switched here, for every company in the group"
+        "worker_control": "Switched here, for every [[legalEntity.oneLower]] in the group"
       },
       "never": "Never",
       "accepted": "{rate} accepted",
@@ -776,8 +776,8 @@
       },
       "youDecide": "This is advice. You decide on the request's own page.",
       "unavailable": {
-        "switched_off": "Recommendations are switched off for your company.",
-        "stopped": "Recommendations are paused by the company stop switch.",
+        "switched_off": "Recommendations are switched off for your [[legalEntity.oneLower]].",
+        "stopped": "Recommendations are paused by the [[legalEntity.oneLower]] stop switch.",
         "not_registered": "Recommendations are not available.",
         "no_login": "Recommendations need your own sign-in.",
         "not_assigned": "This request is not assigned to you.",
@@ -989,7 +989,7 @@
         "product_destinations": "product pages",
         "available_actions": "available actions",
         "setup_readiness": "setup status",
-        "company_setup": "company setup",
+        "company_setup": "[[legalEntity.oneLower]] setup",
         "explain_leave_entitlement": "the entitlement calculation",
         "explain_payslip_statutory": "the statutory calculation",
         "explain_attendance_day": "the attendance calculation",
@@ -1002,11 +1002,11 @@
       "errors": {
         "invalid_question": "Please ask a question of up to 2,000 characters.",
         "continuation_invalid": "This conversation can no longer continue. Start a new chat.",
-        "not_configured": "No AI provider is set up for your company. Ask your administrator.",
-        "provider_not_compliant": "Your company's AI provider is not set up for zero data retention and no training, so the AI Centre cannot answer. Ask your administrator.",
+        "not_configured": "No AI provider is set up for your [[legalEntity.oneLower]]. Ask your administrator.",
+        "provider_not_compliant": "Your [[legalEntity.oneLower]]'s AI provider is not set up for zero data retention and no training, so the AI Centre cannot answer. Ask your administrator.",
         "budget_daily": "You have reached today's question limit. Try again tomorrow.",
-        "budget_monthly": "Your company has reached this month's AI limit.",
-        "ai_control": "The AI is paused or limited for you or your company right now.",
+        "budget_monthly": "Your [[legalEntity.oneLower]] has reached this month's AI limit.",
+        "ai_control": "The AI is paused or limited for you or your [[legalEntity.oneLower]] right now.",
         "protected_input": "This question could not be sent safely. Try asking it another way.",
         "provider_error": "The AI Centre could not answer just now. Please try again."
       },
@@ -1022,13 +1022,13 @@
       "levelNumber": "Level {n} · {level}",
       "levelOnly": "Level {n}",
       "summaryNamed": "{level} · {companies}",
-      "summaryCount": "{level} · {count, plural, one {# company} other {# companies}}",
-      "companiesTitle": "Level in each company",
-      "companiesHelp": "Each company has its own level. A loop moves up one level at a time, with evidence, and can be moved back down at any time.",
-      "capped": "Pay, employment status, system access, discipline and statutory filing stay at Prepare in every company: a person always decides.",
-      "stayPrepare": "This loop stays at Prepare in every company: a person always decides.",
+      "summaryCount": "{level} · {count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}",
+      "companiesTitle": "Level in each [[legalEntity.oneLower]]",
+      "companiesHelp": "Each [[legalEntity.oneLower]] has its own level. A loop moves up one level at a time, with evidence, and can be moved back down at any time.",
+      "capped": "Pay, employment status, system access, discipline and statutory filing stay at Prepare in every [[legalEntity.oneLower]]: a person always decides.",
+      "stayPrepare": "This loop stays at Prepare in every [[legalEntity.oneLower]]: a person always decides.",
       "noActor": "This loop may go above Prepare, but its automatic step is not built yet, so it stays at Prepare for now.",
-      "noCompanies": "You administer no company here.",
+      "noCompanies": "You administer no [[legalEntity.oneLower]] here.",
       "changedBy": "Set by {name} on {date}",
       "changedAuto": "Moved down by itself on {date}",
       "anAdministrator": "an administrator",
@@ -1201,7 +1201,7 @@
         "dropBackValue": "Over 1% changed in 7 days (fixed)",
         "currentLimits": "At most {count} a night, undo for {days} days, only when: {condition}.",
         "noLimits": "At this level it changes no record, so there are no limits to set.",
-        "capNote": "Pay, employment status, system access and discipline can never go above Prepare, in any company. A person always decides those.",
+        "capNote": "Pay, employment status, system access and discipline can never go above Prepare, in any [[legalEntity.oneLower]]. A person always decides those.",
         "submit": "Promote to Level {n} in {company}",
         "notYet": "Not yet",
         "moveDown": "Move down to {level}",
@@ -1216,16 +1216,16 @@
         "errors": {
           "invalid": "That change was not understood.",
           "refused": "Only a group administrator can change a loop's level.",
-          "capped": "This loop stays at Prepare in every company.",
+          "capped": "This loop stays at Prepare in every [[legalEntity.oneLower]].",
           "no_actor": "This loop's automatic step is not built yet.",
           "not_next_level": "A loop moves up one level at a time.",
           "certificate": "Not every requirement is met, so it was not promoted.",
           "changed": "The level changed since you opened this page. Check it again.",
           "unchanged": "It is already at that level.",
-          "not_found": "That company or loop was not found.",
+          "not_found": "That [[legalEntity.oneLower]] or loop was not found.",
           "failed": "The change could not be saved. Try again.",
           "raise_needs_promotion": "Raising a limit needs a promotion.",
-          "not_acting": "The loop is not above Prepare in this company."
+          "not_acting": "The loop is not above Prepare in this [[legalEntity.oneLower]]."
         },
         "rosterEndNote": "With the roster-end condition, the clock-out is set to the roster end, the employee is told and can undo it, and the fix never creates overtime.",
         "maxPerNightRequests": "Most requests per night",
@@ -1266,13 +1266,13 @@
     },
     "payrollCycle": {
       "title": "Payroll cycle: {month}",
-      "description": "Three loops carry each company's payroll from inputs to audit.",
+      "description": "Three loops carry each [[legalEntity.oneLower]]'s payroll from inputs to audit.",
       "headerOne": "Cut-off {cutOff} · pay day {payDay} · EPF, SOCSO, EIS and PCB due {due}.",
-      "headerGroup": "EPF, SOCSO, EIS and PCB due {due}. Each company keeps its own cut-off and pay day.",
-      "company": "Company",
-      "allCompanies": "{count, plural, one {All # company} other {All # companies}}",
+      "headerGroup": "EPF, SOCSO, EIS and PCB due {due}. Each [[legalEntity.oneLower]] keeps its own cut-off and pay day.",
+      "company": "[[legalEntity.one]]",
+      "allCompanies": "{count, plural, one {All # [[legalEntity.oneLower]]} other {All # [[legalEntity.otherLower]]}}",
       "show": "Show",
-      "noCompanies": "You administer no company here.",
+      "noCompanies": "You administer no [[legalEntity.oneLower]] here.",
       "loopsLabel": "Payroll loops in order",
       "backToCycle": "Payroll cycle",
       "checks": {
@@ -1312,7 +1312,7 @@
       "salary": {
         "title": "2 · Salary payroll loop",
         "done": "Done when each run is checked, approved by a person, closed and the bank file matches.",
-        "note": "Pay is calculated only by the payroll service. This loop stays at Prepare in every company: it checks and prepares, and a person approves and closes.",
+        "note": "Pay is calculated only by the payroll service. This loop stays at Prepare in every [[legalEntity.oneLower]]: it checks and prepares, and a person approves and closes.",
         "open": "Open Salary payroll loop",
         "state": {
           "before_cut_off": "Starts at cut-off",
@@ -1325,7 +1325,7 @@
           "off": "Off"
         },
         "rows": {
-          "run": "Run each company's payroll",
+          "run": "Run each [[legalEntity.oneLower]]'s payroll",
           "change": "Change vs last month, per person",
           "anomalies": "{count} anomaly checks",
           "rules": "EPF, SOCSO, EIS, PCB on current rules",
@@ -1373,9 +1373,9 @@
         "closed": "Closed"
       },
       "byCompany": {
-        "title": "Each company",
+        "title": "Each [[legalEntity.oneLower]]",
         "columns": {
-          "company": "Company",
+          "company": "[[legalEntity.one]]",
           "preSalary": "Pre-salary",
           "salary": "Salary payroll",
           "audit": "Audit"
@@ -1441,9 +1441,9 @@
       "salaryPage": {
         "title": "Salary payroll loop: {month}",
         "description": "Each run's checks as the loop last recorded them. A person runs, approves and closes payroll on the payroll workbench.",
-        "level": "Prepare in every company",
+        "level": "Prepare in every [[legalEntity.oneLower]]",
         "off": "The Salary payroll loop is off. Switch it on in Loops to check runs.",
-        "noCompanies": "You run payroll for no company here.",
+        "noCompanies": "You run payroll for no [[legalEntity.oneLower]] here.",
         "companyLine": "Cut-off {cutOff} · net-swing threshold ±{threshold}",
         "readyToStart": "Ready to start: no salary run yet for {month}.",
         "openPayroll": "Open payroll",
@@ -1475,7 +1475,7 @@
       },
       "flags": {
         "title": "Net-swing flags",
-        "help": "People whose net pay moved more than the company's threshold against last month. Mark each one: expected, or a real problem.",
+        "help": "People whose net pay moved more than the [[legalEntity.oneLower]]'s threshold against last month. Mark each one: expected, or a real problem.",
         "none": "No flag this month.",
         "columns": {
           "person": "Person",
@@ -1499,7 +1499,7 @@
       },
       "settings": {
         "title": "Payroll cycle settings",
-        "description": "How often the Pre-salary loop checks each company, and the net-swing threshold the Salary payroll loop flags at. Every change is recorded with who made it.",
+        "description": "How often the Pre-salary loop checks each [[legalEntity.oneLower]], and the net-swing threshold the Salary payroll loop flags at. Every change is recorded with who made it.",
         "defaults": "Defaults: checked daily, threshold ±15%",
         "version": "Version {version}",
         "interval": "Pre-salary check interval",
@@ -1583,7 +1583,7 @@
         "none": "None recorded.",
         "netSwing": "Net pay change against last month",
         "group": "Department",
-        "company": "Whole company",
+        "company": "Whole [[legalEntity.oneLower]]",
         "warningLine": "Warning, hidden from to-do: {reason}. {name}, {when}",
         "blockLine": "Block, resolve pre-filled: {reason}. {name}, {when}",
         "reviewOn": "review on {date}",
@@ -1595,14 +1595,14 @@
     },
     "policies": {
       "title": "Policies",
-      "descriptionAdmin": "Your company handbook, in your own words. AI Centre reads the values in each policy; you confirm them, a second administrator approves a change, and the claims and leave services apply it.",
-      "descriptionReader": "Your company's approved policies. AI Centre answers your questions from these approved versions only.",
+      "descriptionAdmin": "Your [[legalEntity.oneLower]] handbook, in your own words. AI Centre reads the values in each policy; you confirm them, a second administrator approves a change, and the claims and leave services apply it.",
+      "descriptionReader": "Your [[legalEntity.oneLower]]'s approved policies. AI Centre answers your questions from these approved versions only.",
       "handbook": "Handbook",
       "none": "No policies yet.",
       "new": "New policy",
       "choose": "Choose a policy to read it.",
       "emptyAdmin": "No policies yet. Write your first one with New policy.",
-      "emptyReader": "Your company has not published any policies here yet.",
+      "emptyReader": "Your [[legalEntity.oneLower]] has not published any policies here yet.",
       "versionShort": "v{version}",
       "badges": {
         "draft": "draft",
@@ -1624,8 +1624,8 @@
       },
       "statusLine": "{status} v{version} · written by {author} · applies to {companies} from {date}",
       "anAdministrator": "an administrator",
-      "otherCompany": "another company",
-      "allCompanies": "all {count} companies",
+      "otherCompany": "another [[legalEntity.oneLower]]",
+      "allCompanies": "all {count} [[legalEntity.otherLower]]",
       "actions": {
         "edit": "Edit text",
         "read": "Read the values",
@@ -1666,7 +1666,7 @@
       "perClaimNote": "Shown as written. The claims service prices each claim's own distance against these bands and keeps no monthly total, so a monthly limit in your text is not enforced.",
       "notEnforced": "Not enforced yet",
       "notEnforcedBody": "This policy is kept as text. AI Centre answers questions from its approved version; the system does not enforce it yet.",
-      "sharedSetting": "Claims and leave settings are shared by every company in your group, so they are enforced only from a policy that applies to all of them. This one is kept as text.",
+      "sharedSetting": "Claims and leave settings are shared by every [[legalEntity.oneLower]] in your group, so they are enforced only from a policy that applies to all of them. This one is kept as text.",
       "noValuesDraft": "No values read yet. Use Read the values once the text is ready.",
       "noValues": "No values were confirmed for this version.",
       "impact": {
@@ -1767,9 +1767,9 @@
       "errors": {
         "unmarked": "Your text mentions a setting the system enforces. Confirm a value for it, or keep it as text only, before sending.",
         "mismatch": "The text states a figure the system will not enforce. Return it to draft and change the text, or confirm the value.",
-        "not_administrator": "Only an administrator of every company this policy applies to can do that.",
+        "not_administrator": "Only an administrator of every [[legalEntity.oneLower]] this policy applies to can do that.",
         "not_group_admin": "Only a group administrator can approve or return a policy.",
-        "invalid": "Check the title, the date, the text and at least one company.",
+        "invalid": "Check the title, the date, the text and at least one [[legalEntity.oneLower]].",
         "not_found": "That policy is not available.",
         "not_draft": "This version is no longer a draft, or its text has changed. Reload and try again.",
         "not_submitted": "This version is not waiting for approval.",
@@ -1777,7 +1777,7 @@
         "undecided": "Confirm or reject every value before sending it.",
         "same_administrator": "You wrote or sent this change. Another group administrator must approve it.",
         "stale_submission": "The system has changed since this was sent, so it now changes enforced settings. Return it to draft and send it again.",
-        "shared_setting": "These settings are shared by every company in your group. Make the policy apply to all of them first.",
+        "shared_setting": "These settings are shared by every [[legalEntity.oneLower]] in your group. Make the policy apply to all of them first.",
         "draft_open": "This policy already has an open draft. Finish or return it first.",
         "no_drift": "The handbook and the system agree now.",
         "not_due": "That value is not due yet.",
@@ -1826,17 +1826,17 @@
     "quality": {
       "title": "AI quality",
       "descriptionCompany": "How people used AI Centre’s answers and prepared actions in {company}, what it could not do, and what the loops propose.",
-      "descriptionAll": "How people used AI Centre’s answers and prepared actions in your companies, what it could not do, and what the loops propose.",
+      "descriptionAll": "How people used AI Centre’s answers and prepared actions in your [[legalEntity.otherLower]], what it could not do, and what the loops propose.",
       "periodLabel": "Period",
       "periods": {
         "last30": "Last 30 days",
         "quarter": "This quarter",
         "year": "This year"
       },
-      "companyLabel": "Company",
-      "allCompanies": "All {count} companies",
+      "companyLabel": "[[legalEntity.one]]",
+      "allCompanies": "All {count} [[legalEntity.otherLower]]",
       "show": "Show",
-      "noCompanies": "You do not administer any company, so there is nothing to show.",
+      "noCompanies": "You do not administer any [[legalEntity.oneLower]], so there is nothing to show.",
       "noData": "No data yet",
       "undoDismiss": "Undo",
       "saved": {
@@ -1854,7 +1854,7 @@
       },
       "errors": {
         "invalid": "Something in the form was not valid. Check it and try again.",
-        "not_administrator": "Only an administrator of this company can do that.",
+        "not_administrator": "Only an administrator of this [[legalEntity.oneLower]] can do that.",
         "not_found": "That item is no longer here.",
         "changed": "Someone changed this since you opened the page. Reload and try again.",
         "not_redacted": "The text still holds a name, number, id or address after redaction. Rewrite it with fictional details.",
@@ -1891,7 +1891,7 @@
         "none": "Nothing AI Centre could not answer or do in this period.",
         "roles": "Asked by: {roles}",
         "statusFor": "Status of {intent}",
-        "mixed": "Differs by company",
+        "mixed": "Differs by [[legalEntity.oneLower]]",
         "statuses": {
           "open": "Open",
           "planned": "Planned",
@@ -1993,7 +1993,7 @@
       },
       "candidates": {
         "title": "Eval candidates",
-        "help": "A candidate leaves your company only after you approve its redacted text and export it. The file goes to a developer, who adds it to the evaluation; nothing changes AI Centre automatically.",
+        "help": "A candidate leaves your [[legalEntity.oneLower]] only after you approve its redacted text and export it. The file goes to a developer, who adds it to the evaluation; nothing changes AI Centre automatically.",
         "question": "Question",
         "role": "Role",
         "state": "State",
@@ -2046,10 +2046,10 @@
         "gaps": "Open gaps: the kinds of question AI Centre could not answer or do in the period whose status is still open, and the share of those questions that wait on them. A question counts when the reply said it cannot do that yet, when nothing could be prepared for a request, or when it could not answer. Questions are grouped by what kind of gap it was and the product area the words name.",
         "trend": "The chart shows, for each month, the share of that month’s decided prepared actions that were confirmed unchanged, drawn from 0 to 100%.",
         "corrections": "Corrections to review: prepared actions opened to edit or discarded, recommendations not followed and answers marked not helpful, newest first, that no administrator has dismissed or made an eval candidate. A correction shows the person’s role, never their name.",
-        "candidates": "An eval candidate is your own fictional rewrite of a question and what a good reply does. It is redacted on every save and leaves your company only as a file you export after approving it; fictional values replace the placeholders. A developer reviews it before it joins the evaluation.",
+        "candidates": "An eval candidate is your own fictional rewrite of a question and what a good reply does. It is redacted on every save and leaves your [[legalEntity.oneLower]] only as a file you export after approving it; fictional values replace the placeholders. A developer reviews it before it joins the evaluation.",
         "proposals": "Proposals come from the loops’ own records, today the Salary payroll loop’s net-swing threshold. Approving writes a new settings version; reverting writes another with the earlier value. Every version is kept.",
-        "access": "Only HR and group administrators see this page, for the companies they administer. Every figure is a count, or a share of counts, from AI Centre’s own records about its work.",
-        "privacy": "A conversation about a sensitive topic stores no words and is never counted here. Nothing learned here leaves your company unless you export it, and learning never changes calculations, permissions or what AI Centre may show."
+        "access": "Only HR and group administrators see this page, for the [[legalEntity.otherLower]] they administer. Every figure is a count, or a share of counts, from AI Centre’s own records about its work.",
+        "privacy": "A conversation about a sensitive topic stores no words and is never counted here. Nothing learned here leaves your [[legalEntity.oneLower]] unless you export it, and learning never changes calculations, permissions or what AI Centre may show."
       }
     },
     "payrollCycleSubnavLabel": "Payroll cycle pages",
@@ -2083,8 +2083,8 @@
         "size": {
           "people": "{people, plural, one {# person} other {# people}}",
           "exceptions": "{exceptions, plural, one {# exception} other {# exceptions}} in {runs, plural, one {# payroll run} other {# payroll runs}}",
-          "companies": "Companies: {names}",
-          "companiesMore": "Companies: {names} and {more, plural, one {# more} other {# more}}"
+          "companies": "[[legalEntity.other]]: {names}",
+          "companiesMore": "[[legalEntity.other]]: {names} and {more, plural, one {# more} other {# more}}"
         },
         "action": {
           "oneByOne": "Check one by one",
@@ -2119,7 +2119,7 @@
           "title": "Mark these as expected",
           "help": "{count, plural, one {# exception on this page is} other {# exceptions on this page are}} closed as expected, and the decision is recorded for each person. Pay is not changed, and the check still runs on the next payroll.",
           "noteLabel": "Why is this expected?",
-          "notePlaceholder": "For example: these companies don’t use clock-in",
+          "notePlaceholder": "For example: these [[legalEntity.otherLower]] don’t use clock-in",
           "submit": "{count, plural, one {Mark this one as expected} other {Mark these # as expected}}",
           "none": "Nothing on this page can be marked in one go. Decide each one below.",
           "done": "{count, plural, =0 {Nothing was marked as expected.} one {# exception was marked as expected.} other {# exceptions were marked as expected.}}",
@@ -2181,8 +2181,8 @@
           },
           "payWithoutAttendance": {
             "title": "Paid, but no working days were recorded",
-            "why": "These people were paid, but there is no attendance and no approved leave for the month. In companies that don’t use clock-in, this is normal.",
-            "todo": "If these companies don’t record attendance, mark this as expected. If they should, check the attendance records."
+            "why": "These people were paid, but there is no attendance and no approved leave for the month. In [[legalEntity.otherLower]] that don’t use clock-in, this is normal.",
+            "todo": "If these [[legalEntity.otherLower]] don’t record attendance, mark this as expected. If they should, check the attendance records."
           },
           "prorationMismatch": {
             "title": "Days paid don’t match the month",
@@ -2197,7 +2197,7 @@
           "componentAppeared": {
             "title": "A pay item appears for the first time",
             "titleNamed": "{component} appears for the first time",
-            "why": "This pay item wasn’t on last month’s payslip. That is often a planned change, such as a new allowance or a levy the company has started paying.",
+            "why": "This pay item wasn’t on last month’s payslip. That is often a planned change, such as a new allowance or a levy the [[legalEntity.oneLower]] has started paying.",
             "todo": "If the change was planned, mark it as expected. It only needs confirming once."
           },
           "componentVanished": {
@@ -2283,9 +2283,9 @@
       "cycle": {
         "title": "Learned this cycle",
         "help": "How many people’s usual pay AI Centre has learned from closed payroll runs. Counts only. A usual range explains a flag; it never changes a figure or a check.",
-        "caption": "Learned this cycle, by company",
+        "caption": "Learned this cycle, by [[legalEntity.oneLower]]",
         "columns": {
-          "company": "Company",
+          "company": "[[legalEntity.one]]",
           "mode": "Learning",
           "stable": "Settled (6+ runs)",
           "provisional": "Provisional (3–5)",
@@ -2300,7 +2300,7 @@
           "classify": "Classify"
         },
         "never": "Not yet",
-        "allOff": "Learning from payroll history is off for these companies."
+        "allOff": "Learning from payroll history is off for these [[legalEntity.otherLower]]."
       },
       "settings": {
         "title": "Learning from payroll history",
@@ -2335,7 +2335,7 @@
       "configure": "Open settings",
       "platform": "Managed by the platform",
       "required": "Required service",
-      "parentHelp": "Allowing a function does not grant access. Stop-all, parent switches, company scope, permissions and limits still apply. Required services cannot be disabled here.",
+      "parentHelp": "Allowing a function does not grant access. Stop-all, parent switches, [[legalEntity.oneLower]] scope, permissions and limits still apply. Required services cannot be disabled here.",
       "jobsTitle": "Recurring work types",
       "jobsHelp": "Enables a type of recurring work. A person must still grant a valid delegation before it runs.",
       "saveFailed": "The change could not be saved. Refresh the current settings and try again."
@@ -2599,8 +2599,8 @@
     "admin": {
       "unavailable": "This could not be loaded just now. Its own page still works.",
       "sideLabel": "Watching, your own record and questions to ask",
-      "scopeAll": "All companies",
-      "scopeSome": "{count, plural, one {# company} other {# companies}}",
+      "scopeAll": "All [[legalEntity.otherLower]]",
+      "scopeSome": "{count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}",
       "headline": "{count, plural, =0 {Nothing needs you right now} one {# thing needs you} other {# things need you}}",
       "headlineOverdue": "{count} overdue",
       "headlineCutOff": "{days, plural, =0 {payroll closes today} one {payroll closes tomorrow} other {payroll closes in # days}}",
@@ -2633,7 +2633,7 @@
         "preparedDetail": "AI Centre prepared it. Nothing happens until you confirm.",
         "probation": "{count, plural, one {# probation period is ending} other {# probation periods are ending}}",
         "probationDetail": "The first ends on {date}. A person decides the outcome.",
-        "payrollInputs": "{count, plural, one {# company still has payroll inputs open} other {# companies still have payroll inputs open}}",
+        "payrollInputs": "{count, plural, one {# [[legalEntity.oneLower]] still has payroll inputs open} other {# [[legalEntity.otherLower]] still have payroll inputs open}}",
         "payrollInputsBlockers": "{count, plural, =0 {Nothing blocks payroll yet.} one {# check blocks payroll.} other {# checks block payroll.}}",
         "cutOff": "Cut-off {date}.",
         "passports": "{count, plural, one {# passport expires within 30 days} other {# passports expire within 30 days}}",
@@ -2645,7 +2645,7 @@
           "leftAlone": "{loop} left some cases for a person"
         },
         "aLoop": "An AI Centre loop",
-        "companies": "{count, plural, one {# company} other {# companies}}"
+        "companies": "{count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}"
       },
       "cta": {
         "statutory": "Open statutory forms",
@@ -2657,14 +2657,14 @@
       "readinessTitle": "Payroll readiness",
       "readinessNext": "{period} payroll · next cut-off {date}",
       "readinessOpen": "Open payroll",
-      "readinessBar": "{ready} of {companies} companies ready",
+      "readinessBar": "{ready} of {companies} [[legalEntity.otherLower]] ready",
       "readiness": {
-        "ready": "{count, plural, one {company ready} other {companies ready}}",
-        "waiting": "{count, plural, one {company waiting on inputs} other {companies waiting on inputs}}",
-        "notStarted": "{count, plural, one {company not checked yet} other {companies not checked yet}}"
+        "ready": "{count, plural, one {[[legalEntity.oneLower]] ready} other {[[legalEntity.otherLower]] ready}}",
+        "waiting": "{count, plural, one {[[legalEntity.oneLower]] waiting on inputs} other {[[legalEntity.otherLower]] waiting on inputs}}",
+        "notStarted": "{count, plural, one {[[legalEntity.oneLower]] not checked yet} other {[[legalEntity.otherLower]] not checked yet}}"
       },
-      "readinessOff": "{count, plural, one {# company uses payroll.} other {# companies use payroll.}} The pre-salary check in AI Centre is switched off, so readiness has not been checked.",
-      "readinessNone": "Payroll is not in use for the companies in view.",
+      "readinessOff": "{count, plural, one {# [[legalEntity.oneLower]] uses payroll.} other {# [[legalEntity.otherLower]] use payroll.}} The pre-salary check in AI Centre is switched off, so readiness has not been checked.",
+      "readinessNone": "Payroll is not in use for the [[legalEntity.otherLower]] in view.",
       "handledTitle": "AI Centre handled this week",
       "handled": {
         "answered": "{count, plural, one {question answered} other {questions answered}}",
@@ -2724,8 +2724,8 @@
       "decidePartial": "Some decisions could not be loaded just now. The approvals page still works.",
       "sent": "Sent {date}",
       "open": "Open",
-      "checking": "Checking against your company's rules…",
-      "recommendationNote": "Recommendations come from your company's rules and records, not from guesses. You still make every decision, and each one is recorded under your name.",
+      "checking": "Checking against your [[legalEntity.oneLower]]'s rules…",
+      "recommendationNote": "Recommendations come from your [[legalEntity.oneLower]]'s rules and records, not from guesses. You still make every decision, and each one is recorded under your name.",
       "comingUpTitle": "Coming up for your team",
       "probation": "Probation ends for {name} on {date}",
       "probationUnnamed": "A probation period ends on {date}",
@@ -2825,7 +2825,7 @@
       "table": "Entitlement table: {name}.",
       "prorated": "You were not employed for the whole leave year, so the full-year {annual} was prorated to {display}.",
       "rounded": "The leave type's rounding was applied.",
-      "withheld": "Your company does not show some of these figures to employees.",
+      "withheld": "Your [[legalEntity.oneLower]] does not show some of these figures to employees.",
       "expiry": "Carried-forward days expire on {date}.",
       "takenOnly": "This leave type has no entitlement; only what you have taken is counted.",
       "daysValue": "{days} days",
@@ -2956,19 +2956,19 @@
     "reasons": {
       "missing_column": "A required column is missing",
       "missing_value": "A required value is empty",
-      "unknown_employee": "No such employee in your companies",
+      "unknown_employee": "No such employee in your [[legalEntity.otherLower]]",
       "unknown_type": "Not a type the system knows",
       "invalid_date": "The date is not valid",
       "invalid_time": "The time is not valid",
       "invalid_number": "The number is not valid",
       "duplicate_in_file": "The same row appears twice in the file",
       "already_imported": "Already imported, so it is skipped",
-      "not_permitted": "Outside the companies you manage",
+      "not_permitted": "Outside the [[legalEntity.otherLower]] you manage",
       "not_employed": "The employee was not employed on that date",
       "period_closed": "That period can no longer be changed",
       "needs_page": "This needs a decision on the import page",
       "other": "The import page explains this row",
-      "other_company": "Belongs to another company, not imported"
+      "other_company": "Belongs to another [[legalEntity.oneLower]], not imported"
     },
     "confirm": "{count, plural, one {Confirm # row} other {Confirm # rows}}",
     "confirming": "Importing…",
@@ -2979,7 +2979,7 @@
     "actionsLabel": "Import actions",
     "done": "{count, plural, one {# row imported.} other {# rows imported.}}",
     "doneLeftOut": "{count, plural, one {# row was not imported.} other {# rows were not imported.}}",
-    "otherCompany": "{count, plural, one {# row belongs to another company, not imported.} other {# rows belong to another company, not imported.}}",
+    "otherCompany": "{count, plural, one {# row belongs to another [[legalEntity.oneLower]], not imported.} other {# rows belong to another [[legalEntity.oneLower]], not imported.}}",
     "replayed": "This import was already confirmed.",
     "history": "Open the import record",
     "historyRevert": "Open the import history, where you can revert it",
@@ -3020,7 +3020,7 @@
         "bank": "{count, plural, =0 {No bank file recorded} one {# bank file recorded} other {# bank files recorded}}",
         "corrections": "{count, plural, =0 {None · target zero} other {# · target zero}}",
         "findings": "{count, plural, =0 {Nothing open} one {# open finding} other {# open findings}}",
-        "pack": "Audit pack per company",
+        "pack": "Audit pack per [[legalEntity.oneLower]]",
         "packLink": "Download audit pack",
         "repeat": "{count, plural, =0 {None} other {# fed to the next Pre-salary loop}}",
         "bankReconciled": "Reconciled",
@@ -3033,7 +3033,7 @@
     },
     "errors": {
       "invalid": "That could not be recorded. Check the form and try again.",
-      "refused": "Only a payroll administrator of this company can do that.",
+      "refused": "Only a payroll administrator of this [[legalEntity.oneLower]] can do that.",
       "module": "Payroll is not in use, so the Audit loop cannot be switched on.",
       "failed": "That did not complete. Nothing was changed. Try again.",
       "subject": "You cannot dispose of a finding about yourself. Another payroll administrator or a group administrator can.",
@@ -3053,8 +3053,8 @@
     },
     "filter": {
       "period": "Pay month",
-      "company": "Company",
-      "allCompanies": "{count, plural, one {All # company} other {All # companies}}",
+      "company": "[[legalEntity.one]]",
+      "allCompanies": "{count, plural, one {All # [[legalEntity.oneLower]]} other {All # [[legalEntity.otherLower]]}}",
       "show": "Show"
     },
     "monthLine": "{month}: statutory files due {due}.",
@@ -3068,7 +3068,7 @@
     "stepText": {
       "capture": "For every run, regular, bonus and off-cycle: its inputs, each change from draft to final with who and why, adjustments, rule versions, exceptions, approvals, bank and statutory files, filings, payslip opens, corrections, who viewed or exported pay data and configuration changes. Each copy is hashed and chained.",
       "check": "Seven control checks every night, each with its evidence. Nothing is blocked or changed.",
-      "prepare": "Findings for a payroll administrator to dispose of, a root cause for each correction, and the audit pack per company.",
+      "prepare": "Findings for a payroll administrator to dispose of, a root cause for each correction, and the audit pack per [[legalEntity.oneLower]].",
       "verify": "Payslips released, statutory files prepared before {due} and filed with a receipt, corrections at zero, and every capture unchanged."
     },
     "figures": {
@@ -3079,10 +3079,10 @@
     },
     "ofForms": "{filed} of {forms}",
     "companies": {
-      "title": "Companies",
-      "none": "You administer no company with payroll here.",
+      "title": "[[legalEntity.other]]",
+      "none": "You administer no [[legalEntity.oneLower]] with payroll here.",
       "columns": {
-        "company": "Company",
+        "company": "[[legalEntity.one]]",
         "runs": "Runs",
         "payslips": "Payslips",
         "statutory": "Filed",
@@ -3123,7 +3123,7 @@
     "statutory": {
       "title": "Statutory files, due {due}",
       "columns": {
-        "company": "Company",
+        "company": "[[legalEntity.one]]",
         "form": "File",
         "prepared": "Prepared",
         "filed": "Filed"
@@ -3162,7 +3162,7 @@
     },
     "what": {
       "bank_change_before_pay_day": "Bank account changed on {changed}, {days, plural, one {# day} other {# days}} before pay day on {payDay} (now ending {last4}).",
-      "shared_bank_account": "One account ending {last4} is on {people} people; {paid} paid by this company.",
+      "shared_bank_account": "One account ending {last4} is on {people} people; {paid} paid by this [[legalEntity.oneLower]].",
       "pay_after_last_day": "Net pay on a payslip that starts after the employment ended, {lastDay}.",
       "pay_without_attendance": "Net pay with no attendance and no approved leave in the period.",
       "preparer_closed_run": "The same person processed and closed run {seq}. Flagged only: there is no second approver.",
@@ -3208,7 +3208,7 @@
     },
     "pack": {
       "title": "Payroll audit pack",
-      "company": "Company",
+      "company": "[[legalEntity.one]]",
       "payPeriod": "Pay month",
       "generated": "Generated",
       "by": "By",
@@ -3275,7 +3275,7 @@
       "login": "Login",
       "choose": "Choose a login",
       "grant": "Give access",
-      "auditorsHelp": "An auditor reads this company’s Audit loop evidence and audit pack, read-only, until revoked. Every grant and revocation is recorded.",
+      "auditorsHelp": "An auditor reads this [[legalEntity.oneLower]]’s Audit loop evidence and audit pack, read-only, until revoked. Every grant and revocation is recorded.",
       "preparerClosedMode": "Same login processed and closed a run",
       "preparerClosed": {
         "info": "Information only (no finding)",
@@ -3284,14 +3284,14 @@
       "loosenHelp": "A bank change window of 3 to 30 days and an amount of 100.00 to 50,000.00. A shorter window, a higher amount or a finding made information loosens a control and needs a group administrator. Every change is in the month's audit pack."
     },
     "auditor": {
-      "readOnly": "You have read-only auditor access to the companies listed here. You can read the evidence and download the audit pack; you cannot change anything."
+      "readOnly": "You have read-only auditor access to the [[legalEntity.otherLower]] listed here. You can read the evidence and download the audit pack; you cannot change anything."
     },
     "acknowledged": {
       "label": "Expected (standing acknowledgement)",
       "scope": {
         "person": "for this person",
         "group": "for their department",
-        "company": "for the whole company"
+        "company": "for the whole [[legalEntity.oneLower]]"
       },
       "note": "Expected (standing acknowledgement): {reason}",
       "for": "Expected",

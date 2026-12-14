@@ -5,11 +5,14 @@
  * Catalog files are read with fs here, never imported: a test import is filled by test/stubs/filled-catalogs-plugin.ts.
  */
 import { readFileSync } from 'node:fs';
+import { readRawCatalogText } from './stubs/filled-catalog-reads';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { createTranslator, IntlErrorCode } from 'next-intl';
 import { locales, type Locale } from '../i18n/config';
 import { messagesForLocale } from '../i18n/catalogs';
+// The plain Node reader the browser checks and performance probes use.
+import { organisationNameDefaults, readFilledCatalog } from '../scripts/organisation-names/filled-catalog.mjs';
 import {
   DECIDED_ORGANISATION_NAMES,
   fillOrganisationCatalog,
@@ -26,14 +29,16 @@ import {
 } from '../lib/organisation-names';
 
 type Dict = { [key: string]: unknown };
-const read = (path: string): Dict => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
+// Catalogs as written, tokens in place (test reads are otherwise filled: test/stubs/filled-catalog-reads.ts).
+const read = (path: string): Dict => JSON.parse(readRawCatalogText(new URL(`../${path}`, import.meta.url)));
 const leaves = (node: unknown, prefix = '', out: [string, string][] = []): [string, string][] => {
   if (typeof node === 'string') out.push([prefix, node]);
   else if (node && typeof node === 'object') for (const [k, v] of Object.entries(node)) leaves(v, prefix ? `${prefix}.${k}` : k, out);
   return out;
 };
 const CATALOG_FILES = locales.flatMap(locale => [`messages/${locale}.json`, `messages/ai-centre/${locale}.json`, `messages/login-editorial/${locale}.json`]);
-const TOKEN = /\[\[([^\]]*)\]\]/g;
+// The owner's token shape (lib/organisation-names.ts): a literal "[" before a token is text, as in "[[[legalEntity.one]]".
+const TOKEN = /\[\[([A-Za-z.]+)\]\]/g;
 
 describe('default organisation names', () => {
   it('cover every term in every language with a valid plain name', () => {
@@ -106,6 +111,16 @@ describe('filling tokens', () => {
     expect(fillOrganisationCatalog({ a: { b: 'One [[legalEntity.one]]', c: 'plain' } }, { ...ORGANISATION_NAME_DEFAULTS.en, 'legalEntity.one': 'Entity' }))
       .toEqual({ a: { b: 'One Entity', c: 'plain' } });
     expect(await messagesForLocale('en', {})).toBe(await messagesForLocale('en'));
+  });
+});
+
+describe('the plain Node catalog reader (scripts/organisation-names/filled-catalog.mjs)', () => {
+  it('reads the same default names as the application, from the owner itself', () => {
+    expect(organisationNameDefaults()).toEqual(ORGANISATION_NAME_DEFAULTS);
+  });
+  it('fills a catalog file exactly as the application fills it', async () => {
+    for (const locale of locales) expect(readFilledCatalog(new URL(`../messages/${locale}.json`, import.meta.url)), locale)
+      .toEqual(fillOrganisationCatalog(read(`messages/${locale}.json`), ORGANISATION_NAME_DEFAULTS[locale]));
   });
 });
 
