@@ -182,7 +182,14 @@ The 25-file test unit around the failed gate chunk, contract test alone, before 
 before, 66.5 s on its successor, 61.7 s with 9130 (runs 49314359507, 49314350577, 49314343022), so the regression
 showed only under some concurrent loads. `test/access-workforce-company-fast-path.test.ts` now bounds the re-planned
 per-row cost against the previous body in both modes and under forced generic plans, with the single-statement body
-as its negative control.
+as its negative control. The bounds are 1.15 times the previous body with the step off and 0.6 times served; over five
+repeated CI runs the installed body measured 0.44-0.57 and 0.045-0.20, and the negative control 1.46-1.70.
+
+Forced generic plans are bounded against the previous body, not against the same body under plan_cache_mode=auto.
+The first form of the test asserted generic within 1.15 of auto. That ratio is about 1.0 by construction (0.99-1.05
+over five runs), so the bound sat inside a shared runner's noise and failed once at 1.21 under a 15-file load. The
+application's prepared reads force generic plans, so "forced generic meets the same bound as auto against the previous
+body" is the guarantee that matters in production. The generic/auto ratio is still logged.
 
 ## Order
 
