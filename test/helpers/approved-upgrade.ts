@@ -737,7 +737,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
  '8940_account_access_reasons':'67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1',
- '9500_ai_sensitive_type_mark':'a362930ff94a1114ed665cac4fcc34b191a1c888df01665ab5f3eb264090bff5',
+ '9500_ai_sensitive_type_mark':'4031e259b9dea37261492bb5f3f76dceb2a01bed776798a46695b0c3e588e872',
  '9510_ai_change_review':'43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884',
  '9520_ai_agent_runs':'c0eb2014efed5b931c0712faed788cdfb2c333abee36d56db33ff9e92accaed5',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',

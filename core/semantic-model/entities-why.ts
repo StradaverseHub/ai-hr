@@ -80,5 +80,5 @@ export const WHY_READS:readonly SemanticRead[]=freeze([
    {name:'compare_to',identifier:false,optional:true,schema:month('The released month to compare against, as YYYY-MM. Leave it out for the released month before.')}]},
  {name:'explain_claim_limit',entity:'claim_limit_explanation',
   purpose:'Why the asking person\'s own limit for one of their claim types is what it is: the yearly, monthly, per-claim and other limits of the policy in force, how much is already used or waiting for approval, and what is left. Use it for "what is my claim limit" and "how much of my claim limit is left" questions.',
-  input:[{name:'claim_type',identifier:false,schema:{type:'string',maxLength:120,description:'The claim type name as the person names it, for example Medical or Travel.'}}]},
+  input:[{name:'claim_type',identifier:false,typeName:true,schema:{type:'string',maxLength:120,description:'The claim type name as the person names it, for example Medical or Travel.'}}]},
 ] satisfies SemanticRead[]);

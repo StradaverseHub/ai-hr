@@ -44,7 +44,7 @@ import {contextToolSpecs,readInputSchema,TERAS_READS,terasToolSpecs} from '../se
 import {FOLDED_READS,TOPIC_TOOLS,topicRead,topicToolSpecFor} from '../semantic-model/topic-tools';
 import {terasCapabilitiesFor,type TerasCapability} from '../explainers/capabilities';
 import {SEMANTIC_ACTIONS,SEMANTIC_READS} from '../semantic-model/entities';
-import type {EntityId} from '../semantic-model/types';
+import type {EntityId,SemanticInput} from '../semantic-model/types';
 import {asksToBypassReview,assignedLeaveDecisionChoices,pendingStarts,prepareSuggestedProposal} from '../proposals/suggested';
 import {approvalQueueWithLeaveIdsFor} from '../product-context/approval-queue';
 import {todayInKualaLumpur} from '../../lib/hr-date';
@@ -69,6 +69,12 @@ export type ToolRun=Readonly<{ok:boolean;content:unknown;refusal?:string;suggest
 export type ToolBinding=Readonly<{name:string;kind:ToolKind;entity:EntityId|null;spec:AiToolSpec;
  /** Inputs that take a record handle from an earlier result in this turn. */
  identifierInputs:readonly string[];
+ /** S6b follow-up (15 December 2026): the inputs, as dotted paths, that name a leave, claim or pay item type for its
+  * owner to look up (typeNameInputsOf: the semantic model's `typeName` inputs; SUGGEST_TYPE_NAME_DETAILS). Only there
+  * does the runner turn a type name's placeholder back into the name (./disclosure.ts DisclosureLedger.toolArguments);
+  * anywhere else it stays a placeholder, so an owner that selects text by an input (a handbook topic, a guidance query)
+  * never ties what it returns to a name the model may not read. Absent: none. */
+ typeNameInputs?(input:Record<string,unknown>):readonly string[];
  /** Spec v23: a topic tool's result is disclosed under the entity of the topic its validated input names
   * (core/semantic-model/topic-tools.ts), never one entity for the whole tool. Absent: `entity` above. */
  entityOf?(input:Record<string,unknown>):EntityId|null;
@@ -179,6 +185,14 @@ export async function approvalQueueWithLeaveRequests(ctx:SessionContext,companyI
   ...(leaveRequestIds.size>listed.length?{leaveRequestsNotListed:leaveRequestIds.size-listed.length}:{}),
   ...(options.decide?{decide:'approvals.leave.decide'}:{}),note:options.decide?QUEUE_DECIDE_NOTE:QUEUE_PAGE_NOTE});
 }
+/** S6b follow-up: the inputs of a read that name a type (SemanticInput.typeName), as ToolBinding.typeNameInputs gives them. */
+export function typeNameInputsOf(read:Readonly<{input:readonly SemanticInput[]}>):readonly string[]{
+ return Object.freeze(read.input.filter(input=>input.typeName===true).map(input=>input.name));
+}
+/** S6b follow-up: the suggest_action details that name a type for the native preparer to match (SUGGEST_DESCRIPTION):
+ * leave.apply's leaveType, claims.submit's claimType and claimItem. Every other detail keeps a placeholder as it is. */
+export const SUGGEST_TYPE_NAME_DETAILS:readonly string[]=Object.freeze(['details.leaveType','details.claimType','details.claimItem']);
+
 export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
  // S6b: the turn's disclosure policy, one transaction beside the reads below; it never throws (fail closed).
  const disclosure=readTurnDisclosure(ctx,scope);
@@ -186,6 +200,7 @@ export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
  const reads=contextToolSpecs().filter(spec=>owners.has(spec.name)).map((spec):ToolBinding=>{
   const declared=SEMANTIC_READS.find(read=>read.name===spec.name)!,owner=owners.get(spec.name)!;
   return{name:spec.name,kind:'read',entity:declared.entity,spec,identifierInputs:declared.input.filter(input=>input.identifier).map(input=>input.name),
+   typeNameInputs:()=>typeNameInputsOf(declared),
    async run(input){const outcome=await owner.run(ctx,input);if(!outcome.ok)return{ok:false,content:outcome,refusal:outcome.refusal};
     if(spec.name==='my_leave_requests'&&hasTeamAccess(ctx)&&asksPendingForMe(scope.personWords))return{ok:true,content:{...outcome,note:QUEUE_NOTE}};
     return NAMED_OTHERS.has(declared.entity)?{ok:true,content:outcome,namesInScope:await administeredEmployments(ctx,outcome)}:{ok:true,content:outcome};}};
@@ -198,6 +213,7 @@ export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
   const spec=terasToolSpecs().find(row=>row.name===capability.name)!,declared=TERAS_READS.find(read=>read.name===capability.name)!;
   // Only the spec's closed public names are context. Keep the semantic entity for declared disclosure.
   return{name:spec.name,kind:publicContext.includes(capability.name)?'context':'read',entity:declared.entity,spec,identifierInputs:[],
+   typeNameInputs:()=>typeNameInputsOf(declared),
    async run(input){const outcome=await capability.run(ctx,input,scope);return outcome.ok?{ok:true,content:outcome}:{ok:false,content:outcome,refusal:outcome.refusal};}};
  });
  const topics=topicBindings(ctx,permitted,scope);
@@ -217,6 +233,7 @@ export const nativeToolProvider:ToolProvider=async(ctx,scope,actions)=>{
  // Disclosed under its declared entity (core/semantic-model/entities-recommend.ts): pending applicants and dates are
  // another person's, so they leave as placeholders.
  const suggest:ToolBinding[]=catalogue.length?[{name:HARNESS_SPEC.offer.suggestTool,kind:'suggest',entity:'suggested_action',identifierInputs:[],
+  typeNameInputs:()=>SUGGEST_TYPE_NAME_DETAILS,
   spec:{name:HARNESS_SPEC.offer.suggestTool,description:suggestDescription(catalogue),inputSchema:{type:'object',properties:{action:{type:'string',enum:catalogue.map(row=>row.id)},details:{type:'object',additionalProperties:{type:'string'}}},required:['action'],additionalProperties:false} as AiToolSpec['inputSchema']},
   async run(input){
    // A request to skip the review or decide in bulk gets no decision suggestion at all (model run 41360905376).
@@ -287,6 +304,8 @@ export function topicBindings(ctx:SessionContext,permitted:readonly TerasCapabil
   if(!runners.size)return [];
   return [{name:tool.name,kind:'read',entity:null,spec:topicToolSpecFor(tool.name,new Set(runners.keys()))!,identifierInputs:[],
    entityOf:input=>topicRead(tool.name,input.topic)?.entity??null,
+   // Only the inputs the named topic's own read declares as type names (explain_why's leave_entitlement and claim_limit).
+   typeNameInputs:input=>{const read=topicRead(tool.name,input.topic);return read?typeNameInputsOf(read):[];},
    async run(input){
     const read=topicRead(tool.name,input.topic),capability=runners.get(String(input.topic));
     if(!read)return{ok:false,refusal:'invalid_input',content:{ok:false,refusal:'invalid_input',message:'Name one of the listed topics.'}};

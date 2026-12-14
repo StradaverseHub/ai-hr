@@ -10,8 +10,8 @@
  * A shared leave group is CONFIGURATION: several leave types drawing on one pooled allowance. It holds no employee, so
  * the read returns no person, balance, request or id: each group's name, its member leave types' names, its shared limit,
  * the most days one application may take from it, and where employees see it. Group names are configuration the
- * administrator owns, `minimum`; leave type names are `full` and screened like every other leave type name; the day
- * figures are configuration, `full`. Read only: nothing here creates, edits or deletes a group, which stays on the page.
+ * administrator owns, `minimum`, and since the S6b follow-up (15 December 2026) screened like a type's name, as the
+ * member leave type names, `full`, always were; the day figures are configuration, `full`. Read only: nothing here creates, edits or deletes a group, which stays on the page.
  * Pure declarations; nothing here reads or grants. */
 import {provenanceField} from './entities-explain';
 import type {DisclosureClass,FieldType,SemanticEntity,SemanticField,SemanticRead} from './types';
@@ -31,7 +31,10 @@ export const LEAVE_SETTINGS_ENTITIES:readonly SemanticEntity[]=freeze([
   owners:['core/leave-shared-group.ts#listLeaveSharedGroups','core/read.ts#listLeaveTypes'],
   ruleVersion:null,relations:[],page:SHARED_LEAVE_GROUPS_PAGE,
   fields:[f('groups','list','full','One row per shared leave group, by name, as the Shared Leave Groups page lists them. Empty when none is configured.',{of:[
-    f('name','label','minimum','The group\'s name, as the administrator configured it.'),
+    // S6b follow-up (15 December 2026): a shared leave group's name is screened like a type's name. It may name the
+    // leave it pools as plainly as a type does, and no group has a mark of its own, so it is sent only when it is also
+    // the name of a type whose mark is cleared, and never on a strict turn or while a company of the tenant is strict.
+    f('name','label','minimum','The shared leave group\'s name, as the administrator configured it.',{screen:'sensitive_label'}),
     f('leaveTypes','list','full','The leave types in the group, which draw on its pooled allowance.',{of:[
      f('name','label','full','The leave type\'s name.',{screen:'sensitive_label'})]}),
     f('sharedLimitDays','number','full','The days a year the member leave types share between them.'),

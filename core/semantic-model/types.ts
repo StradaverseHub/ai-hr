@@ -109,7 +109,13 @@ export type SemanticEntity=Readonly<{id:EntityId;label:string;meaning:string;mod
 /** One input parameter of a read. `identifier` marks a handle taken from an earlier result. */
 export type SemanticInput=Readonly<{name:string;schema:Readonly<Record<string,unknown>>;identifier:boolean;
  /** Not required. The twelve catalogue reads require every input; step 4 capabilities may default one. */
- optional?:true}>;
+ optional?:true;
+ /** S6b follow-up (15 December 2026): the input names a leave, claim or pay item type that the owner looks up by name.
+  * A type name the turn withheld comes back from the model as its placeholder, and only in an input marked here does
+  * the harness hand the owner the name instead (the harness tools' typeNameInputsOf). Never on an input whose text
+  * selects what the owner returns, such as a handbook topic: the owner would tie its answer to a name the model may not
+  * read. Not part of the input's schema, so the model never sees it. */
+ typeName?:true}>;
 /** `name` is the Assistant read (core/assistant-tools.ts ASSISTANT_TOOLS) that projects the owner's rows. */
 export type SemanticRead=Readonly<{name:string;entity:EntityId;purpose:string;input:readonly SemanticInput[]}>;
 
