@@ -473,7 +473,9 @@ def installed_worker(base):
 def managed_arguments(identity, phase):
     names = ('previous-web-source', 'previous-web-build', 'previous-worker-source', 'source', 'build-id', 'archive',
              'archive-sha256', 'lock-sha256', 'package-sha256', 'unit-sha256', 'worker-env-sha256')
-    return [phase, *[part for name in names for part in ('--' + name, identity[name])]]
+    # One '--name=value' token each: Next.js build ids may begin with '-' (e.g. '-df1qvehE42RCXE5iFTiv'), which
+    # argparse would otherwise read as an option and refuse with 'expected one argument'.
+    return [phase, *['--' + name + '=' + identity[name] for name in names]]
 
 
 def existing_attempt(base, source):

@@ -240,7 +240,7 @@ class SignedUpgradeTests(unittest.TestCase):
     def test_signed_package_for_the_running_source_drains_then_activates_with_derived_arguments(self):
         summary, out = self.host.run()
         self.assertEqual([call[0] for call in self.host.calls], ['drain', 'activate'])
-        drain = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        drain = dict(part.split('=', 1) for part in self.host.calls[0][1:])
         self.assertEqual(drain['--source'], NEW)
         self.assertEqual(drain['--previous-web-source'], NEW)
         self.assertEqual(drain['--previous-worker-source'], OLD)
@@ -502,7 +502,7 @@ class SignedUpgradeTests(unittest.TestCase):
         def upgrade(argv, fmt_module, base, ci=None):
             self.host.calls.append(list(argv))
             seen.append(base)
-            arguments = dict(zip(argv[1::2], argv[2::2]))
+            arguments = dict(part.split('=', 1) for part in argv[1:])
             base.deployment_state(arguments['--source'], arguments['--build-id'])
             if argv[0] == 'drain':
                 (base.ROOT / 'upgrades' / NEW).mkdir()
@@ -523,7 +523,7 @@ class SignedUpgradeTests(unittest.TestCase):
         self.resume()
         summary, out, seen = self.run_resume()
         self.assertEqual([call[0] for call in self.host.calls], ['drain', 'activate'])
-        drain = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        drain = dict(part.split('=', 1) for part in self.host.calls[0][1:])
         self.assertEqual((drain['--source'], drain['--build-id'], drain['--previous-web-source'], drain['--previous-web-build']),
                          (NEW, BUILD, NEW, BUILD))
         self.assertEqual(drain['--previous-worker-source'], OLD)
@@ -1020,7 +1020,7 @@ class ResumeFlow:
             stack.enter_context(patch.object(update.time, 'sleep'))
             stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
             stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
-            update.upgrade([phase, *[part for key, value in values.items() for part in ('--' + key, value)]], self.fmt, self.web)
+            update.upgrade(signed.managed_arguments(values, phase), self.fmt, self.web)
 
     @property
     def operation(self):
@@ -1066,6 +1066,21 @@ class ResumeFlowTests(unittest.TestCase):
                     f.invoke('activate')
                 self.assertEqual(f.unit.read_text(), f.service_unit(OLD), 'no unit change')
                 self.assertFalse((f.operation / 'activated.json').exists())
+
+class ManagedArgumentTests(unittest.TestCase):
+    def test_build_ids_beginning_with_a_dash_reach_the_reviewed_update_validation(self):
+        installer = load('fixture_installer_dash', 'deploy/systemd/bank_import_worker_installer_v2.py')
+        for build in ('-df1qvehE42RCXE5iFTiv', '--x', BUILD):
+            identity = {'previous-web-source': NEW, 'previous-web-build': build, 'previous-worker-source': OLD, 'source': NEW,
+                        'build-id': build, 'archive': '/nonexistent/worker-package.zip', 'archive-sha256': '1' * 64,
+                        'lock-sha256': '2' * 64, 'package-sha256': '3' * 64, 'unit-sha256': '4' * 64, 'worker-env-sha256': '5' * 64}
+            for phase in ('drain', 'activate'):
+                with self.subTest(build=build, phase=phase), patch.object(update.os, 'geteuid', return_value=1000), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    # Parsing and every argument validation pass; only the root check (after them) refuses.
+                    with self.assertRaisesRegex(ValueError, 'root must run'):
+                        update.upgrade(signed.managed_arguments(identity, phase), fmt, installer)
+
 
 if __name__ == '__main__':
     unittest.main()

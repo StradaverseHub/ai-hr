@@ -8,6 +8,6 @@ it('installs only a workflow-signed package for the running source under a held 
  const result=spawnSync('python3',['-I','-B','test/fixtures/aihr-worker-signed-upgrade-tests.py'],{env:workerFixtureEnv('signed-upgrade'),encoding:'utf8',maxBuffer:1024**2});
  expect(result.status,result.stdout+'\n'+result.stderr).toBe(0);
  // Exact on purpose (like its siblings): a silently dropped or skipped refusal case must fail here.
- expect(result.stderr).toContain('Ran 63 tests');
+ expect(result.stderr).toContain('Ran 64 tests');
  expect(result.stderr).not.toContain('skipped');
 },60000);
