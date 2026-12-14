@@ -3,22 +3,24 @@
  *  1. A declaration is checked when it is made: a name outside its pack, an owner that is not its pack's facade export,
  *     an input schema that lets unknown keys through, a change with no checkpoint facts and an output field with no
  *     disclosure class are all refused, so none can be registered.
- *  2. Output classes fail closed at every depth: undeclared and `never` fields are removed, `full` fields stay as they
- *     are, and everything else is kept only inside a sealed holder.
+ *  2. Output classes fail closed at every depth: undeclared and `never` fields are removed, a `full` field stays as it
+ *     is only when the value is what the field declares, and everything else is kept only inside a sealed holder.
  *  3. A sealed holder never gives its value away by being printed or serialised.
- *  4. Reading through a contract: the input is validated first, the owner is called with the caller's own context,
- *     and a refusal is a typed result. A change cannot be invoked at all: it throws the typed "checkpoint required"
- *     refusal before anything is validated or called. A preview cannot be invoked either.
- *  5. The registry: contracts belong to the pack that registers them and names are unique.
- *  6. The coverage check, on a stub facade.
+ *  4. Reading through a contract, up to the owner: the input is validated first and bad input is a typed refusal. A
+ *     change cannot be invoked at all: it throws the typed "checkpoint required" refusal before anything is validated
+ *     or called. A preview cannot be invoked either.
+ *  5. The registry: contracts belong to the pack that registers them, names are unique, and a function is marked
+ *     internal by name only.
+ *  6. The coverage check, on a stub facade: a new export fails it, whatever its name ends in.
  *
- * No database. The Leave pack's real contracts are checked by test/tool-contract-pack-drift.test.ts (coverage) and
- * test/leave-tool-contract-db.test.ts (as real fixture users). */
+ * No database, so nothing here reaches an owner: invokeRead confirms the calling login first, which needs one. The
+ * owner being called as the caller, an owner's refusal and a database error are in test/leave-tool-contract-db.test.ts,
+ * as real fixture logins. The Leave pack's coverage is in test/tool-contract-pack-drift.test.ts. */
 import {inspect} from 'node:util';
 import {describe,expect,it} from 'vitest';
 import {z} from 'zod';
 import * as kernel from '../core/tool-contract';
-import {ALWAYS_A_PERSON,HeldValue,TOOL_ID_LIST_MAX,ToolCheckpointRequiredError,ToolContractError,ToolFailedError,ToolNotInvocableError,ToolRegistryError,
+import {ALWAYS_A_PERSON,HeldValue,TOOL_ID_LIST_MAX,ToolCheckpointRequiredError,ToolContractError,ToolNotInvocableError,ToolRegistryError,
  applyOutputClasses,defineTool,facadeFunctions,invokeRead,isToolContract,listTools,packTools,registerPackTools,revealHeld,revealInProduct,toolByName,
  toolCoverage,toolCoverageReport,toolOwnerIs,toolPacks,type ToolContract,type ToolDefinition,type ToolFacts,type ToolInternalRule,type ToolOutput,
  type ToolOwner} from '../core/tool-contract';
@@ -110,6 +112,11 @@ describe('declaring a contract',()=>{
   expect(change({...FACTS,undo:{possible:false}})).toThrow(/why the change cannot be undone/);
   expect(change({...FACTS,undo:{possible:true,how:'With another contract.',with:[]}})).toThrow(/name the contracts that undo/);
   expect(change({...FACTS,undo:{possible:true,how:'With another contract.',with:['Not A Name']}})).toThrow(/name the contracts that undo/);
+  // Who can undo it, when that is not whoever made the change.
+  expect(change({...FACTS,undo:{possible:true,how:'The person it is about does.',onlyBy:'anyone'}})).toThrow(/onlyBy, when set, must be affected_person/);
+  expect(change({...FACTS,undo:{possible:false,why:'It stays.',onlyBy:'affected_person'}})).toThrow(/onlyBy belongs to a change that can be undone/);
+  expect(declare({name:'fixture.change_thing',effect:'change',facts:{...FACTS,undo:{possible:true,how:'The person it is about does.',onlyBy:'affected_person'}}}).facts?.undo)
+   .toEqual({possible:true,how:'The person it is about does.',onlyBy:'affected_person'});
   expect(change({...FACTS,movesMoney:undefined})).toThrow(/movesMoney must be true or false/);
   expect(change({...FACTS,affects:'everyone'})).toThrow(/affects must be self, others or many/);
   expect(change({...FACTS,regulated:'yes'})).toThrow(/regulated must be true or false/);
@@ -143,6 +150,11 @@ describe('declaring a contract',()=>{
   expect(output([f('rows','list','minimum','Rows.',{of:[]})])).toThrow(/output\.rows must declare at least one field/);
   expect(output([f('figure','number','bands'),f('figure','number','full')])).toThrow(/declared twice/);
   expect(output([{...f('label','label','full'),screen:'whatever'}])).toThrow(/unknown screen/);
+  // An open enum is kept only when the value is one of its listed codes, so the list is required.
+  expect(output([f('status','enum','full')])).toThrow(/output\.status is an enum that does not list its values/);
+  expect(output([f('rows','list','minimum','Rows.',{of:[f('status','enum','minimum')]})])).toThrow(/output\.rows\.status is an enum that does not list its values/);
+  for(const values of [[],'pending',['pending',7],['']])expect(output([{...f('status','enum','full'),values}]),JSON.stringify(values)).toThrow(/lists values that are not a list of codes/);
+  expect(declare({output:{shape:'object',audience:'self',fields:[f('status','enum','full','Where it stands.',{values:['pending']}),f('kind','enum','never')]}}).output.fields).toHaveLength(2);
   expect(output([{...f('label','label','full'),meaning:''}])).toThrow(/has no meaning/);
   expect(output([{disclosure:'full',type:'label',meaning:'No name.'}])).toThrow(/field with no name/);
   expect(output([])).toThrow(/at least one field/);
@@ -161,12 +173,14 @@ describe('declaring a contract',()=>{
 });
 
 describe('output classes',()=>{
+ const STATUS=['pending','approved'];
  const OUT:ToolOutput={shape:'list',audience:'manager',fields:[
-  f('requestId','id','never'),f('status','enum','full'),f('leaveType','label','full','A leave type name.',{screen:'sensitive_label'}),
-  f('balance','number','bands'),f('startDate','date','minimum'),f('appliedAt','datetime','minimum'),f('decidedAt','datetime','full'),f('tags','list','full'),
-  f('dates','list','minimum','Each day.',{of:[f('id','id','never'),f('date','date','minimum'),f('status','enum','full')]}),
+  f('requestId','id','never'),f('status','enum','full','Where it stands.',{values:STATUS}),f('leaveType','label','full','A leave type name.',{screen:'sensitive_label'}),
+  f('balance','number','bands'),f('startDate','date','minimum'),f('appliedAt','datetime','minimum'),f('decidedAt','datetime','full'),
+  f('tags','list','full','Short codes.',{values:['a','b']}),
+  f('dates','list','minimum','Each day.',{of:[f('id','id','never'),f('date','date','minimum'),f('status','enum','full','Where the day stands.',{values:STATUS})]}),
   f('credit','object','minimum','A nested record.',{of:[f('accrualId','id','never'),f('remaining','number','bands'),
-   f('settled','object','minimum','Nested again.',{of:[f('kind','enum','full'),f('days','number','minimum')]})]}),
+   f('settled','object','minimum','Nested again.',{of:[f('kind','enum','full','How it ended.',{values:['expired','paid_out']}),f('days','number','minimum')]})]}),
   f('opaque','object','never')]};
  const raw=[
   {requestId:'r-1-fictional',status:'pending',leaveType:'Fictional Sensitive Leave',balance:12.625,startDate:'2026-11-10',appliedAt:new Date('2026-11-03T01:02:03.000Z'),decidedAt:null,
@@ -184,7 +198,8 @@ describe('output classes',()=>{
    {status:'pending',leaveType:'Fictional Sensitive Leave',balance:12.625,startDate:'2026-11-10',appliedAt:'2026-11-03T01:02:03.000Z',decidedAt:null,tags:['a',2,null],
     dates:[{date:'2026-11-10',status:'pending'}],credit:{remaining:3.875,settled:{kind:'expired',days:1.125}}},
    {status:'approved',leaveType:null,appliedAt:'2026-11-04T00:00:00.000Z',dates:null,credit:null}]);
-  expect(out.held).toEqual(['appliedAt','balance','credit.remaining','credit.settled.days','dates.date','leaveType','startDate']);
+  // `tags` is held where an item is not one of the codes the field lists (the 2).
+  expect(out.held).toEqual(['appliedAt','balance','credit.remaining','credit.settled.days','dates.date','leaveType','startDate','tags']);
   expect(out.removed.map(removal=>removal.reason+':'+removal.path).sort()).toEqual([
    'never:credit.accrualId','never:dates.id','never:opaque','never:requestId',
    'undeclared:credit.settled.amount','undeclared:credit.stray','undeclared:dates.note','undeclared:tags','undeclared:undeclaredTop',
@@ -200,12 +215,39 @@ describe('output classes',()=>{
 
  it('lets nothing but the open fields be read from the result, however it is printed',()=>{
   expect(JSON.parse(JSON.stringify(out.value))).toEqual([
-   {status:'pending',leaveType:{held:'sensitive_label'},balance:{held:'bands'},startDate:{held:'minimum'},appliedAt:{held:'minimum'},decidedAt:null,tags:['a',2,null],
+   {status:'pending',leaveType:{held:'sensitive_label'},balance:{held:'bands'},startDate:{held:'minimum'},appliedAt:{held:'minimum'},decidedAt:null,
+    tags:['a',{held:'not_as_declared'},null],
     dates:[{date:{held:'minimum'},status:'pending'}],credit:{remaining:{held:'bands'},settled:{kind:'expired',days:{held:'minimum'}}}},
    {status:'approved',leaveType:null,appliedAt:{held:'minimum'},dates:null,credit:null}]);
   const printed=[JSON.stringify(out),inspect(out,{depth:null,showHidden:true,getters:true}),String(out.value),`${JSON.stringify(out.value)}`];
   for(const text of printed)for(const secret of ['Fictional','12.625','3.875','1.125','99.375','2026-11-10','2026-11-03','2026-11-04','fictional'])
    expect(text,secret).not.toContain(secret);
+ });
+
+ it('keeps an open value open only when it is what its field declares, and seals it otherwise',()=>{
+  const open:ToolOutput={shape:'object',audience:'self',fields:[f('flag','boolean','full'),f('status','enum','full','Where it stands.',{values:STATUS}),
+   f('count','integer','full'),f('amount','number','full'),f('day','date','full'),f('at','datetime','full'),f('clock','time','full'),f('label','label','full'),
+   f('codes','list','full','Short codes.',{values:['a','b']}),f('loose','list','full')]};
+  const declared={flag:false,status:'approved',count:3,amount:2.5,day:'2026-11-10',at:new Date('2026-11-03T01:02:03.000Z'),clock:'09:30',label:'Fictional open label',
+   codes:['a','b'],loose:[]};
+  const kept=applyOutputClasses(open,declared);
+  expect(kept.value).toEqual({...declared,at:'2026-11-03T01:02:03.000Z'});
+  expect(kept.held).toEqual([]);
+  // The same fields carrying something else: free text under an enum's name, a word where a flag is declared, a
+  // list that never said what its items are.
+  const free='Fictional-free-text-7719';
+  const other={flag:free,status:free,count:3.5,amount:free,day:free,at:free,clock:free,label:7719.25,codes:['a',free],loose:[free,7719.25]};
+  const sealed=applyOutputClasses(open,other),held={held:'not_as_declared'};
+  expect(sealed.held).toEqual(['amount','at','clock','codes','count','day','flag','label','loose','status']);
+  expect(sealed.removed).toEqual([]);
+  expect(JSON.parse(JSON.stringify(sealed.value))).toEqual({flag:held,status:held,count:held,amount:held,day:held,at:held,clock:held,label:held,codes:['a',held],loose:[held,held]});
+  for(const text of [JSON.stringify(sealed),inspect(sealed,{depth:null,showHidden:true,getters:true}),String(Object.values(sealed.value as object))])
+   for(const leak of ['Fictional-free-text','7719','3.5'])expect(text,leak).not.toContain(leak);
+  expect((sealed.value as Record<string,HeldValue>).status.reason).toBe('not_as_declared');
+  // Nothing is lost: the product still reads exactly what the owner returned.
+  expect(revealInProduct(sealed.value)).toEqual(other);
+  // A value outside the listed codes is the same case as free text.
+  expect(JSON.parse(JSON.stringify(applyOutputClasses(open,{status:'rejected',flag:1}).value))).toEqual({status:held,flag:held});
  });
 
  it('fails closed on a shape it was not told about',()=>{
@@ -228,7 +270,8 @@ describe('output classes',()=>{
 describe('a held value',()=>{
  it('never serialises its value: JSON, String(), a template literal and util.inspect show a marker',()=>{
   const secrets:[kernel.HeldReason,string|number|boolean,string][]=[['bands',73125.55,'73125'],['minimum','Fictional-Secret-Name-4471','Fictional-Secret'],
-   ['sensitive_label','Fictional Hospitalisation Leave','Hospitalisation'],['minimum',true,'true']];
+   ['sensitive_label','Fictional Hospitalisation Leave','Hospitalisation'],['minimum',true,'true'],['not_as_declared','Fictional-free-text-7719','free-text'],
+   ['owner_sentence','Leave type "Fictional Hospitalisation Leave" may not go further negative than 2 days','Hospitalisation']];
   for(const [reason,value,token] of secrets){
    const held=new HeldValue(reason,value),marker='[held:'+reason+']';
    expect(JSON.stringify(held)).toBe('{"held":"'+reason+'"}');
@@ -255,22 +298,7 @@ describe('a held value',()=>{
  });
 });
 
-describe('reading through a contract',()=>{
- it('validates the input, calls the owner with the caller\'s own context, and applies the output classes',async()=>{
-  const read=declare(),before=calls.length;
-  const result=await invokeRead(read,ctx,{id:THING.id});
-  expect(calls.slice(before)).toEqual([{ctx,input:{id:THING.id}}]);
-  // The very context object the caller came with: nothing is added to it and nothing stands in for it.
-  expect(calls[before].ctx).toBe(ctx);
-  if(!result.ok)throw Error('expected a result, got '+JSON.stringify(result.refusal));
-  expect(result.tool).toBe('fixture.read_thing');
-  expect(revealInProduct(result.output.value)).toEqual({label:'Fictional label',figure:73125.55});
-  expect(result.output.removed).toEqual([{path:'id',reason:'never'},{path:'note',reason:'never'},{path:'extra',reason:'undeclared'}]);
-  expect(result.output.held).toEqual(['figure']);
-  expect(JSON.stringify(result)).not.toContain('73125');
-  expect(Object.isFrozen(result)).toBe(true);
- });
-
+describe('reading through a contract, up to the owner',()=>{
  it('answers bad input with a typed refusal and does not call the owner',async()=>{
   const read=declare(),before=calls.length;
   const bad:[string,unknown,string][]=[['a missing id',{},'id'],['a malformed id',{id:'not-an-id-0123'},'id'],['an unknown key',{id:THING.id,tenantId:'another-tenant-0456'},''],
@@ -317,43 +345,10 @@ describe('reading through a contract',()=>{
   expect(relabelled).toBeInstanceOf(ToolContractError);
   expect(calls.length).toBe(before);
  });
-
- class FictionalRefusal extends Error{constructor(){super('You cannot read that fictional thing.');this.name='FictionalRefusal';}}
- const databaseError=(sqlState?:string)=>Object.assign(new Error('Failed query: select fictional_secret_sql params: fictional-bound-value-9931'),
-  {cause:Object.assign(new Error('fictional driver message 5512'),sqlState?{code:sqlState}:{})});
- const throwing=(error:unknown,refusals:unknown=[{code:'not_yours',when:(thrown:unknown)=>thrown instanceof FictionalRefusal}])=>
-  declare({ownerFunction:async()=>{throw error;},call:(owner:()=>Promise<never>)=>owner(),refusals});
-
- it('returns the owner\'s refusal as a typed result, with the owner\'s own sentence',async()=>{
-  expect(await invokeRead(throwing(new FictionalRefusal()),ctx,{id:THING.id})).toEqual(
-   {ok:false,tool:'fixture.read_thing',refusal:{kind:'owner_refused',code:'not_yours',message:'You cannot read that fictional thing.'}});
- });
-
- it('never passes a database error on: a permission refusal is typed, anything else is a safe failure',async()=>{
-  const denied=await invokeRead(throwing(databaseError('42501')),ctx,{id:THING.id});
-  expect(denied).toEqual({ok:false,tool:'fixture.read_thing',refusal:{kind:'access_denied'}});
-  const cases:[unknown,string][]=[[databaseError('23505'),'duplicate'],[databaseError('P0001'),'rule'],[databaseError(),'system'],[new Error('Fictional internal detail 4471'),'owner'],
-   ['a thrown string 4471','owner']];
-  for(const [thrown,category] of cases){
-   const error=await rejection(invokeRead(throwing(thrown),ctx,{id:THING.id}));
-   expect(error).toBeInstanceOf(ToolFailedError);
-   expect(error).toMatchObject({tool:'fixture.read_thing',category,message:'Tool fixture.read_thing failed ('+category+').'});
-   // The original stays on the server side of the error, for the log.
-   expect((error as Error).cause).toBe(thrown);
-  }
-  // A contract may name a database refusal as one of its own; the sentence is still never the database's.
-  const original=databaseError('P0001');
-  const named=await invokeRead(throwing(original,[{code:'rule_refused',when:(thrown:unknown)=>thrown===original}]),ctx,{id:THING.id});
-  expect(named).toEqual({ok:false,tool:'fixture.read_thing',refusal:{kind:'owner_refused',code:'rule_refused',message:''}});
-  for(const result of [denied,named])for(const leak of ['Failed query','fictional-bound-value','fictional driver message'])expect(JSON.stringify(result)).not.toContain(leak);
-  // A rule that itself fails recognises nothing.
-  const broken=await rejection(invokeRead(throwing(new FictionalRefusal(),[{code:'broken_rule',when:()=>{throw Error('the rule failed');}}]),ctx,{id:THING.id}));
-  expect(broken).toMatchObject({name:'ToolFailedError',category:'owner'});
- });
 });
 
 describe('the registry',()=>{
- const internal:ToolInternalRule[]=[{suffix:'Tx',reason:'Runs inside a caller\'s transaction.'}];
+ const internal:ToolInternalRule[]=[{names:['helperTx'],reason:'Runs inside a caller\'s transaction.'}];
  it('holds each pack\'s contracts by name and replaces a pack that registers again',()=>{
   const read=inPack('alpha','read_thing'),change=inPack('alpha','change_thing',{effect:'change',facts:{...FACTS,undo:{possible:true,how:'Run it again.',with:['alpha.change_thing']}}});
   registerPackTools({pack:'alpha',contracts:[read],internal});
@@ -370,6 +365,9 @@ describe('the registry',()=>{
   expect(packTools('gamma')).toBeUndefined();
   expect(packTools('alpha')).toMatchObject({pack:'alpha',internal});
   expect(Object.isFrozen(packTools('alpha'))).toBe(true);
+  // The marks are copied and frozen: editing the list a pack handed over changes nothing.
+  expect(packTools('alpha')?.internal[0]).not.toBe(internal[0]);
+  expect(Object.isFrozen(packTools('alpha')?.internal[0].names)).toBe(true);
   expect(Object.isFrozen(listTools())).toBe(true);
  });
 
@@ -393,14 +391,18 @@ describe('the registry',()=>{
   expect(listTools('delta')).toEqual([first]);
  });
 
- it('checks that a change is undone with changes of the same pack, and that an internal mark has a reason',()=>{
+ it('checks that a change is undone with changes of the same pack, and that an internal mark has a reason and names its exports',()=>{
   const read=inPack('zeta','read_thing');
   const undoneWith=(name:string)=>inPack('zeta','change_thing',{effect:'change',facts:{...FACTS,undo:{possible:true,how:'With another contract.',with:[name]}}});
   const refused=(registration:unknown)=>()=>registerPackTools(registration as Parameters<typeof registerPackTools>[0]);
   expect(refused({pack:'zeta',contracts:[read,undoneWith('zeta.missing_thing')],internal:[]})).toThrow(/which this pack does not register/);
   expect(refused({pack:'zeta',contracts:[read,undoneWith('zeta.read_thing')],internal:[]})).toThrow(/which is not a change/);
-  for(const mark of [{suffix:'Tx'},{suffix:'Tx',reason:' '},{reason:'No target.'},{reason:'Both.',suffix:'Tx',names:['helper']},{reason:'Empty.',names:[]},null])
+  for(const mark of [{names:['helperTx']},{names:['helperTx'],reason:' '},{reason:'No target.'},{reason:'Empty.',names:[]},{reason:'Not text.',names:['helperTx',7]},
+   {reason:'Not a list.',names:'helperTx'},null])
    expect(refused({pack:'zeta',contracts:[read],internal:[mark]}),JSON.stringify(mark)).toThrow(/internal mark/);
+  // A mark covers the exports it names and nothing else: no suffix, no pattern, alone or beside a list of names.
+  for(const mark of [{reason:'Everything that ends in Tx.',suffix:'Tx'},{reason:'Both.',suffix:'Tx',names:['helperTx']},{reason:'A pattern.',pattern:'Tx$',names:['helperTx']}])
+   expect(refused({pack:'zeta',contracts:[read],internal:[mark]}),JSON.stringify(mark)).toThrow(/a suffix or pattern is not accepted/);
   expect(packTools('zeta')).toBeUndefined();
  });
 });
@@ -410,7 +412,7 @@ describe('the coverage check',()=>{
  class FictionalError extends Error{}
  const facade={readThing,changeThing,helperTx,buildSql,sharedHelper,later,FictionalError,LIMIT:5,LABELS:['a']};
  const read=inPack('eta','read_thing');
- const internal:ToolInternalRule[]=[{suffix:'Tx',reason:'Runs inside a caller\'s transaction.'},{names:['sharedHelper'],reason:'A shared helper the facade re-exports.'}];
+ const internal:ToolInternalRule[]=[{names:['helperTx'],reason:'Runs inside a caller\'s transaction.'},{names:['sharedHelper'],reason:'A shared helper the facade re-exports.'}];
  const cover=(over:Partial<{contracts:readonly ToolContract[];internal:readonly ToolInternalRule[];facade:object;pending:readonly string[]}>={})=>
   toolCoverage({registration:{pack:'eta',contracts:over.contracts??[read],internal:over.internal??internal},facade:over.facade??facade,pending:over.pending??['buildSql','changeThing','later']});
 
@@ -430,6 +432,19 @@ describe('the coverage check',()=>{
   expect(coverage.problems).toEqual([expect.stringMatching(/^freshExport is exported by packs\/eta\/service\.ts with no contract: .* Do not add it to the pending list$/)]);
   expect(coverage.shrunkPending).toBeNull();
   expect(toolCoverageReport(coverage,'the-pending-file.json')).not.toContain('Replace');
+ });
+
+ it('a new export fails whatever its name ends in: another ...Tx is not covered by the one already listed',()=>{
+  for(const name of ['freshHelperTx','otherBuildSql','helperTxAgain']){
+   const coverage=cover({facade:{...facade,[name]:()=>1}});
+   expect(coverage.problems,name).toEqual([expect.stringMatching(new RegExp('^'+name+' is exported by packs/eta/service\\.ts with no contract: .* Do not add it to the pending list$'))]);
+   expect(coverage.internal.map(mark=>mark.name),name).toEqual(['helperTx','sharedHelper']);
+   expect(coverage.pending,name).toContain(name);
+  }
+  // A mark that carries a suffix instead of names covers nothing, even when it is handed straight to the check.
+  const bySuffix=cover({internal:[{suffix:'Tx',reason:'Everything that ends in Tx.'} as unknown as ToolInternalRule,{names:['sharedHelper'],reason:'A shared helper the facade re-exports.'}]});
+  expect(bySuffix.internal.map(mark=>mark.name)).toEqual(['sharedHelper']);
+  expect(bySuffix.problems).toEqual([expect.stringMatching(/^helperTx is exported by packs\/eta\/service\.ts with no contract/)]);
  });
 
  it('fails until an entry that is contracted, marked internal or gone is removed, and prints the smaller list',()=>{
@@ -459,7 +474,6 @@ describe('the coverage check',()=>{
 
  it('fails on a stale or contradictory internal mark',()=>{
   expect(cover({internal:[...internal,{names:['goneHelper'],reason:'No longer there.'}]}).problems).toEqual(['internal mark "goneHelper" is not a function packs/eta/service.ts exports: remove the mark']);
-  expect(cover({internal:[...internal,{suffix:'Unused',reason:'Matches nothing.'}]}).problems).toEqual(['internal suffix "Unused" matches no function packs/eta/service.ts exports: remove the mark']);
   expect(cover({internal:[...internal,{names:['readThing'],reason:'Also contracted.'}]}).problems).toEqual(['readThing has a contract (eta.read_thing) and is also marked internal: remove the mark']);
   expect(cover({internal:[...internal,{names:['sharedHelper'],reason:'Again.'}]}).problems).toEqual(['internal mark "sharedHelper" is listed twice']);
  });

@@ -9,7 +9,7 @@
  *  - every entry was made by defineTool and belongs to the registering pack;
  *  - names are unique, within the pack and across packs;
  *  - a change that says it is undone "with" other contracts names changes registered in the same call;
- *  - every internal mark carries a reason.
+ *  - every internal mark carries a reason and lists its exports by name. A suffix or any other pattern is refused.
  *
  * Registering a pack again replaces its earlier registration (a module evaluated twice under hot reload), like
  * registerPack. No session, read or effect. */
@@ -53,14 +53,16 @@ export function registerPackTools(registration:PackTools):void{
   }
  }
  const internal:readonly unknown[]=Array.isArray(registration.internal)?registration.internal:fail('internal must be a list');
+ const marks:ToolInternalRule[]=[];
  for(const rule of internal){
-  const mark=rule as Partial<{reason:unknown;suffix:unknown;names:unknown}>|null;
+  const mark=rule as Partial<{reason:unknown;names:unknown}>|null;
   if(!mark||typeof mark!=='object'||!text(mark.reason))return fail('an internal mark has no reason');
-  const bySuffix=text(mark.suffix),byNames=Array.isArray(mark.names)&&mark.names.length>0&&mark.names.every(text);
-  if(bySuffix===byNames)return fail('an internal mark names either a suffix or a list of exports');
+  if(Object.keys(mark).some(key=>key!=='reason'&&key!=='names'))return fail('an internal mark lists exports by name and nothing else: a suffix or pattern is not accepted');
+  const names:unknown=mark.names;
+  if(!Array.isArray(names)||!names.length||!names.every(text))return fail('an internal mark lists the exports it covers by name');
+  marks.push(Object.freeze({reason:mark.reason,names:Object.freeze(names.slice() as string[])}));
  }
- REGISTERED.set(pack,Object.freeze({pack,contracts:Object.freeze(mine.slice().sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)),
-  internal:Object.freeze(internal.slice() as ToolInternalRule[])}));
+ REGISTERED.set(pack,Object.freeze({pack,contracts:Object.freeze(mine.slice().sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)),internal:Object.freeze(marks)}));
 }
 
 /** One pack's registration, or undefined when the pack has registered no tools. */

@@ -5,9 +5,14 @@
  * facade export, an input schema that lets unknown keys through, a change with no checkpoint facts, an output field
  * with no disclosure class.
  *
- * AUTHORITY IS UNCHANGED. The contract wraps a function the pack already exports. invokeRead calls it with the
- * caller's own SessionContext, exactly as a page would, so the owner's guards and row-level security decide what is
- * read. This module checks no permission and opens no transaction.
+ * A CONTRACT GRANTS NOTHING. It wraps a function the pack already exports, and invokeRead calls it as the caller, so
+ * the owner's guards and row-level security decide what is read. Two things are added in front of the owner, and both
+ * only ever narrow:
+ *  - the calling-login check every AI read path runs (core/ai-principal.ts): in a read-only snapshot of its own,
+ *    before the owner, invokeRead confirms that the login is current, holds the roles and grants the context claims,
+ *    and is linked to the person the context names. A context with a stale or borrowed `personId` stops here. This
+ *    is the one transaction this module opens; it checks no module, subject or field permission;
+ *  - the pack's adapter may narrow the subjects to what the product's own callers narrow to (packs/<pack>/tools.ts).
  *
  * The owner function and the adapter that calls it are kept in a map private to this file, not on the contract. The
  * only way to run an owner through a contract is invokeRead below, and it refuses everything that is not a `read`:
@@ -15,12 +20,13 @@
  *
  * Nothing at run time calls this module yet (test/tool-contract-pack-drift.test.ts pins that). */
 import {z} from 'zod';
-import type {SessionContext} from '../../db/client';
+import {withTenant,type SessionContext} from '../../db/client';
 import type {DatabaseErrorKind} from '../../lib/database-error-token';
 import {isDatabaseError,pgSqlState} from '../../lib/db-error';
 import {databaseErrorKind} from '../../lib/public-error';
+import {isAiPresentationPrincipalCurrentTx} from '../ai-principal';
 import {DISCLOSURE_CLASSES,type Audience,type DisclosureClass,type OwnerAnchor} from '../semantic-model/types';
-import {applyOutputClasses} from './output';
+import {HeldValue,applyOutputClasses} from './output';
 import {ALWAYS_A_PERSON,TOOL_AFFECTS,TOOL_AUDIENCES,TOOL_EFFECTS,type ToolAffects,type ToolContract,type ToolEffect,type ToolFacts,type ToolInputIssue,
  type ToolOutput,type ToolReadResult,type ToolRefusal,type ToolRefusalRule} from './types';
 
@@ -35,7 +41,9 @@ export type ToolDefinition<S extends z.ZodType,O extends ToolOwner>=Readonly<{
  /** z.strictObject(...): what a caller may supply. Trusted server context (today's date, an open transaction, a
   * team scope the page resolved) is never an input; the adapter supplies it. */
  input:S;
- /** Calls the owner as the caller, with the validated input. No other logic belongs here. */
+ /** Calls the owner as the caller, with the validated input. The one other thing that belongs here is narrowing:
+  * where the product's own callers first cut the subjects down to an authorised list, the adapter does the same
+  * before the call. It never widens what the owner would return. */
  call:(owner:O,ctx:SessionContext,input:z.infer<S>)=>unknown;
  /** Required for a `change`, refused for a `read` or `preview`. */
  facts?:ToolFacts;
@@ -62,11 +70,13 @@ export class ToolNotInvocableError extends Error{
 export class ToolCheckpointRequiredError extends ToolNotInvocableError{
  constructor(tool:string){super(tool,'change','checkpoint_required');this.name='ToolCheckpointRequiredError';}
 }
-/** The owner failed in a way the contract does not recognise as a refusal. The message names the tool and a safe
- * category only; the original error is on `cause` for the server log and is never shown or sent on. */
+export type ToolFailureCategory=DatabaseErrorKind|'owner'|'caller_check';
+/** The owner failed in a way the contract does not recognise as a refusal, or the calling-login check could not be
+ * run at all (`caller_check`; the owner was not called). The message names the tool and a safe category only; the
+ * original error is on `cause` for the server log and is never shown or sent on. */
 export class ToolFailedError extends Error{
- readonly tool:string;readonly category:DatabaseErrorKind|'owner';
- constructor(tool:string,category:DatabaseErrorKind|'owner',cause:unknown){
+ readonly tool:string;readonly category:ToolFailureCategory;
+ constructor(tool:string,category:ToolFailureCategory,cause:unknown){
   super('Tool '+tool+' failed ('+category+').',{cause});this.name='ToolFailedError';this.tool=tool;this.category=category;
  }
 }
@@ -90,7 +100,9 @@ function factsProblem(facts:unknown):string|null{
   if(!sentence(undo.how))return 'facts.undo.how must say how the change is undone';
   if(undo.with!==undefined&&(!Array.isArray(undo.with)||!undo.with.length||!undo.with.every(name=>typeof name==='string'&&NAME.test(name))))
    return 'facts.undo.with must name the contracts that undo the change';
+  if(undo.onlyBy!==undefined&&undo.onlyBy!=='affected_person')return 'facts.undo.onlyBy, when set, must be affected_person';
  }else if(!sentence(undo.why))return 'facts.undo.why must say why the change cannot be undone';
+ else if(undo.onlyBy!==undefined)return 'facts.undo.onlyBy belongs to a change that can be undone';
  if(typeof facts.movesMoney!=='boolean')return 'facts.movesMoney must be true or false';
  if(!TOOL_AFFECTS.includes(facts.affects as ToolAffects))return 'facts.affects must be self, others or many';
  if(typeof facts.regulated!=='boolean')return 'facts.regulated must be true or false';
@@ -112,6 +124,10 @@ function fieldsProblem(fields:unknown,path:string):string|null{
   // The semantic model's rule: a record id and free text a person typed stay in the product.
   if((field.type==='id'||field.type==='text')&&field.disclosure!=='never')return at+' is a record id or free text a person typed, so its class must be never';
   if(field.screen!==undefined&&field.screen!=='sensitive_label')return at+' has an unknown screen';
+  // An open value is kept only when it is what the field declares, so a closed vocabulary must be written down.
+  if(field.values!==undefined&&!(Array.isArray(field.values)&&field.values.length>0&&field.values.every(value=>typeof value==='string'&&value.length>0)))
+   return at+' lists values that are not a list of codes';
+  if(field.type==='enum'&&field.disclosure!=='never'&&field.values===undefined)return at+' is an enum that does not list its values';
   if(field.of!==undefined){
    if(field.type!=='list'&&field.type!=='object')return at+' declares a row shape but is not a list or an object';
    const nested=fieldsProblem(field.of,at);
@@ -180,13 +196,17 @@ const refused=(contract:ToolContract,refusal:ToolRefusal):ToolReadResult=>Object
 /** The owner's own sentence, which it wrote for the person. Never a database message: that is SQL and bound values. */
 const ownerSentence=(error:unknown)=>error instanceof Error&&!isDatabaseError(error)?error.message:'';
 
-/** Reads through a `read` contract: validate the input, call the owner as the caller, apply the output classes.
+/** Reads through a `read` contract: validate the input, confirm the calling login, call the owner as the caller,
+ * apply the output classes.
  *
  *  - not a contract                         → throws ToolContractError;
  *  - a `change`                             → throws ToolCheckpointRequiredError, owner not called;
  *  - a `preview`                            → throws ToolNotInvocableError, owner not called;
  *  - input fails the schema                 → `{ok:false, refusal:{kind:'invalid_input'}}`, owner not called;
- *  - the owner refuses in a declared way    → `{ok:false, refusal:{kind:'owner_refused'}}`;
+ *  - the calling login is not confirmed     → `{ok:false, refusal:{kind:'caller_not_confirmed'}}`, owner not called;
+ *  - the check itself could not be run      → throws ToolFailedError (`caller_check`), owner not called;
+ *  - the owner refuses in a declared way    → `{ok:false, refusal:{kind:'owner_refused'}}`: the code, and the owner's
+ *                                             sentence sealed;
  *  - the database refuses the caller        → `{ok:false, refusal:{kind:'access_denied'}}`;
  *  - any other failure                      → throws ToolFailedError (safe message, original on `cause`). */
 export async function invokeRead(contract:ToolContract,ctx:SessionContext,input:unknown):Promise<ToolReadResult>{
@@ -200,11 +220,17 @@ export async function invokeRead(contract:ToolContract,ctx:SessionContext,input:
    code:typeof issue.code==='string'?issue.code:'invalid',message:issue.message}));
   return refused(contract,{kind:'invalid_input',issues:Object.freeze(issues)});
  }
+ // The same proof assertAiPresentationPrincipalTx runs, in the read-only snapshot it requires. The boolean form is
+ // used so that "this login is not confirmed" (a refusal) is not confused with "the check could not be run" (a failure).
+ let confirmed:boolean;
+ try{confirmed=await withTenant(ctx,tx=>isAiPresentationPrincipalCurrentTx(tx,ctx),{readOnlySnapshot:true});}
+ catch(error){throw new ToolFailedError(contract.name,'caller_check',error);}
+ if(confirmed!==true)return refused(contract,{kind:'caller_not_confirmed'});
  let raw:unknown;
  try{raw=await sealed.call(ctx,parsed.data);}
  catch(error){
   const declared=sealed.refusals.find(rule=>{try{return rule.when(error)===true;}catch{return false;}});
-  if(declared)return refused(contract,{kind:'owner_refused',code:declared.code,message:ownerSentence(error)});
+  if(declared)return refused(contract,{kind:'owner_refused',code:declared.code,message:new HeldValue('owner_sentence',ownerSentence(error))});
   const sqlState=pgSqlState(error);
   if(sqlState==='42501')return refused(contract,{kind:'access_denied'});
   throw new ToolFailedError(contract.name,isDatabaseError(error)?databaseErrorKind(sqlState):'owner',error);

@@ -3,8 +3,9 @@
  * Every FUNCTION a pack's service facade exports is exactly one of:
  *  - contracted: a registered contract wraps it. Proven by identity: the contract's owner function IS the facade's
  *    export, so a contract cannot claim a function by spelling its name;
- *  - internal: the pack marked it as not a tool, with the reason (for example a `...Tx` variant that only runs inside
- *    a caller's open transaction);
+ *  - internal: the pack marked it as not a tool, by name, with the reason (for example a `...Tx` variant that only
+ *    runs inside a caller's open transaction). A mark never matches by pattern: a new `...Tx` export is not covered
+ *    until someone lists it, so it fails this check like any other new function;
  *  - pending: it is on the pack's pending list, the conversion backlog.
  *
  * The pending list only shrinks, like the read-cost ratchets (test/read-cost-ratchets/): the functions left over must
@@ -49,17 +50,13 @@ export function toolCoverage(p:Readonly<{registration:PackTools;facade:object;pe
   if(!contractedBy.has(name))contractedBy.set(name,contract.name);
  }
 
- const named=new Map<string,string>(),suffixes:{suffix:string;reason:string}[]=[];
+ const named=new Map<string,string>();
  for(const rule of registration.internal){
-  if('names' in rule){
-   for(const name of rule.names){
-    if(!known.has(name))problems.push('internal mark "'+name+'" is not a function '+facadePath+' exports: remove the mark');
-    else if(named.has(name))problems.push('internal mark "'+name+'" is listed twice');
-    else named.set(name,rule.reason);
-   }
-  }else{
-   if(!functions.some(name=>name.endsWith(rule.suffix)&&name!==rule.suffix))problems.push('internal suffix "'+rule.suffix+'" matches no function '+facadePath+' exports: remove the mark');
-   suffixes.push({suffix:rule.suffix,reason:rule.reason});
+  // Names only. Anything else a mark carries (a suffix, a pattern) covers nothing.
+  for(const name of Array.isArray(rule.names)?rule.names:[]){
+   if(!known.has(name))problems.push('internal mark "'+name+'" is not a function '+facadePath+' exports: remove the mark');
+   else if(named.has(name))problems.push('internal mark "'+name+'" is listed twice');
+   else named.set(name,rule.reason);
   }
  }
 
@@ -69,7 +66,7 @@ export function toolCoverage(p:Readonly<{registration:PackTools;facade:object;pe
    if(named.has(name))problems.push(name+' has a contract ('+contractedBy.get(name)+') and is also marked internal: remove the mark');
    continue;
   }
-  const reason=named.get(name)??suffixes.find(rule=>name.endsWith(rule.suffix)&&name!==rule.suffix)?.reason;
+  const reason=named.get(name);
   if(reason!==undefined)internal.push({name,reason});
   else left.push(name);
  }

@@ -3,8 +3,8 @@
  *
  * The pilot: twelve of the functions `./service` exports, each declared once with core/tool-contract's defineTool.
  * Six reads, one preview and five changes. A contract DESCRIBES a function; it changes nothing about it. Every
- * adapter below is one call to the facade's own export with the caller's SessionContext, so the owner's guards and
- * row-level security decide exactly as they do for a page.
+ * adapter below ends in one call to the facade's own export as the caller, so the owner's guards and row-level
+ * security decide exactly as they do for a page.
  *
  * Server-only, like `./service`, and deliberately not imported by `./index` (the client-safe declaration). It
  * registers with the kernel when it loads, the same wiring as packs/claims/payroll.ts; packs/register-tools.ts is
@@ -12,16 +12,27 @@
  *
  * What an adapter supplies itself, because a caller must not:
  *  - today's date, from the HR date owner;
- *  - nothing else. Trusted server context an owner accepts (an open transaction, a team scope a page resolved, a
- *    consent the person ticks) is not an input here and is never passed.
+ *  - WHOSE records may be asked about. Three owners here take employment ids and read whatever row security lets
+ *    the caller see: myCurrentLeaveCards, myTeamLeaveProjection and actionableLeaveRequests. Row security is wider
+ *    than the product: every product caller first cuts the ids down to the subjects My Team authorises
+ *    (core/my-team.ts readMyTeam, app/api/mobile/v1/team/route.ts, core/mandates/team-absence-summary.ts). The
+ *    adapters do the same, with the same resolver (core/my-team-scope.ts), and call the owner as the person that
+ *    resolver found for the login. So someone who is another person's line manager on paper but holds no team role
+ *    is refused here as My Team refuses them, although row security alone would let them read;
+ *  - nothing else. Trusted server context an owner accepts (an open transaction, a consent the person ticks) is not
+ *    an input here and is never passed.
  *
- * Whose records: several owners take an employment id and read or change whatever the caller may see. They are not
- * limited to the caller's own record, so their contracts say `visible_scope` / `others`, never `self`.
+ * The team is the caller's reporting tree (My Team's "all" scope), for an administrator too. My Team's company-wide
+ * "department" scope for administrators is not offered through these contracts yet: a product choice for a later
+ * slice, and until then an administrator reads fewer people here than on the admin pages, never more.
  *
  * Coverage: test/tool-contract-pack-drift.test.ts fails when a function `./service` exports has neither a contract
  * here, an internal mark below, nor a place on the shrinking pending list (test/tool-contract-coverage/).
  */
 import {z} from 'zod';
+import type {SessionContext} from '../../db/client';
+import {HomeAccessError,requireSelectedOwnHomeEmploymentId} from '../../core/employee-home';
+import {MyTeamAuthorizationError,assertMyTeamAccess,resolveMyTeamScope} from '../../core/my-team-scope';
 import {TOOL_ID_LIST_MAX,defineTool,registerPackTools,type ToolContract,type ToolInternalRule,type ToolRefusalRule} from '../../core/tool-contract';
 import type {DisclosureClass,FieldType,SemanticField} from '../../core/semantic-model/types';
 import {todayInKualaLumpur} from '../../lib/hr-date';
@@ -58,19 +69,66 @@ const LEAVE_STATUS=['pending','approved','rejected','cancelled'] as const;
 const holidayWarning=[f('country','label','full','Country of the holiday calendar.'),f('state','label','full','State of the holiday calendar.'),f('year','integer','full','Calendar year.'),
  f('loaded','integer','full','Public holidays loaded for that year.'),f('required','integer','full','The fewest the law expects.')];
 
+// ── Whose records ────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The longest window `leave.team_away` reads, in days, both ends counted: two calendar months. The owner works per
+ * employment and per day, so an open-ended range is not offered. A product choice, open to review. */
+export const TEAM_AWAY_MAX_DAYS=62;
+/** A calendar day as a day count, for comparing two days. Not a number for anything that is not a calendar day:
+ * the comparisons below then say nothing, and the date rule itself has already refused the input. */
+const dayNumber=(day:string)=>date.safeParse(day).success?Date.parse(day+'T00:00:00Z')/86_400_000:Number.NaN;
+/** A record id as the database writes it. */
+const lower=(recordId:string)=>recordId.toLowerCase();
+
+type TeamSubjects=Readonly<{
+ /** The caller, as the person My Team found for the login: never a person the context merely claims. */
+ as:SessionContext;
+ has:(employmentId:string)=>boolean}>;
+/** The employments My Team authorises this caller to read: the reporting tree under the caller, in the companies
+ * the caller holds a team role for. The same two steps as readMyTeam (core/my-team.ts), with the scope the mobile
+ * team route uses. Throws MyTeamAuthorizationError for a caller My Team refuses. `only` narrows the question to
+ * one employment; it never widens the answer. */
+async function teamSubjects(ctx:SessionContext,only?:string):Promise<TeamSubjects>{
+ assertMyTeamAccess(ctx);
+ const scope=await resolveMyTeamScope(ctx,{view:'week' as const,scope:'all' as const,...(only===undefined?{}:{employmentId:only})});
+ const authorised=new Set(scope.employees.map(employee=>employee.employmentId));
+ return {as:{...ctx,personId:scope.principal.personId},has:employmentId=>authorised.has(employmentId)};
+}
+/** The listed employments that are in the caller's team, each once. One outside it is left out, exactly as the
+ * product never asks the owner about it; it is not reported, so the answer does not say whether it exists. */
+async function inTeam(ctx:SessionContext,employmentIds:readonly string[]):Promise<{as:SessionContext;employmentIds:string[]}>{
+ const team=await teamSubjects(ctx);
+ return {as:team.as,employmentIds:[...new Set(employmentIds.map(lower))].filter(team.has)};
+}
+/** The caller's own current employment, or one in the caller's team: whose balance the product shows a person.
+ * Anything else throws MyTeamAuthorizationError, whatever row security would let the caller read. */
+async function ownOrTeamSubject(ctx:SessionContext,employmentId:string):Promise<SessionContext>{
+ try{await requireSelectedOwnHomeEmploymentId(ctx,employmentId);return ctx;}
+ catch(error){if(!(error instanceof HomeAccessError))throw error;}
+ const team=await teamSubjects(ctx,employmentId);
+ if(!team.has(employmentId))throw new MyTeamAuthorizationError();
+ return team.as;
+}
+/** My Team refused the caller: no team role, or (for one employment) not the caller's own and not in the team. */
+const notAuthorised=(code:string):ToolRefusalRule=>refusal(code,MyTeamAuthorizationError);
+
 // ── Reads ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const balance=defineTool({
  name:'leave.balance',pack:'leave',effect:'read',
- purpose:'Leave balance today for one employment the caller can see, one row per leave type: what can still be applied for and what waits for approval.',
+ purpose:'Leave balance today for the caller\'s own employment or one in the caller\'s team, one row per leave type: what can still be applied for and what waits for approval.',
  owner:'packs/leave/service.ts#myCurrentLeaveCards',ownerFunction:myCurrentLeaveCards,
  input:z.strictObject({employmentId:id}),
- call:(owner,ctx,input)=>owner(ctx,input.employmentId,{today:todayInKualaLumpur()}),
- output:{shape:'list',audience:'visible_scope',fields:[
-  // Screened, as the semantic model screens it for a team member: the employment need not be the caller's own.
+ call:async(owner,ctx,input)=>{
+  const employmentId=lower(input.employmentId);
+  return owner(await ownOrTeamSubject(ctx,employmentId),employmentId,{today:todayInKualaLumpur()});
+ },
+ // Classed as about another person, the stricter treatment: the employment may be a team member's.
+ output:{shape:'list',audience:'manager',fields:[
   f('leaveTypeId','id','never','Record id of the leave type.'),leaveTypeName('leaveType'),
   f('annualLeave','boolean','full','Whether the type is annual leave: an entitlement earned through the year.'),
   f('canApplyFor','number','bands','Days that can still be applied for.'),f('pending','number','bands','Days waiting for approval.')]},
+ refusals:[notAuthorised('subject_not_authorised')],
 });
 
 const ownCreditHistory=defineTool({
@@ -103,11 +161,17 @@ const ownCreditHistory=defineTool({
 
 const teamAway=defineTool({
  name:'leave.team_away',pack:'leave',effect:'read',
- purpose:'Who is away: approved and pending leave of the listed employments the caller can see, with each day in the window.',
+ purpose:'Who is away: approved and pending leave of the listed employments that are in the caller\'s team, with each day in a window of at most '+TEAM_AWAY_MAX_DAYS+' days.',
  owner:'packs/leave/service.ts#myTeamLeaveProjection',ownerFunction:myTeamLeaveProjection,
- input:z.strictObject({employmentIds:ids,from:date,to:date}),
- call:(owner,ctx,input)=>owner(ctx,{employmentIds:input.employmentIds,from:input.from,to:input.to,today:todayInKualaLumpur()}),
- output:{shape:'list',audience:'visible_scope',fields:[
+ // The window runs forwards and is bounded (TEAM_AWAY_MAX_DAYS). Both rules answer on `to`.
+ input:z.strictObject({employmentIds:ids,from:date,to:date})
+  .refine(window=>!(dayNumber(window.from)>dayNumber(window.to)),{path:['to'],message:'the window must not end before it starts'})
+  .refine(window=>!(dayNumber(window.to)-dayNumber(window.from)+1>TEAM_AWAY_MAX_DAYS),{path:['to'],message:'the window may cover at most '+TEAM_AWAY_MAX_DAYS+' days'}),
+ call:async(owner,ctx,input)=>{
+  const team=await inTeam(ctx,input.employmentIds);
+  return owner(team.as,{employmentIds:team.employmentIds,from:input.from,to:input.to,today:todayInKualaLumpur()});
+ },
+ output:{shape:'list',audience:'manager',fields:[
   f('requestId','id','never','Record id of the leave request.'),f('employmentId','id','never','Record id of the employment.'),
   f('leaveTypeId','id','never','Record id of the leave type.'),f('code','code','never','Leave type code.'),leaveTypeName('name'),
   f('color','label','never','Display colour of the leave type; it stays in the product.'),
@@ -115,14 +179,19 @@ const teamAway=defineTool({
   f('fromTime','time','minimum','Start time for hourly leave.'),f('toTime','time','minimum','End time for hourly leave.'),
   f('dates','list','minimum','Each day the leave covers.',{of:[f('date','date','minimum','The day.'),f('days','number','minimum','How much of the day.'),
    f('status','enum','full','Approved or still pending.',{values:['approved','pending']})]})]},
+ refusals:[notAuthorised('team_not_authorised')],
 });
 
 const requestsToDecide=defineTool({
  name:'leave.requests_to_decide',pack:'leave',effect:'read',
- purpose:'Pending leave requests of the listed employments that the caller is the one to decide now.',
+ purpose:'Pending leave requests of the listed employments in the caller\'s team that the caller is the one to decide now.',
  owner:'packs/leave/service.ts#actionableLeaveRequests',ownerFunction:actionableLeaveRequests,
  input:z.strictObject({employmentIds:ids}),
- call:(owner,ctx,input)=>owner(ctx,{employmentIds:input.employmentIds}),
+ // The owner expects "an already authorized team subset" (core/leave.ts): this is where it is made one.
+ call:async(owner,ctx,input)=>{
+  const team=await inTeam(ctx,input.employmentIds);
+  return owner(team.as,{employmentIds:team.employmentIds});
+ },
  output:{shape:'list',audience:'assigned_approver',fields:[
   f('requestId','id','never','Record id of the leave request.'),f('employmentId','id','never','Record id of the applicant\'s employment.'),
   f('leaveTypeId','id','never','Record id of the leave type.'),leaveTypeName('leaveType'),
@@ -130,6 +199,7 @@ const requestsToDecide=defineTool({
   f('appliedAt','datetime','minimum','When it was applied for.'),f('dateDecisionRequired','boolean','full','Whether each date is decided on its own.'),
   f('dates','list','minimum','The dates to decide.',{of:[f('id','id','never','Record id of the date.'),f('date','date','minimum','The day.'),
    f('days','number','minimum','How much of the day.'),f('status','enum','full','Where the date stands.',{values:LEAVE_STATUS})]})]},
+ refusals:[notAuthorised('team_not_authorised')],
 });
 
 const teamPresenceForRequest=defineTool({
@@ -185,8 +255,13 @@ const apply=defineTool({
   reason:z.string().min(1).max(TEXT_MAX).optional(),employeeRemark:z.string().min(1).max(TEXT_MAX).optional()}),
  call:(owner,ctx,input)=>owner(ctx,{...input,today:todayInKualaLumpur()}),
  // The owner lets an administrator apply for someone else, so this is not limited to the caller's own leave.
- facts:{undo:{possible:true,how:'While it is pending the applicant withdraws it. Once approved, the applicant asks for the approved dates back, which the leave type\'s rules may refuse.',
-   with:['leave.cancel_own_request','leave.request_cancellation']},movesMoney:false,affects:'others',regulated:false,alwaysAPerson:null},
+ // Regulated: annual, sick and maternity leave are statutory entitlements.
+ // Undo: both ways back belong to the employee alone. cancelOwnLeave and requestLeaveCancellation refuse anyone
+ // who is not the person the leave is for, so `onlyBy` tells the checkpoint that the caller may not be able to
+ // undo what they did: an administrator who applied on someone's behalf cannot, through these contracts.
+ facts:{undo:{possible:true,onlyBy:'affected_person',
+   how:'Only the employee the leave is for can undo it: they withdraw it while it is pending, or ask for approved dates back, which the leave type\'s rules may refuse. An administrator who applied on someone\'s behalf cannot undo it through these contracts.',
+   with:['leave.cancel_own_request','leave.request_cancellation']},movesMoney:false,affects:'others',regulated:true,alwaysAPerson:null},
  output:{shape:'object',audience:'visible_scope',fields:[
   f('leaveRequestId','id','never','Record id of the new request.'),f('submittedEventId','id','never','Record id of the submission event.'),
   f('days','number','minimum','Days applied for.'),f('parentGroupId','id','never','Record id of the group, when the request was split.'),
@@ -242,8 +317,11 @@ const requestCancellation=defineTool({
  owner:'packs/leave/service.ts#requestLeaveCancellation',ownerFunction:requestLeaveCancellation,
  input:z.strictObject({leaveRequestId:id,cancelDates:z.array(date).min(1).max(CANCEL_DATES_MAX),reason:z.string().min(1).max(TEXT_MAX).optional()}),
  call:(owner,ctx,input)=>owner(ctx,{leaveRequestId:input.leaveRequestId,cancelDates:input.cancelDates,reason:input.reason,today:todayInKualaLumpur()}),
+ // Money: where the leave type lets approved leave be cancelled without an approver this takes effect at once, and
+ // giving back days that were unpaid changes that person's pay. Regulated: it gives statutory leave back, and the
+ // owner refuses dates in a payroll month that is already closed.
  facts:{undo:{possible:false,why:'Cancelled dates go back to the balance. Taking them again is a new application.'},
-  movesMoney:false,affects:'self',regulated:false,alwaysAPerson:null},
+  movesMoney:true,affects:'self',regulated:true,alwaysAPerson:null},
  output:{shape:'object',audience:'self',fields:[f('cancellationRequestId','id','never','Record id of the cancellation request.'),
   f('requestedDays','number','minimum','Days asked back.'),f('status','enum','full','Approved at once, or waiting for approval.',{values:['approved','pending']}),
   f('restoredDays','number','minimum','Days given back, when it was approved at once.')]},
@@ -270,13 +348,45 @@ const setTeamMinimum=defineTool({
 export const LEAVE_TOOLS:readonly ToolContract[]=Object.freeze([balance,ownCreditHistory,teamAway,requestsToDecide,teamPresenceForRequest,teamMinimums,
  previewApplication,apply,cancelOwnRequest,decideRequest,requestCancellation,setTeamMinimum]);
 
-/** Facade functions that are not tools, each with the reason. Everything else without a contract is on the pending
- * list until it is converted. */
+/** Facade functions that are not tools, each listed by name with the reason. Everything else without a contract is
+ * on the pending list until it is converted.
+ *
+ * By name on purpose: there is no "everything ending in Tx" rule. A new `...Tx` or `...Sql` export fails the coverage
+ * check until someone reads it and either lists it here or gives it a contract, and the set below is pinned, name
+ * for name, by test/tool-contract-coverage/leave-internal.json. */
 export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
- {suffix:'Tx',reason:'A composition variant: it runs only inside a transaction its caller already holds, so no tool call can run it on its own.'},
- {suffix:'Sql',reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.'},
- {names:['todayInKualaLumpur'],reason:'The HR date owner (lib/hr-date.ts), re-exported by the facade. Not a Leave function.'},
- {names:['completedYearsAt','serviceYearsAt'],reason:'Shared date arithmetic (lib/completed-years.ts), re-exported by the facade. Not a Leave function.'},
+ {reason:'A composition variant: it runs only inside a transaction its caller already holds, so no tool call can run it on its own.',names:[
+  'a2cReprojectionCandidatesTx','accrueExtendedWorkdayToilTx','accrueSelfDeclaredToilTx','accrueToilTx',
+  'allowanceLeaveTypesTx','appendLeaveImportCompletedTx','appendReplacementYearClosedMarkersTx',
+  'applyLeaveAdjustmentBatchTx','applyLeaveImportGroupTx','applyLeaveImportRowTx','approvedLeaveMeasurementsTx',
+  'approvedLeavePresenceByEmploymentTx','assertInformationLeavePeriodTx','assertNoDependentAttendanceCreditTx',
+  'assertReplacementLeaveRestorableTx','bankToilCreditTx','benefitSchemeViewTx','cancelOwnLeaveTx',
+  'closeReplacementLeaveYearBatchTx','consumeReplacementLeaveTx','consumptionRootRequestIdTx',
+  'decideReplacementLeaveRequestTx','decideReviewedLeaveTx','editLeaveRequestTx','elapsedWorkingDaysTx',
+  'employmentHoldsCreditsTx','encashmentSnapshotForEmploymentTx','encashmentSnapshotsForEmploymentsTx',
+  'ensureReplacementLeaveTypeForSweepTx','extendedHoursDayForEmploymentTx','extendedHoursPolicyForCompanyTx',
+  'findReplacementLeaveTypeIdTx','freezeOnResignationApprovalTx','grantLeaveCreditRowsTx',
+  'isReplacementRequestEligibleTx','leaveBalancesTx','leaveCalendarPresenceByEmploymentTx','leaveCreditClaimReviewTx',
+  'leaveCreditGrantContextTx','leaveCreditGrantDayFactsTx','leaveCreditRosterKindsTx','leaveEntitlementBreakdownTx',
+  'leaveInquiryBalancePairsTx','leaveInquiryRecordsKeysetPageTx','leaveInquiryRecordsPageTx',
+  'leaveTypeCohortRecalcCandidatesTx','leaveWorkingDaysCounterTx','listEntitlementTemplatesTx',
+  'lockLeaveDependenciesTx','lockLeaveDependenciesWaitTx','lockLeaveDependencyConfigurationTx',
+  'lockLeaveDependencyReadConfigurationTx','lockLeaveReadOnlySourceConfigurationTx',
+  'lockLeaveReadOnlySourceDependenciesTx','lockLeaveRequestDependenciesTx','lockPersonLeaveDependenciesWaitTx',
+  'lockReviewedLeaveDecisionSourceTx','maybeAutoAccrueOnApprovalTx','nextApprovedLeavePresenceTx',
+  'ownBenefitSchemeViewTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
+  'prepareLeaveCreditRequestTx','prepareReplacementLeaveRequestTx','prepareReviewedLeaveDecisionTx',
+  'prepareReviewedReplacementLeaveRequestTx','readEarnedAccrualRunInputsTx','readLeaveInquiryPickerTx',
+  'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementExpiringSoonTx',
+  'resolveEligibilityFactsTx','resolveLeaveBfImportTx','resolveLeaveHistoryImportTx','resolveWorkedDayKindTx',
+  'restoreReplacementLeaveTx','runToilExpiryBatchTx','submitReviewedReplacementLeaveRequestTx',
+  'updateEntitlementTemplateTx']},
+ {reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.',names:[
+  'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',
+  'nextApprovedLeavePresenceSql','ownReplacementChecklistBundleSql','pendingLeaveCancellationCandidatesExistSql',
+  'pendingLeaveDecisionCandidatesSql','pendingLeaveDecisionTasksBundleSql','pendingReplacementLeaveTaskBundleSql']},
+ {reason:'The HR date owner (lib/hr-date.ts), re-exported by the facade. Not a Leave function.',names:['todayInKualaLumpur']},
+ {reason:'Shared date arithmetic (lib/completed-years.ts), re-exported by the facade. Not a Leave function.',names:['completedYearsAt','serviceYearsAt']},
 ]);
 
 registerPackTools({pack:'leave',contracts:LEAVE_TOOLS,internal:LEAVE_TOOL_INTERNAL});
