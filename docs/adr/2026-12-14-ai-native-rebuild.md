@@ -179,3 +179,386 @@ the runner or the checkpoint. Merged, tested, installed and accepted stay separa
 - The speed budget and the seven roadmap measures are proposals until measured.
 - The privacy specialist's review and the lawyer's advice, including the wording of the efficiency page.
 - Whether an earlier ADR is superseded or amended is settled slice by slice.
+
+## Addendum: S3 checkpoint and the one change path (design, 14 December 2026)
+
+Status: design only. No source has changed and no test was run. This design was read against
+`claude/ai-native-phase0` at `e6cece5dc0` and S1 at `3756fcf235` (PR 491, still being verified). S3 builds in two
+parts. S3a is additive and dormant: nothing calls it until S3b wires it into the chat. S3b changes protected AI source
+and lands after S6a, S8 and S5.
+
+**Today.** One change can travel four ways:
+
+- signed proposals (`core/proposals/*`, HMAC) confirmed by three confirm modules;
+- the own-leave review store `app.assistant_own_leave_review` (migration 0622, touched by 62 later migrations), with
+  sealed content, five states and receipt columns per kind;
+- the generic own and assigned custody (`core/assistant-actions/generic-review-custody.ts`) on that same table, with
+  one adapter per kind and a 10-minute expiry;
+- 71 entries in `lib/ai/agent-action-registry.ts`, each with its own tier.
+
+After S3 a change has one path and one record. The rule decides what happens. The module's own function still does
+the work. ADR-0151's tiers map onto the four answers: Automatic is "do it", Confirm is "ask me", Approve is "send to
+approver", and Handoff is "refuse" with a link to the screen.
+
+### 1. The rule
+
+The rule is a pure function in `core/checkpoint/rule.ts`. It has no model, no clock and no database access. The path
+gathers its inputs first. The model supplies none of them.
+
+| Input | Comes from | Values |
+|---|---|---|
+| Can it be undone | the contract; live facts may only tighten it | yes, no |
+| Does it move money | the contract; live facts may only tighten it | yes, no |
+| Who is affected | the contract, as a ceiling; live facts may only raise it | self, others, many |
+| Is it regulated | the contract | yes, no |
+| Is it unusual | the pack's reader, read only when "do it" is otherwise possible | yes, no, not read |
+| Always a person | the contract | none, or one of the seven keys |
+| Changes controls (new) | the contract: roles, approvers, delegates, or any AI switch, dial, mandate or spend limit | yes, no |
+| A decision (new) | the contract: records a decision on another person's request | yes, no |
+| Run | the server | person; or mandate that covers it, is outside it, or has ended |
+| Dial | the team store; fixed at Ask first in phase 0 | Suggest, Ask first, Do and tell me |
+| Outside text | the run: it has read an uploaded file, email or other outside text | yes, no |
+| Holds authority | the owner's preview, run as the starter (the person, or the mandate's grantor) | yes, no |
+| Another decider | the contract's approver resolver | yes, no |
+
+**Decision table, version `checkpoint-rule:v1`.** The first row that matches wins.
+
+| # | When | Answer | Reason code |
+|---|---|---|---|
+| 1 | It changes controls, or its always-a-person key is access and roles or a production release | refuse | `ai_may_not_change` |
+| 2 | Mandate run, and the mandate has ended or was revoked | refuse | `mandate_ended` |
+| 3 | Mandate run, and the change is outside the mandate | refuse | `outside_mandate` |
+| 4 | The dial is Suggest | refuse, with a link to the screen | `suggest_only` |
+| 5 | The starter holds authority, the dial is Do and tell me, no always-a-person key, not a decision, can be undone, no money, not regulated, not many people, not unusual, no outside text | do it | `low_risk` |
+| 6 | The starter holds authority | ask me | the first condition of row 5 that failed, in the order written |
+| 7 | Mandate run, a decision, and another person decides it natively | send to approver | `other_decider` |
+| 8 | Anything else | refuse | `no_authority` |
+
+Before the rule runs, bad input refuses as `invalid_input`. In a person run, an owner refusal at preview refuses as
+`owner_refused`. In a mandate run, an owner refusal for lack of authority under the grantor sets "holds authority" to
+no, so rows 7 and 8 decide. All of these are recorded the same way. The other five always-a-person keys never reach "do it": a person run gets "ask me",
+and a mandate cannot cover them (`NEVER_DELEGABLE`), so a mandate run refuses at row 3.
+
+**Live facts only tighten.** A pack may compute facts from the real subject. They can make an answer stricter, never
+looser. For Leave:
+
+- money becomes yes when the leave is unpaid or an emergency split applies;
+- undo becomes no when the contract named in `undo.with` cannot be used by the same person on the same subject now;
+- who is affected can rise from others to many, never fall.
+
+**Unusual** is owned by the pack, deterministic and read only when it could change the answer, so never in phase 0.
+For `leave.apply` (definition `leave.apply.unusual:v1`), the application is unusual when:
+
+- its working days are above the company's 95th percentile for that leave type, taken from the latest 500 requests
+  of that type in the last 365 days;
+- that sample has fewer than 20 requests (no history counts as unusual);
+- it starts more than 7 days in the past or more than 180 days ahead.
+
+It is one statement through an aggregates-only definer that returns the percentile and the count, never rows. Dates
+come from the HR date owner (`lib/hr-date.ts`). Its read budget is one statement. The definition version is stored
+on the record. The other four Leave changes never need it: each already fails row 5 on another answer.
+
+**Tests.** The rule's inputs form a closed product: 8 always-a-person values, controls 2, dial 3, run 4, undo 2,
+money 2, regulated 2, affects 3, unusual 2, outside text 2, authority 2, decision 2 and another decider 2. That is
+147,456 combinations. The test enumerates every one and checks:
+
+1. "Do it" only when every condition of row 5 holds. It happens in 8 combinations.
+2. Suggest, controls, access and roles, production release, an ended mandate and an outside mandate always refuse.
+3. "Ask me" only when the starter holds authority.
+4. "Send to approver" only in a mandate run, for a decision, with another decider, when the starter lacks authority.
+5. Raising any of the five answers, adding an always-a-person key or setting controls never turns a refusal into
+   something else and never turns another answer into "do it".
+6. The phase-0 slice (person run, Ask first) gives only "ask me" (2,304) or "refuse" (9,984).
+
+These counts and checks were tried against a draft of the table while writing this design. The test also pins the
+SHA-256 of the full result list. Any change to that list needs a new rule version and a note in this ADR. The record
+stores the rule version and the contract's revision. If either differs at confirm, the person is asked to start
+again (`version_changed`).
+
+### 2. The one path
+
+One generic path in `core/checkpoint/path.ts` serves every converted change. The contract's owner still computes the
+preview and does the write.
+
+| Step | What happens | Locks |
+|---|---|---|
+| Prepare | The run asks for a change by contract name and input. The server adds the actor, run, dial and outside-text mark. One transaction runs `withAgentActionGuard` (principal, grant, module, pause), `assertAiCentreRunningSharedTx`, the input check, the owner's preview as the starter, live facts, approvers when needed, and the rule. It writes the record. For "ask me" and "send to approver" it also writes the sealed input. | Shared Access only. Prepare never takes exclusive Access. |
+| Card | The card shows the owner's preview, recomputed under the reader. It shows the five answers as labels, the reason, the expiry, and Confirm, Not now and Open the page. Inputs that only a person may give, such as a rejection reason, are typed on the card. | One read. |
+| Confirm | One transaction, in this order: (1) the owner's own lock in the owner's mode, for a Leave request that exists `lockLeaveRequestDependenciesTx` (the Access write lock, then the request's dependency locks); (2) `assertAiCentreRunningTx`, which joins the Access mode already held and never upgrades, and the AI generation must equal the one stored at prepare (for a new application, with no request yet, this step comes first and takes the Access write lock itself; `requestLeave` then compares the reviewed effect inside its own locks); (3) the record row `FOR UPDATE NOWAIT`; (4) the guards again under the confirmer's fresh session, and the mandate again for a mandate run; (5) contract revision and rule version must match; (6) the owner's preview again as the confirmer, and its digest must equal the digest the confirmer saw; (7) the rule again with fresh live facts; (8) the owner's commit in the same transaction; (9) the record becomes `committed` with the receipt, and the sealed input is deleted. | Access, then AI control, then the record row, as everywhere else. |
+| Refusal | Any refusal rolls the transaction back. A second short transaction records the state and reason (ADR-0084: a refusal is recorded on its own). "Busy" is not recorded: the card reads the result instead. | The record row only. |
+| Afterwards | The card reads the record. `committed` shows the receipt, read back through the owner's reconcile. A lost response is settled by reading, never by sending the confirm again blindly. | One read. |
+
+**Idempotency.**
+
+- Prepare carries `prepare_key`, the SHA-256 of tenant, starter, run, step and the intent digest. It is unique per
+  tenant. A repeated tool call returns the same record.
+- Confirm carries `confirm_key`, a random id made when the card is drawn. A repeat with the same key returns the same
+  receipt.
+- A record commits at most once. The receipt event id is unique per tenant.
+
+**Double submit.** The second confirm waits on the owner's lock. It then finds the row `committed` and returns the
+same receipt. If an owner only takes shared Access, `NOWAIT` on the row answers "busy" and the card reads the result.
+
+**Concurrency with the screen.** The screen path takes the same owner locks. A change made on the screen between
+preview and confirm alters the digest, so the confirm refuses as `stale`. The expiry sweep takes rows with
+`SKIP LOCKED` and never waits on a row that is being confirmed.
+
+**Two digests.** The intent digest covers the contract, revision, input, subject ids and rule version. It is fixed at
+prepare. The reviewed digest is the owner's preview digest under the person who confirms. For "ask me" it is taken at
+prepare under the starter. For "send to approver" it is taken when the approver opens the card, under the approver.
+
+**Undo.** Undo is another change through the same path. It names the original in `undoes_review_id`. The card offers
+Undo only while the contract in `undo.with` is usable by the same person on that subject. For `leave.apply`, a
+pending request is undone with `leave.cancel_own_request` and an approved one with `leave.request_cancellation`. In
+phase 0 undo is always "ask me". The timed undo window for "do it" results (ADR-0170 §3.10; loops use 3 or 7 days)
+arrives with S4.
+
+**Spend.** A person's confirm calls no model, so a spent limit never blocks it. "Do it" is not carried out in S3.
+The branch exists but the dial makes it unreachable. S4 adds carrying it out.
+
+### 3. The review record (migration 9510, provisional)
+
+Three tables, in the `app` schema, following 0622.
+
+`app.ai_change_review`: one row per change an agent asked for.
+
+| Columns | Meaning |
+|---|---|
+| `id`, `tenant_id`, `company_id` | The subject's company. A setting owned by a company uses that company. |
+| `contract`, `contract_revision`, `rule_version`, `unusual_version` | For example `leave.apply`, 1, `checkpoint-rule:v1`. |
+| `run_kind`, `run_id`, `mandate_id`, `agent_identity_id` | Person or mandate. Ids only. |
+| `starter_user_id` | The person who asked, or the mandate's grantor. |
+| `subject_kind`, `subject_id`, `subject_employment_id` | For example `leave_request`. Empty until the owner creates the subject. |
+| `undo`, `moves_money`, `affects`, `regulated`, `unusual`, `outside_text`, `always_a_person`, `decision`, `dial` | The inputs as the rule used them. |
+| `answer`, `reason` | The rule's output, as closed codes. |
+| `state` | `prepared`, `committed`, `declined`, `expired` or `refused`. |
+| `intent_digest`, `reviewed_digest`, `prepare_key`, `confirm_key` | SHA-256 values and idempotency keys. |
+| `ai_generation` | The AI-control generation at prepare (ADR-0180 stop and resume). |
+| `expires_at`, `created_at`, `decided_at`, `decided_by_user_id`, `decided_as` | `decided_as` is starter, approver or agent. |
+| `receipt_kind`, `receipt_target_id`, `receipt_event_id` | From the owner's commit. |
+| `undoes_review_id` | Set on an undo. |
+
+`app.ai_change_review_pending`: the sealed input (`kid`, `wrapped_dek`, `ciphertext`), with 0622's size check. It
+holds the contract's input only: ids, dates and closed values. It is deleted in the transaction that ends the record.
+
+`app.ai_change_review_approver`: `review_id`, `approver_user_id`, `source` (step approver or delegate), `step_id`
+and `state` (open, acted, stale).
+
+**No words from the chat.** There is no free-text column. Every text column is a closed code with a CHECK constraint.
+The sealed input is checked against the contract's input schema. It refuses any field the contract lists as a human
+input. Human inputs go straight to the owner at confirm. A schema test fails if a free-text column is added.
+
+**Tenant and company isolation.**
+
+- Every table carries `tenant_id`. Child keys are composite (`tenant_id`, `review_id`).
+- Row security is enabled and forced, with a tenant policy as a second wall.
+- `REVOKE ALL` from `PUBLIC` and `ai_hr_app` on all three tables, as 0622 does. These are the table grants.
+- Reads and writes go only through owner-only `SECURITY DEFINER` functions that `ai_hr_app` may execute. Each binds
+  the tenant from the session.
+- The agent principal has no grants (ADR-0151). Rows in a terminal state cannot change. A trigger refuses it,
+  except through the erasure path. So the agent cannot edit its own log.
+
+**Who can read it.** Every read is one set-based statement with keyset paging.
+
+| Reader | Sees |
+|---|---|
+| The starter | Their own records. |
+| An approver | Records with an open approver row for them. |
+| A company administrator | Records whose company is in `(SELECT app.admin_company_ids())`, once per statement, as the Audit Trail does. |
+| A group administrator | The tenant's records. |
+| The agent principal | Its own run's records, by run id, during that run. |
+
+The affected employee sees the owner's own history, which already names who decided.
+
+**Effective dating.** The record holds instants, not effective dates. Screens derive dates through the HR date owner.
+The leave's own effective dates stay with the leave owner.
+
+**Retention.**
+
+- Records are audit. They are kept with the audit trail.
+- Sealed inputs are deleted at the terminal state. The retention tick (`core/ai-retention-maintenance.ts`) expires
+  leftovers in bounded, set-based batches with `SKIP LOCKED`.
+- Erasure: `core/pdpa.ts` calls a new `app.ai_change_review_redact(employment)` beside
+  `app.assistant_own_leave_reviews_redact`.
+
+**How it replaces today's tables without losing history.**
+
+- No row is copied, moved or deleted. The old tables keep their history and stay readable.
+- From S3b, converted kinds stop preparing on the old store and stop issuing signed proposals. Old pending rows can
+  still be confirmed until they expire. Their confirm code is removed in a later release, once none remain.
+- 9510 restates `app.assistant_action_outcome_summary` (0674) with a second arm over the new record, so Outcomes and
+  learning read both. The restatement first checks the current function body's hash and refuses on drift.
+- The outcome record (ADR-0170 §3.11) points to the review by run id. Nothing is copied.
+
+**Indexes.** These are proposed for the build to verify with plans at the shape of a real group:
+
+- (`tenant_id`, `starter_user_id`, `state`, `created_at` desc);
+- (`tenant_id`, `company_id`, `created_at` desc);
+- unique (`tenant_id`, `prepare_key`);
+- unique (`tenant_id`, `receipt_event_id`) where set;
+- (`expires_at`) where `state = 'prepared'`;
+- approver (`tenant_id`, `approver_user_id`) where open.
+
+**Read budgets.** The card read, "my pending changes", confirm, the approver list and the administrator list are
+each registered in `test/read-cost-ratchets/read-budget-registry.json`. None is added to the unbudgeted list.
+
+### 4. Approver routing
+
+- The approver comes only from the owner. A decision contract gets `approversFor(tx, ctx, input)`. For Leave it
+  returns the current step's approvers and active delegates (the 7280 delegated decision set) in one statement.
+- The model never names an approver. It has no input for one.
+- Approver rows are written at prepare. They are checked again at confirm: the confirmer must still be an approver
+  for that same step.
+- If the step moved on, for example someone decided on the screen, the card refuses as `stale`. The first approver
+  to confirm wins. The others see "already decided".
+- The approver's card shows the owner's preview under the approver, who started it (a person, or the agent and its
+  mandate's grantor), the five answers as labels, the reason, the expiry, and Confirm, Decline and Open the page.
+  Decline closes the card only. The leave request stays pending in its own workflow.
+- The approver gets an id-only event through the existing notification owner. It carries no words.
+- The card expires after 72 hours (owner decision below), or earlier at the step's own escalation.
+- In phase 0 no run reaches "send to approver". Decision jobs under a mandate (ADR-0170 step 5b) are not approved,
+  and `leave.approve` is a decision job. S3 builds the resolver, the rows and the approver's confirm, with tests.
+  The Approvals inbox entry waits for decision jobs.
+
+### 5. Leave in phase 0
+
+Every phase-0 run is a person run with the dial at Ask first.
+
+| Change (S1 contract) | Today | Phase-0 answer | Why | Preview and commit |
+|---|---|---|---|---|
+| `leave.apply` | own-leave review store (0622) | ask me | dial; unpaid leave also moves money | today's own-leave candidate preview; `requestLeave(…, tx, reviewed)` |
+| `leave.cancel_own_request` (pending) | generic own store, `leave.cancel` | ask me | cannot be undone | `prepareOwnLeaveCancellationSourceTx`; `confirmOwnLeaveCancellationSourceTx` (wraps `cancelOwnLeaveTx`) |
+| `leave.decide_request` | generic assigned store, `approvals.leave.decide` | ask me when the person is the current step's approver or delegate; otherwise refuse (`owner_refused`) | a decision; moves money; regulated | `prepareReviewedLeaveDecisionTx`; `decideReviewedLeaveTx`, which returns the decision event |
+| `leave.request_cancellation` (approved) | the `/leave` form | ask me when an approver handles the give-back; refuse with a link to `/leave` when the leave type approves give-backs automatically | cannot be undone; the owner's condition of 1 November 2026 that this case has no card | a new read-only preview (`core/leave-cancellation-request-preview.ts`); `requestLeaveCancellation(…, tx)`; the resulting status must equal the preview's |
+| `leave.set_team_minimum` | screen only | ask me, from S3b | many people | needs a new `setLeaveTeamMinimumTx`; `core/leave-team-minimum.ts` is protected source |
+| today's `leave.edit` | generic own store | stays on the old store | S1 has no contract for it | S1 to add `leave.edit_own_request` |
+
+For decisions, the recommender still shows only "approve" or "needs review" (owner rule, 2 November 2026). The card
+never preselects an answer (ADR-0151 §5.2). A rejection reason is the person's own typed words. `leave.adjustment.apply`
+stays on its current route.
+
+### 6. Failure and attack paths
+
+| Path | What stops it | The person sees | Recorded as |
+|---|---|---|---|
+| Prompt injection, in chat or in outside text | The model cannot set the actor, run, dial, facts, answer or approver. The contract checks the input. Subjects resolve under row security. Outside text marks the run and blocks "do it". The card shows the owner's facts. | The owner's preview, not model words. | the answer and reason |
+| A preview reused for another record | The input is stored sealed on the server. Confirm carries the record id only. The digest covers the subject ids. Only the starter or a listed approver may confirm. | Refused. | `not_yours` or `stale` |
+| The same card confirmed twice | The owner's lock, the row lock, one commit per record, a unique receipt and the confirm key. | The same receipt. | one commit |
+| A lost response | The card reads the record and the owner's reconcile. | The result. | nothing new |
+| Access lost between preview and confirm | Guards and the owner's preview run again under the confirmer's fresh session. | "You no longer have access to this. Nothing changed." | `access_changed` |
+| Facts changed, such as a balance or a step | The digest differs. | "This changed since you saw it." | `stale` |
+| A mandate expires or is revoked mid-run | Every step checks the mandate again. New prepares refuse. Pending cards from that mandate refuse at confirm. | Refused. | `mandate_ended` |
+| The AI Centre switch turned off, or stop-all | Prepare refuses at the running check. Confirm compares the stored generation, so stop then resume voids older cards. The screen still works. | "The AI Centre is off. Use the page." | `ai_stopped` |
+| The spend limit hit | Prepare needs model work, so the run stops. A person's confirm spends nothing and goes ahead. In S4 a pending "do it" falls back to "ask me". | The card stays. | `spend_limit` on the run |
+| The card expired | Confirm checks expiry. The sweep closes it. | "This expired. Ask again." | `expired` |
+| A release between prepare and confirm | The contract revision and rule version are stored. | "Ask again." | `version_changed` |
+| An id from another tenant | Definers bind the session's tenant. Keys are composite. | Not found. | nothing |
+| Deciding one's own request | The owner refuses it, and it is never delegable. | Refused. | `owner_refused` |
+| The agent edits its log | No grants. Definers only. Terminal rows cannot change. | Not applicable. | not applicable |
+
+### 7. Files, protected source and build order
+
+**S3a: additive and dormant.** It builds on `claude/ai-native-phase0` plus S1. It can build alongside S6a, S8, S5 and
+S2, because it touches none of their files except docs and the journal.
+
+| File | Note |
+|---|---|
+| `db/migrations/9510_ai_change_review.sql` and the journal | The name has the word `ai`, so it is in the agent source scope. |
+| `core/checkpoint/rule.ts`, `path.ts`, `record.ts`, `approvers.ts` | New. |
+| `packs/leave/changes.ts` | Binds the four Leave changes to the owner functions named in section 5. |
+| `core/leave-cancellation-request-preview.ts` | New, read-only. |
+| `app/assistant/change-review-actions.ts` and `components/assistant/change-review-card.tsx` | Confirm, decline and the card, following `app/assistant/own-change-proposal-actions.ts`. |
+| `core/ai-retention-maintenance.ts` | Sweeps the sealed inputs. It is in the agent scope. |
+| `core/pdpa.ts` | Erasure. |
+| `scripts/ai-agent-source-scope.mjs` | Adds `core/checkpoint/`. The adjudicator of agent actions belongs in the scope. |
+| `test/read-cost-ratchets/read-budget-registry.json` | New budgets. |
+| Tests | The exhaustive rule test, path, concurrency (double confirm, stop during confirm, sweep during confirm), isolation, injection and parity tests. |
+
+S3a must not change the provider-data closure. The builder proves this with
+`node scripts/ai-provider-data-source-manifest.mjs --check`. It does change the agent source manifest (the migration,
+the retention tick and the scope).
+
+**S3b: protected wiring.** It lands after S6a, S8 and S5 are on `claude/ai-native-phase0`.
+
+| File | Change | Also changed by |
+|---|---|---|
+| `core/harness/tools.ts` | The suggest binding prepares converted Leave changes through the checkpoint. The model sees the same result shape as today. | S2 (later, five fixed tools) |
+| `core/proposals/suggested.ts`, `leave-apply.ts`, `leave-cancel.ts`, `leave-decide.ts` | Stop signed proposals for converted kinds. | none known |
+| `core/teras-wiring/turn.ts` | Cards carry the record id for converted kinds. | S5, S8 |
+| `core/teras-wiring/turn-card.ts` | S5's signed card token carries the record id. | S5 (new file) |
+| `lib/ai/agent-action-registry.ts` | Converted kinds point to the checkpoint. | none known |
+| `core/leave-team-minimum.ts` | Adds `setLeaveTeamMinimumTx`. | none known |
+| `core/harness/spec.ts` and the spec tests | Only if model-facing text changes. Then version 34, after S6a (32) and S5 (33). | S6a, S5 |
+| ADR-0151 and ADR-0170 | Amended in the same pull request: tiers become answers, and mandate cards. | none |
+
+**Conflicts.**
+
+- `turn.ts` with S5 and S8.
+- `turn-card.ts` with S5.
+- The spec numbering with S6a and S5.
+- `core/harness/tools.ts` with S2. If S2 lands first, its run tool calls the same prepare.
+- The journal and `docs/MIGRATION-ALLOCATION.md` with S6b, whose uncommitted `9500_ai_sensitive_type_mark` takes
+  index 12900.
+- This ADR with the S5 addendum. Both append, so the conflict is trivial.
+
+**Spec version and re-binds the release coordinator will need.** The builder never re-binds.
+
+- S3a: regenerate the agent source manifest (`scripts/ai-agent-source-manifest.mjs` into
+  `lib/ai/module-agent-source-manifest.ts`). There is no provider-data re-bind if the closure check stays unchanged.
+- S3b: regenerate the provider-data manifest (`scripts/ai-provider-data-source-manifest.mjs`). Re-bind all 31
+  approvals in `lib/ai/provider-data-approvals.ts`, which all bind the one shared digest, `teras_harness_turn_v1`
+  included. Add a note in `docs/reviews/ai-functions-board-source-binding-2026-11.md` and regenerate the agent
+  manifest again. S3b is designed to change no transform, field or purpose. The record id travels in the server-side
+  card, as today's signed proposal does, and never reaches the model. If the builder finds that the model must see
+  something new, it stops and asks the owner. Spec version 34 is taken only if model-facing text changes.
+
+### S1 changes the checkpoint needs
+
+1. Change contracts get steps bound to a transaction: `preview(tx, ctx, input)` returns the review and its digest;
+   `commit(tx, ctx, input, reviewedDigest)` returns the receipt; `reconcile(tx, ctx, receipt)` reads the outcome.
+   They stay sealed, and only `core/checkpoint` can call them (`invokeChangeTx`). Today `call` takes no transaction.
+2. `humanInputs`: the fields a model never supplies.
+3. `revision`: a number raised whenever inputs, effect or facts change.
+4. Two new facts: `changesControls` and `decision`.
+5. `affects` is documented as a ceiling. An optional pack hook `liveFacts` may only tighten. An optional `unusual`
+   reader carries its own version.
+6. `approversFor` on decision contracts.
+7. `undo.with` names contracts the same actor can use on the same subject. This is checked live.
+8. A preview for every change, so `ToolNotInvocableError('preview_path_not_built')` no longer applies to changes.
+9. A contract for today's `leave.edit` (`leave.edit_own_request`).
+
+### Riskiest point
+
+The confirm transaction. In one transaction it must:
+
+- take the owner's lock first (for Leave, the Access write lock);
+- let the AI-control check join that lock without upgrading;
+- lock the record without waiting;
+- re-run the guards and the owner's preview under the confirmer;
+- commit the owner's write and the record together.
+
+If it gets the order wrong it deadlocks under load. If it gets the comparison wrong it commits a change that was
+previewed on other facts. For a mandate card, an approver could confirm a change a step no longer allows. The design
+lowers this risk in three ways:
+
+- it reuses the Leave sources that already work this way (`decideReviewedLeaveTx`, the own-leave store's confirm);
+- it fixes one lock order: Access, then AI control, then the record;
+- the concurrency tests run on Actions: two confirms, stop-all during confirm, the sweep during confirm, and a
+  screen decision between preview and confirm.
+
+### Decisions for the owner
+
+| # | Decision | Recommendation |
+|---|---|---|
+| 1 | Phase 0 runs with the dial fixed at Ask first. There is no dial store until Teams, so "do it" cannot happen. | Yes |
+| 2 | Approver and mandate cards expire after 72 hours. Chat cards keep today's 10 minutes. | Yes |
+| 3 | Company administrators read AI change records for their companies, and group administrators for the group. | Yes |
+| 4 | A pending card prepared under a mandate is refused once the mandate ends, even though a person would confirm it. | Yes |
+| 5 | The "unusual" definition for leave applications in section 1. It is first used only when a team gets Do and tell me. | Approve as a start; review against measured data first |
+
+### Migration
+
+`9510_ai_change_review`, journal index 12910, timestamp `1795495009510`, is reserved provisionally in
+`docs/MIGRATION-ALLOCATION.md`. It is renumbered above whatever has landed at integration, under the owner's rule of
+8 December 2026. It applies as the restricted owner and needs an owner-role rehearsal on a populated baseline. It
+carries no deployment authority.
