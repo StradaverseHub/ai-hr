@@ -526,7 +526,7 @@ const EITHER_FORM:readonly EitherForm[]=[
  // The same with a dot typed against the half that was taken: more stands against the mark in the send form than
  // as typed, so the whole run goes.
  {label:'an invisible character inside an email address, before its dot',typed:'My email is aisyah'+ZERO_WIDTH_SPACE+'.rahman@example.com ok',sent:'My email is [email removed] ok',kinds:['email'],absent:/aisyah|rahman|example\.com/i,asTyped:true,inSendForm:true},
- {label:'an invisible character inside the last part of an email address',typed:'My email is aisyah@example.co'+ZERO_WIDTH_SPACE+'m.my ok',sent:'My email is [email removed] ok',kinds:['email'],absent:/aisyah|example/i,asTyped:true,inSendForm:true},
+ {label:'an invisible character inside the last part of an email address',typed:'My email is aisyah@example.co'+ZERO_WIDTH_SPACE+'m.my ok',sent:'My email is [email removed] ok',kinds:['email'],absent:/aisyah|example\.co|m\.my/i,asTyped:true,inSendForm:true},
 ];
 describe('the send form and the identifier screen',()=>{
  it.each(FOOTNOTED)('still screens an identifier with $label',({typed,sent,kind})=>{
