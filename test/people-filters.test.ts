@@ -149,6 +149,11 @@ describe('650b6eb8 — employee list: plural narrowings + company-then-name orde
   it('narrows on the DERIVED Employee Status, not the stored assignment enum', async () => {
     const settled = await hire('Status Settled', 'full_time');
     const leaving = await hire('Status Leaving', 'full_time');
+    // 7595a9c5: Employee Status is Probation until a Confirmation Date is recorded, so the settled employee has one.
+    await owner.db
+      .update(schema.employment)
+      .set({ confirmationDate: '2024-01-01' })
+      .where(eq(schema.employment.id, settled.employmentId));
     // A resignation dated in the past ⇒ the deriver says `resigned` however the stored enum reads.
     await owner.db
       .update(schema.employment)

@@ -202,6 +202,12 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12280,version:'7',when:1795495008880,tag:'8880_reward_cycle_timeline',breakpoints:true},
  // Board 948d1662 — a quantity-priced overtime line (three nullable columns and a CHECK).
  {idx:12310,version:'7',when:1795495008910,tag:'8910_overtime_line_quantity',breakpoints:true},
+ // 8 Dec 2026 — Employee Status reads the recorded Confirmation Date only; the probation review population keeps its rule (function bodies).
+ {idx:12320,version:'7',when:1795495008920,tag:'8920_employment_status_confirmation',breakpoints:true},
+ // 8 Dec 2026 (5b6320fd) — Personnel All Employee Details as a background export (job kind, private parts table, two definers).
+ {idx:12330,version:'7',when:1795495008930,tag:'8930_personnel_details_export',breakpoints:true},
+ // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable (one read-only definer, no table).
+ {idx:12340,version:'7',when:1795495008940,tag:'8940_account_access_reasons',breakpoints:true},
  // Board 6b85f06a — Rewards access has one owner (Rewards grants only), carry-over confirmations and list reviews (two new tables, functions).
  {idx:12410,version:'7',when:1795495009010,tag:'9010_reward_access_single_owner',breakpoints:true},
 ];

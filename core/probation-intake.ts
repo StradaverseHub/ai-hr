@@ -5,7 +5,7 @@ import {withScopedLifecycleTenant} from './module-gate';
 import {assertModuleEnabled,isModuleEnabled} from './entitlements';
 import {validateProbationOfflinePdf} from '../lib/probation-offline-pdf';
 import {ProbationError,type ProbationPersonnel} from './probation';
-import {employmentStatusSql} from './employment-status-sql';
+import {probationReviewStatusSql} from './employment-status-sql';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {parseSavedProbationForm,importedFormSummary,type ImportedProbationForm,type ProbationFormRefusal} from '../lib/probation-intake-html';
 import type {ProbationIntakeDisposition,ProbationIntakeStageOption,ProbationRequiredIntakePart,ProbationOfflineFinalDecision} from '../lib/probation-intake-model';
@@ -29,8 +29,9 @@ export function adjudicateProbationOfflineFinalDecision(ctx:SessionContext,input
 
 export type ProbationActivationCount={companyId:string;personnelProbation:number;openCases:number;live:boolean;activationOn:string|null};
 /**
- * Intake and activation (mockup screen 11): per company, full-time employments Personnel derives as Probation today
- * against the open probation cases, both as the reader's row security shows them. One set-based statement for the
+ * Intake and activation (mockup screen 11): per company, full-time employments the probation REVIEW rule holds on
+ * probation today (app.probation_review_status_on — 7595a9c5 kept the review population off Employee Status's
+ * blank-means-probation rule) against the open probation cases, both as the reader's row security shows them. One set-based statement for the
  * companies the reader may open in intake (bounded by that list), never a per-company loop.
  */
 export function probationActivationCounts(ctx:SessionContext,companyIds:string[]):Promise<ProbationActivationCount[]>{
@@ -43,7 +44,7 @@ export function probationActivationCounts(ctx:SessionContext,companyIds:string[]
    personnel as (
     select employment.company_id,count(*)::integer as n from employment
     where employment.tenant_id=${ctx.tenantId}::uuid and employment.company_id in(select company_id from scope) and employment.voided_at is null and employment.import_pending_attempt_id is null
-     and ${employmentStatusSql(today)}='probation'
+     and ${probationReviewStatusSql(today)}='probation'
      and exists(select 1 from assignment a where a.employment_id=employment.id and a.tenant_id=employment.tenant_id and a.valid_to is null and a.superseded_at is null and a.employment_type='full_time')
     group by employment.company_id),
    cases as (

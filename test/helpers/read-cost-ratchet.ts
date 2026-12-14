@@ -435,6 +435,40 @@ export function perRowAuthorityCalls(expr:string|null,isAuthority:(schema:string
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Ratchet: direct calls of the shared per-row access functions (docs/adr/2026-12-14-access-primitive-sweep.md,
+// Part 3.1). The read switches restated the expensive policies, but these functions are still called directly by
+// application SQL and by database functions, once per row, and that is where the screens they did not reach spend
+// their time. New code uses a set-based form instead; the sweep makes the functions themselves cheap.
+
+export const ACCESS_PRIMITIVES=['is_admin_for','can_admin_payroll_for','can_admin_perfcomp_for','has_role_for','can_see_employment',
+ 'visible_employment_ids','payroll_history_effective','payroll_history_self_issued','access_workforce_company','admin_company_ids'] as const;
+export const ACCESS_PRIMITIVE_DIRS=['app','components','core','lib','packs'] as const;
+const PRIMITIVE_NAMES=ACCESS_PRIMITIVES.join('|');
+
+/** `file | function` sites of `app.<access function>(` in application source, SQL template text included; comments
+ * are ignored. */
+export function accessPrimitiveSites(file:string,raw:string):Site[]{
+ const masked=mask(raw,{strings:false});
+ const re=new RegExp(`(?<![\\w$."])app\\s*\\.\\s*"?(${PRIMITIVE_NAMES})"?\\s*\\(`,'g');
+ const sites:Site[]=[];
+ let m:RegExpExecArray|null;
+ while((m=re.exec(masked)))sites.push({key:`${file} | ${m[1]}`,file,line:lineAt(raw,m.index),text:lineText(raw,m.index)});
+ return sites;
+}
+export function scanAccessPrimitives(root:string):Site[]{
+ return sourceFiles(root,ACCESS_PRIMITIVE_DIRS).flatMap(file=>accessPrimitiveSites(file,read(root,file)));
+}
+
+/** The access functions a database function body calls (pg_proc.prosrc), schema-qualified or not, SQL comments
+ * ignored. String literals are kept, so a call inside dynamic SQL (`EXECUTE`, `format`) is found too. */
+export function functionBodyPrimitiveCalls(src:string|null):string[]{
+ if(!src)return [];
+ const text=src.replace(/--[^\n]*/g,' ').replace(/\/\*[\s\S]*?\*\//g,' ');
+ const re=new RegExp(`(?<![\\w$"])(?:"?app"?\\s*\\.\\s*)?"?(${PRIMITIVE_NAMES})"?\\s*\\(`,'gi');
+ return [...new Set([...text.matchAll(re)].map(m=>m[1].toLowerCase()))].sort();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Comparison and reporting
 
 export function countSites(sites:readonly Site[]):Counts{

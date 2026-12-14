@@ -24,7 +24,8 @@ import { listPayComponents } from '@/core/pay-components';
 import { listPayrollCyclesForCompanies } from '@/core/payroll-cycle';
 import { listProcessedPayslipsAcross } from '@/core/payroll-view';
 import { packFor } from '@/localization/registry';
-import { toXlsxReport, type ReportData } from '@/lib/report-export';
+import type { ReportData } from '@/lib/report-export';
+import { toOpenXmlReport } from '@/lib/report-xlsx';
 import { employeeLabel } from '@/lib/employee-code';
 import {
   SUBJECT_COLUMNS,
@@ -163,9 +164,9 @@ export async function GET(req: Request) {
       // payslip made. A row whose year holds more than one segment lists them all.
       (r.segments ?? []).map((s) => t('view.history.coverageLine', { from: s.from, to: s.to })).join(' · '),
       ...subjectCells(r),
-      // Figures go in UNFORMATTED. `toXlsxReport` marks a cell `x:num` only when it parses as a bare
-      // number, and a cell carrying "RM 2,500.00" is text an operator cannot sum — which would defeat the
-      // one thing this export exists for.
+      // Figures go in UNFORMATTED: the workbook writer stores a bare decimal in a money column as a NUMBER,
+      // and a cell carrying "RM 2,500.00" is text an operator cannot sum — which would defeat the one thing
+      // this export exists for.
       //
       // 0253dc7c — an UNRECORDED wage base exports as an EMPTY cell, never 0.00. A spreadsheet is where
       // a wrong zero does the most damage: it sums, and nothing on the sheet says it was a guess.
@@ -189,7 +190,9 @@ export async function GET(req: Request) {
     },
   };
 
-  const file = toXlsxReport(data);
+  // a74c4ba8 — a genuine .xlsx, like the History workbook: the month and total columns are money.
+  const moneyFrom = data.columns.length - grid.months.length - 1;
+  const file = await toOpenXmlReport(data, { money: data.columns.map((_, i) => i >= moneyFrom) });
   // AI v2 P2-2b: recorded per company in the export, with the file's sha256, before it is handed over (fail closed).
   await recordPayrollExportAcross(s, { surface: 'transaction_export', companyIds, format: 'xlsx', detail: 'history-grid' }, new Uint8Array(file.bytes));
   return new Response(Buffer.from(file.bytes), {

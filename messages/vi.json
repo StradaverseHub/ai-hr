@@ -803,6 +803,27 @@
       "exportXlsx": "Xuất",
       "exportCurrentPage": "Xuất thông tin trang hiện tại",
       "exportAllDetails": "Xuất toàn bộ chi tiết nhân viên",
+      "exportAllDetailsHint": "Được chuẩn bị ở chế độ nền cho mọi số lượng nhân viên. Tải xuống từ Tệp xuất đã chuẩn bị.",
+      "exportPrepared": "Tệp xuất đã chuẩn bị",
+      "exportsPage": {
+        "title": "Tệp xuất đã chuẩn bị",
+        "back": "Nhân sự",
+        "intro": "Các tệp toàn bộ chi tiết nhân viên mà bạn đã bắt đầu. Chỉ bạn mới tải xuống được, trong một ngày sau khi tệp sẵn sàng.",
+        "empty": "Bạn chưa chuẩn bị tệp xuất nào. Dùng Xuất › Xuất toàn bộ chi tiết nhân viên trên trang Nhân sự.",
+        "file": "Toàn bộ chi tiết nhân viên",
+        "employees": "{count, plural, other {# nhân viên}}",
+        "preparing": "Đang chuẩn bị…",
+        "download": "Tải xuống",
+        "expired": "Đã hết hạn",
+        "failed": "Không thể chuẩn bị tệp này. Hãy bắt đầu lại; nếu vẫn lỗi, hãy thu hẹp bộ lọc.",
+        "failedEmpty": "Không có nhân viên nào khớp với các bộ lọc này.",
+        "failedAccess": "Quyền truy cập của bạn đã thay đổi nên tệp đã bị dừng.",
+        "failedChanged": "Các chi tiết bạn được xem đã thay đổi trong khi chuẩn bị. Hãy bắt đầu lại.",
+        "cancelled": "Đã hủy",
+        "unavailable": "Tệp xuất đó không khả dụng.",
+        "running": "Một tệp xuất đang được chuẩn bị. Hãy đợi hoàn tất trước khi bắt đầu tệp khác.",
+        "installing": "Chức năng xuất đang được cập nhật. Hãy thử lại sau vài phút."
+      },
       "exportEmpty": "Không có thông tin nhân viên để xuất",
       "exportAria": "Xuất danh sách nhân viên đã lọc ra Excel",
       "exportTitle": "Nhân viên",
@@ -9998,12 +10019,15 @@
         "dailyItemAmountUseMonthly": "Mục lương này không hỗ trợ nhập theo ngày. Để nhập số tiền, hãy dùng Một tổng cho cả tháng.",
         "cycleAmbiguous": "Chu kỳ lương bị thiếu hoặc không rõ. Chọn mã hoặc tên chính xác thuộc công ty nhân viên.",
         "runAmbiguous": "Có nhiều kỳ có thể sửa khớp với chu kỳ và tháng. Giải quyết sự trùng khớp trước khi nhập.",
-        "previewChanged": "Khoản lương hoặc số tiền tính đã thay đổi sau xem trước. Kiểm tra một lần nhập mới trước khi xác nhận."
+        "previewChanged": "Khoản lương hoặc số tiền tính đã thay đổi sau xem trước. Kiểm tra một lần nhập mới trước khi xác nhận.",
+        "duplicateInRunDated": "Kỳ chạy lương đã có {code} dạng {type, select, amount {Số tiền} qty {Số lượng} hours {Giờ} days {Ngày} units {Đơn vị} other {{type}}} {value} cho nhân viên này vào ngày {date}: mọi trường đều khớp một giao dịch đã lưu",
+        "duplicateInFileDated": "Trùng hoàn toàn với dòng {row} của tệp này: mọi trường đều khớp, kể cả Ngày hiệu lực"
       },
       "warning": {
         "runAlreadyProcessed": "Kỳ lương {period} đã tạo phiếu lương. Dòng này sẽ được thêm vào và kỳ lương được đánh dấu cần xử lý lại — chưa được trả cho đến khi bạn xử lý lại.",
         "bonusRunExists": "Tháng này có kỳ thưởng, nhưng {code} đang vào kỳ lương thường. Điền “bonus” vào cột Chu kỳ lương để chuyển sang kỳ thưởng.",
-        "employeeNameMismatch": "Tên cung cấp không khớp Mã nhân viên. Hệ thống dùng Mã nhân viên."
+        "employeeNameMismatch": "Tên cung cấp không khớp Mã nhân viên. Hệ thống dùng Mã nhân viên.",
+        "sameValueOtherDate": "{code} dạng {type, select, amount {Số tiền} qty {Số lượng} hours {Giờ} days {Ngày} units {Đơn vị} other {{type}}} {value} đã được lưu cho nhân viên này vào ngày {date} trong kỳ chạy này. Hãy kiểm tra tệp này chưa từng được nhập."
       }
     },
     "borang8a": {
@@ -11360,16 +11384,12 @@
       "logHint": "Xem các lô nhập giao dịch cá nhân và kết quả gốc từng dòng.",
       "back": "Giao dịch cá nhân",
       "close": "Đóng",
-      "workflow": "Tải mẫu phù hợp, kiểm tra tệp, xem các dòng rồi xác nhận giao dịch hợp lệ.",
-      "choose": "1. Chọn phương thức nhập và tệp",
+      "workflow": "Tải mẫu, kiểm tra tệp, xem các dòng rồi xác nhận giao dịch hợp lệ.",
+      "choose": "1. Tải mẫu và chọn tệp",
       "method": "Phương thức nhập",
       "monthly": "Một tổng cho cả tháng",
       "daily": "Theo từng ngày",
-      "monthlyTemplate": "Tải mẫu hàng tháng",
-      "dailyTemplate": "Tải mẫu theo ngày",
-      "dailyHint": "Mỗi dòng theo ngày cần một Loại đầu vào. Kiểm tra trang tính Mục lương.",
-      "dailyInstructions": "Chọn Loại đầu vào của mục lương. Nhập số giờ hoặc số ngày vào Số lượng cho mục được tính. Với mục nhập tiền trực tiếp, chọn amount và nhập số tiền vào Số lượng.",
-      "downloadNewDailyTemplate": "Đây là mẫu theo ngày cũ. Tải mẫu mới và bổ sung Loại đầu vào cho từng dòng.",
+      "downloadNewDailyTemplate": "Đây là tệp Theo từng ngày phiên bản cũ, không có cột Loại nhập. Tải mẫu hiện tại và nhập mỗi ngày một dòng.",
       "file": "Tệp",
       "working": "Đang xử lý…",
       "validate": "Kiểm tra tệp",
@@ -11409,7 +11429,7 @@
       "revertFailed": "Không thể hoàn tác lô. Kiểm tra bản ghi đã sửa hoặc kỳ lương đã đóng.",
       "importAccessDenied": "Bản nhập này không thuộc phạm vi công ty hiện tại của bạn.",
       "operationChanged": "Nội dung tải lên đã thay đổi. Chọn lại tệp và kiểm tra như một lần nhập mới.",
-      "templateMismatch": "Tiêu đề cột không khớp phương thức nhập. Dùng đúng mẫu và không sửa tiêu đề.",
+      "templateMismatch": "Tiêu đề cột không khớp mẫu Giao dịch cá nhân. Tải mẫu và giữ nguyên tiêu đề cột.",
       "fileTooLarge": "Tệp này lớn hơn 10 MB, mức tối đa cho một lần tải lên. Hãy chia thành các tệp nhỏ hơn.",
       "emptyFile": "Trang dữ liệu không có dòng nào.",
       "tooManyRows": "Tệp này có hơn 10.000 giao dịch. Mỗi lần tải lên tối đa 10.000 giao dịch. Hãy chia thành các tệp nhỏ hơn.",
@@ -11417,7 +11437,7 @@
       "revertUnavailable": "Lô này không có bản ghi nhập hoàn tất để hoàn tác.",
       "importRowsChanged": "Bản ghi nhập đã thay đổi hoặc bị xóa. Không có bản ghi nào được đảo.",
       "confirmProcessedRevert": "Xác nhận cần tính lại lương đã xử lý trước khi hoàn tác lô này.",
-      "instructions": "Chỉ điền trang đầu và giữ nguyên tiêu đề. Month with Year dùng YYYY-MM; Effective Date dùng YYYY-MM-DD và độc lập với tháng lương. Dùng mã nhân viên và khoản lương trong các trang tham chiếu. Pay Cycle nhận mã hoặc tên chính xác của chu kỳ đang hoạt động thuộc công ty nhân viên; chỉ để trống khi có đúng một chu kỳ. Tên nhân viên là tùy chọn. Input Type hàng tháng dùng amount, qty, hours, days hoặc units theo quy tắc khoản lương. Hệ thống tính số tiền theo công thức. Mỗi dòng hàng ngày được giữ riêng và phải theo quy tắc tính tiền từ số lượng. Áp dụng kiểm tra trùng lặp và quy định lương hiện có.",
+      "instructions": "Chỉ điền trang tính đầu tiên. Giữ nguyên tiêu đề cột. Tháng và Năm dùng định dạng YYYY-MM; Ngày hiệu lực dùng YYYY-MM-DD và độc lập với tháng xử lý. Mã nhân viên và Khoản lương dùng mã trong các trang tham chiếu. Kỳ lương nhận mã kỳ đang hoạt động đã cấu hình hoặc tên chính xác thuộc công ty của nhân viên; chỉ để trống khi có đúng một kỳ hợp lệ. Tên nhân viên là tùy chọn. Loại nhập nhận amount, qty, hours, days hoặc units và phải khớp quy tắc của khoản lương. Số tiền do công thức xác định được hệ thống tính. Với tổng theo tháng, nhập một dòng cho tháng. Với nhập theo từng ngày, nhập mỗi ngày một dòng với Ngày hiệu lực riêng; mỗi dòng được lưu thành một giao dịch riêng và không gộp với dòng khác. Một dòng chỉ là bản trùng hoàn toàn khi Mã nhân viên, Tháng và Năm, Kỳ lương, Khoản lương, Ngày hiệu lực, Loại nhập, Số lượng và Số tiền đều khớp. Các kiểm soát bảng lương hiện có vẫn áp dụng.",
       "downloadErrors": "Tải lỗi theo dòng",
       "older": "Các lần nhập cũ hơn",
       "audit": "Lịch sử nhập và hoàn tác",
@@ -11454,7 +11474,11 @@
       "pageRows": "Dòng {from}–{to} trên {total}",
       "previousPage": "Trước",
       "nextPage": "Tiếp",
-      "pending": "Chưa nhập"
+      "pending": "Chưa nhập",
+      "template": "Tải mẫu",
+      "templateMonthly": "Tổng theo tháng: một dòng với tổng của tháng.",
+      "templateDaily": "Theo từng ngày: mỗi ngày một dòng, mỗi dòng có Ngày hiệu lực riêng. Mỗi dòng là một giao dịch riêng.",
+      "oldDailyFiles": "Tệp đã chuẩn bị theo mẫu Theo từng ngày vẫn tải lên được và được xử lý như trước."
     },
     "kwspValidation": {
       "title": "Cảnh báo kiểm tra",
@@ -13232,8 +13256,17 @@
         "edit": "Chỉnh sửa",
         "setUsernamePassword": "Đặt tên đăng nhập và mật khẩu",
         "sendInvitation": "Gửi lời mời",
-        "unavailableScope": "Không thể dùng Đặt lại mật khẩu và Kiểm soát trình xác thực: tài khoản này nằm ngoài các công ty bạn quản lý hoặc không có tài khoản đăng nhập HR.",
         "unavailableProvider": "Không thể dùng Đặt lại mật khẩu và Kiểm soát trình xác thực: việc đăng nhập của hệ thống này do một nhà cung cấp khác quản lý.",
+        "signIn": {
+          "noLogin": "Người dùng này chưa có tài khoản đăng nhập HR, nên không có mật khẩu để đặt lại và không có trình xác thực để kiểm soát. Hãy tạo một tài khoản để cấp quyền truy cập.",
+          "createLogin": "Tạo tài khoản đăng nhập",
+          "noLoginGroupOnly": "Người dùng này chưa có tài khoản đăng nhập HR. Quản trị viên cấp tập đoàn có thể tạo tài khoản.",
+          "noLoginBlocked": "Người dùng này chưa có tài khoản đăng nhập HR và không thể tạo tại đây: việc làm của họ đã kết thúc, đăng nhập của họ bị chặn, hoặc người này có nhiều hơn một tài khoản đăng nhập. Hãy kiểm tra hồ sơ Nhân sự của họ trước.",
+          "otherProvider": "Người dùng này đăng nhập qua nhà cung cấp đăng nhập trước đây, nên không dùng được các thao tác đăng nhập HR.",
+          "outOfScope": "Người dùng này nằm ngoài các công ty bạn quản lý: {companies}.",
+          "groupOnly": "Chỉ quản trị viên cấp tập đoàn mới quản lý được tài khoản này.",
+          "loadFailed": "Không tải được tài khoản này. Hãy thử lại."
+        },
         "accountControls": "Kiểm soát tài khoản",
         "securityHistory": "Lịch sử bảo mật",
         "userTypeColumn": "Loại người dùng",
@@ -13439,7 +13472,8 @@
         "invited": "Đã mời",
         "archived": "Đã lưu trữ",
         "preparing": "Chờ thiết lập",
-        "pending": "Chờ kích hoạt"
+        "pending": "Chờ kích hoạt",
+        "noLogin": "Chưa có tài khoản đăng nhập"
       },
       "statusColumn": "Trạng thái",
       "title": "Người dùng & vai trò",
@@ -43065,6 +43099,20 @@
   },
   "bulkJobs": {
     "notification": {
+      "personnelDetailsExport": {
+        "completed": {
+          "title": "Tệp xuất chi tiết nhân viên đã sẵn sàng",
+          "body": "Mở Tệp xuất đã chuẩn bị để tải xuống."
+        },
+        "failed": {
+          "title": "Xuất chi tiết nhân viên đã dừng",
+          "body": "Mở Tệp xuất đã chuẩn bị để xem lý do."
+        },
+        "cancelled": {
+          "title": "Đã hủy xuất chi tiết nhân viên",
+          "body": "Mở Tệp xuất đã chuẩn bị để xem chi tiết."
+        }
+      },
       "employeeImport": {
         "completed": {
           "title": "Đã nhập nhân viên xong",
