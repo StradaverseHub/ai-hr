@@ -211,7 +211,7 @@ describe('the kernel and the multicycle replay read the rule through the pack', 
 
   it('localization/my/multicycle-worksheet.ts mirrors the kernel term for term', () => {
     const src = code('localization/my/multicycle-worksheet.ts');
-    expect(src).toContain('autoSocsoCategoryMY({ citizenship, age, dateOfBirth: e.dateOfBirth,');
+    expect(src).toContain('autoSocsoCategoryMY({ citizenship, age: age ?? null, dateOfBirth: e.dateOfBirth,');
     expect(src).not.toMatch(/autoSocsoCategory = \(\(age != null && age >= 60\) \|\| citizenship === 'non_citizen'/);
   });
 });
