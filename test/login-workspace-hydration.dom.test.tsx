@@ -11,7 +11,7 @@ it('keeps SSR controls inert until their state/handlers hydrate, then continues 
  function Workspace(){
   const [organization,setOrganization]=useState('perf-a'),[continued,setContinued]=useState(false);
   return <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={{...en,loginEditorial:editorial}}>
-   {continued?<input name="username" aria-label="Username" data-workspace={organization}/>:<LoginWorkspaceStep organization={organization} onChange={setOrganization} onContinue={()=>setContinued(true)} focusOnMount/>}
+   {continued?<input name="username" aria-label="Username" data-workspace={organization}/>:<LoginWorkspaceStep organization={organization} onChange={setOrganization} onContinue={()=>{setContinued(true);return null;}} focusOnMount remember onRememberChange={()=>undefined}/>}
   </NextIntlClientProvider>;
  }
  const host=document.createElement('div');document.body.append(host);host.innerHTML=renderToString(<Workspace/>);
@@ -25,7 +25,7 @@ it('keeps SSR controls inert until their state/handlers hydrate, then continues 
   expect(workspace).toBeEnabled();expect(workspace).toHaveFocus();
   expect(host.querySelector('form')).toHaveAttribute('aria-busy','false');
   fireEvent.change(workspace,{target:{value:'  perf-b  '}});
-  fireEvent.click(host.querySelector('button[type="submit"]')!);
+  await act(async()=>{fireEvent.click(host.querySelector('button[type="submit"]')!);});
   expect(host.querySelector('input[name="username"]')).toBeVisible();
   expect(host.querySelector('input[name="username"]')).toHaveAttribute('data-workspace','perf-b');
  }finally{await act(async()=>root?.unmount());host.remove();}

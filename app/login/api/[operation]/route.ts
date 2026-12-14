@@ -9,7 +9,8 @@ import { toDataURL } from 'qrcode';
 import { internalSelected, internalReady, internalConfig, INTERNAL_SESSION_COOKIE, INTERNAL_REMEMBERED_MFA_COOKIE } from '@/lib/internal-auth/config';
 import { AuthBusyError } from '@/lib/internal-auth/crypto';
 import { InternalAuthError, startLogin, changeInitialPassword, verifyMfa, rotateRefresh, revokeSession, touchSession, type AuthReply } from '@/lib/internal-auth/service';
-import { requestRecovery, completeRecovery } from '@/lib/internal-auth/recovery';
+import { requestRecovery, completeRecovery, recoveryPasswordRules } from '@/lib/internal-auth/recovery';
+import { organizationKnown } from '@/lib/internal-auth/organization-check';
 import { startInvitation, acceptInternalInvitation } from '@/lib/internal-auth/invitations';
 import { readBoundedBody } from '@/lib/bounded-body';
 import { recordWebActivity } from '@/lib/session-activity';
@@ -84,6 +85,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ op
     if (source) releaseSource = admitSource(source);
     if (source) await takeRequestBudget(['auth-source', source, operation === 'recovery' || operation === 'invite' ? 'mail' : 'session'], operation === 'recovery' || operation === 'invite' ? 12 : 60, 60);
     const body = await readBody(request);
+    // Board 9a318f96: the Organization Code step's check, and the reset page's password rules (reads only).
+    if (operation === 'organization') return NextResponse.json({ known: await organizationKnown(text(body, 'organization', 64), source) }, { headers: responseHeaders });
+    if (operation === 'reset-rules') return NextResponse.json({ passwordRules: await recoveryPasswordRules(text(body, 'token', 43)) }, { headers: responseHeaders });
     if (operation === 'login') result = await startLogin({ organization: text(body, 'organization', 64), username: text(body, 'username', 64), password: text(body, 'password', 128), native, sourceBudgeted:source!==null, rememberedDevice: native ? text(body, 'remembered_device', 43) : request.cookies.get(INTERNAL_REMEMBERED_MFA_COOKIE)?.value });
     else if (operation === 'password') result = await changeInitialPassword(text(body, 'challenge', 43), text(body, 'password', 128), native);
     else if (operation === 'mfa') result = await verifyMfa(text(body, 'challenge', 43), text(body, 'code', 64), native, checked(body, 'rememberDevice'));
@@ -136,9 +140,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ op
   } catch (error) {
     if (error instanceof RequestBudgetExceeded) return NextResponse.json({ error: 'rateLimited' }, { status: 429,
       headers: { ...responseHeaders, 'retry-after': String(error.retryAfter) } });
-    const code = error instanceof EntraError ? (error.code === 'forbidden' ? 'invalidLogin' : 'unavailable') : error instanceof InternalAuthError ? error.code : error instanceof AuthBusyError ? 'unavailable' : 'unavailable';
+    const raw = error instanceof EntraError ? (error.code === 'forbidden' ? 'invalidLogin' : 'unavailable') : error instanceof InternalAuthError ? error.code : error instanceof AuthBusyError ? 'unavailable' : 'unavailable';
+    // Board 9a318f96: installed mobile apps show any code they do not know as "unavailable"; until the app maps the
+    // new codes, native clients keep receiving the ones they already explain.
+    const code = native ? (raw === 'accountUnavailable' || raw === 'temporaryExpired' ? 'invalidLogin' : raw === 'historyReused' ? 'passwordPolicy' : raw) : raw;
     if (!(error instanceof InternalAuthError) && !(error instanceof AuthBusyError)) console.error('Internal authentication operation unavailable.');
-    const response = NextResponse.json({ error: code }, { status: code === 'rateLimited' ? 429 : code === 'unavailable' ? 503 : code === 'invalidLogin' ? 401 : 400,
+    const response = NextResponse.json({ error: code }, { status: code === 'rateLimited' ? 429 : code === 'unavailable' ? 503 : code === 'invalidLogin' || code === 'temporaryExpired' ? 401 : code === 'accountUnavailable' ? 403 : 400,
       headers: { ...responseHeaders, ...(code === 'rateLimited' ? { 'retry-after': '900' } : {}) } });
     if (operation === 'logout' && !native) response.cookies.set(INTERNAL_SESSION_COOKIE, '', { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 0 });
     return response;

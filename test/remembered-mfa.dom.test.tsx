@@ -33,11 +33,14 @@ describe('remembered MFA controls', () => {
   it('offers remembering only after a server MFA challenge and sends opt-in with the code', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ step: 'mfa', challenge: 'c'.repeat(43), rememberDays: 7 }))
       .mockResolvedValueOnce(Response.json({ error: 'invalidCode' }, { status: 400 }));
-    vi.stubGlobal('fetch', fetcher); const user = userEvent.setup(); wrap(<InternalAuthForm organization="alpha"/>);
+    // Board 9a318f96: Continue first checks the Organization Code (its own route); sign-in replies stay in order.
+    const organizationCheck = vi.fn(async () => Response.json({ known: true }));
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => String(input) === '/login/api/organization' ? organizationCheck() : fetcher(input, init));
+    const user = userEvent.setup(); wrap(<InternalAuthForm organization="alpha"/>);
     expect(screen.queryByRole('checkbox', { name: copy.rememberWeb.replace('{days}', '7') })).toBeNull();
     expect(fetcher).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: editorial.continueLabel }));
-    await user.type(screen.getByLabelText(en.internalAuth.username), 'employee');
+    await user.type(await screen.findByLabelText(en.internalAuth.username), 'employee');
     await user.type(screen.getByLabelText(en.internalAuth.password), 'Private test password');
     await user.click(screen.getByRole('button', { name: en.internalAuth.signIn }));
     const choice = await screen.findByRole('checkbox', { name: copy.rememberWeb.replace('{days}', '7') });
@@ -45,6 +48,8 @@ describe('remembered MFA controls', () => {
     await user.type(screen.getByLabelText(en.internalAuth.codeOrRecovery), '123456');
     await user.click(screen.getByRole('button', { name: en.internalAuth.continue }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    expect(organizationCheck).toHaveBeenCalledOnce();
+    expect(fetcher.mock.calls[0][0]).toBe('/login/api/login');
     expect(fetcher.mock.calls[1][0]).toBe('/login/api/mfa');
     expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toMatchObject({ code: '123456', rememberDevice: 'on' });
   });
