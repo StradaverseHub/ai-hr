@@ -25,7 +25,7 @@ import {ChangeGuardRefusal,prepareChange,type ChangeOwnerSteps,type ChangePrevie
 import {ChangeReviewError} from '../checkpoint/record';
 import {leaveDecisionContext} from '../proposals/leave-decide';
 import {
- CHANGE_CARD_HUMAN_INPUTS,emptyChangeCardView,
+ CHANGE_CARD_HUMAN_INPUTS,emptyChangeCardView,isRecommendationCheck,
  type ChangeCardHumanInput,type ChangeCardView,type ChatChangeAsk,type ChatChangeContract,type ChatChangeRefusal,type ChatChangeRequest,
 } from './card';
 export type {ChatChangeRequest} from './card';
@@ -110,8 +110,8 @@ export async function prepareChatChange(supplied:SessionContext,request:ChatChan
   const context=await leaveDecisionContext(ctx,{leaveRequestId:request.input.leaveRequestId,startDate:view.startDate,endDate:view.endDate});
   view=Object.freeze({...view,balanceNow:context.balanceNow,othersAway:context.othersAway,
    recommendation:context.recommendation?Object.freeze({verdict:context.recommendation.verdict,
-    failedRules:Object.freeze(context.recommendation.failedRules.slice(0,32).map(rule=>Object.freeze({check:String(rule.check).slice(0,80),blocking:rule.blocking===true,
-     ruleVersion:typeof rule.ruleVersion==='string'?rule.ruleVersion.slice(0,120):null})))}):null});
+    failedRules:Object.freeze(context.recommendation.failedRules.slice(0,32).flatMap(rule=>isRecommendationCheck(rule.check)?[Object.freeze({check:rule.check,blocking:rule.blocking===true,
+     ruleVersion:typeof rule.ruleVersion==='string'?rule.ruleVersion.slice(0,120):null})]:[]))}):null});
  }
  const humanInputs=(contract.change?.humanInputs??[]).filter((input):input is ChangeCardHumanInput=>(CHANGE_CARD_HUMAN_INPUTS as readonly string[]).includes(input));
  return Object.freeze({kind:'card' as const,card:Object.freeze({cardId:randomUUID(),action:request.action,contract:request.contract,answer:'ask_me' as const,

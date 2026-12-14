@@ -452,9 +452,9 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // goal is stored as screened (no identifier).
  // S3b: a card waiting for the person joins task memory as its action and expiry only (never its record), so the next
  // turn's note still lists it as an open review item.
- const asked=changes.flatMap(card=>card.answer==='ask_me'?[Object.freeze({action:card.action,expiresAt:card.expiresAt})]:[]).reverse();
+ const waiting=changes.flatMap(card=>card.answer==='ask_me'?[Object.freeze({action:card.action,expiresAt:card.expiresAt})]:[]).reverse();
  const advanced=advanceMemory({...current,openProposals:[...issued.reverse(),...current.openProposals],
-  ...(asked.length||current.openChanges?.length?{openChanges:[...asked,...(current.openChanges??[])]}:{})},{question,reads,slot,mode},finished);
+  ...(waiting.length||current.openChanges?.length?{openChanges:[...waiting,...(current.openChanges??[])]}:{})},{question,reads,slot,mode},finished);
  // Review H2: only an ungated turn's words may become the goal; any gated turn (routed, refused, override, attachment,
  // another person) keeps the goal as it was. S6a: so does a turn whose words were not sent. The goal and the model-side
  // question are stored as typed (identifiers screened): names are replaced again, into that turn's ledger, each time

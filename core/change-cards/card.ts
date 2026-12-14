@@ -16,6 +16,12 @@
  *
  * Pure: no database, no clock, no secret. Shared by the turn card's check on the way in. */
 
+import {RECOMMENDATION_CHECKS} from '../semantic-model/entities-recommend';
+
+/** The recommender's own checks (core/recommenders/leave-decision.ts); a card names no other. */
+export type RecommendationCheck=(typeof RECOMMENDATION_CHECKS)[number];
+export const isRecommendationCheck=(value:unknown):value is RecommendationCheck=>typeof value==='string'&&(RECOMMENDATION_CHECKS as readonly string[]).includes(value);
+
 /** The chat actions converted in S3b, and the contracts they prepare. `leave.cancel` is one action with two contracts:
  * a pending request is withdrawn, an approved one asks for its dates back. `leave.edit` stays on its old store: the chat
  * never prepared it (it points to the review page), so converting it would give the model new details to send, which is
@@ -36,7 +42,7 @@ export type ChangeCardHumanInput=(typeof CHANGE_CARD_HUMAN_INPUTS)[number];
 
 /** The approver recommendation: only "recommend approve" or "needs review" (owner rule, 2 November 2026). */
 export type ChangeCardRecommendation=Readonly<{verdict:'recommend_approve'|'needs_review';
- failedRules:readonly Readonly<{check:string;blocking:boolean;ruleVersion:string|null}>[]}>;
+ failedRules:readonly Readonly<{check:RecommendationCheck;blocking:boolean;ruleVersion:string|null}>[]}>;
 /** What the card shows, from the owner's preview as the person and the selection the chat made. No ids. */
 export type ChangeCardView=Readonly<{
  leaveType:string|null;startDate:string|null;endDate:string|null;days:number|null;durationType:string|null;
@@ -119,7 +125,7 @@ function viewOk(value:unknown):boolean{
   &&nullableText(v.applicant,200)&&nullableNumber(v.balanceNow)&&nullableNumber(v.othersAway)&&typeof v.remarkRequired==='boolean'
   &&nullableText(v.reason,2000)&&Array.isArray(v.otherDates)&&v.otherDates.length<=2&&v.otherDates.every(day)
   &&(rec===null||plain(rec)&&(rec.verdict==='recommend_approve'||rec.verdict==='needs_review')&&Array.isArray(rec.failedRules)&&rec.failedRules.length<=32
-   &&rec.failedRules.every(rule=>plain(rule)&&text(rule.check,80)&&typeof rule.blocking==='boolean'&&nullableText(rule.ruleVersion,120)));
+   &&rec.failedRules.every(rule=>plain(rule)&&isRecommendationCheck(rule.check)&&typeof rule.blocking==='boolean'&&nullableText(rule.ruleVersion,120)));
 }
 
 /** Every value the renderer reads, checked on the way in (the sealed turn card calls it). */
