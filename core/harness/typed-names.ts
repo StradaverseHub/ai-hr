@@ -15,12 +15,16 @@
  * soft hyphen, direction marks), every kind of space is one plain space, and a capital or small letter or a decimal
  * digit in another width or style is written as the Latin letter or plain digit it is (full-width and mathematical
  * letters and digits, ligatures, a letter followed by its combining accent), as are the full-width apostrophe, hyphen,
- * full stop and slash a name or a number is written with. Nothing else is rewritten. A number form that is not a
- * decimal digit (a superscript or subscript, a circled digit, a fraction), a superscript or subscript letter and a
- * symbol stay as typed, so a footnote mark typed against a number is never read as one more character of it: the
- * identifier screen reads this form, and must still see where a number starts and ends. The letters, marks and
- * punctuation of other scripts are sent as typed (folding them
- * too would rewrite Thai sara am and Chinese punctuation for no gain here), and the zero-width joiner and non-joiner
+ * full stop and slash a name or a number is written with, and the full-width or small at sign of an email address, so
+ * the identifier screen reads an address typed in a full-width input mode. Nothing else is rewritten. A number form
+ * that is not a decimal digit (a superscript or subscript, a circled digit, a fraction), a superscript or subscript
+ * letter and a symbol stay as typed, so a footnote mark typed against a number is never read as one more character of
+ * it: the identifier screen reads this form, and must still see where a number starts and ends. The letters, marks
+ * and punctuation of other scripts are sent as typed (folding them too would rewrite Thai sara am and Chinese
+ * punctuation for no gain here), with one exception: the ideographic full stop typed where the first full stop of an
+ * email address's domain belongs (after "aisyah@example", before "com", as a Chinese input method types it) is
+ * written as a full stop, there and nowhere else, so the screen reads that address too and a sentence keeps its own
+ * stop (STOPPED_DOMAIN). The zero-width joiner and non-joiner
  * are kept between two letters of a script other than Latin, Greek and Cyrillic, where they shape the word (Persian,
  * Hindi, Bengali); every other invisible character is removed from such text as from any other. A word is compared
  * without its accent when a stray combining mark is left on it or it has six letters or more ("áisyah" is Aisyah); a
@@ -73,6 +77,11 @@
  * written plain, and either way the screen would read one longer run and no identifier (an IC number, a zero-width
  * space, "2"). That cannot be helped in this file, so the runner screens the words as typed first and this form after
  * (./runner.ts, screened).
+ * An email address is still no identifier to the screen when its full stop is a mark Unicode gives no full stop for (a
+ * middle dot). A character the screen does not read as part of an address, typed before the at sign (an ideographic
+ * full stop, a full-width plus sign), leaves what stands before it to be sent. An ideographic full stop after a domain
+ * that already has a full stop is read as the end of a sentence, so a last part typed after it is sent. Accepted
+ * over-removal: a word typed straight after the stop that ends a sentence, when the address itself was typed with it.
  * OVER-REPLACEMENT, accepted: a capitalised word on neither list that is not a person (a company, an unusual leave
  * type) is replaced too; once a word of rule 5 is found as a name, its capitalised form is replaced wherever it is
  * not plainly the ordinary word as above ("Hari ini" after "Hari Krishnan", "from May to June" after a person called
@@ -258,6 +267,16 @@ const INVISIBLE=new RegExp('(\\p{Join_Control})(?<='+SHAPED+'\\p{M}{0,4}\\p{Join
 const CLUSTER=/(?![\p{M}\p{ASCII}])[\s\S]\p{M}*|\p{ASCII}\p{M}+/gu;
 /** The modifier-letter apostrophe (U+02BC): a letter to Unicode, an apostrophe to the person who typed it. */
 const LETTER_APOSTROPHE=0x2bc;
+/** The ideographic full stop (U+3002) and its half-width form (U+FF61): what the full-stop key types in a Chinese or
+ * Japanese input method. They end a sentence, so they are sent as typed, except in the one place STOPPED_DOMAIN reads. */
+const IDEOGRAPHIC_STOPS=String.fromCodePoint(0x3002,0xff61);
+const HAS_IDEOGRAPHIC_STOP=new RegExp('['+IDEOGRAPHIC_STOPS+']'),EACH_IDEOGRAPHIC_STOP=new RegExp('['+IDEOGRAPHIC_STOPS+']','g');
+/** The domain of an email address typed with that stop where its first full stop belongs ("aisyah@example" and "com"
+ * with the stop between them): an at sign with an address character before it, a label of letters, digits and
+ * hyphens, the stop, and each further label after a stop of either kind. A domain that has a full stop after its first
+ * label is not read, because the stop after "hr@example.com" ends a sentence. Each at sign is read forward once, so
+ * the work is the length of what it matches. */
+const STOPPED_DOMAIN=new RegExp('(?<=[A-Za-z0-9._%+-])@[A-Za-z0-9-]+['+IDEOGRAPHIC_STOPS+'][A-Za-z0-9-]+(?:[.'+IDEOGRAPHIC_STOPS+'][A-Za-z0-9-]+)*','g');
 const SPACES=/^[\p{Zs}\t]+$/u,FEW_SPACES=/^[\p{Zs}\t]{1,3}$/u,AFTER_STOP=/^\.[\p{Zs}\t]*$/u,LINE_AFTER_TITLE=/^\.?[\p{Zs}\t]*\r?\n[\p{Zs}\t]*$/u;
 const NUMBER_BEFORE=/\p{Nd}[\p{Zs}\t]*$/u,NUMBER_AFTER=/^(?:['’]s)?[\p{Zs}\t]*\p{Nd}/u;
 /** Between a question word and the bare verb of its sentence ("Will Siti be back?"): spaces before and after one
@@ -284,7 +303,7 @@ export class TypedNameFailure extends Error{constructor(){super('The typed-name 
  * number may not grow a character it was not typed with. */
 export function sendForm(text:string):string{
  if(!NOT_ASCII.test(text))return text;
- return text.replace(INVISIBLE,'$1').replace(/\p{Zs}/gu,' ').replace(CLUSTER,cluster=>{
+ const folded=text.replace(INVISIBLE,'$1').replace(/\p{Zs}/gu,' ').replace(CLUSTER,cluster=>{
   if(cluster.codePointAt(0)===LETTER_APOSTROPHE)return '\''+cluster.slice(1);
   const form=cluster.normalize('NFKC');
   if(form===cluster)return cluster;
@@ -294,7 +313,11 @@ export function sendForm(text:string):string{
   if(STARTS_WITH_CASED_LETTER.test(cluster))return LATIN.test(form)&&!DIGIT.test(form)?form:cluster;
   // A decimal digit in another width or style: the plain digit. A superscript, a circled digit or a fraction is not one.
   if(STARTS_WITH_DECIMAL.test(cluster))return STARTS_WITH_PLAIN_DIGIT.test(form)?form:cluster;
-  return form==='\''||form==='-'||form==='.'||form==='/'?form:cluster;});
+  // The apostrophe, hyphen, full stop and slash of a name or a number, and the at sign of an email address, in their
+  // full-width or small form. No other sign is rewritten.
+  return form==='\''||form==='-'||form==='.'||form==='/'||form==='@'?form:cluster;});
+ // An email address typed with the ideographic full stop in its domain: a full stop there, and nowhere else.
+ return HAS_IDEOGRAPHIC_STOP.test(folded)?folded.replace(STOPPED_DOMAIN,domain=>domain.replace(EACH_IDEOGRAPHIC_STOP,'.')):folded;
 }
 /** How one word is looked up and compared: lower case, one kind of apostrophe, and without its accent as the header says. */
 function wordKey(raw:string):string{

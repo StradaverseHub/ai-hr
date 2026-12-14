@@ -13,7 +13,9 @@
  * of a full history; and a tool's arguments checked after the name is back in them.
  * Its second reading, the same day, added: the send form never gives a number a digit it was not typed with, so the
  * identifier screen still sees where a number ends; the tools are given the person's words in the form the model saw;
- * the question word of "Will Siti be back?" is left as a word; and the joiners of Persian and Indic words are kept. */
+ * the question word of "Will Siti be back?" is left as a word; and the joiners of Persian and Indic words are kept.
+ * A follow-up added: an email address typed with a full-width or small at sign, or with the ideographic full stop in
+ * its domain, is withheld like any other, and Chinese and Japanese sentences keep their own full stops. */
 import {readFileSync} from 'node:fs';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
@@ -79,6 +81,10 @@ const circled=(text:string)=>[...text].map(char=>/[A-Z]/.test(char)?cp(0x24B6+ch
 const COMBINING_ACUTE=cp(0x301),COMBINING_STROKE=cp(0x336),A_ACUTE=cp(0xE1),E_DIAERESIS=cp(0xEB),CYRILLIC_A=cp(0x430),SMALL_CAPITAL_A=cp(0x1D00),SARA_AM=cp(0xE33),ELLIPSIS=cp(0x2026),LETTER_APOSTROPHE=cp(0x2BC);
 /** The full-width form of every ASCII letter, digit and sign in `text`, as an input method in full-width mode types it. */
 const wide=(text:string)=>[...text].map(char=>/[!-~]/.test(char)?cp(char.charCodeAt(0)+0xFEE0):char).join('');
+// The at sign and the full stop as an input method in a full-width, Chinese or Japanese mode types them, and two
+// characters that the screen does not read as part of an address.
+const FULL_WIDTH_AT=cp(0xFF20),SMALL_AT=cp(0xFE6B),FULL_WIDTH_STOP=cp(0xFF0E),SMALL_STOP=cp(0xFE52),IDEOGRAPHIC_STOP=cp(0x3002),HALF_WIDTH_IDEOGRAPHIC_STOP=cp(0xFF61);
+const MIDDLE_DOT=cp(0xB7),FULL_WIDTH_PLUS=cp(0xFF0B);
 const escaped=(text:string)=>text.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&');
 /** True when `name` stands in `bytes` as words of its own (so "Lim" is not found in "Limit"). */
 const mentions=(bytes:string,name:string)=>new RegExp('(?<![\\p{L}\\p{N}])'+escaped(name)+'(?![\\p{L}\\p{N}])','u').test(bytes);
@@ -528,6 +534,33 @@ const EITHER_FORM:readonly EitherForm[]=[
  {label:'an invisible character inside an email address, before its dot',typed:'My email is aisyah'+ZERO_WIDTH_SPACE+'.rahman@example.com ok',sent:'My email is [email removed] ok',kinds:['email'],absent:/aisyah|rahman|example\.com/i,asTyped:true,inSendForm:true},
  {label:'an invisible character inside the last part of an email address',typed:'My email is aisyah@example.co'+ZERO_WIDTH_SPACE+'m.my ok',sent:'My email is [email removed] ok',kinds:['email'],absent:/aisyah|example\.co|m\.my/i,asTyped:true,inSendForm:true},
 ];
+// An email address typed in a full-width, Chinese or Japanese input mode: its at sign, or the full stop of its domain,
+// is not the ASCII one. The screen read no address in such words, as typed or in the send form, and the address reached
+// the model. The send form now writes the full-width and the small at sign plain, as it already wrote the full-width
+// and the small full stop, and writes the ideographic full stop plain where the first full stop of a domain belongs.
+const WITHHELD='My email is [email removed] ok';
+const TYPED_ADDRESS:readonly Readonly<{label:string;typed:string;sent:string}>[]=[
+ {label:'a full-width at sign',typed:'My email is aisyah.rahman'+FULL_WIDTH_AT+'example.com ok',sent:WITHHELD},
+ {label:'a small at sign',typed:'My email is aisyah.rahman'+SMALL_AT+'example.com ok',sent:WITHHELD},
+ {label:'a full-width at sign and full-width full stops',typed:'My email is aisyah'+FULL_WIDTH_STOP+'rahman'+FULL_WIDTH_AT+'example'+FULL_WIDTH_STOP+'com ok',sent:WITHHELD},
+ {label:'every character of it in full-width',typed:'My email is '+wide('aisyah.rahman@example.com')+' ok',sent:WITHHELD},
+ // These two were written plain before the at sign was: the full stop needed no change.
+ {label:'a full-width full stop in its domain',typed:'My email is aisyah.rahman@example'+FULL_WIDTH_STOP+'com ok',sent:WITHHELD},
+ {label:'a small full stop in its domain',typed:'My email is aisyah.rahman@example'+SMALL_STOP+'com ok',sent:WITHHELD},
+ {label:'an ideographic full stop in its domain',typed:'My email is aisyah.rahman@example'+IDEOGRAPHIC_STOP+'com ok',sent:WITHHELD},
+ {label:'a half-width ideographic full stop in its domain',typed:'My email is aisyah.rahman@example'+HALF_WIDTH_IDEOGRAPHIC_STOP+'com ok',sent:WITHHELD},
+ {label:'a full-width at sign and an ideographic full stop before each part of its domain',typed:'My email is aisyah.rahman'+FULL_WIDTH_AT+'example'+IDEOGRAPHIC_STOP+'com'+IDEOGRAPHIC_STOP+'my ok',sent:WITHHELD},
+ {label:'both, inside Chinese sentences that keep their own full stops',typed:'我的邮箱是aisyah.rahman'+FULL_WIDTH_AT+'example'+IDEOGRAPHIC_STOP+'com'+IDEOGRAPHIC_STOP+'谢谢'+IDEOGRAPHIC_STOP,
+  sent:'我的邮箱是[email removed]'+IDEOGRAPHIC_STOP+'谢谢'+IDEOGRAPHIC_STOP},
+];
+// Ordinary Chinese and Japanese text: the ideographic full stop ends a sentence and is sent as typed, also straight
+// before Latin letters and after an at sign that is no address.
+const CJK_AS_TYPED:readonly Readonly<{label:string;typed:string}>[]=[
+ {label:'Chinese sentences that end with the ideographic full stop',typed:'我想请假'+IDEOGRAPHIC_STOP+'明天可以吗'+IDEOGRAPHIC_STOP},
+ {label:'Japanese sentences',typed:'有給休暇を申請したいです'+IDEOGRAPHIC_STOP+'よろしくお願いします'+IDEOGRAPHIC_STOP},
+ {label:'a full stop straight before Latin letters, with no address',typed:'我明天OK'+IDEOGRAPHIC_STOP+'PDF可以吗'+IDEOGRAPHIC_STOP},
+ {label:'an at sign that is no address, before a full stop and Latin letters',typed:'我在群里@team'+IDEOGRAPHIC_STOP+'OK吗'},
+];
 describe('the send form and the identifier screen',()=>{
  it.each(FOOTNOTED)('still screens an identifier with $label',({typed,sent,kind})=>{
   expect(sendForm(typed)).toBe(typed);
@@ -580,6 +613,74 @@ describe('the send form and the identifier screen',()=>{
   const {model,result}=await turn(typed);
   expect(model.requests[0].messages.at(-1)).toEqual({role:'user',content:LABEL+'\nMy IC is 880101-14-56782 ok'});
   expect(result.trace.screening).toMatchObject({question:0,kinds:[]});
+ });
+});
+
+describe('the send form and an email address typed in a full-width, Chinese or Japanese input mode',()=>{
+ it('writes the at sign plain, and the ideographic full stop where the first full stop of a domain belongs',()=>{
+  expect(sendForm('a'+FULL_WIDTH_AT+'b')).toBe('a@b');expect(sendForm('a'+SMALL_AT+'b')).toBe('a@b');
+  expect(sendForm('aisyah@example'+IDEOGRAPHIC_STOP+'com')).toBe('aisyah@example.com');
+  expect(sendForm('aisyah@example'+HALF_WIDTH_IDEOGRAPHIC_STOP+'com'+IDEOGRAPHIC_STOP+'my')).toBe('aisyah@example.com.my');
+  // Each at sign is read forward once: two addresses in a row are both written in one pass, and the form is stable.
+  expect(sendForm('x@y'+IDEOGRAPHIC_STOP+'zz@w'+IDEOGRAPHIC_STOP+'vv')).toBe('x@y.zz@w.vv');
+  for(const {typed} of [...TYPED_ADDRESS,...CJK_AS_TYPED]){const once=sendForm(typed);expect(sendForm(once),typed).toBe(once);}
+  // No other full-width sign is rewritten: only what a name, a number or an address is written with.
+  expect(sendForm(wide('#$%&*+=_'))).toBe(wide('#$%&*+=_'));
+ });
+ it.each(TYPED_ADDRESS)('withholds an email address typed with $label',async({typed,sent})=>{
+  // As typed the screen reads no address in these words: the at sign or the full stop it looks for is not there.
+  expect(screenIdentifiers(typed).count).toBe(0);
+  expect(screenIdentifiers(sendForm(typed))).toEqual({text:sent,count:1,kinds:['email']});
+  const {model,result}=await turn(typed);
+  expect(model.requests).toHaveLength(1);
+  expect(model.requests[0].messages.at(-1)).toEqual({role:'user',content:LABEL+'\n'+sent});
+  expect(sentBytes(model)).not.toMatch(/aisyah|rahman/i);
+  expect(result.trace.screening).toMatchObject({question:1,history:0,memory:0,tools:0,kinds:['email'],names:{question:0,history:0,memory:0,tools:0,failed:false}});
+  expect(result.personTurn[0]).toEqual({role:'user',content:typed});
+ });
+ it.each(CJK_AS_TYPED)('sends as typed: $label',async({typed})=>{
+  expect(sendForm(typed)).toBe(typed);
+  const {model,result}=await turn(typed);
+  expect(model.requests).toHaveLength(1);
+  expect(model.requests[0].messages.at(-1)).toEqual({role:'user',content:LABEL+'\n'+typed});
+  expect(result.trace.screening).toMatchObject({question:0,history:0,memory:0,tools:0,kinds:[],names:{question:0,history:0,memory:0,tools:0,failed:false}});
+ });
+ it('keeps the full stop that ends a sentence after an address',async()=>{
+  // The domain already has its full stop, so the ideographic one after it is the sentence's, whatever follows it.
+  const latinNext='请发到hr@example.com'+IDEOGRAPHIC_STOP+'Thanks';
+  expect(sendForm(latinNext)).toBe(latinNext);
+  expect(screenIdentifiers(sendForm(latinNext)).text).toBe('请发到[email removed]'+IDEOGRAPHIC_STOP+'Thanks');
+  const typed='请发到hr@example.com'+IDEOGRAPHIC_STOP+'谢谢'+IDEOGRAPHIC_STOP;
+  const {model,result}=await turn(typed);
+  expect(model.requests).toHaveLength(1);
+  expect(model.requests[0].messages.at(-1)).toEqual({role:'user',content:LABEL+'\n请发到[email removed]'+IDEOGRAPHIC_STOP+'谢谢'+IDEOGRAPHIC_STOP});
+  expect(result.trace.screening).toMatchObject({question:1,history:0,memory:0,tools:0,kinds:['email']});
+ });
+ it('declared: what is still no address to the screen, and the over-removal that comes with the domain rule',()=>{
+  const screened=(typed:string)=>screenIdentifiers(sendForm(typed)).text;
+  // A mark that only looks like a full stop, for which Unicode gives no full stop: the address is sent.
+  const dotted='Mail aisyah@example'+MIDDLE_DOT+'com ok';
+  expect(sendForm(dotted)).toBe(dotted);expect(screened(dotted)).toBe(dotted);
+  // A character in the part before the at sign that the screen does not read as part of an address: the screen
+  // takes the address from there on, and what stands before that character is sent.
+  expect(screened('Mail payroll'+IDEOGRAPHIC_STOP+'team@example.com ok')).toBe('Mail payroll'+IDEOGRAPHIC_STOP+'[email removed] ok');
+  expect(screened('Mail payroll'+FULL_WIDTH_PLUS+'team@example.com ok')).toBe('Mail payroll'+FULL_WIDTH_PLUS+'[email removed] ok');
+  // An ideographic full stop after a domain that already has a full stop is read as the end of a sentence, so a last
+  // part of the domain typed after it is sent.
+  expect(screened('Mail aisyah@example.com'+IDEOGRAPHIC_STOP+'my ok')).toBe('Mail [email removed]'+IDEOGRAPHIC_STOP+'my ok');
+  // Accepted over-removal: the address was typed with the ideographic full stop, the sentence ends with one too, and
+  // the next word follows with no space. It is read as one more part of the domain and goes with the address.
+  const run='Mail hr@example'+IDEOGRAPHIC_STOP+'com'+IDEOGRAPHIC_STOP+'Thanks';
+  expect(sendForm(run)).toBe('Mail hr@example.com.Thanks');expect(screened(run)).toBe('Mail [email removed]');
+ });
+ it('reads each at sign once, however long the text',()=>{
+  // Many short addresses, and one label of 200,000 letters with no second label after its stop.
+  const many=('a@b'+IDEOGRAPHIC_STOP).repeat(50_000),oneLabel='x@'+'a'.repeat(200_000)+IDEOGRAPHIC_STOP;
+  const started=performance.now();
+  const manyOut=sendForm(many),oneLabelOut=sendForm(oneLabel);
+  const elapsed=performance.now()-started;
+  expect(manyOut).toBe('a@b.'.repeat(49_999)+'a@b'+IDEOGRAPHIC_STOP);expect(oneLabelOut).toBe(oneLabel);
+  expect(elapsed).toBeLessThan(HARNESS_SPEC.typedNames.maxMillis);
  });
 });
 
