@@ -20,7 +20,7 @@ const state = vi.hoisted(() => ({
   internal: true,
   session: null as unknown,
   readSession: vi.fn(async (_session: unknown) => ({idleTimeoutMinutes: 30, revision: 4})),
-  readMfa: vi.fn(async (_session: unknown) => ({policy: {rememberDays: 7}, revision: 3})),
+  readMfa: vi.fn(async (_session: unknown) => ({policy: {enabled: true, rememberDays: 7}, revision: 3})),
   readPresentation: vi.fn(async (_session: unknown) => ({presentation: {} as import('../lib/login-presentation').LoginPresentation, revision: 2})),
 }));
 

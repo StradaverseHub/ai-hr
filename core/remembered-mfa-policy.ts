@@ -20,7 +20,7 @@ async function read(tx: Tx, tenantId: string): Promise<RememberedMfaPolicyState>
   const key = rememberedMfaPolicyKey(tenantId);
   const [row] = await tx.execute(sql`select sealed from app.internal_auth_read(${key},false)`) as unknown as { sealed: string }[];
   if (!row) return { policy: DEFAULT_REMEMBERED_MFA_POLICY, revision: 0 };
-  const state = decryptRecord<RememberedMfaPolicyState>(row.sealed, key);
+  const state = decryptRecord<{ policy: unknown; revision: number }>(row.sealed, key);
   return validateRememberedMfaState(state);
 }
 export async function readRememberedMfaPolicyEditor(ctx: SessionContext) {
