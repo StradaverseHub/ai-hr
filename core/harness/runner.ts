@@ -10,7 +10,10 @@
  *  3. offer: the caller's candidate tools (./tools.ts), filtered by the gate, the spec's offer policy and the
  *     caller's own narrowing; fixed for the turn, so nothing a tool returns can widen it;
  *  4. task memory loaded and re-authorised for the current caller (./memory.ts); the question, the history (the
- *     model-side transcript only) and the memory note screened for identifiers before anything is sent;
+ *     model-side transcript only) and the memory note screened for identifiers before anything is sent; then (spec
+ *     v32, S6a) every name in those words replaced by a text placeholder of this turn's ledger (./typed-names.ts),
+ *     from the text alone, whoever the caller is. If that step cannot vouch for its output the turn ends with the
+ *     spec's fixed reply and no model call;
  *  5. bounded loop: step, token, wall-time and spend budgets; identical calls never re-run; the last step
  *     offers only final_answer; one retry for a blank, unreadable or cut-off final answer;
  *  6. each call: offered? arguments valid? handles issued to this caller this turn? then run by its owner
@@ -45,6 +48,7 @@ import {modelSide,restoreFigures} from './restore';
 import {HARNESS_SPEC,harnessSpecDigest} from './spec';
 import {invalidInput,nativeToolProvider,type ToolBinding,type ToolProvider,type ToolScope} from './tools';
 import type {BudgetExhausted,TraceCall,TraceRetry,TurnTrace} from './trace';
+import {mapStrings,sendForm,TypedNames} from './typed-names';
 
 /** Enables the runner inside a test process only. In production the runner runs only with a permit from the
  * per-tenant conversation switch (./permit.ts), wired after the ADR-0169 §5.1 owner sign-off of 2 November 2026. */
@@ -177,27 +181,41 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
 
  // Identifiers never leave: the question, the history and the memory note are screened before any model call.
  const screening={question:0,history:0,memory:0,tools:0,kinds:[] as string[]};
- const screened=(text:string,part:'question'|'history'|'memory')=>{const result=screenIdentifiers(text);screening[part]+=result.count;
+ // S6a: the words are first put in the form they are sent in (./typed-names.ts sendForm: no invisible characters, one
+ // kind of space, full-width and accented Latin letters and digits folded), so this screen and the name step below
+ // both read exactly what would leave.
+ const screened=(text:string,part:'question'|'history'|'memory')=>{const result=screenIdentifiers(sendForm(text));screening[part]+=result.count;
   for(const kind of result.kinds)if(!screening.kinds.includes(kind))screening.kinds.push(kind);return result.text;};
  const question=screened(options.question,'question'),nonce=fenceNonce();
- // Spec v12: the person's (screened) words go to the model labelled, unchanged; the gate, tools, history and memory
- // keep the bare words. Unlabelled, the upstream's content filter stopped everyday questions (spec.question).
- const asked=S.question.label+'\n'+question;
  const gateNote=gate.privateReads?null:TURN_GATE_NOTE[gate.reason],rawNote=memoryNote(current),note=rawNote?screened(rawNote,'memory'):null;
  // A turn about another person closes every private read; a caller with payroll access is told where they already see pay.
  const payNote=!gate.privateReads&&gate.reason==='other_person'?payViewNoteFor(ctx,candidates.destinations,options.scope.locale):null;
- // Review H2: the goal (the person's earlier words) travels fenced in the person's own message, never in system text.
- const rawGoal=memoryGoal({...current,goal:current.goal?screened(current.goal,'memory'):null},value=>fenceUntrusted('conversation_goal',value,nonce));
- const system=[S.instructions.join(' ').replace('{today}',todayInKualaLumpur(started)),roleNoteFor(ctx),...(gateNote?[gateNote]:[]),...(payNote?[payNote]:[]),...(note?[note]:[])].join(' ');
+ const goal=current.goal?screened(current.goal,'memory'):null;
  // Review M8: the newest earlier turns up to the spec's character cap; the kept history starts with the person's turn.
  const kept:ModelHistoryMessage[]=[];let historyChars=0;
  for(const row of [...history].reverse()){historyChars+=row.content.length;if(historyChars>S.budgets.maxHistoryChars)break;kept.unshift(row);}
  while(kept.length&&kept[0].role!=='user')kept.shift();
- const messages:HarnessMessage[]=[{role:'system',content:system},...kept.map(row=>({role:row.role,content:screened(row.content,'history')}) as HarnessMessage),
+ const keptWords=kept.map(row=>screened(row.content,'history'));
+ // S6a (spec v32): names in the person's own words never leave. Every name in the question, the goal, the memory note
+ // and the kept history becomes a text placeholder of this turn's ledger, the same placeholder for the same name, found
+ // from the text alone (./typed-names.ts: no session, no record). The gate above has already read the words as typed.
+ // A fixed turn sends nothing, so it is not prepared. If the step cannot vouch for its output, nothing is sent either.
+ const ledger=new DisclosureLedger(callerKey),typed=new TypedNames((surface,part)=>ledger.typedName(surface,part));
+ let named:ReturnType<TypedNames['prepare']>|null=null;
+ if(!fixed)try{named=typed.prepare({question,goal,note,history:keptWords});}catch{named=null;}
+ const unnamed=!fixed&&named===null,names={question:named?.counts.question??0,history:named?.counts.history??0,memory:named?.counts.memory??0,tools:0};
+ // Spec v12: the person's words (screened, names as placeholders) go to the model labelled; the gate, the tools and the
+ // stored history and memory keep the bare words. Unlabelled, the upstream's content filter stopped everyday questions.
+ const asked=S.question.label+'\n'+(named?.question??'');
+ // Review H2: the goal (the person's earlier words) travels fenced in the person's own message, never in system text.
+ const rawGoal=memoryGoal({...current,goal:named?.goal??null},value=>fenceUntrusted('conversation_goal',value,nonce));
+ const nameNote=names.question+names.history+names.memory>0?[S.typedNames.note]:[];
+ const system=[S.instructions.join(' ').replace('{today}',todayInKualaLumpur(started)),roleNoteFor(ctx),...(gateNote?[gateNote]:[]),...(payNote?[payNote]:[]),...nameNote,...(named?.note?[named.note]:[])].join(' ');
+ const messages:HarnessMessage[]=[{role:'system',content:system},...kept.map((row,index)=>({role:row.role,content:named?.history[index]??''}) as HarnessMessage),
   {role:'user',content:(rawGoal?rawGoal+'\n\n':'')+asked}];
  const declarations:HarnessToolDeclaration[]=[...offered.map(binding=>({name:binding.name,description:binding.spec.description,parameters:binding.spec.inputSchema as Record<string,unknown>})),finalDeclaration];
 
- const ledger=new DisclosureLedger(callerKey),seen=new Set<string>();
+ const seen=new Set<string>();
  const calls:TraceCall[]=[],disclosure:DisclosureApplied[]=[],checks:{attempt:number;results:readonly ReplyCheckResult[]}[]=[],retries:TraceRetry[]=[],reads:string[]=[];
  let steps=0,inputTokens=0,outputTokens=0,spendUsd=0,repeats=0,turnCalls=0,refusedCalls=0,forceFinal=false,blankRetries=0,checkRetries=0,retryPending=false;
  const issued:Proposal[]=[];
@@ -220,6 +238,8 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  if(refused){reply=reason==='instruction_override'?S.sensitive.instructionOverrideReply:S.sensitive.workplaceHarmReply;mode='refuse';}
  else if(crisis)reply=S.sensitive.crisisReply;
  else if(routed)reply='';
+ // S6a: the name step could not vouch for its output, so the words are not sent: the spec's fixed reply, no model call.
+ else if(unnamed){reply=S.typedNames.failureReply;fallback=true;}
  else for(;;){
   const wallMs=Date.now()-startedMs;
   exhausted=steps>=S.budgets.maxSteps?'steps':inputTokens+outputTokens>=S.budgets.maxTotalTokens?'tokens':wallMs>=S.budgets.maxWallMs?'time':spendUsd>=S.budgets.maxSpendUsd?'spend':null;
@@ -263,10 +283,14 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
    const key=call.name+':'+canonicalJson(input);
    if(seen.has(key)){repeats++;if(repeats>=S.repeatCall.forceFinalAfter)forceFinal=true;record('repeat',{ok:false,message:'Already retrieved above in this turn; use that result.'});continue;}
    seen.add(key);
-   const problem=invalidInput(binding.spec.inputSchema as Record<string,unknown>,input);
+   // S6a: a typed-name placeholder in the arguments goes back to the words the person typed, so the owner (which runs as
+   // the caller and already has those words) receives a name, never a placeholder. The arguments are checked against the
+   // tool's schema after that, so the owner never receives text its schema did not see (a name longer than its
+   // placeholder cannot pass a length limit). Then record handles go back to the ids they stand for, only when this
+   // turn issued them to this caller.
+   let unknownHandle=false;const resolved=mapStrings(input,text=>ledger.typedText(text)) as Record<string,unknown>;
+   const problem=invalidInput(binding.spec.inputSchema as Record<string,unknown>,resolved);
    if(problem){record('invalid_input',{ok:false,message:'Invalid arguments: '+problem+'.'});continue;}
-   // Record handles go back to the ids they stand for, only when this turn issued them to this caller.
-   let unknownHandle=false;const resolved={...input};
    for(const name of binding.identifierInputs){if(resolved[name]===undefined)continue;const handle=ledger.handles.get(String(resolved[name]));
     if(!handle||handle.callerKey!==callerKey){unknownHandle=true;break;}resolved[name]=handle.value;}
    if(unknownHandle){record('unknown_handle',{ok:false,message:'Use a handle exactly as an earlier result in this conversation turn gave it; never guess one.'});continue;}
@@ -277,22 +301,29 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
    const entity=binding.entityOf?binding.entityOf(resolved):binding.entity;
    const disclosed=discloseToolOutput(binding.name,entity,run.content,ledger,{namesInScope:run.namesInScope});disclosure.push(disclosed.applied);
    screening.tools+=disclosed.applied.identifiers;for(const kind of disclosed.applied.identifierKinds)if(!screening.kinds.includes(kind))screening.kinds.push(kind);
+   // S6a: a name the person typed keeps its placeholder in what the tool returned. If that cannot be done, the result
+   // is withheld like a failed source, before it counts as a read or brings a suggestion or a proposal.
+   let content:unknown;
+   try{const output=typed.inOutput(disclosed.value);content=output.value;names.tools+=output.count;}
+   catch{record('error',{ok:false,message:'This source is unavailable for this request.'});continue;}
    if(run.ok&&binding.kind!=='suggest')reads.push(binding.name);
    if(run.suggestion)suggestion=run.suggestion;
    if(run.proposal)issued.push(run.proposal);
-   record(run.ok?'ok':'refused',disclosed.value,run.refusal);
+   record(run.ok?'ok':'refused',content,run.refusal);
   }
  }
 
  const shown=reply??S.replyChecks.fallbackReply;
- const restoration=fallback||fixed?{reply:shown,restored:0,refused:[]}:restoreFigures(shown,ledger,callerKey,offeredNames);
+ // S6a: a typed name's source is the spec's typedNames.source, permitted for the caller whose ledger holds it.
+ const restoration=fallback||fixed?{reply:shown,restored:0,refused:[]}:restoreFigures(shown,ledger,callerKey,new Set([...offeredNames,S.typedNames.source]));
  // A routed turn ends with the contact route (a crisis turn: the safe message first, then the route). AI v2 W11: the
  // case route is asked about only now, on a routed turn; a failure keeps the contact route alone.
  const caseRoute=routed&&options.caseRouteAvailable?await options.caseRouteAvailable().then(value=>value===true,()=>false):false;
  const shownReply=routed?[restoration.reply,routeReply(caseRoute)].filter(Boolean).join('\n\n'):restoration.reply;
  // The two transcripts part here: the person sees shownReply; a later model call may only see modelTurn.
  const modelTurn:readonly ModelHistoryMessage[]=Object.freeze([
-  Object.freeze({role:'user' as const,content:routed?S.history.routedQuestion:reason==='instruction_override'?S.history.overrideQuestion:refused?S.history.refusedQuestion:question,side:'model' as const}),
+  Object.freeze({role:'user' as const,content:routed?S.history.routedQuestion:reason==='instruction_override'?S.history.overrideQuestion:refused?S.history.refusedQuestion
+   :unnamed?S.typedNames.unsentQuestion:question,side:'model' as const}),
   Object.freeze({role:'assistant' as const,content:fallback||fixed?shownReply:modelSide(shown,ledger),side:'model' as const})]);
  const personTurn=Object.freeze([Object.freeze({role:'user' as const,content:options.question}),Object.freeze({role:'assistant' as const,content:shownReply})]);
  const finished=clock();
@@ -301,14 +332,16 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // goal is stored as screened (no identifier).
  const advanced=advanceMemory({...current,openProposals:[...issued.reverse(),...current.openProposals]},{question,reads,slot,mode},finished);
  // Review H2: only an ungated turn's words may become the goal; any gated turn (routed, refused, override, attachment,
- // another person) keeps the goal as it was.
- const next=gate.privateReads?advanced:{...advanced,goal:current.goal};
+ // another person) keeps the goal as it was. S6a: so does a turn whose words were not sent. The goal and the model-side
+ // question are stored as typed (identifiers screened): names are replaced again, into that turn's ledger, each time
+ // they are sent, because a placeholder means nothing outside the turn that issued it.
+ const next=gate.privateReads&&!unnamed?advanced:{...advanced,goal:current.goal};
  await options.memory.save(next);
  const trace:TurnTrace=Object.freeze({kind:'teras.turn-trace',version:1,turnId:randomUUID(),conversationId:options.conversationId,startedAt:started.toISOString(),finishedAt:finished.toISOString(),
   spec:{version:S.version,digest:harnessSpecDigest()},model:{id:model.modelId},
   caller:{tenantId:ctx.tenantId,userId:ctx.userId??null,personId:ctx.personId??null,roles:[...(ctx.roles??[])],authorityKey:callerKey},
   gate:{privateReads:gate.privateReads,actions:gate.actions,reason},
-  offered:[...offeredNames],calls,disclosure,checks,retries,screening:Object.freeze({...screening,kinds:Object.freeze([...screening.kinds])}),
+  offered:[...offeredNames],calls,disclosure,checks,retries,screening:Object.freeze({...screening,kinds:Object.freeze([...screening.kinds]),names:Object.freeze({...names,failed:unnamed})}),
   budgets:{steps,inputTokens,outputTokens,spendUsd:Number(spendUsd.toFixed(6)),wallMs:Date.now()-startedMs,exhausted,refusedCalls},
   restoration:{restored:restoration.restored,refused:restoration.refused},memory:memoryResult,
   outcome:{mode,slot,suggestion:suggestion?.action??null,openProposals:next.openProposals.length,fallback}});

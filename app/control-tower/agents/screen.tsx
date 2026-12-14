@@ -34,7 +34,7 @@ export type AiManagementSearch = {error?:string;toast?:string;q?:string;refresh?
  * Provider and Assistant pages pass their own content as children. */
 export async function AiManagementScreen({session:s,section,searchParams,children,builtInChecks,registry}:{session:Awaited<ReturnType<typeof requireAdmin>>;section:AiManagementSection;searchParams:Promise<AiManagementSearch>;children?:ReactNode;builtInChecks?:readonly AgentStatus[]|null;
   /** AI centre step 5: the worker registry, for group administrators only (the features page reads it). */
-  registry?:Readonly<{rows:readonly WorkerRow[];summary:OutcomeSummary|null;detail:WorkerDetail|null}>|null}) {
+  registry?:Readonly<{rows:readonly WorkerRow[];summary:OutcomeSummary|null;detail:WorkerDetail|null;chatHeld?:boolean}>|null}) {
   const sp = await searchParams;
   const t = await getTranslations('aiManagement');
   const f = await getFormatter();
@@ -212,7 +212,7 @@ export async function AiManagementScreen({session:s,section,searchParams,childre
       </div>}
     </Card>}
     {section==='features'&&children}
-    {section==='features'&&registry&&<WorkerRegistry rows={registry.rows} summary={registry.summary} detail={registry.detail}/>}
+    {section==='features'&&registry&&<WorkerRegistry rows={registry.rows} summary={registry.summary} detail={registry.detail} chatHeld={registry.chatHeld}/>}
     {section==='features'&&<Card id="ai-features" className="scroll-mt-4 overflow-hidden">
       <div className="p-5"><SectionHeader title={t('inventory')}/><p className="mt-1 max-w-4xl text-sm text-muted-foreground">{t('inventoryHelp')}</p>{!isGroupAdmin(s)&&<p className="mt-2 text-sm text-muted-foreground">{t('scopedNotice')}</p>}</div>
       <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><caption className="sr-only">{t('inventory')}</caption>

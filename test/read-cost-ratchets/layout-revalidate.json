@@ -1,5 +1,4 @@
 {
- "app/admin/ai/actions.ts": 1,
  "app/admin/payroll-config/actions.ts": 1,
  "app/admin/payroll-cycle/actions.ts": 1,
  "app/admin/personnel/[employmentId]/cost-allocation-actions.ts": 1,
