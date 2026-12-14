@@ -106,10 +106,13 @@ describe('timing limits inside the call',()=>{
   await vi.advanceTimersByTimeAsync(2999);let settled=false;void pending.then(()=>{settled=true;},()=>{settled=true;});await Promise.resolve();expect(settled).toBe(false);
   await vi.advanceTimersByTimeAsync(2);await expect(pending).rejects.toThrow('AI provider response unavailable.');
  });
- it('never lets a limit exceed the call timeout',async()=>{
+ // The transport clamps each limit to a whole number of milliseconds within the call timeout. Without the clamp a limit
+ // that is not a usable timer delay (not finite, or above the timer maximum) would fire at once, cutting every call.
+ it.each([Number.POSITIVE_INFINITY,Number.NaN,2**31])('holds a limit of %s at the call timeout instead of firing at once',async limit=>{
   vi.useFakeTimers();const fetcher=vi.fn<typeof fetch>().mockResolvedValue(stalled([': OPENROUTER PROCESSING']));
-  const pending=createOpenRouterTransport(fetcher)(route(),args(500),undefined,undefined,{onEvent:()=>{},limits:{firstTokenMs:60_000,idleMs:60_000}});void pending.catch(()=>undefined);
-  await vi.advanceTimersByTimeAsync(501);await expect(pending).rejects.toThrow('AI provider response unavailable.');
+  const pending=createOpenRouterTransport(fetcher)(route(),args(5000),undefined,undefined,{onEvent:()=>{},limits:{firstTokenMs:limit,idleMs:limit}});void pending.catch(()=>undefined);
+  await vi.advanceTimersByTimeAsync(4999);let settled=false;void pending.then(()=>{settled=true;},()=>{settled=true;});await Promise.resolve();expect(settled).toBe(false);
+  await vi.advanceTimersByTimeAsync(2);await expect(pending).rejects.toThrow('AI provider response unavailable.');
  });
 });
 
