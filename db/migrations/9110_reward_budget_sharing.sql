@@ -679,3 +679,18 @@ $$;
 REVOKE ALL ON FUNCTION app.reward_budget_sharing_company_in_use(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.reward_budget_sharing_company_in_use(uuid) TO ai_hr_app;
+--> statement-breakpoint
+-- Reward Desk Home (packs/rewards/home.ts): whether a year-end review's company is included in its Business Unit's
+-- active budget-sharing exemption, so Home reads the Business Unit line only when there is one (no extra transaction
+-- otherwise). One tenant-scoped boolean; no row is exposed. Home asks only for reviews where the viewer is BU CEO.
+CREATE FUNCTION app.reward_unit_shares_budget(wanted_unit uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT EXISTS(SELECT 1 FROM public.reward_unit u
+  JOIN public.reward_budget_sharing s ON s.tenant_id=u.tenant_id AND s.cycle_id=u.cycle_id AND s.business_unit_id=u.business_unit_id AND s.active
+  JOIN public.reward_budget_sharing_company c ON c.tenant_id=s.tenant_id AND c.sharing_id=s.id AND c.company_id=u.company_id
+  WHERE u.tenant_id=app.current_tenant_id() AND u.id=wanted_unit AND u.deleted_at IS NULL AND u.kind='annual')
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.reward_unit_shares_budget(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.reward_unit_shares_budget(uuid) TO ai_hr_app;

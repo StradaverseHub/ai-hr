@@ -76,8 +76,9 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
  const [offcycle,readiness]=await Promise.all([kind==='offcycle'?rewardOffcycleDashboard(s,offcycleScope):null,
   kind!=='offcycle'&&home.roles.includes('gr')&&home.cycle?rewardCycleReadinessCard(s):null]);
  // Board 189d139a: the BU CEO's Business Unit line (total pool, used and balance across the companies sharing budget).
- // Read only for a BU CEO; a review the reader cannot open leaves the line out rather than failing Home.
- const bgRows=home.rows.filter(row=>row.roles.includes('bg')&&row.stage!=='preparing');
+ // Read only for a BU CEO with at least two reviews in an active exemption (rewardHome's sharesBudget, no extra read
+ // otherwise); a review the reader cannot open leaves the line out rather than failing Home.
+ const bgRows=home.rows.filter(row=>row.sharesBudget&&row.roles.includes('bg')&&row.stage!=='preparing');
  const unitLines=kind!=='offcycle'&&bgRows.length>=2?await rewardBusinessUnitLines(s,bgRows.map(row=>row.id)).catch(()=>[]):[];
  const unitLabel=(id:string)=>home.rows.find(row=>row.businessUnitId===id)?.businessUnit??'';
  const money=(cents:number)=>formatMoney(cents/100,'MYR',locale);

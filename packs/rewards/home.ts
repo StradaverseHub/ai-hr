@@ -22,7 +22,7 @@ import {rewardTimelineRemindersFrom} from './timeline-model';
 
 const uuid=z.uuid();
 type UnitRow={id:string;companyId:string;company:string;businessUnitId:string;businessUnit:string;status:string;cycle:string;year:number;
- snapshot:string;roles:string[];returned:boolean;released:boolean;uploadPending:boolean;exempt:boolean;decide:boolean;people:number|null;
+ snapshot:string;roles:string[];returned:boolean;released:boolean;uploadPending:boolean;exempt:boolean;decide:boolean;people:number|null;sharesBudget:boolean;
  buDue:string|null;returnedDue:string|null;bgDue:string|null;grDue:string|null;ctroDue:string|null;ecDue:string|null;payrollDue:string|null};
 type Notice={unitId:string;companyId:string;company:string;businessUnitId:string;unit:string;cycle:string;year:number;expectedRelease:string|null};
 type Extra={reminders:unknown;notices:Notice[]|null;wholeGroup:boolean;offcycle:{id:string;companyId:string}[]|null;promotions:boolean;yearStates:RewardYearStates|null;
@@ -46,6 +46,9 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
     -- The confirmed budget-cap exemption (reward_governance is readable by Group Rewards only) or a legacy unit exemption.
     (coalesce(g.state->'exemption'->>'confirmedBy','')<>'' or coalesce(u.policy->>'exemptReason','')<>'') as exempt,
     app.reward_capability(u.id,'review.decide') as decide,
+    -- 189d139a: whether the BU CEO's review is included in an active budget-sharing exemption (Home's Business Unit line
+    -- is read only then, so a BU CEO without one costs no extra transaction).
+    ('bg'=any(r.roles) and app.reward_unit_shares_budget(u.id)) as "sharesBudget",
     -- model.ts visibleEntry: never the viewer's own record; unreviewed rows for Group Rewards only; restricted (EC)
     -- records and Group EC direct reports for Group Rewards, CTRO and EC with the restricted row; BG-confidential
     -- records not for a viewer who is only Company CEO or PBP.
@@ -107,7 +110,7 @@ export async function rewardHome(ctx:SessionContext,companyIds:readonly string[]
    rows.push({id:u.id,companyId:u.companyId,company:u.company,businessUnitId:u.businessUnitId,businessUnit:u.businessUnit,stage,exempt:u.exempt,
     due,payrollDue:u.payrollDue,expectedRelease:null,headcount,waiting:!!seat&&roles.includes(seat)&&u.decide,roles,
     year:Number(u.year),cycle:u.cycle,snapshot:stage==='preparing'?null:u.snapshot,dataDate:u.snapshot,
-    dataUpdate:stage==='preparing'?null:rewardHomeDataUpdate(extra?.dataUpdates?.[u.id])});
+    dataUpdate:stage==='preparing'?null:rewardHomeDataUpdate(extra?.dataUpdates?.[u.id]),sharesBudget:!!u.sharesBudget});
   }
   const seen=new Set(rows.map(row=>row.id));
   for(const n of extra?.notices??[]){
