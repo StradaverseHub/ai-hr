@@ -73,7 +73,10 @@ same criteria picker Attendance approval workflows use, plus Grade Group. The fi
    - The conversion needs an administrator of every company, and can run only once.
 7. **Retention.** A company named by a current rule cannot be deleted (`leave_approval_rule_company_delete_guard`,
    23503). `app.leave_approval_rule_company_in_use` reports it to the company-reference registry. A template used by a
-   current rule cannot be made inactive.
+   current rule cannot be made inactive. A leave type that has ever had a rule is leave type history
+   (`core/leave-type-refs.ts`): every rule version is kept and the application cannot delete one, so the type shows
+   Archive and Delete refuses with the reason. `leave_approval_rule(leave_type_id)` is indexed over every version for
+   that check and for the foreign key.
 8. **Test an employee.** Tab 5 tests a chosen employee and day count against the saved rules. It shows the rule that
    decides (or the default or built-in chain) and the resolved levels and CC, using part 1's preview.
 
