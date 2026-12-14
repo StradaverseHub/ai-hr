@@ -14,8 +14,9 @@
  *             person: manager, visible_scope, assigned_approver) and for every `name` field, it leaves as an
  *             opaque text placeholder the harness restores locally for the person (the Teras harness disclosure step).
  *  - full     product vocabulary and calendar facts with no personal weight (a status, a holiday name).
- * A label field marked `screen` (a leave, claim or pay item name) is checked against the harness's list of
- * health-, religion- and similar-indicative names; a match leaves as a placeholder whatever its class. */
+ * A field marked `screen` (it may carry a leave type, claim type, claim item or pay item name) sends a value only when
+ * the turn's marks release it: a name that no type marked sensitive shows, on a turn that is not strict. Any other value
+ * leaves as a placeholder whatever its class (the harness disclosure step, S6b). */
 import type {AiJsonSchema} from '../../lib/ai/types';
 
 export type DisclosureClass='never'|'bands'|'minimum'|'full';
@@ -33,7 +34,8 @@ export type SemanticField=Readonly<{name:string;type:FieldType;disclosure:Disclo
  /** Closed vocabulary for `enum` fields. */values?:readonly string[];
  /** Row shape for `list`/`object` fields; each nested field carries its own class. An undeclared child is
   * removed (fail closed), however deep. */of?:readonly SemanticField[];
- /** A label whose values may be health-, religion- or similar-indicative (a leave, claim or pay item name). */
+ /** The value names a leave type, claim type, claim item or pay item, whose name may be health-, religion- or similar-
+  * indicative. In an AI turn it leaves only when no type marked sensitive shows that name (the harness disclosure step, S6b). */
  screen?:'sensitive_label'}>;
 export type Sensitivity='ordinary'|'pay'|'identity';
 /** Who the entity is about, relative to the caller. Never a grant: the owner's own guard decides. */

@@ -49,6 +49,7 @@ export function ClaimTypePanel({
   requiresReceipt,
   maxReceiptAgeDays,
   isMileage,
+  aiSensitive = true,
   items,
   formFields,
   fieldKinds,
@@ -72,7 +73,10 @@ export function ClaimTypePanel({
   maxReceiptAgeDays: number | null;
   /** e7eb5d83 rev 4 — is THIS the tenant's mileage claim type? At most one live type may be. */
   isMileage: boolean;
-  items: { id: string; code: string; name: string }[];
+  /** AI-native S6b — "Keep this type's name from the AI". Absent ⇒ shown ticked, so a save never clears an unread mark. */
+  aiSensitive?: boolean;
+  /** `aiSensitive` per item, the same mark for the item's name (absent ⇒ shown ticked). */
+  items: { id: string; code: string; name: string; aiSensitive?: boolean }[];
   /** The custom fields designed for THIS claim type, in form order. */
   formFields: ClaimTypeFormField[];
   /** CLAIM_FIELD_KINDS, passed down rather than imported — see ClaimTypeFormField. */
@@ -152,9 +156,16 @@ export function ClaimTypePanel({
                 <input type="checkbox" name="isMileage" defaultChecked={isMileage} className="size-4" />
                 {t('isMileageLabel')}
               </label>
+              {/* AI-native S6b — the `aiSensitivity=1` marker makes an unticked box a real choice. */}
+              <input type="hidden" name="aiSensitivity" value="1" />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="aiSensitive" defaultChecked={aiSensitive} className="size-4" />
+                {t('aiSensitiveLabel')}
+              </label>
               <Button type="submit" size="sm" className="ml-auto">{t('save')}</Button>
             </div>
             <p className="text-xs text-muted-foreground sm:col-span-2">{t('isMileageHint')}</p>
+            <p className="text-xs text-muted-foreground sm:col-span-2">{t('aiSensitiveHelp')}</p>
           </form>
 
           {/* dependent Claim Items sub-list */}
@@ -164,12 +175,18 @@ export function ClaimTypePanel({
               <ul className="divide-y divide-border/60">
                 {items.map((it) => (
                   <li key={it.id} className="flex flex-wrap items-end gap-2 py-2">
-                    <form action={updateItemAction} className="flex items-end gap-2">
+                    <form action={updateItemAction} className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="id" value={it.id} />
                       <span className="self-center font-mono text-xs text-muted-foreground">{it.code}</span>
                       <Field label={t('itemNameLabel')}>
                         <input name="name" defaultValue={it.name} className={`${inputCls} w-44`} />
                       </Field>
+                      {/* AI-native S6b — the item's own mark, with its own marker. */}
+                      <input type="hidden" name="aiSensitivity" value="1" />
+                      <label className="flex h-9 items-center gap-2 text-sm">
+                        <input type="checkbox" name="aiSensitive" defaultChecked={it.aiSensitive ?? true} className="size-4" />
+                        {t('aiSensitiveItemLabel')}
+                      </label>
                       <Button type="submit" size="sm" variant="ghost">{t('save')}</Button>
                     </form>
                     <form action={archiveItemAction}>

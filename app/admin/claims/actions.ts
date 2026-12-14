@@ -48,6 +48,12 @@ export async function createClaimTypeAction(formData: FormData) {
   redirect(`${BASE}?toast=${encodeURIComponent('Claim type created')}`);
 }
 
+/** AI-native S6b: "Keep this name from the AI" posts its own `aiSensitivity=1` marker, so an unticked box is a real
+ *  choice and a form without the marker leaves the mark untouched (tri-state). */
+function aiSensitiveOf(formData: FormData): { aiSensitive?: boolean } {
+  return formData.get('aiSensitivity') === '1' ? { aiSensitive: formData.get('aiSensitive') === 'on' } : {};
+}
+
 export async function updateClaimTypeAction(formData: FormData) {
   const s = await getSession();
   try {
@@ -61,6 +67,7 @@ export async function updateClaimTypeAction(formData: FormData) {
       // Always a boolean, never undefined: the panel's edit form always carries the checkbox, so an
       // UNTICK must arrive as false. Passing undefined would make "take the mileage flag off" a no-op.
       isMileage: formData.get('isMileage') === 'on',
+      ...aiSensitiveOf(formData),
     });
   } catch (e) {
     fail(e);
@@ -109,7 +116,7 @@ export async function createClaimItemAction(formData: FormData) {
 export async function updateClaimItemAction(formData: FormData) {
   const s = await getSession();
   try {
-    await updateClaimItem(s, { id: String(formData.get('id')), name: String(formData.get('name') ?? '') });
+    await updateClaimItem(s, { id: String(formData.get('id')), name: String(formData.get('name') ?? ''), ...aiSensitiveOf(formData) });
   } catch (e) {
     fail(e);
   }

@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import {HARNESS_SPEC,HARNESS_SPEC_DIGESTS,harnessSpecDigest} from '../core/harness/spec';
 import {TYPED_NAME_LISTS} from '../core/harness/typed-names';
-import {v31ShapedSpec} from './harness-spec-shapes';
+import {v31ShapedSpec,v32ShapedSpec} from './harness-spec-shapes';
 
 const TYPED_NAMES={rule:1,source:'@person-words',maxChars:200_000,maxMillis:2_000,
  note:'A placeholder such as {{T1}} in the person\'s own words, in the conversation goal or in an earlier turn stands for a name they typed; the name itself was not sent to you. Write the same placeholder wherever you refer to that person, and pass it unchanged where a tool asks for a name. Never guess who it is, and never say whether such a person exists or works here unless a tool result shows it.',
@@ -20,10 +20,12 @@ describe('spec v32',()=>{
   expect(v31.version).toBe(31);expect('typedNames' in v31).toBe(false);
   expect(harnessSpecDigest(v31)).toBe(HARNESS_SPEC_DIGESTS[31]);
   expect(HARNESS_SPEC_DIGESTS[31]).toBe('72e606d0853616c03d0c406fa0c8478996caa31de90c571ee32103758d308246');
-  expect(HARNESS_SPEC).toEqual({...v31,version:32,typedNames:TYPED_NAMES});
-  expect(HARNESS_SPEC.version).toBe(32);expect(harnessSpecDigest()).toBe(HARNESS_SPEC_DIGESTS[32]);
+  // v33 (S6b) adds its own section after this one: the v32-shaped spec is today's with that section removed.
+  const v32=v32ShapedSpec();
+  expect(v32).toEqual({...v31,version:32,typedNames:TYPED_NAMES});
+  expect(harnessSpecDigest(v32)).toBe(HARNESS_SPEC_DIGESTS[32]);
   expect(HARNESS_SPEC_DIGESTS[32]).toBe('d0e596b148e39b7bb35bba5bddac101a34fe8073fa90da402256be1502f1bfb7');
-  expect(Object.keys(HARNESS_SPEC_DIGESTS).map(Number).at(-1)).toBe(32);
+  expect(HARNESS_SPEC.typedNames).toEqual(TYPED_NAMES);
  });
  it('adds no instruction line and leaves the pre-read gate, the budgets, the offer and the disclosure section as they were',()=>{
   const v31=v31ShapedSpec();

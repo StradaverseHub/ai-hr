@@ -159,6 +159,19 @@ export async function ComponentForm({
               />
             </Field>
             <p className="text-xs text-muted-foreground sm:col-span-3">{t('displayCategoryHint')}</p>
+            {/* AI-native S6b — "Keep this pay item's name from the AI". Edit only: a new or copied pay item
+                starts sensitive (column default), so the create form carries no box and no marker. The
+                `aiSensitivity=1` marker makes an unticked box a real choice. */}
+            {editing && (
+              <div className="space-y-1 sm:col-span-3">
+                <input type="hidden" name="aiSensitivity" value="1" />
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="aiSensitive" defaultChecked={component?.aiSensitive ?? true} className="size-4 rounded" />
+                  {t('aiSensitiveLabel')}
+                </label>
+                <p className="text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
+              </div>
+            )}
           </div>
         </Card>
 
