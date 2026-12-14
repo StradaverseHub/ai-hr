@@ -22,9 +22,20 @@ The mobile live experience can also offer clocking. A design preview demonstrate
 
 Use the withdrawal/cancellation action offered for a pending record instead of submitting a contradictory duplicate.
 
-## Planned overtime and travel
+## Self Overtime and travel
 
-Use [Plan overtime](/attendance/plan-ot) for an overtime application and follow its approval status. A plan is not a clock event or a guarantee of payroll payment. Use [Travel](/attendance/travel) for the available travel workflow. Check actual attendance after the work is done.
+[Self Overtime](/attendance/plan-ot) opens on Overtime Records: one row for each date with overtime you worked, planned or applied for. Each row shows:
+
+- The type: planned in advance (applied before the day), applied after working, or not applied.
+- The planned time, when there is a plan, and your actual clock-in and clock-out.
+- The actual overtime clocked and the payable overtime attendance recorded for payroll, in hours and minutes. Before approval, or before a planned day is worked, payable overtime reads "Not final yet". The money amount appears only on your payslip.
+- The status: Counted automatically (no application was needed), Pending Approval, Planned (not worked yet), Approved, Rejected or Withdrawn, with who the application is with, the rejection reason, and Withdraw where it is still allowed.
+
+Use the status buttons and the date window to narrow the list. Applications lists every application you have filed, including rejected and withdrawn ones, and Calendar shows the month.
+
+To apply, choose Apply overtime, or Apply on a row whose last application was rejected or withdrawn. The application screen shows the chosen date first: the shift, any plan, the actual clocking and the overtime recorded. Fill in the start and end time and the reason, then choose Submit, or Cancel to go back without saving. Use Change date to pick another date from the calendar. If your Schedule Group limits how far back you can apply, the row says Too late to apply once that date has passed.
+
+A plan is not a clock event or a guarantee of payroll payment. Use [Travel](/attendance/travel) for the available travel workflow.
 
 ## Troubleshooting
 

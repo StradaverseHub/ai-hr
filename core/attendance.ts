@@ -8186,24 +8186,34 @@ type AttendanceCorrectionInsertInput={
  * dated revision on today keeps no limit. */
 async function assertOvertimeBackdateAllowedTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string},
   context:Awaited<ReturnType<typeof attendancePolicyExecutionContextTx>>){
+  const limit=await overtimeBackdateLimitTx(tx,ctx,p,context);
+  if(limit&&p.date<limit.earliestDate)throw new OvertimeBackdateNotAllowedError(limit.limitDays,limit.earliestDate);
+}
+/** d1ac7134 — the backdate limit the submit check above enforces, read once for a list. The list's Apply button and
+ * "Too late to apply" mirror it from yesterday's group; the submit check stays the authority for each date. */
+export async function ownOvertimeBackdateLimitTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string}):Promise<{limitDays:number;earliestDate:string}|null>{
+  if(p.date>=todayInKualaLumpur())return null;
+  return overtimeBackdateLimitTx(tx,ctx,p,await attendancePolicyExecutionContextTx(tx,ctx,p));
+}
+async function overtimeBackdateLimitTx(tx:Tx,ctx:SessionContext,p:{employmentId:string;date:string},
+  context:Awaited<ReturnType<typeof attendancePolicyExecutionContextTx>>):Promise<{limitDays:number;earliestDate:string}|null>{
   const today=todayInKualaLumpur();
-  if(p.date>=today||context.state==='unavailable')return;
+  if(p.date>=today||context.state==='unavailable')return null;
   let scope:{companyId:string;ruleId:string}|null=context.state==='policy'?{companyId:context.companyId,ruleId:context.schedule.ruleId}:null;
   if(!scope){
     // Legacy on the requested date: no revision covers it. Its group may still have one in force today.
     const company=(await provenCompanyDatesTx(tx,[p])).get(`${p.employmentId}|${p.date}`);
-    if(!company?.companyId||company.reason)return;
+    if(!company?.companyId||company.reason)return null;
     // One indexed tenant/company read keeps the schedule resolution off every legacy-only employer.
-    if(!await hasAttendanceBackdateLimitRevisionTx(tx,ctx,{companyId:company.companyId,date:today}))return;
+    if(!await hasAttendanceBackdateLimitRevisionTx(tx,ctx,{companyId:company.companyId,date:today}))return null;
     const schedule=await scheduleFor(tx,p.employmentId,p.date);
-    if(!schedule.rule)return;
+    if(!schedule.rule)return null;
     scope={companyId:company.companyId,ruleId:schedule.rule.id};
   }
   const inForce=await attendanceGroupPolicyOnTx(tx,ctx,{...scope,date:today});
   const limitDays=inForce?.policy.overtime.backdateLimitDays;
-  if(limitDays===undefined)return;
-  const earliestDate=overtimeBackdateEarliestDate(today,limitDays);
-  if(p.date<earliestDate)throw new OvertimeBackdateNotAllowedError(limitDays,earliestDate);
+  if(limitDays===undefined)return null;
+  return {limitDays,earliestDate:overtimeBackdateEarliestDate(today,limitDays)};
 }
 async function prepareAttendanceCorrectionInsertSourceTx(tx:Tx,ctx:SessionContext,p:AttendanceCorrectionInsertInput){
   const {clockChanges,checkIn,checkOut,requestedOtMinutes}=p;
