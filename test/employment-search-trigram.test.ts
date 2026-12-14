@@ -56,7 +56,14 @@ beforeAll(async()=>{
     'large-'||n||'@fixture.test' from generate_series(1,15000) n returning id,full_name)
   insert into employment(tenant_id,person_id,company_id,employee_code,hired_on)
   select ${other.id}::uuid,p.id,${otherCompany.id}::uuid,'LG-'||lpad((row_number() over(order by p.full_name))::text,6,'0'),'2023-01-01' from people p`;
- await owner.client`analyze person`;await owner.client`analyze employment`;
+ // VACUUM, not only ANALYZE: bring the bulk-loaded tables to the state autovacuum keeps an installation in. A GIN index
+ // takes new rows into its pending list until VACUUM merges them, and the planner charges every search for reading
+ // that list: as inserted here, person_full_name_search_trgm holds 87 pending pages (cost 490 against 82 merged) and
+ // person_primary_email_search_trgm 361, so the plan reads person through person_tenant_idx instead. Whether
+ // autovacuum merged them before the plan case ran depended on how busy the shared CI cluster was (gates 49248489297,
+ // 49256544143; deterministic with autovacuum off on this fixture: focused runs 49267450680, 49269341322). ANALYZE
+ // alone never merges the pending list.
+ await owner.client.unsafe('vacuum (analyze) public.person,public.employment');
 },600_000); // The 21,000-employment fixture with 7240's visibility maintenance; hosted runners took >300 s at 46,000.
 afterAll(closeAll);
 
