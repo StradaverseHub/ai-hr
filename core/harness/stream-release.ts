@@ -170,15 +170,17 @@ export class ReplyRelease{
   let limit=text.length;
   for(let i=closer+1;i<tokens.length;i++)if(held(tokens[i][0])){limit=tokens[i].index??0;break;}
   const visible=text.search(/\S/);
-  const startsAt=new Map(tokens.map((token,i)=>[token.index??0,i]));
-  let best=this.sent;
+  let best=this.sent,next=0;
   for(const match of text.matchAll(new RegExp(SENTENCE_BREAK.source,'g'))){
    const at=match.index??0,end=at+match[0].length;
    if(end>limit)break;
    if(end<=best||visible<0||visible>=end)continue;
    // A bare line break may part a tax-file prefix from its digits: it ends a sentence only once the next token is
    // complete and has no digit.
-   if(!/[.!?]/.test(text[at-1]??'')){const next=startsAt.get(end);if(next===undefined||!complete(next)||DIGIT.test(tokens[next][0]))continue;}
+   if(!/[.!?]/.test(text[at-1]??'')){
+    while(next<tokens.length&&(tokens[next].index??0)<end)next++;
+    if(next>=tokens.length||!complete(next)||DIGIT.test(tokens[next][0]))continue;
+   }
    best=end;
   }
   return best;

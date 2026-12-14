@@ -149,6 +149,8 @@ describe('what the rule holds back',()=>{
   expect(shown('Your EPF no. ')).toBe('');expect(shown('Thanks.\nPT\n')).toBe('Thanks.\n');
   // Once a later word shows no value can follow, the sentence goes.
   expect(shown('Your TIN is set.\nThanks for asking. ')).toBe('Your TIN is set.\nThanks for asking. ');
+  // A bare line break counts once the next token, indented or not, is complete and has no digit.
+  expect(shown('Items\n  first one\n  second\n')).toBe('Items\n  first one\n');expect(shown('Items\n  4 left')).toBe('');
  });
 });
 
