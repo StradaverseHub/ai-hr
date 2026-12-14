@@ -6,12 +6,13 @@ import {randomUUID} from 'node:crypto';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {client,withTenant} from '../db/client';
 import {lockAccessConfigurationWriteTx} from '../core/access-configuration-lock';
-import {ChangeGuardRefusal,confirmChange,declineChange,openChangeAsApprover,prepareChange,type ChangePreview,type ChangeRun} from '../core/checkpoint/path';
+import {ChangeGuardRefusal,commitMandateChange,confirmChange,declineChange,openChangeAsApprover,prepareChange,type ChangePreview,type ChangeRun} from '../core/checkpoint/path';
+import {actingServer,inActingStep} from './helpers/agent-run-fixture';
 import {ChangeReviewError,changeReviewsToApproveTx,myChangeReviewsTx} from '../core/checkpoint/record';
 import {AiAllowanceError} from '../lib/ai/types';
 import {closeAll,migrateTestDb,owner,resetDb} from './harness';
 import {
- ageReview,agentCtx,backendPid,checkpointWorld,knobs,mandate,personRun,signal,storedReview,testOwner,testServer,waitsOnLock,
+ TEST_CONTRACT,ageReview,agentCtx,agentMandateFor,backendPid,checkpointWorld,knobs,mandate,mandateRunCard,personRun,signal,storedReview,testOwner,testServer,waitsOnLock,
  type CheckpointWorld,type OwnerKnobs,
 } from './helpers/checkpoint-fixture';
 
@@ -290,14 +291,15 @@ describe('send to approver',()=>{
   if(!opened.preview.allowed)throw Error('expected the approver\'s preview');
   return {shownDigest:opened.preview.reviewedDigest};
  };
+ /** A mandate run's card for Bob, written by S4's acting step under Alice's agent mandate (agent-run-fixture). */
  async function prepareMandate(){
   k.decision=true;k.approvers=[{userId:world.bob.userId,source:'step_approver',stepId:randomUUID()}];
-  const mandateId=await mandate(world.base.tenantId,world.alice),agent=await agentCtx(world.base.tenantId);
-  const run:ChangeRun={kind:'mandate',runId:randomUUID(),step:1,dial:'ask_first',outsideText:false,mandateId,mandate:'covers'};
-  const prepared=await prepareChange(agent,testServer(k),testOwner(k),run,input(world.alice.employmentId));
-  expect(prepared.record).toMatchObject({state:'prepared',runKind:'mandate',mandateId,starterUserId:world.alice.userId,
-   decision:{answer:'send_to_approver',reason:'other_decider'},facts:{holdsAuthority:false,otherDecider:true}});
-  return prepared.record.id;
+  try{
+   const prepared=await mandateRunCard(world,k,world.alice,input(world.alice.employmentId));
+   expect(prepared.record).toMatchObject({state:'prepared',runKind:'mandate',mandateId:prepared.mandateId,runId:prepared.runId,
+    starterUserId:world.alice.userId,decision:{answer:'send_to_approver',reason:'other_decider'},facts:{holdsAuthority:false,otherDecider:true}});
+   return prepared.record.id;
+  }finally{k.decision=false;k.approvers=[];}
  }
  it('reaches the approver, who opens it under their own preview and confirms it; the starter cannot',async()=>{
   const id=await prepareMandate();
@@ -335,16 +337,22 @@ describe('send to approver',()=>{
   expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(opened))).toMatchObject({outcome:'refused',reason:'stale'});
   expect(k.calls.commit).toBe(0);
  });
- it('refuses the older of two cards: a tab drawn on other facts never commits what a later tab showed',async()=>{
+ it('answers reopen to the older of two cards and records nothing: a tab drawn on other facts never commits what a later tab showed',async()=>{
   const id=await prepareMandate();
   const tabA=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
   k.version=4;
   const tabB=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);
   expect(shownBy(tabA).shownDigest).not.toBe(shownBy(tabB).shownDigest);
-  // Tab A showed the old facts: its confirm would write what tab B showed, so it is refused and recorded.
-  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(tabA)))
-   .toMatchObject({outcome:'refused',reason:'stale',recorded:true});
+  // Tab A showed the old facts while the change's current preview still matches tab B: tab A is drawn again (S3 change
+  // request folded in by S4: an unrecorded 'reopen'), so it never commits what tab B showed, and the card stays good.
+  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(tabA))).toEqual({outcome:'reopen'});
   expect(k.calls.commit).toBe(0);
+  expect(await storedReview(id)).toMatchObject({state:'prepared'});
+  const [approver]=await owner.client`select state from app.ai_change_review_approver where review_id=${id}::uuid`;
+  expect(approver.state).toBe('open');
+  // Tab B, drawn on the current facts, commits.
+  expect(await confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID(),{},shownBy(tabB))).toMatchObject({outcome:'committed'});
+  expect(k.calls.commit).toBe(1);
   // Two tabs drawn on the same facts are the same card.
   const again=await prepareMandate();
   const first=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),again);
@@ -364,6 +372,32 @@ describe('send to approver',()=>{
   expect(await storedReview(id)).toMatchObject({state:'declined',pending:0});
   const [approver]=await owner.client`select state from app.ai_change_review_approver where review_id=${id}::uuid`;
   expect(approver.state).toBe('acted');
+ });
+});
+
+describe('the person-confirm guarantee for a person\'s card (S3, kept by S4)',()=>{
+ it('never records "do it" for a person\'s run, even at "do and tell" with every low-risk fact',async()=>{
+  await expect(prepareChange(world.alice.ctx,testServer(k),testOwner(k),personRun(1,'do_and_tell'),input(world.alice.employmentId)))
+   .rejects.toMatchObject({code:'not_enabled'});
+  const [rows]=await owner.client`select count(*)::int as n from app.ai_change_review`;
+  expect(rows.n).toBe(0);expect(k.calls.commit).toBe(0);
+ });
+ it('is confirmed only by its starter as a person: never another person, the agent principal or a session acting for an agent',async()=>{
+  const id=await prepareAlice();
+  await expect(confirmChange(world.bob.ctx,testServer(k),testOwner(k),id,randomUUID())).rejects.toMatchObject({code:'not_yours'});
+  await expect(confirmChange(await agentCtx(world.base.tenantId),testServer(k),testOwner(k),id,randomUUID())).rejects.toBeInstanceOf(ChangeReviewError);
+  // Alice's own agent, mid-step under her mandate: its commit writer refuses a person's card, and so does the person's
+  // own writer in a transaction that acts for the agent.
+  const mandateId=await agentMandateFor(world,world.alice);
+  await inActingStep(world.alice.ctx,{mandateId,companyId:world.alice.companyId,contract:TEST_CONTRACT},async step=>{
+   await expect(commitMandateChange(step.ctx,actingServer(step.act,{mandate:()=>'covers'}),testOwner(k),id,randomUUID()))
+    .rejects.toBeInstanceOf(ChangeReviewError);
+   await expect(confirmChange(step.ctx,{guardTx:async(tx,ctx)=>{await step.act.fenceTx(tx);await step.act.stepTx(tx,ctx);}},testOwner(k),id,randomUUID()))
+    .rejects.toBeInstanceOf(ChangeReviewError);
+  });
+  expect(await storedReview(id)).toMatchObject({state:'prepared',pending:1});
+  expect(await confirmChange(world.alice.ctx,testServer(k),testOwner(k),id,randomUUID()))
+   .toMatchObject({outcome:'committed',record:{state:'committed',decidedAs:'starter',decidedByUserId:world.alice.userId}});
  });
 });
 

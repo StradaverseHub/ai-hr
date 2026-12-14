@@ -9,9 +9,10 @@ import * as schema from '../../db/schema';
 import {hireEmployee} from '../../core/org';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {lockAccessConfigurationTx,lockAccessConfigurationWriteTx} from '../../core/access-configuration-lock';
-import {ChangeGuardRefusal,type ChangeOwnerSteps,type ChangePathServer,type ChangeRun} from '../../core/checkpoint/path';
+import {ChangeGuardRefusal,prepareChange,type ChangeOwnerSteps,type ChangePathServer,type ChangePrepared,type ChangeRun} from '../../core/checkpoint/path';
 import type {ChangeReviewApproverInput} from '../../core/checkpoint/record';
 import {adminCtx,owner,seedBase,type Base} from '../harness';
+import {actingServer,enableAgentSkill,ensureAgentPrincipal,inActingStep,installAgentRunKind,seedAgent,seedAgentMandate} from './agent-run-fixture';
 
 export type Person=Readonly<{ctx:SessionContext;userId:string;personId:string;employmentId:string;companyId:string}>;
 export type CheckpointWorld=Readonly<{base:Base;group:SessionContext;otherCompanyId:string;alice:Person;bob:Person;
@@ -51,7 +52,7 @@ export async function agentCtx(tenantId:string):Promise<SessionContext>{
   on conflict(tenant_id) do update set tenant_id=excluded.tenant_id returning id`;
  return {tenantId,roles:[],grants:[],agent:{principalId:String(principal.id),enablements:[]}};
 }
-/** A live mandate granted by `grantor`. */
+/** A live mandate granted by `grantor` (a non-agent job type: no agent mandate run can be recorded under it). */
 export async function mandate(tenantId:string,grantor:Person):Promise<string>{
  const [row]=await owner.client`insert into public.teras_mandate(tenant_id,job_type,grantor_user_id,grantor_person_id,scope,limits,schedule,notify,valid_from,valid_until)
   values(${tenantId}::uuid,'team_absence_weekly_summary',${grantor.userId}::uuid,${grantor.personId}::uuid,'{}'::jsonb,'{}'::jsonb,'{}'::jsonb,'each_action',
@@ -163,4 +164,30 @@ export async function ageReview(id:string):Promise<void>{
   await tx.execute(sql`update app.ai_change_review_pending set expires_at=now()-interval '1 minute' where review_id=${id}::uuid`);
   await tx.execute(sql`update app.ai_change_review_approver set expires_at=now()-interval '1 minute' where review_id=${id}::uuid`);
  });
+}
+
+/** `grantor`'s live agent mandate for `TEST_CONTRACT` at revision 1 in their company, with the kind's row, the agent job
+ * type, the tenant's agent principal and its leave agent in place. */
+export async function agentMandateFor(world:CheckpointWorld,grantor:Person):Promise<string>{
+ await installAgentRunKind();await enableAgentSkill(world.base);await ensureAgentPrincipal(world.base.tenantId);
+ const [existing]=await owner.client`select id from app.ai_agent where tenant_id=${world.base.tenantId}::uuid and agent_key='leave' and retired_at is null`;
+ const agentId=existing?String(existing.id):await seedAgent(world.base);
+ return seedAgentMandate(world.base,{agentId,grantorUserId:grantor.userId,grantorPersonId:grantor.personId,
+  companyIds:[grantor.companyId],contracts:[TEST_CONTRACT+'@1']});
+}
+/** A mandate run's card for `TEST_CONTRACT`, prepared as slice S4 prepares one: an agent mandate of `grantor` for the
+ * test contract, a real run of it under its bulk job, and the acting step (app.ai_agent_step_begin) that writes the card
+ * through the acting record writers (9510's person prepare refuses a mandate run). The owner's preview refuses the
+ * grantor for this prepare (the agent holds no authority of its own), so a decision goes to the knobs' approvers. */
+export async function mandateRunCard(world:CheckpointWorld,k:OwnerKnobs,grantor:Person,input:TestInput):Promise<ChangePrepared&{mandateId:string;runId:string}>{
+ const mandateId=await agentMandateFor(world,grantor);
+ const allowed=k.allowed;k.allowed=new Set([...allowed].filter(id=>id!==grantor.userId));
+ try{
+  const done=await inActingStep(grantor.ctx,{mandateId,companyId:grantor.companyId,contract:TEST_CONTRACT},async step=>{
+   const prepared=await prepareChange(step.ctx,actingServer(step.act,{mandate:()=>k.mandate,guardFails:()=>k.guardFails}),testOwner(k),step.run(),input);
+   if(prepared.record.state==='prepared')await step.finish('awaiting_human',null,prepared.record.id);
+   return prepared;
+  });
+  return Object.freeze({...done.result,mandateId,runId:done.runId});
+ }finally{k.allowed=allowed;}
 }

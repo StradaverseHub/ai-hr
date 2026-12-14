@@ -311,13 +311,17 @@ describe('the slice is additive',()=>{
   // The run tool, and the retention tick, which reaches the record's expiry alone (slice S3a part 1).
   const path=runImportRatchet({root,scan,boundary:'core/checkpoint',allowedImporters:checkpoint,allowlist:[]});
   // Slice S3b: and the chat's change cards, which prepare and confirm (core/change-cards).
-  expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/change-cards/confirm.ts','core/change-cards/prepare.ts',
-   'core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
+  // Slice S4: the agent runner prepares, commits and closes a mandate run's changes (core/agent-run/runner.ts) and digests
+  // a run's input with the checkpoint's canonical JSON (core/agent-run/admit.ts).
+  expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/agent-run/admit.ts','core/agent-run/runner.ts',
+   'core/change-cards/confirm.ts','core/change-cards/prepare.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
   expect(readFileSync(root+'scripts/ai-retention-runner.ts','utf8').match(/core\/checkpoint\/[a-z-]+/g)).toEqual(['core/checkpoint/expiry']);
  });
- it('nothing at run time imports the catalogue yet: its first caller is the runner of slice S4',()=>{
+ it('the catalogue\'s only run-time caller is the agent runner of slice S4',()=>{
+  // Importers outside the catalogue itself: the agent runner (its runner and its grant) and nothing else.
   const result=runImportRatchet({root,scan,boundary:'core/tool-catalogue',allowedImporters:catalogue,allowlist:[]});
-  expect(result.violations,'core/tool-catalogue gained a run-time importer. The runner of slice S4 is the first; change this check with it.').toEqual([]);
+  expect([...result.importers].sort(),'core/tool-catalogue gained a run-time importer other than the agent runner (core/agent-run/grant.ts, runner.ts).')
+   .toEqual(['core/agent-run/grant.ts','core/agent-run/runner.ts']);
  });
  it('the harness, the Teras wiring and the app import none of them',()=>{
   const live=['core/harness','core/teras-wiring','app'];

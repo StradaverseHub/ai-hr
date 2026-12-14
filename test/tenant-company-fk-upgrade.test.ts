@@ -420,6 +420,9 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record (three tenant-keyed tables; the
  // company is a nominal id with no key, so no company/tenant key changes).
  {idx:12910,version:'7',when:1795495009510,tag:'9510_ai_change_review',breakpoints:true},
+ // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — agents, agent mandates and agent runs. The run's company is a
+ // nominal id with no key; the mandate's agent key is (tenant_id, agent_id), so no company/tenant key changes.
+ {idx:12920,version:'7',when:1795495009520,tag:'9520_ai_agent_runs',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -1997,6 +2000,45 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.ai_change_review_admin(uuid,timestamp with time zone,uuid,integer)',app:true},
    {fn:'app.ai_change_review_card(uuid)',app:true},
    {fn:'app.ai_change_review_redact(uuid)',app:true},
+   // 9520 (AI-native rebuild S4): named agents, agent mandates, the runner's run and step records and the acting session.
+   // The application calls the person-facing definers, the runner's step definers, the readers, erasure and the five
+   // acting record definers; the guards, the acting value's check, the helpers, settle, the resume scan and the triggers
+   // are private (settle and the resume scan run in the owner's own session).
+   {fn:'app.ai_agent_guard()',app:false},
+   {fn:'app.ai_agent_run_guard()',app:false},
+   {fn:'app.ai_agent_run_step_guard()',app:false},
+   {fn:'app.ai_agent_acting_present()',app:true},
+   {fn:'app.ai_agent_acting()',app:false},
+   {fn:'app._ai_agent_run_refusal(app.ai_agent_run)',app:false},
+   {fn:'app._ai_agent_session_narrowed(app.ai_agent_run)',app:false},
+   {fn:'app._ai_agent_narrowed_grants(uuid,uuid)',app:false},
+   {fn:'app.ai_agent_create(text)',app:true},
+   {fn:'app.ai_agent_retire(uuid)',app:true},
+   {fn:'app.ai_agent_mandate_grant(uuid,text[],text[],uuid[],text[],jsonb,timestamp with time zone,text)',app:true},
+   {fn:'app.ai_agent_mandate_covers(uuid,text,integer)',app:true},
+   {fn:'app.ai_agent_run_admit(uuid,uuid,text,text,uuid,text,uuid)',app:true},
+   {fn:'app.ai_agent_run_claim(uuid,uuid)',app:true},
+   {fn:'app.ai_agent_step_plan(uuid,integer,text,text,text,uuid,boolean)',app:true},
+   {fn:'app.ai_agent_step_begin(uuid,integer)',app:true},
+   {fn:'app.ai_agent_step_record(uuid,integer,text,text,text,uuid,text,uuid)',app:true},
+   {fn:'app.ai_agent_run_finish(uuid,text,text,uuid)',app:true},
+   {fn:'app.ai_agent_run_settle(uuid,text,text)',app:false},
+   {fn:'app.ai_agent_run_resume_admit(uuid)',app:true},
+   {fn:'app.ai_agent_run_resume_due(integer)',app:false},
+   {fn:'app.ai_agent_run_wake_on_review()',app:false},
+   {fn:'app.ai_agent_run_mine(timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.ai_agent_run_redact(uuid)',app:true},
+   {fn:'app.ai_agent_run_cancel(uuid)',app:true},
+   {fn:'app.ai_agent_run_admin(uuid,timestamp with time zone,uuid,integer)',app:true},
+   {fn:'app.ai_change_review_prepare_acting(jsonb,text,text,text,jsonb)',app:true},
+   {fn:'app._ai_change_review_run_record(uuid)',app:false},
+   {fn:'app.ai_change_review_nominate_acting(uuid)',app:true},
+   {fn:'app.ai_change_review_lock_acting(uuid)',app:true},
+   {fn:'app.ai_change_review_commit_acting(uuid,uuid,text,jsonb)',app:true},
+   {fn:'app.ai_change_review_close_acting(uuid,text,text)',app:true},
+   {fn:'app.ai_agent_event_attribution()',app:false},
+   {fn:'app.ai_agent_person_only()',app:false},
+   {fn:'app.ai_agent_no_decision()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -3248,6 +3290,12 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.ai_change_review':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
    'app.ai_change_review_pending':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
    'app.ai_change_review_approver':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9520 (AI-native rebuild S4): the release gate, named agents, runs and steps; forced row security and no application
+   // grant, reached only through the 9520 definers (and, for the gate and waiting runs, the owner's own session).
+   'app.ai_agent_release_gate':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_agent':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_agent_run':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_agent_run_step':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3544,6 +3592,20 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'app.ai_change_review_approver',name:'ai_change_review_approver_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
    {table:'app.ai_change_review_approver',name:'ai_change_review_approver_expired_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND expires_at<=now()",check:null},
    {table:'app.ai_change_review_approver',name:'ai_change_review_approver_expired_owner_close',cmd:'UPDATE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_change_review_approver'::regclass)) AND state='open' AND expires_at<=now()",check:"state='stale' AND expires_at<=now()"},
+   // 9520 (AI-native rebuild S4): the definers (the physical owner, the session's tenant); the owner's own session for the
+   // release gate (read by the definers) and for waiting runs (the retention runner wakes one); and four RESTRICTIVE
+   // application rules: no agent mandate written but through its definer, and no follow-up, learning signal or task
+   // memory written while a step acts.
+   {table:'app.ai_agent_release_gate',name:'ai_agent_release_gate_owner_read',cmd:'SELECT',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_release_gate'::regclass))",check:null},
+   {table:'app.ai_agent_release_gate',name:'ai_agent_release_gate_owner_write',cmd:'UPDATE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_release_gate'::regclass))",check:'id'},
+   {table:'app.ai_agent',name:'ai_agent_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_agent_run',name:'ai_agent_run_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'app.ai_agent_run',name:'ai_agent_run_waiting_owner',cmd:'ALL',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run'::regclass)) AND state='awaiting_human'",check:"state='awaiting_human'"},
+   {table:'app.ai_agent_run_step',name:'ai_agent_run_step_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_step'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_step'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
+   {table:'teras_mandate',name:'teras_mandate_agent_skill_definer_only',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:"job_type<>'agent_skill'"},
+   {table:'teras_outcome_followup',name:'teras_outcome_followup_not_acting',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:'NOT (SELECT app.ai_agent_acting_present())'},
+   {table:'teras_learning_signal',name:'teras_learning_signal_not_acting',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:'NOT (SELECT app.ai_agent_acting_present())'},
+   {table:'teras_task_memory',name:'teras_task_memory_not_acting',restrictive:true,cmd:'ALL',role:'ai_hr_app',using:'NOT (SELECT app.ai_agent_acting_present())',check:'NOT (SELECT app.ai_agent_acting_present())'},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));

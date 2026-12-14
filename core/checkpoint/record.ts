@@ -31,6 +31,8 @@ export type ChangeReviewRecord=Readonly<{
  state:ChangeReviewState;closedReason:ChangeReviewClosedReason|null;
  aiGeneration:number;createdAt:string;expiresAt:string;closedAt:string|null;
  decidedAt:string|null;decidedByUserId:string|null;decidedAs:'starter'|'approver'|'agent'|null;
+ /** The mandate version an agent's commit acted under (S4); null for a person's decision. */
+ mandateVersion:number|null;
  receiptKind:string|null;receiptTargetId:string|null;receiptEventId:string|null;undoesReviewId:string|null;erased:boolean;
 }>;
 /** The server's own view: the record with its digests and confirm key. Never sent to a client. */
@@ -107,6 +109,7 @@ function parseRow(value:unknown):ChangeReviewCustody{
   aiGeneration:count(r.ai_generation),createdAt:instant(r.created_at),expiresAt:instant(r.expires_at),closedAt:instantOrNull(r.closed_at),
   decidedAt:instantOrNull(r.decided_at),decidedByUserId:uuidOrNull(r.decided_by_user_id),
   decidedAs:r.decided_as===null?null:oneOf<'starter'|'approver'|'agent'>(['starter','approver','agent'],r.decided_as),
+  mandateVersion:r.mandate_version===null||r.mandate_version===undefined?null:count(r.mandate_version),
   receiptKind:textOrNull(r.receipt_kind),receiptTargetId:uuidOrNull(r.receipt_target_id),receiptEventId:uuidOrNull(r.receipt_event_id),
   undoesReviewId:uuidOrNull(r.undoes_review_id),erased:r.erased_at!==null&&r.erased_at!==undefined,
   intentDigest:digestOrNull(r.intent_digest??null),reviewedDigest:digestOrNull(r.reviewed_digest??null),
@@ -129,10 +132,16 @@ async function one(tx:Tx,query:ReturnType<typeof sql>):Promise<unknown>{
  return rows.length===1?rows[0]!.result:bad();
 }
 
-/** Writes the checkpoint's answer. Sealed input exactly for "ask me" and "send to approver"; approvers exactly for
- * "send to approver". A repeated call for the same tenant, starter, run, step and intent returns the first record. */
-export async function prepareChangeReviewTx(tx:Tx,input:Readonly<{record:ChangeReviewPrepare;sealed:SealedChangeInput|null;
- approvers:readonly ChangeReviewApproverInput[]|null}>):Promise<{record:ChangeReviewCustody;replayed:boolean}>{
+export type ChangeReviewPrepareInput=Readonly<{record:ChangeReviewPrepare;sealed:SealedChangeInput|null;
+ approvers:readonly ChangeReviewApproverInput[]|null}>;
+/** Writes the checkpoint's answer for a person run. Sealed input exactly for "ask me" and "send to approver"; approvers
+ * exactly for "send to approver". A repeated call for the same tenant, starter, run, step and intent returns the first
+ * record. */
+export function prepareChangeReviewTx(tx:Tx,input:ChangeReviewPrepareInput):Promise<{record:ChangeReviewCustody;replayed:boolean}>{
+ return prepareWith(tx,input,'app.ai_change_review_prepare');
+}
+async function prepareWith(tx:Tx,input:ChangeReviewPrepareInput,definer:'app.ai_change_review_prepare'|'app.ai_change_review_prepare_acting')
+ :Promise<{record:ChangeReviewCustody;replayed:boolean}>{
  return call(async()=>{
   const r=input.record,f=r.facts;
   const payload={id:r.id,contract:r.contract,contractRevision:r.contractRevision,ruleVersion:r.ruleVersion,unusualVersion:r.unusualVersion,
@@ -143,7 +152,7 @@ export async function prepareChangeReviewTx(tx:Tx,input:Readonly<{record:ChangeR
    answer:r.decision.answer,reason:r.decision.reason,intentDigest:r.intentDigest,reviewedDigest:r.reviewedDigest,
    aiGeneration:r.aiGeneration,undoesReviewId:r.undoesReviewId};
   const s=input.sealed;
-  const result=object(await one(tx,sql`select app.ai_change_review_prepare(${JSON.stringify(payload)}::jsonb,${s?.kid??null}::text,
+  const result=object(await one(tx,sql`select ${sql.raw(definer)}(${JSON.stringify(payload)}::jsonb,${s?.kid??null}::text,
    ${s?.wrappedDek??null}::text,${s?.ciphertext??null}::text,${input.approvers?JSON.stringify(input.approvers):null}::jsonb) as result`));
   return {record:parseRow(result.record),replayed:flag(result.replayed)};
  });
@@ -163,8 +172,8 @@ export async function nominateChangeReviewTx(tx:Tx,id:string):Promise<ChangeRevi
  });
 }
 
-/** The record row FOR UPDATE NOWAIT. The transaction must already hold Access (the owner's lock and the AI control
- * check come first); a row being confirmed elsewhere answers `busy`. */
+/** The record row FOR UPDATE NOWAIT. The transaction must already hold Access (the owner's lock takes it; the AI control
+ * check comes last, before the write); a row being confirmed elsewhere answers `busy`. */
 export async function lockChangeReviewTx(tx:Tx,id:string):Promise<Readonly<{record:ChangeReviewCustody;part:ChangeReviewPart;
  approver:ChangeReviewApproverRow|null;expired:boolean}>>{
  return call(async()=>{
@@ -242,3 +251,44 @@ export async function changeReviewCardTx(tx:Tx,id:string):Promise<ChangeReviewCa
    approverState:r.approverState===null?null:oneOf<'open'|'acted'|'stale'>(['open','acted','stale'],r.approverState)});
  });
 }
+
+// ── A session acting for an agent under a mandate (slice S4, migration 9520) ──
+
+function sealedOf(value:unknown):SealedChangeInput|null{
+ if(value===null||value===undefined)return null;
+ const sealed=object(value);
+ return Object.freeze({formatVersion:1 as const,kid:kid(sealed.kid),wrappedDek:bounded(sealed.wrappedDek,512),ciphertext:bounded(sealed.ciphertext,65536)});
+}
+/** The record writers of a mandate run. Each refuses unless the transaction is acting for the agent at the run and
+ * step the record names (app.ai_agent_acting, 9520); the run's own fence and the mandate are checked there. */
+export type ChangeReviewActingWriters=Readonly<{
+ prepareTx(tx:Tx,input:ChangeReviewPrepareInput):Promise<{record:ChangeReviewCustody;replayed:boolean}>;
+ /** The run's own record and, while prepared, its sealed input. No lock; the run's fence must be held. */
+ nominateTx(tx:Tx,id:string):Promise<Readonly<{record:ChangeReviewCustody;sealed:SealedChangeInput|null}>>;
+ /** The record row FOR UPDATE NOWAIT, after Access. */
+ lockTx(tx:Tx,id:string):Promise<Readonly<{record:ChangeReviewCustody;expired:boolean}>>;
+ /** "Do it" carried out: the receipt, decided as the agent for the grantor. Refuses (not_enabled) while the database
+  * release gate is off. The same commit key again returns the committed record. */
+ commitTx(tx:Tx,id:string,commitKey:string,reviewedDigest:string,receipt:ChangeReviewReceipt):Promise<{record:ChangeReviewCustody;replayed:boolean}>;
+ closeTx(tx:Tx,id:string,state:'expired'|'refused',reason:ChangeReviewRefusal|null):Promise<{record:ChangeReviewCustody;changed:boolean}>;
+}>;
+export const CHANGE_REVIEW_ACTING_WRITERS:ChangeReviewActingWriters=Object.freeze({
+ prepareTx:(tx:Tx,input:ChangeReviewPrepareInput)=>prepareWith(tx,input,'app.ai_change_review_prepare_acting'),
+ nominateTx:(tx:Tx,id:string)=>call(async()=>{
+  const result=object(await one(tx,sql`select app.ai_change_review_nominate_acting(${uuid(id)}::uuid) as result`));
+  return Object.freeze({record:parseRow(result.record),sealed:sealedOf(result.sealed)});
+ }),
+ lockTx:(tx:Tx,id:string)=>call(async()=>{
+  const result=object(await one(tx,sql`select app.ai_change_review_lock_acting(${uuid(id)}::uuid) as result`));
+  return Object.freeze({record:parseRow(result.record),expired:flag(result.expired)});
+ }),
+ commitTx:(tx:Tx,id:string,commitKey:string,reviewedDigest:string,receipt:ChangeReviewReceipt)=>call(async()=>{
+  const result=object(await one(tx,sql`select app.ai_change_review_commit_acting(${uuid(id)}::uuid,${uuid(commitKey)}::uuid,
+   ${reviewedDigest}::text,${JSON.stringify(receipt)}::jsonb) as result`));
+  return {record:parseRow(result.record),replayed:flag(result.replayed)};
+ }),
+ closeTx:(tx:Tx,id:string,state:'expired'|'refused',reason:ChangeReviewRefusal|null)=>call(async()=>{
+  const result=object(await one(tx,sql`select app.ai_change_review_close_acting(${uuid(id)}::uuid,${state}::text,${reason}::text) as result`));
+  return {record:parseRow(result.record),changed:flag(result.changed)};
+ }),
+});
