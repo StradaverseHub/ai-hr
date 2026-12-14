@@ -19,6 +19,7 @@ import {inspectCiBuildPacket} from './build-artifact.mjs';
 import {assertBuildRuntime,assertBuildDotenvCompileKeys,assertBuildCapacityProfile} from './build-production.mjs';
 import {guardServerCli,COORDINATOR} from '../../scripts/staging/lease.mjs';
 import {compiledTypeAuthority} from './type-authority.mjs';
+import {planOwnedSweep,executeOwnedSweep,sweepPlanSha256,validateSweepCommit,SWEEP_RUN_KIND} from './owned-build-sweep.mjs';
 const ROOT=fileURLToPath(new URL('../../',import.meta.url));
 // Hashing or unpacking the ~850 MB build bundle on the 4 GB staging host exceeded 120 s under host load (wave 1b,
 // 29 Oct 2026). Each call stays well inside release.ts's 60-minute deploy deadline, even across the three verifications.
@@ -312,6 +313,36 @@ export async function cleanupCiBuildSession(sourceRef,installId,buildRecordId){
  });
 }
 
+/** aihr-owned-build-sweep/v1 (owned-build-sweep.mjs). The anchor is the installation whose build is running, proven by
+ * the same read-only runtime proof as `resume-status` (it accepts the expired grant and never persists). Running and
+ * previous identities come from that proof and the anchor's own activation record, never from the operator. */
+async function sweepAnchor(sourceRef,installId,buildRecordId){
+ const source=targetRoot(),status=await readStatus(sourceRef,installId,buildRecordId,{allowExpired:true});
+ const p=selected(installId,sourceRef,buildRecordId,{allowCleanup:true,allowExpired:true}),g=p.grant,a=status.activated.activation,active=lstatSync(join(source,'.next'));
+ assert(isDeepStrictEqual(identity(active),a.activeDirectory)&&a.activeBuildId===g.build.nextBuildId&&a.retainedBuildId===g.baselineBuildId&&buildId(join(source,'.next'))===g.build.nextBuildId
+  &&status.runtime.nextBuildId===g.build.nextBuildId&&status.runtime.healthStatus===200,'Running build is not the anchor installation activation');
+ let previous=null,retained;try{retained=lstatSync(p.next);}catch(error){if(error.code!=='ENOENT')throw error;}
+ if(retained){assert(retained.isDirectory()&&!retained.isSymbolicLink()&&isDeepStrictEqual(identity(retained),a.retainedDirectory)&&buildId(p.next)===g.baselineBuildId,'Immediately previous retained build differs from the anchor activation');previous=a.retainedDirectory;}
+ const runtime={installId,nextBuildId:status.runtime.nextBuildId,pid:status.runtime.pid,healthStatus:status.runtime.healthStatus,
+  compiledByteInventorySha256:installHash(installJson(status.runtime.compiledByteInventory)),migrationLedger:status.runtime.migrationLedger};
+ const plan=()=>planOwnedSweep({parent:p.parent,anchorInstallId:installId,running:{buildId:g.build.nextBuildId,directory:identity(active)},previous:{buildId:g.baselineBuildId,directory:previous}});
+ return {source,p,plan,runtime};
+}
+const freeBytes=path=>{const s=statfsSync(path);return s.bavail*s.bsize;};
+export async function planOwnedSweepMode(sourceRef,installId,buildRecordId){
+ const {p,plan,runtime}=await sweepAnchor(sourceRef,installId,buildRecordId),value=plan();
+ return {format:1,kind:'OWNED_BUILD_SWEEP_PLANNED_NOT_EXECUTED',plan:value,planSha256:sweepPlanSha256(value),runtime,freeBytes:freeBytes(p.parent),releaseAuthorized:false};
+}
+export async function runOwnedSweepMode(sourceRef,installId,buildRecordId,commit){
+ validateSweepCommit(commit);
+ const {source,p,plan,runtime}=await sweepAnchor(sourceRef,installId,buildRecordId),before=freeBytes(p.parent);
+ const swept=await executeOwnedSweep({commit,plan,source,removeInstallation:(directory,planSha256)=>JSON.parse(execFileSync('python3',[join(ROOT,'.github/ci/sweep-install.py'),directory,planSha256],{encoding:'utf8',timeout:300000,env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}}))});
+ // Re-prove the active compiled inventory, environment, service PID, health and ledger after the old bytes are gone.
+ const after=await sweepAnchor(sourceRef,installId,buildRecordId);
+ assert(after.runtime.pid===runtime.pid&&after.runtime.compiledByteInventorySha256===runtime.compiledByteInventorySha256,'Running service or compiled build changed during the owned sweep');
+ return {format:1,kind:SWEEP_RUN_KIND,...swept,runtimeBefore:runtime,runtimeAfter:after.runtime,freeBytesBefore:before,freeBytesAfter:freeBytes(p.parent),ownedResourceCleanupVerified:true,releaseHandbackVerified:false};
+}
+
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const [mode,sourceRef,installId,buildRecordId]=process.argv.slice(2);
  guardServerCli(mode==='initialize'?process.env.AIHR_STAGING_CANDIDATE:sourceRef);
@@ -324,8 +355,10 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
    if(existsSync(COORDINATOR))assert(grant.source===process.env.AIHR_STAGING_CANDIDATE,'Installation source differs from lease');
    return initializePrivateInstall(grant);
   }
-  assert(process.argv.length===6&&['stage','activate','confirm-runtime','status','resume-status','cleanup','cleanup-session'].includes(mode),'Exact installer mode/source/install/build record required');
+  assert(process.argv.length===6&&['stage','activate','confirm-runtime','status','resume-status','cleanup','cleanup-session','sweep-plan','sweep'].includes(mode),'Exact installer mode/source/install/build record required');
   if(mode==='cleanup-session')return cleanupCiBuildSession(sourceRef,installId,buildRecordId);
+  if(mode==='sweep-plan')return planOwnedSweepMode(sourceRef,installId,buildRecordId);
+  if(mode==='sweep'){const chunks=[];let total=0;for await(const chunk of process.stdin){total+=chunk.length;assert(total<=4096,'Sweep commit exceeds bound');chunks.push(chunk);}return runOwnedSweepMode(sourceRef,installId,buildRecordId,JSON.parse(Buffer.concat(chunks)));}
   if(mode==='cleanup'){const chunks=[];let total=0;for await(const chunk of process.stdin){total+=chunk.length;assert(total<=32*1024,'Cleanup proof exceeds bound');chunks.push(chunk);}return cleanupCiBuild(sourceRef,installId,buildRecordId,JSON.parse(Buffer.concat(chunks)));}
   return mode==='stage'?stageCiBuild(sourceRef,installId,buildRecordId):mode==='activate'?activateCiBuild(sourceRef,installId,buildRecordId):mode==='confirm-runtime'?confirmRuntime(sourceRef,installId,buildRecordId):readStatus(sourceRef,installId,buildRecordId,{allowExpired:mode==='resume-status'});
  })().then(value=>console.log(JSON.stringify(value))).catch(error=>{console.error(error);process.exitCode=1;});

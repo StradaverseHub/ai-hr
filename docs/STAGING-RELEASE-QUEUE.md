@@ -86,6 +86,14 @@ and `resume-arrival` with the same lease and controller ([policy](CI-STAGING-VER
 It closes the failed deploy record through the guard and enters `arrived`. Do not `abort`, `recover` or hand-edit the
 deploy state for this case.
 
+**Owned old-build sweep after resume.** `resume-arrival` then sweeps owned old builds under
+`~/.aihr-ci-builds` that are provably neither the running build nor the immediately previous retained build, still
+under the same lease ([policy](CI-STAGING-VERIFICATION-POLICY.md#owned-old-build-sweep-after-resume--aihr-cleanup-after-resumev1)).
+If it refused or was skipped, run `verify-cleanup-after-resume`, then `cleanup-after-resume`, with the same lease
+while the phase is `arrived`, `accepting` or `capturing`, before `finish`. Do not delete build folders by hand. Bytes
+the plan keeps (with a reason) need an owner decision inside a lease. `deploy` and `verify` refuse before any
+transfer when free space is below the worst case the installer can need (about 4.3 GiB).
+
 ```sh
 python3 scripts/staging/release_queue.py phase --actor CONTROLLER_ID --request /PRIVATE/accepting.json --lease-file /PRIVATE/new-lease.json --ssh-config /PRIVATE/ssh_config
 python3 scripts/staging/release_queue.py finish --actor CONTROLLER_ID --request /PRIVATE/handback.json --lease-file /PRIVATE/new-lease.json --ssh-config /PRIVATE/ssh_config

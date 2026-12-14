@@ -20,6 +20,8 @@ import {verifyBuildRecoveredCi,revalidateBuildRecoveredCi} from './build-recover
 import {probeStagingProfile} from './staging-preflight.mjs';
 import {readLease,guardCommand,guardedRsync,leasePhase,leaseAssert,redactLeaseError} from '../../scripts/staging/lease.mjs';
 import {resumeArrival,findResumeEvidenceDirectory,readResumeEvidence,splitDeployFollow,IMPORT_WORKER_CHECK_COMMAND,SERVICE_HEALTH_COMMAND,DEPLOY_FINISH_COMMAND} from './resume-arrival.mjs';
+import {cleanupAfterResume,admitResumeCleanupEvidence} from './resume-cleanup.mjs';
+import {stagingFreeSpaceProbeCommand,validateStagingFreeSpace} from './staging-free-space.mjs';
 export {STAGING,bindStaging};
 // A full-tree --checksum dry run over SSH reads every candidate file on both sides; 120 s timed out on 12 Nov 2026
 // after build activation (a manual rerun took 4.3 s on a warm cache). Match the source transfer's 600 s deadline.
@@ -61,13 +63,17 @@ async function leasedOperatorRelease({candidatePath,runId,execute=false,recovery
  if(repair&&recovering)throw Error('Choose one explicitly versioned recovery route');
  const evidence=buildRecovery?await verifyBuildRecoveredCi({...buildRecovery,candidatePath,runId,baseline}):dbUnitRecovery?await verifyDbUnitRecoveredCi({...dbUnitRecovery,candidatePath,runId,baseline}):browserRecovery?await verifyBrowserRecoveredCi({...browserRecovery,candidatePath,runId,baseline}):repair?await verifyRepairedCi({...repair,candidatePath,runId,baseline}):recovering?await verifyRecoveredCi({candidatePath,runId,baseline,focusedRunIds:recoveryRunIds}):await verifyCi({candidatePath,runId,baseline});
  const save=(name,data)=>writeFileSync(join(evidence.evidenceDirectory,name),JSON.stringify(data,null,2)+'\n',{flag:'wx',mode:0o600});
- save('operator-preflight.json',{...evidence,target:STAGING,baselineLedger,profilePreflight,execute,packetTransport});
+ const freeSpace=()=>validateStagingFreeSpace(JSON.parse(ssh(stagingFreeSpaceProbeCommand(),{timeout:30000,maxBuffer:64*1024})),{archiveBytes:evidence.build?.archiveBytes});
+ let freeSpacePreflight;try{freeSpacePreflight=freeSpace();}catch(error){save('free-space-refused.json',{error:String(error?.message??error),measured:error.freeSpace??null,execute});throw error;}
+ save('operator-preflight.json',{...evidence,target:STAGING,baselineLedger,profilePreflight,freeSpace:freeSpacePreflight,execute,packetTransport});
  if(!execute)return evidence;
  const frozen=()=>{if(cleanHead(candidatePath)!==evidence.sha||cleanHead(controllerRoot)!==(evidence.verificationController??evidence.controller))throw Error('Verified source changed');};
  const revalidate=async({announced=false}={})=>{await probeStagingProfile({candidatePath,baseline,announced,ssh});await (buildRecovery?revalidateBuildRecoveredCi(evidence):dbUnitRecovery?revalidateDbUnitRecoveredCi(evidence):browserRecovery?revalidateBrowserRecoveredCi(evidence):repair?revalidateRepairedCi(evidence):recovering?revalidateRecoveredCi(evidence):revalidateCi(evidence));validatePrelaunchState(current(),{baseline,baselineBuildId:initial.built_build_id,candidate:evidence.sha,announced});
   if(!announced){const actual=JSON.parse(ssh(stagingLedgerProbeCommand(),{input:LEDGER_QUERY,timeout:20000,maxBuffer:4*1024**2}));const fresh=validateMigrationLedgerRows(expectedBaseline,actual);if(fresh.actualSha256!==baselineLedger.actualSha256)throw Error('Applied migration history changed before source transfer');}
  };
  frozen();await revalidate();
+ // Recheck immediately before the first mutation: a deploy that cannot stage would fail after source transfer.
+ save('free-space-before-install.json',freeSpace());
  leasePhase(lease,sshRaw,'installing');
  const snapshot=JSON.parse(ssh(stagingEnvironmentProbeCommand()));
  if(Object.keys(snapshot).sort().join(',')!=='baselineBuildId,environmentSha256'||snapshot.baselineBuildId!==initial.built_build_id)throw Error('Actual baseline build differs from ready deployment state');
@@ -147,10 +153,41 @@ async function leasedResumeArrival({candidatePath,runId,execute=false}){
   ledger:()=>JSON.parse(ssh(stagingLedgerProbeCommand(),{input:LEDGER_QUERY,timeout:20000,maxBuffer:4*1024**2})),
   finish:()=>ssh(DEPLOY_FINISH_COMMAND,{timeout:60000}),
   requireBuilt:status=>requireSuccessfulBuild(official,status,candidate),
-  // The installation grant expired long ago; the read-only resume-status proof replaces status, and owned cleanup
-  // (which requires an unexpired grant) is NOT run: the previous build stays retained for explicit owner cleanup.
+  // The installation grant expired long ago; the read-only resume-status proof replaces status, and the normal owned
+  // cleanup (which requires an unexpired grant) is NOT run here: the previous build stays retained.
   arrive:status=>completeVerifiedArrival({official,ssh,sshRaw,lease,transport,candidatePath,evidence:verified,grant,status,baseline:grant.baseline,save,frozen,recordReleaseLearning,installerStatusMode:'resume-status',ownedCleanup:false}),
+  // aihr-cleanup-after-resume/v1: after the arrival is recorded, sweep owned OLD builds (never the running or the
+  // immediately previous build) under the same lease. A candidate without the sweep modes records SKIPPED.
+  ...(execute?{cleanup:()=>cleanupAfterResume({execute:true,optional:true,candidate,grant,lease,save,frozen,ports:sweepPorts({ssh,official,transport,candidatePath,grant})})}:{}),
  }});
+}
+/** The candidate installer's read-only `sweep-plan` and plan-bound `sweep`, both through the lease guard. */
+function sweepPorts({ssh,official,transport,candidatePath,grant}){
+ return {
+  checksum:()=>sourceChecksumDryRun(official,transport,candidatePath),
+  installer:()=>readFileSync(join(candidatePath,'.github/ci/staging-build-install.mjs'),'utf8'),
+  // Both modes include the full read-only runtime proof (compiled inventory), which shares the installer's 600 s budget.
+  plan:()=>JSON.parse(ssh(stagingInstallerCommand('sweep-plan',grant.source,grant.installId,grant.build.buildRecordId),{timeout:600000,maxBuffer:16*1024**2})),
+  sweep:commit=>JSON.parse(ssh(stagingInstallerCommand('sweep',grant.source,grant.installId,grant.build.buildRecordId),{input:JSON.stringify(commit),timeout:1800000,maxBuffer:16*1024**2})),
+ };
+}
+/** aihr-cleanup-after-resume/v1 standalone: `verify-cleanup-after-resume` plans only, `cleanup-after-resume` sweeps.
+ * Both need the same held lease (phase arrived, accepting or capturing) because the installer runs only guarded. */
+export async function cleanupAfterResumeRelease(options){try{return await leasedCleanupAfterResume(options);}catch(error){throw redactLeaseError(error);}}
+async function leasedCleanupAfterResume({candidatePath,runId,execute=false}){
+ candidatePath=resolve(candidatePath);bindStaging(process.env);
+ const candidate=cleanHead(candidatePath),controller=cleanHead(controllerRoot);
+ const load=async path=>{const raw=await import(pathToFileURL(join(candidatePath,path)).href);return {...(raw.default??{}),...raw};};
+ const official=await load('scripts/improve/release.ts');
+ const transport=stagingTransport(candidatePath,process.env),lease=readLease(candidate);
+ const sshRaw=(command,options={})=>execFileSync('ssh',transport.sshArgs(command),{encoding:'utf8',timeout:30000,maxBuffer:64*1024*1024,...options});
+ const ssh=(command,options={})=>sshRaw(guardCommand(lease,command),options);
+ const directory=findResumeEvidenceDirectory(join(controllerRoot,'scratchpad'),runId);
+ const {grant}=admitResumeCleanupEvidence({directory,candidate,controller,runId});
+ const save=(name,data)=>writeFileSync(join(directory,name),JSON.stringify(data,null,2)+'\n',{flag:'wx',mode:0o600});
+ const frozen=()=>{if(cleanHead(candidatePath)!==candidate||cleanHead(controllerRoot)!==controller)throw Error('Verified source changed');};
+ return cleanupAfterResume({execute,candidate,grant,lease,save,frozen,ports:{...sweepPorts({ssh,official,transport,candidatePath,grant}),
+  leaseAssert:()=>leaseAssert(lease,sshRaw),status:()=>official.parseDeployStatus(ssh('cd /opt/ai-hr && deploy/deploy-state.sh status'))}});
 }
 /** `verify-build-recovery`/`deploy-build-recovery` take exactly {"buildRunId":N,"candidateBranch":"..."}. */
 /** At most one explicitly versioned recovery route per invocation; a mixed request refuses before any network access. */
@@ -174,6 +211,9 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  if(['verify-resume-arrival','resume-arrival'].includes(mode)){
   if(!candidatePath||!/^\d+$/.test(runId??'')||focused!==undefined)throw Error('Usage: node --import tsx operator-release.mjs <verify-resume-arrival|resume-arrival> <candidate-worktree> <original-run-id>');
   done(resumeArrivalRelease({candidatePath,runId,execute:mode==='resume-arrival'}));
+ }else if(['verify-cleanup-after-resume','cleanup-after-resume'].includes(mode)){
+  if(!candidatePath||!/^\d+$/.test(runId??'')||focused!==undefined)throw Error('Usage: node --import tsx operator-release.mjs <verify-cleanup-after-resume|cleanup-after-resume> <candidate-worktree> <original-run-id>');
+  done(cleanupAfterResumeRelease({candidatePath,runId,execute:mode==='cleanup-after-resume'}));
  }else{
  if(!['verify','deploy','verify-recovery','deploy-recovery','verify-repair','deploy-repair','verify-browser-recovery','deploy-browser-recovery','verify-db-unit-recovery','deploy-db-unit-recovery','verify-build-recovery','deploy-build-recovery'].includes(mode)||!candidatePath||!/^\d+$/.test(runId??'')||((recovering||repairing||browsing||dbUnit||rebuilding)?!focused:focused!==undefined))throw Error('Usage: node --import tsx operator-release.mjs <verify|deploy|verify-recovery|deploy-recovery|verify-repair|deploy-repair|verify-browser-recovery|deploy-browser-recovery|verify-db-unit-recovery|deploy-db-unit-recovery|verify-build-recovery|deploy-build-recovery> <candidate-worktree> <original-run-id> [JSON-focused-run-ids|JSON-repair-options|JSON-browser-recovery-options|JSON-db-unit-recovery-options|JSON-build-recovery-options]');
  done(operatorRelease({candidatePath,runId,execute:mode.startsWith('deploy'),recoveryRunIds:recovering?JSON.parse(focused):[],repair:repairing?JSON.parse(focused):null,browserRecovery:browsing?JSON.parse(focused):null,dbUnitRecovery:dbUnit?dbUnitRecoveryOptions(JSON.parse(focused)):null,buildRecovery:rebuilding?buildRecoveryOptions(JSON.parse(focused)):null}));

@@ -243,3 +243,19 @@ test('a candidate whose installer predates resume-status refuses before finish',
  const source=readFileSync(new URL('./operator-release.mjs',import.meta.url),'utf8'),resume=source.slice(source.indexOf('async function leasedResumeArrival'));
  assert.match(resume,/installer:\(\)=>readFileSync\(join\(candidatePath,'\.github\/ci\/staging-build-install\.mjs'\),'utf8'\)/);
 });
+
+test('aihr-cleanup-after-resume/v1 runs only after the arrival is recorded, and its refusal never relabels the arrival',async()=>{
+ const s=fixture();s.ports.cleanup=async()=>{s.events.push('cleanup');assert.equal(s.saved['resume-arrival.json'].result,'ARRIVED','Arrival is recorded before any sweep');return {result:'SWEPT',planSha256:'a'.repeat(64),removed:[{installId:UUID}]};};
+ const result=await resumeArrival(s.options(true));
+ assert.equal(result.result,'ARRIVED');assert.equal(s.events.filter(e=>e!=='frozen').at(-1),'cleanup');
+ assert.deepEqual(result.ownedCleanup,{cleanupResult:'SWEPT',planSha256:'a'.repeat(64),removed:[{installId:UUID}]});
+ assert.equal(attempt(s.saved).checks.ownedCleanup.cleanupResult,'SWEPT');
+ const verify=fixture();verify.ports.cleanup=async()=>assert.fail('verify-resume-arrival never sweeps');
+ assert.equal((await resumeArrival(verify.options(false))).result,'ADMISSIBLE_NOT_EXECUTED');
+ const refused=fixture();refused.ports.cleanup=async()=>{throw Error('Owned sweep plan changed since the operator observed it; nothing removed');};
+ await assert.rejects(resumeArrival(refused.options(true)),/plan changed/);
+ assert.equal(refused.saved['resume-arrival.json'].result,'ARRIVED');assert.equal(attempt(refused.saved).result,'ARRIVED_OWNED_CLEANUP_REFUSED');
+ assert.equal(attempt(refused.saved).checks.ownedCleanup.result,'FAIL');
+ const early=fixture();early.ports.cleanup=async()=>assert.fail('No sweep after a refused arrival');early.state.checksum='>f fixture\n';
+ await assert.rejects(resumeArrival(early.options(true)));assert.equal(attempt(early.saved).result,'REFUSED');
+});
