@@ -17,12 +17,11 @@
  * test/harness-turn-disclosure-db.test.ts. Pure: no database, no provider. */
 import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
-import {terasEntities} from '../core/semantic-model/generate';
+import {TERAS_READS,terasEntities} from '../core/semantic-model/generate';
 import {CONTEXT_TYPE_NAME_PATHS} from '../core/semantic-model/entities-setup';
 import {CONTEXT_TOOL_SPECS} from '../core/product-context/tools';
 import type {SemanticField} from '../core/semantic-model/types';
 import {SEMANTIC_READS} from '../core/semantic-model/entities';
-import {TERAS_READS} from '../core/semantic-model/generate';
 import {SUGGEST_TYPE_NAME_DETAILS,topicBindings,typeNameInputsOf} from '../core/harness/tools';
 import type {TerasCapability} from '../core/explainers/capabilities';
 import type {SessionContext} from '../db/client';
