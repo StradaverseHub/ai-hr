@@ -17,8 +17,17 @@ export type ModelRequest=Readonly<{messages:readonly HarnessMessage[];tools:read
 /** `length` means the output cap cut the answer off. Usage figures are the client's own report; unknown is 0. */
 export type ModelResponse=Readonly<{content:string|null;toolCalls:readonly HarnessToolCall[];finish:'stop'|'tool_calls'|'length'|'other';
  usage:Readonly<{inputTokens:number;outputTokens:number;costUsd:number}>}>;
+/** AI-native S5: hints while one call's response arrives, in order. `response`: the provider accepted the request;
+ * `content`: some assistant content arrived (its text is never carried); `tool_arguments`: a fragment of a tool call's
+ * argument text, with the tool's name on the fragment that first names the call. The ModelResponse the call returns
+ * stays authoritative: a hint is never checked, restored or settled, and stream-release.ts sends nothing it has not
+ * checked itself. */
+export type ModelStreamEvent=Readonly<{kind:'response'}|{kind:'content'}|{kind:'tool_arguments';index:number;name:string|null;fragment:string}>;
 export interface ModelClient{
  /** Recorded in the trace, e.g. `openai/gpt-6-luna`. */
  readonly modelId:string;
  complete(request:ModelRequest):Promise<ModelResponse>;
+ /** AI-native S5, optional: the same call, with hints while it arrives. A client may deliver it whole and send no
+  * hints; the caller treats both alike. */
+ stream?(request:ModelRequest,onEvent:(event:ModelStreamEvent)=>void):Promise<ModelResponse>;
 }
