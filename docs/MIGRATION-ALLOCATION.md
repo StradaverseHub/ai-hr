@@ -46,13 +46,15 @@ body plus the `sharing` section) and `app.reward_activity_page` (8850 body plus 
 table, column, policy or data change. This entry carries no deployment authority.
 # Board a8305c22: Security Center Search Error ID, 14 December 2026
 
-Reserve `9090_error_record`, journal index `12490`, timestamp `1795495009090`, SQL SHA-256
-`57c1dc1f242742349a7ada704c1a86e5cbda75733b5d87a7c435f8391141f00b`. Allocated above main's `8940` watermark and the open
-reservations recorded in the shared notes for this batch (8950–9050 on open branches, 9070 for board 5932fc04); a branch
-that lands first moves this one only if it takes the same number. Admission must recheck both installations' watermarks,
-ordered applied hashes and every competing reservation. Applies as the restricted owner.
+Reserve `9150_error_record`, journal index `12550`, timestamp `1795495009150`, SQL SHA-256
+`169618f8aa6d87a2fa5343d94b7a4774f404ad870d820e049b3405ff0e4ab4f7`. Renumbered from `9090_error_record` (index `12490`, never
+installed; now released) because the item missed the 14 December batch, whose journal ends at
+`9110_reward_budget_sharing` (index `12510`); PR 477 holds `9130` provisionally. A lower number arriving after 9110 is
+applied would be silently skipped. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation. Applies as the restricted owner.
 
-Two new owner-only tables, `app.error_record` (unique per tenant and Error ID) and `app.error_record_note`
+Two new owner-only tables, `app.error_record` (unique per tenant and Error ID; its company key is the ADR-0174
+`(company_id, tenant_id)` composite as well as the single key) and `app.error_record_note`
 (append-only), with row security on, no policy and no application grant, and a guard trigger that refuses any change to
 a record's original columns and any note update. Definers granted to the application: `app.error_record_capture`
 (the failing request's own tenant transaction; person, employment and company derived from the account),

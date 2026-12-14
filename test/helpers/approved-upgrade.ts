@@ -655,6 +655,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12470,when:1795495009070,tag:'9070_reward_data_sets_year'},
  // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit: five private tables, definers, two restated readers.
  {idx:12510,when:1795495009110,tag:'9110_reward_budget_sharing'},
+ // 14 Dec 2026 (a8305c22) — error records for Search Error ID: two owner-only tables and their definers.
+ {idx:12550,when:1795495009150,tag:'9150_error_record'},
  // (Renumbered from 9050 and 9130, 14 Dec 2026.) Access-primitive sweep Part 1.1 — app.access_workforce_company's precomputed fast path behind the 7460 step
  // workforce_company_access, installed legacy (one control row; function bodies only; no data change).
  {idx:12570,when:1795495009170,tag:'9170_access_workforce_company_fast_path'},
@@ -748,6 +750,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8950_employment_status_join_cutover':'c4a4680a79a7174b93edb4d7a82adb2f2be87d4b0694b867b4106a05606c7efd',
  '9070_reward_data_sets_year':'ce373a92e8a11707d15e086384fc413ddb7fe9b8b2ff236cf3f245a1b0a44810',
  '9110_reward_budget_sharing':'bd9835075153e3ebf39900cc2b76f51efbb090d9a0d1edd9678c7f165c4e0b83',
+ '9150_error_record':'169618f8aa6d87a2fa5343d94b7a4774f404ad870d820e049b3405ff0e4ab4f7',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

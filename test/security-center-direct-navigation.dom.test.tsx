@@ -46,7 +46,7 @@ describe('Security Center direct navigation (Atelier, rendered)',()=>{
   // Switching pages is the Security Center fly-out, exactly as in Payroll.
   const trigger=screen.getByRole('button',{name:en.nav.securityCenter});if(trigger.getAttribute('aria-expanded')!=='true')fireEvent.click(trigger);
   const panel=screen.getByRole('navigation',{name:en.nav.securityCenter});
-  expect(within(panel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite']);
+  expect(within(panel).getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite','/admin/security-center/errors']);
   expect(panel.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe('/admin/users');
   await captureAiReviewScreenshots(aiReviewDomHtml(document.body),'en','security-flyout-direct-switch','real sidebar, breadcrumb and page header; fictional current authority; no authenticated server journey','atelier');
  },30_000);
