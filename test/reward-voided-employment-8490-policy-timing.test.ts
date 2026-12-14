@@ -14,7 +14,7 @@
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
-import {compareRules,voidEmployments} from './helpers/voided-policy-timing';
+import {compareRules,timeUnderRule,voidEmployments} from './helpers/voided-policy-timing';
 
 /** First ceilings (rule 15): generous until the CI runner's values are recorded from POLICY_TIMING_8490 lines. The old
  * text already calls the scope function once per row; 8490 adds a plain column filter in front of it. */
@@ -59,5 +59,19 @@ describe('8490 reward_setup_employment_source old vs new rule text at group scal
    await compareRules({tag:'8490',label,policy:POLICY,role:ROLE,ctx:fixture.personas.group,statement,oldRule:OLD_RULE,newRule:NEW_RULE,
     ...await counts(join),limits,joinedRulesRecheck});
   }
+ },CASE_TIMEOUT);
+ it('retakes a measurement during which the backend rebuilt a cache from pg_catalog (negative control for the hygiene)',async()=>{
+  // The policy is restated just before the first measured attempt, so that attempt must re-read employment's relation
+  // cache and rules from pg_catalog; the helper must see it and keep a later, undisturbed attempt.
+  const t=await timeUnderRule({policy:POLICY,rule:NEW_RULE,role:ROLE,ctx:fixture.personas.group,statement:'select count(*)::text as count from employment e',disturb:true});
+  console.log('POLICY_TIMING_8490 '+JSON.stringify({label:'negative control',count:t.count,buffers:t.buffers,attempts:t.attempts.map(a=>({buffers:a.buffers,catalog:a.catalog}))}));
+  expect(Object.keys(t.attempts[0].catalog).length,'the disturbed attempt fetched catalog blocks').toBeGreaterThan(0);
+  expect(t.attempts.length,'and was retaken').toBeGreaterThan(1);
+  const kept=t.attempts.at(-1)!;
+  expect(Object.keys(kept.catalog).length===0||JSON.stringify(kept.catalog)===JSON.stringify(t.attempts.at(-2)!.catalog),'the kept attempt is undisturbed').toBe(true);
+  expect(t.buffers).toBe(kept.buffers);
+  const [visible]=await owner.client<{n:number}[]>`select count(*)::int as n from employment where tenant_id=${b.tenantId}::uuid and voided_at is null`;
+  expect(visible.n).toBeGreaterThan(800);
+  expect(t.count).toBe(visible.n);
  },CASE_TIMEOUT);
 });
