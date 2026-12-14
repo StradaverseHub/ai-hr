@@ -5,6 +5,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
+import {fillOrganisationCatalog,ORGANISATION_NAME_DEFAULTS} from '../lib/organisation-names';
+import type {Locale} from '../i18n/config';
 import {and,eq,isNull} from 'drizzle-orm';
 import type {SessionContext} from '../db/client';
 import type {ImportRecord} from '../lib/import-schema';
@@ -131,7 +133,8 @@ async function main() {
 
   await fs.mkdir(path.join(out,'uploads'),{recursive:true});
   const files:{name:string;purpose:string;sha256?:string}[]=[];
-  const messages=JSON.parse(await fs.readFile(path.join(root,'messages/en.json'),'utf8'));
+  // Board 0364a272: catalogs name organisation levels with tokens; fill them as every reader does.
+  const messages=fillOrganisationCatalog(JSON.parse(await fs.readFile(path.join(root,'messages/en.json'),'utf8')),ORGANISATION_NAME_DEFAULTS.en);
   const resolver=(dictionary:unknown)=>(key:string,fallback:string)=>{let value:unknown=dictionary;for(const part of key.split('.'))value=value&&typeof value==='object'?(value as Record<string,unknown>)[part]:undefined;return typeof value==='string'?value:fallback;};
   const resolve=resolver(messages);
   const saveCsv=async(name:string,purpose:string,sheet:'employee'|'family'|'qualification'|'emergency',columns:string[],rows:ImportRecord[])=>{
@@ -169,7 +172,7 @@ async function main() {
   await saveCsv('bank-leading-zero-blank.csv','Bank account leading zeros survive; blank bank name retains.','employee',sectionTemplateColumns('bank_statutory'),[{employee_code:code,bank_name:'',bank_account_no:'000000001234'}]);
   await saveCsv('family-same-name-distinct-dob.csv','Two new same-name children with different DOBs remain separate.','family',[...DEPENDENT_XLSX_COLUMNS],[{employee_code:code,full_name:'Personnel15 browser same-name child',relationship:'child',date_of_birth:'2016-01-01'},{employee_code:code,full_name:'Personnel15 browser same-name child',relationship:'child',date_of_birth:'2018-01-01'}]);
   for(const locale of ['en','ms','zh','ta','th','vi']) {
-    const dictionary=JSON.parse(await fs.readFile(path.join(root,'messages',`${locale}.json`),'utf8')),label=resolver(dictionary);
+    const dictionary=fillOrganisationCatalog(JSON.parse(await fs.readFile(path.join(root,'messages',`${locale}.json`),'utf8')),ORGANISATION_NAME_DEFAULTS[locale as Locale]??ORGANISATION_NAME_DEFAULTS.en),label=resolver(dictionary);
     const employeeCode=`PR15-NEW-${locale.toUpperCase()}`,columns=employeeTemplate.columns.map(column=>column.key);
     const row:ImportRecord={employee_code:employeeCode,full_name:`Personnel15 imported ${locale}`,email:`personnel15-new-${locale}@demo.test`,company:companies.Main,department:'Personnel15 Main team',hired_on:'2025-01-01',employment_type:'full_time',basic_salary:'5000',ic_number:'',phone:'000123456789',bank_name:'Maybank',bank_account_no:'000000009876',postcode:'00123',address_line_1:'0001 Imported Lane'};
     const headers=(sheet:'employee'|'family'|'qualification'|'emergency',keys:string[])=>keys.map(key=>personnelColumnLabel(key,sheet,label));

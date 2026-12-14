@@ -11,7 +11,7 @@ import {AiGatewayError,type ConverseArgs,type GenerateArgs} from './types';
 import {AGENT_MODULE_CODES,type AgentModuleCode} from './module-agents';
 import {JOB_FACT_FIELDS} from './module-jobs';
 import {ASSISTANT_EXPLANATION_CODES,assistantSocialIntent,parseAssistantAnswerPlan,type AssistantAnswerPlan,type AssistantAnswerRead} from './assistant-answer-plan';
-import en from '../../messages/en.json';import ms from '../../messages/ms.json';import zh from '../../messages/zh.json';import vi from '../../messages/vi.json';import ta from '../../messages/ta.json';import th from '../../messages/th.json';
+import en from '../../i18n/filled/en';import ms from '../../i18n/filled/ms';import zh from '../../i18n/filled/zh';import vi from '../../i18n/filled/vi';import ta from '../../i18n/filled/ta';import th from '../../i18n/filled/th';
 export const ASSISTANT_PRIVATE_CONTRACT='assistant_closed_references_v1' as const;
 export const PRIVATE_ASSISTANT_INTENTS=Object.freeze(['module_overview','leave_available','leave_taken','leave_pending','leave_requests','claim_statuses','holidays','reporting_line','work_profile','payslip','pay_change','attendance','performance','notifications','approvals','toil','lifecycle','knowledge_base','rewards'] as const);
 export type PrivateAssistantIntent=typeof PRIVATE_ASSISTANT_INTENTS[number];

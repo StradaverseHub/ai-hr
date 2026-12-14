@@ -25,8 +25,9 @@ import {SECURITY_CENTER,SECURITY_PAGES,isSecurityDestination} from '../lib/secur
 // Board 8fa0a31d (revision 2) — System Configuration and Security Center are two ordinary module rows at the end of the
 // rail, each one trigger that opens its own fly-out exactly as Payroll does. The overview is not a row, and (board
 // 7288d2cc) not a landing either: no breadcrumb link and no "Go to" entry, as in Payroll.
-// Board a9cfdca9 adds Role / User Groups below Security & Permissions.
-const hrefs=['/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite'];
+// Board a9cfdca9 adds Role / User Groups below Security & Permissions; board a8305c22 adds Search Error ID last (group
+// administrators, the same people who provision logins).
+const hrefs=['/admin/users/access','/admin/security-center/roles','/admin/security-center/password-policy','/admin/users','/admin/users/function-access','/admin/users/create','/admin/users/invite','/admin/security-center/errors'];
 const withoutPolicy=hrefs.filter(href=>href!=='/admin/security-center/password-policy');
 type Theme='classic'|'monolith'|'atelier';
 type Key='systemConfiguration'|'securityCenter';
@@ -44,7 +45,7 @@ function open(theme:Theme,key:Key='securityCenter',locale:Locale='en'){const but
 const linkHrefs=(element:HTMLElement)=>within(element).getAllByRole('link').map(link=>link.getAttribute('href'));
 const pinned=()=>document.querySelector<HTMLElement>('[data-nav-pinned]')!;
 describe.each(['classic','monolith','atelier'] as const)('%s Security Center navigation',theme=>{
- it.each(Object.keys(copies) as Locale[])('%s opens the six pages from the Security Center module with only the selected leaf active',async locale=>{
+ it.each(Object.keys(copies) as Locale[])('%s opens every Security Center page from the Security Center module with only the selected leaf active',async locale=>{
   show(theme,true,true,true,true,locale);fireEvent.click(screen.getByRole('button',{name:copies[locale].nav.workspaceSwitch}));const panel=open(theme,'securityCenter',locale);expect(linkHrefs(panel)).toEqual(hrefs);
   await captureAiReviewScreenshots(`<div class="flex h-[940px] items-start">${aiReviewDomHtml(document.body)}</div>`,locale,`security-flyout-${theme}`,'real sidebar with fictional current authority; no authenticated server journey',theme);
   expect(panel.querySelectorAll('[aria-current="page"]')).toHaveLength(1);expect(panel.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe('/admin/users/create');

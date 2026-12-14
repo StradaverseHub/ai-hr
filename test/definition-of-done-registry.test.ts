@@ -60,7 +60,11 @@ import {definitionOfDoneInputs} from './definition-of-done-inputs';
 // AI guidance purpose is outside this change. page:/admin/leave-config/approval-chains/new, +1 entry (semantic, corpus; its
 // guide gap is closed by admin-leave-attendance) beside its parent and the sibling /new pages.
 // Combined 14 Dec staging release: 7288d2cc closes one entry, d2736b4c adds one, so the counts are 363/352/231/4/346.
-const CEILING={entries:363,semantic:352,guide:231,readiness:4,corpus:346} as const;
+// Board a8305c22 (Search Error ID, owner decision 14 Dec 2026, "List like siblings"): +1 entry, page:/admin/security-center/errors
+// (semantic, corpus; its guide gap is closed by admin-users-roles-audit) beside Role / User Groups. Board 0364a272 (owner decision
+// 14 Dec 2026, "List like siblings"): +1 entry, page:/admin/settings/organisation-names (semantic, guide, corpus), beside the other
+// System Settings pages. Recounted from the merged gap list: 365/354/232/4/348.
+const CEILING={entries:365,semantic:354,guide:232,readiness:4,corpus:348} as const;
 
 const allowed=():Map<string,string[]>=>{const map=new Map<string,string[]>();
  for(const [signature,keys] of Object.entries(DEFINITION_OF_DONE_GAPS))for(const key of keys){

@@ -499,6 +499,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.organisationNames",
+      "sourceOwner": "lib/navigation/shell-inventory.ts",
+      "sourceKey": "shell-slot:organisationNames",
+      "declaredHref": "/admin/settings/organisation-names",
+      "status": "uncovered",
+      "owner": "lib/navigation/shell-inventory.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.delegations",
       "sourceOwner": "lib/navigation/shell-inventory.ts",
       "sourceKey": "shell-slot:delegations",
@@ -971,6 +980,15 @@
       "sourceOwner": "lib/security-center-navigation.ts",
       "sourceKey": "shell-slot:inviteUser",
       "declaredHref": "/admin/users/invite",
+      "status": "uncovered",
+      "owner": "lib/security-center-navigation.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
+      "id": "shell.searchErrorId",
+      "sourceOwner": "lib/security-center-navigation.ts",
+      "sourceKey": "shell-slot:searchErrorId",
+      "declaredHref": "/admin/security-center/errors",
       "status": "uncovered",
       "owner": "lib/security-center-navigation.ts",
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
@@ -1916,6 +1934,15 @@
       "sourceOwner": "lib/security-center-navigation.ts",
       "sourceKey": "security/passwordPolicy",
       "declaredHref": "/admin/security-center/password-policy",
+      "status": "uncovered",
+      "owner": "lib/security-center-navigation.ts",
+      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
+    },
+    {
+      "id": "submenu.security.errors",
+      "sourceOwner": "lib/security-center-navigation.ts",
+      "sourceKey": "security/errors",
+      "declaredHref": "/admin/security-center/errors",
       "status": "uncovered",
       "owner": "lib/security-center-navigation.ts",
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."

@@ -435,7 +435,7 @@ describe('r261 — the two settings are catalogued, and catalogued the way they 
     // always been jsonb. Before r261 no TypeScript writer could express one, so a `json` catalog entry
     // was unreachable from the product. This is the conjunct that keeps the two in step.
     expect(CORE_TENANT_SETTINGS).toContain('settingValueType(p.value) !== entry.valueType');
-    expect(CORE_TENANT_SETTINGS).toContain("return Array.isArray(v)||isProfileEditPolicyValue(v)||isProfileVisibilityPolicyValue(v)||isProfileRoutingPolicy(v) ? 'json' : typeof v;");
+    expect(CORE_TENANT_SETTINGS).toContain("return Array.isArray(v)||isProfileEditPolicyValue(v)||isProfileVisibilityPolicyValue(v)||isProfileRoutingPolicy(v)||isOrganisationNamesSetting(v) ? 'json' : typeof v;");
   });
 });
 

@@ -44,8 +44,13 @@ export const INVENTORY_TESTS = Object.freeze([
  * minutes on a standard runner (run 46470088948) and fails only when a table starts or stops referencing a
  * company, so it runs when schema, migrations or the company declarations change, or when the diff is unknown.
  */
+const MESSAGE_PATHS = [/^messages\//, /^i18n\//, /^lib\/organisation-names\.ts$/, /^test\/stubs\/filled-catalog/];
 export const CONDITIONAL_INVENTORY = Object.freeze([
   {name: 'company-referrers', when: [/^db\//, /^core\/company[^/]*\.ts$/]},
+  // Message-key sweeps (board 0364a272, gate 49342112531): these read catalog text or keys beside the screens that show
+  // them, and no focused run had selected them. They join when a catalog, the catalog loaders, the organisation-name
+  // owner or the tests' catalog fill changes. The navigation checks that read the same keys are browser tests (gate only).
+  ...['identity-email-layout.dom', 'onboarding-routing-rules.dom', 'r388-public-error'].map(name => ({name, when: MESSAGE_PATHS})),
 ]);
 /** Every pack's drift guard joins without an edit, as in scripts/gate-affected-plan.ts. */
 export const INVENTORY_PATTERNS = Object.freeze([/^test\/[A-Za-z0-9_.-]*pack-drift\.test\.ts$/]);

@@ -3,6 +3,8 @@ import { getRequestConfig } from 'next-intl/server';
 import { cookies } from 'next/headers';
 import { defaultLocale, isLocale, LOCALE_COOKIE, type Locale } from './config';
 import {messagesForLocale} from './catalogs';
+import {organisationNameOverridesFor} from '../lib/organisation-names';
+import {organisationNamesForDisplay} from '../app/organisation-names-display';
 
 /**
  * 587ee719 — `requested` IS THE EXPLICIT OVERRIDE, AND IGNORING IT SILENTLY BROKE A FEATURE.
@@ -26,5 +28,8 @@ export default getRequestConfig(async ({ locale: requested }) => {
       ? cookieLocale
       : defaultLocale;
 
-  return { locale, timeZone: HR_LOCAL_TZ, messages: await messagesForLocale(locale) };
+  // Board 0364a272: the tenant's organisation names come from the request's memoised session snapshot (no statement
+  // of their own) and are filled into the catalog once per (locale, names), never per message.
+  const overrides = organisationNameOverridesFor(await organisationNamesForDisplay(), locale);
+  return { locale, timeZone: HR_LOCAL_TZ, messages: await messagesForLocale(locale, overrides) };
 });

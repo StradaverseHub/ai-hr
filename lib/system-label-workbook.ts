@@ -8,7 +8,7 @@ import { createTranslator } from 'next-intl';
 import { LABEL_IMPORT_DEFINITIONS, LABEL_LEGACY_HEADERS_WARNING, LABEL_TEMPLATE_DEFINITIONS, LABEL_TEMPLATE_NOTE, ORGANISATION_LABEL_KINDS, type LabelImportRow, type LabelImportPreviewRow } from './system-label-definition';
 import { importProblemWorkbook } from './import-problem-workbook';
 import { labelImportProblemLines, labelProblemTranslator, type LabelProblemTranslator } from './system-label-import-problems';
-import en from '../messages/en.json';
+import en from '../i18n/filled/en';
 
 export const LABEL_WORKBOOK_GENERATION=3;
 export const LABEL_WORKBOOK_MAX_BYTES = 5_000_000;

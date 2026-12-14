@@ -144,7 +144,7 @@ export const SCREENS: readonly ScreenEntry[] = [
   {screenKey:'letterFields',href:'/letters/fields',labelKey:'letters.fields.title',guard:'scopedSession',routes:['/letters/fields','/letters/fields/[fieldId]'],hasScopeNote:true},
   // This is a capability gate, not a role grant. The reference grid renders it conditionally for all
   // roles; the page reads current SQL authority and a matching individual denial always wins.
-  {screenKey:'securityCenter',href:'/admin/security-center',labelKey:'securityCenter.title',guard:'requireSecurityCenter',routes:['/admin/security-center','/admin/security-center/password-policy'],hasScopeNote:true},
+  {screenKey:'securityCenter',href:'/admin/security-center',labelKey:'securityCenter.title',guard:'requireSecurityCenter',routes:['/admin/security-center','/admin/security-center/password-policy','/admin/security-center/errors','/admin/security-center/errors/[recordId]'],hasScopeNote:true},
   {screenKey:'functionAccess',href:'/admin/users/function-access',labelKey:'securityCenter.functions.title',guard:'requireAdmin',routes:['/admin/users/function-access']},
   {screenKey:'createLogin',href:'/admin/users/create',labelKey:'securityCenter.create.title',guard:'requireGroupAdministration',routes:['/admin/users/create'],hasScopeNote:true},
   {screenKey:'inviteUser',href:'/admin/users/invite',labelKey:'securityCenter.invite.title',guard:'requireGroupAdministration',routes:['/admin/users/invite'],hasScopeNote:true},
@@ -1666,6 +1666,17 @@ export const SCREENS: readonly ScreenEntry[] = [
     labelKey: 'nav.dashboardCardConfig',
     guard: 'scopedAdmin',
     routes: ['/admin/settings/dashboard'],
+  },
+  {
+    // Board 0364a272: System Configuration › Organisation names. Administrators view; saving is narrower, a full-group
+    // administrator (core/organisation-names.ts, re-checked by tenant_setting_write), because a name shows on every
+    // company's screens. Words only: no access surface beyond the page itself.
+    screenKey: 'organisationNames',
+    href: '/admin/settings/organisation-names',
+    labelKey: 'nav.organisationNames',
+    guard: 'requireAdmin',
+    routes: ['/admin/settings/organisation-names'],
+    hasScopeNote: true,
   },
   {
     screenKey: 'payComponents',

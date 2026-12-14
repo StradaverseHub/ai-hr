@@ -12,6 +12,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { installFakeTestClockFromEnv } from './fake-clock';
+// Board 0364a272: a test's read of messages/<locale>.json sees names filled, as every production reader does.
+import './stubs/filled-catalog-reads';
 
 // Opt-in clock sweep (AIHR_TEST_FAKE_TODAY); a no-op when unset. See test/fake-clock.ts.
 installFakeTestClockFromEnv();

@@ -428,6 +428,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12470,version:'7',when:1795495009070,tag:'9070_reward_data_sets_year',breakpoints:true},
  // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit (five private tables, definers, two restated readers).
  {idx:12510,version:'7',when:1795495009110,tag:'9110_reward_budget_sharing',breakpoints:true},
+ // 14 Dec 2026 (a8305c22) — error records for Search Error ID (two owner-only tables; the record's company/tenant key).
+ {idx:12550,version:'7',when:1795495009150,tag:'9150_error_record',breakpoints:true},
+ // (Renumbered from 9050 and 9130, 14 Dec 2026.) Access sweep Part 1.1 — app.access_workforce_company's fast path, installed legacy (no company or tenant key).
+ {idx:12570,version:'7',when:1795495009170,tag:'9170_access_workforce_company_fast_path',breakpoints:true},
  // 15 Dec 2026 (f9b437f4) — date first registered with PERKESO (one nullable date on employee_statutory_my).
  {idx:12610,version:'7',when:1795495009210,tag:'9210_perkeso_first_registered',breakpoints:true},
 ];
@@ -2013,8 +2017,26 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.reward_access_owner_state()',app:true},
    // The one-time carry-over (run once by the migration, re-runnable, lists nobody twice) is owner only.
    {fn:'app.reward_access_carryover_populate()',app:false},
+   // 9170 (access-primitive sweep Part 1.1): app.access_workforce_company's previous body and fast branch (the two sides
+   // its body is assembled from), and the step's own comparison, are owner only.
+   {fn:'app.access_workforce_company_legacy(uuid,text)',app:false},
+   {fn:'app.access_workforce_company_fast(uuid,text)',app:false},
+   {fn:'app.workforce_company_access_compare(uuid)',app:false},
    // 9070 (5932fc04 rev 2): the Data Centre's year-scoped Data sets read, asked in the page's one statement.
    {fn:'app.reward_data_sets(integer)',app:true},
+   // 9150 (a8305c22, renumbered from 9090): error records; the request's own transaction captures, the person reads back their own page error's
+   // ID, and group administrators search and review. The trigger guard and the reader check are private.
+   {fn:'app.error_record_capture(text,text,text,text,text,text,text,text,text,text,text,text[],integer)',app:true},
+   {fn:'app.error_record_own_id(text)',app:true},
+   {fn:'app.error_record_reader_assert()',app:false},
+   {fn:'app.error_record_page(text,timestamp with time zone,timestamp with time zone,text,text,text,text,uuid,text,text,uuid,boolean,integer)',app:true},
+   {fn:'app.error_record_count(text,timestamp with time zone,timestamp with time zone,text,text,text,text,uuid,text,text,integer)',app:true},
+   {fn:'app.error_record_modules()',app:true},
+   {fn:'app.error_record_detail(uuid,text)',app:true},
+   {fn:'app.error_record_notes(uuid)',app:true},
+   {fn:'app.error_record_review(uuid,text,text,text)',app:true},
+   {fn:'app.error_record_company_in_use(uuid)',app:true},
+   {fn:'app.error_record_guard()',app:false},
    // 9110 (189d139a): budget sharing within a Business Unit — the exemption's save and attachments, a review's transfers,
    // and the transfer commands (lock, raise, decide, reverse); the pair check, row read and Exemptions section stay owner-only.
    {fn:'app.reward_budget_sharing_section(uuid,uuid)',app:false},
@@ -3290,6 +3312,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 9010 (6b85f06a): the one-time carry-over list and the access list reviews; no application grant (9010 definers only).
    'reward_access_carryover':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
    'reward_access_review':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   // 9150 (a8305c22, renumbered from 9090): error records and their append-only notes; no application grant, reached only through the 9150 definers.
+   'app.error_record':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.error_record_note':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -4041,6 +4066,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'reward_branch_rating', conname: 'reward_branch_rating_company_tenant_fk', convalidated: true, action: 'a' },
    // 8970 (board d2736b4c): the leave approval CC queue's validated NO ACTION company/tenant key.
    { rel: 'leave_approval_cc_delivery', conname: 'leave_approval_cc_delivery_company_tenant_fk', convalidated: true, action: 'a' },
+   // 9150 (board a8305c22, renumbered from 9090): error records' validated NO ACTION company/tenant key (ADR-0174).
+   { rel: 'app.error_record', conname: 'error_record_company_tenant_fk', convalidated: true, action: 'a' },
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
   // 6501 adds only these validated NO ACTION company/tenant keys; every other key stays exact.

@@ -1,9 +1,9 @@
 /** Browser-only, read-only Payroll readiness; use the already-authenticated isolated context. */
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
+import { readFilledCatalog } from '../organisation-names/filled-catalog.mjs';
 
-const english=JSON.parse(readFileSync(new URL('../../messages/en.json',import.meta.url),'utf8'));
+const english=readFilledCatalog(new URL('../../messages/en.json',import.meta.url));
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const adjustPath=id=>'/payroll/transactions/adjustments?batchId='+id;
 const resumePath=id=>'/payroll/process?resume='+id;

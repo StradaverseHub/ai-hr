@@ -18,6 +18,7 @@ import { AuthRequiredError } from '@/lib/auth-errors';
 import { EntitlementsResolutionFailedError } from '@/core/entitlements';
 import { getMobileSession } from '@/lib/session';
 import {randomUUID} from 'node:crypto';
+import { issueErrorId } from '@/core/error-record';
 import type { ErrorResponse } from './contract';
 import { PageRequestRefused } from './v2/common';
 import { hasMobileBinarySignature, isMobileBinaryType, MOBILE_BINARY_TYPES, safeMobileFileName, type MobileBinaryType } from './binary-types';
@@ -47,8 +48,13 @@ function mobileError(status: number, error: ErrorResponse['error'],supportId?:st
 /** Error objects/causes, SQL parameters, schema messages and URLs may contain private HR or credentials. */
 function privateFailure(status:500|503,error:ErrorResponse['error'],stage:'session'|'handler'|'contract'|'admission'){
   const supportId=randomUUID();
-  console.error('[mobile-api]',{event:'request_failed',stage,supportId});
-  return mobileError(status,error,supportId);
+  // Board a8305c22: the support UUID stays (native clients validate it); the Error ID is what Security Center searches.
+  let errorId:string|undefined;
+  try{errorId=issueErrorId({kind:stage==='admission'?'busy':'unexpected',source:'mobile',legacyRef:supportId,log:false}).errorId;}catch{errorId=undefined;}
+  console.error('[mobile-api]',{event:'request_failed',stage,supportId,...(errorId?{errorId}:{})});
+  const response=mobileError(status,error,supportId);
+  if(errorId)response.headers.set('x-aihr-error-id',errorId);
+  return response;
 }
 
 /** A known temporary dependency/configuration failure; never serialize its private cause. */
