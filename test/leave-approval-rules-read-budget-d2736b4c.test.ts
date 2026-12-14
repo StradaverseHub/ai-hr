@@ -2,7 +2,7 @@
  * FUTURE-BUILD-CONTRACT "Database read cost"; docs/SCALE-AND-RELEASE-RULES.md).
  *
  * convertLeaveApprovalAssignmentsAction (dry run and apply), saveLeaveTypeApprovalRulesAction,
- * testLeaveTypeApprovalAction and searchLeaveRuleEmployeesAction (app/admin/leave-config/types/approval-rules-actions.ts)
+ * previewLeaveTypeApprovalAction and searchLeaveRuleEmployeesAction (app/admin/leave-config/types/approval-rules-actions.ts)
  * are measured on the fictional 71-company group fixture (test/helpers/ai-centre-scale-fixture.ts) with 3,000
  * employments, for the group administrator, an administrator granted all 71 companies one by one, and a one-company
  * administrator:
@@ -42,19 +42,19 @@ import {
  convertLeaveApprovalAssignmentsAction,
  saveLeaveTypeApprovalRulesAction,
  searchLeaveRuleEmployeesAction,
- testLeaveTypeApprovalAction,
+ previewLeaveTypeApprovalAction,
 } from '../app/admin/leave-config/types/approval-rules-actions';
 import {assignApprovalTemplate,createApprovalTemplate} from '../core/leave-approval-template';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 
-type Key='convertLeaveApprovalAssignmentsAction'|'saveLeaveTypeApprovalRulesAction'|'testLeaveTypeApprovalAction'|'searchLeaveRuleEmployeesAction';
+type Key='convertLeaveApprovalAssignmentsAction'|'saveLeaveTypeApprovalRulesAction'|'previewLeaveTypeApprovalAction'|'searchLeaveRuleEmployeesAction';
 /** First-measurement budgets (see the header): to be lowered to the CI values. */
 const BUDGETS:Record<Key,{transactions:number;statements:number}>={
  convertLeaveApprovalAssignmentsAction:{transactions:6,statements:80},
  saveLeaveTypeApprovalRulesAction:{transactions:6,statements:50},
- testLeaveTypeApprovalAction:{transactions:6,statements:50},
+ previewLeaveTypeApprovalAction:{transactions:6,statements:50},
  searchLeaveRuleEmployeesAction:{transactions:6,statements:20},
 };
 type Persona='group'|'multi'|'single';
@@ -151,8 +151,8 @@ describe('d2736b4c part 2: tab 5 actions at group scale',()=>{
 
  it('tests an employee and searches staff within budget, narrowed to the administrator\'s companies',async()=>{
   const active=new Set(fixture.activeEmploymentIds),subject=singleStaff.find(id=>active.has(id))!;
-  const run=(persona:Persona)=>measure('testLeaveTypeApprovalAction','in scope',persona,()=>testLeaveTypeApprovalAction({employmentId:subject,leaveTypeId:b.annualLeaveTypeId,days:1}));
-  state.session=personaCtx('group');await testLeaveTypeApprovalAction({employmentId:subject,leaveTypeId:b.annualLeaveTypeId,days:1});
+  const run=(persona:Persona)=>measure('previewLeaveTypeApprovalAction','in scope',persona,()=>previewLeaveTypeApprovalAction({employmentId:subject,leaveTypeId:b.annualLeaveTypeId,days:1}));
+  state.session=personaCtx('group');await previewLeaveTypeApprovalAction({employmentId:subject,leaveTypeId:b.annualLeaveTypeId,days:1});
   const group=await run('group'),single=await run('single');
   expect(group.row.statements,'statements do not grow with scope').toBeLessThanOrEqual(single.row.statements);
   for(const r of [group.result,single.result]){

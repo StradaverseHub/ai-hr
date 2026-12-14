@@ -21,7 +21,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('../app/admin/leave-config/types/approval-rules-actions', () => ({
   saveLeaveTypeApprovalRulesAction: save,
   convertLeaveApprovalAssignmentsAction: convert,
-  testLeaveTypeApprovalAction: vi.fn(),
+  previewLeaveTypeApprovalAction: vi.fn(),
   searchLeaveRuleEmployeesAction: vi.fn(async () => ({ ok: true, value: { rows: [], more: false } })),
 }));
 

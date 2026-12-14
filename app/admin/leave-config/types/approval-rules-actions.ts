@@ -55,16 +55,16 @@ export async function convertLeaveApprovalAssignmentsAction(input: { apply: bool
   }
 }
 
-export async function testLeaveTypeApprovalAction(input: { employmentId: string; leaveTypeId: string; days: number }):
+export async function previewLeaveTypeApprovalAction(input: { employmentId: string; leaveTypeId: string; days: number }):
   Promise<{ ok: true; result: LeaveTypeApprovalTest | null } | LeaveRuleActionError> {
   const s = await requireAdmin();
   const days = Number(input?.days);
   if (!UUID.test(String(input?.employmentId ?? '')) || !UUID.test(String(input?.leaveTypeId ?? '')) || !Number.isFinite(days) || days < 0 || days > 366)
-    return refusal(new LeaveRuleError('invalid', 'Choose an employee and a number of days.'), 'testLeaveTypeApprovalAction');
+    return refusal(new LeaveRuleError('invalid', 'Choose an employee and a number of days.'), 'previewLeaveTypeApprovalAction');
   try {
     return { ok: true, result: await previewLeaveTypeApproval(s, { employmentId: input.employmentId, leaveTypeId: input.leaveTypeId, days }) };
   } catch (e) {
-    return refusal(e, 'testLeaveTypeApprovalAction');
+    return refusal(e, 'previewLeaveTypeApprovalAction');
   }
 }
 

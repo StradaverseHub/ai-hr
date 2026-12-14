@@ -41,7 +41,7 @@ import {
   convertLeaveApprovalAssignmentsAction,
   saveLeaveTypeApprovalRulesAction,
   searchLeaveRuleEmployeesAction,
-  testLeaveTypeApprovalAction,
+  previewLeaveTypeApprovalAction,
 } from './approval-rules-actions';
 
 type Option = { id: string; name: string };
@@ -349,7 +349,7 @@ function TestEmployee({ leaveTypeId, companyIds, labels, templateName }: {
     start(async () => {
       setError('');
       try {
-        const r = await testLeaveTypeApprovalAction({ employmentId: chosen.id, leaveTypeId, days: n });
+        const r = await previewLeaveTypeApprovalAction({ employmentId: chosen.id, leaveTypeId, days: n });
         if (r.ok) setResult(r.result); else { setResult(undefined); setError(r.error); }
       } catch { setError(t('failed')); }
     });
