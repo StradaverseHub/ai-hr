@@ -40,10 +40,10 @@ export function LoginWorkspaceStep({ organization, onChange, onContinue, focusOn
       <p id={`${id}-help`} className="login-workspace-note">{t('workspaceNote')}</p>
       <div className="login-workspace-options">
         <label className="login-workspace-remember"><input type="checkbox" name="rememberOrganization" checked={remember} disabled={!ready} aria-describedby={`${id}-remember`} onChange={event => onRememberChange(event.target.checked)}/>{t('rememberCode')}</label>
-        {remembered && onForget && <button type="button" className="login-workspace-forget" onClick={() => { onForget(); setForgotten(true); }}>{t('forgetCode')}</button>}
       </div>
       {/* Board 9a318f96 plan: say what is kept, and when to untick. */}
       <p id={`${id}-remember`} className="login-workspace-note login-workspace-remember-note">{t('rememberNote')}</p>
+      {remembered && onForget && <button type="button" className="login-workspace-forget" onClick={() => { onForget(); setForgotten(true); }}>{t('forgetCode')}</button>}
       {forgotten && <p role="status" className="login-workspace-note">{t('forgotten')}</p>}
     </form>
     <p className="login-next-step">{t('nextStep')}</p>
