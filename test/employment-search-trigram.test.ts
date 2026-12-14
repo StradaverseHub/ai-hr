@@ -29,7 +29,10 @@ import {isIdentityStatement,observeStatements,type Captured} from './helpers/sta
 
 let b:Base,fixture:ScaleFixture;
 beforeAll(async()=>{
- await migrateTestDb();await resetDb();b=await seedBase();
+ await migrateTestDb();
+ // PROOF ONLY (not for merge): autovacuum off on person/employment, the condition that failed the gates.
+ await owner.client`alter table person set (autovacuum_enabled=false)`;await owner.client`alter table employment set (autovacuum_enabled=false)`;
+ await resetDb();b=await seedBase();
  fixture=await buildScaleFixture(b,{employments:1000,events:0});
  // 5,000 more fictional employments spread over the operating companies, so a selective search is cheaper by index.
  const companies=fixture.operatingCompanyIds;
