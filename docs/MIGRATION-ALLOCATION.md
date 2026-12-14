@@ -1,3 +1,22 @@
+# AI-native S4: multi-step runner and agent identity (provisional), 15 December 2026
+
+Provisional `9520_ai_agent_runs`, journal index `12920`, timestamp `1795495009520`. No SQL written yet (design only).
+Reserved provisionally for branch `claude/ai-native-s4-runner` (built from `claude/ai-native-phase0` at `05f979956c`,
+whose journal ends at `8940_account_access_reasons`, index `12340`). It follows S3's provisional
+`9510_ai_change_review` (index `12910`) and must stay above it; never at 9700 or above. Renumber it above whatever has
+landed at integration, under the owner's decision of 8 December 2026 recorded in the 8690 entry. Competing
+reservations: 9510 (S3, PR 493) and the S6b worktree's uncommitted `9500_ai_sensitive_type_mark` (index `12900`).
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation.
+Applies as the restricted owner.
+
+Planned content (design in the S4 addendum of `docs/adr/2026-12-14-ai-native-rebuild.md`): new tables `app.ai_agent`,
+`app.ai_agent_run`, `app.ai_agent_run_step`, `app.ai_agent_release_gate` and `public.teras_mandate_company`, each with
+row security enabled and forced, a tenant policy and `REVOKE ALL` from `PUBLIC` and `ai_hr_app`; nullable `agent_id`
+and `contracts` on `public.teras_mandate`, and the `agent_skill` job type in its CHECK and the enablement table's; a
+`domain_event` attribution trigger and control-table guard triggers; owner-only definers; one erasure definer. If 9510
+has been applied by then, 9520 also replaces its prepare and complete functions behind body-hash guards. The name has
+the word `ai`, so the release coordinator regenerates the agent source manifest. This entry carries no deployment
+authority.
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256
