@@ -225,3 +225,26 @@ a temporary password directly, on Security Center > Users > View/Edit, whether o
 
 This amendment describes the source candidate. Hosted checks, installation and a rendered staging journey are
 separate evidence; it grants no deployment authority.
+
+## Amendment: remembering devices has an On/Off switch; MFA stays mandatory (board fb2641b9, 9 December 2026)
+
+The owner decided on 9 December 2026 that the authenticator code stays required for every account
+that signs in. The reporter's request for a master switch that turns the authenticator off is
+declined. What ships instead is an On/Off switch for remembering devices under Security Center ›
+Password Policy › Authenticator code frequency. It changes only how often the code is asked:
+
+- The tenant policy is `{ enabled, rememberDays }` with `rememberDays` 1–90. On remembers a device
+  for up to that many days, as before. Off remembers nothing, so the code is asked at every sign-in.
+  The days are kept while off, so switching back on restores them.
+- Records saved before the switch, `{ rememberDays: 0..90 }`, are read as off with 30 days when 0,
+  and on with n days otherwise. They are not rewritten until an administrator saves; only the new
+  shape is written. No migration.
+- One helper, `effectiveRememberDays`, gives every consumer the remembered days: 0 when off. The
+  login and native replies still carry `rememberDays` only when it is not 0, so the web sign-in form
+  and the mobile app are unchanged.
+- Every save, an on/off switch included, increments the revision. That invalidates earlier device
+  proofs, as `remembered-device-mfa.md` already requires. The audit event payload now includes
+  `enabled`.
+
+TOTP enrolment, recovery, the administrator authenticator pause, session policy and password policy
+are unchanged.

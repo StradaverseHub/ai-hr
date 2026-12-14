@@ -17,18 +17,37 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); saved.mockClear(); });
 const copy = rememberedMfaCopy('en');
 describe('remembered MFA controls', () => {
   it('saves an administrator interval with its concurrency revision', async () => {
-    const user = userEvent.setup(); wrap(<RememberedMfaForm policy={{ rememberDays: 30 }} revision={0}/>);
+    const user = userEvent.setup(); wrap(<RememberedMfaForm policy={{ enabled: true, rememberDays: 30 }} revision={0}/>);
     const days = screen.getByRole('spinbutton', { name: copy.days });
-    expect(days).toHaveAttribute('min', '0'); expect(days).toHaveAttribute('max', '90');
+    expect(days).toHaveAttribute('min', '1'); expect(days).toHaveAttribute('max', '90');
     await user.clear(days); await user.type(days, '7'); await user.click(screen.getByRole('button', { name: copy.save }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(copy.saved));
     const form = (saved.mock.calls[0] as unknown as [unknown, FormData])[1];
-    expect(form.get('rememberDays')).toBe('7'); expect(form.get('revision')).toBe('0');
+    expect(form.get('rememberDays')).toBe('7'); expect(form.get('revision')).toBe('0'); expect(form.get('enabled')).toBe('on');
     expect(days).toHaveValue(7);
     await user.click(screen.getByRole('button', { name: copy.save }));
     await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
     const again = (saved.mock.calls[1] as unknown as [unknown, FormData])[1];
     expect(again.get('rememberDays')).toBe('7'); expect(again.get('revision')).toBe('1');
+  });
+  it('switches remembering off without losing the days, and back on restores them', async () => {
+    const user = userEvent.setup(); wrap(<RememberedMfaForm policy={{ enabled: true, rememberDays: 45 }} revision={2}/>);
+    const toggle = screen.getByRole('switch', { name: new RegExp(copy.enabled) }), days = screen.getByRole('spinbutton', { name: copy.days });
+    expect(toggle).toBeChecked(); expect(screen.queryByText(copy.offHelp)).toBeNull();
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked(); expect(days).toBeDisabled(); expect(days).toHaveValue(45);
+    expect(screen.getByText(copy.offHelp)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: copy.save }));
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    const off = (saved.mock.calls[0] as unknown as [unknown, FormData])[1];
+    expect(off.get('enabled')).toBeNull(); expect(off.getAll('rememberDays')).toEqual(['45']); expect(off.get('revision')).toBe('2');
+    await user.click(toggle);
+    expect(toggle).toBeChecked(); expect(days).toBeEnabled(); expect(days).toHaveValue(45);
+  });
+  it('renders a saved off policy greyed out with its kept days', () => {
+    wrap(<RememberedMfaForm policy={{ enabled: false, rememberDays: 90 }} revision={5}/>);
+    expect(screen.getByRole('switch', { name: new RegExp(copy.enabled) })).not.toBeChecked();
+    const days = screen.getByRole('spinbutton', { name: copy.days }); expect(days).toBeDisabled(); expect(days).toHaveValue(90);
   });
   it('offers remembering only after a server MFA challenge and sends opt-in with the code', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ step: 'mfa', challenge: 'c'.repeat(43), rememberDays: 7 }))

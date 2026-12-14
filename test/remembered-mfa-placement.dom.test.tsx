@@ -8,7 +8,7 @@ import en from '../messages/en.json';
 
 const state = vi.hoisted(() => ({
   internal: true,
-  read: vi.fn(async (_session: unknown) => ({policy: {rememberDays: 7}, revision: 3})),
+  read: vi.fn(async (_session: unknown) => ({policy: {enabled: true, rememberDays: 7}, revision: 3})),
 }));
 
 vi.mock('../lib/security-center-authz', () => ({
