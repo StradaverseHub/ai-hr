@@ -207,10 +207,17 @@ describe('access_workforce_company fast path (9050)',()=>{
   expect(visible(seen['second-tree administrator (Beta)'])).toBe(1+level2.filter((_,i)=>i%9===8).length);
   expect(visible(seen['holder of both roles, claiming both'])).toBe(70);
   expect(visible(seen['holder of both roles, claiming A1 hr only'])).toBe(a1Subtree);
-  for(const none of ['employee','manager','payroll partner (A1)','claim wider than grant','login-blocked administrator','archived administrator','agent principal','session with no user','other tenant administrator'])
+  for(const none of ['employee','manager','payroll partner (A1)','claim wider than grant','login-blocked administrator','archived administrator','agent principal','session with no user'])
    expect(visible(seen[none]),none).toBe(0);
   // The other tenant's company, no company and an unknown id are never visible to this tenant's sessions.
-  for(const[label,o]of Object.entries(seen))if(typeof o!=='string')expect(o.view.slice(allB.length),label).toMatch(/^[0n]{3}$/);
+  for(const[label,o]of Object.entries(seen))if(typeof o!=='string'&&label!=='other tenant administrator')expect(o.view.slice(allB.length),label).toMatch(/^[0n]{3}$/);
+  // The other tenant's administrator sees none of this tenant's companies, and only its own (the first extra target).
+  const foreign=seen['other tenant administrator'];
+  expect(typeof foreign).toBe('object');
+  if(typeof foreign!=='string'){
+   expect(foreign.view.slice(0,allB.length)).toMatch(/^[0n]+$/);
+   expect(foreign.view.slice(allB.length)).toMatch(/^1[0n]{2}$/);
+  }
   await owner.client`update access_capability set supported=true,bindings='[{"owner":"draft-workforce-consumer-fixture","operation":"read-write"}]'::jsonb where id in ('workforce.view','workforce.maintain')`;
   const enforced=await expectEquivalent('capability enforced');
   const actor=groupCtx(),before=await withTenant(actor,tx=>accessConfigurationStore.loadCurrent(tx,actor));
