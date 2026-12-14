@@ -1,0 +1,177 @@
+# Access-primitive sweep and installation-scale guardrails (follow-up to ADR 0181)
+
+Date: 14 December 2026
+
+Status: **Direction approved; Phase 0 spike authorised.** The owner asked for this plan on 14 December 2026 ("Yes, plan
+the sweep") and approved it the same day ("Approve, start spike"). Parts 1–3 are approved as a direction. Building any
+switch step still waits for the spike's findings, and each step needs its own review and owner go per installation.
+Owner decisions 2–4 below remain open. Nothing here is built, merged, installed or accepted. Installation measurements
+behind it are kept in the private review and are not reproduced here.
+
+This ADR extends [ADR 0181](0181-database-read-cost-architecture.md) and its payroll-read addenda, and follows
+`docs/SCALE-AND-RELEASE-RULES.md` and `docs/architecture/FUTURE-BUILD-CONTRACT.md`. Screen findings it closes are
+recorded against their IDs in `docs/ARCHITECTURE-PERFORMANCE-REMEDIATION.md`.
+
+## Context
+
+ADR 0181 made the row-security policies of the most expensive table families precomputed behind read switches:
+company access (7210), employment visibility (7240), the payroll read steps P1–P4 and F (7460–7500), the
+employment and person administration arms (7760, 7910) and the Audit Trail filters (8040). Where an installation
+switched them on, the screens they cover became several times faster, and the nightly comparisons have stayed at zero
+differences.
+
+Some screens did not change, because their cost is not in those policies. Three causes remain.
+
+**A. The old per-row access functions are still called directly.** The switches restate *policies*. They do not
+change the shared access functions those policies used to call, and many other places still call those functions,
+once per row. Inventory on the staging schema (identical to the source), 14 December 2026:
+
+| Access function | Functions calling it | of which plpgsql |
+|---|---:|---:|
+| `app.is_admin_for(uuid)` | 169 | 84 |
+| `app.can_admin_payroll_for(uuid)` | 80 | 45 |
+| `app.can_see_employment(uuid)` | 43 | 25 |
+| `app.access_workforce_company(uuid,text)` | 42 | 25 |
+| `app.payroll_history_effective(uuid)` | 18 | 9 |
+| `app.has_role_for(text,uuid)` | 17 | 2 |
+| `app.visible_employment_ids()` | 14 | 7 |
+| `app.can_admin_perfcomp_for(uuid)` | 7 | 4 |
+| `app.admin_company_ids()` | 5 | 1 |
+| `app.payroll_history_self_issued(uuid)` | 4 | 2 |
+
+In total, 341 functions in `app` and `public` call at least one of them, 265 policies on 174 tables still use them, and
+application SQL calls them at 343 sites in 158 files. A typical case is `app.information_payslip_documents`
+(Transaction View, Income Tax Recalculation). It is a `SECURITY DEFINER` reader that bypasses row security on purpose.
+It then evaluates `can_admin_payroll_for(company)` and `payroll_history_effective(payslip)` for every retained payslip
+in scope before `ORDER BY … LIMIT`, so its cost grows with the whole history rather than with the page.
+
+**B. One request repeats a whole-scope statement.** For example, the Reprocess screen builds its eligibility
+predicate (`outstandingPaymentPredicate` with `employedByCompanyDuring`) in several sections of one request, and each
+one scans every employment of the company.
+
+**C. A request loops over companies or rows.** The New Movement destination lists read four lists per company. Fixed
+in PR 414 (`core/organisation-options.ts`).
+
+**Why this keeps recurring.** Nothing measures a screen at installation scale before release. The 25 feature-specific
+`*read-budget*` tests guard individual readers, but most screens have none, and the fixtures are small. Any new
+function or query may call a per-row access function. So each slow screen is found by users, one at a time.
+
+## Decision (proposed)
+
+### Part 1: make the access functions cheap at their source, so one change reaches every caller
+
+Each function keeps its name, signature, security behaviour and exact answer; only *how* it computes changes. Every
+change goes through the existing 7460 read switch as its own step (`legacy` → `shadow` → `precomputed`), with the
+existing safety net. The compare function evaluates the legacy and the new form for every user of a tenant and every
+distinct input. A difference marks that tenant untrusted, and it falls back to the legacy answer, never to a denial.
+Nightly checks run, staging goes first, and an installation switches only after clean nights and the owner's go.
+Rollback is `set_mode('legacy')`.
+
+The mechanism is a **fast path inside each function body**. The function stays a function and is called once per
+row, as today, so callers, plans and the planner's estimates are unchanged by construction (the function remains
+opaque, with the same `COST`). Each call becomes a cheap lookup instead of a re-derivation. The Phase 0 spike
+(below) showed that relying on PostgreSQL to fold the function into its caller does not work, so that idea is dropped.
+The order follows measured per-call cost:
+
+1. **Workforce company access: `access_workforce_company`** (42 callers; the most expensive per call). Answer from
+   7210's `access_effective_company` rows by index lookup when 7210 serves the tenant.
+2. **Administration scope: `is_admin_for`, `can_admin_payroll_for`, `can_admin_perfcomp_for`, `has_role_for`,
+   `admin_company_ids`** (about 250 callers; expensive only for company-scoped grants, which walk the company tree on
+   every call). The set of companies the session administers is built once per transaction and memoised in a
+   transaction-local setting. The memo is keyed by the complete session claims (tenant, user, roles, grants, agent) and
+   by the access-write generation, so a change of identity or of the company tree within a transaction rebuilds it. A
+   whole-group grant is stored as a marker, not a list. Group-wide grants are already cheap and stay on their current
+   path.
+3. **Payroll history: `payroll_history_effective`, `payroll_history_self_issued`.** Answer from P4's precomputed
+   ineffective-payslip set by index lookup when the P4 step serves the tenant; otherwise use legacy.
+4. **Employment visibility: `can_see_employment`, `visible_employment_ids`.** Answer from 7240's
+   `access_visible_employment` rows by point lookup when 7240 serves the tenant.
+
+#### Phase 0 spike findings (14 December 2026)
+
+Run on a throwaway local PostgreSQL 16.14 cluster with fictional tables, and read-only on the staging demo tenant
+(about 3,000 employments, 76 companies, 7,000 payslips) as the group-admin, company-admin and manager personas.
+
+- **Folding into the caller does not work.** PostgreSQL does not inline a SQL function whose body contains a
+  sub-query (`hasSubLinks`). Today's `SELECT EXISTS (…)` bodies and the proposed `(SELECT maps())` form both ran
+  their inner work once per row: 2,000 calls for 2,000 rows. A body with a plain call of a `STABLE` maps function is
+  inlined. Its map was evaluated once only where the planner could use it as an index condition, and once per row in an
+  ordinary filter (100,001 builds for 100,000 rows).
+- **A per-transaction memo works.** Over 100,000 rows with a tree-walking check: 28.7 s per-row, 24.3 s with a plain
+  inlined call, 0.38 s with the memo (one build, identical answer). It rebuilt correctly when the claims changed inside
+  the transaction. The memo's own overhead is about 4–20 µs per row (a plpgsql call, reading the setting, parsing).
+  So it pays only where the check it replaces costs more than that, and a whole-group scope needs the marker rather
+  than a long list.
+- **Measured cost per call on staging:**
+
+  | Function | Group admin | Company admin | Manager |
+  |---|---:|---:|---:|
+  | `access_workforce_company` | 911 µs | 582 µs | 201 µs |
+  | `is_admin_for` | 6 µs | 142 µs | 5 µs |
+  | `can_admin_payroll_for` | 5 µs | 132 µs | 5 µs |
+  | `payroll_history_effective` | 99 µs | 46 µs | 12 µs |
+  | `can_see_employment` | 34 µs | 23 µs | 14 µs |
+
+- **This accounts for the slow screens.** A company administrator's retained-document read pays about 130 µs
+  (payroll scope) plus 50–100 µs (history) per payslip in scope, before the limit. At thousands of payslips that is
+  seconds. With the fast paths it would be about 10–20 µs per payslip. Part 2 then removes the per-payslip work
+  before the limit.
+- **Still to prove in Phase 1, per step:** equivalence across every role and grant shape; the memo's invalidation on
+  in-transaction access writes, by reading the access-write generation; that the setting write is acceptable in every
+  context the functions run in (they are already parallel-unsafe); and the cost of a cold call.
+
+**Risk and review.** An access function that answers wrongly exposes data across companies or people. This is the
+highest-risk change in the revamp. Each step needs an independent security review (as 8040 had), an equivalence corpus
+that covers every role and grant shape (group, company-scoped, partner, manager, employee, agent, archived or blocked
+login, company-tree moves), and its own owner go per installation.
+
+### Part 2: rewrite the readers that still scan the whole scope
+
+After Part 1, rank the remaining `SECURITY DEFINER` readers by installation cost (a static inventory plus staging
+statement statistics). Rewrite each one so the page's limit or filter is applied before per-row work, and per-row checks
+become set lookups. First up is `app.information_payslip_documents`. Answers stay identical, proven by equivalence
+tests, and each rewrite gets a deterministic buffer or statement bound.
+
+### Part 3: guardrails, so a new slow path cannot ship
+
+1. **Access-function call ratchet (static, in the gate).** A generated inventory lists every function, policy and
+   TypeScript call site that calls a per-row access function. The inventory may only shrink (the repository's allowlist
+   rule). New code uses the set-based forms. This is cheap and stops new debt at once, so it can start before Part 1.
+2. **Installation-scale screen budgets (in the gate).** A production-shaped *fictional* fixture is built once per gate:
+   one large tenant with thousands of employments, dozens of companies, about a thousand payroll runs and a large
+   event history. Each screen in the route inventory runs its server reads as representative roles. The test records
+   statements, buffers and rows, and holds them to per-route budgets that only ratchet down, reusing the `*read-budget*`
+   harness. Budgets are deterministic (statements and buffers), never timing alone. A breach fails the gate like any
+   test.
+3. **Weekly installation slow-screen report.** The report aggregates request timing (`aihr-timing`) per route: mean,
+   share over 2 s and 5 s, and week-on-week change. It covers aggregates only, goes privately to the owner, and new
+   entries become board items. Each installation read needs the owner's permission, or a standing approval.
+
+### Part 4: per-screen code fixes continue as normal work
+
+Class B and C findings are small code fixes. Parts 3.2 and 3.3 find them before users do, and they ship through the
+normal queue (Reprocess is the current example).
+
+## Order
+
+1. Phase 0 spike: done 14 December 2026 (findings above). Part 3.1 (ratchet) can start now.
+2. Part 1.1 (`access_workforce_company`), then 1.2 (administration scope memo), 1.3 (payroll history), 1.4 (employment
+   visibility), each on staging in shadow before precomputed.
+3. Part 2, from the ranked list. Part 3.2 alongside. Part 3.3 from the first approved week.
+
+Each step is its own PR, gate, staging release and, for an installation, its own owner go. Part 1 is several weeks of
+work. Its benefit compounds, because it reaches every current and future caller.
+
+## Not doing
+
+- Rewriting the 341 calling functions one by one.
+- Changing hardware or the application language. Time is spent in database statements (ADR 0181).
+- Changing the 4 December 2026 decision to keep the Audit filter step legacy on production.
+
+## Owner decisions requested
+
+1. ~~Approve the direction (Parts 1–3) and the Phase 0 spike.~~ Approved 14 December 2026. Building Part 1.1 (`access_workforce_company` fast path) and Part 3.1 (call ratchet) approved the same day ("Approve both").
+2. A standing approval for the weekly read-only production report (aggregates only), or approval per run.
+3. The fixture scale for Part 3.2.
+4. Whether the open per-screen tasks for Transaction View and the Audit Trail list wait for Parts 1 and 2. The
+   Reprocess fix is independent and can proceed.
