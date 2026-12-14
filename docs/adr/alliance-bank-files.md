@@ -59,3 +59,17 @@ acceptance. As with Maybank and OCBC, a test upload in BizSmart must pass before
 
 Stages 2 (KWSP, SOCSO, EIS text, after the bank's answers) and 3 (Excel outputs and Zakat) extend `ALLIANCE_LAYOUTS` and
 add writers. Excel output needs binary content in `bank_payment_export`, which requires its own migration.
+
+Rechecked against every attachment on 14 December 2026 (no new attachment or bank reply since the plan was approved);
+stages 2 and 3 stay blocked on these facts, not on effort:
+
+- KWSP: the guide gives the name as 80 characters, but its own remark ("if < 34") and the sample use 34 (detail line 108,
+  not 154). The hash total of membership numbers is undefined: the sample's `61221203` is not their sum (81110) or any
+  plain product with the amounts. The guide does not say whether amounts are ringgit or sen.
+- SOCSO with SKBBK: the 273-character layout is self-consistent, but the sample trailer `37110` equals the first three
+  contributions plus all four SKBBK amounts and leaves out the fourth contribution, so the trailer rule is unproven. The
+  guide does not say whether "Nov-26 onwards" is the contribution month or the sending month, or which of SCEF / SCNF the
+  bank wants.
+- EIS: the guide's fields add up to 245 characters; the sample has 243. The sample header is `HEIS12A` (7 characters),
+  not H plus an 8-character name.
+- Zakat: only a 17-field pipe-delimited sample with unnamed fields; the format guide was never attached.
