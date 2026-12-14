@@ -1494,6 +1494,19 @@ comments in `record.ts` and 9510 are corrected. A non-mandate card keeps S3's gu
 14. *Outcome records* are written by the runner after each committed change and once per run (summary), each in its
     own short transaction under a per-mandate lock with an existence check; the kind's `settle` writes any that are
     missing, so a crash between the change and its outcome record never loses one.
+14b. *What the planner reads is disclosed by S6b's policy* (coordinator, 15 December 2026, after S6b merged at
+    `a42dd6622d`). A read or preview reply reaches the planner only through `core/tool-catalogue/disclose.ts`, the
+    disclosure step the S2 fixed tools left to S4. It uses the chat's own parts: S6b's `TurnDisclosure`, read once per
+    runner unit by `readTurnDisclosure` under the grantor narrowed to the run's company (one transaction, two
+    statements, no Access lock), and the harness's `DisclosureLedger`, `bandOf`, `typeNameKey` and `screenIdentifiers`.
+    The rules are the chat's: a field screened as a type name sends only a name the marks release, otherwise the
+    ledger's one placeholder for that name; a strict company (or a strict company the narrowed grantor administers)
+    releases no type name and withholds every `name` field; figures leave as placeholders with bands; personal facts
+    about another person, and every name, are withheld; other held values stay held. It fails closed: a policy read
+    that fails or answers anything malformed is `TURN_DISCLOSURE_CLOSED`. The walk is S4's because
+    `discloseToolOutput` walks a semantic-model entity, and a contract declares its own fields with no entity; and
+    `core/harness` is in the provider-data closure, which S4 does not change. A narrowed grantor is never a group
+    administrator, so a run cannot change the strict setting.
 
 **Open owner questions.** The S4 decisions 1 to 14 above are recommendations until the owner rules. Two more came from
 the build:

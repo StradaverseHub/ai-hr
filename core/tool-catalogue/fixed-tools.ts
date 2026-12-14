@@ -48,7 +48,8 @@
  * the runner decides what the person sees.
  *
  * Read and preview results carry held values (core/tool-contract/output.ts) that serialise only as markers. The
- * disclosure step that turns them into ranges and placeholders is wired in slice S4. */
+ * disclosure step that turns them into ranges and placeholders for a planner is ./disclose.ts (slice S4, by the chat's
+ * rules and S6b's policy). */
 import {z} from 'zod';
 import {withSharedReadSnapshot} from '../../db/client';
 import {AiAllowanceError} from '../../lib/ai/types';

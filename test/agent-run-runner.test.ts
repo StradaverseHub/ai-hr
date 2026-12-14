@@ -8,6 +8,9 @@
  *  2. A run reads, previews and prepares "ask me" (phase 0's dial): the card is the grantor's, nothing of Leave is
  *     written, the card's outcome record is the agent principal's. Statement counts are logged as the read budget. The
  *     grantor confirms the card as a person; the run wakes, resumes on the next tick and completes with its summary.
+ *  2b. What the planner reads is disclosed by S6b's policy for the run's company (core/tool-catalogue/disclose.ts): a
+ *     type name whose mark is cleared goes on; marked sensitive, or with the company strict, it is a placeholder. The
+ *     run's narrowed grantor cannot turn strict disclosure off.
  *  3. Leakage: group-wide and company-scoped hr_admin grantors never read company B (a colleague there, through grants
  *     or line reach): refused before the owner runs. A super_admin grantor's run never takes a step. Tenant Y's run
  *     sees nothing of tenant X.
@@ -35,10 +38,12 @@ import {erasePersonPii} from '../core/pdpa';
 import {toolByName,type ToolContract} from '../core/tool-contract';
 import {confirmContractChange} from '../core/checkpoint/contract-path';
 import {
- AgentGrantError,AgentRunAdmissionError,admitAgentRun,agentRunHandler,createAgent,grantAgentMandate,retireAgent,runAgentResumeTick,
+ AgentGrantError,AgentRunAdmissionError,admitAgentRun,agentRunHandler,createAgent,grantAgentMandate,narrowedContext,retireAgent,runAgentResumeTick,
  type AgentPlanner,type PlannerDecision,type PlannerInput,
 } from '../core/agent-run';
 import {runAiRetentionTick} from '../scripts/ai-retention-runner';
+import {AiDisclosureSettingRefused,setAiStrictDisclosure} from '../core/ai-sensitivity';
+import {HARNESS_SPEC} from '../core/harness/spec';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {observeStatements} from './helpers/statement-observer';
 import {AGENT_RUN_KIND,driveJob,enableAgentSkill,ensureAgentPrincipal,installAgentRunKind,seedAgent,seedAgentMandate} from './helpers/agent-run-fixture';
@@ -233,6 +238,53 @@ describe('a run that prepares "ask me"',()=>{
   expect(await runRow(done.runId)).toMatchObject({state:'completed',steps_done:3});
   const [summary]=await owner.client`select outcome_kind from public.teras_outcome_record where run_id=${done.runId}::uuid`;
   expect(summary).toEqual({outcome_kind:'done'});
+ });
+});
+
+describe('what the planner reads (S6b policy)',()=>{
+ const TEXT=new RegExp('^'+HARNESS_SPEC.disclosure.textPlaceholder.replace(/[{}]/g,'\\$&').replace('#','\\d+')+'$');
+ /** One run that reads the grantor's balance: the rows the planner read, and all it read as text. */
+ async function balanceSeen(){
+  const p=planner([read('leave.balance',{employmentId:emp.employmentId})]);
+  const done=await runOnce(emp,await mandateFor(emp),p);
+  expect(done.run).toMatchObject({state:'completed',steps_done:1});
+  expect(p.inputs).toHaveLength(2);
+  const last=p.inputs[1].last;
+  if(!last||!('reply' in last)||!last.reply.ok)throw Error('The planner read no reply.');
+  const rows=last.reply.output as readonly Readonly<Record<string,unknown>>[];
+  expect(rows.length).toBeGreaterThan(0);
+  const annual=rows.filter(row=>row.annualLeave===true);
+  expect(annual).toHaveLength(1);
+  return {annual:annual[0],text:JSON.stringify(p.inputs)};
+ }
+ it('sends a released type name, and withholds it once it is marked sensitive or the company is strict',async()=>{
+  const [annual]=await owner.client`select name,ai_sensitive from public.leave_type where id=${b.annualLeaveTypeId}::uuid`;
+  expect(annual).toEqual({name:'Annual Leave',ai_sensitive:false});
+  const open=await balanceSeen();
+  expect(open.annual.leaveType).toBe('Annual Leave');
+  expect(open.annual.canApplyFor).toMatch(/^\{\{F\d+\}\} \(/);
+  const marked=await owner.client<{name:string}[]>`select name from public.leave_type where tenant_id=${b.tenantId}::uuid and ai_sensitive`;
+  for(const row of marked)expect(open.text,row.name).not.toContain(row.name);
+  await owner.client`update public.leave_type set ai_sensitive=true where id=${b.annualLeaveTypeId}::uuid`;
+  try{
+   const held=await balanceSeen();
+   expect(held.annual.leaveType).toMatch(TEXT);
+   expect(held.text).not.toContain('Annual Leave');
+  }finally{await owner.client`update public.leave_type set ai_sensitive=false where id=${b.annualLeaveTypeId}::uuid`;}
+  await setAiStrictDisclosure(group,b.companyId,true);
+  try{
+   const strict=await balanceSeen();
+   expect(strict.annual.leaveType).toMatch(TEXT);
+   expect(strict.text).not.toContain('Annual Leave');
+  }finally{await setAiStrictDisclosure(group,b.companyId,false);}
+  expect((await balanceSeen()).annual.leaveType).toBe('Annual Leave');
+ });
+ it('the run\'s narrowed grantor cannot change the strict setting, even a group administrator\'s',async()=>{
+  const narrowed=narrowedContext(hrGroup.ctx,[{role:'hr_admin',companyId:b.companyId}],hrGroup.personId);
+  await expect(setAiStrictDisclosure(narrowed,b.companyId,false)).rejects.toBeInstanceOf(AiDisclosureSettingRefused);
+  await expect(setAiStrictDisclosure(narrowed,b.companyId,true)).rejects.toBeInstanceOf(AiDisclosureSettingRefused);
+  const [row]=await owner.client`select count(*)::int as n from app.ai_disclosure_setting where tenant_id=${b.tenantId}::uuid and strict`;
+  expect(row.n).toBe(0);
  });
 });
 

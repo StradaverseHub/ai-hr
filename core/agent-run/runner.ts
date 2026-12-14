@@ -10,8 +10,11 @@
  *  3. ask the planner (a port: scripted in tests, a model in S7) for the next step, and refuse at once a tool the
  *     skill does not declare, an input that names someone else, or a change outside the narrowed caller's catalogue;
  *  4. plan the step (app.ai_agent_step_plan) before anything runs, then run it: a read or preview through the fixed
- *     tools under the narrowed grantor, its output's subjects checked before the planner sees it (fail closed); a
- *     change through the checkpoint's mandate path, whose step guard makes that one transaction act for the agent;
+ *     tools under the narrowed grantor, its output's subjects checked before the planner sees it (fail closed), and
+ *     the output disclosed by the chat's rules and S6b's policy for the run's company (core/tool-catalogue/disclose.ts:
+ *     a type marked sensitive never reaches the planner, a strict company sends no person's or type's name, and a
+ *     failed policy read is strict); a change through the checkpoint's mandate path, whose step guard makes that one
+ *     transaction act for the agent;
  *  5. record the step (codes and ids only), and end the run, or leave it waiting on its card.
  * Models propose; the checkpoint, the owners and the database decide. Nothing the planner returns is stored. */
 import {createHash} from 'node:crypto';
@@ -24,7 +27,7 @@ import {ChangeGuardRefusal,PHASE_ZERO_DIAL,closeMandateContractChange,commitMand
  type MandateAct,type MandateRun} from '../checkpoint/contract-path';
 import {canonicalChangeJson} from '../checkpoint/path';
 import {ChangeReviewError,type ChangeReviewRefusal} from '../checkpoint/record';
-import {openToolSession,previewTool,readTool,sessionTool,type FixedToolReply,type ToolSession} from '../tool-catalogue';
+import {openToolSession,previewTool,readTool,replyDiscloser,sessionTool,type DisclosedReply,type ToolSession} from '../tool-catalogue';
 import {agentSkill,skillUse,type AgentSkill} from './agents';
 
 type Contract=Parameters<typeof prepareMandateContractChange>[1];
@@ -43,9 +46,10 @@ export class AgentRunFault extends Error{constructor(message:string){super(messa
 
 export type AgentStepView=Readonly<{seq:number;tool:string;contract:string|null;state:string;answer:string|null;reason:string|null}>;
 export type ResumedCard=Readonly<{reviewId:string;state:string;closedReason:string|null;receiptKind:string|null}>;
-/** What the planner sees: codes and its own last reply this unit (held values stay held), never a stored output. */
+/** What the planner sees: codes and its own last reply this unit, disclosed (figures banded, personal facts and type
+ * names not released as placeholders, other held values held), never a stored output. */
 export type PlannerInput=Readonly<{runId:string;skill:string;companyId:string;steps:readonly AgentStepView[];
- last:Readonly<{tool:'read'|'preview';name:string;reply:FixedToolReply}>|Readonly<{tool:'run';name:string;answer:string|null;refused:string|null}>|null;
+ last:Readonly<{tool:'read'|'preview';name:string;reply:DisclosedReply}>|Readonly<{tool:'run';name:string;answer:string|null;refused:string|null}>|null;
  resumed:ResumedCard|null}>;
 export type PlannerDecision=Readonly<{tool:'read'|'preview'|'run';name:string;input:Readonly<Record<string,unknown>>}>|Readonly<{tool:'finish'}>;
 /** The planner port. It proposes; it never decides, writes or carries authority. */
@@ -133,6 +137,8 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
  if(!skill||skill.key.split('.')[0]!==claim.agentKey)return finish('refused','outside_skill');
  let session:ToolSession|null=null;
  const toolSession=async()=>session??=await openToolSession(narrowed,{companyId:claim.companyId,run:{runId,firstStep:0,outsideText:true}});
+ // One ledger per unit; S6b's policy is read once, under the narrowed grantor, at the first reply the planner reads.
+ const discloser=replyDiscloser(narrowed,{companyId:claim.companyId,ledgerKey:'agent-run:'+runId});
  const act=(seq:number):MandateAct=>Object.freeze({fenceTx:unit.fenceTx,async stepTx(tx:Tx){
   const answer=await one<{refused?:string}|null>(tx,sql`select app.ai_agent_step_begin(${runId}::uuid,${seq}::integer) as v`);
   if(!answer||typeof answer.refused==='string')throw new AgentStepRefused(answer?.refused??'unavailable');
@@ -215,7 +221,7 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
   const refuseStep=async(code:string)=>{
    await record(seq,'refused',null,code,null);
    steps[steps.length-1]={...steps[steps.length-1],state:'refused',reason:code};
-   previous=tool==='run'?{tool:'run',name,answer:null,refused:code}:{tool,name,reply:Object.freeze({ok:false as const,tool,name,refusal:{kind:'unknown_tool'}}) as unknown as FixedToolReply};
+   previous=tool==='run'?{tool:'run',name,answer:null,refused:code}:{tool,name,reply:Object.freeze({ok:false as const,tool,name,refusal:Object.freeze({kind:'unknown_tool' as const})})};
    refusedInRow++;
    if(AUTHORITY_REFUSALS.has(code)||refusedInRow>=2)return finish('refused',code);
    return null;
@@ -233,7 +239,7 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
    });
    if(!kept){steps[steps.length-1]={...steps[steps.length-1],state:'refused',reason:'subject_outside'};return finish('refused','subject_outside');}
    steps[steps.length-1]={...steps[steps.length-1],state:reply.ok?'done':'refused',reason:reply.ok?null:'owner_refused'};
-   previous={tool,name,reply};
+   previous={tool,name,reply:await discloser.disclose(reply,sessionTool(await toolSession(),name)?.contract.output)};
    refusedInRow=reply.ok?0:refusedInRow+1;
    if(refusedInRow>=2)return finish('refused','owner_refused');
    continue;
