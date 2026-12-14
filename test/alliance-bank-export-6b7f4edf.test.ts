@@ -13,7 +13,7 @@ import {upsertCompanyBankProfile} from '../core/bank-profile';
 import {setBankProfileMY, setStatutoryProfileMY} from '../localization/my/statutory';
 import {ocbcBankPaymentFiles} from '../localization/my/ocbc-payment';
 import {AllianceFileError} from '../localization/my/alliance-file';
-import {bankPaymentExport, companyBankProfile, domainEvent, payslip} from '../db/schema';
+import {bankPaymentExport, companyBankProfile, companyStatutoryMy, domainEvent, payslip} from '../db/schema';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {AlliancePaymentSettings} from '../lib/alliance-payment-settings';
 import type {BankPaymentRequest} from '../localization/country-pack';
@@ -59,6 +59,28 @@ describe('Alliance Bank files through the payment owner (6b7f4edf)', () => {
     expect(file.filename).toMatch(new RegExp(`^BP_${day.replace(/-/g, '')}\\d{3}\\.txt$`));
     const events = await owner.db.select({payload: domainEvent.payload}).from(domainEvent).where(eq(domainEvent.eventType, 'bank-payment-file.generated'));
     expect(events.map(event => (event.payload as {format: string}).format)).toEqual(['my.alliance.salary_bp']);
+  });
+
+  it('writes the saved PCB and CP38 into the LHDN file, with the employer and tax numbers as the PCB upload guide asks', async () => {
+    const {ctx, request, batchId} = await fixture();
+    // Saved payroll amounts, as a processed run holds them; the file never recalculates them.
+    await owner.db.update(payslip).set({statutory: {pcb: 123.45, cp38: 20}}).where(eq(payslip.batchId, batchId));
+    await owner.db.insert(companyStatutoryMy).values({tenantId: b.tenantId, companyId: b.companyId, lhdnEmployerNo: 'E 908915-10'})
+      .onConflictDoUpdate({target: companyStatutoryMy.companyId, set: {lhdnEmployerNo: 'E 908915-10'}});
+    const {runSeq: _run, ...monthly} = request, p = {...monthly, formatId: 'my.alliance.lhdn'};
+    const preview = await ocbcBankPaymentFiles.preview(ctx, p);
+    expect(preview).toMatchObject({recordCount: 1, totalCents: 14345});
+    const file = await ocbcBankPaymentFiles.download(ctx, {...p, expectedDigest: preview.digest, requestKey: randomUUID()});
+    const [header, detail, extra] = file.content.split('\r\n');
+    expect(extra).toBeUndefined();
+    expect(header).toBe('H' + '0090891510' + '0090891510' + period.slice(0, 4) + period.slice(5, 7) + '0000012345' + '00001' + '0000002000' + '00001');
+    const staff = detail.slice(126, 136);
+    expect(staff.trim()).not.toBe('');
+    // Saved tax number SG12345678900: reference 1234567890, Wife Code 0; the new IC goes in columns 85–96.
+    expect(detail).toBe('D' + '1234567890' + '0' + 'FICTIONAL ALLIANCE PAYEE'.padEnd(60) + ' '.repeat(12) + '900101011234' + ' '.repeat(12) + '  ' + '00012345' + '00002000' + staff);
+    expect(file.filename).toMatch(new RegExp(`^LHDN_${day.replace(/-/g, '')}\\d{3}\\.txt$`));
+    const [stored] = await owner.db.select({format: bankPaymentExport.format, content: bankPaymentExport.content, totalCents: bankPaymentExport.totalCents}).from(bankPaymentExport);
+    expect(stored).toEqual({format: 'my.alliance.lhdn', content: file.content, totalCents: 14345});
   });
 
   it('offers exactly the file each category is set to, and nothing for a category without a built layout', async () => {
