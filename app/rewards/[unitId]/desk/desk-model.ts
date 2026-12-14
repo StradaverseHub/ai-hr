@@ -1,5 +1,5 @@
 import type { getRewardUnit } from '@/packs/rewards/service';
-import { isSeniorPlanMember, rewardCalibrationNominated, rewardSuccessorRequired, rewardUpgrading, type RewardFlag, type RewardPromotionOption, type Recommendation } from '@/packs/rewards/model';
+import { isSeniorPlanMember, rewardCalibrationNominated, rewardDataChangeUnchecked, rewardLumpPlanOn, rewardSuccessorRequired, rewardUpgrading, type RewardFlag, type RewardPromotionOption, type Recommendation } from '@/packs/rewards/model';
 import { rewardHistoryValues } from '@/packs/rewards/person-history-model';
 import { payWindowReasons, sum } from '@/packs/rewards/engine';
 
@@ -47,6 +47,8 @@ export type DeskRow = {
   id: string; name: string; employeeCode: string; grade: string; promotionGrade: string | null;
   /** 182c7136: marked "Changed in 31 Dec data" (the final data or a late refresh changed this person on a released review). */
   dataUpdated?: boolean;
+  /** fc1ce5ce: joined in a sync update ("New"), and flagged "Data changed since recommendation" (DATA-06, unchecked). */
+  dataNew?: boolean; dataUnchecked?: boolean;
   talent: string | null; performance: string | null; plan: 'standard' | 'h' | 'ec';
   basicCents: number; crBeforeBp: number | null;
   meritBp: number | null; promotionBp: number | null; specialBp: number | null; totalIncreaseBp: number | null;
@@ -64,6 +66,8 @@ export type DeskRow = {
   promotionOptions: RewardPromotionOption[];
   /** 045cfc16 — System Labels › Job Grade name of the current grade, and whether the grade is invalid there. */
   gradeLabel: string | null; gradeInvalid: boolean;
+  /** 045cfc16 rev 2 — why the grade is invalid (archived, limited to other companies, or unknown), for the hint. */
+  gradeInvalidReason: 'unknown' | 'archived' | 'scope' | null;
   /** 045cfc16 — the New grade was pre-selected from talent calibration. */
   fromCalibration: boolean;
   suggested: { meritBp: number | null; promotionBp: number | null; specialBp: number | null; multiplierBp: number | null; lumpCents: number | null };
@@ -105,6 +109,7 @@ export function deskRow(v: RewardView, r: ViewRow, flags: readonly RewardFlag[])
   return {
     id: r.id, name: r.source.name, employeeCode: r.source.employeeCode, grade: r.source.grade, promotionGrade: rec.promotionGrade,
     dataUpdated: !!r.facts.dataUpdate,
+    dataNew: !!r.facts.dataUpdate?.categories.includes('joined'), dataUnchecked: rewardDataChangeUnchecked(r.facts),
     talent: r.facts.talent, performance: r.facts.performance, plan: r.plan,
     basicCents: r.source.basicCents, crBeforeBp: r.crBeforeBp ?? null,
     meritBp: hidden ? null : r.meritBp, promotionBp: hidden ? null : r.promotionBp, specialBp: hidden ? null : r.specialBp,
@@ -120,7 +125,7 @@ export function deskRow(v: RewardView, r: ViewRow, flags: readonly RewardFlag[])
     },
     promotionGrades: grades,
     promotionOptions: r.promotionOptions ?? grades.map(grade => ({ grade, label: null, upgrading: rewardUpgrading(r.source.grade, grade), hasRange: true })),
-    gradeLabel: r.gradeLabel ?? null, gradeInvalid, fromCalibration: rec.promotionSource === 'calibration' && !!rec.promotionGrade,
+    gradeLabel: r.gradeLabel ?? null, gradeInvalid, gradeInvalidReason: gradeInvalid ? r.gradeInvalidReason ?? 'unknown' : null, fromCalibration: rec.promotionSource === 'calibration' && !!rec.promotionGrade,
     suggested: { meritBp: hidden ? null : r.suggestedMeritBp, promotionBp: hidden ? null : r.suggestedPromotionBp, specialBp: hidden ? null : r.suggestedSpecialBp, multiplierBp: hidden ? null : r.suggestedMultiplierBp, lumpCents: hidden ? null : r.suggestedLumpCents },
     differences: { meritBp: hidden ? null : r.meritBp - r.suggestedMeritBp, promotionBp: hidden ? null : r.promotionBp - r.suggestedPromotionBp, specialBp: hidden ? null : r.specialBp - r.suggestedSpecialBp, multiplierBp: hidden ? null : r.bonusMultiplierBp - r.suggestedMultiplierBp, lumpCents: hidden ? null : r.lumpCents - r.suggestedLumpCents },
     rangePosition: r.rangePosition ?? 'in', rangeMissing: !!r.rangeMissing, bonusBasicCents: hidden ? null : r.bonusBasicCents, paidBonusMonthsBp: history?.bonusMonthsBp ?? null, historyIncreaseBp: history?.totalIncreaseBp ?? null,
@@ -161,8 +166,17 @@ export type DeskSummary = {
   plans: Record<'standard' | 'h', DeskPlanBudget>;
   /** The unit multiplier applied (value only), or null under branch factors. */
   multiplierBp: number | null;
-  lump: { perPersonCents: number; people: number; totalCents: number; mode: 'auto' | 'set' | 'withhold' };
+  lump: { perPersonCents: number; people: number; totalCents: number; mode: 'auto' | 'set' | 'withhold';
+    /** 251eb59b rev 2 — people paid a lump sum and the total, per plan, from the calculated budgets. */
+    byPlan?: Record<'standard' | 'h', { people: number; totalCents: number }> };
+  /** 251eb59b rev 2 — which plans pay a lump sum (absent or a missing plan: on), and whether this viewer may switch them. */
+  lumpPlans?: Record<'standard' | 'h', boolean>;
+  canSwitchLumpPlans?: boolean;
   blocks: number; warnings: number; flags: number;
+  /** 045cfc16 rev 2 — the review has salary ranges (Data Centre › Salary structure); without any, no New grade can be picked. */
+  rangesConfigured?: boolean;
+  /** 045cfc16 rev 2 — Group Rewards only: where "Refresh source records" is (the review set-up's Data step). */
+  sourceRefreshHref?: string | null;
 };
 export function deskSummary(v: RewardView): DeskSummary {
   // Counting people per category is display only; every amount is the calculated budget's.
@@ -179,9 +193,14 @@ export function deskSummary(v: RewardView): DeskSummary {
     plans: { standard: plan('standard'), h: plan('h') },
     multiplierBp: policy.bonusStructure === 'branch' ? null : policy.multiplierBp ?? v.suggestedMultiplierBp,
     lump: { perPersonCents: v.lumpUnitCents ?? v.suggestedLumpCents, people: v.budgets.standard.lumpCount + v.budgets.h.lumpCount,
-      totalCents: v.budgets.standard.lumpCents + v.budgets.h.lumpCents, mode: policy.lumpUnitCents == null ? 'auto' : policy.lumpUnitCents === 0 ? 'withhold' : 'set' },
+      totalCents: v.budgets.standard.lumpCents + v.budgets.h.lumpCents, mode: policy.lumpUnitCents == null ? 'auto' : policy.lumpUnitCents === 0 ? 'withhold' : 'set',
+      byPlan: { standard: { people: v.budgets.standard.lumpCount, totalCents: v.budgets.standard.lumpCents }, h: { people: v.budgets.h.lumpCount, totalCents: v.budgets.h.lumpCents } } },
+    lumpPlans: { standard: rewardLumpPlanOn(policy, 'standard'), h: rewardLumpPlanOn(policy, 'h') },
+    canSwitchLumpPlans: !!(v as { canSwitchLumpPlans?: boolean }).canSwitchLumpPlans,
     blocks: v.flags.filter(f => f.severity === 'block').length,
     warnings: v.flags.filter(f => f.severity === 'exception' || f.severity === 'warning').length,
     flags: v.flags.length,
+    rangesConfigured: Object.keys(policy.ranges ?? {}).length > 0,
+    sourceRefreshHref: v.roles.includes('gr') ? `/admin/rewards/review-setup/${encodeURIComponent(v.unit.id)}?step=data` : null,
   };
 }

@@ -581,6 +581,7 @@
     "inviteUser": "Invite a User",
     "users": "Users",
     "securityPermissions": "Security & Permissions",
+    "rolesUserGroups": "Role / User Groups",
     "functionAccess": "Function Access",
     "securityCenter": "Security Center",
     "aiManagementInventory": "AI inventory",
@@ -26189,7 +26190,7 @@
     "standardBonusCents": "Standard bonus",
     "increasesCents": "Individual increases",
     "reductionsCents": "Individual reductions",
-    "lumpCents": "Lump-sum tokens",
+    "lumpCents": "Lump sum",
     "bonusUsedCents": "Total used",
     "balanceCents": "Balance",
     "lumpSum": "Lump sum",
@@ -26277,7 +26278,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26784,7 +26785,12 @@
         "change": "Change",
         "perPerson": "Per person",
         "people": "People",
-        "total": "Total"
+        "total": "Total",
+        "bonusBudget": "Bonus budget",
+        "bonusBudgetHelp": "The lump sum is paid from the bonus pool.",
+        "lumpPlans": "Plan",
+        "planOff": "Off · no lump sum",
+        "lumpPlansLocked": "Only Group Rewards, the CTRO or HR Admin (Rewards) can switch a plan’s lump sum on or off."
       },
       "filters": {
         "label": "Quick filters",
@@ -27128,7 +27134,7 @@
       "noBonusMonths": "No bonus months are set up for this job grade.",
       "caseDecision": "Record the Group Rewards and PBP decision on this person’s PIP or ER mark.",
       "caseReason": "Give a reason for the PIP or ER mark decision.",
-      "promotionSteps": "A promotion must move up one to three job grades.",
+      "promotionSteps": "This promotion moves more grades up than Budgets & limits allows, or above its highest grade. Group Rewards checks it.",
       "promotionCase": "Write a business case of at least 30 characters for this promotion.",
       "promotionIneligible": "This person is not eligible for a promotion in the annual review.",
       "meritChanged": "Merit differs from the merit matrix.",
@@ -27157,7 +27163,10 @@
       "invalidGrade": "This person's job grade is not an active System Labels › Job Grade for this company. Fix it there; nothing is worked out for the person until then.",
       "outsideCalibration": "This promotion was nominated outside talent calibration. It travels with the pack as an exception.",
       "irErNotEligible": "Not eligible – IR / ER case",
-      "irErNominationRemoved": "Nomination removed – IR / ER case"
+      "irErNominationRemoved": "Nomination removed – IR / ER case",
+      "crossPlan": "Cross-plan promotion: a JG H person is nominated into a numbered grade. This year their increase comes from the JG H budget.",
+      "dataChanged": "Data changed since recommendation: check it (keep or edit) before submitting.",
+      "leftReview": "Left the review on {reason}"
     },
     "limitControlsOwned": "Limit Controls own these values for this reward year. They are read-only here and the review uses the Limit Controls version.",
     "offcycle": {
@@ -31149,12 +31158,15 @@
     "reasonHistoricalSchedule": "Historical work-schedule policy is unavailable for this company/date. HR must confirm the schedule; the current employer’s weekdays cannot be substituted."
   },
   "overtimePatterns": {
+    "quantityPricedInPayroll": "Priced in Payroll by the Pay Item",
     "noActiveAdminScope": "Select an active company you can administer in the company switcher to view and maintain Overtime Patterns.",
     "loadFailureTitle": "Overtime Patterns could not load",
     "loadFailureHelp": "Try again. If the problem continues, give support the reference below.",
     "retryLoad": "Try again",
     "supportReference": "Support reference: {reference}",
     "guided": {
+      "dayTypesNotPaid": "Overtime on a day type that is not ticked is not paid by this pattern.",
+      "quantityPayment": "Paid by quantity: the Pay Item's own setting in Payroll decides the money.",
       "comparisonAmount": "Comparison amount",
       "eligibilityConditions": "Eligibility Conditions",
       "advancedCondition": "Advanced condition formula",
@@ -31438,6 +31450,7 @@
       "moneyPerHour": "Money per hour"
     },
     "methods": {
+      "quantity": "Quantity to a Pay Item",
       "hourly": "Hourly rate",
       "flat": "Flat amount",
       "formula": "Configured formula"
@@ -31754,51 +31767,80 @@
     "legacyGroupGone": "The Schedule Group behind this pattern no longer exists, so its overtime bands cannot be edited. Earlier versions are kept.",
     "settingsTable": {
       "title": "Overtime Settings",
-      "help": "The same hour range table as Schedule Group > Overtime. Rows start at 0:00 and join up; a blank \"To\" has no limit. A blank rest/off day or public holiday rate uses the OT Rate.",
+      "help": "Ranges of a day's overtime minutes. The first range starts at 0, each range starts one minute after the previous range ends, and a blank \"To\" on the last range has no limit. Each day's overtime falls into exactly one range, and that range decides the rounding, the unit posted and the Pay Item. The same ranges apply to every day type ticked above.",
       "columns": {
-        "from": "From",
-        "to": "To",
-        "rate": "OT Rate",
-        "restRate": "Rest / off day rate",
-        "phRate": "PH rate",
+        "from": "From (minutes)",
+        "to": "To (minutes)",
         "rounding": "Rounding",
-        "roundTo": "Round to",
+        "roundTo": "Round to (minutes)",
+        "unit": "Convert unit",
+        "payItem": "Pay Item",
+        "remark": "Remark",
         "remove": "Remove row"
       },
       "aria": {
-        "from": "Row {row} from",
-        "to": "Row {row} to",
-        "rate": "Row {row} OT rate",
-        "restRate": "Row {row} rest or off day rate",
-        "phRate": "Row {row} public holiday rate",
+        "from": "Row {row} from minutes",
+        "to": "Row {row} to minutes",
         "rounding": "Row {row} rounding",
-        "roundTo": "Row {row} round to"
+        "roundTo": "Row {row} round to minutes",
+        "unit": "Row {row} convert unit",
+        "payItem": "Row {row} Pay Item",
+        "remark": "Row {row} remark"
       },
       "noLimit": "No limit",
-      "sameAsRate": "Same as OT Rate",
       "roundingModes": {
         "none": "No rounding",
         "down": "Round down",
         "up": "Round up"
       },
+      "units": {
+        "minutes": "Minutes",
+        "hours": "Hours",
+        "days": "Days"
+      },
+      "chooseUnit": "Choose a unit",
+      "choosePayItem": "Choose a Pay Item",
+      "unavailablePayItem": "Saved Pay Item (no longer offered)",
+      "optional": "Optional",
       "remove": "Remove",
       "addRow": "+ Add row",
-      "monthlyHours": "Hourly rate",
-      "hourlyBasis": "(Basic salary + fixed monthly allowance) ÷",
-      "hoursAMonth": "hours a month",
-      "earningItem": "Paid in Payroll as",
-      "chooseEarningItem": "Choose a payroll item",
+      "dayHours": "Hours in one day (only when a range uses Days)",
+      "hoursInADay": "hours",
+      "dayHoursHelp": "Days = rounded minutes ÷ (these hours × 60). The system never picks this number for you.",
+      "moneyFromPayItem": "The money comes from each Pay Item's own setting in Payroll (for example its rate per hour or per day). This table only decides how much time is posted, and in which unit.",
+      "noPayItems": "No active overtime Pay Item that pays by hours or by days applies to these companies yet. Set one up in Payroll > Pay Items first.",
       "problems": {
-        "rowsRequired": "Add at least one row.",
-        "firstFrom": "The first row starts at 0:00.",
-        "gap": "Each row starts where the previous row ends, and ends after it starts (h:mm).",
-        "openEnded": "The last row has a \"To\" time; overtime beyond it is held for review. Leave the last \"To\" blank for no limit.",
-        "rate": "Rates are numbers from 0 to 99.99 with at most two decimals.",
-        "roundTo": "Enter a Round to time (h:mm) for rows that round.",
-        "monthlyHours": "Enter the monthly hours the hourly rate divides by (for example 208). The system never picks it for you.",
-        "earningItem": "Choose the payroll item the overtime is paid as."
+        "rowsRequired": "Add at least one range.",
+        "whole": "From, To and Round to are whole numbers of minutes.",
+        "firstFrom": "The first range starts at 0.",
+        "gap": "Each range starts one minute after the previous range ends, with no gaps or overlaps.",
+        "order": "A range's To is not less than its From.",
+        "openEnded": "The last range has a \"To\" value; overtime beyond it is held for review. Leave the last \"To\" blank for no limit.",
+        "roundTo": "Enter a Round to of more than 0 minutes for ranges that round.",
+        "unit": "Choose a Convert unit for every range.",
+        "earningItem": "Choose the Pay Item for every range.",
+        "dayHours": "Enter the hours in one day (more than 0 and at most 24) when a range uses Days.",
+        "remark": "A remark has at most 500 characters."
       },
-      "custom": "These saved settings use options the table cannot show (for example a formula, flat amount, time bands or caps). They are kept exactly as saved and shown read-only."
+      "custom": "These saved settings use options the table cannot show (for example a formula, flat amount, time bands or caps). They are kept exactly as saved and shown read-only.",
+      "posting": {
+        "title": "How a day's overtime is posted",
+        "help": "Try a day's overtime minutes and day type to see which range applies, the minutes after rounding, the quantity posted and the Pay Item. Payroll prices the exact quantity with the Pay Item's own setting.",
+        "minutes": "Overtime minutes",
+        "dayType": "Day type",
+        "notIncluded": "This day type is not ticked, so this pattern does not pay its overtime.",
+        "incomplete": "Complete the Overtime Settings table to see the result.",
+        "range": "Range",
+        "rangeValue": "{from} to {to}",
+        "noLimit": "no limit",
+        "rounded": "Minutes after rounding",
+        "roundedValue": "{minutes} minutes",
+        "quantity": "Quantity posted",
+        "payItem": "Pay Item",
+        "nothingPosted": "Nothing posted",
+        "unavailablePayItem": "Saved Pay Item (no longer offered)",
+        "noPayItem": "No Pay Item chosen"
+      }
     },
     "eligibilityStep": {
       "companies": "Companies *",
@@ -31862,8 +31904,8 @@
       "noEmployees": "No employees match yet.",
       "nextPage": "Next page",
       "customSettings": "Saved settings (read-only)",
-      "settingsRow": "{from}-{to} at {rate} (rest/off {rest}, PH {ph})",
-      "hourlyBasis": "hourly rate ÷ {hours} hours a month",
+      "settingsRow": "{from}-{to} minutes: {unit} to {item}",
+      "dayBasis": "one day = {hours} hours",
       "unsaved": "There are unsaved changes. Save the draft before switching it on.",
       "noCompanies": "Choose at least one company in Eligibility.",
       "noFrom": "Choose the Applies from date in Eligibility.",
@@ -33346,6 +33388,102 @@
       "failed": "The calendar could not be saved. Review the dates and try again."
     }
   },
+  "accessRoles": {
+    "title": "Role / User Groups",
+    "description": "Each role controls what its users can do. Changes are previewed before they apply, and you can only grant authority you hold.",
+    "viewTitle": "View role",
+    "editTitle": "Edit role",
+    "backToRoles": "Back to Role / User Groups",
+    "search": "Search roles",
+    "statusFilter": "Status",
+    "status": {
+      "active": "Active",
+      "retired": "Deleted",
+      "all": "All"
+    },
+    "newRole": "New role name",
+    "createRole": "Create role",
+    "tableLabel": "Role / User Groups table",
+    "columns": {
+      "name": "Role name",
+      "type": "Type",
+      "permissions": "Permissions",
+      "assigned": "Assigned users",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "kind": {
+      "protected": "Protected",
+      "builtIn": "Default role",
+      "custom": "Custom role",
+      "unknown": "Role"
+    },
+    "view": "View",
+    "edit": "Edit",
+    "delete": "Delete",
+    "done": "Done editing",
+    "deleteAssigned": "Remove every assigned user before deleting this role.",
+    "deleteBuiltIn": "Default and protected roles cannot be deleted.",
+    "noRoles": "No roles match your search.",
+    "unavailable": "Unavailable",
+    "saved": "Change saved.",
+    "errors": {
+      "assigned": "This role is still assigned to users. Remove them before deleting the role.",
+      "builtIn": "Default roles cannot be deleted.",
+      "requiresView": "Add, Edit and Delete need View for the same area and company scope. Tick View as well."
+    },
+    "builtInHelp": "This default role keeps its members from Users & roles. You can change its permissions and add more users here.",
+    "details": "Role details",
+    "matrix": {
+      "title": "Permissions",
+      "area": "Module / sub-menu",
+      "allActions": "All actions",
+      "notAvailable": "Not available",
+      "notYetAvailable": "Not available yet",
+      "selectAll": "Select all",
+      "clearAll": "Deselect all",
+      "hierarchy": "Edit and Delete need View for the same area. Ticking a write permission also ticks View; clearing View clears the writes that depend on it.",
+      "otherModules": "Areas without tickboxes keep their existing role rules. See",
+      "functionAccess": "Function Access",
+      "otherScopes": "{count, plural, one {# permission applies to another company scope. Choose that company to review it.} other {# permissions apply to other company scopes. Choose a company to review them.}}",
+      "actions": {
+        "view": "View",
+        "add": "Add",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "modules": {
+        "securityCenter": "Security Center",
+        "people": "People",
+        "lifecycle": "Employee Lifecycle"
+      },
+      "rows": {
+        "securityPermissions": "Security & Permissions",
+        "employeeRecords": "Personnel Management (employee records)",
+        "movementHistory": "Movement history",
+        "profileReview": "Employee Change Request review",
+        "probation": "Probation"
+      },
+      "help": {
+        "intro": "Only actions the system enforces can be ticked. The company scope applies to company-level permissions.",
+        "securityPermissions": "Manage roles, permissions and user assignment. Customer-wide.",
+        "employeeRecords": "View and maintain employee records in the chosen companies.",
+        "movementHistory": "Delete recorded movement events. Needs Edit on employee records.",
+        "profileReview": "Decide eligible profile change requests.",
+        "probation": "Configure Probation for all entitled companies. Customer-wide."
+      }
+    },
+    "members": {
+      "title": "Assigned users",
+      "help": "Users from a role assignment are managed in Users & roles. Users added here hold this role for the chosen company scope.",
+      "source": "Source",
+      "direct": "Assigned here",
+      "none": "No users are assigned to this role.",
+      "choose": "Choose a user",
+      "add": "Preview adding user",
+      "remove": "Preview removing user"
+    }
+  },
   "accessConfiguration": {
     "title": "Security & permissions",
     "description": "Manage supported group and individual permissions, with a preview before each change.",
@@ -33412,7 +33550,10 @@
       "unsupported": "This permission is not available for configuration here.",
       "ceiling": "You cannot make this change within your current permission scope.",
       "lastAdministrator": "Keep an active System Administrator who can manage access. Add a replacement before removing this access.",
-      "system": "The change could not be completed. Reload access before trying again."
+      "system": "The change could not be completed. Reload access before trying again.",
+      "assigned": "This role is still assigned to users. Remove them before deleting the role.",
+      "builtIn": "Default roles cannot be deleted.",
+      "requiresView": "Add, Edit and Delete need View for the same area and company scope. Tick View as well."
     },
     "inactive": "Inactive",
     "capabilities": {
@@ -36757,6 +36898,10 @@
     "permissions": {
       "title": "Security & Permissions",
       "description": "Configure access rules, protected groups and permissions."
+    },
+    "roles": {
+      "title": "Role / User Groups",
+      "description": "List roles, configure their View, Add, Edit and Delete permissions and assign users."
     },
     "functions": {
       "title": "Function Access",
@@ -41836,6 +41981,15 @@
       "dataState": "Data state",
       "dataUsing": "Using data as at",
       "dataUpdated": "People changed by the 31 Dec data"
+    },
+    "reminders": {
+      "title": "Cycle timeline reminders",
+      "range": "{from} – {to}",
+      "overdue": "Overdue",
+      "kinds": {
+        "activity": "Activity",
+        "milestone": "Milestone"
+      }
     }
   },
   "rewardDeskBudgets": {
@@ -42018,7 +42172,7 @@
       },
       "promotion": {
         "title": "Promotion pool · {promotion}%",
-        "what": "Standard {increment}% of own salary on top of merit. Moves 1 to {maxGrades} grades up; JG 12→13 and 16→17 are Upgrading. Any % other than {increment}% is an exception. Nominations are made on the person’s card in Team Review, not uploaded. An employee with an active IR / ER case can’t be nominated; any calibration nomination is removed and flagged.",
+        "what": "Standard {increment}% of own salary on top of merit. Any higher active grade in System Labels › Job Grade can be chosen, in rank order; JG H staff can be nominated into executive grades (a cross-plan exception, paid from the JG H budget this year). More than {maxGrades} grades up is an exception for Group Rewards. JG 12→13 and 16→17 are Upgrading. Any % other than {increment}% is an exception. Nominations are made on the person’s card in Team Review, not uploaded. An employee with an active IR / ER case can’t be nominated; any calibration nomination is removed and flagged.",
         "limit": "Cannot exceed {promotion}% of payroll"
       },
       "adhoc": {
@@ -49659,7 +49813,8 @@
         "issue": "{count, plural, one {# PPCH bonus-eligible employee} other {# PPCH bonus-eligible employees}} without a YER Branch or segment",
         "okOf": "{total, number} of {total, plural, one {# PPCH bonus-eligible employee has} other {# PPCH bonus-eligible employees have}} a YER Branch and a segment",
         "issueOf": "{count, number} of {total, plural, one {# PPCH bonus-eligible employee is} other {# PPCH bonus-eligible employees are}} without a YER Branch or segment",
-        "na": "Not applicable – no PPCH companies in this cycle"
+        "na": "Not applicable – no PPCH companies in this cycle",
+        "ppchMissing": "{count, plural, one {# PPCH company is} other {# PPCH companies are}} missing the YER Branch upload or branch ratings"
       },
       "D06": {
         "issue": "{count, plural, one {# nomination} other {# nominations}} missing a business case or a required successor",
@@ -49720,6 +49875,11 @@
       "D04": {
         "ok": "{count, plural, one {# IR / ER case} other {# IR / ER cases}} recorded for {year}, all before the PIP / IR / ER decision date",
         "late": "{count, number} of {total, plural, one {# IR / ER case was} other {# IR / ER cases were}} recorded after the PIP / IR / ER decision date ({date})"
+      },
+      "D01": {
+        "issueOf": "{count, number} of {total, plural, one {# review differs} other {# reviews differ}} from Employee Core at the last check, or not checked yet",
+        "okOf": "{total, number} of {total, plural, one {# review matches} other {# reviews match}} Employee Core headcount at the last check",
+        "issue": "{count, plural, one {# review differs} other {# reviews differ}} from Employee Core headcount at the last check, or not checked yet"
       }
     },
     "roles": {
@@ -49835,7 +49995,34 @@
     "titleYear": "Cycle readiness · Reward year {year}",
     "rewardYear": "Reward year",
     "yearOption": "Reward year {year}",
-    "overdue": "Overdue"
+    "overdue": "Overdue",
+    "timeline": {
+      "title": "Timeline items",
+      "link": "Edit on Organisation & route",
+      "columns": {
+        "item": "Item",
+        "kind": "Type",
+        "owner": "Owner role",
+        "dates": "Dates",
+        "status": "Status"
+      },
+      "kinds": {
+        "activity": "Activity",
+        "milestone": "Milestone"
+      },
+      "done": "Done",
+      "planned": "Planned",
+      "none": "No activities or milestones yet. Add them on the Organisation & route timeline.",
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
+    }
   },
   "rewardOrganisation": {
     "title": "Organisation & route",
@@ -49874,13 +50061,13 @@
     "forecastShown": "9+3 forecast {value} until the actual is entered",
     "achievedOverTarget": "achieved ÷ target",
     "structure": {
-      "standard": "Standard",
-      "branch": "Branch factors"
+      "standard": "Standard matrix",
+      "branch": "PPCH structure"
     },
     "coreMismatch": "Employee Core: {unit}",
     "coreMissing": "Not in the Group structure",
     "coreLink": "Open the Group structure",
-    "tableNote": "Company CEO, BU CEO and PBP are picked from active employees in the Employee Core module. Sign-in rights still come from the Access page (shown under each pick). Moving a company to another business unit moves its approval to that BU's CEO. The bonus structure follows the bonus library of the company's review plan.",
+    "tableNote": "Company CEO and BU CEO are picked from active employees in the Employee Core module and become the approvers on the route for that company. Companies and Business Units come from the Group structure.",
     "route": {
       "title": "Year-end approval route · timeline",
       "windowOpens": "Window opens {date}",
@@ -49914,18 +50101,91 @@
           "what": "Pay on payroll date"
         }
       },
-      "earlier": "{step} due one day earlier",
-      "later": "{step} due one day later",
-      "dueDate": "{step} due date",
-      "payrollDate": "{step} payroll date",
-      "drag": "Drag to change the due date",
       "today": "Today · {date}",
       "barTitle": "{from} → {to} · {days} days",
-      "due": "Due {date}",
-      "pay": "Pay {date}",
-      "helpEdit": "Drag the end of a bar, use ◀ ▶, or pick a date to move a due date. A step cannot end before the one ahead of it.",
-      "help": "Any step after the Company CEO can return the pack with a reason. The same dates show on the Eligibility & dates tab.",
-      "datesLink": "Open Eligibility & dates"
+      "helpEdit": "Drag either end of a bar, or type the dates. Items may overlap; a step that ends before the one ahead of it, or after the payroll date, shows a warning.",
+      "help": "Approval steps still pass each pack along one at a time. Any step after the Company CEO can return the pack with a reason. The same dates show on the Eligibility & dates tab.",
+      "datesLink": "Open Eligibility & dates",
+      "scopeUnit": "Business Unit: {unit}",
+      "unitNote": "Cycle dates, with the items for {unit} and for all companies.",
+      "snapshot": "Data snapshot (31 Dec)",
+      "snapshotHelp": "Fixed · review data is taken as at 31 December",
+      "add": "+ Add item",
+      "addSave": "Add item",
+      "copy": "Copy from last year",
+      "copyConfirm": "Copy last year's ({year}) items and step dates to this cycle, each moved on by one year?",
+      "copyName": "{name} (copy)",
+      "downloadPdf": "Download PDF",
+      "downloadXlsx": "Download Excel",
+      "renameStep": "Name for {step}",
+      "renameHelp": "Leave blank for the usual name. Home, Approvals and notifications keep the usual step names.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "columns": {
+        "item": "Item",
+        "start": "Start",
+        "end": "End",
+        "days": "Days"
+      },
+      "moveUp": "Move {item} up",
+      "moveDown": "Move {item} down",
+      "kinds": {
+        "step": "Approval step",
+        "activity": "Activity",
+        "milestone": "Milestone"
+      },
+      "appliesAll": "All companies",
+      "appliesUnits": "Business Units",
+      "appliesCompanies": "Companies",
+      "warnings": {
+        "beforePrevious": "Ends before the step ahead of it",
+        "afterPayroll": "Ends after the payroll date"
+      },
+      "overdue": "Overdue",
+      "days": "{days}d",
+      "dragStart": "Drag to change the start date",
+      "dragEnd": "Drag to change the end date",
+      "startFor": "Start date of {item}",
+      "endFor": "End date of {item}",
+      "rename": "Rename",
+      "markDone": "Mark done",
+      "markNotDone": "Mark not done",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "deleteConfirm": "Delete {item}? The change stays in Activity.",
+      "done": "Done",
+      "noOwner": "No owner role (reminds nobody)",
+      "fields": {
+        "name": "Name",
+        "kind": "Type",
+        "owner": "Owner role",
+        "start": "Start",
+        "end": "End",
+        "date": "Date",
+        "applies": "Applies to",
+        "note": "Note"
+      },
+      "ownerHelp": "People holding the owner role see the item on Home from 7 days before it starts until it is marked done.",
+      "errors": {
+        "failed": "That change was not saved. Try again.",
+        "startAfterEnd": "The start date must be on or before the end date.",
+        "stepOrder": "The approval steps keep their route order.",
+        "name": "Give the item a name.",
+        "stepFixed": "An approval step cannot be deleted.",
+        "hasItems": "This cycle already has its own items, so last year was not copied.",
+        "noPrevious": "There is no previous reward year to copy.",
+        "tooMany": "A cycle can have at most 200 items."
+      },
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
     },
     "grades": {
       "title": "Grade thresholds",
@@ -49953,7 +50213,8 @@
       "caseAfterBu": "The PIP and IR / ER date must be before the Company CEO due date{date}.",
       "routeOrder": "A step cannot end before the one ahead of it{date}.",
       "returnedOrder": "The resubmission date must be after the Company CEO due date.",
-      "grade": "Choose a job grade."
+      "grade": "Choose a job grade.",
+      "startAfterEnd": "A step cannot start after it ends{date}."
     },
     "errors": {
       "forbidden": "Only Group Rewards can change Organisation & route.",
@@ -49963,7 +50224,9 @@
       "locked": "PAT figures are locked once an affected review reaches Executive Chairman approval.",
       "failed": "That change was not saved. Try again.",
       "replacement": "Add a replacement first: an open review would be left without this role. Name another person instead of clearing this one.",
-      "unavailable": "This review can no longer move to the new Business Unit."
+      "unavailable": "This review can no longer move to the new Business Unit.",
+      "structure": "This company's review is priced on its bonus library's structure. Change the library on Review Plans first.",
+      "self": "You cannot name yourself. Ask another Group Rewards administrator."
     },
     "toast": {
       "saved": "Saved"
@@ -50019,6 +50282,39 @@
         "since": "since {date}"
       },
       "noBusinessUnit": "No Business Unit"
+    },
+    "grid": {
+      "title": "Companies",
+      "count": "{companies, plural, one {# company} other {# companies}} in {units, plural, one {# Business Unit} other {# Business Units}}",
+      "attention": "{count, plural, one {# needs attention} other {# need attention}}",
+      "search": "Search company, CEO or employee ID",
+      "unitFilter": "Business Unit",
+      "allUnits": "All Business Units",
+      "missingOnly": "Missing only",
+      "importExport": "Import / Export PAT",
+      "versions": "Versions",
+      "groupCount": "{count, plural, one {# company} other {# companies}}",
+      "noRows": "No company matches the filters.",
+      "note": "PAT achievement % = PAT achieved ÷ PAT target × 100, 2 decimals, worked out by the system. PAT figures are shown only to Group Rewards, HR Admin, CTRO and the Executive Chairman. PBPs are given their companies in Access › Users.",
+      "discard": "Discard",
+      "save": "Save changes ({count})",
+      "confirmTitle": "Save {count, plural, one {# change} other {# changes}}?",
+      "confirmHelp": "{count, plural, one {# review is} other {# reviews are}} already on the approval route. They will be recalculated and the person currently holding each review is told.",
+      "stage": "now at {stage}",
+      "reason": "Reason (recorded in Activity)",
+      "back": "Back",
+      "confirm": "Save changes",
+      "enterTarget": "Enter target",
+      "enterAchieved": "Enter achieved",
+      "targetMissing": "PAT target missing",
+      "needsUnit": "Needs a Business Unit first",
+      "appliesToUnit": "Applies to all companies in {unit}",
+      "notAssigned": "Not assigned",
+      "setOnOrganization": "set in the Group structure",
+      "structureFor": "Bonus structure for {company}",
+      "multiplierFixed": "Multiplier fixed at 1.00",
+      "branchNeeded": "YER Branch and branch ratings needed – see Cycle readiness",
+      "pickerSearch": "Name or employee ID"
     }
   },
   "rewardEligibility": {
@@ -50137,7 +50433,8 @@
       "routeOrder": "Must be after the step ahead of it{date}.",
       "returnedOrder": "Must be after the Company CEO due date.",
       "grade": "Choose a job grade.",
-      "windowAfterBu": "Must be before the Company CEO due date{date}."
+      "windowAfterBu": "Must be before the Company CEO due date{date}.",
+      "startAfterEnd": "Must be on or before the step's end date{date}."
     },
     "errors": {
       "forbidden": "Only Group Rewards can change Eligibility & dates.",
@@ -50314,9 +50611,14 @@
         "currentBasic": "Current basic",
         "promotion": "Promotion %",
         "special": "Special adjustment",
-        "bonus": "Bonus"
+        "bonus": "Bonus",
+        "lump": "Lump sum"
       },
-      "howToRead": "How to read this table"
+      "howToRead": "How to read this table",
+      "invalidGradeArchived": "JG {grade} is archived in System Labels › Job Grade. Nothing is worked out for this person until the review takes their current grade (Refresh source records) or the grade is restored there.",
+      "invalidGradeScope": "JG {grade} is not available for this company in System Labels › Job Grade. Nothing is worked out for this person until it is made available there or the review takes another grade.",
+      "invalidGradeRefresh": "Refresh source records",
+      "noRanges": "This review has no salary ranges, so no New grade can be picked yet. Group Rewards sets them up in Data Centre › Salary structure."
     },
     "chips": {
       "all": "All",
@@ -50430,8 +50732,45 @@
       "joined": "joined",
       "left": "left",
       "hidden": "{count, plural, one {# more person} other {# more people}} changed whom you cannot see on this review.",
-      "help": "Figures are worked out by the same calculation as the review. People changed stay marked \"Changed in 31 Dec data\".",
-      "personTag": "Changed in 31 Dec data"
+      "help": "Figures are worked out by the same calculation as the review. People changed stay marked \"Updated from Employee Core\".",
+      "personTag": "Updated from Employee Core",
+      "titleSync": "Employee data updated – {added} added · {updated} updated · {left} left the review",
+      "lineNightly": "Nightly update from Employee Core, data as at {date}, on {at}. Recommendations already entered are kept.",
+      "lineRequest": "Refresh data brought in the data as at {date} on {at}. Recommendations already entered are kept.",
+      "lineCatchup": "Back-dated corrections up to {date} came in on {at}. Recommendations already entered are kept.",
+      "lineCorrectionToday": "A correction with a reason brought in the data as at {date} on {at} (see Activity). The earlier data is kept.",
+      "uncheckedTag": "Data changed since recommendation",
+      "uncheckedHelp": "The grade, salary or company changed after the recommendation was entered. Check it and keep it, or edit it, before the review is submitted.",
+      "keep": "Checked – keep recommendation",
+      "newTag": "New"
+    },
+    "sync": {
+      "lastSynced": "Last synced: {at} (Malaysia time)",
+      "notSynced": "Not synced from Employee Core yet",
+      "provisional": "Provisional (as at {date})",
+      "final": "Final snapshot – {date}",
+      "legacy": "Data as reviewed",
+      "refresh": "Refresh data",
+      "updating": "Updating…",
+      "busyHelp": "Bringing this company up to date from Employee Core. This usually takes about a minute.",
+      "fresh": "Already up to date (checked {at}).",
+      "failed": "The last refresh could not finish. Try again.",
+      "correctTitle": "Correct this review's data",
+      "correctAsOf": "Changes from Employee Core, data as at {date}:",
+      "correctNothing": "No changes: the review already matches Employee Core.",
+      "correctApply": "Apply the changes",
+      "cancel": "Cancel",
+      "correctedToast": "{count, plural, one {# person} other {# people}} updated from Employee Core.",
+      "listedToast": "Approved for payroll, so nothing was changed: {count, plural, one {# difference} other {# differences}} listed in Data Centre."
+    },
+    "left": {
+      "title": "Left the review ({count})",
+      "help": "Nothing is paid or counted in the budget for these people. Their earlier recommendation stays on record.",
+      "reason": {
+        "terminated": "Left the company on {date}",
+        "moved": "Moved out on {date}",
+        "deleted": "Record deleted in Employee Core ({date})"
+      }
     }
   },
   "rewardApprovals": {
@@ -50632,7 +50971,8 @@
       "reason": "Business case",
       "note": "Note",
       "erDecision": "ER mark decision",
-      "pipDecision": "PIP case"
+      "pipDecision": "PIP case",
+      "currentGrade": "Current grade"
     },
     "case": {
       "erDecision": {
@@ -51604,10 +51944,10 @@
         "reason": "Reason for the upload",
         "save": "Save {count, plural, one {# row} other {# rows}}",
         "job": {
-         "running": "Saving your upload {file}: {done, number} of {total, number} parts saved. Reload to see the latest.",
-         "completed": "Your last upload ({file}) was saved: {added, number} added, {updated, number} updated, {rejected, number} rejected.",
-         "failed": "Your last upload ({file}) could not finish: {error}",
-         "cancelled": "Your last upload ({file}) was stopped. Rows already saved are kept."
+          "running": "Saving your upload {file}: {done, number} of {total, number} parts saved. Reload to see the latest.",
+          "completed": "Your last upload ({file}) was saved: {added, number} added, {updated, number} updated, {rejected, number} rejected.",
+          "failed": "Your last upload ({file}) could not finish: {error}",
+          "cancelled": "Your last upload ({file}) was stopped. Rows already saved are kept."
         }
       },
       "errors": {

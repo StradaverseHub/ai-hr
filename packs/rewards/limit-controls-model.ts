@@ -46,8 +46,8 @@ export const rewardLimitDefinitions=[
  d({key:'increase.withoutPromotion',area:'person',unit:'percent',appliesTo:'all',value:1000,type:'warning',valueEditable:true,typeEditable:true,min:0,max:100000}),
  d({key:'increase.withPromotion',area:'person',unit:'percent',appliesTo:'all',value:3000,type:'warning',valueEditable:true,typeEditable:true,min:0,max:100000}),
  d({key:'promotion.increment',area:'person',unit:'percent',appliesTo:'all',value:1000,type:'exception',valueEditable:true,typeEditable:true,min:0,max:10000}),
- d({key:'promotion.maxGrades',area:'person',unit:'grades',appliesTo:'all',value:3,type:'block',valueEditable:true,typeEditable:true,min:1,max:11}),
- d({key:'promotion.maxGrade',area:'person',unit:'grade',appliesTo:'all',value:23,type:'block',valueEditable:true,typeEditable:true,min:12,max:23}),
+ d({key:'promotion.maxGrades',area:'person',unit:'grades',appliesTo:'all',value:3,type:'exception',valueEditable:true,typeEditable:true,min:1,max:11}),
+ d({key:'promotion.maxGrade',area:'person',unit:'grade',appliesTo:'all',value:23,type:'exception',valueEditable:true,typeEditable:true,min:12,max:23}),
  // Board ce856fee (v42 Budgets & limits): a promotion from this current job grade or above needs a named successor;
  // optional below. The Team Review company form (board 6cf6ad1c) enforces it; this owner keeps the value.
  d({key:'promotion.successorFrom',area:'person',unit:'grade',appliesTo:'all',value:16,type:'block',valueEditable:true,typeEditable:false,min:1,max:23}),

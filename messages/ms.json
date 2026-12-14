@@ -581,6 +581,7 @@
     "inviteUser": "Jemput Pengguna",
     "users": "Pengguna",
     "securityPermissions": "Keselamatan & Kebenaran",
+    "rolesUserGroups": "Peranan / Kumpulan Pengguna",
     "functionAccess": "Akses Fungsi",
     "securityCenter": "Pusat Keselamatan",
     "aiManagementInventory": "Inventori AI",
@@ -26189,7 +26190,7 @@
     "standardBonusCents": "Standard bonus",
     "increasesCents": "Individual increases",
     "reductionsCents": "Individual reductions",
-    "lumpCents": "Lump-sum tokens",
+    "lumpCents": "Bayaran sekali gus",
     "bonusUsedCents": "Total used",
     "balanceCents": "Balance",
     "lumpSum": "Bayaran sekali gus",
@@ -26277,7 +26278,7 @@
     "ruleBonus": "Bonus utilisation equals standard bonus plus individual increases, less individual reductions, plus lump sums. Spending above 100% blocks approval, including positive spending against a zero budget. Less than 80% utilisation raises a warning.",
     "ruleEC": "EC direct reports have their own discretionary plan. Only Group Rewards, CTRO and Executive Chairman may see their line items. The 7% salary reference is advisory and does not block.",
     "ruleExemption": "A documented BU exemption lifts budget caps only. Eligibility, individual review thresholds and the approval route still apply.",
-    "ruleLump": "Lump-sum tokens apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
+    "ruleLump": "Lump sums apply outside the standard bonus run, excluding IR / ER cases, senior leadership and EC direct reports. The default suggestion uses the full remaining balance, rounded down in MYR 50 steps. Group Rewards may configure the balance share, optional cap and rounding.",
     "rulePrivacy": "A user cannot view their own reward. Company CEOs cannot view BU CEO direct reports. The prototype’s inclusion of BG direct reports in unit totals is preserved; those totals may permit inference for small groups.",
     "ruleApproval": "Every unit follows the named approval route. Any change requires a return to draft and invalidates previous approvals. All checks are calculated on the full roster, including records hidden from the reviewer.",
     "rulePosting": "Rewards never calculates statutory deductions. Approved awards enter the existing salary and payroll services. Salary snapshots are checked again at posting; a failed employee or payroll write rolls back the whole unit.",
@@ -26784,7 +26785,12 @@
         "change": "Ubah",
         "perPerson": "Setiap orang",
         "people": "Orang",
-        "total": "Jumlah"
+        "total": "Jumlah",
+        "bonusBudget": "Bajet bonus",
+        "bonusBudgetHelp": "Bayaran sekali gus dibayar daripada kumpulan bonus.",
+        "lumpPlans": "Pelan",
+        "planOff": "Tutup · tiada bayaran sekali gus",
+        "lumpPlansLocked": "Hanya Group Rewards, CTRO atau HR Admin (Rewards) boleh menghidupkan atau mematikan bayaran sekali gus sesuatu pelan."
       },
       "filters": {
         "label": "Penapis pantas",
@@ -27128,7 +27134,7 @@
       "noBonusMonths": "Tiada bulan bonus ditetapkan untuk gred jawatan ini.",
       "caseDecision": "Rekodkan keputusan Group Rewards dan PBP tentang PIP atau tanda ER orang ini.",
       "caseReason": "Berikan sebab bagi keputusan PIP atau tanda ER.",
-      "promotionSteps": "Kenaikan pangkat mesti naik satu hingga tiga gred jawatan.",
+      "promotionSteps": "Kenaikan pangkat ini naik lebih banyak gred daripada yang dibenarkan oleh Bajet & had, atau melebihi gred tertingginya. Group Rewards menyemaknya.",
       "promotionCase": "Tulis kes perniagaan sekurang-kurangnya 30 aksara untuk kenaikan pangkat ini.",
       "promotionIneligible": "Orang ini tidak layak untuk kenaikan pangkat dalam semakan tahunan.",
       "meritChanged": "Merit berbeza daripada matriks merit.",
@@ -27157,7 +27163,10 @@
       "invalidGrade": "Gred kerja orang ini bukan Gred Kerja aktif dalam System Labels › Job Grade bagi syarikat ini. Betulkan di sana; tiada apa-apa dikira untuk orang ini sehingga itu.",
       "outsideCalibration": "Kenaikan pangkat ini dicalonkan di luar kalibrasi bakat. Ia dibawa bersama pek sebagai pengecualian.",
       "irErNotEligible": "Tidak layak – kes IR / ER",
-      "irErNominationRemoved": "Pencalonan dibuang – kes IR / ER"
+      "irErNominationRemoved": "Pencalonan dibuang – kes IR / ER",
+      "crossPlan": "Kenaikan pangkat merentas pelan: individu JG H dicalonkan ke gred bernombor. Tahun ini kenaikan mereka datang daripada bajet JG H.",
+      "dataChanged": "Data berubah sejak cadangan: semak (kekalkan atau sunting) sebelum menghantar.",
+      "leftReview": "Keluar daripada semakan pada {reason}"
     },
     "limitControlsOwned": "Kawalan Had memiliki nilai ini bagi tahun ganjaran ini. Nilai ini baca sahaja di sini dan semakan menggunakan versi Kawalan Had.",
     "offcycle": {
@@ -31149,12 +31158,15 @@
     "reasonHistoricalSchedule": "Polisi jadual kerja sejarah tidak tersedia untuk syarikat/tarikh ini. HR mesti mengesahkan jadual; hari kerja majikan semasa tidak boleh digunakan sebagai ganti."
   },
   "overtimePatterns": {
+    "quantityPricedInPayroll": "Dinilai dalam Gaji oleh Item Gaji",
     "noActiveAdminScope": "Pilih syarikat aktif yang boleh anda tadbir dalam pemilih syarikat untuk melihat dan menyelenggara Corak Kerja Lebih Masa.",
     "loadFailureTitle": "Corak Kerja Lebih Masa tidak dapat dimuatkan",
     "loadFailureHelp": "Cuba lagi. Jika masalah berterusan, berikan rujukan di bawah kepada sokongan.",
     "retryLoad": "Cuba lagi",
     "supportReference": "Rujukan sokongan: {reference}",
     "guided": {
+      "dayTypesNotPaid": "Kerja lebih masa pada jenis hari yang tidak ditanda tidak dibayar oleh corak ini.",
+      "quantityPayment": "Dibayar mengikut kuantiti: tetapan Item Gaji dalam Gaji menentukan jumlah wang.",
       "comparisonAmount": "Amaun perbandingan",
       "eligibilityConditions": "Syarat Kelayakan",
       "advancedCondition": "Formula syarat lanjutan",
@@ -31438,6 +31450,7 @@
       "moneyPerHour": "Wang sejam"
     },
     "methods": {
+      "quantity": "Kuantiti ke Item Gaji",
       "hourly": "Kadar sejam",
       "flat": "Amaun tetap",
       "formula": "Formula dikonfigurasi"
@@ -31754,51 +31767,80 @@
     "legacyGroupGone": "Kumpulan Jadual bagi corak ini tidak lagi wujud, jadi jalur kerja lebih masanya tidak boleh disunting. Versi terdahulu disimpan.",
     "settingsTable": {
       "title": "Tetapan Kerja Lebih Masa",
-      "help": "Jadual julat jam yang sama seperti Kumpulan Jadual > Kerja Lebih Masa. Baris bermula pada 0:00 dan bersambung; \"Hingga\" yang kosong bermakna tiada had. Kadar hari rehat/cuti atau cuti umum yang kosong menggunakan Kadar OT.",
+      "help": "Julat minit kerja lebih masa sehari. Julat pertama bermula pada 0, setiap julat bermula satu minit selepas julat sebelumnya tamat, dan \"Hingga\" yang kosong pada julat terakhir tiada had. Kerja lebih masa setiap hari jatuh ke dalam satu julat sahaja, dan julat itu menentukan pembundaran, unit yang dipos dan Item Gaji. Julat yang sama digunakan untuk setiap jenis hari yang ditanda di atas.",
       "columns": {
-        "from": "Dari",
-        "to": "Hingga",
-        "rate": "Kadar OT",
-        "restRate": "Kadar hari rehat / cuti",
-        "phRate": "Kadar PH",
+        "from": "Dari (minit)",
+        "to": "Hingga (minit)",
         "rounding": "Pembundaran",
-        "roundTo": "Bundarkan kepada",
+        "roundTo": "Bundarkan kepada (minit)",
+        "unit": "Tukar unit",
+        "payItem": "Item Gaji",
+        "remark": "Catatan",
         "remove": "Buang baris"
       },
       "aria": {
-        "from": "Baris {row} dari",
-        "to": "Baris {row} hingga",
-        "rate": "Baris {row} kadar OT",
-        "restRate": "Baris {row} kadar hari rehat atau cuti",
-        "phRate": "Baris {row} kadar cuti umum",
+        "from": "Baris {row} dari minit",
+        "to": "Baris {row} hingga minit",
         "rounding": "Baris {row} pembundaran",
-        "roundTo": "Baris {row} bundarkan kepada"
+        "roundTo": "Baris {row} bundarkan kepada minit",
+        "unit": "Baris {row} tukar unit",
+        "payItem": "Baris {row} Item Gaji",
+        "remark": "Baris {row} catatan"
       },
       "noLimit": "Tiada had",
-      "sameAsRate": "Sama seperti Kadar OT",
       "roundingModes": {
         "none": "Tiada pembundaran",
         "down": "Bundar ke bawah",
         "up": "Bundar ke atas"
       },
+      "units": {
+        "minutes": "Minit",
+        "hours": "Jam",
+        "days": "Hari"
+      },
+      "chooseUnit": "Pilih unit",
+      "choosePayItem": "Pilih Item Gaji",
+      "unavailablePayItem": "Item Gaji tersimpan (tidak lagi ditawarkan)",
+      "optional": "Pilihan",
       "remove": "Buang",
       "addRow": "+ Tambah baris",
-      "monthlyHours": "Kadar sejam",
-      "hourlyBasis": "(Gaji pokok + elaun bulanan tetap) ÷",
-      "hoursAMonth": "jam sebulan",
-      "earningItem": "Dibayar dalam Gaji sebagai",
-      "chooseEarningItem": "Pilih item gaji",
+      "dayHours": "Jam dalam sehari (hanya apabila julat menggunakan Hari)",
+      "hoursInADay": "jam",
+      "dayHoursHelp": "Hari = minit dibundarkan ÷ (jam ini × 60). Sistem tidak sekali-kali memilih nombor ini untuk anda.",
+      "moneyFromPayItem": "Jumlah wang datang daripada tetapan setiap Item Gaji dalam Gaji (contohnya kadar sejam atau sehari). Jadual ini hanya menentukan berapa banyak masa dipos, dan dalam unit apa.",
+      "noPayItems": "Belum ada Item Gaji kerja lebih masa aktif yang membayar mengikut jam atau hari untuk syarikat ini. Sediakan satu dalam Gaji > Item Gaji dahulu.",
       "problems": {
-        "rowsRequired": "Tambah sekurang-kurangnya satu baris.",
-        "firstFrom": "Baris pertama bermula pada 0:00.",
-        "gap": "Setiap baris bermula di mana baris sebelumnya berakhir, dan berakhir selepas ia bermula (h:mm).",
-        "openEnded": "Baris terakhir mempunyai masa \"Hingga\"; kerja lebih masa selepasnya ditahan untuk semakan. Biarkan \"Hingga\" terakhir kosong jika tiada had.",
-        "rate": "Kadar ialah nombor dari 0 hingga 99.99 dengan paling banyak dua tempat perpuluhan.",
-        "roundTo": "Masukkan masa Bundarkan kepada (h:mm) untuk baris yang dibundarkan.",
-        "monthlyHours": "Masukkan jam bulanan yang menjadi pembahagi kadar sejam (contohnya 208). Sistem tidak akan memilihnya untuk anda.",
-        "earningItem": "Pilih item gaji yang digunakan untuk membayar kerja lebih masa."
+        "rowsRequired": "Tambah sekurang-kurangnya satu julat.",
+        "whole": "Dari, Hingga dan Bundarkan kepada ialah nombor bulat minit.",
+        "firstFrom": "Julat pertama bermula pada 0.",
+        "gap": "Setiap julat bermula satu minit selepas julat sebelumnya tamat, tanpa jurang atau pertindihan.",
+        "order": "Nilai Hingga sesuatu julat tidak kurang daripada Dari.",
+        "openEnded": "Julat terakhir mempunyai nilai \"Hingga\"; kerja lebih masa melebihinya ditahan untuk semakan. Biarkan \"Hingga\" terakhir kosong untuk tiada had.",
+        "roundTo": "Masukkan Bundarkan kepada lebih daripada 0 minit bagi julat yang dibundarkan.",
+        "unit": "Pilih Tukar unit bagi setiap julat.",
+        "earningItem": "Pilih Item Gaji bagi setiap julat.",
+        "dayHours": "Masukkan jam dalam sehari (lebih daripada 0 dan paling banyak 24) apabila julat menggunakan Hari.",
+        "remark": "Catatan paling banyak 500 aksara."
       },
-      "custom": "Tetapan tersimpan ini menggunakan pilihan yang tidak dapat dipaparkan dalam jadual (contohnya formula, jumlah tetap, jalur masa atau had). Ia disimpan seperti asal dan dipaparkan untuk dibaca sahaja."
+      "custom": "Tetapan tersimpan ini menggunakan pilihan yang tidak dapat ditunjukkan oleh jadual (contohnya formula, amaun tetap, jalur masa atau had). Ia dikekalkan tepat seperti disimpan dan ditunjukkan secara baca sahaja.",
+      "posting": {
+        "title": "Bagaimana kerja lebih masa sehari dipos",
+        "help": "Cuba minit kerja lebih masa dan jenis hari untuk melihat julat yang digunakan, minit selepas pembundaran, kuantiti yang dipos dan Item Gaji. Gaji menilai kuantiti tepat dengan tetapan Item Gaji itu sendiri.",
+        "minutes": "Minit kerja lebih masa",
+        "dayType": "Jenis hari",
+        "notIncluded": "Jenis hari ini tidak ditanda, jadi corak ini tidak membayar kerja lebih masanya.",
+        "incomplete": "Lengkapkan jadual Tetapan Kerja Lebih Masa untuk melihat hasilnya.",
+        "range": "Julat",
+        "rangeValue": "{from} hingga {to}",
+        "noLimit": "tiada had",
+        "rounded": "Minit selepas pembundaran",
+        "roundedValue": "{minutes} minit",
+        "quantity": "Kuantiti dipos",
+        "payItem": "Item Gaji",
+        "nothingPosted": "Tiada yang dipos",
+        "unavailablePayItem": "Item Gaji tersimpan (tidak lagi ditawarkan)",
+        "noPayItem": "Tiada Item Gaji dipilih"
+      }
     },
     "eligibilityStep": {
       "companies": "Syarikat *",
@@ -31862,8 +31904,8 @@
       "noEmployees": "Belum ada pekerja yang sepadan.",
       "nextPage": "Halaman seterusnya",
       "customSettings": "Tetapan tersimpan (baca sahaja)",
-      "settingsRow": "{from}-{to} pada {rate} (rehat/cuti {rest}, PH {ph})",
-      "hourlyBasis": "kadar sejam ÷ {hours} jam sebulan",
+      "settingsRow": "{from}-{to} minit: {unit} ke {item}",
+      "dayBasis": "satu hari = {hours} jam",
       "unsaved": "Terdapat perubahan yang belum disimpan. Simpan draf sebelum menghidupkannya.",
       "noCompanies": "Pilih sekurang-kurangnya satu syarikat dalam Kelayakan.",
       "noFrom": "Pilih tarikh Terpakai mulai dalam Kelayakan.",
@@ -33346,6 +33388,102 @@
       "failed": "Kalendar tidak dapat disimpan. Semak tarikh dan cuba lagi."
     }
   },
+  "accessRoles": {
+    "title": "Peranan / Kumpulan Pengguna",
+    "description": "Setiap peranan mengawal perkara yang boleh dilakukan oleh penggunanya. Perubahan dipratonton sebelum digunakan, dan anda hanya boleh memberi kuasa yang anda miliki.",
+    "viewTitle": "Lihat peranan",
+    "editTitle": "Edit peranan",
+    "backToRoles": "Kembali ke Peranan / Kumpulan Pengguna",
+    "search": "Cari peranan",
+    "statusFilter": "Status",
+    "status": {
+      "active": "Aktif",
+      "retired": "Dipadam",
+      "all": "Semua"
+    },
+    "newRole": "Nama peranan baharu",
+    "createRole": "Cipta peranan",
+    "tableLabel": "Jadual Peranan / Kumpulan Pengguna",
+    "columns": {
+      "name": "Nama peranan",
+      "type": "Jenis",
+      "permissions": "Kebenaran",
+      "assigned": "Pengguna ditugaskan",
+      "status": "Status",
+      "actions": "Tindakan"
+    },
+    "kind": {
+      "protected": "Dilindungi",
+      "builtIn": "Peranan lalai",
+      "custom": "Peranan tersuai",
+      "unknown": "Peranan"
+    },
+    "view": "Lihat",
+    "edit": "Edit",
+    "delete": "Padam",
+    "done": "Selesai mengedit",
+    "deleteAssigned": "Keluarkan semua pengguna yang ditugaskan sebelum memadam peranan ini.",
+    "deleteBuiltIn": "Peranan lalai dan dilindungi tidak boleh dipadam.",
+    "noRoles": "Tiada peranan sepadan dengan carian anda.",
+    "unavailable": "Tidak tersedia",
+    "saved": "Perubahan disimpan.",
+    "errors": {
+      "assigned": "Peranan ini masih ditugaskan kepada pengguna. Keluarkan mereka sebelum memadam peranan.",
+      "builtIn": "Peranan lalai tidak boleh dipadam.",
+      "requiresView": "Tambah, Edit dan Padam memerlukan Lihat untuk bahagian dan skop syarikat yang sama. Tandakan Lihat juga."
+    },
+    "builtInHelp": "Peranan lalai ini mengekalkan ahlinya daripada Pengguna & peranan. Anda boleh menukar kebenarannya dan menambah pengguna lain di sini.",
+    "details": "Butiran peranan",
+    "matrix": {
+      "title": "Kebenaran",
+      "area": "Modul / sub-menu",
+      "allActions": "Semua tindakan",
+      "notAvailable": "Tidak tersedia",
+      "notYetAvailable": "Belum tersedia",
+      "selectAll": "Pilih semua",
+      "clearAll": "Nyahpilih semua",
+      "hierarchy": "Edit dan Padam memerlukan Lihat untuk bahagian yang sama. Menandakan kebenaran tulis turut menandakan Lihat; mengosongkan Lihat mengosongkan kebenaran tulis yang bergantung padanya.",
+      "otherModules": "Bahagian tanpa kotak tanda mengekalkan peraturan peranan sedia ada. Lihat",
+      "functionAccess": "Akses Fungsi",
+      "otherScopes": "{count, plural, other {# kebenaran digunakan pada skop syarikat lain. Pilih syarikat untuk menyemaknya.}}",
+      "actions": {
+        "view": "Lihat",
+        "add": "Tambah",
+        "edit": "Edit",
+        "delete": "Padam"
+      },
+      "modules": {
+        "securityCenter": "Pusat Keselamatan",
+        "people": "Kakitangan",
+        "lifecycle": "Kitaran Hayat Pekerja"
+      },
+      "rows": {
+        "securityPermissions": "Keselamatan & Kebenaran",
+        "employeeRecords": "Pengurusan Personel (rekod pekerja)",
+        "movementHistory": "Sejarah pergerakan",
+        "profileReview": "Semakan Permintaan Perubahan Pekerja",
+        "probation": "Percubaan"
+      },
+      "help": {
+        "intro": "Hanya tindakan yang dikuatkuasakan oleh sistem boleh ditandakan. Skop syarikat digunakan pada kebenaran peringkat syarikat.",
+        "securityPermissions": "Urus peranan, kebenaran dan penugasan pengguna. Seluruh pelanggan.",
+        "employeeRecords": "Lihat dan selenggara rekod pekerja dalam syarikat yang dipilih.",
+        "movementHistory": "Padam peristiwa pergerakan yang direkodkan. Memerlukan Edit pada rekod pekerja.",
+        "profileReview": "Putuskan permintaan perubahan profil yang layak.",
+        "probation": "Tetapkan Percubaan untuk semua syarikat yang layak. Seluruh pelanggan."
+      }
+    },
+    "members": {
+      "title": "Pengguna ditugaskan",
+      "help": "Pengguna daripada penugasan peranan diurus dalam Pengguna & peranan. Pengguna yang ditambah di sini memegang peranan ini untuk skop syarikat yang dipilih.",
+      "source": "Sumber",
+      "direct": "Ditugaskan di sini",
+      "none": "Tiada pengguna ditugaskan kepada peranan ini.",
+      "choose": "Pilih pengguna",
+      "add": "Pratonton menambah pengguna",
+      "remove": "Pratonton mengeluarkan pengguna"
+    }
+  },
   "accessConfiguration": {
     "title": "Keselamatan & kebenaran",
     "description": "Urus kebenaran kumpulan dan individu dengan pratonton sebelum setiap perubahan.",
@@ -33412,7 +33550,10 @@
       "unsupported": "Kebenaran ini tidak boleh dikonfigurasi di sini.",
       "ceiling": "Anda tidak boleh membuat perubahan ini dalam skop kebenaran semasa.",
       "lastAdministrator": "Kekalkan Pentadbir Sistem aktif yang boleh mengurus akses. Tambah pengganti sebelum membuang akses ini.",
-      "system": "Perubahan tidak dapat diselesaikan. Muat semula akses sebelum mencuba lagi."
+      "system": "Perubahan tidak dapat diselesaikan. Muat semula akses sebelum mencuba lagi.",
+      "assigned": "Peranan ini masih ditugaskan kepada pengguna. Keluarkan mereka sebelum memadam peranan.",
+      "builtIn": "Peranan lalai tidak boleh dipadam.",
+      "requiresView": "Tambah, Edit dan Padam memerlukan Lihat untuk bahagian dan skop syarikat yang sama. Tandakan Lihat juga."
     },
     "inactive": "Tidak aktif",
     "capabilities": {
@@ -36757,6 +36898,10 @@
     "permissions": {
       "title": "Keselamatan & Kebenaran",
       "description": "Konfigurasi peraturan akses, kumpulan dilindungi dan kebenaran."
+    },
+    "roles": {
+      "title": "Peranan / Kumpulan Pengguna",
+      "description": "Senaraikan peranan, tetapkan kebenaran Lihat, Tambah, Edit dan Padam, dan tugaskan pengguna."
     },
     "functions": {
       "title": "Akses Fungsi",
@@ -41836,6 +41981,15 @@
       "dataState": "Status data",
       "dataUsing": "Menggunakan data setakat",
       "dataUpdated": "Orang yang berubah oleh data 31 Dis"
+    },
+    "reminders": {
+      "title": "Peringatan garis masa kitaran",
+      "range": "{from} – {to}",
+      "overdue": "Lewat",
+      "kinds": {
+        "activity": "Aktiviti",
+        "milestone": "Pencapaian penting"
+      }
     }
   },
   "rewardDeskBudgets": {
@@ -42018,7 +42172,7 @@
       },
       "promotion": {
         "title": "Kumpulan wang kenaikan pangkat · {promotion}%",
-        "what": "{increment}% standard daripada gaji sendiri sebagai tambahan kepada merit. Naik 1 hingga {maxGrades} gred; JG 12→13 dan 16→17 ialah Peningkatan. Sebarang % selain {increment}% ialah pengecualian. Pencalonan dibuat pada kad individu dalam Semakan Pasukan, bukan dimuat naik. Pekerja dengan kes IR / ER aktif tidak boleh dicalonkan; sebarang pencalonan kalibrasi dibuang dan ditandakan.",
+        "what": "{increment}% standard daripada gaji sendiri sebagai tambahan kepada merit. Mana-mana gred aktif yang lebih tinggi dalam System Labels › Job Grade boleh dipilih, mengikut susunan kedudukan; kakitangan JG H boleh dicalonkan ke gred eksekutif (pengecualian merentas pelan, dibayar daripada bajet JG H tahun ini). Naik lebih daripada {maxGrades} gred ialah pengecualian untuk Group Rewards. JG 12→13 dan 16→17 ialah Peningkatan. Sebarang % selain {increment}% ialah pengecualian. Pencalonan dibuat pada kad individu dalam Semakan Pasukan, bukan dimuat naik. Pekerja dengan kes IR / ER aktif tidak boleh dicalonkan; sebarang pencalonan kalibrasi dibuang dan ditandakan.",
         "limit": "Tidak boleh melebihi {promotion}% daripada gaji"
       },
       "adhoc": {
@@ -49659,7 +49813,8 @@
         "issue": "{count, plural, other {# pekerja PPCH yang layak bonus}} tanpa YER Branch atau segmen",
         "okOf": "{total, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} mempunyai YER Branch dan segmen",
         "issueOf": "{count, number} daripada {total, plural, other {# pekerja PPCH yang layak bonus}} tanpa YER Branch atau segmen",
-        "na": "Tidak berkenaan – tiada syarikat PPCH dalam kitaran ini"
+        "na": "Tidak berkenaan – tiada syarikat PPCH dalam kitaran ini",
+        "ppchMissing": "{count, plural, other {# syarikat PPCH}} tiada muat naik Cawangan YER atau penarafan cawangan"
       },
       "D06": {
         "issue": "{count, plural, other {# pencalonan}} tiada kes perniagaan atau pengganti yang diperlukan",
@@ -49720,6 +49875,11 @@
       "D04": {
         "ok": "{count, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod untuk {year}, semuanya sebelum tarikh keputusan PIP / IR / ER",
         "late": "{count, number} daripada {total, plural, one {# kes IR / ER} other {# kes IR / ER}} direkod selepas tarikh keputusan PIP / IR / ER ({date})"
+      },
+      "D01": {
+        "issueOf": "{count, number} daripada {total, plural, other {# semakan}} berbeza daripada Employee Core pada semakan terakhir, atau belum disemak",
+        "okOf": "{total, number} daripada {total, plural, other {# semakan}} sepadan dengan bilangan pekerja Employee Core pada semakan terakhir",
+        "issue": "{count, plural, other {# semakan}} berbeza daripada bilangan pekerja Employee Core pada semakan terakhir, atau belum disemak"
       }
     },
     "roles": {
@@ -49835,7 +49995,34 @@
     "titleYear": "Kesediaan kitaran · Tahun ganjaran {year}",
     "rewardYear": "Tahun ganjaran",
     "yearOption": "Tahun ganjaran {year}",
-    "overdue": "Lewat"
+    "overdue": "Lewat",
+    "timeline": {
+      "title": "Item garis masa",
+      "link": "Edit di Organisasi & laluan",
+      "columns": {
+        "item": "Item",
+        "kind": "Jenis",
+        "owner": "Peranan pemilik",
+        "dates": "Tarikh",
+        "status": "Status"
+      },
+      "kinds": {
+        "activity": "Aktiviti",
+        "milestone": "Pencapaian penting"
+      },
+      "done": "Selesai",
+      "planned": "Dirancang",
+      "none": "Belum ada aktiviti atau pencapaian penting. Tambahkannya pada garis masa Organisasi & laluan.",
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
+    }
   },
   "rewardOrganisation": {
     "title": "Organisasi & laluan",
@@ -49874,13 +50061,13 @@
     "forecastShown": "Ramalan 9+3 {value} sehingga angka sebenar dimasukkan",
     "achievedOverTarget": "dicapai ÷ sasaran",
     "structure": {
-      "standard": "Standard",
-      "branch": "Faktor cawangan"
+      "standard": "Matriks standard",
+      "branch": "Struktur PPCH"
     },
     "coreMismatch": "Employee Core: {unit}",
     "coreMissing": "Tiada dalam struktur Kumpulan",
     "coreLink": "Buka struktur Kumpulan",
-    "tableNote": "CEO Syarikat, CEO BU dan PBP dipilih daripada pekerja aktif dalam modul Employee Core. Hak log masuk masih datang daripada halaman Akses (ditunjukkan di bawah setiap pilihan). Memindahkan syarikat ke unit perniagaan lain memindahkan kelulusannya kepada CEO BU tersebut. Struktur bonus mengikut pustaka bonus dalam pelan semakan syarikat.",
+    "tableNote": "CEO Syarikat dan CEO BU dipilih daripada pekerja aktif dalam modul Employee Core dan menjadi pelulus laluan bagi syarikat itu. Syarikat dan Unit Perniagaan datang dari struktur Kumpulan.",
     "route": {
       "title": "Laluan kelulusan akhir tahun · garis masa",
       "windowOpens": "Tetingkap dibuka {date}",
@@ -49914,18 +50101,91 @@
           "what": "Bayar pada tarikh gaji"
         }
       },
-      "earlier": "Tarikh akhir {step} satu hari lebih awal",
-      "later": "Tarikh akhir {step} satu hari lebih lewat",
-      "dueDate": "Tarikh akhir {step}",
-      "payrollDate": "Tarikh gaji {step}",
-      "drag": "Seret untuk menukar tarikh akhir",
       "today": "Hari ini · {date}",
       "barTitle": "{from} → {to} · {days} hari",
-      "due": "Tamat {date}",
-      "pay": "Bayar {date}",
-      "helpEdit": "Seret hujung bar, guna ◀ ▶, atau pilih tarikh untuk mengalihkan tarikh akhir. Satu langkah tidak boleh tamat sebelum langkah di hadapannya.",
-      "help": "Mana-mana langkah selepas CEO Syarikat boleh memulangkan pek dengan sebab. Tarikh yang sama dipaparkan di tab Kelayakan & tarikh.",
-      "datesLink": "Buka Kelayakan & tarikh"
+      "helpEdit": "Seret mana-mana hujung bar, atau taip tarikh. Item boleh bertindih; langkah yang tamat sebelum langkah di hadapannya, atau selepas tarikh gaji, menunjukkan amaran.",
+      "help": "Langkah kelulusan masih menghantar setiap pek satu demi satu. Mana-mana langkah selepas Company CEO boleh memulangkan pek dengan sebab. Tarikh yang sama ditunjukkan pada tab Kelayakan & tarikh.",
+      "datesLink": "Buka Kelayakan & tarikh",
+      "scopeUnit": "Unit Perniagaan: {unit}",
+      "unitNote": "Tarikh kitaran, dengan item untuk {unit} dan untuk semua syarikat.",
+      "snapshot": "Petikan data (31 Dis)",
+      "snapshotHelp": "Tetap · data semakan diambil pada 31 Disember",
+      "add": "+ Tambah item",
+      "addSave": "Tambah item",
+      "copy": "Salin dari tahun lepas",
+      "copyConfirm": "Salin item dan tarikh langkah tahun lepas ({year}) ke kitaran ini, setiap satu dianjak satu tahun?",
+      "copyName": "{name} (salinan)",
+      "downloadPdf": "Muat turun PDF",
+      "downloadXlsx": "Muat turun Excel",
+      "renameStep": "Nama untuk {step}",
+      "renameHelp": "Biarkan kosong untuk nama biasa. Laman Utama, Kelulusan dan pemberitahuan mengekalkan nama langkah biasa.",
+      "save": "Simpan",
+      "cancel": "Batal",
+      "columns": {
+        "item": "Item",
+        "start": "Mula",
+        "end": "Tamat",
+        "days": "Hari"
+      },
+      "moveUp": "Alih {item} ke atas",
+      "moveDown": "Alih {item} ke bawah",
+      "kinds": {
+        "step": "Langkah kelulusan",
+        "activity": "Aktiviti",
+        "milestone": "Pencapaian penting"
+      },
+      "appliesAll": "Semua syarikat",
+      "appliesUnits": "Unit Perniagaan",
+      "appliesCompanies": "Syarikat",
+      "warnings": {
+        "beforePrevious": "Tamat sebelum langkah di hadapannya",
+        "afterPayroll": "Tamat selepas tarikh gaji"
+      },
+      "overdue": "Lewat",
+      "days": "{days}h",
+      "dragStart": "Seret untuk menukar tarikh mula",
+      "dragEnd": "Seret untuk menukar tarikh tamat",
+      "startFor": "Tarikh mula {item}",
+      "endFor": "Tarikh tamat {item}",
+      "rename": "Namakan semula",
+      "markDone": "Tanda selesai",
+      "markNotDone": "Tanda belum selesai",
+      "edit": "Edit",
+      "duplicate": "Pendua",
+      "delete": "Padam",
+      "deleteConfirm": "Padam {item}? Perubahan ini kekal dalam Aktiviti.",
+      "done": "Selesai",
+      "noOwner": "Tiada peranan pemilik (tiada peringatan)",
+      "fields": {
+        "name": "Nama",
+        "kind": "Jenis",
+        "owner": "Peranan pemilik",
+        "start": "Mula",
+        "end": "Tamat",
+        "date": "Tarikh",
+        "applies": "Terpakai kepada",
+        "note": "Nota"
+      },
+      "ownerHelp": "Pemegang peranan pemilik melihat item ini di Laman Utama dari 7 hari sebelum ia bermula sehingga ditanda selesai.",
+      "errors": {
+        "failed": "Perubahan itu tidak disimpan. Cuba lagi.",
+        "startAfterEnd": "Tarikh mula mestilah pada atau sebelum tarikh tamat.",
+        "stepOrder": "Langkah kelulusan mengekalkan susunan laluannya.",
+        "name": "Beri item ini nama.",
+        "stepFixed": "Langkah kelulusan tidak boleh dipadam.",
+        "hasItems": "Kitaran ini sudah mempunyai item sendiri, jadi tahun lepas tidak disalin.",
+        "noPrevious": "Tiada tahun ganjaran sebelumnya untuk disalin.",
+        "tooMany": "Satu kitaran boleh mempunyai paling banyak 200 item."
+      },
+      "roles": {
+        "bu": "Company CEO",
+        "bg": "BU CEO",
+        "gr": "Group Rewards",
+        "ctro": "CTRO",
+        "ec": "Executive Chairman",
+        "pbp": "PBP",
+        "payroll": "Payroll"
+      }
     },
     "grades": {
       "title": "Ambang gred",
@@ -49953,7 +50213,8 @@
       "caseAfterBu": "Tarikh PIP dan IR / ER mesti sebelum tarikh akhir CEO Syarikat{date}.",
       "routeOrder": "Satu langkah tidak boleh tamat sebelum langkah di hadapannya{date}.",
       "returnedOrder": "Tarikh hantar semula mesti selepas tarikh akhir CEO Syarikat.",
-      "grade": "Pilih gred kerja."
+      "grade": "Pilih gred kerja.",
+      "startAfterEnd": "Satu langkah tidak boleh bermula selepas ia tamat{date}."
     },
     "errors": {
       "forbidden": "Hanya Ganjaran Kumpulan boleh mengubah Organisasi & laluan.",
@@ -49963,7 +50224,9 @@
       "locked": "Angka PAT dikunci apabila semakan yang terjejas mencapai kelulusan Pengerusi Eksekutif.",
       "failed": "Perubahan itu tidak disimpan. Cuba lagi.",
       "replacement": "Tambah pengganti dahulu: semakan yang terbuka akan ditinggalkan tanpa peranan ini. Namakan orang lain dan bukannya mengosongkan yang ini.",
-      "unavailable": "Semakan ini tidak lagi boleh dipindahkan ke Unit Perniagaan baharu."
+      "unavailable": "Semakan ini tidak lagi boleh dipindahkan ke Unit Perniagaan baharu.",
+      "structure": "Semakan syarikat ini dikira mengikut struktur perpustakaan bonusnya. Tukar perpustakaan di Pelan Semakan dahulu.",
+      "self": "Anda tidak boleh menamakan diri sendiri. Minta pentadbir Group Rewards yang lain."
     },
     "toast": {
       "saved": "Disimpan"
@@ -50019,6 +50282,39 @@
         "since": "sejak {date}"
       },
       "noBusinessUnit": "Tiada Unit Perniagaan"
+    },
+    "grid": {
+      "title": "Syarikat",
+      "count": "{companies, plural, other {# syarikat}} dalam {units, plural, other {# Unit Perniagaan}}",
+      "attention": "{count, plural, other {# perlu perhatian}}",
+      "search": "Cari syarikat, CEO atau ID pekerja",
+      "unitFilter": "Unit Perniagaan",
+      "allUnits": "Semua Unit Perniagaan",
+      "missingOnly": "Yang tiada sahaja",
+      "importExport": "Import / Eksport PAT",
+      "versions": "Versi",
+      "groupCount": "{count, plural, other {# syarikat}}",
+      "noRows": "Tiada syarikat yang sepadan dengan penapis.",
+      "note": "% pencapaian PAT = PAT dicapai ÷ sasaran PAT × 100, 2 perpuluhan, dikira oleh sistem. Angka PAT hanya ditunjukkan kepada Group Rewards, Pentadbir HR, CTRO dan Pengerusi Eksekutif. PBP diberi syarikat mereka di Akses › Pengguna.",
+      "discard": "Buang",
+      "save": "Simpan perubahan ({count})",
+      "confirmTitle": "Simpan {count, plural, other {# perubahan}}?",
+      "confirmHelp": "{count, plural, other {# semakan}} sudah berada di laluan kelulusan. Semakan itu akan dikira semula dan orang yang memegang setiap semakan akan dimaklumkan.",
+      "stage": "kini di {stage}",
+      "reason": "Sebab (direkodkan dalam Aktiviti)",
+      "back": "Kembali",
+      "confirm": "Simpan perubahan",
+      "enterTarget": "Masukkan sasaran",
+      "enterAchieved": "Masukkan pencapaian",
+      "targetMissing": "Sasaran PAT tiada",
+      "needsUnit": "Perlukan Unit Perniagaan dahulu",
+      "appliesToUnit": "Terpakai kepada semua syarikat dalam {unit}",
+      "notAssigned": "Belum ditetapkan",
+      "setOnOrganization": "tetapkan dalam struktur Kumpulan",
+      "structureFor": "Struktur bonus untuk {company}",
+      "multiplierFixed": "Pengganda tetap pada 1.00",
+      "branchNeeded": "Cawangan YER dan penarafan cawangan diperlukan – lihat Kesediaan kitaran",
+      "pickerSearch": "Nama atau ID pekerja"
     }
   },
   "rewardEligibility": {
@@ -50137,7 +50433,8 @@
       "routeOrder": "Mesti selepas langkah di hadapannya{date}.",
       "returnedOrder": "Mesti selepas tarikh akhir CEO Syarikat.",
       "grade": "Pilih gred kerja.",
-      "windowAfterBu": "Mesti sebelum tarikh akhir CEO Syarikat{date}."
+      "windowAfterBu": "Mesti sebelum tarikh akhir CEO Syarikat{date}.",
+      "startAfterEnd": "Mestilah pada atau sebelum tarikh tamat langkah{date}."
     },
     "errors": {
       "forbidden": "Hanya Ganjaran Kumpulan boleh mengubah Kelayakan & tarikh.",
@@ -50314,9 +50611,14 @@
         "currentBasic": "Gaji pokok semasa",
         "promotion": "% kenaikan pangkat",
         "special": "Pelarasan khas",
-        "bonus": "Bonus"
+        "bonus": "Bonus",
+        "lump": "Bayaran sekaligus"
       },
-      "howToRead": "Cara membaca jadual ini"
+      "howToRead": "Cara membaca jadual ini",
+      "invalidGradeArchived": "JG {grade} telah diarkibkan dalam System Labels › Job Grade. Tiada apa-apa dikira untuk orang ini sehingga semakan mengambil gred semasa mereka (Muat semula rekod sumber) atau gred itu dipulihkan di sana.",
+      "invalidGradeScope": "JG {grade} tidak tersedia untuk syarikat ini dalam System Labels › Job Grade. Tiada apa-apa dikira untuk orang ini sehingga ia disediakan di sana atau semakan mengambil gred lain.",
+      "invalidGradeRefresh": "Muat semula rekod sumber",
+      "noRanges": "Semakan ini tiada julat gaji, jadi tiada Gred baharu boleh dipilih lagi. Group Rewards menyediakannya dalam Data Centre › Salary structure."
     },
     "chips": {
       "all": "Semua",
@@ -50430,8 +50732,45 @@
       "joined": "menyertai",
       "left": "keluar",
       "hidden": "{count, plural, other {# lagi orang}} yang anda tidak boleh lihat pada semakan ini turut berubah.",
-      "help": "Angka dikira dengan pengiraan yang sama seperti semakan. Orang yang berubah kekal ditanda \"Berubah dalam data 31 Dis\".",
-      "personTag": "Berubah dalam data 31 Dis"
+      "help": "Angka dikira dengan pengiraan yang sama seperti semakan. Orang yang berubah kekal ditanda \"Dikemas kini daripada Employee Core\".",
+      "personTag": "Dikemas kini daripada Employee Core",
+      "titleSync": "Data pekerja dikemas kini – {added} ditambah · {updated} dikemas kini · {left} keluar daripada semakan",
+      "lineNightly": "Kemas kini malam daripada Employee Core, data setakat {date}, pada {at}. Cadangan yang telah dimasukkan dikekalkan.",
+      "lineRequest": "Muat semula data membawa masuk data setakat {date} pada {at}. Cadangan yang telah dimasukkan dikekalkan.",
+      "lineCatchup": "Pembetulan terdahulu sehingga {date} dibawa masuk pada {at}. Cadangan yang telah dimasukkan dikekalkan.",
+      "lineCorrectionToday": "Pembetulan dengan sebab membawa masuk data setakat {date} pada {at} (lihat Aktiviti). Data terdahulu disimpan.",
+      "uncheckedTag": "Data berubah sejak cadangan",
+      "uncheckedHelp": "Gred, gaji atau syarikat berubah selepas cadangan dimasukkan. Semak dan kekalkan, atau sunting, sebelum semakan dihantar.",
+      "keep": "Disemak – kekalkan cadangan",
+      "newTag": "Baharu"
+    },
+    "sync": {
+      "lastSynced": "Disegerak terakhir: {at} (waktu Malaysia)",
+      "notSynced": "Belum disegerak daripada Employee Core",
+      "provisional": "Sementara (setakat {date})",
+      "final": "Petikan muktamad – {date}",
+      "legacy": "Data seperti yang disemak",
+      "refresh": "Muat semula data",
+      "updating": "Sedang dikemas kini…",
+      "busyHelp": "Mengemas kini syarikat ini daripada Employee Core. Biasanya mengambil masa kira-kira seminit.",
+      "fresh": "Sudah terkini (disemak {at}).",
+      "failed": "Muat semula terakhir tidak dapat diselesaikan. Cuba lagi.",
+      "correctTitle": "Betulkan data semakan ini",
+      "correctAsOf": "Perubahan daripada Employee Core, data setakat {date}:",
+      "correctNothing": "Tiada perubahan: semakan sudah sepadan dengan Employee Core.",
+      "correctApply": "Guna pakai perubahan",
+      "cancel": "Batal",
+      "correctedToast": "{count, plural, other {# orang}} dikemas kini daripada Employee Core.",
+      "listedToast": "Diluluskan untuk gaji, jadi tiada yang diubah: {count, plural, other {# perbezaan}} disenaraikan dalam Data Centre."
+    },
+    "left": {
+      "title": "Keluar daripada semakan ({count})",
+      "help": "Tiada apa yang dibayar atau dikira dalam bajet untuk mereka. Cadangan terdahulu mereka kekal dalam rekod.",
+      "reason": {
+        "terminated": "Meninggalkan syarikat pada {date}",
+        "moved": "Berpindah keluar pada {date}",
+        "deleted": "Rekod dipadam dalam Employee Core ({date})"
+      }
     }
   },
   "rewardApprovals": {
@@ -50632,7 +50971,8 @@
       "reason": "Justifikasi perniagaan",
       "note": "Nota",
       "erDecision": "Keputusan tanda ER",
-      "pipDecision": "Kes PIP"
+      "pipDecision": "Kes PIP",
+      "currentGrade": "Gred semasa"
     },
     "case": {
       "erDecision": {
@@ -51604,10 +51944,10 @@
         "reason": "Sebab muat naik",
         "save": "Simpan {count, plural, one {# baris} other {# baris}}",
         "job": {
-         "running": "Menyimpan muat naik anda {file}: {done, number} daripada {total, number} bahagian disimpan. Muat semula untuk melihat yang terkini.",
-         "completed": "Muat naik terakhir anda ({file}) telah disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak.",
-         "failed": "Muat naik terakhir anda ({file}) tidak dapat diselesaikan: {error}",
-         "cancelled": "Muat naik terakhir anda ({file}) telah dihentikan. Baris yang telah disimpan dikekalkan."
+          "running": "Menyimpan muat naik anda {file}: {done, number} daripada {total, number} bahagian disimpan. Muat semula untuk melihat yang terkini.",
+          "completed": "Muat naik terakhir anda ({file}) telah disimpan: {added, number} ditambah, {updated, number} dikemas kini, {rejected, number} ditolak.",
+          "failed": "Muat naik terakhir anda ({file}) tidak dapat diselesaikan: {error}",
+          "cancelled": "Muat naik terakhir anda ({file}) telah dihentikan. Baris yang telah disimpan dikekalkan."
         }
       },
       "errors": {

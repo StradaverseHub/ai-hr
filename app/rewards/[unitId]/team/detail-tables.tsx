@@ -60,20 +60,23 @@ export function SalaryDetailTable(){
  </table></Scroll>;
 }
 
-/** Bonus detail · Utilisation by type: Standard bonus, Individual increases, Individual reductions, Lump-sum tokens and Total. */
+/** Bonus detail · Utilisation by type: Standard bonus, Lump sum and Total (251eb59b rev 2). Standard bonus is the bonus
+ *  actually recommended, so it includes any individual increase or reduction (still flagged on the person) and the three
+ *  rows add up: the calculated budget's standard bonus plus increases minus reductions, the tile's bonus use less the lump
+ *  sum. Only that sum is formed here; every amount is the calculated budget's. */
 export function BonusTypeTable(){
  const {summary}=useReviewDesk();
  const t=useTranslations('rewardTeamReview'),r=useTranslations('rewards'),locale=useLocale();
- const rows:{key:'standardBonusCents'|'increasesCents'|'reductionsCents'|'lumpCents';count:'eligible'|'increases'|'reductions'|'lump';sign:1|-1}[]=[
-  {key:'standardBonusCents',count:'eligible',sign:1},{key:'increasesCents',count:'increases',sign:1},{key:'reductionsCents',count:'reductions',sign:-1},{key:'lumpCents',count:'lump',sign:1}];
+ const amount=(b:DeskPlanBudget,key:'bonus'|'lump')=>{const x=b.bonusByType;if(!x)return 0;return key==='lump'?x.lumpCents:x.standardBonusCents+x.increasesCents-x.reductionsCents;};
+ const rows:{key:'bonus'|'lump';label:string;count:'eligible'|'lump'}[]=[{key:'bonus',label:r('standardBonusCents'),count:'eligible'},{key:'lump',label:r('lumpCents'),count:'lump'}];
  const restricted=PLANS.some(plan=>!summary.plans[plan].bonusCounts);
- return <section className="space-y-2" aria-labelledby="bonus-by-type"><h3 id="bonus-by-type" className="font-semibold">{t('bonus.byType')}</h3>
+ return <section className="space-y-2" aria-labelledby="bonus-by-type"><h4 id="bonus-by-type" className="text-sm font-semibold">{t('bonus.byType')}</h4>
   <Scroll><table className="w-full min-w-[44rem] text-sm" data-bonus-by-type>
    <caption className="sr-only">{t('bonus.byType')}</caption>
    <GroupedHead first={t('bonus.type')} columns={[t('bonus.amount'),t('salary.headcount'),t('bonus.share')]}/>
-   <tbody className={tbodyCls}>{rows.map(row=><tr key={row.key}><th scope="row" className="px-3 py-2 text-left font-normal">{r(row.key)}</th>{PLANS.map(plan=>{
-    const b=summary.plans[plan],amount=row.sign*(b.bonusByType?.[row.key]??0);
-    return <Fragment key={plan}>{[<td key="amount" className={`${cellCls} border-l border-border whitespace-nowrap`}>{deskMoney(amount,locale)}</td>,<td key="hc" className={cellCls}>{b.bonusCounts?.[row.count]??'—'}</td>,<td key="share" className={cellCls}>{poolShare(amount,b.bonusPoolCents,locale)}</td>]}</Fragment>;
+   <tbody className={tbodyCls}>{rows.map(row=><tr key={row.key}><th scope="row" className="px-3 py-2 text-left font-normal">{row.label}</th>{PLANS.map(plan=>{
+    const b=summary.plans[plan],value=amount(b,row.key);
+    return <Fragment key={plan}>{[<td key="amount" className={`${cellCls} border-l border-border whitespace-nowrap`}>{deskMoney(value,locale)}</td>,<td key="hc" className={cellCls}>{b.bonusCounts?.[row.count]??'—'}</td>,<td key="share" className={cellCls}>{poolShare(value,b.bonusPoolCents,locale)}</td>]}</Fragment>;
    })}</tr>)}</tbody>
    <tfoot className="border-t border-border bg-muted/30 font-semibold"><tr><th scope="row" className="px-3 py-2 text-left">{t('bonus.total')}</th>{PLANS.map(plan=>{
     const b=summary.plans[plan],over=b.bonusUsedCents>b.bonusPoolCents;
@@ -105,7 +108,7 @@ export function BonusPoolTable({pat,targetMonthsBp}:{pat:PoolPat;targetMonthsBp:
   [t('bonus.pool.used'),per(b=>deskMoney(b.bonusUsedCents,locale))],
   [t('bonus.pool.balance'),per(b=>deskMoney(b.balanceCents??b.bonusPoolCents-b.bonusUsedCents,locale)),true],
  ];
- return <section className="space-y-2" aria-labelledby="bonus-pool-built" data-pool-built><h3 id="bonus-pool-built" className="font-semibold">{t('bonus.pool.title')}</h3>
+ return <section className="space-y-2" aria-labelledby="bonus-pool-built" data-pool-built><h4 id="bonus-pool-built" className="text-sm font-semibold">{t('bonus.pool.title')}</h4>
   <Scroll><table className="w-full min-w-[32rem] text-sm">
    <caption className="sr-only">{t('bonus.pool.title')}</caption>
    <thead className={theadCls}><tr><th scope="col" className={`${headCls} text-left`}>{t('bonus.pool.column')}</th>{PLANS.map(plan=><th key={plan} scope="col" className={`${headCls} text-right`}>{r(plan)}</th>)}</tr></thead>

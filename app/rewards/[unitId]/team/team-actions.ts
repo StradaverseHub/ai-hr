@@ -9,7 +9,8 @@ import {ZodError} from 'zod';
 import {getBrowserCommandSession,getSession} from '@/lib/session';
 import {publicErrorMessage} from '@/lib/public-error';
 import {requestsClientNavigation,type ActionNavigation} from '@/lib/action-navigation';
-import {acceptRewardDataUpdate,decideRewardUnit,saveRewardEntryCell} from '@/packs/rewards/service';
+import {acceptRewardDataUpdate,applyRewardDataCorrection,confirmRewardDataChange,decideRewardUnit,requestRewardDataRefresh,rewardDataRefreshStatus,saveRewardEntryCell,setRewardLumpPlan,type RewardDataRefreshRequest} from '@/packs/rewards/service';
+import {rewardReviewSyncLine,type RewardReviewSyncLine} from '@/packs/rewards/data-sync-model';
 import {rewardSuccessorCandidates,type RewardSuccessorCandidate} from '@/packs/rewards/team-review';
 import {isSalaryReductionAttempt} from '@/packs/rewards/model';
 import {parseRewardCellValue,RewardCellInputError,type RewardCellField} from '@/packs/rewards/review-cell';
@@ -67,6 +68,51 @@ export async function saveTeamCell(unitId:string,revision:number,entryId:string,
   if(/changed in another session/.test(message))return {ok:false,stale:true,error:t('desk.cell.stale')};
   return {ok:false,stale:false,error:await errorText(error)};
  }
+}
+
+/** 251eb59b rev 2 — the Lump sum tile's plan switch. The owner (setRewardLumpPlan) authorizes first (Group Rewards, the
+ *  CTRO or HR Admin (Rewards); until approved) and records the change; the tile redraws the page below the frame. */
+export async function lumpPlanAction(unitId:string,revision:number,plan:'standard'|'h',on:boolean):Promise<{ok:true;revision:number}|{ok:false;error:string}>{
+ try{
+  if(!UUID.test(String(unitId)))throw new Error((await getTranslations('rewardTeamReview'))('errors.invalid'));
+  const result=await setRewardLumpPlan(await getBrowserCommandSession(),unitId,Number(revision),{plan,on});
+  return {ok:true,revision:result.revision};
+ }catch(error){return {ok:false,error:await errorText(error)};}
+}
+
+/** fc1ce5ce — "Refresh data": asks for one update of this review from Employee Core (the owner, requestRewardDataRefresh,
+ *  authorizes: anyone who can view it, at draft or with the BU CEO). The update runs in the worker; the sync line then
+ *  polls dataRefreshStatusAction and redraws the page when it has finished. */
+export async function requestDataRefreshAction(unitId:string):Promise<{ok:true;request:RewardDataRefreshRequest}|{ok:false;error:string}>{
+ try{
+  if(!UUID.test(String(unitId)))throw new Error((await getTranslations('rewardTeamReview'))('errors.invalid'));
+  return {ok:true,request:await requestRewardDataRefresh(await getBrowserCommandSession(),unitId)};
+ }catch(error){return {ok:false,error:await errorText(error)};}
+}
+/** fc1ce5ce — the sync line's status poll while a requested update is open: one statement (app.reward_unit_sync_state). */
+export async function dataRefreshStatusAction(unitId:string):Promise<{ok:true;line:RewardReviewSyncLine|null}|{ok:false;error:string}>{
+ try{
+  if(!UUID.test(String(unitId)))throw new Error((await getTranslations('rewardTeamReview'))('errors.invalid'));
+  return {ok:true,line:rewardReviewSyncLine(await rewardDataRefreshStatus(await getSession(),unitId))};
+ }catch(error){return {ok:false,error:await errorText(error)};}
+}
+/** fc1ce5ce — "Checked – keep recommendation" on a person flagged "Data changed since recommendation" (DATA-06). */
+export async function confirmDataChangeAction(unitId:string,revision:number,entryId:string):Promise<{ok:true;revision:number}|{ok:false;error:string}>{
+ try{
+  if(!UUID.test(String(unitId))||!UUID.test(String(entryId)))throw new Error((await getTranslations('rewardTeamReview'))('errors.invalid'));
+  return {ok:true,...await confirmRewardDataChange(await getBrowserCommandSession(),unitId,Number(revision),entryId)};
+ }catch(error){return {ok:false,error:await errorText(error)};}
+}
+/** fc1ce5ce — the correction from Team Review's Refresh (Group Rewards, the CTRO or HR Admin (Rewards); a reason of at
+ *  least 10 characters): applies exactly the previewed changes in one transaction (applyRewardDataCorrection). */
+export async function applyTeamDataCorrectionAction(data:FormData):Promise<ActionNavigation>{
+ const unitId=String(data.get('unitId')??''),page=`/rewards/${encodeURIComponent(unitId)}`;
+ const t=await getTranslations('rewardTeamReview');
+ if(!UUID.test(unitId))return go(data,`/rewards?error=${encodeURIComponent(t('errors.invalid'))}`);
+ let result:{applied:boolean;changed:number};
+ try{result=await applyRewardDataCorrection(await getBrowserCommandSession(),unitId,Number(data.get('revision')),String(data.get('digest')??''),String(data.get('reason')??''));}
+ catch(error){return go(data,`${page}?refresh=correct&error=${encodeURIComponent(await errorText(error))}`);}
+ return go(data,`${page}?toast=${encodeURIComponent(t(result.applied?'sync.correctedToast':'sync.listedToast',{count:result.changed}))}`);
 }
 
 /** The successor picker's search: name, job title, grade and company of active staff in the review's business unit. */

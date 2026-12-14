@@ -11,7 +11,7 @@ import {OffcycleSection} from './offcycle-section';
 import {resetEligibilityAction,saveEligibilityDateAction} from './actions';
 
 type Search={cycle?:string;error?:string;field?:string;value?:string;issue?:string;at?:string};
-const ISSUES=['missing','reversed','caseAfterBu','routeOrder','returnedOrder','grade','windowAfterBu'] as const;
+const ISSUES=['missing','reversed','caseAfterBu','routeOrder','returnedOrder','grade','windowAfterBu','startAfterEnd'] as const;
 
 /** Board 08405a0f — Reward Desk › Configuration › Eligibility & dates, as v42 cfgDates (Group Rewards 07): the checks
  * banner, the ELIGIBILITY card (joiner, confirmation and confirmation-with-pay-change cut-offs, the salary increase

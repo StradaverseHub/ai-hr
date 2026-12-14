@@ -13,8 +13,10 @@ export type AccessTarget={tenantId:string;companyId:string|null};
 export type AccessSource={kind:'group'|'individual';id:string;effect:'allow'|'deny';companyId:string|null;membershipCompanyId?:string|null;membershipDerived?:boolean};
 export type AccessResolution={allowed:boolean;reason:'allowed'|'denied'|'unassigned'|'unsupported'|'unavailable';sources:readonly AccessSource[]};
 export type CompanyScopeEvidence={tenantId:string;knownCompanyIds:ReadonlySet<string>;covers:(ancestor:string,company:string)=>boolean};
+/** assigned: a role still has members; builtIn: a default role group; requiresView: a write without its View (board a9cfdca9). */
+export type AccessPermissionCode='invalid'|'changed'|'unsupported'|'ceiling'|'lastAdministrator'|'assigned'|'builtIn'|'requiresView';
 export class AccessPermissionError extends Error{
- constructor(readonly code:'invalid'|'changed'|'unsupported'|'ceiling'|'lastAdministrator'){super(`Access permission: ${code}`);this.name='AccessPermissionError';}
+ constructor(readonly code:AccessPermissionCode){super(`Access permission: ${code}`);this.name='AccessPermissionError';}
 }
 function covers(scope:string|null,target:AccessTarget,evidence:CompanyScopeEvidence){
  if(target.tenantId!==evidence.tenantId)return false;
