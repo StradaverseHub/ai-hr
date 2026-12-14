@@ -191,15 +191,16 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
  // account number typed with a zero-width space in it), and it is never sent as a piece. Words that are already in
  // the send form are screened once, exactly as before.
  const screened=(text:string,part:'question'|'history'|'memory')=>{
-  const typed=screenIdentifiers(text),after=/^[A-Za-z0-9._%+-]+/,before=/[A-Za-z0-9._%+-]+$/;
-  // How many letters, digits and address characters stand directly against a mark, on one side of it.
-  const against=(words:string,side:RegExp)=>(side.exec(words)?.[0]??'').length;
+  const typed=screenIdentifiers(text),joins=/[A-Za-z0-9._%+-]/;
+  // How many letters, digits and address characters of `words` stand directly against the mark after them (step -1)
+  // or before them (step 1). One character at a time from that end, so a long run costs its length and no more.
+  const against=(words:string,step:1|-1)=>{let count=0;for(let at=step===1?0:words.length-1;at>=0&&at<words.length&&joins.test(words.charAt(at));at+=step)count++;return count;};
   const sent=typed.count===0?sendForm(text):typed.text.split(/(\[[a-z_]+ removed\])/).map((piece,index,pieces)=>{
    if(index%2===1)return piece;
    // The words between two marks. More against a mark in the send form than as typed is what that form brought there.
    let form=sendForm(piece);
-   if(index>0&&against(form,after)>against(piece,after))form=form.replace(after,'');
-   if(index+1<pieces.length&&against(form,before)>against(piece,before))form=form.replace(before,'');
+   const lead=index>0?against(form,1):0;if(lead>against(piece,1))form=form.slice(lead);
+   const tail=index+1<pieces.length?against(form,-1):0;if(tail>against(piece,-1))form=form.slice(0,form.length-tail);
    return form;}).join('');
   const again=sent===typed.text?null:screenIdentifiers(sent);
   screening[part]+=typed.count+(again?again.count:0);
