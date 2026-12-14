@@ -31,10 +31,9 @@ import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
 import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
-import { leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
+import { LEAVE_APPROVAL_FALLBACK_CHAIN, leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
 import { listApprovalTemplates } from '@/core/leave-approval-template';
 import { leaveRuleGroups } from '@/lib/leave-approval-rules';
-import { LEAVE_APPROVAL_FALLBACK_CHAIN } from '@/core/leave-approval-policy';
 import { approvalTemplateLabels } from '../approval-chains/labels';
 import { levelsSummary } from '../approval-chains/page-data';
 import {

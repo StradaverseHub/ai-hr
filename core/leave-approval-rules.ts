@@ -57,6 +57,8 @@ import { CATEGORY_EMPLOYMENT_COLUMN, EMPLOYMENT_PROFILE_CATEGORIES } from './pro
 import { visibleLabelIdsCondition } from './system-labels';
 import { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
 export { leaveApprovalRulesActiveTx } from './leave-approval-cutover';
+/** The built-in chain "Everyone else" ends with, for tab 5's last line (the page reads no old-policy module). */
+export { LEAVE_APPROVAL_FALLBACK_CHAIN } from './leave-approval-policy';
 import {
   LEAVE_APPROVAL_FALLBACK_CHAIN,
   approvalDecisionOf,
