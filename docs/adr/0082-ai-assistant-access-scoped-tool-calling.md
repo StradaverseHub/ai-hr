@@ -628,3 +628,22 @@ usage retains its estimate. A reservation grants no tool, field, action or confi
 This amendment specifies the prepared source behavior. Coordinated migration, populated-upgrade
 rehearsal and installation acceptance remain explicit evidence in the
 [WP5 verification record](../reviews/ai-architecture-wp5-verification-2026-10.md).
+
+## AI-native S5 amendment — 15 December 2026: streamed replies
+
+§2.1 planned streaming in `app/assistant/`. The built chat did not stream: one server action ran the turn and the
+screen showed a thinking indicator until the whole reply arrived. AI-native S5
+([rebuild record, S5 addendum](2026-12-14-ai-native-rebuild.md)) adds the streamed path for the harness route only.
+
+- A POST route (`app/api/assistant/turn-stream/route.ts`) runs the same turn through the same session, scope,
+  switch, admission, tools and checks. It sends progress keys first, then reply words as they pass the release rule,
+  then a signed card that the chat renders through a server action.
+- Only the `reply` field of the final answer streams. Model content, other tool arguments and tool results never do.
+- The server action stays. The browser uses it whenever the route refuses before streaming (any status but 200), and
+  for file imports and clarification answers. The closed grammar (`core/assistant.ts`) is unchanged and never
+  streams.
+- Each streamed call is the same single gateway exchange, with its own first-token and idle limits inside the call
+  timeout. Admission, spend and settlement are unchanged.
+
+No deployment is implied by this amendment. The staging measurement and the proof of progressive delivery through
+the staging proxy are still to come.

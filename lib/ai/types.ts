@@ -57,8 +57,12 @@ export interface AiAdapter {
   /** AI-native S5: the same exchange delivered as a stream. The returned result is authoritative and is checked and
    *  settled exactly as `converse`'s; `onEvent` only receives hints while it arrives. OPTIONAL: an adapter without it
    *  keeps the whole exchange, and the gateway falls back to `converse`. */
-  converseStream?(cfg: ResolvedAiConfig, args: ConverseArgs, onEvent: (event: ConverseStreamEvent) => void): Promise<ConverseResult>;
+  converseStream?(cfg: ResolvedAiConfig, args: ConverseArgs, onEvent: (event: ConverseStreamEvent) => void, limits?: ConverseStreamLimits): Promise<ConverseResult>;
 }
+
+/** AI-native S5: the caller's timing limits for one streamed exchange, in milliseconds: the first token after the request
+ *  is sent, and the longest pause between chunks. The adapter keeps both inside the call's own timeout. */
+export type ConverseStreamLimits = Readonly<{ firstTokenMs: number; idleMs: number }>;
 
 /** AI-native S5: hints from one streamed exchange, in arrival order. A hint is never a checked or settled value: the
  *  exchange's ConverseResult stays authoritative. Content text is never carried, only that some arrived; a tool call's

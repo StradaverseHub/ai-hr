@@ -1,4 +1,4 @@
-import {withAiCentreActivity} from '../ai-centre-control';
+import {assertAiCentreRunningSharedTx,withAiCentreActivity} from '../ai-centre-control';
 /** ADR-0169 §5.1 and ADR-0170 §11.3 change 4 — one live-chat turn through the Teras harness.
  *
  * Reached only from the chat command when ./switch.ts routed this caller to the harness (the tenant's Noveri
@@ -13,7 +13,14 @@ import {withAiCentreActivity} from '../ai-centre-control';
  *  6. accounting in all cases: one assistant_exchange row born retired (no question, answer or tool input, the
  *     shape the retirement check pins) with the turn's tokens, the period usage and the question budget
  *     completion, in one transaction, so the allowances count a harness turn exactly like a closed-grammar one.
- * Nothing here confirms or writes an HR change: a card links to its review page, where the owner re-checks. */
+ * Nothing here confirms or writes an HR change: a card links to its review page, where the owner re-checks.
+ *
+ * AI-native S5 (spec v34): a streamed surface (`stream`, the streamed chat route) is sent the first progress line as soon
+ * as this is called, before admission or any model call, then the runner's progress keys, released reply text and
+ * retractions. While text is being sent the AI Centre stop switch is read again at most once a second (one shared-lock
+ * read; a stop withdraws the text and ends the turn after the call in flight, as `ai_control`). A person who leaves ends
+ * the turn after the call in flight; its trace is stored with `disconnected`, and accounting always runs. The trace's
+ * timing gains the surface's first event and the moment the card was ready (`firstEventMs`, `doneMs`). */
 import {randomUUID} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
@@ -27,7 +34,9 @@ import {resolveActiveAiConfig} from '../ai-config';
 import {bindAiSpendTaskTx} from '../ai-spend-task';
 import {assistantQuestionBudgetBinding,AssistantQuestionBudgetError,completeAssistantQuestionBudgetTx,type AssistantQuestionBudget} from '../assistant-question-budget';
 import type {HarnessPermit} from '../harness/permit';
-import {runTurn,type TurnResult} from '../harness/runner';
+import {runTurn,type TurnResult,type TurnStream,type TurnStreamEvent} from '../harness/runner';
+import {HARNESS_SPEC} from '../harness/spec';
+import type {TurnHalt,TurnTrace} from '../harness/trace';
 import {PostgresTaskMemoryStore} from '../harness/task-memory-store';
 import {nativeToolProvider,type ToolProvider} from '../harness/tools';
 import {registeredWorker} from '../agent-registry/workers';
@@ -62,8 +71,16 @@ export type ConversationTurn=Readonly<{
   * intake form's path ("Start a private case with HR"); otherwise null. The AI never opens or fills that form. */
  caseRoute:string|null;
  continuation:string;
+ /** S6b: the privacy notice shown under the reply (a messages key), or null. */
+ privacyNotice:TurnResult['privacyNotice'];
  /** For the server only (outcome evaluation): the turn's trace and its model-side transcript. Never rendered. */
  trace:TurnResult['trace'];modelTurn:TurnResult['modelTurn']}>;
+
+/** AI-native S5: the streamed route's writer for one turn. `emit` writes one event; `gone` is true once the person has
+ * left (the request was aborted or the stream cancelled); `origin` is Date.now() when the route received the request. */
+export type ConversationStream=Readonly<{emit:(event:TurnStreamEvent)=>void;gone:()=>boolean;origin:number}>;
+/** How often, at most, the stop switch is read again while text is being sent (S5 design §6). */
+export const STOP_RECHECK_MS=1_000;
 
 /** The native tool provider, without the explainers worker's tools while its switch is off or the tenant is stopped. */
 export function conversationTools(explainers:boolean):ToolProvider{
@@ -72,16 +89,25 @@ export function conversationTools(explainers:boolean):ToolProvider{
   return Object.freeze({...candidates,bindings:Object.freeze(candidates.bindings.filter(binding=>!withheld.has(binding.name)))});};
 }
 
-export async function runConversationTurn(...args:Parameters<typeof runConversationTurnActivity>):Promise<Awaited<ReturnType<typeof runConversationTurnActivity>>>{
- // Preserve the server-issued permit identity while capturing the posted turn.
- args=[structuredClone(args[0]),{...args[1]},structuredClone(args[2])];
- return withAiCentreActivity(args[0],()=>runConversationTurnActivity(...args));
+type TurnRoute=Readonly<{permit:HarnessPermit;attestedProvider:TerasAttestedProvider|null;explainers:boolean}>;
+type TurnInput=Readonly<{question:unknown;continuation?:unknown;companyId:string;locale:string;
+ /** AI v2 slice 3: a file attached to this turn for an import (lib/chat-import.ts). Only prepare_import's native
+  * preparer reads it; it is never sent to the model, stored with the chat or traced. */
+ importFile?:ChatImportFile}>;
+export async function runConversationTurn(supplied:SessionContext,route:TurnRoute,input:TurnInput,stream?:ConversationStream):Promise<ConversationTurn>{
+ // Preserve the server-issued permit identity while capturing the posted turn. The stream is the route's own writer.
+ const ctx=structuredClone(supplied),captured={...route},posted=structuredClone(input);
+ // Spec v34: the first line is written before admission or any model call, so it never waits for the model.
+ const firstEventMs=stream?written(stream,{kind:'progress',key:HARNESS_SPEC.stream.progress.start}):null;
+ return withAiCentreActivity(ctx,()=>runConversationTurnActivity(ctx,captured,posted,stream?{stream,firstEventMs}:null));
 }
-async function runConversationTurnActivity(supplied:SessionContext,route:Readonly<{permit:HarnessPermit;attestedProvider:TerasAttestedProvider|null;explainers:boolean}>,
- input:Readonly<{question:unknown;continuation?:unknown;companyId:string;locale:string;
-  /** AI v2 slice 3: a file attached to this turn for an import (lib/chat-import.ts). Only prepare_import's native
-   * preparer reads it; it is never sent to the model, stored with the chat or traced. */
-  importFile?:ChatImportFile}>):Promise<ConversationTurn>{
+/** Writes one event; the route's writer failing never changes the turn. Returns the milliseconds since the request. */
+function written(stream:ConversationStream,event:TurnStreamEvent):number{
+ try{stream.emit(event);}catch{/* the route's writer is its own */}
+ return Math.max(0,Date.now()-stream.origin);
+}
+async function runConversationTurnActivity(supplied:SessionContext,route:TurnRoute,input:TurnInput,
+ streamed:Readonly<{stream:ConversationStream;firstEventMs:number|null}>|null):Promise<ConversationTurn>{
  const ctx:SessionContext={...supplied,roles:supplied.roles?.slice(),grants:supplied.grants?.map(grant=>({...grant}))};
  const question=typeof input.question==='string'?input.question.trim():'';
  if(!ctx.userId||!question||question.length>MAX_QUESTION_CHARS||!input.companyId)throw new ConversationTurnError('invalid_question');
@@ -106,11 +132,15 @@ async function runConversationTurnActivity(supplied:SessionContext,route:Readonl
 
  const totals:ModelClientTotals={calls:0,inputTokens:0,outputTokens:0,cachedInputTokens:0,costUsd:0};
  let result:TurnResult|undefined,failure:ConversationErrorCode|null=null;
+ const surface=streamed?streamSurface(ctx,streamed.stream):null;
  try{
   result=await runTurn({enabled:route.permit,ctx,conversationId:conversation.conversationId,question,history:conversation.history,
    scope:{companyId:input.companyId,locale:input.locale,...(input.importFile?{importFile:input.importFile}:{})},model:gatewayModelClient(admitted.configuration,totals),memory:new PostgresTaskMemoryStore(ctx),
-   tools:conversationTools(route.explainers),caseRouteAvailable:()=>privateCaseRouteAvailable(ctx,input.companyId)});
+   tools:conversationTools(route.explainers),caseRouteAvailable:()=>privateCaseRouteAvailable(ctx,input.companyId),...(surface?{stream:surface.turn}:{})});
+  // S5: the surface's first event and the moment the card is ready join the trace's timing before it is recorded.
+  if(streamed&&surface)result={...result,trace:streamedTrace(result.trace,streamed.firstEventMs,surface.halt(),Math.max(0,Date.now()-streamed.stream.origin))};
   await persistTurnTrace(ctx,result.trace,{companyId:input.companyId});
+  if(surface?.halt()==='stopped')failure='ai_control';
  }catch(error){
   failure=error instanceof AssistantQuestionBudgetError?error.budgetCode:error instanceof AiAllowanceError?'ai_control':error instanceof AiPrivacyGateError?'protected_input':'provider_error';
  }finally{
@@ -121,10 +151,39 @@ async function runConversationTurnActivity(supplied:SessionContext,route:Readonl
  // Cards for what this turn prepared; proposals from earlier turns were shown with those turns.
  const started=Date.parse(result.trace.startedAt);
  return Object.freeze({turnId:result.trace.turnId,reply:result.reply,mode:result.mode,slot:result.slot,suggestion:result.suggestion,trace:result.trace,modelTurn:result.modelTurn,
+  privacyNotice:result.privacyNotice,
   proposals:result.proposals.filter(proposal=>Date.parse(proposal.body.createdAt)>=started),reads:result.reads,
   sensitive:isSensitiveReason(reason),refused:reason==='workplace_harm',crisis:reason==='sensitive_crisis',fallback:result.trace.outcome.fallback,
   caseRoute:result.caseRoute&&isSensitiveReason(reason)?PRIVATE_CASE_START_PATH:null,
   continuation:issueConversationContinuation(ctx,conversation.conversationId,[...conversation.history,...result.modelTurn])});
+}
+
+/** AI-native S5: the runner's view of the route's writer. Text is passed on until the turn halts; while text is being sent
+ * the stop switch is read again at most once per STOP_RECHECK_MS (a shared-lock read of the controls, never the exclusive
+ * Access lock). A stop withdraws everything shown (`retract` with attempt 0: the whole turn) and ends the turn after the
+ * call in flight; a person who left ends it the same way. */
+function streamSurface(ctx:SessionContext,stream:ConversationStream){
+ let halt:TurnHalt|null=null,checkedAt=Date.now(),checking=false,shown=false;
+ const current=()=>halt??(stream.gone()?'disconnected':null);
+ const recheck=()=>{
+  const now=Date.now();if(checking||now-checkedAt<STOP_RECHECK_MS)return;
+  checking=true;checkedAt=now;
+  void withTenant(ctx,tx=>assertAiCentreRunningSharedTx(tx,ctx)).then(()=>undefined,error=>{
+   // Only a stop ends the turn here; a failed read is left to the gateway's own checks around the next call.
+   if(error instanceof AiAllowanceError&&!halt){halt='stopped';if(shown)written(stream,{kind:'retract',attempt:0});}
+  }).finally(()=>{checking=false;});
+ };
+ const turn:TurnStream={origin:stream.origin,halted:current,emit:event=>{
+  if(current())return;
+  if(event.kind==='text'){shown=true;recheck();}
+  written(stream,event);
+ }};
+ return{turn,halt:current};
+}
+function streamedTrace(trace:TurnTrace,firstEventMs:number|null,halt:TurnHalt|null,doneMs:number):TurnTrace{
+ const timing=trace.budgets.timing;
+ return Object.freeze({...trace,budgets:Object.freeze({...trace.budgets,timing:Object.freeze({...timing,firstEventMs,doneMs,
+  disconnected:timing.disconnected||halt==='disconnected',stopped:timing.stopped||halt==='stopped'})})});
 }
 
 /** One retired exchange row, the period usage and the question budget completion, in one transaction. The row

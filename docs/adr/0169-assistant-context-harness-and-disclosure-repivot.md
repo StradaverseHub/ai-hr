@@ -380,3 +380,45 @@ Accepted over-removal: when an address is typed with the ideographic full stop a
 **Unchanged.** No instruction line, gate pattern, budget, offer or disclosure class changes. The typed-name step and its rule are as in §11. The closed-grammar route in `core/assistant.ts` does not run this step; its one provider call sends a closed catalogue of codes, ordinals and flags (§11, "Where it runs"), and this addendum makes no claim for it.
 
 **Provider-data contract.** The step changes the bytes of `teras_harness_turn_v1`. The release coordinator re-binds the source manifest and the owner approval; this addendum does not. Proposed wording for the contract's source sentence, not approved here: "after its pre-read gate, offer policy, semantic-model disclosure (a type's name only when no type marked sensitive shows it; no person's or type's name when the chat's company, or a company the caller administers, is strict), identifier screen, typed-name placeholders, untrusted-data fence and model-side history".
+
+## 13. Addendum (15 December 2026): streamed replies (AI-native S5, spec v34)
+
+**Why.** The AI-native rebuild record (`docs/adr/2026-12-14-ai-native-rebuild.md`, S5 addendum) shows the reply's
+words while they arrive instead of after the whole turn. This addendum records what that changes in the harness and
+its disclosure. Nothing changes in what is sent to the model.
+
+**What streams.** Only the `reply` field of the `final_answer` call (§2.3). The runner releases it per call attempt
+under the release rule (`core/harness/stream-release.ts`):
+- whole sentences only, split as the overclaim check splits them;
+- a trailing run with a digit, such as a placeholder, a figure or half a link, waits;
+- the reply checks run over all of the text so far before each release;
+- restoration is step 8's own: exact figures, withheld text, and the names of §11 and §12, against the same ledger.
+
+A placeholder therefore never streams. The person sees the name the turn restored, as in the whole reply.
+
+**Withdrawal.** The shown text is withdrawn (`retract`) when any of these happen:
+- a check fails on the whole reply;
+- the call ends in tool calls or is cut off;
+- the accepted reply does not start with what was shown;
+- the AI Centre is stopped.
+
+A retry streams under the same rule. A fixed fallback or budget reply does not stream; it arrives on the card. The
+trace records each withdrawal with its reason, and the stream's timing, under `budgets.timing`: names and numbers
+only.
+
+**The privacy notice (§12).** A streamed turn's `privacyNotice` is carried on the signed card and rendered by
+`ConversationReply` from its messages, as for a whole reply. It is never streamed text. The card is an HMAC under its
+own domain, bound to the tenant, the login and the turn, and valid for ten minutes. It holds only the renderer's
+inputs: never the trace, the model-side turn or the continuation.
+
+**The person leaving, or a stop.** The runner checks before every model step and tool call. Once the person has gone,
+or a stop is seen, nothing further runs. The call in flight finishes for exact accounting. A turn the person left is
+not stored in their chat, but its trace and accounting are kept.
+
+**Unchanged.** Gate, offer, disclosure classes, typed names (§11), type marks and strict companies (§12), reply
+checks, budgets and the closed-grammar route. A turn with no stream (the chat action, operator and evaluation paths)
+runs exactly as before. The trace's timing is still recorded.
+
+**Provider-data contract.** Streaming changes how the same answer comes back, not which fields are sent, how they
+are transformed or why. The source closure of `teras_harness_turn_v1` moves (the runner, the spec, the wiring and
+the gateway). The release coordinator re-binds it; this addendum does not.

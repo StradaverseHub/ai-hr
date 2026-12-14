@@ -156,8 +156,13 @@ export const HARNESS_SPEC=freeze({
   * word list), and a strict turn (its chat's company, or a strict company the caller administers, is set to send no
   * names) sends no person's or type's name. The person's notice under the reply is a translated messages key, not part
   * of this spec. The new disclosurePolicy section below is the whole change: no instruction line, gate pattern,
-  * budget, offer, disclosure class or typedNames entry differs from v32. */
- version:33,
+  * budget, offer, disclosure class or typedNames entry differs from v32.
+  * 34: AI-native S5 (design accepted as the working plan, 14 December 2026; owner decisions (a) to (e) with the combined
+  * review; ADR 2026-12-14-ai-native-rebuild, S5 addendum): the reply streams. The words of the final answer reach the
+  * person as they pass the release rule (core/harness/stream-release.ts), and progress lines are keys the browser
+  * translates. The new stream section below is the whole change: no instruction line, gate pattern, budget, offer,
+  * disclosure class, typedNames or disclosurePolicy entry differs from v33, and the model is sent exactly what it was. */
+ version:34,
  /** The pre-read gate's pattern revision (lib/product-context/request-gate.ts). The gate is code outside this
   * spec, so a pattern change raises this and the spec version, and the trace's spec version names both. 2: step 3
   * sensitive topics, harms rule and named-possessive statutory records (step 4's run 41308136839). 3: review B2 and
@@ -411,6 +416,22 @@ export const HARNESS_SPEC=freeze({
   /** Joins the system text on a strict turn. */
   strictNote:'No name is sent to you in this turn: every person\'s name, in the person\'s words or in what a tool returns, and every leave, claim or pay item type\'s name a tool returns is a placeholder such as {{T1}}. Write the same placeholder wherever you refer to that name, and never ask for or guess it.',
  },
+ /** v34, AI-native S5: a streamed turn. Only the reply field of the final answer streams; each piece is released by the
+  * rule in core/harness/stream-release.ts (whole sentences, a held identifier run, the identifier screen over all the
+  * text so far, the reply checks in this turn's context, placeholders restored) and the whole reply is judged at the end
+  * as before. Text already shown that the accepted reply does not start with is withdrawn. Nothing here is sent to the
+  * model. */
+ stream:{
+  /** The revision of the release rule in core/harness/stream-release.ts; a change there raises this and the spec version. */
+  rule:1,
+  /** A streamed call is aborted when its first token takes longer than this after the request is sent, or when no chunk
+   * arrives for idleMs. Both sit inside budgets.callTimeoutMs. */
+  firstTokenMs:15_000,idleMs:20_000,
+  /** Progress lines, as keys from this closed list (aiCentre.conversation.progress.<key>), never text: `start` when the
+   * turn starts, before admission or any model call; one key per kind of tool when an offered tool runs; `final` when
+   * the model starts writing its final answer. A refused call shows no line. */
+  progress:{start:'reading',final:'writing',tools:{read:'looking_up',context:'checking',suggest:'preparing'}},
+ },
 } as const);
 export type HarnessSpec=typeof HARNESS_SPEC;
 export type ReplyCheckName=HarnessSpec['replyChecks']['order'][number];
@@ -463,6 +484,8 @@ export const HARNESS_SPEC_DIGESTS:Readonly<Record<number,string>>=Object.freeze(
  32:'d0e596b148e39b7bb35bba5bddac101a34fe8073fa90da402256be1502f1bfb7',
  // AI-native S6b part B: the disclosurePolicy section (type names by each type's sensitive mark; strict sends no names).
  33:'412b14b85e603ce813254b471006bcc7dd65ca3053df4587ff45551c9de2f2fb',
+ // AI-native S5: the stream section (streamed call limits, the release rule's revision and the progress keys).
+ 34:'cd2fb58b542960479bb853653199d9cc0b28e2c3911ab340880a660a85f5351a',
 });
 
 /** Parallel v24 deployed before the histories converged. Its number also identifies main's payroll-learning spec. */

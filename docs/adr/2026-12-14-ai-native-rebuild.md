@@ -780,7 +780,7 @@ added.
 | `core/harness/runner.ts` | Streams the final call; release per attempt; `retract`; timing marks | yes | S6a: turn loop, final judge, restoration call, trace build |
 | `core/harness/reply-checks.ts` | Exports the sentence split for reuse; no rule changes | yes | none |
 | `core/harness/restore.ts` | Restores chunk by chunk with the same function | yes | S6a: typed-name restoration |
-| `core/harness/spec.ts` | Version 33; progress keys; first-token and idle timeouts; retract copy | yes | S6a: version 32 |
+| `core/harness/spec.ts` | Version 34 (S6b took 33); progress keys; first-token and idle timeouts | yes | S6a: version 32; S6b: version 33 |
 | `core/harness/trace.ts`, `trace-persistence.ts` | `budgets.timing`, retractions, `disconnected` | yes | S6a: name screening in the trace |
 | `core/teras-wiring/model-client.ts` | Streamed gateway call | yes | none |
 | `core/teras-wiring/turn.ts` | Event sink, stop recheck, closed tab, store after release | yes | S8: admission block (`compliantProvider`) |
@@ -797,7 +797,7 @@ added.
 | `messages/*.json` (6 locales) | Progress, retract and interrupted copy | no | S8 removes keys in the same files |
 | `test/read-cost-ratchets/unbudgeted-routes.json` and the read budgets | Budgets for the route and the render action | no | S8 edits the same file |
 | `test/teras-turn-timing.test.ts`, `test/assistant-turn-timing.eval.test.ts` | Streaming and scale | no | S8 edits `teras-turn-timing` |
-| `test/harness-spec-v33.test.ts` (new) | Spec digest | no | follows S6a's v32 test |
+| `test/harness-spec-v34.test.ts` (new) | Spec digest | no | follows S6b's v33 test |
 | ADR-0082, [ADR-0169](0169-assistant-context-harness-and-disclosure-repivot.md) | Amended in the build pull request | no | none |
 
 **Build order.** S6a and S8 land on `claude/ai-native-phase0` first. S5 then rebases on them.
@@ -805,7 +805,7 @@ added.
 1. Transport: the streamed OpenRouter request and reader, spend evidence from the final chunk, the streamed carrier
    profile.
 2. The gateway's `converseStream` and `ModelClient.stream`. The release module, with its property test.
-3. The runner and spec v33. Trace timing.
+3. The runner and spec v34. Trace timing.
 4. `turn.ts`: event sink, stop recheck, closed tab, signed card.
 5. The route, the client hook, the render action, messages and read budgets.
 6. The timing test at scale. The staging measurement, under a queue lease.
@@ -814,7 +814,8 @@ added.
 ### 8. Spec version and protected source
 
 - **Spec version.** Main and phase 0 are on version 31. S6a takes 32. S5 takes 33. If another slice takes 33 first,
-  S5 takes the next one. `HARNESS_SPEC_DIGESTS` stays append-only.
+  S5 takes the next one. `HARNESS_SPEC_DIGESTS` stays append-only. S6b took 33, so S5 is version 34. If 33 is amended
+  in place before S5 lands, the slice that merges second recomputes the 34 digest.
 - **Protected source.** Every approval in `lib/ai/provider-data-approvals.ts` binds one source digest, including
   `teras_harness_turn_v1`. On phase 0 today that digest is `4b133330…`. Every file marked "yes" above is in that
   closure, so S5 moves the digest. S6a and S8 move it too. Each landed slice needs its own re-bind.
@@ -856,7 +857,40 @@ progressive delivery before release.
 - (d) Approve a streamed reviewed carrier profile and its operator review.
 - (e) If the 3 s target fails on staging: a faster model, prompt caching or fewer steps.
 
+### Build notes (steps 3 to 7, 15 December 2026)
+
+What was built differs from the design above in these points:
+
+- **Spec 34.** The `stream` section holds the release rule's revision (`rule: 1`), the first-token and idle limits
+  (15 s and 20 s) and the closed progress keys (`reading`, `looking_up`, `checking`, `preparing`, `writing`). Nothing
+  the model is sent changes. The retract and dropped-connection copy are messages
+  (`aiCentre.conversation.stream`), not spec text.
+- **Timing names.** `trace.budgets.timing` holds `streamed`, `firstEventMs`, `firstTextMs`, `replyCompleteMs`,
+  `doneMs`, `disconnected`, `stopped`, `retractions: [{attempt, reason}]`,
+  `modelCalls: [{step, startMs, responseMs, firstTokenMs, lastTokenMs, endMs}]` and `tools: [{step, tool, ms}]`.
+  Admission and time to first byte are not split: the gateway admits and dispatches inside one call. Both fall
+  between `startMs` and `responseMs`. Settlement is the gap from `lastTokenMs` to `endMs`. A turn with no stream still
+  records `modelCalls` and `tools`.
+- **No `notice` event.** The privacy notice (S6b) is the `privacyNotice` flag on the signed card. The chat renders it
+  from its messages, as for a whole reply. A stop ends with `error` (`ai_control`) and that code's fixed copy.
+- **A stop mid-answer.** The recheck withdraws shown words within about 1 s. The call in flight finishes and is
+  accounted for. The gateway's own check after the call then refuses the stopped turn, so it ends as `ai_control`
+  with no outcome record, as a stopped call did before S5. Only a stop seen between steps reaches the trace as
+  `stopped`.
+- **The route.** `app/api/assistant/turn-stream/route.ts` delegates to `app/assistant/turn-stream.ts`, which now also
+  holds the chat command's `storeTurn` and `learnFromTurn`. It loads the wiring only when a turn runs. Refusals before
+  the stream answer 403, 400, 401 or 409 with no body, and the browser then asks through the unchanged chat action.
+  A browser that once gets a refusal stays on the action for the rest of the page's life. A dropped stream keeps the
+  previous continuation, so the conversation goes on.
+- **Not streamed.** A file import and a clarification answer still go through the chat action.
+- **CI timing.** The scale test is `test/teras-turn-stream.test.ts`, not an extension of
+  `test/teras-turn-timing.test.ts`, because S8 edits that file. It holds the route, the refusals, the closed tab, the
+  stop, p95 over 30 runs with the proposed limits, and the read budgets: the route reads no more than the chat
+  command, and the render action does no database work for a card without decisions.
+- **Pending.** The staging measurement (section 5, point 2) and the proof of progressive delivery through staging's
+  proxy create data and need a staging queue lease. They are not done.
+
 ### Migration
 
-None is needed. The release coordinator reserved `9500` provisionally (journal index `12900`). It is recorded in
-`docs/MIGRATION-ALLOCATION.md`. It is released if the build confirms that no migration is needed.
+None is needed. S5 adds no migration and holds no allocation. `9500` (journal index `12900`) is S6b's
+`9500_ai_sensitive_type_mark`. The timing joins the trace's existing `budgets` group in its JSON column.
