@@ -20,6 +20,7 @@ import { withClaimsTenant as withTenant } from './module-gate';
 import { assertModuleGate } from './module-gate';
 import {isRepeatableReadOnlyTx} from './read-only-snapshot';
 import { actorOf, appendEvent } from '../db/events';
+import { assertAiMarkChangedByPerson } from './ai-sensitivity';
 import {
   claimAttachment,
   claimFormField,
@@ -767,6 +768,8 @@ export async function updateClaimType(
     maxReceiptAgeDays?: number | null;
     /** e7eb5d83 rev 4 — absent leaves the flag alone; a boolean sets it (and refuses a second one). */
     isMileage?: boolean;
+    /** AI-native S6b — "Keep this type's name from the AI". Absent leaves the mark alone; set only by a person. */
+    aiSensitive?: boolean;
   },
 ): Promise<void> {
   return withTenant(ctx, (tx) => updateClaimTypeTx(tx, ctx, p));
@@ -785,9 +788,12 @@ export async function updateClaimTypeTx(
     maxReceiptAgeDays?: number | null;
     /** e7eb5d83 rev 4 — absent leaves the flag alone; a boolean sets it (and refuses a second one). */
     isMileage?: boolean;
+    /** AI-native S6b — "Keep this type's name from the AI". Absent leaves the mark alone; set only by a person. */
+    aiSensitive?: boolean;
   },
 ): Promise<void> {
   assertModuleGate(ctx, 'claims');
+  if (p.aiSensitive !== undefined) assertAiMarkChangedByPerson(ctx);
   const description = p.description?.trim() || null;
   const maxReceiptAgeDays = receiptAgeOrNull(p.maxReceiptAgeDays);
   if (p.isMileage === true) await assertSingleMileageType(tx, p.id);
@@ -800,6 +806,7 @@ export async function updateClaimTypeTx(
       requiresReceipt: p.requiresReceipt,
       maxReceiptAgeDays,
       ...(p.isMileage === undefined ? {} : { isMileage: p.isMileage }),
+      ...(p.aiSensitive === undefined ? {} : { aiSensitive: p.aiSensitive }),
     })
     .where(eq(claimType.id, p.id))
     .returning({ id: claimType.id });
@@ -810,7 +817,8 @@ export async function updateClaimTypeTx(
     aggregateId: p.id,
     eventType: 'claim-type.updated',
     actor: actorOf(ctx),
-    payload: { name: p.name.trim(), description, defaultTaxable: p.defaultTaxable, requiresReceipt: p.requiresReceipt, maxReceiptAgeDays, isMileage: p.isMileage ?? null },
+    payload: { name: p.name.trim(), description, defaultTaxable: p.defaultTaxable, requiresReceipt: p.requiresReceipt, maxReceiptAgeDays, isMileage: p.isMileage ?? null,
+      ...(p.aiSensitive === undefined ? {} : { aiSensitive: p.aiSensitive }) },
   });
 }
 
@@ -902,12 +910,14 @@ export async function createClaimItem(
   });
 }
 
-export async function updateClaimItem(ctx: SessionContext, p: { id: string; name: string }): Promise<void> {
+/** `aiSensitive` (AI-native S6b): "Keep this item's name from the AI". Absent leaves the mark alone; set only by a person. */
+export async function updateClaimItem(ctx: SessionContext, p: { id: string; name: string; aiSensitive?: boolean }): Promise<void> {
   if (!p.name.trim()) throw new Error('Claim item name is required');
+  if (p.aiSensitive !== undefined) assertAiMarkChangedByPerson(ctx);
   await withTenant(ctx, async (tx) => {
     const [row] = await tx
       .update(claimItem)
-      .set({ name: p.name.trim() })
+      .set({ name: p.name.trim(), ...(p.aiSensitive === undefined ? {} : { aiSensitive: p.aiSensitive }) })
       .where(eq(claimItem.id, p.id))
       .returning({ id: claimItem.id });
     if (!row) return;
@@ -917,7 +927,7 @@ export async function updateClaimItem(ctx: SessionContext, p: { id: string; name
       aggregateId: p.id,
       eventType: 'claim-item.updated',
       actor: actorOf(ctx),
-      payload: { name: p.name.trim() },
+      payload: { name: p.name.trim(), ...(p.aiSensitive === undefined ? {} : { aiSensitive: p.aiSensitive }) },
     });
   });
 }

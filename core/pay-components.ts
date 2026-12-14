@@ -18,6 +18,7 @@ import { classifyNonCashBenefit, NonCashBenefitConfigurationError } from '../loc
 import { and, eq, gte, ilike, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
+import { assertAiMarkChangedByPerson } from './ai-sensitivity';
 import {
   attendance,
   compensation,
@@ -394,6 +395,10 @@ export type PayComponentInput = {
   //                      basic salary alone.
   orpOvertime?: boolean;
   orpUnpaidLeave?: boolean;
+  /** AI-native S6b (migration 9500) — "Keep this pay item's name from the AI". undefined ⇒ untouched (every import,
+   *  seed and pre-existing caller); the edit screen supplies it. Ignored on create: a new pay item starts sensitive.
+   *  Presentation to the AI only, so never statutory-relevant. Set only by a person. */
+  aiSensitive?: boolean;
 };
 
 // ── LHDN PCB 2026 classification validation (feedback 09b554e9) ──
@@ -752,7 +757,7 @@ export function createPayComponentsFromImport(ctx: SessionContext, rows: { input
 // The diffable catalog fields for the trimmed audit payload (changed field NAMES only — no values:
 // app/admin/audit/page.tsx never renders payloads, and free-text name/label in the immutable event
 // stream would violate the payload discipline the comment below enforces).
-const DIFF_FIELDS = ['name', 'label', 'description', 'pendingInputKind', 'kind', 'includedInEpf', 'includedInSocsoEis', 'includedInPcb', 'includedInHrdfBase', 'isNonPayable', 'prorates', 'eaFormLine', 'roundingMethod', 'rule', 'formulaContext', 'epfBonus2012', 'pcbRemunerationType', 'pcbExemptionCode', 'displayCategory', 'orpOvertime', 'orpUnpaidLeave', 'appliedCompanyIds'] as const;
+const DIFF_FIELDS = ['name', 'label', 'description', 'pendingInputKind', 'kind', 'includedInEpf', 'includedInSocsoEis', 'includedInPcb', 'includedInHrdfBase', 'isNonPayable', 'prorates', 'eaFormLine', 'roundingMethod', 'rule', 'formulaContext', 'epfBonus2012', 'pcbRemunerationType', 'pcbExemptionCode', 'displayCategory', 'orpOvertime', 'orpUnpaidLeave', 'appliedCompanyIds', 'aiSensitive'] as const;
 
 // ── 61bf109d — dependency-graph plumbing ─────────────────────────────────────────────────────────────
 // A pay item may now be a percentage of ANOTHER pay item, or a formula that reads one, so the catalog is a
@@ -917,12 +922,13 @@ async function preparePayComponentWriteTx(tx:Tx,ctx:SessionContext,p:PayComponen
 
 async function upsertPayComponentTx(tx: Tx, ctx: SessionContext, p: PayComponentInput,
   options: { createOnly?: boolean; updateOnly?: boolean; archived?: boolean; importFileName?: string; deferResolutionOrder?: boolean; returnCreatedEventId?: boolean } = {}) {
+    if(p.aiSensitive!==undefined)assertAiMarkChangedByPerson(ctx);
     p=structuredClone(p);ctx=capturePayCatalogContext(ctx);options={...options};
     const {rule,label,existing,storedCode,description,pending,companies}=await preparePayComponentWriteTx(tx,ctx,p,options);
     let id: string;
     let changed: string[] = [];
     if (existing) {
-      const next = { name: p.name, kind: p.kind, ...flagsOf(p), ...attrsOf(p), ...classificationOf(p), ...displayCategoryOf(p), ...orpOf(p), rule, ...description, ...pending, ...companies, ...(label !== undefined ? { label } : {}) };
+      const next = { name: p.name, kind: p.kind, ...flagsOf(p), ...attrsOf(p), ...classificationOf(p), ...displayCategoryOf(p), ...orpOf(p), rule, ...description, ...pending, ...companies, ...(label !== undefined ? { label } : {}), ...(p.aiSensitive !== undefined ? { aiSensitive: p.aiSensitive } : {}) };
       changed = DIFF_FIELDS.filter((f) => {
         if (!(f in next)) return false; // label omitted ⇒ untouched ⇒ not a change
         const a = (next as Record<string, unknown>)[f];

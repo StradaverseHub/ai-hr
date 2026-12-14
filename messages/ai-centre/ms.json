@@ -2338,7 +2338,13 @@
       "parentHelp": "Membenarkan fungsi tidak memberikan akses. Henti semua, suis induk, skop syarikat, kebenaran dan had masih terpakai. Perkhidmatan wajib tidak boleh dimatikan di sini.",
       "jobsTitle": "Jenis kerja berulang",
       "jobsHelp": "Membolehkan jenis kerja berulang. Seseorang masih perlu memberikan delegasi yang sah sebelum ia berjalan.",
-      "saveFailed": "Perubahan tidak dapat disimpan. Muat semula tetapan semasa dan cuba lagi."
+      "saveFailed": "Perubahan tidak dapat disimpan. Muat semula tetapan semasa dan cuba lagi.",
+      "strictTitle": "Jangan hantar sebarang nama kepada AI",
+      "strictOn": "Hidup. Tiada nama dihantar kepada AI: bukan nama orang, dan bukan nama jenis cuti, jenis tuntutan atau item gaji. Sembang memberitahu pengguna apabila nama ditahan.",
+      "strictOff": "Mati. Nama mengikut peraturan data biasa, dan mana-mana jenis cuti, tuntutan atau item gaji yang ditanda supaya namanya dirahsiakan daripada AI kekal dirahsiakan.",
+      "strictHelp": "Terpakai kepada setiap syarikat dalam organisasi anda. AI masih boleh membantu, tetapi ia merujuk kepada orang dan jenis secara umum.",
+      "strictTurnOn": "Hidupkan",
+      "strictTurnOff": "Matikan"
     }
   },
   "today": {

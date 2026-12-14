@@ -1,3 +1,26 @@
+# AI-native S6b: the sensitive type mark and the strict disclosure setting (PROVISIONAL), 14 December 2026
+
+PROVISIONAL reservation, confirmed by the release coordinator on 14 December 2026: `9500_ai_sensitive_type_mark`,
+journal index `12900`, timestamp `1795495009500`, SQL SHA-256
+`b487a4fe3c06d421aa64cf9f59e454a1b0a559f4d0c3beb19232f3932ad98c59`, on branch `claude/ai-native-s6b-sensitive-mark` (base
+`claude/ai-native-phase0`, whose journal ends at `8940_account_access_reasons`, index `12340`). Under the owner's decision of
+8 December 2026 recorded in the 8690 entry it is renumbered above whatever has landed when it is integrated; it never takes
+9700 or above. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
+reservation. Applies as the restricted owner.
+
+Decision: docs/adr/2026-12-14-ai-native-rebuild.md, "Data sent to a model", gaps 2 and 3, with the coordinator's rulings
+of 14 December 2026. One NOT NULL boolean `ai_sensitive` on `leave_type`, `claim_type`, `claim_item` and `pay_component`
+(added with a constant default, so no table rewrite), backfilled once for existing rows: true exactly when a name the
+application shows for the type (a leave type's name and localized names, a claim type's or item's name, a pay item's
+name and payslip label) matches the word list in `core/harness/disclosure.ts` as it stood on 14 December 2026, case-folded
+for ASCII letters only. The default then becomes true, so every type created afterwards starts sensitive. `leave_type`'s
+0925 rule-version trigger is disabled for the backfill statement only, so no rule version moves; the migration refuses to
+run if the trigger is not the enabled 0925 trigger or if row security is forced on any of the four tables. One new table
+`app.ai_disclosure_setting` (one row per tenant, row security on, no policy, no application grant) and two definers
+executable by `ai_hr_app`: `app.ai_strict_disclosure()` (the caller's tenant's setting, false without a row) and
+`app.ai_strict_disclosure_set(boolean)` (a current group administrator acting as a person, never an agent; returns the
+previous value). No policy, existing grant, index or other data change; no Access configuration lock. This entry carries
+no deployment authority.
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256

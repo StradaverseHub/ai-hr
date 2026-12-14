@@ -2338,7 +2338,13 @@
       "parentHelp": "Allowing a function does not grant access. Stop-all, parent switches, company scope, permissions and limits still apply. Required services cannot be disabled here.",
       "jobsTitle": "Recurring work types",
       "jobsHelp": "Enables a type of recurring work. A person must still grant a valid delegation before it runs.",
-      "saveFailed": "The change could not be saved. Refresh the current settings and try again."
+      "saveFailed": "The change could not be saved. Refresh the current settings and try again.",
+      "strictTitle": "Send no names to the AI",
+      "strictOn": "On. The AI is sent no names: not people's names, and not the names of leave types, claim types or pay items. The chat tells people when names were held back.",
+      "strictOff": "Off. Names follow the usual data rules, and any leave, claim or pay item type marked to keep its name from the AI stays withheld.",
+      "strictHelp": "Applies to every company in your organisation. The AI can still help, but it refers to people and types in general terms.",
+      "strictTurnOn": "Turn on",
+      "strictTurnOff": "Turn off"
     }
   },
   "today": {
