@@ -1,4 +1,5 @@
-import {assertAiCentreRunningSharedTx,withAiCentreActivity} from '../ai-centre-control';
+import {withAiCentreActivity} from '../ai-centre-control';
+import {stopSignals} from './stop-signal';
 /** ADR-0169 §5.1 and ADR-0170 §11.3 change 4 — one live-chat turn through the Teras harness.
  *
  * Reached only from the chat command when ./switch.ts routed this caller to the harness (the tenant's Noveri
@@ -161,28 +162,24 @@ async function runConversationTurnActivity(supplied:SessionContext,route:TurnRou
   continuation:issueConversationContinuation(ctx,conversation.conversationId,[...conversation.history,...result.modelTurn])});
 }
 
+/** The stop reads every open stream of a tenant in this process shares: one per tenant per STOP_RECHECK_MS. */
+const stopReads=stopSignals(STOP_RECHECK_MS);
 /** AI-native S5: the runner's view of the route's writer. Text is passed on until the turn halts; while text is being sent
- * the stop switch is read again at most once per STOP_RECHECK_MS (a shared-lock read of the controls, never the exclusive
- * Access lock). A stop withdraws everything shown (`retract` with attempt 0: the whole turn) and ends the turn after the
- * call in flight; a person who left ends it the same way. Each recheck is one transaction; the trace counts them
- * (`stopChecks`), so a turn's reads include them: at most one per second of words being sent. */
+ * the stop row is read again at most once per STOP_RECHECK_MS (core/teras-wiring/stop-signal.ts: one indexed read of the
+ * tenant's stop and generation, shared by all its open streams; no Access lock and no per-function reads, which the
+ * gateway's check after each call keeps). A stop withdraws everything shown (`retract` with attempt 0: the whole turn) and
+ * ends the turn after the call in flight; a person who left ends it the same way. The trace counts the shared reads this
+ * turn started (`stopChecks`): at most one per second of words, and none when another open chat of the tenant read it. */
 function streamSurface(ctx:SessionContext,stream:ConversationStream){
- let halt:TurnHalt|null=null,checkedAt=Date.now(),checking=false,shown=false,stopChecks=0;
+ let halt:TurnHalt|null=null,shown=false;
  const current=()=>halt??(stream.gone()?'disconnected':null);
- const recheck=()=>{
-  const now=Date.now();if(checking||now-checkedAt<STOP_RECHECK_MS)return;
-  checking=true;checkedAt=now;stopChecks++;
-  void withTenant(ctx,tx=>assertAiCentreRunningSharedTx(tx,ctx)).then(()=>undefined,error=>{
-   // Only a stop ends the turn here; a failed read is left to the gateway's own checks around the next call.
-   if(error instanceof AiAllowanceError&&!halt){halt='stopped';if(shown)written(stream,{kind:'retract',attempt:0});}
-  }).finally(()=>{checking=false;});
- };
+ const stop=stopReads.watch(ctx,()=>{if(!halt){halt='stopped';if(shown)written(stream,{kind:'retract',attempt:0});}});
  const turn:TurnStream={origin:stream.origin,halted:current,emit:event=>{
   if(current())return;
-  if(event.kind==='text'){shown=true;recheck();}
+  if(event.kind==='text'){shown=true;stop.check();}
   written(stream,event);
  }};
- return{turn,halt:current,stopChecks:()=>stopChecks};
+ return{turn,halt:current,stopChecks:stop.reads};
 }
 function streamedTrace(trace:TurnTrace,firstEventMs:number|null,halt:TurnHalt|null,stopChecks:number,doneMs:number):TurnTrace{
  const timing=trace.budgets.timing;
