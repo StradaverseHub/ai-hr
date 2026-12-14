@@ -38,7 +38,6 @@ const SWITCHED_MODULE:Readonly<Record<TerasSwitchedWorker,string>>=Object.freeze
  loop_payroll_audit:'payroll'});
 /** AI v2 W8: the module a loop's work belongs to; the loop runs only while it is enabled for the tenant. */
 export const workerModule=(workerId:TerasSwitchedWorker):string=>SWITCHED_MODULE[workerId];
-const DIRECT_PROVIDERS:readonly TerasAttestedProvider[]=Object.freeze(['anthropic','openai','google']);
 /** The outcome-record identity of an administrator's switch change. It is not a worker run, so the outcome
  * summary leaves it out of the run counts (./export.ts). */
 export const WORKER_SWITCH_IDENTITY='worker-control.switch';
@@ -170,10 +169,9 @@ export async function registryGates(ctx:SessionContext):Promise<Readonly<Record<
  * The change is audited (actor, time, worker, state before and after) and recorded as an outcome. Workers
  * with an existing switch are changed where that switch lives, never here.
  *
- * The Noveri conversation switch may also carry `attestDirectProvider`: the administrator confirms that the
- * tenant's active direct upstream provider account (Anthropic, OpenAI or Google) has zero data retention and no
- * training terms. The attestation is recorded for that provider only; switching off or switching on without it
- * clears it. It is refused for any other worker. */
+ * AI-native S8: the provider account is AI HR's, so its zero-retention and no-training terms are attested by the
+ * operator on the server (lib/ai/registry.ts operatorAttestedDirectProvider), not by a company administrator.
+ * `attestDirectProvider` is refused for every worker, and every switch change clears the stored attestation. */
 export async function setWorkerSwitch(supplied:SessionContext,input:Readonly<{workerId:unknown;enabled:unknown;attestDirectProvider?:unknown}>){
  const ctx:SessionContext={...supplied,roles:supplied.roles?.slice(),grants:supplied.grants?.map(grant=>({...grant}))};
  if(!ctx.userId||ctx.agent||!isGroupAdmin(ctx))throw new WorkerControlRefused('not_administrator');
@@ -181,17 +179,12 @@ export async function setWorkerSwitch(supplied:SessionContext,input:Readonly<{wo
  const worker=registeredWorker(input.workerId);
  if(!worker||worker.switch.kind!=='worker_control'||!SWITCHED.includes(worker.switch.workerId))throw new WorkerControlRefused('not_switchable_here');
  const workerId=worker.switch.workerId,enabled=input.enabled,attest=input.attestDirectProvider===true;
- if(attest&&workerId!=='conversation')throw new WorkerControlRefused('attestation_not_applicable');
+ if(attest)throw new WorkerControlRefused('attestation_not_applicable');
  if(!isModuleEnabled(ctx,SWITCHED_MODULE[workerId]))throw new WorkerControlRefused('module_not_enabled');
  return withTenant(ctx,async tx=>{
   const startedAt=new Date();
-  // The attestation names the provider active now; a later change of provider is not covered by it.
-  let attestedProvider:TerasAttestedProvider|null=null;
-  if(attest&&enabled){
-   const active=(await resolveActiveAiConfig(tx,ctx,'hr_assistant'))?.provider;
-   if(!active||!(DIRECT_PROVIDERS as readonly string[]).includes(active))throw new WorkerControlRefused('attestation_not_applicable');
-   attestedProvider=active as TerasAttestedProvider;
-  }
+  // S8: a company administrator no longer attests the provider account; a change clears any earlier attestation.
+  const attestedProvider:TerasAttestedProvider|null=null;
   const values={enabled,changedByUserId:ctx.userId!,changedByOperator:null,changedAt:sql`now()`,...(workerId==='conversation'?{attestedProvider}:{})};
   // First change: insert the row, or do nothing when it exists. ON CONFLICT waits for a concurrent first insert to
   // commit, so exactly one caller creates the row (from: no row, i.e. off). Everyone else then locks the existing row

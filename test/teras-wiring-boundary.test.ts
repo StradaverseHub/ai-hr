@@ -10,6 +10,7 @@ import {InMemoryTaskMemoryStore} from '../core/harness/memory';
 import {consumeHarnessPermit,issueHarnessPermit} from '../core/harness/permit';
 import {ContinuationRefused,issueConversationContinuation,MAX_HISTORY_MESSAGES,verifyConversationContinuation} from '../core/teras-wiring/history';
 import {compliantProvider} from '../core/teras-wiring/turn';
+import {operatorAttestedDirectProvider} from '../lib/ai/registry';
 import {captureTerasHarnessTask,fingerprintTerasHarnessTask,fromStrictArguments,strictToolSchema,TERAS_HARNESS_CONTRACT,toStrictArguments} from '../lib/ai/teras-harness-policy';
 import {privateTaskDescriptor} from '../lib/ai/provider-task-registry';
 import {captureConversationInput} from '../lib/ai/conversation-input';
@@ -107,6 +108,16 @@ describe('provider compliance (zero retention, no training)',()=>{
   expect(compliantProvider('openrouter',null)).toBe(true);
   for(const provider of ['anthropic','openai','google'] as const){expect(compliantProvider(provider,null)).toBe(false);expect(compliantProvider(provider,provider)).toBe(true);}
   expect(compliantProvider('openai','anthropic')).toBe(false);expect(compliantProvider('ai_gateway',null)).toBe(false);
+ });
+ it('takes a direct provider\'s attestation from AI HR\'s server setting only (AI-native S8)',()=>{
+  vi.stubEnv('AI_OPERATOR_ZDR_ATTESTED_PROVIDER','');expect(operatorAttestedDirectProvider()).toBeNull();
+  for(const provider of ['anthropic','openai','google'] as const){
+   vi.stubEnv('AI_OPERATOR_ZDR_ATTESTED_PROVIDER',provider);expect(operatorAttestedDirectProvider()).toBe(provider);
+   expect(compliantProvider(provider,operatorAttestedDirectProvider())).toBe(true);
+  }
+  vi.stubEnv('AI_OPERATOR_ZDR_ATTESTED_PROVIDER',' Anthropic ');expect(operatorAttestedDirectProvider()).toBe('anthropic');
+  for(const value of ['openrouter','ai_gateway','anthropic,openai','yes']){vi.stubEnv('AI_OPERATOR_ZDR_ATTESTED_PROVIDER',value);expect(operatorAttestedDirectProvider(),value).toBeNull();}
+  expect(compliantProvider('anthropic',operatorAttestedDirectProvider())).toBe(false);
  });
 });
 

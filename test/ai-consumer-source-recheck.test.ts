@@ -1,15 +1,14 @@
 /** Authored UNRUN. Real app-role admission/RLS and fictional adapter only; no provider API. */
 import {and,eq,sql} from 'drizzle-orm';
-import {afterAll,beforeAll,beforeEach,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,expect,it,vi} from 'vitest';
 const controls=vi.hoisted(()=>({before:undefined as undefined|(()=>Promise<void>)}));
 vi.mock('../lib/ai',async importActual=>{const actual=await importActual<typeof import('../lib/ai')>();return{...actual,generateDraft:vi.fn(async(...args:Parameters<typeof actual.generateDraft>)=>{await controls.before?.();return actual.generateDraft(...args);})};});
 import {withTenant,type SessionContext} from '../db/client';
-import {aiModelRun,aiProviderConfig,appUser,feedbackRequest,reviewCycle,tenantSetting} from '../db/schema';
+import {aiModelRun,appUser,feedbackRequest,reviewCycle,tenantSetting} from '../db/schema';
 import {generateFeedbackPlan,submitFeedback} from '../core/feedback';
 import {resolveEntitlementsTx} from '../core/entitlements';
-import {encryptSecret} from '../lib/ai/crypto';
 import {openrouterAdapter} from '../lib/ai/providers/openrouter';
-import {readOpenRouterOptions} from '../lib/ai/providers/openrouter-configuration';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 import {askAssessmentAdmin,getAssessmentAdminIndex} from '../packs/performance/onehr/admin-agent-service';
 import * as perf from '../packs/performance/service';
 import {defaultPolicy} from '../packs/performance/onehr/model';
@@ -17,11 +16,12 @@ import framework from '../packs/performance/onehr/framework.json';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 let b:Base,c:SessionContext;
-beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-consumer-source-secret-01234567890123456789');await migrateTestDb();});
-beforeEach(async()=>{controls.before=undefined;await resetDb();b=await seedBase();c={...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]};await setModule(b.tenantId,'performance','active');
+beforeAll(migrateTestDb);afterEach(()=>{vi.unstubAllEnvs();});
+beforeEach(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-consumer-source-secret-01234567890123456789');controls.before=undefined;await resetDb();b=await seedBase();c={...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]};await setModule(b.tenantId,'performance','active');
  await owner.db.insert(tenantSetting).values([{tenantId:b.tenantId,key:'feedback.ai_planning_enabled',value:true,source:'platform'},{tenantId:b.tenantId,key:'performance.ai_review_enabled',value:true,source:'customer'}]);
  c={...c,entitlements:await withTenant(c,async tx=>{const [proof]=await tx.execute<{current:boolean;group_admin:boolean}>(sql`select app.principal_snapshot_current() as current,app.is_group_admin() as group_admin`);expect(proof).toEqual({current:true,group_admin:true});return resolveEntitlementsTx(tx,c.tenantId);})};
- await owner.db.insert(aiProviderConfig).values({tenantId:b.tenantId,provider:'openrouter',model:'fictional/model',providerOptions:readOpenRouterOptions({version:1,routing:{allowedProviders:['approved-a']}}) as unknown as Record<string,unknown>,apiKeyCiphertext:encryptSecret('fictional-consumer-key',b.tenantId),keyLast4:'-key',isActive:true});});
+ // AI-native S8: AI HR's operator account (server configuration), not a stored company key.
+ stubOperatorAiAccount({provider:'openrouter',model:'fictional/model',apiKey:'fictional-consumer-key',allowedProviders:['approved-a']});});
 afterAll(async()=>{await closeAll();vi.unstubAllEnvs();});
 const rows=()=>owner.db.select().from(aiModelRun).where(eq(aiModelRun.tenantId,b.tenantId));
 const outline=JSON.stringify({steps:['reproduce','change','verify','review']});
