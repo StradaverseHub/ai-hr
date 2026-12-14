@@ -43,13 +43,13 @@ async function show(node:ReactNode){return render(<NextIntlClientProvider locale
 beforeEach(()=>{vi.clearAllMocks();m.locale='en';m.enabled=true;m.access={admin:true,configure:true,provision:true,passwordPolicy:true};m.guard.mockResolvedValue({tenantId:'fictional'});m.load.mockResolvedValue({rows:[],groupAdmin:true,companies:[],roleOptions:['employee'],assistantGranted:new Set(),peopleOptions:[person],pendingEmployees:[person],manualEnrollments:[]});window.history.replaceState(null,'','/admin/users');});
 afterEach(cleanup);
 describe('independent Security Center pages',()=>{
- it.each(Object.keys(copies) as (keyof typeof copies)[])('%s renders the real overview with six authorized cards',async locale=>{
+ it.each(Object.keys(copies) as (keyof typeof copies)[])('%s renders the real overview with seven authorized cards',async locale=>{
   m.locale=locale;await show(await Hub());expect(screen.getByRole('heading',{level:1,name:copies[locale].securityCenter.title})).toBeTruthy();
-  expect(screen.getAllByRole('link')).toHaveLength(6);expect(m.load).not.toHaveBeenCalled();
+  expect(screen.getAllByRole('link')).toHaveLength(7);expect(m.load).not.toHaveBeenCalled();
   await captureAiReviewScreenshots(aiReviewDomHtml(document.body),locale,'security-overview','real components; fictional read owners; no authenticated server journey','atelier');
  },60000);
  it('renders only configure-authorized cards without querying user data',async()=>{
-  m.access={admin:false,configure:true,provision:false,passwordPolicy:false};await show(await Hub());expect(screen.getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/admin/users/access']);expect(m.load).not.toHaveBeenCalled();
+  m.access={admin:false,configure:true,provision:false,passwordPolicy:false};await show(await Hub());expect(screen.getAllByRole('link').map(link=>link.getAttribute('href'))).toEqual(['/admin/users/access','/admin/security-center/roles']);expect(m.load).not.toHaveBeenCalled();
  });
  it('keeps manual selected-person controls, password requirements, provider unavailable and success/error states',async()=>{
   await show(await Create({searchParams:Promise.resolve({activate:person.id,manualSuccess:'created'})}));

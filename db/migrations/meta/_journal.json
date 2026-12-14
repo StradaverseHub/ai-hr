@@ -8583,6 +8583,55 @@
       "when": 1795495008670,
       "tag": "8670_reward_recipient_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 12090,
+      "version": "7",
+      "when": 1795495008690,
+      "tag": "8690_reward_upload_checker_rule",
+      "breakpoints": true
+    },
+    {
+      "idx": 12230,
+      "version": "7",
+      "when": 1795495008830,
+      "tag": "8830_access_role_group_delete_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 12250,
+      "version": "7",
+      "when": 1795495008850,
+      "tag": "8850_reward_activity_current_grade",
+      "breakpoints": true
+    },
+    {
+      "idx": 12260,
+      "version": "7",
+      "when": 1795495008860,
+      "tag": "8860_reward_data_sync_route_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 12270,
+      "version": "7",
+      "when": 1795495008870,
+      "tag": "8870_reward_org_companies_grid",
+      "breakpoints": true
+    },
+    {
+      "idx": 12280,
+      "version": "7",
+      "when": 1795495008880,
+      "tag": "8880_reward_cycle_timeline",
+      "breakpoints": true
+    },
+    {
+      "idx": 12310,
+      "version": "7",
+      "when": 1795495008910,
+      "tag": "8910_overtime_line_quantity",
+      "breakpoints": true
     }
   ]
 }

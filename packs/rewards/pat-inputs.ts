@@ -82,7 +82,11 @@ export function previewRewardPatBatch(ctx:SessionContext,raw:unknown){const p=pa
 /** Board 2103041d + 60f1fdcd: one save for every edited PAT cell. All rows or none: deterministic company lock order,
  * per-row optimistic revisions, one reason, one change-log row and one notice. 'active' makes the figures active
  * immediately; there is no second-person confirmation. */
-export function saveRewardPatBatch(ctx:SessionContext,raw:unknown){const p=parsePatBatch(raw);return setupTenant(ctx,async tx=>{
+export function saveRewardPatBatch(ctx:SessionContext,raw:unknown){const p=parsePatBatch(raw);return setupTenant(ctx,tx=>savePatBatchTx(tx,ctx,p));}
+/** Board 27025296: the same save inside a caller's transaction (Organisation & route's Companies grid saves its seats,
+ * bonus structures and PAT together). The caller takes the Access configuration write lock first, as setupTenant does. */
+export function saveRewardPatBatchTx(tx:Tx,ctx:SessionContext,raw:unknown){if(!ctx.userId)throw new RewardSetupError('forbidden','Sign in to continue.');return savePatBatchTx(tx,ctx,parsePatBatch(raw));}
+async function savePatBatchTx(tx:Tx,ctx:SessionContext,p:ReturnType<typeof parsePatBatch>){
  for(const r of p.rows)await configAuthority(tx,r.companyId);await setupPageLevelAuthority(tx,'pat.manage','manage');
  const summary=await patSummaryTx(tx,ctx,p.year,p.rows,p.mode);const reason=assertRewardConfigReviewed(summary,{reason:p.reason,digest:p.summaryDigest});
  if(!summary.changedCount&&p.mode==='draft')throw new RewardSetupError('invalid','Nothing changed.');
@@ -92,6 +96,6 @@ export function saveRewardPatBatch(ctx:SessionContext,raw:unknown){const p=parse
  await setupEvent(tx,ctx,'pat.imported',null,{count:ids.length,versionIds:ids,mode:p.mode});
  await recordRewardConfigChangeTx(tx,ctx,{area:'pat',action:p.mode==='active'?'activated':'saved-draft',itemId:ids.length===1?ids[0]:null,itemLabel:summary.itemLabel,companyIds:p.rows.map(r=>r.companyId),versionRef:String(p.year),reason,summary});
  return{versionIds:ids,affectedReviewIds:[...new Set(affected)]};
-});}
+}
 /** Legacy import commit: saves the rows as Drafts. */
 export function proposeRewardPatBatch(ctx:SessionContext,raw:unknown){const rows=z.array(z.object({companyId:setupUuid,year:setupYear,expectedRevision:z.number().int().nonnegative(),inputs:patInputSchema,reason:setupReason}).strict()).min(1).max(1000).parse(raw);if(new Set(rows.map(r=>r.companyId+':'+r.year)).size!==rows.length)throw new RewardSetupError('invalid','Each company-year can appear once in an import.');const years=new Set(rows.map(r=>r.year));if(years.size!==1)throw new RewardSetupError('invalid','Import one reward year at a time.');return saveRewardPatBatch(ctx,{year:rows[0].year,mode:'draft',reason:rows[0].reason,rows:rows.map(r=>({companyId:r.companyId,expectedRevision:r.expectedRevision,inputs:r.inputs}))}).then(r=>r.versionIds);}

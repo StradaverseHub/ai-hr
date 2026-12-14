@@ -181,7 +181,7 @@ describe('immutable non-payable policy part storage',()=>{
    await reverseLeaveCredit(ctx,{accrualId:credit.accrualId,reason:'Fictional planned quantity canonical release'});
    expect((await owner.db.select().from(s.overtimeSourceSettlement).where(eq(s.overtimeSourceSettlement.id,claim.id)))[0].releasedAt).not.toBeNull();
   }
- });
+ },60_000); // Whole approve→payroll→settle cycle per case: 16–21 s on a normal runner, 37 s on a slow one (gates 48078628109, 48093043322).
 
  it('withdraws a retained prospective plan after a genuine later policy revision without reviving old financial authority',async()=>{
   const f=await fixture('auto','12','preApproved',false,undefined,555,true),p={employmentId:f.employmentId,date:f.sourceDate};

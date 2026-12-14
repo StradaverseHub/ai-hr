@@ -940,6 +940,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.rolesUserGroups",
+      "sourceOwner": "lib/security-center-navigation.ts",
+      "sourceKey": "shell-slot:rolesUserGroups",
+      "declaredHref": "/admin/security-center/roles",
+      "status": "uncovered",
+      "owner": "lib/security-center-navigation.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.functionAccess",
       "sourceOwner": "lib/security-center-navigation.ts",
       "sourceKey": "shell-slot:functionAccess",
@@ -1853,6 +1862,15 @@
       "sourceOwner": "lib/security-center-navigation.ts",
       "sourceKey": "security/permissions",
       "declaredHref": "/admin/users/access",
+      "status": "uncovered",
+      "owner": "lib/security-center-navigation.ts",
+      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
+    },
+    {
+      "id": "submenu.security.roles",
+      "sourceOwner": "lib/security-center-navigation.ts",
+      "sourceKey": "security/roles",
+      "declaredHref": "/admin/security-center/roles",
       "status": "uncovered",
       "owner": "lib/security-center-navigation.ts",
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."

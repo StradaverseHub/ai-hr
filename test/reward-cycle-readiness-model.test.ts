@@ -17,7 +17,7 @@ import enMessages from '../messages/en.json';
 
 const root=join(__dirname,'..');
 const messages=(locale:string)=>JSON.parse(readFileSync(join(root,'messages',`${locale}.json`),'utf8')).rewardReadiness;
-const clean:RewardReadinessFacts={c01Bad:0,c01Payroll:'2027-01-25',c02Bad:0,c02CaseDue:'2026-12-10',c04Reviews:0,c04MissingRoles:[],c04Users:11,o02:0,o04Named:2,o04Inactive:0,
+const clean:RewardReadinessFacts={c01Bad:0,c01Payroll:'2027-01-25',c02Bad:0,c02CaseDue:'2026-12-10',c04Reviews:0,c04MissingRoles:[],c04Users:11,d01:0,o02:0,o04Named:2,o04Inactive:0,
  d02:0,d03:0,d04:3,d04Late:0,d04Due:'2026-11-30',d05:0,d06:0,d07:0,m01:0,m05:0,b02:0,b06:0,e01:0,e02:0,g01:0};
 
 describe('343ae9cf Cycle readiness catalogue',()=>{
@@ -29,7 +29,7 @@ describe('343ae9cf Cycle readiness catalogue',()=>{
   expect(REWARD_READINESS_CODES.join(' ')).toBe('C01 C02 C03 C04 C05 O01 O02 O03 O04 O05 D01 D02 D03 D04 D05 D06 D07 M01 M02 M03 M04 M05 B01 B02 B03 B04 B05 B06 E01 E02 G01 G02 G03 G04');
   expect(REWARD_READINESS_SECTIONS.map(s=>REWARD_READINESS_ITEMS.filter(i=>i.section===s.key).length)).toEqual([5,5,7,5,6,2,4]);
   expect(new Set(REWARD_READINESS_CODES).size).toBe(34);
-  expect(REWARD_READINESS_LIVE.join(' ')).toBe('C01 C02 C04 O02 O04 D02 D03 D04 D05 D06 D07 M01 M05 B02 B06 E01 E02 G01');
+  expect(REWARD_READINESS_LIVE.join(' ')).toBe('C01 C02 C04 O02 O04 D01 D02 D03 D04 D05 D06 D07 M01 M05 B02 B06 E01 E02 G01');
   // Spot rows copied word for word from v42 RD_ITEMS.
   expect(REWARD_READINESS_ITEMS.find(i=>i.code==='B02')).toEqual({code:'B02',section:'bud',task:'Enter PAT target and achieved for every company',where:'route',
    doneWhen:'9+3 PAT entered; achievement % checked against Finance.',doer:'analyst',checker:'financeLead',timing:'T-3 wks'});
@@ -88,8 +88,8 @@ describe('343ae9cf live checks',()=>{
  });
  it('turns each fact with a gap into its issue, one check at a time',()=>{
   const cases:[keyof RewardReadinessFacts,string][]=[['c01Bad','C01'],['c02Bad','C02'],['c04Reviews','C04'],['o02','O02'],['o04Inactive','O04'],['d02','D02'],['d03','D03'],['d05','D05'],
-   ['d06','D06'],['d07','D07'],['m01','M01'],['m05','M05'],['b02','B02'],['b06','B06'],['e01','E01'],['e02','E02'],['g01','G01']];
-  expect(cases).toHaveLength(17);
+   ['d06','D06'],['d07','D07'],['m01','M01'],['m05','M05'],['b02','B02'],['b06','B06'],['e01','E01'],['e02','E02'],['g01','G01'],['d01','D01']];
+  expect(cases).toHaveLength(18);
   for(const [fact,code] of cases){
    const checks=rewardReadinessChecks({...clean,[fact]:4},2026);
    const issues=Object.entries(checks).filter(([,c])=>c.status==='issue').map(([k])=>k);
