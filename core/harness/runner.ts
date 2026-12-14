@@ -48,7 +48,7 @@ import {modelSide,restoreFigures} from './restore';
 import {HARNESS_SPEC,harnessSpecDigest} from './spec';
 import {invalidInput,nativeToolProvider,type ToolBinding,type ToolProvider,type ToolScope} from './tools';
 import type {BudgetExhausted,TraceCall,TraceRetry,TurnTrace} from './trace';
-import {mapStrings,TypedNames} from './typed-names';
+import {mapStrings,sendForm,TypedNames} from './typed-names';
 
 /** Enables the runner inside a test process only. In production the runner runs only with a permit from the
  * per-tenant conversation switch (./permit.ts), wired after the ADR-0169 §5.1 owner sign-off of 2 November 2026. */
@@ -181,7 +181,10 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
 
  // Identifiers never leave: the question, the history and the memory note are screened before any model call.
  const screening={question:0,history:0,memory:0,tools:0,kinds:[] as string[]};
- const screened=(text:string,part:'question'|'history'|'memory')=>{const result=screenIdentifiers(text);screening[part]+=result.count;
+ // S6a: the words are first put in the form they are sent in (./typed-names.ts sendForm: no invisible characters, one
+ // kind of space, full-width and accented Latin letters and digits folded), so this screen and the name step below
+ // both read exactly what would leave.
+ const screened=(text:string,part:'question'|'history'|'memory')=>{const result=screenIdentifiers(sendForm(text));screening[part]+=result.count;
   for(const kind of result.kinds)if(!screening.kinds.includes(kind))screening.kinds.push(kind);return result.text;};
  const question=screened(options.question,'question'),nonce=fenceNonce();
  const gateNote=gate.privateReads?null:TURN_GATE_NOTE[gate.reason],rawNote=memoryNote(current),note=rawNote?screened(rawNote,'memory'):null;
@@ -280,12 +283,14 @@ export async function runTurn(options:TurnOptions):Promise<TurnResult>{
    const key=call.name+':'+canonicalJson(input);
    if(seen.has(key)){repeats++;if(repeats>=S.repeatCall.forceFinalAfter)forceFinal=true;record('repeat',{ok:false,message:'Already retrieved above in this turn; use that result.'});continue;}
    seen.add(key);
-   const problem=invalidInput(binding.spec.inputSchema as Record<string,unknown>,input);
-   if(problem){record('invalid_input',{ok:false,message:'Invalid arguments: '+problem+'.'});continue;}
    // S6a: a typed-name placeholder in the arguments goes back to the words the person typed, so the owner (which runs as
-   // the caller and already has those words) receives a name, never a placeholder. Then record handles go back to the
-   // ids they stand for, only when this turn issued them to this caller.
+   // the caller and already has those words) receives a name, never a placeholder. The arguments are checked against the
+   // tool's schema after that, so the owner never receives text its schema did not see (a name longer than its
+   // placeholder cannot pass a length limit). Then record handles go back to the ids they stand for, only when this
+   // turn issued them to this caller.
    let unknownHandle=false;const resolved=mapStrings(input,text=>ledger.typedText(text)) as Record<string,unknown>;
+   const problem=invalidInput(binding.spec.inputSchema as Record<string,unknown>,resolved);
+   if(problem){record('invalid_input',{ok:false,message:'Invalid arguments: '+problem+'.'});continue;}
    for(const name of binding.identifierInputs){if(resolved[name]===undefined)continue;const handle=ledger.handles.get(String(resolved[name]));
     if(!handle||handle.callerKey!==callerKey){unknownHandle=true;break;}resolved[name]=handle.value;}
    if(unknownHandle){record('unknown_handle',{ok:false,message:'Use a handle exactly as an earlier result in this conversation turn gave it; never guess one.'});continue;}

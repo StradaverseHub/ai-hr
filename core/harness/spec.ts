@@ -371,6 +371,9 @@ export const HARNESS_SPEC=freeze({
   source:'@person-words',
   /** Characters the step reads in one turn: the question, the kept history and the memory. Over it the turn fails closed. */
   maxChars:200_000,
+  /** Milliseconds the step may take in one turn, and again on one tool result. Its work grows with the text and not
+   * with the number of names, so this is a ceiling it should never meet; past it the turn fails closed. */
+  maxMillis:2_000,
   /** Joins the system text only on a turn where a typed name was replaced. */
   note:'A placeholder such as {{T1}} in the person\'s own words, in the conversation goal or in an earlier turn stands for a name they typed; the name itself was not sent to you. Write the same placeholder wherever you refer to that person, and pass it unchanged where a tool asks for a name. Never guess who it is, and never say whether such a person exists or works here unless a tool result shows it.',
   /** The whole reply when the step cannot vouch for its output: no model call is made. English, as every fixed reply. */
@@ -427,7 +430,7 @@ export const HARNESS_SPEC_DIGESTS:Readonly<Record<number,string>>=Object.freeze(
  // Literal public page guidance, administrator/module gated, no new data or action.
  31:'72e606d0853616c03d0c406fa0c8478996caa31de90c571ee32103758d308246',
  // AI-native S6a: the typedNames section (names in the person's own words leave as text placeholders).
- 32:'2a01b43f3de58c02e5bb8859b403e2e6624a32087935d0ed96999212b6047f4e',
+ 32:'d0e596b148e39b7bb35bba5bddac101a34fe8073fa90da402256be1502f1bfb7',
 });
 
 /** Parallel v24 deployed before the histories converged. Its number also identifies main's payroll-learning spec. */

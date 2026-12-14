@@ -56,13 +56,14 @@ export class DisclosureLedger{
  /** A withheld name, date or label. The same value from the same tool gets the same placeholder in a turn. S6a: a
   * value that is a name the person typed this turn keeps that name's placeholder, whichever tool returned it. */
  text(value:string,tool:string,path:string):string{
-  const typed=this.byName.get(typedNameKey(value));if(typed)return typed;
+  const typed=this.byName.size?this.byName.get(typedNameKey(value)):undefined;if(typed)return typed;
   const known=this.byText.get(tool+'\n'+value);if(known)return known;
   const key=HARNESS_SPEC.disclosure.textPlaceholder.replace('#',String(this.texts.size+1));
   this.texts.set(key,Object.freeze({value,tool,path,callerKey:this.callerKey}));this.byText.set(tool+'\n'+value,key);return key;
  }
- /** S6a: a name in the person's own words. One name, whatever its letter case or spacing, has one placeholder for the
-  * turn; its source is the spec's typedNames.source, never a tool, and the value kept is the words as first typed. */
+ /** S6a: a name in the person's own words. One name, whatever its letter case, spacing or invisible characters
+  * (typedNameKey), has one placeholder for the turn; its source is the spec's typedNames.source, never a tool, and the
+  * value kept is the words as first typed, in the form they were sent in. */
  typedName(value:string,part:string):string{
   const name=typedNameKey(value),known=this.byName.get(name);if(known)return known;
   const key=this.text(value,HARNESS_SPEC.typedNames.source,part);this.byName.set(name,key);return key;

@@ -7,7 +7,10 @@
  *    over-replacement of a company name and an unusual leave type;
  *  - a whole turn (core/harness/runner.ts) with a scripted model and fictional tools: the bytes sent to the model, the
  *    history and memory of a later turn, what a tool returns, what a tool is run with, the reply the person sees,
- *    the trace, and the failure path. No database, no provider. */
+ *    the trace, and the failure path. No database, no provider.
+ * The independent review of 14 December 2026 added: a name that is also an ordinary word carried to the rest of the
+ * turn; every way of hiding a name in Unicode, each either closed or pinned as a declared gap; the work at the size
+ * of a full history; and a tool's arguments checked after the name is back in them. */
 import {readFileSync} from 'node:fs';
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import type {SessionContext} from '../db/client';
@@ -17,7 +20,7 @@ import {InMemoryTaskMemoryStore,emptyMemory,memoryNote} from '../core/harness/me
 import {DisclosureLedger} from '../core/harness/disclosure';
 import {restoreFigures} from '../core/harness/restore';
 import {storedTrace} from '../core/harness/trace-persistence';
-import {TypedNameFailure,TypedNames,findTypedNames,mapStrings,typedNameKey} from '../core/harness/typed-names';
+import {TypedNameFailure,TypedNames,findTypedNames,mapStrings,sendForm,typedNameKey} from '../core/harness/typed-names';
 import type {ToolRun} from '../core/harness/tools';
 import {gateTurn} from '../lib/product-context/request-gate';
 import {ASSISTANT_COMPLEX_BASELINE,ASSISTANT_PARITY_ACTIONS,ASSISTANT_PRODUCTION_BASELINE} from './assistant-production-baseline-corpus';
@@ -47,6 +50,18 @@ function leaves(text:string){
  const prepared=typed.prepare({question:text,goal:null,note:null,history:[]});
  return{text:prepared.question,names:[...ledger.texts.values()].map(entry=>entry.value),counts:prepared.counts,ledger};
 }
+/** A question with earlier turns, through one ledger: what each becomes, and the names in the order they were met. */
+function across(question:string,history:readonly string[]){
+ const ledger=new DisclosureLedger('caller'),typed=new TypedNames((surface,part)=>ledger.typedName(surface,part));
+ const prepared=typed.prepare({question,goal:null,note:null,history});
+ return{question:prepared.question,history:[...prepared.history],names:[...ledger.texts.values()].map(entry=>entry.value)};
+}
+// Characters that cannot be seen, or look like others, are built from their code points so none hides in this file.
+const cp=(...points:number[])=>String.fromCodePoint(...points);
+const ZERO_WIDTH_SPACE=cp(0x200B),ZERO_WIDTH_JOINER=cp(0x200D),SOFT_HYPHEN=cp(0xAD),NO_BREAK_SPACE=cp(0xA0),NARROW_NO_BREAK_SPACE=cp(0x202F),IDEOGRAPHIC_SPACE=cp(0x3000);
+const COMBINING_ACUTE=cp(0x301),COMBINING_STROKE=cp(0x336),A_ACUTE=cp(0xE1),E_DIAERESIS=cp(0xEB),CYRILLIC_A=cp(0x430),SMALL_CAPITAL_A=cp(0x1D00),SARA_AM=cp(0xE33),ELLIPSIS=cp(0x2026),LETTER_APOSTROPHE=cp(0x2BC);
+/** The full-width form of every ASCII letter, digit and sign in `text`, as an input method in full-width mode types it. */
+const wide=(text:string)=>[...text].map(char=>/[!-~]/.test(char)?cp(char.charCodeAt(0)+0xFEE0):char).join('');
 const escaped=(text:string)=>text.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&');
 /** True when `name` stands in `bytes` as words of its own (so "Lim" is not found in "Limit"). */
 const mentions=(bytes:string,name:string)=>new RegExp('(?<![\\p{L}\\p{N}])'+escaped(name)+'(?![\\p{L}\\p{N}])','u').test(bytes);
@@ -159,6 +174,51 @@ const OVER:readonly Row[]=[
  row('Does Rekaan Teguh Sdn Bhd give a bonus in December?','Does {{T1}} Sdn Bhd give a bonus in December?','Rekaan Teguh'),
  row('How many days of Sabbatical Leave do I have?','How many days of {{T1}} Leave do I have?','Sabbatical'),
 ];
+// Review finding 2: each way of hiding a name in Unicode, and what the step does with it now.
+const THAI_ASK='ถาม',THAI_CAN='ได้ไหม';
+/** Rows with a label for the test's title, since the typed text itself cannot be read there. */
+const labelled=(rows:readonly (readonly [string,Row])[])=>rows.map(([label,entry])=>({label,...entry}));
+const UNICODE=labelled([
+ ['a zero-width space inside a name',row('Ai'+ZERO_WIDTH_SPACE+'syah is on medical leave','{{T1}} is on medical leave','Aisyah')],
+ ['a zero-width space after the first letter',row('A'+ZERO_WIDTH_SPACE+'isyah is on medical leave','{{T1}} is on medical leave','Aisyah')],
+ ['a zero-width joiner inside a lower-case name',row('cover for ai'+ZERO_WIDTH_JOINER+'syah tomorrow','cover for {{T1}} tomorrow','aisyah')],
+ ['a soft hyphen inside a name',row('Thine'+SOFT_HYPHEN+'swaran is on leave','{{T1}} is on leave','Thineswaran')],
+ ['a soft hyphen between two names, in a sentence',row('Is Aisyah'+SOFT_HYPHEN+'Rahman on leave?','Is {{T1}} on leave?','AisyahRahman')],
+ ['a no-break space between the words of a name',row('Thineswaran'+NO_BREAK_SPACE+'Muthu is on leave','{{T1}} is on leave','Thineswaran Muthu')],
+ ['a no-break space after a word that is also an ordinary word',row('Hari'+NO_BREAK_SPACE+'Krishnan is on leave','{{T1}} is on leave','Hari Krishnan')],
+ ['other space characters around a marker',row('Is Siti'+NARROW_NO_BREAK_SPACE+'binti'+IDEOGRAPHIC_SPACE+'Harun on leave?','Is {{T1}} on leave?','Siti binti Harun')],
+ ['a full-width name, then the same name plain',row('Is '+wide('Thineswaran')+' on leave? ask thineswaran','Is {{T1}} on leave? ask {{T1}}','Thineswaran')],
+ ['a plain name, then the same name full-width',row('Is Thineswaran on leave? '+wide('thineswaran')+' said so','Is {{T1}} on leave? {{T1}} said so','Thineswaran')],
+ ['a full-width listed name in lower case',row('cover for '+wide('aisyah')+' tomorrow','cover for {{T1}} tomorrow','aisyah')],
+ ['a combining accent on a listed name of six letters',row('cover for a'+COMBINING_ACUTE+'isyah tomorrow','cover for {{T1}} tomorrow',A_ACUTE+'isyah')],
+ ['a stray combining mark on a short listed name',row('Is Si'+COMBINING_STROKE+'ti on leave?','Is {{T1}} on leave?','Si'+COMBINING_STROKE+'ti')],
+ ['a digit written against a listed name',row('Aisyah2 is on leave','{{T1}}2 is on leave','Aisyah')],
+ ['a digit written against a name on neither list',row('Thineswaran2 is on leave','{{T1}}2 is on leave','Thineswaran')],
+ ['a title at the end of a line, the name on the next',row('Please ask Encik\nThineswaran to sign','Please ask Encik\n{{T1}} to sign','Thineswaran')],
+ // The word is on neither list, so rule 4 takes it as it takes any capitalised word it does not know.
+ ['a look-alike Cyrillic letter inside a capitalised name',row('Is Aisy'+CYRILLIC_A+'h on leave?','Is {{T1}} on leave?','Aisy'+CYRILLIC_A+'h')],
+ ['a name written against Chinese text with no space',row('请问Aisyah今天请假吗'+wide('?'),'请问{{T1}}今天请假吗'+wide('?'),'Aisyah')],
+ ['a name written against Thai text with no space',row(THAI_ASK+'Aisyah'+THAI_CAN,THAI_ASK+'{{T1}}'+THAI_CAN,'Aisyah')],
+ ['a letter apostrophe inside a name',row('Is O'+LETTER_APOSTROPHE+'Brien on leave?','Is {{T1}} on leave?','O\'Brien')],
+ ['a combining accent already joined to its letter',row('cover for '+A_ACUTE+'isyah tomorrow','cover for {{T1}} tomorrow',A_ACUTE+'isyah')],
+]);
+// The Unicode classes that stay declared gaps (ADR-0169 addendum, PR body), pinned as they behave today.
+const UNICODE_GAPS=labelled([
+ // Compared as written, like Vietnamese "làm" below: folding short accented words would replace everyday Vietnamese.
+ ['a listed name of fewer than six letters, in lower case, with an accent',unchanged('cover for zo'+E_DIAERESIS+' tomorrow')],
+ ['a look-alike Cyrillic letter inside a lower-case name',unchanged('cover for aisy'+CYRILLIC_A+'h tomorrow')],
+ ['a look-alike Latin small capital inside a lower-case name',unchanged('cover for '+SMALL_CAPITAL_A+'isyah tomorrow')],
+ // The soft hyphen is removed; what is left is one word on neither list with nothing to show a person.
+ ['two names a soft hyphen had joined, with nothing else',row('Aisyah'+SOFT_HYPHEN+'Rahman','AisyahRahman')],
+]);
+// Everyday text the folding must not touch: other scripts are sent as typed, and a code with a digit is no name.
+const AS_TYPED=labelled(([
+ ['Vietnamese, whose accented words are not the short listed names they resemble','Tôi làm việc tại văn phòng, tổng lương là bao nhiêu?'.normalize('NFC')],
+ ['Thai with sara am','ขอท'+SARA_AM+'งานที่บ้าน'],
+ ['Chinese with full-width punctuation','我想请假'+wide(',')+'可以吗'+wide('?')],
+ ['codes with a digit in them','My EA2025 form and TP3 are ready, the Covid19 rules for B40 staff apply in Q3'],
+ ['an ellipsis and curly quotes','I was told'+ELLIPSIS+' '+cp(0x201C)+'wait'+cp(0x201D)+', so I waited'],
+] as const).map(([label,typed])=>[label,unchanged(typed)] as const));
 const LEAKAGE:readonly Row[]=[...ENGLISH,...MALAY];
 
 describe('the typed-name step alone',()=>{
@@ -174,6 +234,74 @@ describe('the typed-name step alone',()=>{
  it.each(NOBODY)('names nobody: $typed',({typed,sent,names})=>{const out=leaves(typed);expect(out.text).toBe(sent);expect(out.names).toEqual(names);});
  it.each(GAPS)('declared gap, today\'s behaviour: $typed',({typed,sent,names})=>{const out=leaves(typed);expect(out.text).toBe(sent);expect(out.names).toEqual(names);});
  it.each(OVER)('accepted over-replacement: $typed',({typed,sent,names})=>{const out=leaves(typed);expect(out.text).toBe(sent);expect(out.names).toEqual(names);});
+ it.each(UNICODE)('a name hidden in Unicode: $label',({typed,sent,names})=>{const out=leaves(typed);expect(out.text).toBe(sent);expect(out.names).toEqual(names);});
+ it.each(UNICODE_GAPS)('declared gap in Unicode, today\'s behaviour: $label',({typed,sent,names})=>{const out=leaves(typed);expect(out.text).toBe(sent);expect(out.names).toEqual(names);});
+ it.each(AS_TYPED)('sent as typed: $label',({typed,sent,names})=>{const out=leaves(typed);expect(sent).toBe(typed);expect(out.text).toBe(typed);expect(out.names).toEqual(names);
+  expect(sendForm(typed)).toBe(typed);});
+ it('has a row for every class of hidden name the review listed, closed or declared',()=>{
+  expect(UNICODE.length).toBeGreaterThanOrEqual(20);expect(UNICODE_GAPS).toHaveLength(4);expect(AS_TYPED).toHaveLength(5);
+  // A closed row names somebody and sends none of the name; a declared row is pinned with what still leaves.
+  for(const entry of UNICODE){expect(entry.names.length,entry.label).toBeGreaterThan(0);expect(entry.sent,entry.label).toContain('{{T1}}');
+   for(const name of entry.names)expect(entry.sent,entry.label).not.toContain(name);}
+  for(const entry of UNICODE_GAPS)expect(entry.names,entry.label).toEqual([]);
+  // None of these tables holds a character that cannot be seen: each was built from its code point above.
+  const source=readFileSync('test/harness-typed-names.test.ts','utf8');
+  expect([...source].filter(char=>/[\p{Cf}\p{Zs}\p{Mn}]/u.test(char)&&char!==' '&&!/\p{Script=Thai}/u.test(char))).toEqual([]);
+ });
+ it('writes the words in one form before reading them: nothing invisible, one kind of space, Latin letters and digits folded',()=>{
+  expect(sendForm('Ai'+ZERO_WIDTH_SPACE+'syah'+NO_BREAK_SPACE+'binti'+IDEOGRAPHIC_SPACE+wide('Rahman 2'))).toBe('Aisyah binti Rahman 2');
+  expect(sendForm('a'+COMBINING_ACUTE+'isyah')).toBe(A_ACUTE+'isyah');expect(sendForm('O'+LETTER_APOSTROPHE+'Brien')).toBe('O\'Brien');
+  expect(sendForm(wide('S/O')+' '+wide('a-b.c\'d'))).toBe('S/O a-b.c\'d');
+  // Plain text is returned as it is, and the form is stable: the same text twice gives the same result.
+  const plain='Aisyah binti Rahman is on leave, 15 May 2027.';expect(sendForm(plain)).toBe(plain);
+  for(const {typed} of [...UNICODE,...UNICODE_GAPS,...AS_TYPED]){const once=sendForm(typed);expect(sendForm(once),typed).toBe(once);}
+  // The ledger compares names in this form too, and keeps what is not a word, so "May 2026" is never the person May.
+  expect(typedNameKey(wide('SITI')+NO_BREAK_SPACE+' Bin'+ZERO_WIDTH_SPACE+'ti\tHarun')).toBe('siti binti harun');
+  expect(typedNameKey('Si'+COMBINING_STROKE+'ti')).toBe('siti');expect(typedNameKey(A_ACUTE+'isyah')).toBe('aisyah');
+  expect([typedNameKey('May'),typedNameKey('May 2026'),typedNameKey('Aisyah.'),typedNameKey('zo'+E_DIAERESIS)]).toEqual(['may','may 2026','aisyah.','zo'+E_DIAERESIS]);
+  const ledger=new DisclosureLedger('caller');
+  expect(ledger.typedName('May','question')).toBe('{{T1}}');
+  expect(ledger.text('May 2026','my_payslip_summary','rows[0].payPeriod')).toBe('{{T2}}');expect(ledger.text('MAY','who_is_away','people[0].personName')).toBe('{{T1}}');
+ });
+ it('carries a name that is also an ordinary word to the rest of the turn, wherever it is written with a capital',()=>{
+  // Review finding 1, with the reviewer's cases: found once from how it is used, the word was sent as typed elsewhere.
+  expect(across('Can Grace cover my shift on Friday?',['Grace approved my claim last week'])).toEqual({question:'Can {{T1}} cover my shift on Friday?',history:['{{T1}} approved my claim last week'],names:['Grace']});
+  expect(across('Is Grace on leave?',['Grace approved my claim yesterday'])).toEqual({question:'Is {{T1}} on leave?',history:['{{T1}} approved my claim yesterday'],names:['Grace']});
+  expect(across('Is Rose back today?',['Rose replied to my email'])).toEqual({question:'Is {{T1}} back today?',history:['{{T1}} replied to my email'],names:['Rose']});
+  expect(across('Ask Sunny to check my roster',['Sunny confirmed the swap'])).toEqual({question:'Ask {{T1}} to check my roster',history:['{{T1}} confirmed the swap'],names:['Sunny']});
+  expect(across('When is Mark back?',['Mark approved my OT'])).toEqual({question:'When is {{T1}} back?',history:['{{T1}} approved my OT'],names:['Mark']});
+  expect(across('Is May on leave?',['May approved my claim'])).toEqual({question:'Is {{T1}} on leave?',history:['{{T1}} approved my claim'],names:['May']});
+  // In one message: the second sentence alone names nobody by rule 5.
+  const grace=leaves('Is Grace on leave? Grace approved it.');
+  expect(grace.text).toBe('Is {{T1}} on leave? {{T1}} approved it.');expect(grace.names).toEqual(['Grace']);expect(grace.counts).toEqual({question:2,history:0,memory:0});
+  const mark=leaves('Ask Mark to approve. Mark approved it already?');
+  expect(mark.text).toBe('Ask {{T1}} to approve. {{T1}} approved it already?');expect(mark.names).toEqual(['Mark']);
+  for(const alone of ['Grace approved it.','Mark approved it already?','Rose replied to my email','Hari ini saya cuti'])expect(leaves(alone).text,alone).toBe(alone);
+  // The word alone and inside a longer name are two names, as for any name (the step never decides they are one person).
+  expect(across('Has Hari approved it?',['Hari Krishnan is covering my shift'])).toEqual({question:'Has {{T1}} approved it?',history:['{{T2}} is covering my shift'],names:['Hari','Hari Krishnan']});
+  expect(leaves('When is Hari back?')).toMatchObject({text:'When is {{T1}} back?',names:['Hari']});
+  // All in capitals it is carried as rule 4 reads capitals: from five letters, or when it was found typed that way.
+  expect(across('Can Grace cover my shift on Friday?',['GRACE approved it'])).toEqual({question:'Can {{T1}} cover my shift on Friday?',history:['{{T1}} approved it'],names:['Grace']});
+  expect(across('IS MARK ON LEAVE TODAY',['MARK approved it','Mark approved it'])).toEqual({question:'IS {{T1}} ON LEAVE TODAY',history:['{{T1}} approved it','{{T1}} approved it'],names:['MARK']});
+ });
+ it('leaves such a word where it is plainly the ordinary word, and never carries it in lower case',()=>{
+  const may=['My leave starts on 15 May and ends on 3rd June.','Can I take leave in May?','May I know when is payday?','Is the office open on May Day?','How many public holidays are there in May 2027?'];
+  expect(across('Is May on leave today?',[...may,'May said she is back'])).toEqual({question:'Is {{T1}} on leave today?',history:[...may,'{{T1}} said she is back'],names:['May']});
+  expect(across('Please ask Hari to call me',['I will apply leave for Hari Raya','selamat hari raya'])).toEqual({question:'Please ask {{T1}} to call me',history:['I will apply leave for Hari Raya','selamat hari raya'],names:['Hari']});
+  expect(across('Can Grace cover my shift on Friday?',['what is the grace period for claims?','Grace Period for claims is 30 days'])).toEqual({question:'Can {{T1}} cover my shift on Friday?',
+   history:['what is the grace period for claims?','Grace Period for claims is 30 days'],names:['Grace']});
+  expect(across('IS MARK ON LEAVE TODAY',['Mark my attendance for today','mark my attendance'])).toEqual({question:'IS {{T1}} ON LEAVE TODAY',history:['Mark my attendance for today','mark my attendance'],names:['MARK']});
+  // Accepted over-replacement: once it is somebody's name, the capitalised word goes wherever it is not plainly ordinary.
+  expect(across('Please ask Hari to call me',['Hari ini saya cuti'])).toEqual({question:'Please ask {{T1}} to call me',history:['{{T1}} ini saya cuti'],names:['Hari']});
+  expect(across('Is May on leave today?',['My leave is from May to June'])).toEqual({question:'Is {{T1}} on leave today?',history:['My leave is from {{T1}} to June'],names:['May']});
+  // Declared gap: a short one found with a capital and typed again all in capitals is read as an abbreviation.
+  expect(across('Ask Mark to approve.',['MARK approved it'])).toEqual({question:'Ask {{T1}} to approve.',history:['MARK approved it'],names:['Mark']});
+ });
+ it('reports what the rest of a turn would be searched for',()=>{
+  expect(findTypedNames('Hari Krishnan asked Grace and Thineswaran')).toEqual({spans:[{start:0,end:13},{start:20,end:25},{start:30,end:41}],
+   propagate:['hari krishnan','krishnan','thineswaran'],capitals:['hari','grace']});
+  expect(findTypedNames('How much annual leave do I have left?')).toEqual({spans:[],propagate:[],capitals:[]});
+ });
  it('has a table of realistic sentences in both languages, each naming someone',()=>{
   expect(ENGLISH.length).toBeGreaterThanOrEqual(20);expect(MALAY.length).toBeGreaterThanOrEqual(10);
   for(const entry of LEAKAGE){expect(entry.names.length,entry.typed).toBeGreaterThan(0);for(const name of entry.names)expect(entry.sent,entry.typed).not.toContain(name);}
@@ -235,6 +363,42 @@ describe('the typed-name step alone',()=>{
   expect(()=>typed.prepare({question:'Aisyah',goal:'a '.repeat(50_000),note:null,history:['a '.repeat(50_000)]})).toThrow(TypedNameFailure);
   expect(typed.prepare({question:'a '.repeat(100_000),goal:null,note:null,history:[]}).counts).toEqual({question:0,history:0,memory:0});
  });
+ it('reads a full history of different names once, far inside its time ceiling',()=>{
+  // Review finding 3, at the reviewer's own measure: 60 kept rows of 2,000 characters holding 8,580 different
+  // capitalised words, then a tool result of 200 rows. One pattern of every name took 8.3 seconds on this input.
+  const letters='bcdfghjklmnpqrstvwxz';
+  const word=(index:number)=>{let rest=index,out='';for(let place=0;place<4;place++){out+=letters[rest%20];rest=Math.floor(rest/20);}return out[0].toUpperCase()+out.slice(1)+'o';};
+  const history=Array.from({length:60},(_,line)=>Array.from({length:143},(__,at)=>'ask '+word(line*143+at)+' and ').join('').slice(0,2_000));
+  expect(history.join('').length).toBe(120_000);expect(new Set(history.join(' ').match(/[A-Z][a-z]{4}/g)).size).toBe(8_580);
+  const filler='Some ordinary text about leave and payroll for the team '.repeat(4);
+  const tool={rows:Array.from({length:200},(_,index)=>({note:filler+word(index*40),days:index}))};
+  const ledger=new DisclosureLedger('caller'),typed=new TypedNames((surface,part)=>ledger.typedName(surface,part));
+  const started=performance.now();
+  const prepared=typed.prepare({question:'hi',goal:null,note:null,history}),output=typed.inOutput(tool);
+  const elapsed=performance.now()-started;
+  // Every one of them is replaced, each by its own placeholder, in the order it was typed.
+  expect(prepared.counts).toEqual({question:0,history:8_580,memory:0});
+  expect(prepared.history).toEqual(Array.from({length:60},(_,line)=>Array.from({length:143},(__,at)=>'ask {{T'+(line*143+at+1)+'}} and ').join('').slice(0,-2)));
+  expect(ledger.texts.size).toBe(8_580);expect(ledger.texts.get('{{T8580}}')?.value).toBe(word(8_579));
+  expect(JSON.stringify(prepared)).not.toMatch(/[A-Z][a-z]{4}/);
+  expect(output).toEqual({count:200,value:{rows:Array.from({length:200},(_,index)=>({note:filler+'{{T'+(index*40+1)+'}}',days:index}))}});
+  // Past the ceiling the step throws and the turn fails closed (next test); all of this took a small part of it.
+  expect(elapsed).toBeLessThan(HARNESS_SPEC.typedNames.maxMillis);
+ },30_000);
+ it('fails closed when its work passes the spec\'s time ceiling, on the turn\'s words and on a tool result',()=>{
+  const ceiling=HARNESS_SPEC.typedNames.maxMillis,words={question:'Aisyah is on leave',goal:null,note:null,history:[]},result={note:'Aisyah approved it'};
+  expect(ceiling).toBe(2_000);
+  // The clock: the first reading is the start of the work, every later one is `later`.
+  const times:number[]=[0];vi.spyOn(Date,'now').mockImplementation(()=>times.length>1?times.shift() as number:times[0]);
+  const clock=(start:number,later:number)=>{times.splice(0,times.length,start,later);};
+  const typed=new TypedNames(()=>'{{T1}}');
+  clock(1_000,1_000+ceiling);expect(typed.prepare(words).question).toBe('{{T1}} is on leave');
+  clock(1_000,1_001+ceiling);expect(()=>typed.prepare(words)).toThrow(TypedNameFailure);
+  clock(1_000,1_000+ceiling);expect(typed.inOutput(result)).toEqual({value:{note:'{{T1}} approved it'},count:1});
+  clock(1_000,1_001+ceiling);expect(()=>typed.inOutput(result)).toThrow(TypedNameFailure);
+  // A tool result with no text in it has nothing to read, so nothing to time.
+  clock(1_000,1_001+ceiling);expect(typed.inOutput({days:3})).toEqual({value:{days:3},count:0});
+ });
 });
 
 type Outputs=Partial<Record<string,(input:Record<string,unknown>)=>ToolRun>>;
@@ -292,6 +456,24 @@ describe('a turn: what is sent to the model',()=>{
   }
   // Four turns, two callers, a likely name and a made-up one: the model received the same words each time.
   expect(seen).toEqual(Array(4).fill(LABEL+'\nIs {{T1}} on leave next week?'));
+ });
+ it('puts the words in the send form before the identifier screen and the name step read them',async()=>{
+  // Review finding 2 in a whole turn: a zero-width space inside an IC number hid it from the identifier screen, and
+  // full-width letters and a no-break space hid a name from this step. The model is sent neither.
+  const question='My IC is 900101'+ZERO_WIDTH_SPACE+'-14-5678 and '+wide('Aisyah')+NO_BREAK_SPACE+'binti Rahman covers me';
+  const {model,result}=await turn(question,[{final:{reply:'{{T1}} is noted as your cover.'}}]);
+  expect(model.requests).toHaveLength(1);
+  expect(model.requests[0].messages.at(-1)).toEqual({role:'user',content:LABEL+'\nMy IC is [ic removed] and {{T1}} covers me'});
+  expect(sentBytes(model)).not.toMatch(/aisyah|rahman|900101/i);
+  expect(result.trace.screening).toMatchObject({question:1,history:0,memory:0,tools:0,kinds:['ic'],names:{question:1,history:0,memory:0,tools:0,failed:false}});
+  // The person gets the name back in the form it was sent in, and their own turn keeps the words exactly as typed.
+  expect(result.reply).toBe('Aisyah binti Rahman is noted as your cover.');
+  expect(result.personTurn).toEqual([{role:'user',content:question},{role:'assistant',content:'Aisyah binti Rahman is noted as your cover.'}]);
+  // The same in a kept earlier turn: screened and replaced again when it is sent.
+  const later=await turn('and tomorrow?',[{final:{reply:'Ok.'}}],{history:[{role:'user',content:question,side:'model'},{role:'assistant',content:'Noted.',side:'model'}]});
+  expect(later.model.requests[0].messages.slice(1,3)).toEqual([{role:'user',content:'My IC is [ic removed] and {{T1}} covers me'},{role:'assistant',content:'Noted.'}]);
+  expect(sentBytes(later.model)).not.toMatch(/aisyah|rahman|900101/i);
+  expect(later.result.trace.screening).toMatchObject({question:0,history:1,kinds:['ic'],names:{question:0,history:1,memory:0,tools:0,failed:false}});
  });
  it('leaves the pre-read gate as it was: it reads the words as typed, before the names are replaced',async()=>{
   expect(HARNESS_SPEC.gateRevision).toBe(4);
@@ -366,6 +548,19 @@ describe('a turn: tools',()=>{
    {tool:'suggest_action',input:{action:'leave.apply',details:{reason:'Aisyah binti Rahman covers me',other:'{{T9}} and {{F1}} stay'}}}]);
   expect(sentBytes(model)).not.toMatch(/aisyah|rahman/i);
   expect(result.trace.calls.map(call=>[call.tool,call.status])).toEqual([['product_guidance','ok'],['suggest_action','ok']]);
+  expect(result.reply).toBe('Aisyah binti Rahman is noted as your cover.');
+ });
+ it('checks a tool\'s arguments after the name is back in them, so an owner never receives text its schema did not see',async()=>{
+  // Review finding 4: product_guidance takes a query of at most 200 characters. With the placeholder this one is 198
+  // long and would have passed; with the 19-character name back in it, it is 211 and is refused before the owner runs.
+  const padding='cover '.repeat(32).trim(),asPlaceholder='{{T1}} '+padding,asName='Aisyah binti Rahman '+padding;
+  expect([asPlaceholder.length,asName.length]).toEqual([198,211]);
+  const {model,dispatched,result}=await turn('Aisyah binti Rahman will cover for me, please apply my leave',[
+   {calls:[{name:'product_guidance',args:{query:asPlaceholder}}]},{calls:[{name:'product_guidance',args:{query:'cover for {{T1}}'}}]},{final:{reply:'{{T1}} is noted as your cover.'}}]);
+  expect(dispatched).toEqual([{tool:'product_guidance',input:{query:'cover for Aisyah binti Rahman'}}]);
+  expect(result.trace.calls.map(call=>[call.tool,call.status])).toEqual([['product_guidance','invalid_input'],['product_guidance','ok']]);
+  const refused=toolMessages(model,1);expect(refused).toHaveLength(1);expect(refused[0]).toContain('Invalid arguments: query: too long.');
+  expect(sentBytes(model)).not.toMatch(/aisyah|rahman/i);
   expect(result.reply).toBe('Aisyah binti Rahman is noted as your cover.');
  });
  it('over-replaces a company name, and the tool that returns it shows the same placeholder (accepted)',async()=>{

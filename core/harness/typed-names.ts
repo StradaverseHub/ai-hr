@@ -7,13 +7,26 @@
  *
  * WHAT IT READS: text only. It takes no session, makes no database read and never asks whether a person exists, so
  * the same words are replaced for every caller, whoever they may see, and a made-up name is replaced exactly like a
- * colleague's. Read budget: 0 statements, 0 transactions; one linear pass over at most the spec's maxChars.
+ * colleague's. Read budget: 0 statements, 0 transactions. Work: a fixed number of passes over at most the spec's
+ * maxChars, each linear in the text (the words are cut once and looked up in maps; no pattern is built from the names
+ * found), under the spec's maxMillis ceiling, past which the turn fails closed.
+ *
+ * THE FORM IT READS, AND THE FORM THAT IS SENT (sendForm): invisible characters are removed (zero-width characters, the
+ * soft hyphen, direction marks), every kind of space is one plain space, and a character whose compatibility form is
+ * a Latin letter or a digit is written as that letter or digit (full-width and mathematical letters, ligatures, a
+ * letter followed by its combining accent). Text in other scripts is sent as typed: the same folding would rewrite
+ * Thai sara am and Chinese punctuation for no gain here. A word is compared without its accent when a stray combining
+ * mark is left on it or it has six letters or more ("áisyah" is Aisyah); a shorter accented word is compared as
+ * written, because Vietnamese "làm", "tại" and "thông" are ordinary words, not the listed names Lam, Tai and Thong.
+ * A digit ends a word ("Aisyah2" is Aisyah and a 2). Letters of a script other than Latin, Greek or Cyrillic make a
+ * word of their own, so a Latin name written against Chinese or Thai text with no space is still read as a word.
  *
  * THE RULE (spec typedNames.rule; a change to it or to the word lists below raises that and the spec version).
  * A word is part of a name when one of these holds:
  *  1. a marker joins it: binti, bte, ibni always; a/l, a/p, s/o, d/o, bin, bt, anak when a neighbour looks like a name
  *     ("Muthu a/l Raman"), so "my A/L balance" (annual leave) and "anak saya" (my child) are left alone;
- *  2. it follows a title (Encik, Puan, Cik, Dr, Mr, Dato', Kak, Uncle and so on); the title itself stays;
+ *  2. it follows a title (Encik, Puan, Cik, Dr, Mr, Dato', Kak, Uncle and so on); the title itself stays. A title at
+ *     the end of a line takes a listed or capitalised word at the start of the next;
  *  3. it is on the built-in list of common given and family names (NAMES), in any letter case;
  *  4. it is a capitalised word that is not an ordinary word (VOCAB): always inside a sentence; as the first word of a
  *     sentence only when it is used as a person (another name word, 's, a comma, "please", or a verb such as is, has,
@@ -28,17 +41,28 @@
  *  6. in lower case and on neither list, only in a person frame: "epul's", "ask epul", "is epul on leave".
  * Adjacent name words, their markers and initials make one name, as typed. Once a name is found anywhere in the turn,
  * every other occurrence of it (and of each listed or unlisted word of a longer name), in any letter case, is replaced
- * too: in the question, the history, the memory and in what a tool returns.
+ * too: in the question, the history, the memory and in what a tool returns. A word of rule 5 found as a name is
+ * carried only where it is written with a capital ("Grace", and "GRACE" as rule 4 reads capitals; never "grace"), and
+ * is left where it is plainly the ordinary word: a month beside a number or after a date word ("15 May", "in May"), a
+ * question word at the start of a sentence before a pronoun ("Will I", "Mark my"), or before a capitalised ordinary
+ * word ("Hari Raya", "Long Service").
  *
  * KNOWN GAPS, stated rather than hidden (each pinned in test/harness-typed-names.test.ts): a name on neither list that
  * is typed in lower case, or in fewer than five capitals, outside a person frame; a name that is also an ordinary word
  * when typed in lower case or without a person cue; a name word that is an ordinary word and is not on NAMES at all
  * ("How" in "Tan Kok How"), which stays as typed while the rest of the name is replaced; names not written in Latin
- * letters. Each still meets the identifier screen and the semantic-model disclosure; none is claimed as covered.
+ * letters; a listed name of fewer than six letters typed in lower case with an accent ("zoë"); a look-alike letter
+ * inside a lower-case name (a Cyrillic U+0430 or a Latin small capital for an "a" of "aisyah"); two names joined
+ * into one word, as a soft hyphen between them leaves them ("AisyahRahman"), with nothing to show a person; a word of
+ * rule 5 of fewer than five letters, found with a capital and typed again all in capitals ("MARK" after "Mark"). Each
+ * still meets the identifier screen and the semantic-model disclosure; none is claimed as covered.
  * OVER-REPLACEMENT, accepted: a capitalised word on neither list that is not a person (a company, an unusual leave
- * type) is replaced too. The reply restores it and a tool that returns it shows the same placeholder.
+ * type) is replaced too; and once a word of rule 5 is found as a name, its capitalised form is replaced wherever it
+ * is not plainly the ordinary word as above ("Hari ini" after "Hari Krishnan", "from May to June" after a person
+ * called May). The reply restores it and a tool that returns it shows the same placeholder.
  *
- * It throws TypedNameFailure when it cannot vouch for its output; the runner then makes no model call. Pure. */
+ * It throws TypedNameFailure when it cannot vouch for its output; the runner then makes no model call. Pure, but for
+ * the clock it reads to keep the ceiling. */
 import {HARNESS_SPEC} from './spec';
 
 const list=(text:string)=>new Set(text.trim().split(/\s+/));
@@ -183,6 +207,10 @@ const BARE=list('be take get have apply come go join work cover approve need cla
 const AUX=list('does did will can has is was could should would had are');
 const STATE=list('have get earn make take receive owe on coming working still back away sick absent around available approve approved apply applied need know want in at free cover covering cuti sakit ok okay fine leaving joining resign resigned');
 const ORDINALS=list('st nd rd th hb');
+/** Every word list of the rule. test/harness-spec-v32.test.ts pins their sha256 beside the spec's typedNames.rule, so a
+ * word cannot be added, removed or moved between lists without a new rule number. */
+export const TYPED_NAME_LISTS:Readonly<Record<string,ReadonlySet<string>>>=Object.freeze({VOCAB,NAMES,ALWAYS,SLASH,WEAK,TITLES,EVERYDAY_TITLES,MONTHS,OPENERS,LEAN,PRONOUNS,FOLLOW,OPENING_FOLLOW,
+ ASKED,BEFORE,DATE_WORDS,AWAY,LEAVE_WORDS,BARE,AUX,STATE,ORDINALS});
 
 /** The harness's own placeholders, handles, removal markers and withheld-text marker: never read as words. */
 const OWN_MARKS='\\{\\{[FT]\\d+\\}\\}|\\bref-\\d+\\b|\\[(?:record_id|email|ic|tax_number|epf|socso|passport|phone|bank_account) removed\\]|'
@@ -191,17 +219,56 @@ const MARKS=new RegExp(OWN_MARKS,'gu');
 /** In what a tool returns, a product path or web address is left whole as well, so a link the reply check must
  * recognise is never cut. The person's own words, the history and the memory are read like any text, links included. */
 const MARKS_AND_LINKS=new RegExp(OWN_MARKS+'|(?:https?:\\/\\/|www\\.)\\S+|(?<![\\p{L}\\p{N}])\\/[a-z0-9_\\-./#?=&%]+','gu');
-const WORD=/(?<![\p{L}\p{N}])(?:a\/l|a\/p|s\/o|d\/o)(?![\p{L}\p{N}])|\p{L}[\p{L}\p{M}\p{N}]*(?:['’]\p{L}+)*/giu;
+/** A word. Latin, Greek and Cyrillic letters make one word together, so a look-alike letter does not cut a name in two.
+ * Letters of any other script make a word of their own. A digit is never part of a word. */
+const LETTER='(?:(?=\\p{L})[\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Cyrillic}])';
+const WORD=new RegExp('(?<![\\p{L}\\p{N}])(?:a\\/l|a\\/p|s\\/o|d\\/o)(?![\\p{L}\\p{N}])|'
+ +LETTER+'(?:'+LETTER+'|\\p{M})*(?:[\'’]'+LETTER+'(?:'+LETTER+'|\\p{M})*)*|\\p{L}(?:(?!'+LETTER+')[\\p{L}\\p{M}])*','giu');
 const CONTRACTED=/['’](?:t|m|re|ve|ll|d)$/i;
+const NOT_ASCII=/\P{ASCII}/u,LATIN=/\p{Script=Latin}/u,MARK=/\p{M}/u,DIGIT=/\p{N}/u;
+/** One character with the marks on it, where folding could change anything: a character outside ASCII, or an ASCII
+ * character that carries a combining mark. */
+const CLUSTER=/(?![\p{M}\p{ASCII}])[\s\S]\p{M}*|\p{ASCII}\p{M}+/gu;
+/** The modifier-letter apostrophe (U+02BC): a letter to Unicode, an apostrophe to the person who typed it. */
+const LETTER_APOSTROPHE=0x2bc;
+const SPACES=/^[\p{Zs}\t]+$/u,FEW_SPACES=/^[\p{Zs}\t]{1,3}$/u,AFTER_STOP=/^\.[\p{Zs}\t]*$/u,LINE_AFTER_TITLE=/^\.?[\p{Zs}\t]*\r?\n[\p{Zs}\t]*$/u;
+const NUMBER_BEFORE=/\p{Nd}[\p{Zs}\t]*$/u,NUMBER_AFTER=/^(?:['’]s)?[\p{Zs}\t]*\p{Nd}/u;
+/** A name of more words than this is carried word by word, not as a whole, so one look-up stays short. */
+const MAX_PHRASE=12;
 
 type Kind='name'|'ambig'|'ordinary'|'unknown'|'title'|'particle'|'initial';
-type Token={start:number;end:number;lower:string;kind:Kind;cap:boolean;upper:boolean;first:boolean;tight:boolean;possessive:boolean;loose:boolean;gap:string};
+/** `tight`: joined to the word before as one name may be typed (a few spaces, a hyphen, an initial's full stop).
+ * `joined`: the same with any number of spaces, for a name already known. `barred`: one of the harness's own marks
+ * stands between this word and the one before. */
+type Token={start:number;end:number;lower:string;kind:Kind;cap:boolean;upper:boolean;first:boolean;tight:boolean;joined:boolean;barred:boolean;possessive:boolean;loose:boolean;gap:string};
 type Range={start:number;end:number};
+/** A run of words, by their place in the text's word list: first and last, both included. */
+type Span=readonly [number,number];
 export type TypedNamePart='question'|'history'|'memory'|'tools';
 export class TypedNameFailure extends Error{constructor(){super('The typed-name step could not vouch for its output.');this.name='TypedNameFailure';}}
 
-/** How the ledger and this step compare two names: letter case and spacing never make two people of one. */
-export const typedNameKey=(value:string)=>value.normalize('NFKC').toLowerCase().replace(/’/g,'\'').replace(/\s+/g,' ').trim();
+/** The form the words are sent in, and the only form this step reads (see the header). The same text twice gives the
+ * same result, and text already in this form is returned as it is. */
+export function sendForm(text:string):string{
+ if(!NOT_ASCII.test(text))return text;
+ return text.replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu,'').replace(/\p{Zs}/gu,' ').replace(CLUSTER,cluster=>{
+  if(cluster.codePointAt(0)===LETTER_APOSTROPHE)return '\''+cluster.slice(1);
+  const form=cluster.normalize('NFKC');
+  return form!==cluster&&(/[\p{Script=Latin}0-9]/u.test(form)||form==='\''||form==='-'||form==='.'||form==='/')?form:cluster;});
+}
+/** How one word is looked up and compared: lower case, one kind of apostrophe, and without its accent as the header says. */
+function wordKey(raw:string):string{
+ const lower=raw.toLowerCase().replace(/’/g,'\'');
+ if(!NOT_ASCII.test(lower)||!LATIN.test(lower))return lower;
+ const bare=lower.normalize('NFKD').replace(/\p{M}/gu,'');
+ return MARK.test(lower)||bare.length>=6?bare:lower;
+}
+/** How the ledger compares two names: the send form, each word as wordKey gives it, any run of spaces as one. Letter
+ * case, spacing, invisible characters and full-width letters never make two people of one. Everything that is not a
+ * word is kept, so a tool's "May 2026" is never taken for a person typed as "May". */
+export function typedNameKey(value:string):string{
+ return sendForm(value).replace(WORD,word=>wordKey(word)).replace(/\s+/g,' ').trim();
+}
 
 function marked(text:string,marks:RegExp):Range[]{return [...text.matchAll(marks)].map(match=>({start:match.index??0,end:(match.index??0)+match[0].length}));}
 /** True for an inflected ordinary word ("payslips", "approving", lower-case "bolehkah"). A capitalised word is only ever
@@ -213,26 +280,44 @@ function inflected(lower:string,cased:boolean):boolean{
   for(const prefix of ['di','ber','ter','mem','men','meng','me','pe','se'])if(lower.startsWith(prefix)&&lower.length-prefix.length>=4)stems.push(lower.slice(prefix.length));}
  return stems.some(stem=>VOCAB.has(stem)||(stem.length>3&&stem[stem.length-1]===stem[stem.length-2]&&VOCAB.has(stem.slice(0,-1))));
 }
-function tokenise(text:string):Token[]{
- const skipped=marked(text,MARKS),out:Token[]=[];let skip=0;
+/** The words of a text in the send form, in order, each read once. A word inside one of `marks` is not a word. */
+function tokenise(text:string,marks:RegExp=MARKS):Token[]{
+ const skipped=marked(text,marks),out:Token[]=[];let skip=0,barred=false;
  for(const match of text.matchAll(WORD)){
   const start=match.index??0;let raw=match[0];
-  while(skip<skipped.length&&skipped[skip].end<=start)skip++;
+  while(skip<skipped.length&&skipped[skip].end<=start){barred=true;skip++;}
   if(skip<skipped.length&&skipped[skip].start<start+raw.length)continue;
   const possessive=raw.length>2&&/['’]s$/i.test(raw);if(possessive)raw=raw.slice(0,-2);
-  const lower=typedNameKey(raw),cased=/\p{Lu}/u.test(raw),cap=/^\p{Lu}/u.test(raw)&&/\p{Ll}/u.test(raw),upper=raw.length>1&&cased&&!/\p{Ll}/u.test(raw);
+  const end=start+raw.length,single=raw.length===1;
+  const lower=wordKey(raw),cased=/\p{Lu}/u.test(raw),cap=/^\p{Lu}/u.test(raw)&&/\p{Ll}/u.test(raw),upper=!single&&cased&&!/\p{Ll}/u.test(raw);
   const previous=out.length?out[out.length-1]:null,gap=text.slice(previous?previous.end:0,start);
-  const abbreviated=previous!==null&&/^\.[ \t]*$/.test(gap)&&(previous.kind==='initial'||previous.kind==='title');
-  const kind:Kind=/\p{N}/u.test(raw)?'ordinary':ALWAYS.has(lower)||SLASH.has(lower)||WEAK.has(lower)?'particle':TITLES.has(lower)?'title':raw.length===1?(cased&&raw!=='I'?'initial':'ordinary')
+  const abbreviated=previous!==null&&AFTER_STOP.test(gap)&&(previous.kind==='initial'||previous.kind==='title');
+  let kind:Kind=ALWAYS.has(lower)||SLASH.has(lower)||WEAK.has(lower)?'particle':TITLES.has(lower)?'title':single?(cased&&raw!=='I'?'initial':'ordinary')
    :CONTRACTED.test(raw)?'ordinary':NAMES.has(lower)?(VOCAB.has(lower)?'ambig':'name'):VOCAB.has(lower)?'ordinary':'unknown';
-  out.push({start,end:start+raw.length,lower,kind,cap,upper,possessive,gap,loose:kind==='unknown'&&inflected(lower,cased),
-   first:previous===null||(/[.?!\n]/.test(gap)&&!abbreviated),tight:previous!==null&&!previous.possessive&&(/^[ \t]{1,3}$/.test(gap)||gap==='-'||abbreviated)});
+  // A digit written against a word. A listed name stays a name ("Aisyah2"), and so does a capitalised word of three
+  // letters or more on neither list ("Thineswaran2"); a code stays an ordinary word ("TP3", "B40", "8A", "covid19").
+  const numberAfter=!possessive&&end<text.length&&DIGIT.test(text[end]),numberBefore=start>0&&DIGIT.test(text[start-1]);
+  if(numberAfter||(numberBefore&&single)){
+   if(kind==='particle'||kind==='title'||kind==='initial')kind='ordinary';
+   else if(kind==='unknown'&&!(raw.length>=3&&(cap||(upper&&raw.length>=5))))kind='ordinary';
+  }
+  out.push({start,end,lower,kind,cap,upper,possessive,gap,barred,loose:kind==='unknown'&&inflected(lower,cased),
+   first:previous===null||(/[.?!\n]/.test(gap)&&!abbreviated),
+   tight:previous!==null&&!previous.possessive&&(FEW_SPACES.test(gap)||gap==='-'||abbreviated),
+   joined:previous!==null&&!previous.possessive&&(SPACES.test(gap)||gap==='-'||(AFTER_STOP.test(gap)&&previous.end-previous.start===1))});
+  barred=false;
  }
  return out;
 }
+/** A number beside word `i`: "15 May", "3rd June", "May 2027". A word marked in `gone` is being replaced and counts as absent. */
+const numbered=(t:readonly Token[],text:string,i:number,gone?:Uint8Array)=>NUMBER_BEFORE.test(t[i].gap)||(i>0&&t[i].tight&&!(gone&&gone[i-1])&&ORDINALS.has(t[i-1].lower))
+ ||NUMBER_AFTER.test(text.slice(t[i].end,t[i].end+6));
 
-/** The names in one text, and what to look for everywhere else in the turn. Text only: see the header. */
-export function findTypedNames(text:string):Readonly<{spans:readonly Range[];propagate:readonly string[]}>{
+type Found=Readonly<{t:readonly Token[];spans:readonly Span[];phrases:readonly (readonly string[])[];capitals:ReadonlyMap<string,boolean>}>;
+/** The names in one text in the send form, and what to look for everywhere else in the turn: each name as its words
+ * (`phrases`), and each word of rule 5 found with a capital (`capitals`: true when it was typed all in capitals).
+ * Text only: see the header. */
+function read(text:string):Found{
  const t=tokenise(text),n=t.length,is:boolean[]=new Array<boolean>(n).fill(false);
  // A word all in capitals counts as capitalised when it has five letters or more (a shorter one is read as an
  // abbreviation: KL, MC, SOP), or when the whole message is typed in capitals and so carries no capital letters to read.
@@ -240,14 +325,16 @@ export function findTypedNames(text:string):Readonly<{spans:readonly Range[];pro
  const capital=(token:Token)=>token.cap||(token.upper&&(shout||token.lower.length>=5));
  const before=(i:number)=>i>0&&!t[i].first?t[i-1]:null,after=(i:number)=>i+1<n&&!t[i+1].first?t[i+1]:null;
  const tightBefore=(i:number)=>i>0&&t[i].tight,tightAfter=(i:number)=>i+1<n&&t[i+1].tight;
- const numbered=(i:number)=>/\d[ \t]*$/.test(t[i].gap)||(i>0&&t[i].tight&&ORDINALS.has(t[i-1].lower))||/^(?:['’]s)?[ \t]*\d/.test(text.slice(t[i].end,t[i].end+6));
  const plainUnknown=(token:Token)=>token.kind==='unknown'&&!token.loose;
  // Rules 3 and 4: the list, and a capitalised word that is not an ordinary word, inside a sentence.
  for(let i=0;i<n;i++)if(t[i].kind==='name'||(plainUnknown(t[i])&&capital(t[i])&&!t[i].first))is[i]=true;
  // Rule 2: the word after a title. A title that is also an everyday word ("miss", "sir") in lower case needs a listed
  // or capitalised word after it: "I miss punch" names nobody.
- for(let i=0;i+1<n;i++){const title=t[i],next=t[i+1];if(title.kind!=='title'||!next.tight||next.kind==='title'||next.kind==='particle')continue;
+ for(let i=0;i+1<n;i++){const title=t[i],next=t[i+1];if(title.kind!=='title'||next.kind==='title'||next.kind==='particle')continue;
   const everyday=EVERYDAY_TITLES.has(title.lower)&&!capital(title);
+  // The title ends a line and the name starts the next ("Encik" / "Thineswaran to sign"): a listed word, or a
+  // capitalised one that is not an ordinary word. A new line more often starts a new sentence, so nothing looser.
+  if(!next.tight){if(!everyday&&!title.possessive&&LINE_AFTER_TITLE.test(next.gap)&&(next.kind==='name'||(capital(next)&&(next.kind==='ambig'||plainUnknown(next)))))is[i+1]=true;continue;}
   if(next.kind==='name'||(!everyday&&plainUnknown(next)&&next.lower.length>=3)||(capital(next)&&(next.kind!=='ordinary'||capital(title))))is[i+1]=true;}
  // Rule 1: a marker and the words it joins. binti, bte and ibni always join. The others join when one neighbour looks
  // like a name and the other could be one; the slash markers also when both neighbours are words on neither list.
@@ -265,11 +352,11 @@ export function findTypedNames(text:string):Readonly<{spans:readonly Range[];pro
   for(let i=0;i<n;i++){if(is[i])continue;const token=t[i],previous=before(i),next=after(i);
    if(token.kind==='ambig'){
     const beside=(tightBefore(i)&&is[i-1])||(tightAfter(i)&&is[i+1]),label=tightAfter(i)&&t[i+1].kind==='ordinary'&&t[i+1].cap;
-    if(beside&&(capital(token)||(LEAN.has(token.lower)&&!numbered(i)&&!(previous&&DATE_WORDS.has(previous.lower)))))is[i]=true;
+    if(beside&&(capital(token)||(LEAN.has(token.lower)&&!numbered(t,text,i)&&!(previous&&DATE_WORDS.has(previous.lower)))))is[i]=true;
     else if(!capital(token))continue;
     else if(tightAfter(i)&&t[i+1].kind==='ambig'&&capital(t[i+1])&&!MONTHS.has(t[i+1].lower)){is[i]=true;is[i+1]=true;}
     else if((next&&PRONOUNS.has(next.lower))||label)continue;
-    else if(MONTHS.has(token.lower)){if(!numbered(i)&&((previous&&ASKED.has(previous.lower))||away(i)))is[i]=true;}
+    else if(MONTHS.has(token.lower)){if(!numbered(t,text,i)&&((previous&&ASKED.has(previous.lower))||away(i)))is[i]=true;}
     else if(token.possessive||(next&&FOLLOW.has(next.lower))||(previous&&(BEFORE.has(previous.lower)||ASKED.has(previous.lower))))is[i]=true;
    }else if(plainUnknown(token)&&token.first&&capital(token)){
     const listed=i+2<n&&!t[i+1].first&&!t[i+2].first&&is[i+2]&&(t[i+1].lower==='and'||t[i+1].lower==='dan');
@@ -291,16 +378,26 @@ export function findTypedNames(text:string):Readonly<{spans:readonly Range[];pro
  // Initials beside a name ("S. Rajan", "Tan K. L.") belong to it.
  for(let pass=0;pass<2;pass++)for(let i=0;i<n;i++)if(!is[i]&&t[i].kind==='initial'&&((tightBefore(i)&&is[i-1])||(tightAfter(i)&&is[i+1])))is[i]=true;
  settle();
- const spans:Range[]=[],propagate=new Set<string>();
+ const spans:Span[]=[],phrases:string[][]=[],capitals=new Map<string,boolean>();
  const carried=(token:Token)=>token.kind==='name'||plainUnknown(token);
  for(let i=0;i<n;i++){if(!is[i])continue;let from=i,to=i;while(to+1<n&&is[to+1]&&t[to+1].tight)to++;
   i=to;
   if(to>from&&t[from].first&&t[from].kind==='ambig'&&OPENERS.has(t[from].lower)){const next=after(to);if(next&&BARE.has(next.lower))from++;}
   const part=t.slice(from,to+1);if(!part.some(token=>token.kind!=='particle'&&token.kind!=='initial'))continue;
-  const span={start:t[from].start,end:t[to].end};spans.push(span);
-  if(part.length>1||carried(part[0]))propagate.add(typedNameKey(text.slice(span.start,span.end)));
-  if(part.length>1)for(const token of part)if(carried(token)&&token.lower.length>=3)propagate.add(token.lower);}
- return Object.freeze({spans:Object.freeze(spans),propagate:Object.freeze([...propagate])});
+  spans.push([from,to]);
+  // What the rest of the turn is searched for: the whole name, each word of a longer name that is a name by itself,
+  // and a word of rule 5 in the capitalised form it was found in (never in lower case: that is the ordinary word).
+  if(part.length<=MAX_PHRASE&&(part.length>1||carried(part[0])))phrases.push(part.map(token=>token.lower));
+  if(part.length>1)for(const token of part)if(carried(token)&&token.lower.length>=3)phrases.push([token.lower]);
+  for(const token of part)if(token.kind==='ambig'&&capital(token))capitals.set(token.lower,token.upper||capitals.get(token.lower)===true);}
+ return Object.freeze({t,spans,phrases,capitals});
+}
+/** The names in one text, and what the rest of a turn would be searched for. The text is read as given: pass it in
+ * the send form (sendForm), as TypedNames.prepare does. Text only: see the header. */
+export function findTypedNames(text:string):Readonly<{spans:readonly Range[];propagate:readonly string[];capitals:readonly string[]}>{
+ const found=read(text);
+ return Object.freeze({spans:Object.freeze(found.spans.map(([from,to])=>({start:found.t[from].start,end:found.t[to].end}))),
+  propagate:Object.freeze([...new Set(found.phrases.map(phrase=>phrase.join(' ')))]),capitals:Object.freeze([...found.capitals.keys()])});
 }
 
 /** Every string inside a JSON-like value, changed by `change`; keys, numbers and structure are kept. */
@@ -313,49 +410,92 @@ export function mapStrings(value:unknown,change:(text:string)=>string):unknown{
 
 export type TypedNameParts=Readonly<{question:string;goal:string|null;note:string|null;history:readonly string[]}>;
 export type TypedNameCounts=Readonly<{question:number;history:number;memory:number}>;
+/** The names one turn knows, as a tree of their words: the first word leads to the words that may follow it. */
+type Known={end:boolean;next:Map<string,Known>};
 /** One turn's name step. `issue` records a name in the turn's ledger and returns its placeholder; the same name
  * (typedNameKey) must get the same placeholder, which the ledger guarantees. */
 export class TypedNames{
- private known:RegExp|null=null;
+ private readonly known=new Map<string,Known>();
+ /** Words of rule 5 found as a name this turn, searched for in their capitalised form only. */
+ private readonly capitals=new Map<string,boolean>();
  constructor(private readonly issue:(surface:string,part:TypedNamePart)=>string){}
- /** Finds the names in every part first, then replaces each of them in every part. Throws TypedNameFailure when the
-  * text is over the spec's bound or a name it found is still in what it returns. */
+ /** Finds the names in every part first, then replaces each of them in every part. What it returns is in the send
+  * form. Throws TypedNameFailure when the text is over the spec's bound, when the work passes the spec's time
+  * ceiling, or when a name it found is still in what it returns. */
  prepare(parts:TypedNameParts):Readonly<TypedNameParts&{counts:TypedNameCounts}>{
-  const texts:(readonly [TypedNamePart,string])[]=[['question',parts.question] as const,...(parts.goal===null?[]:[['memory',parts.goal] as const]),...(parts.note===null?[]:[['memory',parts.note] as const]),
+  const S=HARNESS_SPEC.typedNames,started=Date.now(),inTime=()=>{if(Date.now()-started>S.maxMillis)throw new TypedNameFailure();};
+  const typed:(readonly [TypedNamePart,string])[]=[['question',parts.question] as const,...(parts.goal===null?[]:[['memory',parts.goal] as const]),...(parts.note===null?[]:[['memory',parts.note] as const]),
    ...parts.history.map(row=>['history',row] as const)];
-  if(texts.reduce((sum,[,text])=>sum+text.length,0)>HARNESS_SPEC.typedNames.maxChars)throw new TypedNameFailure();
-  const found=texts.map(([,text])=>findTypedNames(text)),surfaces=new Set(found.flatMap(row=>row.propagate));
-  const escaped=[...surfaces].sort((a,b)=>b.length-a.length).map(surface=>surface.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&').replace(/ /g,'[ \\t]+').replace(/'/g,'[\'’]'));
-  this.known=escaped.length?new RegExp('(?<![\\p{L}\\p{N}])(?:'+escaped.join('|')+')(?![\\p{L}\\p{N}])','giu'):null;
+  const size=(rows:readonly (readonly [TypedNamePart,string])[])=>rows.reduce((sum,[,text])=>sum+text.length,0);
+  if(size(typed)>S.maxChars)throw new TypedNameFailure();
+  const texts=typed.map(([part,text])=>[part,sendForm(text)] as const);
+  if(size(texts)>S.maxChars)throw new TypedNameFailure();
+  const found=texts.map(([,text])=>{inTime();return read(text);});
+  for(const row of found)this.learn(row);
   const counts={question:0,history:0,memory:0};
-  const done=texts.map(([part,text],index)=>{const result=this.replace(text,part,found[index].spans);if(part!=='tools')counts[part]+=result.count;return result.text;});
-  if(done.some(text=>this.occurrences(text,MARKS).length>0))throw new TypedNameFailure();
+  const done=texts.map(([part,text],index)=>{inTime();const ranges=this.hits(found[index].t,text,found[index].spans);if(part!=='tools')counts[part]+=ranges.length;
+   return this.write(text,part,found[index].t,ranges);});
+  // The check. What is about to be sent is cut into words again from nothing: no name this turn knows may be in it.
+  for(const text of done){inTime();if(this.hits(tokenise(text),text,[]).length>0)throw new TypedNameFailure();}
+  inTime();
   let at=1;const goal=parts.goal===null?null:done[at++],note=parts.note===null?null:done[at++];
   return Object.freeze({question:done[0],goal,note,history:Object.freeze(done.slice(at)),counts:Object.freeze(counts)});
  }
  /** A tool result after disclosure: every name already found this turn gets the placeholder it already has. No new
-  * name is looked for here: what a tool returns is governed by the semantic model, not by this step. */
+  * name is looked for here: what a tool returns is governed by the semantic model, not by this step. A string that
+  * holds no such name is returned exactly as the tool gave it; one that does is returned in the send form. */
  inOutput(value:unknown):Readonly<{value:unknown;count:number}>{
-  if(!this.known)return{value,count:0};
-  let count=0;const changed=mapStrings(value,text=>{const result=this.replace(text,'tools',[]);count+=result.count;return result.text;});
+  if(!this.known.size&&!this.capitals.size)return{value,count:0};
+  const started=Date.now();let count=0;
+  const changed=mapStrings(value,text=>{
+   if(Date.now()-started>HARNESS_SPEC.typedNames.maxMillis)throw new TypedNameFailure();
+   const plain=sendForm(text),t=tokenise(plain,MARKS_AND_LINKS),ranges=this.hits(t,plain,[]);
+   if(!ranges.length)return text;
+   count+=ranges.length;return this.write(plain,'tools',t,ranges);});
   return{value:changed,count};
  }
- private occurrences(text:string,marks:RegExp):Range[]{
-  if(!this.known)return[];
-  const skipped=marked(text,marks),out:Range[]=[];let skip=0;
-  for(const match of text.matchAll(this.known)){const start=match.index??0,end=start+match[0].length;
-   while(skip<skipped.length&&skipped[skip].end<=start)skip++;
-   if(skip<skipped.length&&skipped[skip].start<end)continue;
-   out.push({start,end});}
+ private learn(found:Found):void{
+  for(const phrase of found.phrases){let level=this.known,last:Known|undefined;
+   for(const word of phrase){let node=level.get(word);if(!node){node={end:false,next:new Map<string,Known>()};level.set(word,node);}last=node;level=node.next;}
+   if(last)last.end=true;}
+  for(const [word,shouted] of found.capitals)this.capitals.set(word,shouted||this.capitals.get(word)===true);
+ }
+ /** Every run of words to replace in one text: the names the rules found there (`spans`), every name this turn knows,
+  * and every capitalised word of rule 5 this turn found as a name. Each word is looked at once, so the work grows
+  * with the text and not with how many names the turn knows. Runs that overlap come back as one, in text order. */
+ private hits(t:readonly Token[],text:string,spans:readonly Span[]):Span[]{
+  const n=t.length,reach=new Int32Array(n).fill(-1);let any=false;
+  const take=(from:number,to:number)=>{if(to>reach[from])reach[from]=to;any=true;};
+  for(const [from,to] of spans)take(from,to);
+  // A known name: the longest one that starts at this word. Its words must follow one another as one name would.
+  if(this.known.size)for(let i=0;i<n;i++){let node=this.known.get(t[i].lower);if(!node)continue;
+   let to=i,best=node.end?i:-1;
+   while(to+1<n&&t[to+1].joined){const next=node.next.get(t[to+1].lower);if(!next)break;node=next;to++;if(node.end)best=to;}
+   if(best>=0){take(i,best);i=best;}}
+  // A capitalised word of rule 5. It is left where it is plainly the ordinary word (the header lists the three cases).
+  // A neighbour that is itself being replaced, or stands across one of the harness's marks, counts as absent, so the
+  // check in prepare(), which reads the text after the replacement, decides each of these the same way.
+  if(this.capitals.size){
+   const gone=new Uint8Array(n);for(let i=0,end=-1;i<n;i++){if(reach[i]>end)end=reach[i];if(i<=end)gone[i]=1;}
+   for(let i=0;i<n;i++){const token=t[i];if(gone[i])continue;const shouted=this.capitals.get(token.lower);
+    // Capitalised as rule 4 reads it, word by word: all in capitals counts from five letters, or when it was found so.
+    if(shouted===undefined||!(token.cap||(token.upper&&(shouted||token.lower.length>=5))))continue;
+    const previous=i>0&&!token.first&&!token.barred&&!gone[i-1]?t[i-1]:null,next=i+1<n&&!t[i+1].first&&!t[i+1].barred&&!gone[i+1]?t[i+1]:null;
+    if(MONTHS.has(token.lower)&&(numbered(t,text,i,gone)||(previous!==null&&DATE_WORDS.has(previous.lower))))continue;
+    if(token.first&&OPENERS.has(token.lower)&&next!==null&&PRONOUNS.has(next.lower))continue;
+    if(next!==null&&t[i+1].tight&&next.kind==='ordinary'&&next.cap)continue;
+    take(i,i);}
+  }
+  if(!any)return[];
+  const out:Span[]=[];
+  for(let i=0;i<n;i++){if(reach[i]<0)continue;let end=reach[i];for(let j=i+1;j<=end;j++)if(reach[j]>end)end=reach[j];out.push([i,end]);i=end;}
   return out;
  }
- /** Overlapping finds become one name, so no part of either is left behind. */
- private replace(text:string,part:TypedNamePart,spans:readonly Range[]):{text:string;count:number}{
-  const ranges=[...spans,...this.occurrences(text,part==='tools'?MARKS_AND_LINKS:MARKS)].sort((a,b)=>a.start-b.start||b.end-a.end);
-  let out='',at=0,count=0;
-  for(let i=0;i<ranges.length;i++){const start=ranges[i].start;let end=ranges[i].end;
-   while(i+1<ranges.length&&ranges[i+1].start<end){end=Math.max(end,ranges[i+1].end);i++;}
-   out+=text.slice(at,start)+this.issue(text.slice(start,end),part);at=end;count++;}
-  return{text:out+text.slice(at),count};
+ /** The text with each run replaced by the placeholder its words have this turn. */
+ private write(text:string,part:TypedNamePart,t:readonly Token[],ranges:readonly Span[]):string{
+  if(!ranges.length)return text;
+  let out='',at=0;
+  for(const [from,to] of ranges){const start=t[from].start,end=t[to].end;out+=text.slice(at,start)+this.issue(text.slice(start,end),part);at=end;}
+  return out+text.slice(at);
  }
 }
