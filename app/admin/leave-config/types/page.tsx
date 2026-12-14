@@ -30,6 +30,13 @@ import { LeaveConfigMap, leaveConfigPageHeader, leaveConfigScreenHref } from '@/
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
 import { LeaveTypeApprovalReadout, loadLeaveTypeApprovalReadout } from '../approval-readout';
 import { LeaveTypeTabs, type LeaveTypeTabsData } from './leave-type-tabs';
+import { LeaveTypeApprovalRules, type ApprovalRulesEditorData, type LeaveRuleRowData } from './approval-rules-editor';
+import { leaveRuleCatalogue, leaveRuleEmployeeLabels, loadLeaveTypeRulesView } from '@/core/leave-approval-rules';
+import { listApprovalTemplates } from '@/core/leave-approval-template';
+import { leaveRuleGroups } from '@/lib/leave-approval-rules';
+import { LEAVE_APPROVAL_FALLBACK_CHAIN } from '@/core/leave-approval-policy';
+import { approvalTemplateLabels } from '../approval-chains/labels';
+import { levelsSummary } from '../approval-chains/page-data';
 import {
   archiveLeaveTypeAction,
   createLeaveTypeAction,
@@ -228,7 +235,39 @@ export default async function LeaveConfigTypesPage({
    * `types × companies × 2` queries on a single render — which is the exact cost the approval replay's
    * fix pass removed from the resolver (core/leave-approval-policy.ts's `ApprovalRuleSet` note).
    */
-  const approvalReadout = await loadLeaveTypeApprovalReadout(s, companyOptions);
+  const rulesView = await loadLeaveTypeRulesView(s);
+  // After the conversion the old assignments are archived and decide nothing: the read-out is not read.
+  const approvalReadout = rulesView.active ? null : await loadLeaveTypeApprovalReadout(s, companyOptions);
+  /**
+   * d2736b4c part 2 — TAB 5's PRIORITY RULES, ALSO PREPARED ONCE FOR THE PAGE. One read of every leave type's
+   * current rules and the cutover; after the conversion, one catalogue read, one template read and one read of the
+   * employees the rules name. Each leave type's slice is taken from the map in memory.
+   */
+  let rulesData: ApprovalRulesEditorData | null = null;
+  if (rulesView.active) {
+    const allRules = [...rulesView.rulesByLeaveType.values()].flat();
+    const namedEmployees = allRules.flatMap((r) => leaveRuleGroups(r.criteria).flatMap((g) => g.employeeIds ?? []));
+    const [catalogue, templates, employees, approvalLabels] = await Promise.all([
+      leaveRuleCatalogue(s),
+      listApprovalTemplates(s),
+      leaveRuleEmployeeLabels(s, namedEmployees),
+      approvalTemplateLabels(),
+    ]);
+    const orLabel = approvalLabels.preview.orLabel;
+    rulesData = {
+      ...catalogue,
+      active: true,
+      adminCompanyIds: rulesView.adminCompanyIds,
+      templates: templates.map((x) => ({ id: x.id, name: x.name, active: x.active, isTenantDefault: x.isTenantDefault,
+        summary: levelsSummary(x, approvalLabels.kindLabels, orLabel, () => null) })),
+      employees,
+      fallbackSummary: levelsSummary({ levels: [...LEAVE_APPROVAL_FALLBACK_CHAIN] }, approvalLabels.kindLabels, orLabel, () => null),
+      previewLabels: approvalLabels.preview,
+    };
+  }
+  const rulesFor = (leaveTypeId: string): LeaveRuleRowData[] =>
+    (rulesView.rulesByLeaveType.get(leaveTypeId) ?? []).map((r) => ({ lineageId: r.lineageId, version: r.version, priority: r.priority,
+      companyIds: r.companyIds, criteria: r.criteria, minDays: r.minDays, maxDays: r.maxDays, templateId: r.templateId }));
   /**
    * 10b59703 — RUN EARNED ACCRUAL LEFT THIS TAB. It runs a calculation across employees, so by the
    * reporter's rule for that round it sits with the other run actions rather than inside a leave type's
@@ -496,7 +535,14 @@ export default async function LeaveConfigTypesPage({
                      above. Server-composed and handed across the boundary as a rendered node, exactly
                      like `entitlementTablesSection`: no closure crosses it (r123). */
                   approvalReadoutSection={
-                    <LeaveTypeApprovalReadout data={approvalReadout} leaveTypeId={lt.id} />
+                    /* d2736b4c part 2 — before the conversion: the read-out plus the conversion card; after it: the
+                       leave type's editable priority rules (approval-rules-editor.tsx). */
+                    <LeaveTypeApprovalRules
+                      leaveTypeId={lt.id}
+                      rules={rulesFor(lt.id)}
+                      data={rulesData ?? { active: false } as ApprovalRulesEditorData}
+                      readout={approvalReadout && <LeaveTypeApprovalReadout data={approvalReadout} leaveTypeId={lt.id} />}
+                    />
                   }
                   updateTypeAction={updateLeaveTypeAction}
                   archiveTypeAction={archiveLeaveTypeAction}
