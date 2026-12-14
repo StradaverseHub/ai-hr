@@ -20,7 +20,8 @@
  * same whole days, so the two still agree.
  */
 import {sql, type SQL} from 'drizzle-orm';
-import {HR_LOCAL_TZ} from '../../lib/hr-date';
+import {HR_LOCAL_TZ, todayInKualaLumpur} from '../../lib/hr-date';
+import {addCalendarDays} from '../../lib/hr-date-calendar';
 import {owner} from '../harness';
 import {createPinnedHrDay} from './pinned-hr-day';
 
@@ -81,38 +82,56 @@ export async function awaitWholeDatabaseDay(budgetMs: number, options: {read?: (
  * a clock. `longestCaseMs` is the largest per-case timeout in the file (default: the project's 30 s) and
  * `fixtureHooks` the number of beforeEach hooks that run after the fence; a case whose own timeout exceeds
  * `longestCaseMs` is refused rather than fenced short.
+ *
+ * `pinNode` (default true) also runs the Node clock from that day's Kuala Lumpur noon (test/helpers/pinned-hr-day.ts),
+ * as the Rewards files do. With `pinNode: false` the Node clock is left real: it is the same host clock as the
+ * database's, so the fence keeps both on one day; the pin checks that Node names the same day when the case starts.
  */
-export function createDatabaseHrDay(options: {longestCaseMs?: number; fixtureHooks?: number; read?: () => Promise<DatabaseClock>; sleep?: (ms: number) => Promise<void>} = {}) {
- const {longestCaseMs = 30_000, fixtureHooks = 1, read, sleep} = options;
+export function createDatabaseHrDay(options: {longestCaseMs?: number; fixtureHooks?: number; pinNode?: boolean; read?: () => Promise<DatabaseClock>; sleep?: (ms: number) => Promise<void>} = {}) {
+ const {longestCaseMs = 30_000, fixtureHooks = 1, pinNode = true, read, sleep} = options;
  const hooksMs = fixtureHooks * FIXTURE_HOOK_MS;
  const node = createPinnedHrDay();
+ let unpinned: string | null = null;
+ const today = () => {
+  if (pinNode) return node.today();
+  if (!unpinned) throw new Error('Pin the database HR day in beforeEach before deriving case dates.');
+  return unpinned;
+ };
  return {
   /** The fence hook's own limit: its longest wait plus the reads around it. */
   hookTimeoutMs: longestCaseMs + hooksMs + FENCE_READ_MS,
-  /** Wait out a Kuala Lumpur midnight the case could reach, then pin the Node clock to the database's day. */
+  /** Wait out a Kuala Lumpur midnight the case could reach, then take the database's day for the case. */
   async pin(context: {task: {name: string; timeout: number}}): Promise<string> {
    const {timeout, name} = context.task;
    if (!(timeout > 0) || timeout > longestCaseMs) throw new Error(`"${name}" allows ${timeout} ms; raise longestCaseMs (${longestCaseMs} ms) so the database-day fence covers it.`);
    const clock = await awaitWholeDatabaseDay(timeout + hooksMs, {read, sleep});
-   const day = node.pin(new Date(clock.at));
+   const day = pinNode ? node.pin(new Date(clock.at)) : todayInKualaLumpur();
    if (day !== clock.day) throw new Error(`Node names ${day} for the database instant PostgreSQL calls ${clock.day}.`);
+   if (!pinNode) unpinned = day;
    return day;
   },
   /** Pin the Node clock from a stated instant, for a boundary case; the database clock is not consulted. */
   pinAt: node.pin,
-  release: node.release,
-  today: node.today,
-  day: node.day,
+  release() { if (pinNode) node.release(); unpinned = null; },
+  today,
+  day: (offset: number) => addCalendarDays(today(), offset),
  };
+}
+
+/**
+ * The Kuala Lumpur day of one stored timestamptz, converted by PostgreSQL. `stamp` is a query returning exactly
+ * that one timestamptz value in one row (a column the database defaulted to now(), or set from it): the exact expected
+ * value for a day the product derives from that stamp.
+ */
+export async function stampedHrDay(stamp: SQL): Promise<string> {
+ const rows = await owner.db.execute<{day: string | null}>(sql`select to_char(timezone(${HR_LOCAL_TZ}, stamped.instant), 'YYYY-MM-DD') as day from (${stamp}) as stamped(instant)`);
+ if (rows.length !== 1 || !rows[0].day) throw new Error(`Expected one stored instant, found ${rows.length} row(s).`);
+ return rows[0].day;
 }
 
 /**
  * The Kuala Lumpur day PostgreSQL stamped on the newest matching domain event (occurred_at defaults to now()),
  * converted by PostgreSQL: the exact expected value for a day the product derives from that stamp.
  */
-export async function eventHrDay(aggregateId: string, eventType: string): Promise<string> {
- const rows = await owner.db.execute<{day: string}>(sql`select to_char(timezone(${HR_LOCAL_TZ}, occurred_at), 'YYYY-MM-DD') as day
-  from domain_event where aggregate_id = ${aggregateId}::uuid and event_type = ${eventType} order by occurred_at desc limit 1`);
- if (rows.length !== 1) throw new Error(`No ${eventType} event is stored for ${aggregateId}.`);
- return rows[0].day;
-}
+export const eventHrDay = (aggregateId: string, eventType: string) => stampedHrDay(sql`select occurred_at from domain_event
+ where aggregate_id = ${aggregateId}::uuid and event_type = ${eventType} order by occurred_at desc limit 1`);

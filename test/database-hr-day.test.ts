@@ -7,7 +7,7 @@ import {afterAll, afterEach, describe, expect, it} from 'vitest';
 import {sql} from 'drizzle-orm';
 import {todayInKualaLumpur, timeInKualaLumpur} from '../lib/hr-date';
 import {addCalendarDays} from '../lib/hr-date-calendar';
-import {awaitWholeDatabaseDay, createDatabaseHrDay, FIXTURE_HOOK_MS, readDatabaseClock} from './helpers/database-hr-day';
+import {awaitWholeDatabaseDay, createDatabaseHrDay, FIXTURE_HOOK_MS, readDatabaseClock, stampedHrDay} from './helpers/database-hr-day';
 import {closeAll} from './harness';
 
 const at = (iso: string) => readDatabaseClock(sql`${iso}::timestamptz`);
@@ -58,6 +58,23 @@ describe('the database HR day at Kuala Lumpur midnight', () => {
    expect(await hrDay.pin({task: {name: 'boundary case', timeout: 30_000}})).toBe(next);
    expect([todayInKualaLumpur(), timeInKualaLumpur(), hrDay.today(), hrDay.day(-1)]).toEqual([next, '12:00', next, day]);
   } finally { hrDay.release(); }
+ });
+
+ it('can leave the Node clock real: the case takes the database day and Node already names it', async () => {
+  const real = createDatabaseHrDay({pinNode: false});
+  try {
+   const day = await real.pin({task: {name: 'unpinned case', timeout: 30_000}});
+   expect(day).toBe(todayInKualaLumpur());
+   expect([real.today(), real.day(1)]).toEqual([day, addCalendarDays(day, 1)]);
+  } finally { real.release(); }
+  expect(() => real.today()).toThrow('Pin the database HR day');
+ });
+
+ it('reads a stored instant as the Kuala Lumpur day PostgreSQL gives it, on both sides of midnight', async () => {
+  const day = (await readDatabaseClock()).day;
+  expect(await stampedHrDay(sql`select ${`${day}T15:59:59.999Z`}::timestamptz`)).toBe(day);
+  expect(await stampedHrDay(sql`select ${`${day}T16:00:00.000Z`}::timestamptz`)).toBe(addCalendarDays(day, 1));
+  await expect(stampedHrDay(sql`select now() where false`)).rejects.toThrow('found 0 row(s)');
  });
 
  it('refuses a case whose own timeout the fence was not sized for', async () => {
