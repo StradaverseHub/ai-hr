@@ -1658,6 +1658,17 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/admin/settings/dashboard'],
   },
   {
+    // Board 0364a272: System Configuration › Organisation names. Administrators view; saving is narrower, a full-group
+    // administrator (core/organisation-names.ts, re-checked by tenant_setting_write), because a name shows on every
+    // company's screens. Words only: no access surface beyond the page itself.
+    screenKey: 'organisationNames',
+    href: '/admin/settings/organisation-names',
+    labelKey: 'nav.organisationNames',
+    guard: 'requireAdmin',
+    routes: ['/admin/settings/organisation-names'],
+    hasScopeNote: true,
+  },
+  {
     screenKey: 'payComponents',
     href: '/admin/pay-components',
     labelKey: 'admin.users.screen.payComponents',

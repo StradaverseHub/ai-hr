@@ -660,7 +660,8 @@
     "rewardDeskEligibility": "资格与日期",
     "rewardDeskExemptions": "豁免",
     "rewardDeskApprovalMatrix": "审批矩阵",
-    "payrollExclusion": "薪资排除"
+    "payrollExclusion": "薪资排除",
+    "organisationNames": "组织名称"
   },
   "dashboard": {
     "viewAll": "查看全部"
@@ -13446,7 +13447,8 @@
         "rewardsHistoryUpload": "必须启用薪酬奖励。上传以往奖励历史需要有效的集团薪酬奖励角色，以及当前集团范围和所选公司的设置权限。仅有人力资源管理员身份不授予上传权限。",
         "batchInvitation": "仅限集团级管理员。",
         "duplicateLogins": "仅限集团级管理员。合并只合并登录账户，人员档案和人事记录不会改变。",
-        "loginActivation": "仅限集团级管理员，适用于尚无登录账户的人员。"
+        "loginActivation": "仅限集团级管理员，适用于尚无登录账户的人员。",
+        "organisationNames": "管理员可以查看这些名称。只有全集团管理员可以更改，因为名称会显示在每家公司的页面上。"
       },
       "scopedTo": "范围限定为 {company} 及其子公司",
       "screen": {
@@ -52341,6 +52343,53 @@
       "saved": "YER Branch 已保存。",
       "savedQueued": "YER Branch 已保存。使用它的进行中评审正在重新计算，并已通知其审批人。",
       "copied": "已从去年复制 {count, plural, other {# 人}}。"
+    }
+  },
+  "organisationNames": {
+    "title": "组织名称",
+    "description": "每个页面、电子邮件、通知、导出文件和上传模板对组织层级及其负责人使用的名称。",
+    "wordsOnly": "只更改文字。代码、层级之间的关联、访问权限、审批路线、预算和数字均保持不变。留空则使用灰色显示的名称。",
+    "readOnly": "这些名称目前只能查看，尚不能更改。待所有模块都从本页读取名称后才开放编辑，以免页面同时出现新旧名称。",
+    "viewOnly": "您可以查看这些名称。只有全集团系统管理员可以更改。",
+    "levels": {
+      "groupRoot": {
+        "title": "最高层级",
+        "help": "整个集团，位于各公司组之上。薪酬奖励模块将其显示在组织最顶层。"
+      },
+      "businessGroup": {
+        "title": "公司组",
+        "help": "一组法律实体，例如 CHBM、CHCE 或 FIAMMA。其代码保持不变。"
+      },
+      "legalEntity": {
+        "title": "法律实体",
+        "help": "一个注册雇主。其注册名称和法定用语不变。"
+      }
+    },
+    "forms": {
+      "one": "名称",
+      "other": "复数",
+      "oneLower": "句中用法",
+      "otherLower": "句中复数",
+      "short": "简称"
+    },
+    "roles": {
+      "title": "职位名称",
+      "help": "每个职位名称跟随其负责的层级。担任该职位的人员及其权限不变。",
+      "legalEntityCeo": "法律实体负责人",
+      "businessGroupCeo": "公司组负责人",
+      "businessGroupCeoProxy": "公司组负责人的代理",
+      "businessGroupHead": "请假审批中的组负责人"
+    },
+    "save": "保存名称",
+    "saving": "正在保存…",
+    "result": {
+      "saved": "名称已保存。正在重新加载，使所有页面使用新名称…",
+      "unchanged": "没有更改。",
+      "invalid": "每个名称必须是一行纯文本，最多 60 个字符，不能包含 { } < > 或 [[ ]]。",
+      "stale": "自您打开本页后，已有其他人保存了这些名称。请重新加载后再试。",
+      "forbidden": "只有全集团系统管理员可以更改这些名称。",
+      "readOnly": "这些名称尚不能更改。",
+      "unavailable": "无法保存名称，请重试。"
     }
   }
 }
