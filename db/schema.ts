@@ -11437,13 +11437,13 @@ export const aiModelRun=pgTable('ai_model_run',{
 
 /** Private allocation metadata; migrations grant no direct table access to the app role. */
 const aiSpendPrivate=pgSchema('app');
-/** AI-native S6b (migration 9500): the tenant's strict disclosure setting. No application grant: read through
- * app.ai_strict_disclosure() and written through app.ai_strict_disclosure_set(boolean) (core/ai-sensitivity.ts). No row
- * means off. */
+/** AI-native S6b (migration 9500): each company's strict disclosure setting. No application grant: read through
+ * app.ai_strict_disclosure_companies(uuid[]) and written through app.ai_strict_disclosure_set(uuid,boolean)
+ * (core/ai-sensitivity.ts). No row means off. No foreign key to company, on purpose (see the migration). */
 export const aiDisclosureSetting=aiSpendPrivate.table('ai_disclosure_setting',{
- tenantId:uuid('tenant_id').primaryKey().references(()=>tenant.id),strict:boolean('strict').notNull().default(false),
+ tenantId:uuid('tenant_id').notNull().references(()=>tenant.id),companyId:uuid('company_id').notNull(),strict:boolean('strict').notNull().default(false),
  changedByUserId:uuid('changed_by_user_id').notNull().references(()=>appUser.id),changedAt:timestamp('changed_at',{withTimezone:true}).notNull().defaultNow(),
-});
+},t=>[primaryKey({columns:[t.tenantId,t.companyId]})]);
 export const aiSpendCapability=aiSpendPrivate.table('ai_spend_capability',{
  digest:text('digest').primaryKey(),provider:text('provider').notNull(),model:text('model').notNull(),operation:text('operation').notNull(),
  maxRequestNanos:bigint('max_request_nanos',{mode:'bigint'}).notNull(),sourceDigest:text('source_digest').notNull(),verifiedAt:timestamp('verified_at',{withTimezone:true}).notNull(),expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),revokedAt:timestamp('revoked_at',{withTimezone:true}),semantics:text('semantics').notNull(),

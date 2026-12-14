@@ -5,19 +5,27 @@
  *    principal is refused;
  *  - the set-based reader answers every kind in one statement, the same for one id or hundreds, sees only the caller's
  *    tenant, and fails closed (another tenant's, unknown and malformed ids are sensitive);
- *  - the strict setting is off until a current group administrator, as a person, turns it on; it is per tenant,
- *    readable by anyone in the tenant, audited when it moves, and refused to an employee, a company administrator, a
- *    forged group grant and an agent.
+ *  - a mark-only change leaves the leave type's rule version where it is (9500's trigger condition);
+ *  - the product's own standard types (a new tenant's leave catalogue, the default pay catalogue) are marked by the
+ *    frozen word-list rule, as existing tenants' were, and a re-seed never changes a mark;
+ *  - the strict setting is off until a current group administrator, as a person, turns it on for a company; it is per
+ *    company, readable by anyone in the tenant, audited when it moves, a turn is strict when any company in its scope
+ *    is (and when its scope is unknown, when any company is), and it is refused to an employee, a company
+ *    administrator, a forged group grant, an agent and another tenant's or an unknown company;
+ *  - two concurrent first-time sets record one change: the second waits for the first and reports what it found.
  * Fictional data only. */
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
-import type {SessionContext} from '../db/client';
+import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {createLeaveType,updateLeaveType} from '../core/admin';
 import {createClaimItem,createClaimType,updateClaimItem,updateClaimType} from '../core/claims';
-import {createPayComponent,STATUTORY_RELEVANT_FIELDS,updatePayComponent,type PayComponentInput} from '../core/pay-components';
-import {AI_SENSITIVITY_MAX_REFS,AiDisclosureSettingRefused,readAiStrictDisclosure,readTypeSensitivity,setAiStrictDisclosure,type AiSensitiveTypeRef} from '../core/ai-sensitivity';
+import {createPayComponent,seedPayComponentCatalog,STATUTORY_RELEVANT_FIELDS,updatePayComponent,type PayComponentInput} from '../core/pay-components';
+import {AI_SENSITIVITY_MAX_REFS,AiDisclosureSettingRefused,readCompanyStrictDisclosure,readStrictDisclosureCompaniesTx,readTypeSensitivity,setAiStrictDisclosure,strictDisclosureForTurn,type AiSensitiveTypeRef} from '../core/ai-sensitivity';
+import {seededLeaveTypeAiSensitive,seededPayItemAiSensitive} from '../core/ai-sensitive-names';
+import {seedTenantCatalogs} from '../db/provision';
+import {legacyAiSensitive} from './helpers/ai-sensitive-legacy';
 import {adminCtx,closeAll,createAppUser,latestEventPayload,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 
@@ -70,8 +78,8 @@ describe('S6b: the sensitive mark on each leave, claim and pay item type',()=>{
   await updateClaimType(admin,{id:ids.claim,...claimTypeInput,aiSensitive:false});
   await updateClaimItem(admin,{id:ids.item,name:'Fictional S6b item',aiSensitive:false});
   const pay=await updatePayComponent(admin,payItem('FIC_S6B',{aiSensitive:false})) as {changed:string[]};
-  // The leave type's rule version moves like any other edit of the type (0925's trigger).
-  expect(await storedMarks(ids)).toEqual({leave:false,leaveVersion:2,claim:false,item:false,pay:false});
+  // A change to only the mark leaves the leave type's rule version where it was (9500's trigger condition).
+  expect(await storedMarks(ids)).toEqual({leave:false,leaveVersion:1,claim:false,item:false,pay:false});
   const leaveEvent=await latestEventPayload(b.tenantId,ids.leave,'leave-type.updated');
   expect(leaveEvent).toMatchObject({before:{aiSensitive:true},after:{aiSensitive:false}});
   expect(await latestEventPayload(b.tenantId,ids.claim,'claim-type.updated')).toMatchObject({aiSensitive:false});
@@ -89,14 +97,15 @@ describe('S6b: the sensitive mark on each leave, claim and pay item type',()=>{
   await updateClaimItem(admin,{id:ids.item,name:'Fictional S6b item renamed'});
   const renamed=await updatePayComponent(admin,payItem('FIC_S6B',{name:'Fictional S6b pay renamed'})) as {changed:string[]};
   expect(renamed.changed).not.toContain('aiSensitive');
-  expect(await storedMarks(ids)).toMatchObject({leave:false,claim:false,item:false,pay:false});
+  // A rename still moves it, exactly as before 9500 (0925's trigger).
+  expect(await storedMarks(ids)).toMatchObject({leave:false,leaveVersion:2,claim:false,item:false,pay:false});
   const renamedLeave=await latestEventPayload(b.tenantId,ids.leave,'leave-type.updated');
   expect(renamedLeave?.before).not.toHaveProperty('aiSensitive');expect(renamedLeave?.after).not.toHaveProperty('aiSensitive');
   expect(await latestEventPayload(b.tenantId,ids.item,'claim-item.updated')).toEqual({name:'Fictional S6b item renamed'});
 
-  // And a person can mark it sensitive again.
+  // And a person can mark it sensitive again, still without moving the rule version.
   await updateLeaveType(admin,{id:ids.leave,name:'Fictional S6b leave renamed',aiSensitive:true});
-  expect((await storedMarks(ids)).leave).toBe(true);
+  expect(await storedMarks(ids)).toMatchObject({leave:true,leaveVersion:2});
  },120_000);
 
  it('refuses an AI principal that tries to change a mark, and changes nothing',async()=>{
@@ -158,41 +167,108 @@ describe('S6b: the sensitive mark on each leave, claim and pay item type',()=>{
  },120_000);
 });
 
-describe('S6b: the strict disclosure setting',()=>{
- let b:Base,groupAdmin:SessionContext;
- beforeEach(async()=>{await resetDb();b=await seedBase();groupAdmin={...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]};},120_000);
+describe('S6b: the product\'s own standard types are marked by the frozen word-list rule',()=>{
+ it('a newly provisioned tenant\'s leave catalogue and the default pay catalogue are marked as an existing tenant\'s were',async()=>{
+  await resetDb();const b=await seedBase();
+  // Provisioning's own catalogue step, for a new tenant (db/provision.ts provisionTenant → seedTenantCatalogs).
+  const tenantId=await owner.db.transaction(async tx=>{
+   const [t]=await tx.insert(schema.tenant).values({name:'Fictional S6b Provisioned',workosOrgId:'org_fixture_'+randomUUID()}).returning({id:schema.tenant.id});
+   await seedTenantCatalogs(tx,t.id);return t.id;
+  });
+  const leave=await owner.db.select({code:schema.leaveType.code,name:schema.leaveType.name,i18n:schema.leaveType.i18n,mark:schema.leaveType.aiSensitive})
+   .from(schema.leaveType).where(eq(schema.leaveType.tenantId,tenantId)).orderBy(schema.leaveType.code);
+  expect(leave.length).toBeGreaterThanOrEqual(6);
+  const leaveMark=Object.fromEntries(leave.map(row=>[row.code,row.mark]));
+  expect(leaveMark).toMatchObject({ANNUAL:false,UNPAID:false,SICK:true,HOSPITALIZATION:true,MATERNITY:true,PATERNITY:true});
+  // Every seeded leave type: the same answer migration 9500's backfill gives an existing tenant's row.
+  for(const row of leave){
+   expect(row.mark,row.code).toBe(legacyAiSensitive('leave_type',{name:row.name,i18n:row.i18n}));
+   expect(row.mark,row.code).toBe(seededLeaveTypeAiSensitive(row.name,row.i18n));
+  }
 
- it('is off until a group administrator turns it on, per tenant, readable by everyone in it, and audited when it moves',async()=>{
+  // The default pay catalogue (an administrator's "seed the catalogue" action).
+  const group:SessionContext={...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]};
+  await seedPayComponentCatalog(group);
+  const pay=async()=>owner.db.select({code:schema.payComponent.code,name:schema.payComponent.name,label:schema.payComponent.label,mark:schema.payComponent.aiSensitive})
+   .from(schema.payComponent).where(eq(schema.payComponent.tenantId,b.tenantId)).orderBy(schema.payComponent.code);
+  const seeded=await pay();
+  expect(seeded.length).toBeGreaterThanOrEqual(10);
+  expect(Object.fromEntries(seeded.map(row=>[row.code,row.mark]))).toMatchObject({BASIC:false,ALLOWANCE:false,OVERTIME:false,BONUS:false});
+  // The catalogue has no EPF item (EPF is a statutory contribution the payroll computes, not a pay item); the name
+  // would not be marked if it had one.
+  expect(seeded.map(row=>row.code)).not.toContain('EPF');
+  expect(seededPayItemAiSensitive('EPF')).toBe(false);
+  for(const row of seeded)expect(row.mark,row.code).toBe(legacyAiSensitive('pay_component',{name:row.name,label:row.label}));
+
+  // A re-seed never changes a mark an administrator set.
+  await owner.db.update(schema.payComponent).set({aiSensitive:true}).where(and(eq(schema.payComponent.tenantId,b.tenantId),eq(schema.payComponent.code,'BASIC')));
+  await seedPayComponentCatalog(group);
+  expect(Object.fromEntries((await pay()).map(row=>[row.code,row.mark]))).toMatchObject({BASIC:true,ALLOWANCE:false});
+
+  // Back Pay's two items and Replacement Leave are created by the product on first use, with these names.
+  expect(seededPayItemAiSensitive('Back Pay (Arrears)')).toBe(false);
+  expect(seededPayItemAiSensitive('Back Pay Recovery')).toBe(false);
+  expect(seededLeaveTypeAiSensitive('Replacement Leave (in lieu)',null)).toBe(false);
+ },120_000);
+});
+
+describe('S6b: the strict disclosure setting, per company',()=>{
+ let b:Base,groupAdmin:SessionContext,second:string;
+ beforeEach(async()=>{
+  await resetDb();b=await seedBase();groupAdmin={...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]};
+  const [c]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Second Sdn Bhd'}).returning({id:schema.company.id});
+  second=c.id;
+ },120_000);
+ const strictOf=async(ctx:SessionContext,companies:readonly string[]|null)=>[...await withTenant(ctx,tx=>readStrictDisclosureCompaniesTx(tx,companies))].sort();
+
+ it('is off until a group administrator turns it on for a company, readable by everyone in the tenant, and audited when it moves',async()=>{
   const employeeUser=await createAppUser(b.tenantId,null,'employee');
   const employee:SessionContext={tenantId:b.tenantId,userId:employeeUser,roles:['employee'],grants:[{role:'employee',companyId:null}],entitlements:groupAdmin.entitlements};
-  expect(await readAiStrictDisclosure(groupAdmin)).toBe(false);
-  expect(await readAiStrictDisclosure(employee)).toBe(false);
+  expect(await strictOf(groupAdmin,null)).toEqual([]);
+  expect(await strictDisclosureForTurn(employee,[b.companyId])).toBe(false);
+  expect(await strictDisclosureForTurn(employee,null)).toBe(false);
+  expect(await readCompanyStrictDisclosure(groupAdmin)).toEqual([
+   {companyId:b.companyId,name:'Acme Sdn Bhd',strict:false},{companyId:second,name:'Fictional Second Sdn Bhd',strict:false}]);
 
-  expect(await setAiStrictDisclosure(groupAdmin,true)).toEqual({previous:false,strict:true});
-  expect(await readAiStrictDisclosure(groupAdmin)).toBe(true);
-  // The AI turn reads it for whoever is asking.
-  expect(await readAiStrictDisclosure(employee)).toBe(true);
-  expect(await latestEventPayload(b.tenantId,b.tenantId,'ai-disclosure.strict-changed')).toEqual({before:{strict:false},after:{strict:true}});
+  expect(await setAiStrictDisclosure(groupAdmin,b.companyId,true)).toEqual({previous:false,strict:true});
+  expect(await strictOf(groupAdmin,null)).toEqual([b.companyId]);
+  // A turn is strict when any company in its scope is; the AI turn reads it for whoever is asking.
+  expect(await strictDisclosureForTurn(employee,[b.companyId])).toBe(true);
+  expect(await strictDisclosureForTurn(employee,[second])).toBe(false);
+  expect(await strictDisclosureForTurn(employee,[second,b.companyId])).toBe(true);
+  expect(await strictDisclosureForTurn(employee,[b.companyId.toUpperCase()])).toBe(true);
+  // Unsure is private: no scope, an empty scope or a malformed id counts as strict when any company is.
+  expect(await strictDisclosureForTurn(employee,null)).toBe(true);
+  expect(await strictDisclosureForTurn(employee,[])).toBe(true);
+  expect(await strictDisclosureForTurn(employee,[second,'not-a-company'])).toBe(true);
+  expect(await readCompanyStrictDisclosure(groupAdmin)).toEqual([
+   {companyId:b.companyId,name:'Acme Sdn Bhd',strict:true},{companyId:second,name:'Fictional Second Sdn Bhd',strict:false}]);
+  expect(await latestEventPayload(b.tenantId,b.companyId,'ai-disclosure.strict-changed')).toEqual({companyId:b.companyId,before:{strict:false},after:{strict:true}});
   expect(await strictEvents(b.tenantId)).toBe(1);
-  const [stored]=await owner.db.select().from(schema.aiDisclosureSetting).where(eq(schema.aiDisclosureSetting.tenantId,b.tenantId));
-  expect(stored).toMatchObject({tenantId:b.tenantId,strict:true,changedByUserId:b.adminUserId});
+  const stored=await owner.db.select().from(schema.aiDisclosureSetting).where(eq(schema.aiDisclosureSetting.tenantId,b.tenantId));
+  expect(stored).toEqual([expect.objectContaining({tenantId:b.tenantId,companyId:b.companyId,strict:true,changedByUserId:b.adminUserId})]);
 
   // Saying the same thing again records nothing.
-  expect(await setAiStrictDisclosure(groupAdmin,true)).toEqual({previous:true,strict:true});
+  expect(await setAiStrictDisclosure(groupAdmin,b.companyId,true)).toEqual({previous:true,strict:true});
   expect(await strictEvents(b.tenantId)).toBe(1);
 
-  // Another tenant is untouched.
-  const other=await seedBase();
-  expect(await readAiStrictDisclosure({...adminCtx(other),grants:[{role:'hr_admin',companyId:null}]})).toBe(false);
+  // Another tenant is untouched, and cannot see this tenant's companies.
+  const other=await seedBase();const otherAdmin:SessionContext={...adminCtx(other),grants:[{role:'hr_admin',companyId:null}]};
+  expect(await strictDisclosureForTurn(otherAdmin,null)).toBe(false);
+  expect(await strictOf(otherAdmin,[b.companyId])).toEqual([]);
 
-  expect(await setAiStrictDisclosure(groupAdmin,false)).toEqual({previous:true,strict:false});
-  expect(await readAiStrictDisclosure(employee)).toBe(false);
-  expect(await latestEventPayload(b.tenantId,b.tenantId,'ai-disclosure.strict-changed')).toEqual({before:{strict:true},after:{strict:false}});
+  // A setting whose company no longer exists is ignored (there is no company key, on purpose).
+  await owner.db.insert(schema.aiDisclosureSetting).values({tenantId:other.tenantId,companyId:randomUUID(),strict:true,changedByUserId:other.adminUserId});
+  expect(await strictDisclosureForTurn(otherAdmin,null)).toBe(false);
+
+  expect(await setAiStrictDisclosure(groupAdmin,b.companyId,false)).toEqual({previous:true,strict:false});
+  expect(await strictDisclosureForTurn(employee,null)).toBe(false);
+  expect(await latestEventPayload(b.tenantId,b.companyId,'ai-disclosure.strict-changed')).toEqual({companyId:b.companyId,before:{strict:true},after:{strict:false}});
   expect(await strictEvents(b.tenantId)).toBe(2);
  },120_000);
 
- it('refuses an employee, a company administrator, a forged group grant and an agent, and changes nothing',async()=>{
-  expect(await setAiStrictDisclosure(groupAdmin,true)).toEqual({previous:false,strict:true});
+ it('refuses an employee, a company administrator, a forged group grant, an agent and a company outside the tenant, and changes nothing',async()=>{
+  expect(await setAiStrictDisclosure(groupAdmin,b.companyId,true)).toEqual({previous:false,strict:true});
   const employeeUser=await createAppUser(b.tenantId,null,'employee');
   const companyUser=await createAppUser(b.tenantId,null,'hr_admin');
   await owner.db.update(schema.roleAssignment).set({companyId:b.companyId}).where(eq(schema.roleAssignment.appUserId,companyUser));
@@ -205,9 +281,49 @@ describe('S6b: the strict disclosure setting',()=>{
    ['agent',agentOf(groupAdmin)],
    ['no login',{...base,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]}],
   ];
-  for(const [who,ctx] of refused)await expect(setAiStrictDisclosure(ctx,false),who).rejects.toBeInstanceOf(AiDisclosureSettingRefused);
-  await expect(setAiStrictDisclosure(groupAdmin,'false' as unknown as boolean)).rejects.toBeInstanceOf(AiDisclosureSettingRefused);
-  expect(await readAiStrictDisclosure(groupAdmin)).toBe(true);
+  for(const [who,ctx] of refused)await expect(setAiStrictDisclosure(ctx,b.companyId,false),who).rejects.toBeInstanceOf(AiDisclosureSettingRefused);
+  await expect(setAiStrictDisclosure(groupAdmin,b.companyId,'false' as unknown as boolean)).rejects.toBeInstanceOf(AiDisclosureSettingRefused);
+  // Only a company of the caller's tenant: another tenant's, an unknown one and a malformed id are refused.
+  const other=await seedBase();
+  for(const company of [other.companyId,randomUUID(),'not-a-company'])
+   await expect(setAiStrictDisclosure(groupAdmin,company,true),company).rejects.toBeInstanceOf(AiDisclosureSettingRefused);
+  expect(await strictOf(groupAdmin,null)).toEqual([b.companyId]);
+  expect(await owner.db.select().from(schema.aiDisclosureSetting).where(eq(schema.aiDisclosureSetting.tenantId,b.tenantId))).toHaveLength(1);
+  expect(await owner.db.select().from(schema.aiDisclosureSetting).where(eq(schema.aiDisclosureSetting.tenantId,other.tenantId))).toEqual([]);
   expect(await strictEvents(b.tenantId)).toBe(1);
+  expect(await strictEvents(other.tenantId)).toBe(0);
+ },120_000);
+
+ it('records one change when two first-time sets race: the second waits for the first and reports what it found',async()=>{
+  // Two real transactions on the application pool. The first sets the company through the definer and holds its
+  // transaction open; the second (the service) must wait on the first's new row, then find it on and record nothing.
+  let entered!:()=>void,release!:()=>void;
+  const inside=new Promise<void>(resolve=>{entered=resolve;}),hold=new Promise<void>(resolve=>{release=resolve;});
+  const first=withTenant(groupAdmin,async tx=>{
+   const [row]=await tx.execute<{previous:boolean}>(sql`select app.ai_strict_disclosure_set(${b.companyId}::uuid,true) as previous`);
+   entered();await hold;return row.previous;
+  });
+  let racing:Promise<{previous:boolean;strict:boolean}>|undefined,blocked=0;
+  try{
+   await Promise.race([inside,first.then(()=>{throw new Error('the first transaction finished before it was held');})]);
+   racing=setAiStrictDisclosure(groupAdmin,b.companyId,true);
+   for(let attempt=0;attempt<100&&blocked===0;attempt++){
+    await new Promise(resolve=>setTimeout(resolve,100));
+    const [row]=await owner.db.execute<{n:number}>(sql`select count(*)::int as n from pg_stat_activity a
+     where a.datname=current_database() and cardinality(pg_blocking_pids(a.pid))>0 and a.query ilike '%ai_strict_disclosure_set%'`);
+    blocked=Number(row?.n??0);
+   }
+  }finally{release();}
+  expect(blocked,'the second set waited on the first').toBeGreaterThanOrEqual(1);
+  expect(await first).toBe(false);
+  expect(await racing).toEqual({previous:true,strict:true});
+  // The first was the bare definer (it records no event); the second found the value already on and recorded none.
+  expect(await strictEvents(b.tenantId)).toBe(0);
+
+  // Two services at once on another company: exactly one reports a change, and one change is recorded.
+  const both=await Promise.all([setAiStrictDisclosure(groupAdmin,second,true),setAiStrictDisclosure(groupAdmin,second,true)]);
+  expect(both.map(result=>result.previous).sort()).toEqual([false,true]);
+  expect(await strictEvents(b.tenantId)).toBe(1);
+  expect(await strictOf(groupAdmin,null)).toEqual([b.companyId,second].sort());
  },120_000);
 });

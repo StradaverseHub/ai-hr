@@ -54,6 +54,7 @@ import { cutOffWindowFor } from './payroll-policy-config';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 import { assertPayComponentReady, payComponentIdentityIssues, PENDING_PAY_INPUT_KINDS, type PendingPayInputKind } from '../lib/pay-component-contract';
 import { payItemImportFileName } from '../lib/pay-component-import';
+import { seededPayItemAiSensitive } from './ai-sensitive-names';
 import {
   isFixedAllowanceComponent,
   isStatutoryComponent,
@@ -198,6 +199,9 @@ export function seedPayComponentCatalog(ctx: SessionContext) {
           ...(c.epfBonus2012 ? { epfBonus2012: true } : {}),
           orpOvertime: isFixedAllowanceComponent(c.code, c.kind, null),
           orpUnpaidLeave: false,
+          // AI-native S6b — on INSERT only, like the ORP flags: the frozen word-list rule migration 9500 applied to
+          // existing tenants (core/ai-sensitive-names.ts). A re-seed never changes an existing row's mark.
+          aiSensitive: seededPayItemAiSensitive(c.name),
         });
         created += 1;
       }

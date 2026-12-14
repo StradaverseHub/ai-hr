@@ -1,8 +1,8 @@
 /** AI-native S6b — read budget of setAiStrictDisclosureAction (app/control-tower/agents/disclosure-actions.ts), the AI
- * Centre's "Send no names to the AI" switch (ADR 0181 read budgets; docs/SCALE-AND-RELEASE-RULES.md).
+ * Centre's "Send no names to the AI" switch for one company (ADR 0181 read budgets; docs/SCALE-AND-RELEASE-RULES.md).
  *
  * Measured with the application pool's statement observer (test/helpers/statement-observer.ts):
- *  - a group administrator turns it on (the definer and the audit event in one tenant transaction);
+ *  - a group administrator turns it on for a company (the definer and the audit event in one tenant transaction);
  *  - the same value again (the definer only: nothing moved, nothing recorded);
  *  - a company administrator (refused by the session check before any database work);
  *  - a session claiming a group grant its login does not hold (refused by the database's principal check).
@@ -29,10 +29,10 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
  getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
 
 import {eq} from 'drizzle-orm';
-import type {SessionContext} from '../db/client';
+import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {setAiStrictDisclosureAction} from '../app/control-tower/agents/disclosure-actions';
-import {readAiStrictDisclosure} from '../core/ai-sensitivity';
+import {readStrictDisclosureCompaniesTx} from '../core/ai-sensitivity';
 import {ACTION_NAVIGATION_FIELD} from '../lib/action-navigation';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase} from './harness';
 import {observeStatements} from './helpers/statement-observer';
@@ -57,7 +57,8 @@ async function measure(key:Key,session:SessionContext,form:FormData){
  expect(statements.length,key).toBeLessThanOrEqual(BUDGETS[key].statements);
  return result;
 }
-const formOf=(strict:string)=>{const form=new FormData();form.set('strict',strict);form.set(ACTION_NAVIGATION_FIELD,'client');return form;};
+const formOf=(companyId:string,strict:string)=>{const form=new FormData();form.set('companyId',companyId);form.set('strict',strict);form.set(ACTION_NAVIGATION_FIELD,'client');return form;};
+const strictCompanies=async(ctx:SessionContext)=>[...await withTenant(ctx,tx=>readStrictDisclosureCompaniesTx(tx,null))];
 const SAVED='/control-tower/agents/features?toast=saved#ai-strict-disclosure';
 const FAILED='/control-tower/agents/features?error='+encodeURIComponent('aiCentre.controls.saveFailed')+'#ai-strict-disclosure';
 
@@ -65,7 +66,7 @@ beforeAll(async()=>{await migrateTestDb();},600_000);
 afterAll(async()=>{console.log('S6B_BUDGET_SUMMARY '+JSON.stringify(measured));await closeAll();});
 
 describe('S6b: setAiStrictDisclosureAction read budget',()=>{
- it('turns strict disclosure on for a group administrator in one transaction and refuses everyone else without changing it',async()=>{
+ it('turns strict disclosure on for a company for a group administrator in one transaction and refuses everyone else without changing it',async()=>{
   await resetDb();const b=await seedBase();
   const groupAdmin:SessionContext={...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]};
   const companyUser=await createAppUser(b.tenantId,null,'hr_admin');
@@ -75,23 +76,25 @@ describe('S6b: setAiStrictDisclosureAction read budget',()=>{
 
   // Warm the application pool's connection (postgres.js reads the array types on a new connection) and the
   // per-tenant process caches once, unmeasured, as the other budget tests do. Nothing is written.
-  expect(await readAiStrictDisclosure(groupAdmin)).toBe(false);
-  const saved=await measure('setAiStrictDisclosureAction',groupAdmin,formOf('true'));
+  expect(await strictCompanies(groupAdmin)).toEqual([]);
+  const saved=await measure('setAiStrictDisclosureAction',groupAdmin,formOf(b.companyId,'true'));
   expect(saved).toEqual({value:{navigate:SAVED},thrown:null});
-  expect(await readAiStrictDisclosure(groupAdmin)).toBe(true);
+  expect(await strictCompanies(groupAdmin)).toEqual([b.companyId]);
 
-  const unchanged=await measure('setAiStrictDisclosureActionUnchanged',groupAdmin,formOf('true'));
+  const unchanged=await measure('setAiStrictDisclosureActionUnchanged',groupAdmin,formOf(b.companyId,'true'));
   expect(unchanged).toEqual({value:{navigate:SAVED},thrown:null});
 
-  const refused=await measure('setAiStrictDisclosureActionRefused',companyAdmin,formOf('false'));
+  const refused=await measure('setAiStrictDisclosureActionRefused',companyAdmin,formOf(b.companyId,'false'));
   expect(refused).toEqual({value:{navigate:FAILED},thrown:null});
-  const forgedOut=await measure('setAiStrictDisclosureActionForged',forged,formOf('false'));
+  const forgedOut=await measure('setAiStrictDisclosureActionForged',forged,formOf(b.companyId,'false'));
   expect(forgedOut).toEqual({value:{navigate:FAILED},thrown:null});
-  // A value that is not a plain on or off is refused before any database work.
-  const malformed=await observeStatements(()=>setAiStrictDisclosureAction(formOf('yes')));
-  expect(malformed.result).toEqual({navigate:FAILED});expect(malformed.transactions).toBe(0);
-  expect(await readAiStrictDisclosure(groupAdmin)).toBe(true);
-  const events=await owner.db.select({payload:schema.domainEvent.payload}).from(schema.domainEvent).where(eq(schema.domainEvent.eventType,'ai-disclosure.strict-changed'));
-  expect(events).toEqual([{payload:{before:{strict:false},after:{strict:true}}}]);
+  // A value that is not a plain on or off, or a company that is not an id, is refused before any database work.
+  for(const form of [formOf(b.companyId,'yes'),formOf('not-a-company','false'),formOf('','false')]){
+   const malformed=await observeStatements(()=>setAiStrictDisclosureAction(form));
+   expect(malformed.result).toEqual({navigate:FAILED});expect(malformed.transactions).toBe(0);
+  }
+  expect(await strictCompanies(groupAdmin)).toEqual([b.companyId]);
+  const events=await owner.db.select({aggregateId:schema.domainEvent.aggregateId,payload:schema.domainEvent.payload}).from(schema.domainEvent).where(eq(schema.domainEvent.eventType,'ai-disclosure.strict-changed'));
+  expect(events).toEqual([{aggregateId:b.companyId,payload:{companyId:b.companyId,before:{strict:false},after:{strict:true}}}]);
  },300_000);
 });

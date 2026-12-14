@@ -12,6 +12,7 @@
  */
 import type { Tx } from '../../db/client';
 import { holiday, leaveType } from '../../db/schema';
+import { seededLeaveTypeAiSensitive } from '../../core/ai-sensitive-names';
 import { MY_LEAVE_TYPES } from './leave';
 import { MY_HOLIDAYS_2026, MY_STATE_HOLIDAYS_2026 } from './holidays';
 
@@ -39,6 +40,9 @@ export async function seedReferenceDataMY(tx: Tx, tenantId: string): Promise<Rec
         requiresDocument: lt.requiresDocument ?? false,
         sendToPayroll: lt.sendToPayroll ?? !lt.paid,
         i18n: lt.i18n ?? null,
+        // AI-native S6b: the frozen word-list rule migration 9500 applied to existing tenants, so a new tenant's
+        // catalogue is marked exactly as an existing tenant's was (core/ai-sensitive-names.ts).
+        aiSensitive: seededLeaveTypeAiSensitive(lt.name, lt.i18n ?? null),
       })
       .returning({ id: leaveType.id });
     leaveTypeIds[lt.code] = row.id;

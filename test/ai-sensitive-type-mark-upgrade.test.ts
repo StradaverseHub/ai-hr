@@ -5,10 +5,12 @@
  * tenants. It then migrates through 9500 and proves, in PostgreSQL itself:
  *  - each row is marked sensitive exactly when today's word list matches a name the application shows for it (the
  *    hand-decided value, today's SENSITIVE_LABEL and the frozen copy all agree), and the reported counts;
- *  - nothing else in any row changes, and no leave type's rule version moves (the 0925 trigger is off for the
- *    backfill only, and on again afterwards);
- *  - a type created afterwards starts sensitive, and the strict setting reads off with no row;
- *  - the strict-setting table has row security and no application grant, and its two definers are the only way in;
+ *  - nothing else in any row changes, and no leave type's rule version moves (the replaced 0925 trigger skips a change
+ *    to only the mark, and otherwise behaves exactly as before: an edit moves the version, a supplied version is
+ *    overwritten);
+ *  - a type created afterwards starts sensitive, and no company is strict with no row;
+ *  - the per-company strict-setting table has row security and no application grant, and its two definers are the
+ *    only way in;
  *  - a second migrate changes nothing.
  * The fixture rows are written by the database owner with triggers off for the fixture transaction only
  * (session_replication_role); the upgrade itself runs as the ordinary migrator with every guard on. Fictional only. */
@@ -125,11 +127,24 @@ it('marks existing types sensitive exactly where today\'s word list matches a sh
   expect(marked.leave_type).toBeGreaterThan(40);expect(marked.pay_component).toBeGreaterThan(40);
   expect(notices).toEqual([`9500 AI sensitivity backfill: ${marked.leave_type} leave types, ${marked.claim_type} claim types, ${marked.claim_item} claim items and ${marked.pay_component} pay items marked sensitive`]);
 
-  // The rule-version trigger is back on: a later change of the mark is an edit of the type like any other.
-  expect(await client`select tgenabled from pg_trigger where tgrelid='public.leave_type'::regclass and tgname='leave_type_rule_version'`).toEqual([{tgenabled:'O'}]);
+  // The rule-version trigger: still 0925's function, enabled, now skipped when only the mark changes.
+  const [trigger]=await client`select t.tgenabled as enabled,t.tgfoid::regprocedure::text as fn,pg_get_triggerdef(t.oid) as definition
+   from pg_trigger t where t.tgrelid='public.leave_type'::regclass and t.tgname='leave_type_rule_version'`;
+  expect(trigger).toMatchObject({enabled:'O',fn:'app.teras_bump_version()'});
+  expect(String(trigger.definition)).toMatch(/^CREATE TRIGGER leave_type_rule_version BEFORE UPDATE ON public\.leave_type FOR EACH ROW WHEN \(.*'ai_sensitive'.*\) EXECUTE FUNCTION app\.teras_bump_version\('rule_version'\)$/);
   const someLeave=[...ids].find(([fixture])=>fixture.table==='leave_type'&&fixture.expected)![1];
+  const version=async()=>(await client`select ai_sensitive,rule_version from public.leave_type where id=${someLeave}`)[0];
   await client`update public.leave_type set ai_sensitive=false where id=${someLeave}`;
-  expect(await client`select ai_sensitive,rule_version from public.leave_type where id=${someLeave}`).toEqual([{ai_sensitive:false,rule_version:2}]);
+  expect(await version()).toEqual({ai_sensitive:false,rule_version:1});
+  // Every other edit behaves exactly as before 9500: it moves the version, and a supplied version is overwritten.
+  await client`update public.leave_type set name=name||' (renamed)' where id=${someLeave}`;
+  expect(await version()).toEqual({ai_sensitive:false,rule_version:2});
+  await client`update public.leave_type set paid=not paid,rule_version=40 where id=${someLeave}`;
+  expect(await version()).toEqual({ai_sensitive:false,rule_version:3});
+  await client`update public.leave_type set rule_version=40 where id=${someLeave}`;
+  expect(await version()).toEqual({ai_sensitive:false,rule_version:3});
+  await client`update public.leave_type set ai_sensitive=true where id=${someLeave}`;
+  expect(await version()).toEqual({ai_sensitive:true,rule_version:3});
 
   // A type created from now on starts sensitive, in all four tables.
   for(const table of AI_SENSITIVE_TABLES)expect(await client`select column_default from information_schema.columns where table_schema='public' and table_name=${table} and column_name='ai_sensitive' and is_nullable='NO'`,table).toEqual([{column_default:'true'}]);
@@ -146,15 +161,25 @@ it('marks existing types sensitive exactly where today\'s word list matches a sh
    has_table_privilege('ai_hr_app',c.oid,'INSERT') as i,has_table_privilege('ai_hr_app',c.oid,'UPDATE') as u,has_table_privilege('ai_hr_app',c.oid,'DELETE') as d
    from pg_class c where c.oid='app.ai_disclosure_setting'::regclass`).toEqual([{rls:true,force:false,s:false,i:false,u:false,d:false}]);
   expect(await client`select count(*)::int as policies from pg_policy where polrelid='app.ai_disclosure_setting'::regclass`).toEqual([{policies:0}]);
+  expect(await client`select a.attname::text as column,format_type(a.atttypid,a.atttypmod) as type,a.attnotnull as required
+   from pg_attribute a where a.attrelid='app.ai_disclosure_setting'::regclass and a.attnum>0 and not a.attisdropped order by a.attnum`).toEqual([
+   {column:'tenant_id',type:'uuid',required:true},{column:'company_id',type:'uuid',required:true},{column:'strict',type:'boolean',required:true},
+   {column:'changed_by_user_id',type:'uuid',required:true},{column:'changed_at',type:'timestamp with time zone',required:true}]);
+  // Keyed per company; references the tenant and the user who changed it, and (on purpose) not the company.
+  expect(await client`select c.contype::text as kind,pg_get_constraintdef(c.oid) as definition from pg_constraint c
+   where c.conrelid='app.ai_disclosure_setting'::regclass and c.contype in ('p','f') order by c.contype desc,2`).toEqual([
+   {kind:'p',definition:'PRIMARY KEY (tenant_id, company_id)'},
+   {kind:'f',definition:'FOREIGN KEY (changed_by_user_id) REFERENCES app_user(id)'},
+   {kind:'f',definition:'FOREIGN KEY (tenant_id) REFERENCES tenant(id)'}]);
   expect(await client`select p.oid::regprocedure::text as fn,p.prosecdef as definer,has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app,
-   has_function_privilege('public',p.oid,'EXECUTE') as everyone from pg_proc p where p.oid in ('app.ai_strict_disclosure()'::regprocedure,'app.ai_strict_disclosure_set(boolean)'::regprocedure) order by 1`)
-   .toEqual([{fn:'app.ai_strict_disclosure()',definer:true,app:true,everyone:false},{fn:'app.ai_strict_disclosure_set(boolean)',definer:true,app:true,everyone:false}]);
+   has_function_privilege('public',p.oid,'EXECUTE') as everyone from pg_proc p where p.oid in ('app.ai_strict_disclosure_companies(uuid[])'::regprocedure,'app.ai_strict_disclosure_set(uuid,boolean)'::regprocedure) order by 1`)
+   .toEqual([{fn:'app.ai_strict_disclosure_companies(uuid[])',definer:true,app:true,everyone:false},{fn:'app.ai_strict_disclosure_set(uuid,boolean)',definer:true,app:true,everyone:false}]);
   expect(await client`select count(*)::int as rows from app.ai_disclosure_setting`).toEqual([{rows:0}]);
-  const strictOff=await client.begin(async tx=>{await tx`select set_config('app.tenant_id',${tenants.t1},true)`;return tx`select app.ai_strict_disclosure() as strict`;});
-  expect([...strictOff]).toEqual([{strict:false}]);
+  const strictOff=await client.begin(async tx=>{await tx`select set_config('app.tenant_id',${tenants.t1},true)`;return tx`select app.ai_strict_disclosure_companies(null::uuid[])::text[] as companies`;});
+  expect([...strictOff]).toEqual([{companies:[]}]);
 
   // Once: a second migrate changes nothing and reports nothing.
   notices.length=0;await migrate(db,{migrationsFolder:directory});expect(notices).toEqual([]);
-  expect(await client`select ai_sensitive,rule_version from public.leave_type where id=${someLeave}`).toEqual([{ai_sensitive:false,rule_version:2}]);
+  expect(await version()).toEqual({ai_sensitive:true,rule_version:3});
  }finally{await client.end({timeout:5});if(created)await admin.unsafe(`DROP DATABASE "${dbName}" WITH (FORCE)`);await admin.end({timeout:5});rmSync(directory,{recursive:true,force:true});}
 },600_000);

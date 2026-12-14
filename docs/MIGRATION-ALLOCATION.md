@@ -2,7 +2,7 @@
 
 PROVISIONAL reservation, confirmed by the release coordinator on 14 December 2026: `9500_ai_sensitive_type_mark`,
 journal index `12900`, timestamp `1795495009500`, SQL SHA-256
-`b487a4fe3c06d421aa64cf9f59e454a1b0a559f4d0c3beb19232f3932ad98c59`, on branch `claude/ai-native-s6b-sensitive-mark` (base
+`f96962f12bc19d25cd201c72ab46b51c4859ab630e8e8d6e5e02d3b1a7a20a3e`, on branch `claude/ai-native-s6b-sensitive-mark` (base
 `claude/ai-native-phase0`, whose journal ends at `8940_account_access_reasons`, index `12340`). Under the owner's decision of
 8 December 2026 recorded in the 8690 entry it is renumbered above whatever has landed when it is integrated; it never takes
 9700 or above. Admission must recheck both installations' watermarks, ordered applied hashes and every competing
@@ -13,14 +13,22 @@ of 14 December 2026. One NOT NULL boolean `ai_sensitive` on `leave_type`, `claim
 (added with a constant default, so no table rewrite), backfilled once for existing rows: true exactly when a name the
 application shows for the type (a leave type's name and localized names, a claim type's or item's name, a pay item's
 name and payslip label) matches the word list in `core/harness/disclosure.ts` as it stood on 14 December 2026, case-folded
-for ASCII letters only. The default then becomes true, so every type created afterwards starts sensitive. `leave_type`'s
-0925 rule-version trigger is disabled for the backfill statement only, so no rule version moves; the migration refuses to
-run if the trigger is not the enabled 0925 trigger or if row security is forced on any of the four tables. One new table
-`app.ai_disclosure_setting` (one row per tenant, row security on, no policy, no application grant) and two definers
-executable by `ai_hr_app`: `app.ai_strict_disclosure()` (the caller's tenant's setting, false without a row) and
-`app.ai_strict_disclosure_set(boolean)` (a current group administrator acting as a person, never an agent; returns the
-previous value). No policy, existing grant, index or other data change; no Access configuration lock. This entry carries
-no deployment authority.
+for ASCII letters only. The default then becomes true, so a type an administrator or an import creates afterwards starts
+sensitive; the product's own standard types are marked in application code by the same frozen rule
+(`core/ai-sensitive-names.ts`). `leave_type`'s 0925 rule-version trigger is replaced in place (CREATE OR REPLACE: same name, function and
+argument, so the same firing order) with a WHEN condition that skips it when only `ai_sensitive` (or a column the function already ignores)
+changed; every update that leaves `ai_sensitive` alone behaves exactly as before, and the backfill moves no rule version.
+The migration refuses to run unless the trigger's definition is exactly 0925's and `app.teras_bump_version()`'s body is
+exactly 0924's (md5 `20c706b8b3a32536341edf558e1d81e9`), or if row security is forced on any of the four tables. One new
+table `app.ai_disclosure_setting` keyed `(tenant_id, company_id)` (one row per company that was ever set; no row means
+off; row security on, no policy, no application grant; foreign keys to `tenant` and `app_user`, and deliberately none to
+`company`: the setter accepts only a company of the caller's tenant and the reader ignores a row whose company is gone).
+Two definers executable by `ai_hr_app`: `app.ai_strict_disclosure_companies(uuid[])` (the strict companies of the
+caller's tenant among those given, all of them for NULL) and `app.ai_strict_disclosure_set(uuid,boolean)` (a current
+group administrator acting as a person, never an agent; inserts the row with ON CONFLICT DO NOTHING, locks and reads it,
+updates it only if it differs, and returns the value it found). No policy, existing grant, index or other data change;
+no Access configuration lock (the four ADD COLUMNs hold their tables' ACCESS EXCLUSIVE locks until commit, briefly, as
+before). This entry carries no deployment authority.
 # Board b390f05c: why a login's account actions are unavailable (renumbered from 8750), 14 December 2026
 
 Reserve `8940_account_access_reasons`, journal index `12340`, timestamp `1795495008940`, SQL SHA-256

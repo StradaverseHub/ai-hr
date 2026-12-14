@@ -8,13 +8,16 @@
  *   keeps that type's name from the model: the record stays usable, but the turn names it "a withheld leave type"
  *   with a stable placeholder per type (the harness's job, part B). A new type starts sensitive until an
  *   administrator clears the mark on the type's own settings screen, under that screen's existing permission.
- * - The tenant's strict disclosure setting: when on, no name of any kind is sent and the chat says what does leave.
- *   Off unless a group administrator turns it on in the AI Centre controls (no row means off).
+ * - Each company's strict disclosure setting: when on, a turn about that company sends no name of any kind and the chat
+ *   says what does leave. Off unless a group administrator turns it on in the AI Centre controls (no row means off). A
+ *   turn counts as strict when any company in its scope is strict. Privacy when unsure: a turn whose scope is not known
+ *   counts as strict when any company of the tenant is, and one whose scope is not well formed counts as strict.
  *
  * Read budget, per AI turn (ADR 0181): `readTypeSensitivityTx` is ONE statement for every type the turn touches,
  * whatever their number and kind (one primary-key probe per id in its own table, at most 4 index scans), inside the
- * caller's transaction; `readAiStrictDisclosureTx` is ONE statement (a primary-key read through a definer). Neither
- * loops per row or per company, and neither takes the Access lock. Pages that show the marks use the same reader once.
+ * caller's transaction; `strictDisclosureForTurnTx` is ONE statement for the whole scope (a primary-key read through a
+ * definer), and none when the scope is malformed. Neither loops per row or per company, and neither takes the Access
+ * lock. Pages that show the marks or the settings use the same readers once.
  *
  * Fail closed: an id the reader cannot see under the caller's tenant (another tenant's, deleted, malformed) is
  * reported sensitive, so a missing answer can never release a name.
@@ -89,15 +92,62 @@ export function readTypeSensitivity(ctx: SessionContext, refs: readonly AiSensit
   return withTenant(ctx, (tx) => readTypeSensitivityTx(tx, refs));
 }
 
-/** The caller's tenant's strict disclosure setting (false when never set): one statement, in the caller's transaction. */
-export async function readAiStrictDisclosureTx(tx: Tx): Promise<boolean> {
-  const [row] = await tx.execute<{ strict: boolean }>(sql`select app.ai_strict_disclosure() as strict`);
-  return row?.strict === true;
+/** Company ids one strict read may ask about. A turn's scope is far smaller; a tenant has far fewer companies. */
+export const AI_STRICT_MAX_COMPANIES = 5000;
+
+/**
+ * The strict companies among `companyIds` under the caller's tenant (null: every strict company of the tenant), in one
+ * statement in the caller's transaction. Malformed ids are not sent; a row whose company no longer exists is ignored.
+ */
+export async function readStrictDisclosureCompaniesTx(tx: Tx, companyIds: readonly string[] | null): Promise<ReadonlySet<string>> {
+  if (companyIds !== null && companyIds.length > AI_STRICT_MAX_COMPANIES) throw new RangeError(`At most ${AI_STRICT_MAX_COMPANIES} companies per strict read.`);
+  const ids = companyIds === null ? null : [...new Set(companyIds.filter((id) => typeof id === 'string' && UUID.test(id)).map((id) => id.toLowerCase()))];
+  if (ids !== null && ids.length === 0) return new Set();
+  const array = ids === null ? sql`null::uuid[]` : sql`${`{${ids.join(',')}}`}::uuid[]`;
+  const [row] = await tx.execute<{ companies: string[] | string | null }>(sql`select app.ai_strict_disclosure_companies(${array})::text[] as companies`);
+  return new Set(parseUuidList(row?.companies));
 }
 
-/** `readAiStrictDisclosureTx` in its own tenant transaction, for the AI Centre controls. */
-export function readAiStrictDisclosure(ctx: SessionContext): Promise<boolean> {
-  return withTenant(ctx, (tx) => readAiStrictDisclosureTx(tx));
+/** A text[] as the driver returns it: an array, or the array literal when it is not parsed. */
+function parseUuidList(value: string[] | string | null | undefined): string[] {
+  if (Array.isArray(value)) return value.map((id) => id.toLowerCase());
+  if (typeof value !== 'string' || value === '{}') return [];
+  return value.replace(/^\{|\}$/g, '').split(',').map((id) => id.trim().toLowerCase()).filter(Boolean);
+}
+
+/**
+ * Whether a turn over `scope` (the companies it may name or read) must send no names. Strict when any company in the
+ * scope is strict. When unsure, privacy: a null or empty scope counts as strict when any company of the tenant is, and
+ * a malformed id makes the turn strict without a read. One statement at most, in the caller's transaction; a failed read
+ * throws, and the caller treats that as strict (see `strictDisclosureForTurn`).
+ */
+export async function strictDisclosureForTurnTx(tx: Tx, scope: readonly string[] | null): Promise<boolean> {
+  if (scope !== null && scope.some((id) => typeof id !== 'string' || !UUID.test(id))) return true;
+  const companies = scope === null || scope.length === 0 ? null : scope;
+  return (await readStrictDisclosureCompaniesTx(tx, companies)).size > 0;
+}
+
+/** `strictDisclosureForTurnTx` in its own tenant transaction; a failed read answers strict. */
+export function strictDisclosureForTurn(ctx: SessionContext, scope: readonly string[] | null): Promise<boolean> {
+  return withTenant(ctx, (tx) => strictDisclosureForTurnTx(tx, scope)).catch(() => true);
+}
+
+export type CompanyStrictDisclosure = Readonly<{ companyId: string; name: string; strict: boolean }>;
+
+/**
+ * The AI Centre switch's rows: every active company of the caller's tenant the caller can see, by name, with its strict
+ * setting. One transaction, one statement (the definer is read once for the tenant, not per company).
+ */
+export function readCompanyStrictDisclosure(ctx: SessionContext): Promise<CompanyStrictDisclosure[]> {
+  return withTenant(ctx, async (tx) => {
+    const rows = await tx.execute<{ companyId: string; name: string; strict: boolean }>(sql`
+      select c.id::text as "companyId", c.legal_name as name, c.id = any(strict.ids) as strict
+        from public.company c
+        cross join (select app.ai_strict_disclosure_companies(null::uuid[]) as ids) strict
+       where c.tenant_id = (select app.current_tenant_id()) and c.archived_at is null
+       order by c.legal_name, c.id`);
+    return [...rows].map((row) => Object.freeze({ companyId: row.companyId, name: row.name, strict: row.strict === true }));
+  });
 }
 
 /**
@@ -113,16 +163,18 @@ export class AiDisclosureSettingRefused extends Error {
 }
 
 /**
- * Turns the tenant's strict disclosure on or off. The database decides who may (a current group administrator, as a
- * person, never an agent); this service refuses an agent or a session without a person early and records the change
- * on the audit trail when the value moved. Returns the value it replaced.
+ * Turns one company's strict disclosure on or off. The database decides who may (a current group administrator, as a
+ * person, never an agent) and that the company is the tenant's; this service refuses an agent, a session without a
+ * person or a malformed request early, and records the change on the audit trail when the value moved. Returns the
+ * value it replaced, as the database found it under the row's lock, so concurrent first-time sets record one change.
  */
-export async function setAiStrictDisclosure(ctx: SessionContext, strict: boolean): Promise<{ previous: boolean; strict: boolean }> {
-  if (typeof strict !== 'boolean' || !ctx.userId || ctx.agent) throw new AiDisclosureSettingRefused();
+export async function setAiStrictDisclosure(ctx: SessionContext, companyId: string, strict: boolean): Promise<{ previous: boolean; strict: boolean }> {
+  if (typeof strict !== 'boolean' || typeof companyId !== 'string' || !UUID.test(companyId) || !ctx.userId || ctx.agent) throw new AiDisclosureSettingRefused();
+  const company = companyId.toLowerCase();
   return withTenant(ctx, async (tx) => {
     let previous: boolean;
     try {
-      const [row] = await tx.execute<{ previous: boolean }>(sql`select app.ai_strict_disclosure_set(${strict}) as previous`);
+      const [row] = await tx.execute<{ previous: boolean }>(sql`select app.ai_strict_disclosure_set(${company}::uuid, ${strict}) as previous`);
       previous = row?.previous === true;
     } catch (error) {
       if (pgSqlState(error) === '42501') throw new AiDisclosureSettingRefused();
@@ -132,10 +184,10 @@ export async function setAiStrictDisclosure(ctx: SessionContext, strict: boolean
       await appendEvent(tx, {
         tenantId: ctx.tenantId,
         aggregateType: 'ai-disclosure',
-        aggregateId: ctx.tenantId,
+        aggregateId: company,
         eventType: 'ai-disclosure.strict-changed',
         actor: actorOf(ctx),
-        payload: { before: { strict: previous }, after: { strict } },
+        payload: { companyId: company, before: { strict: previous }, after: { strict } },
       });
     }
     return { previous, strict };
