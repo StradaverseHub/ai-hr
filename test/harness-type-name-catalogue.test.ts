@@ -10,6 +10,9 @@
  *    item's name, is one;
  *  - the two context tools with no entity that return type names, company_setup and setup_readiness: their paths are
  *    listed in CONTEXT_TYPE_NAME_PATHS, and their owners' output types still put the names at those paths.
+ * And the other way (S6b follow-up, 15 December 2026): the only tool inputs where a type name's placeholder goes back to
+ * the name are the ones declared as type names (SemanticInput.typeName, SUGGEST_TYPE_NAME_DETAILS), every binding the
+ * native provider makes carries them, and the runner resolves nowhere else.
  * The disclosure itself is proved in test/harness-type-marks.test.ts and, with the real owners,
  * test/harness-turn-disclosure-db.test.ts. Pure: no database, no provider. */
 import {readFileSync} from 'node:fs';
@@ -18,6 +21,11 @@ import {terasEntities} from '../core/semantic-model/generate';
 import {CONTEXT_TYPE_NAME_PATHS} from '../core/semantic-model/entities-setup';
 import {CONTEXT_TOOL_SPECS} from '../core/product-context/tools';
 import type {SemanticField} from '../core/semantic-model/types';
+import {SEMANTIC_READS} from '../core/semantic-model/entities';
+import {TERAS_READS} from '../core/semantic-model/generate';
+import {SUGGEST_TYPE_NAME_DETAILS,topicBindings,typeNameInputsOf} from '../core/harness/tools';
+import type {TerasCapability} from '../core/explainers/capabilities';
+import type {SessionContext} from '../db/client';
 
 /** Field names the semantic model gives type names, and the names of shared leave groups and pools (S6b follow-up). */
 const CARRIER_NAME=/^(leaveTypes?|claimTypes?|claimItems?|payItems?|sharedPoolName|claimTypeName|itemName|exclusions?|(?:shared)?(?:[Pp]ool|[Gg]roup)Names?|sharedGroups?|pools?)$/;
@@ -95,5 +103,42 @@ describe('the context tools with no entity',()=>{
   // (which has its own declared entity, checked above).
   expect(Object.keys(CONTEXT_TOOL_SPECS).filter(name=>!(name in CONTEXT_TYPE_NAME_PATHS)).sort())
    .toEqual(['approval_queue','available_actions','product_destinations','product_guidance']);
+ });
+});
+
+describe('the tool inputs that take a type name (S6b follow-up)',()=>{
+ const READS=[...SEMANTIC_READS,...TERAS_READS];
+ it('are exactly the two explainers\' type inputs, and every input named for a type is one of them',()=>{
+  const flagged=READS.flatMap(read=>typeNameInputsOf(read).map(name=>read.name+'.'+name)).sort();
+  expect(flagged).toEqual(['explain_claim_limit.claim_type','explain_leave_entitlement.leave_type']);
+  // A new input named for a type fails here until it is declared (or shown to be an identifier handle).
+  const named=READS.flatMap(read=>read.input.filter(input=>!input.identifier&&/(^|_)(leave_type|claim_type|claim_item|pay_item|pay_component)s?$/.test(input.name))
+   .map(input=>read.name+'.'+input.name)).sort();
+  expect(named).toEqual(flagged);
+  // An input whose words select what the owner returns never takes a name.
+  for(const [read,input] of [['my_policy_handbook','topic'],['product_capabilities','area']] as const){
+   const row=READS.find(item=>item.name===read);
+   if(row){expect(row.input.some(item=>item.name===input),read).toBe(true);expect(typeNameInputsOf(row),read).toEqual([]);}
+  }
+  expect(READS.some(read=>read.name==='my_policy_handbook')).toBe(true);
+  expect(SUGGEST_TYPE_NAME_DETAILS).toEqual(['details.leaveType','details.claimType','details.claimItem']);
+ });
+ it('follow the topic a topic tool is called with',()=>{
+  const capabilities=['explain_leave_entitlement','explain_claim_limit','explain_pay_difference'].map(name=>({name})) as unknown as TerasCapability[];
+  const [why]=topicBindings({} as SessionContext,capabilities,{companyId:'00000000-0000-4000-8000-0000000000dd'});
+  expect(why.name).toBe('explain_why');
+  expect(why.typeNameInputs?.({topic:'leave_entitlement'})).toEqual(['leave_type']);
+  expect(why.typeNameInputs?.({topic:'claim_limit'})).toEqual(['claim_type']);
+  for(const topic of ['pay_difference','not_a_topic',undefined])expect(why.typeNameInputs?.({topic}),String(topic)).toEqual([]);
+ });
+ it('are carried by every binding the native provider makes, and the runner resolves a type name nowhere else',()=>{
+  const tools=readFileSync('core/harness/tools.ts','utf8'),runner=readFileSync('core/harness/runner.ts','utf8');
+  expect(tools.length).toBeGreaterThan(5000);expect(runner.length).toBeGreaterThan(5000);
+  // The semantic reads and the step 4 capabilities, from their declarations; suggest_action, from its three details.
+  expect(tools.match(/typeNameInputs:\(\)=>typeNameInputsOf\(declared\),/g)).toHaveLength(2);
+  expect(tools).toContain('typeNameInputs:()=>SUGGEST_TYPE_NAME_DETAILS,');
+  expect(tools).toContain('typeNameInputs:input=>{const read=topicRead(tool.name,input.topic);return read?typeNameInputsOf(read):[];},');
+  expect(runner).toContain('ledger.toolArguments(input,binding.typeNameInputs?.(input)??[])');
+  expect(runner).not.toMatch(/typeNameText|mapStrings\(input/);
  });
 });

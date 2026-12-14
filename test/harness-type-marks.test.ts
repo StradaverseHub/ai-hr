@@ -10,7 +10,10 @@
  *    that made no model call returns none;
  *  - a missing or malformed policy is the closed one (strict, no type name), with the 'unavailable' notice;
  *  - the context tools company_setup and setup_readiness screen their type names (CONTEXT_TYPE_NAME_PATHS);
- *  - a type name's placeholder handed back in a tool call's arguments reaches the tool's owner as the name;
+ *  - a type name's placeholder handed back in a tool call's arguments reaches the tool's owner as the name only in an
+ *    input the tool declares as a type name (S6b follow-up): explain_why's leave_entitlement and claim_limit topics and
+ *    suggest_action's leaveType, claimType and claimItem. A handbook topic, a guidance query or any other detail keeps
+ *    the placeholder, so no owner selects its answer by a name the model may not read, strict turn or not;
  *  - no word list is consulted on this path.
  * The database read is test/harness-turn-disclosure-db.test.ts; the notice on screen is
  * test/ai-centre-strict-notice.dom.test.tsx. Fictional data only. */
@@ -23,7 +26,9 @@ import {HARNESS_SPEC} from '../core/harness/spec';
 import {HARNESS_TEST_ONLY,routeReply,runTurn,type TurnOptions} from '../core/harness/runner';
 import {InMemoryTaskMemoryStore} from '../core/harness/memory';
 import type {ModelRequest} from '../core/harness/model-client';
-import type {ToolBinding,ToolProvider,ToolRun} from '../core/harness/tools';
+import {SUGGEST_TYPE_NAME_DETAILS,topicBindings,typeNameInputsOf,type ToolBinding,type ToolProvider,type ToolRun} from '../core/harness/tools';
+import {TERAS_READS,terasToolSpecs} from '../core/semantic-model/generate';
+import type {TerasCapability} from '../core/explainers/capabilities';
 import {CONTEXT_TYPE_NAME_PATHS} from '../core/semantic-model/entities-setup';
 import {storedTrace} from '../core/harness/trace-persistence';
 import {OutcomeTrace} from '../core/outcome-record/record';
@@ -211,33 +216,81 @@ describe('the context tools\' type names',()=>{
 });
 
 describe('a type name\'s placeholder in a tool call',()=>{
- it('reaches the tool\'s owner as the name, so a follow-up read works, and the model still sees the placeholder',async()=>{
-  const received:Record<string,unknown>[]=[];
-  const base=fakeTools({outputs:{my_leave_balances:()=>balances(['Fictional Wellbeing Leave',4])},disclosure:openDisclosure('Annual Leave')}).provider;
-  const explain:ToolBinding={name:'explain_leave_entitlement',kind:'read',entity:'entitlement_explanation',identifierInputs:[],
-   spec:{name:'explain_leave_entitlement',description:'Fictional entitlement explainer.',inputSchema:{type:'object',properties:{leave_type:{type:'string',maxLength:120}},
-    required:['leave_type'],additionalProperties:false} as ToolBinding['spec']['inputSchema']},
-   async run(input){received.push({...input});return{ok:true,content:{ok:true,leaveType:input.leave_type,asOf:'2026-11-02',employments:[]}};}};
-  const provider:ToolProvider=async(ctx,scope,actions)=>{const prepared=await base(ctx,scope,actions);return{...prepared,bindings:[...prepared.bindings,explain]};};
-  let first='',again='';
+ /** The real explain_why topic binding (core/harness/tools.ts topicBindings) over two recording runners, and a
+  * my_policy_handbook binding as the native provider binds that read: its spec and its declared type-name inputs. */
+ function recordingProvider(base:ToolProvider,received:Record<string,Record<string,unknown>[]>):ToolProvider{
+  const record=(name:string,content:(input:Record<string,unknown>)=>Record<string,unknown>)=>async(_ctx:unknown,input:Record<string,unknown>)=>{
+   (received[name]??=[]).push({...input});return{ok:true as const,...content(input)};};
+  const capabilities=[
+   {name:'explain_leave_entitlement',run:record('explain_leave_entitlement',input=>({leaveType:input.leave_type,asOf:'2026-11-02',employments:[]}))},
+   {name:'explain_claim_limit',run:record('explain_claim_limit',input=>({claimType:input.claim_type,rows:[]}))}] as unknown as TerasCapability[];
+  const handbookRead=TERAS_READS.find(read=>read.name==='my_policy_handbook')!;
+  const handbook:ToolBinding={name:'my_policy_handbook',kind:'read',entity:handbookRead.entity,spec:terasToolSpecs().find(spec=>spec.name==='my_policy_handbook')!,identifierInputs:[],
+   typeNameInputs:()=>typeNameInputsOf(handbookRead),
+   async run(input){(received.my_policy_handbook??=[]).push({...input});
+    return{ok:true,content:{ok:true,matchedTopic:false,policies:[]}};}};
+  return async(ctx,scope,actions)=>{const prepared=await base(ctx,scope,actions);
+   return{...prepared,bindings:[...prepared.bindings.map(binding=>binding.name==='product_guidance'?{...binding,async run(input:Record<string,unknown>){
+    (received.product_guidance??=[]).push({...input});return{ok:true,content:[]};}}:binding),...topicBindings(ctx,capabilities,scope),handbook]};};
+ }
+ /** A turn whose first call returns a marked leave type, then the given calls with that type's placeholder. */
+ async function handBack(calls:(placeholder:string)=>readonly Readonly<{name:string;args:Record<string,unknown>}>[],disclosure:TurnDisclosure=openDisclosure('Annual Leave')){
+  const received:Record<string,Record<string,unknown>[]>={};
+  const base=fakeTools({outputs:{my_leave_balances:()=>balances(['Fictional Wellbeing Leave',4])},disclosure}).provider;
+  let placeholder='';
   const {result,model}=await turn('Why do I have this much leave?',[{calls:[{name:'my_leave_balances'}]},request=>{
-   first=(lastToolResult(request).employments as {balances:{leaveType:string}[]}[])[0].balances[0].leaveType;
-   return{calls:[{name:'explain_leave_entitlement',args:{leave_type:first}}]};},request=>{
-   again=String(lastToolResult(request).leaveType);return{final:{reply:`Your ${first} is explained above.`,mode:'answer'}};}],{provider});
-  expect(first).toMatch(PLACEHOLDER);
-  expect(received).toEqual([{leave_type:'Fictional Wellbeing Leave'}]);
+   placeholder=(lastToolResult(request).employments as {balances:{leaveType:string}[]}[])[0].balances[0].leaveType;
+   return{calls:calls(placeholder)};},{final:{reply:'Explained above.',mode:'answer'}}],{provider:recordingProvider(base,received),disclosure});
+  expect(placeholder).toMatch(PLACEHOLDER);
+  return{result,model,received,placeholder};
+ }
+ it('reaches an owner as the name in an input declared as a type name, so a follow-up read works, and the model still sees the placeholder',async()=>{
+  const {result,model,received,placeholder}=await handBack(held=>[{name:'explain_why',args:{topic:'leave_entitlement',leave_type:held}}]);
+  expect(received.explain_leave_entitlement).toEqual([{leave_type:'Fictional Wellbeing Leave'}]);
   // The explainer's answer names the type again: the model reads the same placeholder, never the name.
-  expect(again).toBe(first);
-  expect(result.trace.calls.map(call=>[call.tool,call.status])).toEqual([['my_leave_balances','ok'],['explain_leave_entitlement','ok']]);
+  expect(JSON.stringify(model.requests.at(-1)!.messages.at(-1))).toContain(placeholder);
+  expect(result.trace.calls.map(call=>[call.tool,call.status])).toEqual([['my_leave_balances','ok'],['explain_why','ok']]);
   expect(sent(model)).not.toMatch(/wellbeing/i);
-  expect(result.reply).toBe('Your Fictional Wellbeing Leave is explained above.');
  });
- it('resolves only placeholders this turn issued for a type name or a typed name: a person\'s placeholder from a tool stays',()=>{
+ it('the same for a claim type, and in suggest_action\'s leaveType, but in no other detail',async()=>{
+  const claim=await handBack(held=>[{name:'explain_why',args:{topic:'claim_limit',claim_type:held}}]);
+  expect(claim.received.explain_claim_limit).toEqual([{claim_type:'Fictional Wellbeing Leave'}]);
+  const received:Record<string,unknown>[]=[];
+  const base=fakeTools({outputs:{my_leave_balances:()=>balances(['Fictional Wellbeing Leave',4]),
+   suggest_action:input=>{received.push(structuredClone(input));return{ok:false,refusal:'not_available',content:{suggested:false,reason:'not_available'}};}},disclosure:openDisclosure('Annual Leave')}).provider;
+  let held='';
+  const {result}=await turn('Please apply my leave for next Monday.',[{calls:[{name:'my_leave_balances'}]},request=>{
+   held=(lastToolResult(request).employments as {balances:{leaveType:string}[]}[])[0].balances[0].leaveType;
+   return{calls:[{name:'suggest_action',args:{action:'leave.apply',details:{leaveType:held,reason:'about '+held}}}]};},{final:{reply:'Done.',mode:'answer'}}],
+   {provider:base});
+  expect(held).toMatch(PLACEHOLDER);
+  expect(result.trace.calls.map(call=>call.tool)).toEqual(['my_leave_balances','suggest_action']);
+  expect(received).toEqual([{action:'leave.apply',details:{leaveType:'Fictional Wellbeing Leave',reason:'about '+held}}]);
+ });
+ it('stays a placeholder in a handbook topic and a guidance query, on an open turn and on a strict one',async()=>{
+  for(const disclosure of [openDisclosure('Annual Leave'),strictDisclosure('Annual Leave')]){
+   const {result,received,placeholder}=await handBack(held=>[{name:'my_policy_handbook',args:{topic:held}},{name:'product_guidance',args:{query:held+' rules'}}],disclosure);
+   expect(received.my_policy_handbook).toEqual([{topic:placeholder}]);
+   expect(received.product_guidance).toEqual([{query:placeholder+' rules'}]);
+   expect(JSON.stringify(received)).not.toMatch(/wellbeing/i);
+   expect(result.trace.calls.map(call=>[call.tool,call.status])).toEqual([['my_leave_balances','ok'],['my_policy_handbook','ok'],['product_guidance','ok']]);
+  }
+ });
+ it('resolves a type name\'s placeholder only at a declared path; a typed name goes back everywhere; a person\'s placeholder from a tool never',()=>{
   const ledger=new DisclosureLedger('me');
   const typeHeld=ledger.typeName('Fictional Wellbeing Leave','my_leave_balances','employments[0].balances[0].leaveType');
   const personHeld=ledger.text('Fictional Colleague Mei','who_is_away','people[0].personName');
-  expect(ledger.typedText(`about ${typeHeld}`)).toBe('about Fictional Wellbeing Leave');
-  expect(ledger.typedText(personHeld)).toBe(personHeld);expect(ledger.typedText('{{T99}}')).toBe('{{T99}}');
+  const typed=ledger.typedName('Fictional Aina','question');
+  expect(ledger.typedText(`about ${typeHeld}`)).toBe(`about ${typeHeld}`);
+  expect(ledger.typeNameText(`about ${typeHeld}`)).toBe('about Fictional Wellbeing Leave');
+  expect(ledger.typedText(typed)).toBe('Fictional Aina');
+  for(const text of [personHeld,'{{T99}}'])expect([ledger.typedText(text),ledger.typeNameText(text)]).toEqual([text,text]);
+  const input={leave_type:typeHeld,topic:typeHeld,details:{leaveType:typeHeld,reason:`${typed} and ${typeHeld}`},list:[typeHeld]};
+  expect(ledger.toolArguments(input,['leave_type','details.leaveType'])).toEqual({leave_type:'Fictional Wellbeing Leave',topic:typeHeld,
+   details:{leaveType:'Fictional Wellbeing Leave',reason:`Fictional Aina and ${typeHeld}`},list:[typeHeld]});
+  expect(ledger.toolArguments(input,[])).toEqual({...input,details:{...input.details,reason:`Fictional Aina and ${typeHeld}`}});
+  expect(input.leave_type).toBe(typeHeld);
+  expect(SUGGEST_TYPE_NAME_DETAILS).toEqual(['details.leaveType','details.claimType','details.claimItem']);
  });
 });
 
