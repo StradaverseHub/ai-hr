@@ -13,6 +13,7 @@ import {historicalRewardDraft} from './rewards-historical-fixture';
 import {establishRewardMembership,migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
 import {closeAll,createAppUser,entitledCtx,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 let b:Base,admin:SessionContext,unitId:string,buId:string;
@@ -71,9 +72,12 @@ it('counts whole-group holders as users, once each, never revoked ones or anothe
  const expected=new Set([...seats,irwin.userId,wai.userId,admin.userId!]);
  expect(rewardActiveAccessUserCount(value.members,value.wholeGroup)).toBe(expected.size);
  expect(rewardActiveAccessUserIds(value.members,value.wholeGroup)).toEqual(expected);
- // The foreign tenant's administrator sees only their own holder.
+ // The foreign tenant's administrator sees only their own tenant's holders. 6b85f06a (9010): they administer Rewards
+ // access as the whole-group HR Admin (Rewards) the carry-over keeps, so that grant is one of them.
+ await keepCarriedRewardsAdmin(otherAdmin);
  const foreignView=await withTenant(otherAdmin,tx=>tx.execute<{user_id:string}>(sql`select user_id from app.reward_access_group_holders()`));
- expect(foreignView.map(r=>r.user_id)).toEqual([foreign]);
+ expect(foreignView.map(r=>r.user_id).sort()).toEqual([foreign,otherAdmin.userId!].sort());
+ expect(foreignView.some(r=>r.user_id===admin.userId||r.user_id===irwin.userId)).toBe(false);
 });
 
 it('returns the holders only to people who administer Rewards access',async()=>{
