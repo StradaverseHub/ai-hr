@@ -156,7 +156,10 @@ export const HARNESS_SPEC=freeze({
   * word list), and a strict turn (its chat's company, or a strict company the caller administers, is set to send no
   * names) sends no person's or type's name. The person's notice under the reply is a translated messages key, not part
   * of this spec. The new disclosurePolicy section below is the whole change: no instruction line, gate pattern,
-  * budget, offer, disclosure class or typedNames entry differs from v32. */
+  * budget, offer, disclosure class or typedNames entry differs from v32. Amended in place before any release, after the
+  * S6b follow-up review of 15 December 2026 (disclosurePolicy rule 2): while any company of the tenant is strict, no
+  * turn releases a type name; a chat company that is not well formed is a failed read, not a strict one; and a type
+  * name's placeholder handed back in a tool call goes back to the name only in an input declared as a type name. */
  version:33,
  /** The pre-read gate's pattern revision (lib/product-context/request-gate.ts). The gate is code outside this
   * spec, so a pattern change raises this and the spec version, and the trace's spec version names both. 2: step 3
@@ -394,10 +397,16 @@ export const HARNESS_SPEC=freeze({
   * leaves as a text placeholder, the same one for that name throughout the turn. A strict turn (its chat's company, or
   * a strict company the caller administers by app.is_admin_for, is set to send no names) releases no type name and
   * sends no name field at all, in the administered scope or not; names the person typed are placeholders already
-  * (typedNames). A read that fails counts as strict and releases no type name. */
+  * (typedNames). A read that fails counts as strict and releases no type name. Rule 2 (the S6b follow-up, 15 December
+  * 2026): while any company of the tenant is strict, no turn releases a type name, strict or not, because a turn reads
+  * records of companies other than its chat's (who is away, a delegated decision, the person's other employments); a
+  * chat company id that is not well formed is a failed read; and a type name's placeholder the model hands back reaches
+  * a tool's owner as the name only in an input the tool declares as a type name. */
  disclosurePolicy:{
-  /** The revision of the rule in those two files; a change there raises this and the spec version. */
-  rule:1,
+  /** The revision of the rule in those two files; a change there raises this and the spec version. 2: the S6b
+   * follow-up, amended into v33 before any release (tenantStrictTypeNames, typeNameArguments, a malformed chat company
+   * as a failed read). */
+  rule:2,
   /** What decides whether a type's name may be sent: the type's own sensitive mark (core/ai-sensitivity.ts). */
   typeNames:'ai_sensitive_mark',
   /** Distinct type names one turn reads (core/ai-sensitivity.ts AI_TYPE_NAMES_MAX); past it the read counts as failed. */
@@ -408,6 +417,12 @@ export const HARNESS_SPEC=freeze({
   strictScope:'chat_company_or_administered',
   /** A strict turn releases no type name, whatever its mark. */
   strictTypeNames:'none',
+  /** Rule 2: while any company of the tenant is strict, no turn of the tenant releases a type name; people's names
+   * keep strictScope. */
+  tenantStrictTypeNames:'none',
+  /** Rule 2: where a type name's placeholder in a tool call's arguments goes back to the name: only in the inputs the
+   * tool declares as type names (core/harness/tools.ts ToolBinding.typeNameInputs); anywhere else it stays. */
+  typeNameArguments:'declared_inputs',
   /** Joins the system text on a strict turn. */
   strictNote:'No name is sent to you in this turn: every person\'s name, in the person\'s words or in what a tool returns, and every leave, claim or pay item type\'s name a tool returns is a placeholder such as {{T1}}. Write the same placeholder wherever you refer to that name, and never ask for or guess it.',
  },
@@ -462,7 +477,7 @@ export const HARNESS_SPEC_DIGESTS:Readonly<Record<number,string>>=Object.freeze(
  // AI-native S6a: the typedNames section (names in the person's own words leave as text placeholders).
  32:'d0e596b148e39b7bb35bba5bddac101a34fe8073fa90da402256be1502f1bfb7',
  // AI-native S6b part B: the disclosurePolicy section (type names by each type's sensitive mark; strict sends no names).
- 33:'412b14b85e603ce813254b471006bcc7dd65ca3053df4587ff45551c9de2f2fb',
+ 33:'6d63cc3560e82a360a998147f4efa93b71bc399c3b283cee44b349561674c1b5',
 });
 
 /** Parallel v24 deployed before the histories converged. Its number also identifies main's payroll-learning spec. */

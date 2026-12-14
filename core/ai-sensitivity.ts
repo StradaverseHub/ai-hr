@@ -14,13 +14,16 @@
  *   AI turn counts as strict when its chat's company is strict, or when a strict company is one the caller administers
  *   by app.is_admin_for: the same predicate that decides whose names an administrator's turn may send (review M15), so
  *   an administrator of a parent company is strict for a strict subsidiary, and a grant that releases no name (an
- *   employee's or a manager's) widens nothing. A chat company id that is not well formed counts as strict.
+ *   employee's or a manager's) widens nothing. The same statement also says whether any company of the tenant is
+ *   strict: a turn reads records of other companies than its chat's (who is away, a delegated decision, the person's own
+ *   other employments), so while any company is strict no turn of the tenant sends a type's name (S6b follow-up,
+ *   15 December 2026). A chat company id that is not well formed is refused, and the turn counts that as a failed read.
  *
  * Read budget, per AI turn (ADR 0181): `readAiTypeNameMarksTx` is ONE statement for the tenant's whole type catalogue,
  * by name, because a tool result names a type without its id (bounded by AI_TYPE_NAMES_MAX). It reads each of the four
  * type tables once through its plain tenant index (9500 adds the ones leave_type and claim_item lacked).
- * `strictDisclosureForChatTx` is ONE statement (the tenant's strict companies through a definer, each tested against
- * the chat's company and the caller's grants), and none when the chat company id is malformed. `readTypeSensitivityTx`
+ * `readTurnStrictnessTx` is ONE statement (the tenant's strict companies through a definer, each tested against the
+ * chat's company and the caller's grants, and counted), and none when the chat company id is malformed. `readTypeSensitivityTx`
  * is ONE statement for any set of type ids (one primary-key probe per id in its own table, at most 4 index scans), for
  * a page that shows the marks. None loops per row or per company in the application, and none takes the Access lock.
  *
@@ -148,23 +151,49 @@ export async function readAiTypeNameMarksTx(tx: Tx, tenantId: string): Promise<r
   return marks.length > AI_TYPE_NAMES_MAX ? null : Object.freeze(marks);
 }
 
-/**
- * Part B review (blocker 2), for the AI turn: whether a turn in `companyId`'s chat must send no names. Strict when the
- * chat's company is strict, or when a strict company is one the caller administers by app.is_admin_for: an hr_admin or
- * super_admin grant on that company, on an ancestor of it, or group-wide. That is the predicate that decides whose names
- * an administrator's turn may send (the harness tools' administeredEmployments, review M15), so the turn is strict
- * wherever it could name someone of a strict company, and an employee's or a manager's grant widens nothing. ONE
- * statement in the caller's transaction (none when the id is malformed, which counts as strict); a failed or malformed
- * answer throws, and the harness treats that as strict.
- */
-export async function strictDisclosureForChatTx(tx: Tx, companyId: string): Promise<boolean> {
-  if (typeof companyId !== 'string' || !UUID.test(companyId)) return true;
-  const [row] = await tx.execute<{ strict: unknown }>(sql`
+/** The one statement readTurnStrictnessTx runs, for the caller's tenant session, exported so a test can plan it. The
+ * tenant's strict companies come from the 9500 definer once; app.is_admin_for runs at most once per strict company, and
+ * stops at the first that makes the turn strict. Throws RangeError for a chat company id that is not well formed. */
+export function turnStrictnessQuery(companyId: string) {
+  if (typeof companyId !== 'string' || !UUID.test(companyId)) throw new RangeError('A chat company id is required to read the strict setting.');
+  return sql`
     select exists(
-      select 1 from unnest(app.ai_strict_disclosure_companies(null::uuid[])) as s(id)
-       where s.id = ${companyId.toLowerCase()}::uuid or app.is_admin_for(s.id) is true) as strict`);
-  if (typeof row?.strict !== 'boolean') throw new TypeError('The strict read returned no answer.');
-  return row.strict;
+             select 1 from unnest(c.ids) as s(id)
+              where s.id = ${companyId.toLowerCase()}::uuid or app.is_admin_for(s.id) is true) as strict,
+           cardinality(c.ids) > 0 as any_strict
+      from (select app.ai_strict_disclosure_companies(null::uuid[]) as ids) as c`;
+}
+
+/** What one AI turn reads of the strict settings (readTurnStrictnessTx). */
+export type TurnStrictness = Readonly<{
+  /** The turn sends no names: its chat's company is strict, or a strict company is one the caller administers. */
+  strict: boolean;
+  /** Some company of the caller's tenant is strict, whichever: the turn then sends no type's name (S6b follow-up). */
+  anyStrict: boolean;
+}>;
+
+/**
+ * Part B review (blocker 2) and its follow-up (15 December 2026), for the AI turn, in ONE statement in the caller's
+ * transaction:
+ * - `strict`: a turn in `companyId`'s chat must send no names. True when the chat's company is strict, or when a strict
+ *   company is one the caller administers by app.is_admin_for: an hr_admin or super_admin grant on that company, on an
+ *   ancestor of it, or group-wide. That is the predicate that decides whose names an administrator's turn may send (the
+ *   harness tools' administeredEmployments, review M15), so the turn is strict wherever it could name someone of a
+ *   strict company, and an employee's or a manager's grant widens nothing;
+ * - `anyStrict`: any company of the tenant is strict. Reads that are not an administrator's also cross companies (who
+ *   is away has no company filter, a delegated approver sees requests from any company, a person's own reads cover all
+ *   their employments), so a type's name is withheld from every turn while any company is strict. People's names keep
+ *   the rule above.
+ * A chat company id that is not well formed (an empty one included) is refused with a RangeError before any statement,
+ * and a failed or malformed answer throws: the harness counts both as a failed read (no name, the 'unavailable' notice),
+ * never as the setting being on.
+ */
+export async function readTurnStrictnessTx(tx: Tx, companyId: string): Promise<TurnStrictness> {
+  const [row] = await tx.execute<{ strict: unknown; any_strict: unknown }>(turnStrictnessQuery(companyId));
+  if (typeof row?.strict !== 'boolean' || typeof row?.any_strict !== 'boolean') throw new TypeError('The strict read returned no answer.');
+  // Strict for this chat implies a strict company exists; an answer saying otherwise is not trusted.
+  if (row.strict && !row.any_strict) throw new TypeError('The strict read contradicted itself.');
+  return Object.freeze({ strict: row.strict, anyStrict: row.any_strict });
 }
 
 /** Company ids one strict read may ask about. A turn's scope is far smaller; a tenant has far fewer companies. */
@@ -190,9 +219,9 @@ function parseUuidList(value: string[] | string | null | undefined): string[] {
   return value.replace(/^\{|\}$/g, '').split(',').map((id) => id.trim().toLowerCase()).filter(Boolean);
 }
 
-/** `strictDisclosureForChatTx` in its own tenant transaction; a failed read answers strict. */
+/** `readTurnStrictnessTx`'s `strict` in its own tenant transaction; a failed or refused read answers strict. */
 export function strictDisclosureForChat(ctx: SessionContext, companyId: string): Promise<boolean> {
-  return withTenant(ctx, (tx) => strictDisclosureForChatTx(tx, companyId)).catch(() => true);
+  return withTenant(ctx, (tx) => readTurnStrictnessTx(tx, companyId)).then((answer) => answer.strict, () => true);
 }
 
 export type CompanyStrictDisclosure = Readonly<{ companyId: string; name: string; strict: boolean }>;
