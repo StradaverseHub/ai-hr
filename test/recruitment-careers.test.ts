@@ -8,7 +8,7 @@
  * reach a visitor or survive a removal.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { and, eq, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
@@ -24,6 +24,7 @@ import { GET as pageRoute } from '../app/careers/[address]/route';
 import { GET as jobRoute, POST as applyRoute } from '../app/careers/[address]/jobs/[jobId]/route';
 import { closeCareersPool } from '../packs/recruitment/careers';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { createDatabaseHrDay } from './helpers/database-hr-day';
 
 const SENTINEL = 'S8SENTINEL';
 /** The public reads without a read budget (the route handlers charge one); 'limited' never happens here. */
@@ -140,6 +141,12 @@ function form(values: Record<string, string>, resume?: { name: string; bytes: Bu
 
 beforeAll(migrateTestDb);
 afterAll(async () => { await closeCareersPool(); await closeAll(); });
+// One database HR day per case (test/helpers/database-hr-day.ts): the submission dates its consent and counts the company's
+// daily ceiling by PostgreSQL's own Kuala Lumpur day, and applied_at (now()) places applications in a report day.
+const hrDay = createDatabaseHrDay({ pinNode: false });
+let today: string;
+beforeEach(async (context) => { today = await hrDay.pin(context); }, hrDay.hookTimeoutMs);
+afterEach(() => hrDay.release());
 beforeEach(async () => {
   await resetDb();
   await owner.db.execute(sql`delete from app.recruitment_careers_attempt`);
@@ -391,7 +398,7 @@ describe('case 50 — a valid submission stores one candidate, application, resu
     expect(file).toMatchObject({ kind: 'resume', mime_type: 'application/pdf', permission_confirmed: true, uploaded_by_user_id: null, size_bytes: pdf().length });
     const [consent] = await owner.db.execute<{ status: string; method: string; careers_notice_version: number; effective_on: string; recorded_by_user_id: string | null; x: string }>(sql`
       select status, method, careers_notice_version, effective_on::text, recorded_by_user_id, xmin::text as x from recruitment_candidate_consent where candidate_id = ${c.id}::uuid`);
-    expect(consent).toMatchObject({ status: 'consented', method: 'online_form', careers_notice_version: 1, effective_on: todayInKualaLumpur(), recorded_by_user_id: null });
+    expect(consent).toMatchObject({ status: 'consented', method: 'online_form', careers_notice_version: 1, effective_on: today, recorded_by_user_id: null });
     const [careers] = await owner.db.execute<{ message: string; job_id: string; x: string }>(sql`
       select message, job_id, xmin::text as x from recruitment_careers_application where application_id = ${app.id}::uuid`);
     expect(careers).toMatchObject({ message: 'Fictional message to HR.', job_id: jobId });
@@ -535,7 +542,6 @@ describe('case 53 — the limits: 5 an hour per client, 300 stored a Kuala Lumpu
   it('refuses the 301st stored submission of a Kuala Lumpur day, with the boundary at Kuala Lumpur midnight', async () => {
     await site();
     const jobId = await publicJob();
-    const today = todayInKualaLumpur();
     const midnight = `${today}T00:00:00+08:00`;
     // 300 stored submissions at exactly 00:00 today in Kuala Lumpur (fixture rows; the hashes are not real clients).
     await owner.db.execute(sql`insert into app.recruitment_careers_attempt (client_hash, tenant_id, company_id, attempted_at, accepted)
@@ -951,7 +957,6 @@ describe('careers applications carry the canonical source code', () => {
       select c.source as candidate, a.source as application from recruitment_application a join recruitment_candidate c on c.id = a.candidate_id
       join recruitment_careers_application k on k.application_id = a.id`);
     expect(sources).toEqual([{ candidate: 'career_page', application: 'career_page' }, { candidate: 'career_page', application: 'career_page' }]);
-    const today = todayInKualaLumpur();
     const report = await recruitmentOverviewReport(admin, [base.companyId], { from: today, to: today });
     expect(report.bySource).toEqual([{ source: 'career_page', count: 2 }, { source: 'walk_in', count: 1 }]);
   });

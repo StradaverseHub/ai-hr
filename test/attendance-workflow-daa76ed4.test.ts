@@ -1,7 +1,7 @@
 // Board daa76ed4: approvers from any company of the Organization Code (tenant), approvers whose account is pending
 // activation, and per-level Escalation Approval by the nightly runner. All people, companies and dates are fictional.
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {and,asc,eq,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
@@ -11,11 +11,16 @@ import {saveAttendanceWorkflow,ownAttendanceSubmissionRoute,generateAttendanceWo
 import {sweepAttendanceWorkflowEscalations,ATTENDANCE_ESCALATION_EVENT} from '../core/attendance-workflow-escalation';
 import {parseAttendanceV4Route,type AttendanceV4WorkflowInput,type AttendanceV4Level} from '../lib/attendance-workflow-v4';
 import {addDaysIso} from '../core/leave-escalation';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,createAppUser,owner,closeAll,migrateTestDb,resetDb,seedBase,type Base} from './harness';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 
 let base:Base;
-beforeAll(migrateTestDb);afterAll(closeAll);beforeEach(async()=>{await resetDb();base=await seedBase();});
+// One database HR day per case (test/helpers/database-hr-day.ts): the stage clock dates escalate_on (and so dueOn) from
+// PostgreSQL's clock_timestamp() in Kuala Lumpur; the runner sweeps by today. The 70-company case allows 300 s.
+const hrDay=createDatabaseHrDay({pinNode:false,longestCaseMs:300_000});
+beforeAll(migrateTestDb);afterAll(closeAll);
+beforeEach(async context=>{await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
+beforeEach(async()=>{await resetDb();base=await seedBase();});
 
 type Actor=Awaited<ReturnType<typeof actor>>;
 async function company(name:string){
@@ -44,7 +49,7 @@ function workflow(employees:Actor[],stages:AttendanceV4Level[],patch:Partial<Att
  return{companyId:base.companyId,applicationType:'irregularity',routingVersion:4,code:'D76_'+randomUUID().slice(0,8),name:'Fictional daa76ed4 workflow',priority:100,active:true,criteria:{employeeIds:employees.map(e=>e.employmentId)},stages:stages.map((stage,index)=>({...stage,name:`Level ${index+1}`})),cc:[],...patch};
 }
 async function submit(applicant:Actor,kind:'irregularity'|'self_overtime'='irregularity'){
- const today=todayInKualaLumpur(),root=adminCtx(base);
+ const today=hrDay.today(),root=adminCtx(base);
  if(kind==='self_overtime')return (await requestAttendanceCorrection(applicant.ctx,{employmentId:applicant.employmentId,date:addDaysIso(today,1),requestedOtMinutes:60,requestKind:'self_overtime',reason:'Fictional daa76ed4 overtime'})).correctionId;
  await checkIn(root,{employmentId:applicant.employmentId,date:today,time:'08:00',manual:true});await checkOut(root,{employmentId:applicant.employmentId,date:today,time:'17:00',manual:true});
  return (await requestAttendanceCorrection(applicant.ctx,{employmentId:applicant.employmentId,date:today,checkIn:'09:00',checkOut:'18:00',reason:'Fictional daa76ed4 verification'})).correctionId;
@@ -152,7 +157,7 @@ describe('approvers whose account is pending activation',()=>{
 });
 
 describe('Escalation Approval',()=>{
- const today=()=>todayInKualaLumpur();
+ const today=()=>hrDay.today();
  // 5144: the escalation owner never accepts a date ahead of the HR-local calendar, so time passes by moving the
  // stored stage clock back through the owner connection (triggers off), never through the app role.
  async function backdate(requestId:string,days:number){
