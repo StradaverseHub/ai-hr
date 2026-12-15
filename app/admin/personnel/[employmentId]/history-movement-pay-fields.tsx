@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { inputCls } from '@/components/ui';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import { MOVEMENT_FORM_IDS } from '@/lib/movement-form-contract';
 import { personnelFormLabel } from '@/lib/personnel-form-contract';
 import { PAYMENT_METHODS } from '@/lib/payment-methods';
@@ -26,11 +27,10 @@ export function HistoryMovementPayFields({ pay }: { pay?: HistoryPayFacts }) {
             </label>
             <label className="block space-y-1 text-xs text-muted-foreground">
               <span>{label('paymentMethod')} · {caption}</span>
-              <select name={`historyPay.${side}.paymentMethod`} defaultValue={pay?.paymentMethod?.[side] ?? ''} className={inputCls}>
-                <option value="">{t('people.detail.movement.form.historyUnchanged')}</option>
-                {PAYMENT_METHODS.map(method =>
-                  <option key={method} value={method}>{t(`people.detail.paymentMethod_${method}`)}</option>)}
-              </select>
+              {/* 9d152a92 — the 5-choice rule: fewer than 5 methods stays a plain select. */}
+              <ChoiceSelect name={`historyPay.${side}.paymentMethod`} defaultValue={pay?.paymentMethod?.[side] ?? ''} className={inputCls}
+                blank={t('people.detail.movement.form.historyUnchanged')}
+                options={PAYMENT_METHODS.map(method => ({ value: method, label: t(`people.detail.paymentMethod_${method}`) }))} />
             </label>
           </div>
         );
