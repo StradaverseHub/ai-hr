@@ -52,10 +52,3 @@ export async function buildMatrix():Promise<Matrix>{
   validFrom:'2020-01-01',validTo:'2099-12-31',reason:'Fictional covering delegation'});
  return Object.freeze({b,b2,company2:company2.id,dept2:dept2.id,employee,manager,delegate,companyAdmin,groupAdmin,payroll,otherCompanyAdmin,otherTenant,colleague});
 }
-
-/** The next weekday after today (HR date), so a fixture request is in the future. */
-export function nextWorkday(offset=1):string{
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');let n=0;
- while(n<offset){next.setUTCDate(next.getUTCDate()+1);if(![0,6].includes(next.getUTCDay()))n++;}
- return next.toISOString().slice(0,10);
-}
