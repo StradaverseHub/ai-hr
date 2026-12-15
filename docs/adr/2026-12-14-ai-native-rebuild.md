@@ -1854,11 +1854,12 @@ the review status as approved (as `test/recruitment-match-summary.test.ts` does)
 
 ### 4. Kernel wiring
 
-**Migration `9530_ai_agent_skill_runs`** (provisional): journal index `12930`, timestamp `1795495009530`. Checked on
+**Migration `9540_ai_agent_skill_runs`** (provisional): journal index `12940`, timestamp `1795495009540` (renumbered
+from 9530 on 15 December 2026: PR 510's `9530_control_context_visible_check_once` took 9530). Checked on
 15 December 2026: `claude/ai-native-phase0` ends at `9520_ai_agent_runs` (`12920`, `1795495009520`); `origin/main` and
 `origin/alpha` end at `9170_access_workforce_company_fast_path` (`12570`, `1795495009170`); no branch's journal and no
-`MIGRATION-ALLOCATION.md` holds 9530 or 12930. If the S4 follow-up appends a migration, it takes 9530 and S7 moves to
-9540 (`12940`, `1795495009540`). Never 9700 or above. The allocation entry is added with the build, not now.
+`MIGRATION-ALLOCATION.md` then held 9530 or 12930; PR 510 has since taken 9530, so S7 is 9540. Never 9700 or above.
+The allocation entry is added with the build.
 
 | Part | Content |
 |---|---|
@@ -1897,7 +1898,7 @@ role reaches it; the data and every action are decided by the database). Added t
 | Turn on agent skills and set their caps (key 1) | a group administrator | new `setAgentSkillEnablement` in `core/agent-run/enablement.ts`: the same checks and audit event as `setJobTypeEnablement`, for job type `agent_skill`. `core/mandates/*` is not edited (adjustment 3), and today nothing outside tests can write this row. |
 | Create or retire the Leave agent | a group administrator | `createAgent`, `retireAgent` (9520 definers); retirement then calls `ai_agent_end_runs` |
 | Grant (key 2) | a person, for companies where they hold one of the skill's grant roles (`employee`, `manager`, `hr_admin`) through a company-scoped or group-wide grant; `super_admin` never counts. The page offers it only to people who may use AI Centre, because confirming the card requires it (`mayUseAssistant`). | `app.ai_agent_mandate_grant` (9520) |
-| Stop a helper (revoke) | the grantor, a group administrator, or the grantor's manager where the revocation policy allows (`revokeMandate`). A company administrator cannot; S7 adds no path, because `core/mandates` is in the closure. | existing `revokeMandate`; the 9530 trigger ends its runs in the same transaction |
+| Stop a helper (revoke) | the grantor, a group administrator, or the grantor's manager where the revocation policy allows (`revokeMandate`). A company administrator cannot; S7 adds no path, because `core/mandates` is in the closure. | existing `revokeMandate`; the 9540 trigger ends its runs in the same transaction |
 | Renew | the grantor, by a new grant (adjustment 3) | as grant |
 | See runs | the grantor (this page and Today); an administrator over the run's company (AI Centre runs page) | `ai_agent_run_mine`, `ai_agent_run_admin` |
 
@@ -1994,7 +1995,7 @@ new. Budget entry in `test/read-cost-ratchets/read-budget-registry.json`: Today 
 
 | File | Change | Closure? |
 |---|---|---|
-| `db/migrations/9530_ai_agent_skill_runs.sql`, journal, `docs/MIGRATION-ALLOCATION.md` | section 4 | no |
+| `db/migrations/9540_ai_agent_skill_runs.sql`, journal, `docs/MIGRATION-ALLOCATION.md` | section 4 | no |
 | `core/agent-run/handles.ts` (new) | handle table, `AGENT_HANDLES` | no |
 | `core/agent-run/goal.ts` (new) | goal schema, goal view, the goal fence | no |
 | `core/agent-run/procedure-planner.ts`, `model-planner.ts`, `planner-gateway.ts` (new) | planners and the gateway client | no |
@@ -2027,7 +2028,7 @@ Not touched: `core/harness/*`, `core/teras-wiring/*`, `core/proposals/*`, `core/
 | `agent-run-today-db.test.ts` | one statement; only the grantor's runs; states in order against independently built expected rows; at the group shape (70+ companies, 1,000+ employments) |
 | `agent-run-grant-db.test.ts` | who may grant; `super_admin` never; at most 2 statements; key 1 writer is group-administrator only and audited |
 | `agent-helpers.dom.test.tsx`, `today-agent-runs.dom.test.tsx` | rendered states, card fields, Cancel, plain strings |
-| migration test for 9530 | kind row, RLS forced, grants, definer refusals, the retention trigger |
+| migration test for 9540 | kind row, RLS forced, grants, definer refusals, the retention trigger |
 | updates | S4's agent-run tests move to handles; `bulk-job-lanes.test.ts`; output-class test; tool contract drift; permissions registry; read budgets |
 
 A rendered staging journey closes the slice: grant, Run now, answer the card on Today, the leave request on My leave.
@@ -2042,7 +2043,7 @@ A rendered staging journey closes the slice: grant, Run now, answer the card on 
 
 ### 11. What the release coordinator must do
 
-1. Confirm migration 9530 (or 9540) at admission: watermarks and ordered applied hashes of both installations, and
+1. Confirm migration 9540 at admission: watermarks and ordered applied hashes of both installations, and
    every competing reservation; add the allocation entry's hash once the SQL is final.
 2. Regenerate the provider-data manifest (`node scripts/ai-provider-data-source-manifest.mjs`). The closure changes
    through `core/bulk-job-lanes.ts`, `lib/ai/provider-task-registry.ts`, `lib/ai/provider-disclosure-inventory.ts` and
@@ -2115,7 +2116,7 @@ this section and sections 1 to 13 differ, this section holds.
    0814) accepts the root, and that accepts only provider candidates, baseline runs, module-agent candidates and
    `ai_spend_task` rows (`_ai_spend_task_root_current`, 0651; `_ai_spend_task_source_allowed`, latest 0667). Every model
    step would fail once approved. Since SQL changes are needed anyway, the planner gets its own key rather than tying its
-   switch, pause, budget and reporting to job-architecture advice. Migration 9530 restates, each with its latest body
+   switch, pause, budget and reporting to job-architecture advice. Migration 9540 restates, each with its latest body
    plus the one addition:
 
    | Function (latest) | Addition |
@@ -2155,7 +2156,7 @@ this section and sections 1 to 13 differ, this section holds.
      closes their cards the same way.
    - Tests for each of the five causes. `ai_agent_end_runs` is dropped.
 
-6. **One active helper per person per agent.** 9520's grant allows any number. 9530 adds a partial unique index on
+6. **One active helper per person per agent.** 9520's grant allows any number. 9540 adds a partial unique index on
    `teras_mandate(tenant_id, grantor_user_id, agent_id)` for `job_type='agent_skill' AND revoked_at IS NULL`, and
    restates `app.ai_agent_mandate_grant` (from the S4 follow-up's 9520) so a grant first revokes the grantor's previous
    unrevoked mandate for the agent in the same transaction (the trigger in 5 ends its runs). Question 6.
@@ -2176,6 +2177,8 @@ this section and sections 1 to 13 differ, this section holds.
 10. **Who can stop a helper** is corrected in section 5. No new path.
 
 **Order and numbers.** The S4 follow-up (`claude/ai-native-s4-followup`, `4e0a578c8d`) edits 9520 in place and adds no
-migration, so S7 keeps 9530 unless that changes before it lands; the build confirms. S7 merges
+migration. PR 510 then took 9530 (`9530_control_context_visible_check_once`, which restates
+`app._ai_control_context_policy_facts`), so S7's migration is 9540; it restates `_ai_control_context_for_purpose`,
+which only calls that function, so no body of 9530 is carried. S7 merges
 `claude/ai-native-phase0` when it moves (merge, not rebase). Rendered-screen proof of the AI helpers page and the Today
 card is pending: it is taken on staging under a lease after the release.
