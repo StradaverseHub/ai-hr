@@ -792,8 +792,9 @@ describe('§3h group 8 — Identity is one group, and the wizard finally asks fo
     }
     // Combobox only emits its hidden input when a name is given — that is what makes "no name" mean
     // "posts nothing" rather than "posts under an empty name".
+    // 9d152a92 — the same line now also carries the native-select-shaped `form` and `disabled`.
     expect(read('components/ui/combobox.tsx')).toContain(
-      '{name !== undefined && <input type="hidden" name={name} value={selected} />}',
+      '{name !== undefined && <input type="hidden" name={name} value={selected} form={form} disabled={disabled || undefined} />}',
     );
   });
 

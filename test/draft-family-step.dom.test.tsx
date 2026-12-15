@@ -24,6 +24,8 @@ import type { ReactNode } from 'react';
 import messages from '../messages/en.json';
 import { DraftFamilyStep } from '../app/admin/personnel/new/family-step';
 import type { EmployeeDraftFamilyMember } from '../lib/employee-draft-schema';
+import { personnelFormChoices } from '../lib/personnel-form-contract';
+import { choiceControl, choiceLabels, isSearchableChoice, pickOption } from './helpers/choice-select';
 
 const wrap = (ui: ReactNode) =>
   render(
@@ -103,6 +105,15 @@ const mount = (members: EmployeeDraftFamilyMember[], o: Opts = {}) => {
 const SEEDED_0305 = ['spouse', 'child', 'parent', 'sibling', 'other'].map((v) => ({ value: v, label: v }));
 const REL = messages.people.detail.family.rel;
 
+/**
+ * 9d152a92 — a dialog list with 5 or more choices is the searchable field (no <select>, and in a draft no hidden
+ * input either), so it is found by its descriptor attribute, which both modes carry: on the <select>, or on the
+ * search field's trigger button.
+ */
+const familyControl = (id: string) =>
+  screen.getByRole('dialog').querySelector(`[data-personnel-field="family.family_and_dependents.${id}"]`) as HTMLElement;
+const message = (key: string) => key.split('.').reduce<unknown>((at, part) => (at as Record<string, unknown>)[part], messages) as string;
+
 /** Every value currently held by a control inside the open dialog — what HR can see and change. */
 const dialogValues = () => {
   const dlg = screen.getByRole('dialog');
@@ -167,9 +178,14 @@ describe('the draft Family step renders the same record the Personnel Family tab
       expect(within(dlg).getByText(section), section).toBeTruthy();
     }
     const values = dialogValues();
-    for (const v of ['Iman Nadia', '2009-11-02', 'SMK Bandar Baru', 'Form 5', 'Malaysia', 'study_tertiary', '50']) {
+    for (const v of ['Iman Nadia', '2009-11-02', 'SMK Bandar Baru', 'Form 5', 'Malaysia', '50']) {
       expect(values, `child value ${v}`).toContain(v);
     }
+    // 9d152a92 — the five relief categories are the searchable field: the stored category is the one it shows.
+    const category = familyControl('childreliefcategory');
+    expect(isSearchableChoice(category), 'five relief categories').toBe(true);
+    const tertiary = personnelFormChoices('family.family_and_dependents.childreliefcategory').find((c) => c.value === 'study_tertiary')!;
+    expect(choiceControl(category).textContent).toBe(message(tertiary.labelKey));
     // Age is derived read-only from the date of birth, exactly as the Personnel dialog derives it.
     expect(within(dlg).getByText(messages.people.detail.family.childAge)).toBeTruthy();
     expect(within(dlg).queryByText(messages.people.detail.family.marriageStatusLabel)).toBeNull();
@@ -183,7 +199,9 @@ describe('the draft Family step renders the same record the Personnel Family tab
     // The relationship is the first and, until answered, the ONLY question — the flow the request asked
     // for and the one the Personnel dialog already uses.
     expect(within(dlg).queryByText(messages.people.detail.family.name)).toBeNull();
-    await userEvent.selectOptions(within(dlg).getByRole('combobox'), 'parent');
+    // 9d152a92 — five relationships: the searchable field. Picked as a person does.
+    expect(isSearchableChoice(familyControl('relationship'))).toBe(true);
+    pickOption(familyControl('relationship'), REL.parent);
     await userEvent.type(within(dlg).getByLabelText(personnelCaption(messages.people.detail.family.name)), 'Zainab Ismail');
     await userEvent.click(within(dlg).getByRole('button', { name: messages.people.detail.family.add }));
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -225,6 +243,10 @@ describe('the draft Family step renders the same record the Personnel Family tab
     for (const el of dlg.querySelectorAll('input, select, textarea')) {
       expect((el as HTMLInputElement).disabled, `${(el as HTMLInputElement).value} enabled in View`).toBe(true);
     }
+    // 9d152a92 — and a searchable field (Relationship has five choices) cannot be opened either.
+    const searchable = [...dlg.querySelectorAll('button[aria-haspopup="listbox"]')] as HTMLButtonElement[];
+    expect(searchable.length).toBeGreaterThan(0);
+    for (const trigger of searchable) expect(trigger.disabled, `${trigger.textContent} enabled in View`).toBe(true);
     expect(within(dlg).queryByRole('button', { name: messages.people.detail.family.save })).toBeNull();
   });
 
@@ -234,10 +256,11 @@ describe('the draft Family step renders the same record the Personnel Family tab
     // in all six locales — while the table cell one line above, and the Personnel Family tab this step
     // mirrors, both read the localised built-in label. Same rule as `activeRelationshipOptions` there: a
     // BUILT-IN value keeps its static i18n label whatever the catalog row says.
-    mount([], { relationshipOptions: SEEDED_0305 });
+    const { onChange } = mount([], { relationshipOptions: SEEDED_0305 });
     await userEvent.click(screen.getByRole('button', { name: messages.people.detail.family.add }));
-    const select = within(screen.getByRole('dialog')).getByRole('combobox') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual([
+    // 9d152a92 — the five seeded rows make it the searchable field; its rows are what HR reads.
+    expect(isSearchableChoice(familyControl('relationship'))).toBe(true);
+    expect(choiceLabels(familyControl('relationship'))).toEqual([
       messages.people.detail.family.relationshipPlaceholder,
       REL.spouse,
       REL.child,
@@ -246,7 +269,11 @@ describe('the draft Family step renders the same record the Personnel Family tab
       REL.other,
     ]);
     // The VALUES are untouched — this is a labelling rule, and the value is what Activate stores.
-    expect([...select.options].map((o) => o.value)).toEqual(['', 'spouse', 'child', 'parent', 'sibling', 'other']);
+    pickOption(familyControl('relationship'), REL.sibling);
+    const dlg = screen.getByRole('dialog');
+    await userEvent.type(within(dlg).getByLabelText(personnelCaption(messages.people.detail.family.name)), 'Fictional Sibling');
+    await userEvent.click(within(dlg).getByRole('button', { name: messages.people.detail.family.add }));
+    expect((onChange.mock.calls[0] as [EmployeeDraftFamilyMember[]])[0][0].relationship).toBe('sibling');
   });
 
   it('the table cell and the dropdown one click away cannot disagree about the same member', async () => {
@@ -255,9 +282,7 @@ describe('the draft Family step renders the same record the Personnel Family tab
     mount([SPOUSE], { relationshipOptions: SEEDED_0305 });
     expect(screen.getByRole('cell', { name: REL.spouse })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: messages.people.detail.family.edit }));
-    const select = within(screen.getByRole('dialog')).getAllByRole('combobox')[0] as HTMLSelectElement;
-    expect(select.value).toBe('spouse');
-    expect(select.selectedOptions[0].textContent).toBe(REL.spouse);
+    expect(choiceControl(familyControl('relationship')).textContent).toBe(REL.spouse);
   });
 
   it('a CUSTOM relationship the tenant added is still labelled from the catalog — only built-ins are i18n', async () => {
@@ -265,9 +290,9 @@ describe('the draft Family step renders the same record the Personnel Family tab
     // locales cannot know about.
     mount([], { relationshipOptions: [...SEEDED_0305, { value: 'guardian', label: 'Legal Guardian' }] });
     await userEvent.click(screen.getByRole('button', { name: messages.people.detail.family.add }));
-    const select = within(screen.getByRole('dialog')).getByRole('combobox') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toContain('Legal Guardian');
-    expect([...select.options].map((o) => o.textContent)).toContain(REL.spouse);
+    const labels = choiceLabels(familyControl('relationship'));
+    expect(labels).toContain('Legal Guardian');
+    expect(labels).toContain(REL.spouse);
   });
 
   it('a stored study country the catalog no longer offers still renders, marked as an existing value', async () => {
@@ -295,7 +320,10 @@ describe('the draft Family step renders the same record the Personnel Family tab
     const { onChange } = mount([{ key: 'x', fullName: 'Aunt May', relationship: 'guardian' }]);
     await userEvent.click(screen.getByRole('button', { name: messages.people.detail.family.edit }));
     const dlg = screen.getByRole('dialog');
-    expect((within(dlg).getAllByRole('combobox')[0] as HTMLSelectElement).value).toBe('guardian');
+    // Five active relationships plus the stored one, which is shown but not counted: the searchable field.
+    expect(isSearchableChoice(familyControl('relationship'))).toBe(true);
+    expect(choiceControl(familyControl('relationship')).textContent).toBe('guardian');
+    expect(choiceLabels(familyControl('relationship')).at(-1), 'the stored relationship stays last').toBe('guardian');
     await userEvent.click(within(dlg).getByRole('button', { name: messages.people.detail.family.save }));
     const [next] = onChange.mock.calls[0] as [EmployeeDraftFamilyMember[]];
     expect(next[0].relationship).toBe('guardian');
