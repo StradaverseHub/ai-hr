@@ -539,20 +539,12 @@
       "reason": "Board 154511c4: chooses that this New Event records what the employee had before its effective date (history) instead of a change from that date; an instruction to the history writer, not a Personnel fact."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "historySelect",
       "nameExpression": "`history.${field}`",
       "hidden": false,
-      "occurrences": 1,
-      "reason": "Board 154511c4: the Before value of a history entry for a dated placement field; core/movement-history.ts validates it against the record on the effective date and writes the period before it."
-    },
-    {
-      "tag": "Combobox",
-      "context": "historySelect",
-      "nameExpression": "`history.${field}`",
-      "hidden": false,
-      "occurrences": 1,
-      "reason": "Board 154511c4: the Before value of a history entry for a dated placement field; core/movement-history.ts validates it against the record on the effective date and writes the period before it. de4294b2: the long Department, Position, Business Unit and Location lists of the same field render as the searchable Combobox (same name, same posted id); Company and Employment Type stay on the select entry."
+      "occurrences": 2,
+      "reason": "Board 154511c4: the Before value of a history entry for a dated placement field; core/movement-history.ts validates it against the record on the effective date and writes the period before it. 9d152a92: two render sites of the same field (Company and Employment Type in their own order; Department, Position, Business Unit and Location A to Z, keyed by the history company), both ChoiceSelect (same name, same posted id)."
     },
     {
       "tag": "input",
@@ -1030,7 +1022,7 @@
       "reason": "Optimistic concurrency pointer checked by the historical correction command."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "HistoryMovementEditForm",
       "hidden": false,
       "occurrences": 1,
@@ -1038,19 +1030,11 @@
       "name": "history.companyId"
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "HistoryMovementEditForm",
       "hidden": false,
-      "occurrences": 1,
-      "reason": "Historical Before placement goes through the protected history writer and is validated against the effective-dated assignment.",
-      "nameExpression": "`history.${field}`"
-    },
-    {
-      "tag": "Combobox",
-      "context": "HistoryMovementEditForm",
-      "hidden": false,
-      "occurrences": 1,
-      "reason": "Historical Before placement goes through the protected history writer and is validated against the effective-dated assignment. de4294b2: the long Department, Position, Business Unit and Location lists of the same field render as the searchable Combobox (same name, same posted id); Company and Employment Type stay on the select entry.",
+      "occurrences": 2,
+      "reason": "Historical Before placement goes through the protected history writer and is validated against the effective-dated assignment. 9d152a92: two render sites of the same field (Employment Type in its own order; Department, Position, Business Unit and Location A to Z with None first), both ChoiceSelect (same name, same posted id).",
       "nameExpression": "`history.${field}`"
     }
   ],
@@ -1082,7 +1066,7 @@
       "reason": "Historical pay evidence is submitted separately from live salary and payment fields and checked under native Payroll company scope."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "HistoryMovementPayFields",
       "nameExpression": "`historyPay.${side}.paymentMethod`",
       "hidden": false,
