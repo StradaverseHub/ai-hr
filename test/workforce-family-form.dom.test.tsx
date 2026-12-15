@@ -5,7 +5,8 @@
 import {describe,expect,it,vi} from 'vitest';
 import {act,render} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {createTranslator} from 'next-intl';
+import {createTranslator,NextIntlClientProvider} from 'next-intl';
+import type {ReactNode} from 'react';
 import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import zh from '../messages/zh.json';
@@ -33,6 +34,11 @@ function props(locale:keyof typeof catalogues='en',row:WorkforceEditorRow|null=c
  const editor:WorkforceEditor={profileVersion:'1042',profile,sharedMaintain:true,employmentMaintain:true,registers:row?[row]:[],options:[]};
  return {employmentId:id,kind:'dependent' as const,row:row??undefined,values:row?.values??{isBeneficiary:false,isDeceased:false},editor,root,access};
 }
+/** 9d152a92 — a list of 5 or more choices is the searchable ChoiceSelect, a client component whose search box reads
+ * the shared copy from the app's translation provider (the root layout supplies it); render inside the same. */
+function intl(locale:keyof typeof catalogues='en'){
+ return {wrapper:({children}:{children:ReactNode})=><NextIntlClientProvider locale={locale} messages={catalogues[locale] as RuntimeMessages} timeZone="Asia/Kuala_Lumpur">{children}</NextIntlClientProvider>};
+}
 /** The Relationship row's visible label in a locale, as the form words it. */
 function relationshipLabel(locale:keyof typeof catalogues,value:string){
  const root=createTranslator({locale,messages:catalogues[locale] as RuntimeMessages,onError:error=>{throw error;}});
@@ -46,7 +52,7 @@ async function pickRelationship(form:HTMLFormElement,locale:keyof typeof catalog
 }
 describe('bounded Workforce Family relationship forms',()=>{
  it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('submits only effective relationship values with one value per field in %s',async locale=>{
-  const user=userEvent.setup();const view=render(<WorkforceValueForm {...props(locale)}/>);
+  const user=userEvent.setup();const view=render(<WorkforceValueForm {...props(locale)}/>,intl(locale));
   const form=view.container.querySelector('form')!;
   expect(isSearchableChoice('relationship',form),'five relationships: the searchable picker').toBe(true);
   const school=form.querySelector<HTMLInputElement>('input[name="schoolName"]')!;
@@ -67,7 +73,7 @@ describe('bounded Workforce Family relationship forms',()=>{
  });
  it('starts a new member at the relationship choice and keeps an inactive/custom retained type usable',async()=>{
   const fresh=props('en',null);
-  const view=render(<WorkforceValueForm {...fresh}/>);let form=view.container.querySelector('form')!;
+  const view=render(<WorkforceValueForm {...fresh}/>,intl());let form=view.container.querySelector('form')!;
   expect(choiceValue('relationship',form)).toBe('');expect(form.checkValidity()).toBe(false);
   expect(form.querySelector('input[name="fullName"]')).not.toBeVisible();
   await pickRelationship(form,'en','parent');expect(form.querySelector('input[name="fullName"]')).toBeVisible();
@@ -78,7 +84,7 @@ describe('bounded Workforce Family relationship forms',()=>{
   expect(form.querySelector('input[name="fullName"]')).toBeVisible();expect(form.querySelector('input[name="schoolName"]')).not.toBeVisible();
  });
  it('resets edited controls and relationship together when the actual row revision refreshes',async()=>{
-  const user=userEvent.setup();const view=render(<WorkforceValueForm {...props()}/>);
+  const user=userEvent.setup();const view=render(<WorkforceValueForm {...props()}/>,intl());
   const old=view.container.querySelector('form')!;
   await user.clear(old.querySelector<HTMLInputElement>('input[name="fullName"]')!);
   await user.type(old.querySelector<HTMLInputElement>('input[name="fullName"]')!,'Unsubmitted stale name');
@@ -91,7 +97,7 @@ describe('bounded Workforce Family relationship forms',()=>{
  });
  it('resets a completed Add form when the register set changes even if the Person revision did not',async()=>{
   const user=userEvent.setup();const initial=props('en',null);
-  const view=render(<WorkforceValueForm {...initial}/>);const old=view.container.querySelector('form')!;
+  const view=render(<WorkforceValueForm {...initial}/>,intl());const old=view.container.querySelector('form')!;
   await pickRelationship(old,'en','child');
   await user.type(old.querySelector<HTMLInputElement>('input[name="fullName"]')!,'Already submitted child');
   view.rerender(<WorkforceValueForm {...initial} editor={{...initial.editor,registers:[child]}}/>);
@@ -101,7 +107,7 @@ describe('bounded Workforce Family relationship forms',()=>{
  });
  it('never pairs an old typed Person value with a newly refreshed Person CAS token',async()=>{
   const user=userEvent.setup();const shared=props();const before={...shared,kind:'person' as const,section:'personal',row:undefined,values:{...profile,fullName:'Initial canonical name'}};
-  const view=render(<WorkforceValueForm {...before}/>);const old=view.container.querySelector('form')!;
+  const view=render(<WorkforceValueForm {...before}/>,intl());const old=view.container.querySelector('form')!;
   await user.clear(old.querySelector<HTMLInputElement>('input[name="fullName"]')!);await user.type(old.querySelector<HTMLInputElement>('input[name="fullName"]')!,'Unsubmitted old draft');
   view.rerender(<WorkforceValueForm {...before} values={{...profile,fullName:'Reopened canonical name'}} editor={{...before.editor,profileVersion:'1047'}}/>);
   const current=view.container.querySelector('form')!;
