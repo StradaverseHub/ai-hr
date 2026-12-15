@@ -33,7 +33,14 @@
  * 13. The grantor's stop: a running run stops at its next planning, a card it had just prepared is declined, a waiting
  *     run's card is declined at once, and a run not yet claimed never starts. No open card is left.
  * 14. Resume: one wake is admitted once (the same key returns the same job), and one failing row never stops a tick.
- * 15. An agent's edit under acting rebuilds an undecided approval chain, and is refused once a step is decided. */
+ * 15. An agent's edit under acting rebuilds an undecided approval chain, and is refused once a step is decided.
+ * S4 follow-up (re-review of PR 501):
+ * 16. Resume back-off: a failing row is put back (1, 2, 4 ... minutes, at most an hour), a run whose grantor has no
+ *     session ends refused (grantor_unavailable) with its summary, and sixty such runs never starve a good one.
+ * 17. A stop the next claim sees first, or a finish retried after a busy close: every prepared card of the run is
+ *     declined at its finish; a card of a stopped run is refused at confirm even before that.
+ * 18. Each read and preview tied by its input answers for the company A employment it names: A's pending figure
+ *     leaves out company B's pending request, and no balance carries B's days (a fixture per such contract). */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
@@ -49,13 +56,14 @@ import {erasePersonPii} from '../core/pdpa';
 import {toolByName,type ToolContract} from '../core/tool-contract';
 import {confirmContractChange} from '../core/checkpoint/contract-path';
 import {
- AgentGrantError,AgentRunAdmissionError,admitAgentRun,agentRunHandler,cancelAgentRun,createAgent,grantAgentMandate,narrowedContext,retireAgent,
- runAgentResumeTick,type AgentPlanner,type AgentResumeDue,type PlannerDecision,type PlannerInput,
+ AGENTS,AgentGrantError,AgentRunAdmissionError,admitAgentRun,agentRunHandler,cancelAgentRun,createAgent,grantAgentMandate,narrowedContext,retireAgent,
+ runAgentResumeTick,subjectDeclaration,type AgentPlanner,type AgentResumeDue,type PlannerDecision,type PlannerInput,
 } from '../core/agent-run';
 import {EDIT_OWN_REQUEST_STEPS} from '../packs/leave/changes';
 import {runAiRetentionTick} from '../scripts/ai-retention-runner';
 import {AiDisclosureSettingRefused,setAiStrictDisclosure} from '../core/ai-sensitivity';
 import {HARNESS_SPEC} from '../core/harness/spec';
+import {bandOf} from '../core/harness/disclosure';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {observeStatements} from './helpers/statement-observer';
 import {AGENT_RUN_KIND,driveJob,enableAgentSkill,ensureAgentPrincipal,inActingStep,installAgentRunKind,seedAgent,seedAgentMandate} from './helpers/agent-run-fixture';
@@ -118,6 +126,10 @@ async function runRow(runId:string):Promise<RunRow>{
  return row;
 }
 /** Seconds from the database's clock to `runId`'s wake (negative once due; null when it is not waiting on one). */
+async function resumeFailures(runId:string):Promise<number>{
+ const [row]=await owner.client<{n:number}[]>`select resume_failures as n from app.ai_agent_run where id=${runId}::uuid`;
+ return row.n;
+}
 async function wakeInSeconds(runId:string):Promise<number|null>{
  const [row]=await owner.client<{s:number|string|null}[]>`select extract(epoch from resume_after-clock_timestamp())::float8 as s
   from app.ai_agent_run where id=${runId}::uuid`;
@@ -128,8 +140,9 @@ async function stepsOf(runId:string){
   select seq,tool,contract,state,answer,reason,review_id::text,call_digest from app.ai_agent_run_step where run_id=${runId}::uuid order by seq`;
 }
 async function reviewsOf(runId:string){
- return owner.client<{id:string;state:string;answer:string;reason:string;closed_reason:string|null;starter_user_id:string;company_id:string|null;contract:string}[]>`
-  select id::text,state::text,answer,reason,closed_reason::text,starter_user_id::text,company_id::text,contract from app.ai_change_review
+ return owner.client<{id:string;state:string;answer:string;reason:string;closed_reason:string|null;starter_user_id:string;company_id:string|null;contract:string;
+  decided_by_user_id:string|null}[]>`
+  select id::text,state::text,answer,reason,closed_reason::text,starter_user_id::text,company_id::text,contract,decided_by_user_id::text from app.ai_change_review
   where run_id=${runId}::uuid order by created_at`;
 }
 async function leaveRequests():Promise<number>{
@@ -218,7 +231,7 @@ beforeAll(async()=>{
  for(const who of [emp,leaver,eraseMe])await setReportingLine(group,{subordinateEmploymentId:who.employmentId,managerEmploymentId:hrGroup.employmentId,
   lineType:'administrative',validFrom:'2020-01-01'});
  days=[weekdayAfter(todayInKualaLumpur())];
- // One weekday for each nextDay() of the file (27 today), with room for more.
+ // One weekday for each nextDay() of the file (30 today), with room for more.
  while(days.length<36)days.push(weekdayAfter(days[days.length-1]));
  for(const year of new Set(days.map(day=>day.slice(0,4)))){
   const effectiveOn=year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01';
@@ -580,7 +593,46 @@ describe('expiry and erasure',()=>{
  });
 });
 
+type ReplyRow=Readonly<Record<string,unknown>>;
+/** The band a disclosed figure names ('{{F1}} (between 1 and 2)' gives 'between 1 and 2'). */
+function bandText(value:unknown):string{
+ const found=/^\{\{F\d+\}\} \((.+)\)$/.exec(String(value));
+ if(!found)throw Error('not a banded figure: '+String(value));
+ return found[1];
+}
+/** A banded figure's upper edge ('at least' has none). */
+function bandTop(value:unknown):number{
+ const found=/^(?:between \S+ and (\S+)|below (\S+))$/.exec(bandText(value));
+ return found?Number(found[1]??found[2]):Number.POSITIVE_INFINITY;
+}
+/** No balance of company A's employment alone comes near this (its ledger holds 20 days a leave year, for at most two);
+ * company B's employment is given 500 days, so a reply that answered for it, or added it in, shows above it. */
+const A_BALANCE_TOP=200;
+/** Every read and preview an agent skill may use whose rows are tied by its input (core/agent-run/subjects.ts), with the
+ * call naming the two-company grantor's company A employment and what its reply must show of A alone (follow-up items 4
+ * and 6). A read that ignored its input and answered for the person's other employment, or for both, fails here; a new
+ * read tied by its input fails the coverage test below until it has an entry. */
+const BY_INPUT:Readonly<Record<string,Readonly<{decision:(who:Login)=>PlannerDecision;check:(output:unknown,a:Readonly<{pending:number}>)=>void}>>>={
+ 'leave.balance':{decision:who=>read('leave.balance',{employmentId:who.employmentId}),check(output,a){
+  const annual=(output as readonly ReplyRow[]).filter(row=>row.annualLeave===true);
+  expect(annual).toHaveLength(1);
+  expect(bandText(annual[0].pending),'pending: company A\'s own requests, never B\'s with them').toBe(bandOf(a.pending));
+  expect(bandTop(annual[0].canApplyFor),'canApplyFor').toBeLessThanOrEqual(A_BALANCE_TOP);
+ }},
+ 'leave.preview_application':{decision:who=>({tool:'preview',name:'leave.preview_application',input:applyFor(who,days[0])}),check(output){
+  const value=output as ReplyRow;
+  // The preview's recorded balance before and after (availableBalance is the owner's opt-in, which the contract does not ask for).
+  for(const field of ['balanceAvailable','balanceAfter'])expect(bandTop(value[field]),field).toBeLessThanOrEqual(A_BALANCE_TOP);
+ }},
+};
+
 describe('a grantor employed in both companies (runner review item 2)',()=>{
+ it('has a two-company fixture for every read and preview tied by its input (follow-up item 6)',()=>{
+  const offered=[...new Set(AGENTS.flatMap(agent=>agent.skills.flatMap(skill=>[...skill.reads,...skill.previews])))];
+  const tied=offered.filter(name=>subjectDeclaration(name)?.rows.by==='input');
+  expect(tied.length).toBeGreaterThan(0);
+  expect(Object.keys(BY_INPUT).sort()).toEqual(tied.sort());
+ });
  it('nothing of company B reaches the planner, and B\'s employment, requests and cancellations named as inputs are refused before anything runs',async()=>{
   const dual=await login(b,'Fictional Agent Employed Twice','employee',b.companyId,b.deptA,null);
   const inB=await hireEmployee(group,{person:{id:dual.personId},companyId:companyB,departmentId:deptB,employmentType:'part_time',hiredOn:'2020-01-01'});
@@ -595,15 +647,33 @@ describe('a grantor employed in both companies (runner review item 2)',()=>{
   const [cancellationB]=await owner.db.insert(schema.leaveCancellationRequest).values({tenantId:b.tenantId,leaveRequestId:approvedB.id,
    employmentId:inB.employmentId,cancelDates:[day],requestedDays:'1.00'}).returning({id:schema.leaveCancellationRequest.id});
   const bIds=[inB.employmentId,pendingB.id,approvedB.id,cancellationB.id];
+  await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:inB.employmentId,leaveTypeId:b.annualLeaveTypeId,
+   entryType:'accrual',days:'500',effectiveOn:todayInKualaLumpur()});
   const mandateId=await mandateFor(dual),ownDay=nextDay();
   const {leaveRequestId}=await requestLeave(dual.ctx,{employmentId:dual.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:ownDay,endDate:ownDay,
    durationType:'full_day'});
 
-  // What the planner reads is company A's alone.
-  const reads=planner([read('leave.balance',{employmentId:dual.employmentId}),
-   {tool:'preview',name:'leave.preview_application',input:applyFor(dual,nextDay())}]);
+  // What the planner reads is company A's alone (follow-up items 4 and 6): each read and preview tied by its input
+  // answers for the employment it names. The figures are independent of the reads: A's pending days and B's, from the
+  // requests themselves; B's pending request would move A's pending figure into another band.
+  const pendingOf=async(employmentId:string)=>{
+   const [row]=await owner.client<{n:number}[]>`select coalesce(sum(days-coalesce(unpaid_days,0)),0)::float8 as n from public.leave_request
+    where employment_id=${employmentId}::uuid and leave_type_id=${b.annualLeaveTypeId}::uuid and status='pending'`;
+   return Number(row.n);
+  };
+  const a={pending:await pendingOf(dual.employmentId)},pendingInB=await pendingOf(inB.employmentId);
+  expect(pendingInB).toBeGreaterThan(0);
+  expect(bandOf(a.pending+pendingInB)).not.toBe(bandOf(a.pending));
+  const names=Object.keys(BY_INPUT);
+  const reads=planner(names.map(name=>BY_INPUT[name].decision(dual)));
   const seen=await runOnce(dual,mandateId,reads);
-  expect(seen.run).toMatchObject({state:'completed',steps_done:2});
+  expect(seen.run).toMatchObject({state:'completed',steps_done:names.length});
+  names.forEach((name,index)=>{
+   const last=reads.inputs[index+1]?.last;
+   if(!last||!('reply' in last)||!last.reply.ok)throw Error(name+': the planner read no reply');
+   expect(last.name).toBe(name);
+   BY_INPUT[name].check(last.reply.output,a);
+  });
   const text=JSON.stringify(reads.inputs);
   for(const id of bIds)expect(text,'company B record '+id).not.toContain(id);
 
@@ -710,6 +780,86 @@ describe('the grantor stops a run (runner review item 5)',()=>{
   expect(card).toMatchObject({state:'declined'});
   expect(await outcomeKinds(admitted.runId)).toEqual(['stopped']);
  });
+ it('a stop the next claim sees first: the card the run prepared is declined at its finish, never left open (follow-up item 2)',async()=>{
+  const mandateId=await mandateFor(emp),day=nextDay();
+  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  // The worker is lost after the step is recorded and before the run waits; the stop arrives in between. The next unit's
+  // claim refuses with 'cancelled' before it reaches the card (2c).
+  const handler=crashingHandler(planner([runIt('leave.apply',applyFor(emp,day))]),async runId=>{
+   const at=await changeStep(runId);
+   if(at.run!=='running'||at.step!=='done'||at.answer!=='ask_me')return false;
+   expect(await cancelAgentRun(emp.ctx,runId)).toEqual({state:'running',changed:true,cancelRequested:true});
+   return true;
+  });
+  expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
+  expect(await runRow(admitted.runId)).toMatchObject({state:'cancelled',outcome_reason:'cancelled',waiting_review_id:null,resume_after:null});
+  const cards=await reviewsOf(admitted.runId);
+  expect(cards).toHaveLength(1);
+  expect(cards[0]).toMatchObject({state:'declined',decided_by_user_id:emp.userId});
+  expect(await outcomeKinds(admitted.runId)).toEqual(['stopped']);
+  expect(await outcomeKinds(cards[0].id)).toEqual(['prepared']);
+ });
+ it('a stop whose finish found its card busy (55P03) and was retried: the retry declines the card (follow-up item 2)',async()=>{
+  const mandateId=await mandateFor(emp),day=nextDay();
+  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  let phase=0,release:()=>void=()=>undefined,holder:Promise<unknown>=Promise.resolve();
+  const inner=agentRunHandler(planner([runIt('leave.apply',applyFor(emp,day))]));
+  const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit)=>inner.finalize!(ctx,job,{...unit,
+   async fenceTx(tx:Tx){
+    const at=await changeStep(admitted.runId);
+    if(at.run==='running'&&at.step==='done'&&at.answer==='ask_me'){
+     if(phase===0){
+      // The run's finish is next: the stop arrives, and the card is held as a confirm holds it, so the finish's NOWAIT
+      // close answers busy and the whole finish rolls back.
+      phase=1;
+      await cancelAgentRun(emp.ctx,admitted.runId);
+      const [card]=await reviewsOf(admitted.runId);
+      const released=new Promise<void>(resolve=>{release=resolve;});
+      let held:()=>void=()=>undefined;
+      const locked=new Promise<void>(resolve=>{held=resolve;});
+      holder=owner.client.begin(async lock=>{
+       await lock`select id from app.ai_change_review where id=${card.id}::uuid for update`;
+       held();
+       await released;
+      });
+      await locked;
+     }else if(phase===1){
+      // The unit runs again: the card is free now.
+      phase=2;release();await holder;
+     }
+    }
+    await unit.fenceTx(tx);
+   }})});
+  expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
+  expect(phase).toBe(2);
+  expect(await runRow(admitted.runId)).toMatchObject({state:'cancelled',outcome_reason:'cancelled',waiting_review_id:null,resume_after:null});
+  const cards=await reviewsOf(admitted.runId);
+  expect(cards).toHaveLength(1);
+  expect(cards[0]).toMatchObject({state:'declined',decided_by_user_id:emp.userId});
+  expect(await outcomeKinds(admitted.runId)).toEqual(['stopped']);
+ });
+ it('a card of a stopped run is refused at confirm, even before the run\'s finish declines it (follow-up item 2)',async()=>{
+  const mandateId=await mandateFor(emp),day=nextDay(),before=await leaveRequests();
+  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  let confirmed:unknown=null;
+  const inner=agentRunHandler(planner([runIt('leave.apply',applyFor(emp,day))]));
+  const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit)=>inner.finalize!(ctx,job,{...unit,
+   async fenceTx(tx:Tx){
+    // The card is prepared and the run still running: the grantor stops the run, then confirms the card at once.
+    if(confirmed===null&&(await changeStep(admitted.runId)).cards>0){
+     await cancelAgentRun(emp.ctx,admitted.runId);
+     const [card]=await reviewsOf(admitted.runId);
+     confirmed=await confirmContractChange(emp.ctx,contract('leave.apply'),card.id,randomUUID(),{reason:'Fictional confirm after a stop'});
+    }
+    await unit.fenceTx(tx);
+   }})});
+  expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
+  expect(confirmed).toMatchObject({outcome:'refused',reason:'mandate_ended'});
+  const [card]=await reviewsOf(admitted.runId);
+  expect(card).toMatchObject({state:'refused',closed_reason:'mandate_ended'});
+  expect(await leaveRequests()).toBe(before);
+  expect(await runRow(admitted.runId)).toMatchObject({state:'cancelled',outcome_reason:'cancelled',waiting_review_id:null});
+ });
  it('a waiting run ends at once and its card is declined; a run not yet claimed never starts',async()=>{
   const mandateId=await mandateFor(emp),day=nextDay(),before=await leaveRequests();
   const waiting=await runOnce(emp,mandateId,planner([runIt('leave.apply',applyFor(emp,day))]));
@@ -766,7 +916,7 @@ describe('resume admission (runner review item 6)',()=>{
   expect(after.inputs[0].resumed).toMatchObject({state:'expired'});
   expect(await runRow(runId)).toMatchObject({state:'completed',resume_after:null});
  });
- it('one row that fails never stops the tick: it is listed and stays due, and the others are admitted',async()=>{
+ it('one row that fails never stops the tick: it is listed and put back by its back-off, and the others are admitted',async()=>{
   const failing=await dueRun(),fine=await dueRun();
   const warn=vi.spyOn(console,'warn').mockImplementation(()=>undefined);
   try{
@@ -778,12 +928,73 @@ describe('resume admission (runner review item 6)',()=>{
    expect(tick.admitted).toEqual([fine]);
    expect(warn).toHaveBeenCalledWith('[agent-run] resume admission failed',{runId:failing,code:'57P01'});
   }finally{warn.mockRestore();}
+  // Still waiting, next tried after a minute (its first failure), so the next tick passes it by.
   expect(await runRow(failing)).toMatchObject({state:'awaiting_human'});
-  expect(await wakeInSeconds(failing)).toBeLessThanOrEqual(0);
+  expect(await resumeFailures(failing)).toBe(1);
+  expect(await wakeInSeconds(failing)).toBeGreaterThan(50);
+  expect(await wakeInSeconds(failing)).toBeLessThanOrEqual(60);
   expect(await driveResume(fine,planner([]))).toBe('completed');
+  expect((await runAgentResumeTick(owner.client,async due=>due.runId===failing?emp.ctx:null)).admitted).toEqual([]);
+  // Its back-off over, it is admitted, and its count starts again.
+  await owner.client`update app.ai_agent_run set resume_after=clock_timestamp() where id=${failing}::uuid`;
   expect((await runAgentResumeTick(owner.client,async due=>due.runId===failing?emp.ctx:null)).admitted).toEqual([failing]);
+  expect(await resumeFailures(failing)).toBe(0);
   expect(await driveResume(failing,planner([]))).toBe('completed');
   for(const runId of [failing,fine])expect(await runRow(runId)).toMatchObject({state:'completed'});
+ });
+ it('sixty runs that cannot be admitted never starve another: the good run is admitted on the first tick (follow-up item 1)',async()=>{
+  const good=await dueRun();
+  // Sixty waiting runs due an hour before it: copies of its row (the same grantor, mandate and card), as the owner.
+  const stuck=await owner.client.begin(async tx=>{
+   await tx`select set_config('app.tenant_id',${b.tenantId},true)`;
+   const rows=await tx<{id:string}[]>`insert into app.ai_agent_run(tenant_id,id,mandate_id,mandate_version,agent_id,grantor_user_id,company_id,
+     skill_key,trigger,state,ai_generation,waiting_review_id,resume_after,operation_key)
+    select r.tenant_id,gen_random_uuid(),r.mandate_id,r.mandate_version,r.agent_id,r.grantor_user_id,r.company_id,r.skill_key,r.trigger,
+     'awaiting_human',r.ai_generation,r.waiting_review_id,clock_timestamp()-interval '1 hour',gen_random_uuid()
+    from app.ai_agent_run r cross join generate_series(1,60) where r.id=${good}::uuid returning id::text`;
+   return rows.map(row=>row.id);
+  });
+  expect(stuck).toHaveLength(60);
+  // Half throw when their grantor's session is read (a fault, put back); half have a grantor with no session (ended).
+  const throwing=new Set(stuck.slice(0,30)),gone=new Set(stuck.slice(30));
+  const sessionFor=async(due:AgentResumeDue)=>{
+   if(throwing.has(due.runId))throw Object.assign(new Error('Fictional session lookup failure'),{code:'57P01'});
+   return due.runId===good?emp.ctx:null;
+  };
+  const warn=vi.spyOn(console,'warn').mockImplementation(()=>undefined);
+  const tick=await runAgentResumeTick(owner.client,sessionFor).finally(()=>warn.mockRestore());
+  expect(tick.admitted).toEqual([good]);
+  expect([...tick.failed].sort()).toEqual([...throwing].sort());
+  expect(tick.ended).toEqual(expect.arrayContaining([...gone]));
+  expect(await jobsOf(good)).toBeGreaterThan(0);
+  // The faults: still waiting, each put back by a minute.
+  const faults=await owner.client<{state:string;failures:number;wait:number}[]>`select state,resume_failures as failures,
+   extract(epoch from resume_after-clock_timestamp())::float8 as wait from app.ai_agent_run where id=any(${[...throwing]}::uuid[])`;
+  expect(faults).toHaveLength(30);
+  for(const row of faults){expect(row.state).toBe('awaiting_human');expect(row.failures).toBe(1);expect(Number(row.wait)).toBeGreaterThan(50);}
+  // The runs whose grantor is gone: ended refused, with the reason and a summary each.
+  const endedRows=await owner.client<{state:string;reason:string;resume_after:Date|null;waiting:string|null;summaries:number}[]>`select r.state,
+   r.outcome_reason as reason,r.resume_after,r.waiting_review_id::text as waiting,(select count(*)::int from public.teras_outcome_record o
+    where o.run_id=r.id and o.outcome_kind='refused') as summaries from app.ai_agent_run r where r.id=any(${[...gone]}::uuid[])`;
+  expect(endedRows).toHaveLength(30);
+  for(const row of endedRows)expect(row).toEqual({state:'refused',reason:'grantor_unavailable',resume_after:null,waiting:null,summaries:1});
+  // The next tick reads none of them again.
+  const quiet=vi.spyOn(console,'warn').mockImplementation(()=>undefined);
+  const again=await runAgentResumeTick(owner.client,sessionFor).finally(()=>quiet.mockRestore());
+  expect([...again.admitted,...again.failed,...again.ended].filter(id=>throwing.has(id)||gone.has(id)||id===good)).toEqual([]);
+  // A fault again doubles its back-off; it never waits more than an hour.
+  const [first,capped]=[...throwing];
+  await owner.client`update app.ai_agent_run set resume_after=clock_timestamp()-interval '2 hours' where id=${first}::uuid`;
+  await owner.client`update app.ai_agent_run set resume_after=clock_timestamp()-interval '2 hours',resume_failures=10 where id=${capped}::uuid`;
+  const warnAgain=vi.spyOn(console,'warn').mockImplementation(()=>undefined);
+  try{expect([...(await runAgentResumeTick(owner.client,sessionFor)).failed].sort()).toEqual([first,capped].sort());}finally{warnAgain.mockRestore();}
+  expect(await resumeFailures(first)).toBe(2);
+  expect(await wakeInSeconds(first)).toBeGreaterThan(110);
+  expect(await wakeInSeconds(first)).toBeLessThanOrEqual(120);
+  expect(await resumeFailures(capped)).toBe(11);
+  expect(await wakeInSeconds(capped)).toBeGreaterThan(3500);
+  expect(await wakeInSeconds(capped)).toBeLessThanOrEqual(3600);
+  expect(await driveResume(good,planner([]))).toBe('completed');
  });
 });
 

@@ -109,8 +109,8 @@ export type ChangePathServer=Readonly<{
  /** The server's AI pause checks, run with the AI control check just before the write. They may take the AI-control
   * lock. Throws ChangeGuardRefusal('ai_stopped') or AiAllowanceError. */
  aiGateTx?(tx:Tx,ctx:SessionContext):Promise<void>;
- /** A mandate run's mandate now: does it still cover this contract? */
- mandateTx?(tx:Tx,ctx:SessionContext,mandateId:string,contract:string):Promise<'covers'|'outside'|'ended'>;
+ /** A mandate run's mandate now: does it still cover this contract, for this run? 'ended' also when the run was stopped. */
+ mandateTx?(tx:Tx,ctx:SessionContext,mandateId:string,contract:string,runId:string):Promise<'covers'|'outside'|'ended'>;
  /** A mandate run's record writers (slice S4): the acting definers, for a session acting for an agent. Present exactly
   * on a mandate run's server; a person run's server never has them. */
  records?:ChangeReviewActingWriters;
@@ -310,7 +310,7 @@ export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServe
    // 3. The guards again under this session, and a mandate run's mandate again.
    await guardedAgain(()=>server.guardTx(tx,ctx));
    if(record.runKind==='mandate'){
-    const now=record.mandateId&&server.mandateTx?await server.mandateTx(tx,ctx,record.mandateId,record.contract):'ended';
+    const now=record.mandateId&&server.mandateTx?await server.mandateTx(tx,ctx,record.mandateId,record.contract,record.runId):'ended';
     if(now!=='covers')throw new Refused('mandate_ended');
    }
    // 4. The owner's preview again, under the confirmer. Its digest must equal the one the record holds (prepare's for
@@ -437,7 +437,7 @@ export async function commitMandateChange<I>(ctx:SessionContext,server:ChangePat
    if(record.state!=='prepared')return settledAsAgent(record,confirmKey);
    if(locked.expired)throw new Refused('expired');
    // 3. The mandate again: still in force and covering this contract.
-   const now=record.mandateId&&server.mandateTx?await server.mandateTx(tx,ctx,record.mandateId,record.contract):'ended';
+   const now=record.mandateId&&server.mandateTx?await server.mandateTx(tx,ctx,record.mandateId,record.contract,record.runId):'ended';
    if(now!=='covers')throw new Refused('mandate_ended');
    // 4. The owner's preview again under the narrowed grantor: the same digest and subject.
    const preview=await ownerPaused(()=>steps.previewTx(tx,ctx,input));

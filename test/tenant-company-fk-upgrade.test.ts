@@ -2005,8 +2005,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.ai_change_review_redact(uuid)',app:true},
    // 9520 (AI-native rebuild S4): named agents, agent mandates, the runner's run and step records and the acting session.
    // The application calls the person-facing definers, the runner's step definers, the readers, erasure and the five
-   // acting record definers; the guards, the acting value's check, the helpers, settle, the resume scan and the triggers
-   // are private (settle and the resume scan run in the owner's own session).
+   // acting record definers; the guards, the acting value's check, the helpers, settle, the resume scan, its put-back and
+   // its end of runs without a grantor session, and the triggers are private (all of those run in the owner's own session).
    {fn:'app.ai_agent_guard()',app:false},
    {fn:'app.ai_agent_run_guard()',app:false},
    {fn:'app.ai_agent_run_step_guard()',app:false},
@@ -2028,6 +2028,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.ai_agent_run_settle(uuid,text,text)',app:false},
    {fn:'app.ai_agent_run_resume_admit(uuid)',app:true},
    {fn:'app.ai_agent_run_resume_due(integer)',app:false},
+   {fn:'app.ai_agent_run_resume_defer(uuid[],uuid[])',app:false},
+   {fn:'app.ai_agent_run_resume_unresolved(uuid[])',app:false},
+   {fn:'app.ai_agent_run_stopped(uuid)',app:true},
    {fn:'app.ai_agent_run_wake_on_review()',app:false},
    {fn:'app.ai_agent_run_mine(timestamp with time zone,uuid,integer)',app:true},
    {fn:'app.ai_agent_run_redact(uuid)',app:true},
