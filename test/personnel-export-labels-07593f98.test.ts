@@ -2,11 +2,13 @@
  * (test/performance/personnel-scale-fixture.ts: 1,000 employments in 4 companies, widened with 70 more companies of the
  * group). Every read runs as ai_hr_app under row security; the background file runs through the real kernel tick. It
  * proves, against values computed independently in SQL from the owners (profile_option, department, position,
- * business_unit) with the profile's precedence (label, description, name/title, stored value):
+ * business_unit, job_grade, cost_center) with the profile's precedence (label, description, name/title, stored value):
  *  - the existing Branch / Section / Nationality columns keep the stored code and the Label column beside them shows the
  *    System Labels label; a company-scoped label applies only to an employee of that company; an off-catalogue or
  *    inactive value keeps the stored value; a blank stays blank;
- *  - Department, Position and Business Unit Label columns show the referenced row's label;
+ *  - Department, Position, Job Grade, Business Unit and Cost Centre Label columns show the referenced row's label (a
+ *    grade's label is its name); a Cost Centre is the one the listing shows for the list day, a leaver's from their
+ *    last employed day, never a later or superseded assignment's;
  *  - golden: with and without System Labels set up, every existing heading and cell is exactly the file composed
  *    without the Label columns (the pre-07593f98 composition);
  *  - Current Page Information gets Label columns only beside the chosen System Labels columns;
@@ -63,13 +65,13 @@ import {closeAll,migrateTestDb,owner} from './harness';
 import {observeStatements,type Captured} from './helpers/statement-observer';
 import {restoreWorkforceCapabilityCatalogue,seedPersonnelScaleFixture,type PersonnelScaleFixture} from './performance/personnel-scale-fixture';
 
-const EMPLOYMENTS=1000,EXTRA_COMPANIES=70,PER_EXTRA_COMPANY=4;
+const EMPLOYMENTS=1000,EXTRA_COMPANIES=70,PER_EXTRA_COMPANY=4,LEAVERS=1,LEAVER_CODE='FV000001';
 let f:PersonnelScaleFixture;
-let tenant='';
-let otherTenant='',otherCompany='',otherDepartment='';
+let tenant='',leaver='',ownGrade='';
+let otherTenant='',otherCompany='',otherDepartment='',otherGrade='',otherEmployment='';
 
 // About 3x the worst time measured on GitHub Actions (alpha-focused-checks run 49503450590): the slowest case took
-// 10.3 s (the golden compare, two full downloads of 1,280 employees) and the seed plus clean-up hooks about 11 s together.
+// 10.3 s (the golden compare, two full downloads of 1,281 employees) and the seed plus clean-up hooks about 11 s together.
 const HOOK_MS=35_000,CASE_MS=31_000;
 
 beforeAll(async()=>{
@@ -95,6 +97,20 @@ beforeAll(async()=>{
   where e.id=x.id`;
  await owner.client`update person p set nationality=case when x.n%4=0 then 'MY' when x.n%4=1 then 'SG-X' end
   from (select id,row_number() over(order by id) as n from person where tenant_id=${tenant}::uuid) x where p.id=x.id`;
+ // A leaver of company A whose Cost Centre the listing takes from their last employed day: Cost Centre A1 until they
+ // left ten days ago, then an assignment on Cost Centre A2 that started on the leaving day and ended yesterday. Neither
+ // is in force today; the listing shows A1 (the latest one starting by the day before leaving), not A2.
+ const today=f.today,leftOn=new Date(Date.parse(today+'T00:00:00Z')-10*86_400_000).toISOString().slice(0,10);
+ const yesterday=new Date(Date.parse(today+'T00:00:00Z')-86_400_000).toISOString().slice(0,10);
+ const centres=new Map((await owner.client<{id:string;code:string}[]>`select id,code from cost_center where tenant_id=${tenant}::uuid`).map(row=>[row.code,row.id]));
+ const [{id:leaverPerson}]=await owner.client<{id:string}[]>`insert into person(tenant_id,full_name,primary_email)
+  values(${tenant}::uuid,'Fictional Leaver Person','fictional.leaver@example.invalid') returning id`;
+ [{id:leaver}]=await owner.client<{id:string}[]>`insert into employment(tenant_id,person_id,company_id,employee_code,hired_on,terminated_on)
+  values(${tenant}::uuid,${leaverPerson}::uuid,${f.companies.a}::uuid,${LEAVER_CODE},date '2021-01-04',${leftOn}::date) returning id`;
+ await owner.client`insert into assignment(tenant_id,employment_id,company_id,cost_center_id,employment_type,valid_from,valid_to) values
+  (${tenant}::uuid,${leaver}::uuid,${f.companies.a}::uuid,${centres.get('CCA1')!}::uuid,'full_time',date '2021-01-04',${leftOn}::date),
+  (${tenant}::uuid,${leaver}::uuid,${f.companies.a}::uuid,${centres.get('CCA2')!}::uuid,'full_time',${leftOn}::date,${yesterday}::date)`;
+ [{id:ownGrade}]=await owner.client<{id:string}[]>`select id from job_grade where tenant_id=${tenant}::uuid and code='12'`;
  // Another tenant with the same codes and different labels, and an organisation row of its own.
  otherTenant=randomUUID();
  await owner.client`insert into tenant(id,workos_org_id,name) values(${otherTenant}::uuid,${'org_'+otherTenant},'Fictional other tenant')`;
@@ -104,7 +120,18 @@ beforeAll(async()=>{
  await owner.client`insert into profile_option(tenant_id,category,value,label) values
   (${otherTenant}::uuid,'branch','KLHQ','Other Tenant HQ'),(${otherTenant}::uuid,'branch','JB-OLD','Other Tenant Johor'),
   (${otherTenant}::uuid,'nationality','SG-X','Other Tenant Nationality')`;
- await owner.client.unsafe('analyze public.company, public.person, public.employment, public.profile_option');
+ // Its own grade, and an employee on its own Cost Centre (same code as ours, its own label).
+ [{id:otherGrade}]=await owner.client<{id:string}[]>`insert into job_grade(tenant_id,code,name,rank)
+  values(${otherTenant}::uuid,'12','Other Tenant Grade',1) returning id`;
+ const [{id:otherCentre}]=await owner.client<{id:string}[]>`insert into cost_center(tenant_id,company_id,code,name,label)
+  values(${otherTenant}::uuid,${otherCompany}::uuid,'CCA1','Other Tenant Centre','Other Tenant Centre Label') returning id`;
+ const [{id:otherPerson}]=await owner.client<{id:string}[]>`insert into person(tenant_id,full_name,primary_email)
+  values(${otherTenant}::uuid,'Fictional Other Person','fictional.other@example.invalid') returning id`;
+ [{id:otherEmployment}]=await owner.client<{id:string}[]>`insert into employment(tenant_id,person_id,company_id,employee_code,hired_on)
+  values(${otherTenant}::uuid,${otherPerson}::uuid,${otherCompany}::uuid,'OT000001',date '2022-03-01') returning id`;
+ await owner.client`insert into assignment(tenant_id,employment_id,company_id,cost_center_id,employment_type,valid_from)
+  values(${otherTenant}::uuid,${otherEmployment}::uuid,${otherCompany}::uuid,${otherCentre}::uuid,'full_time',date '2022-03-01')`;
+ await owner.client.unsafe('analyze public.company, public.person, public.employment, public.assignment, public.profile_option');
 },HOOK_MS);
 afterAll(async()=>{try{await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},HOOK_MS);
 
@@ -122,6 +149,10 @@ async function setUpSystemLabels(){
  await owner.client`update business_unit set label='Unit label '||code where tenant_id=${tenant}::uuid and code like '%1'`;
  await owner.client`update position set description=title||' (described)' where tenant_id=${tenant}::uuid and title='Fictional role 3' and label is null`;
  await owner.client`update department set description='Described '||name where tenant_id=${tenant}::uuid and label is null and name like '% department 1'`;
+ // Cost Centres: a label on half of them (the profile shows the label, else the name the listing prints). Job Grades:
+ // a description on two; a grade's label is its name, so the description never shows.
+ await owner.client`update cost_center set label='Centre label '||code where tenant_id=${tenant}::uuid and code like '%1'`;
+ await owner.client`update job_grade set description='Grade band '||code where tenant_id=${tenant}::uuid and code in ('12','13')`;
 }
 
 function as(ctx:SessionContext,scope:readonly string[]=[]){state.session=ctx;state.cookies=scope.length?{company_scope:scope.join(',')}:{};}
@@ -191,8 +222,8 @@ function expectSameRows(label:string,actual:readonly unknown[][],expected:readon
  expect(differing,label+' cells').toEqual([]);
 }
 /** The headings of the System Labels columns an English All Employee Details file can hold (listing, then detail). */
-const SYSTEM_LABEL_HEADINGS=new Set(['Department','Position','Business Unit','Salutation','Nationality','Religion','Race','State',
- 'Country','Division','Branch','Region','Line','Section','Team','Base','Category']);
+const SYSTEM_LABEL_HEADINGS=new Set(['Department','Position','Job Grade','Business Unit','Cost Centre','Salutation','Nationality',
+ 'Religion','Race','State','Country','Division','Branch','Region','Line','Section','Team','Base','Category']);
 /** Each System Labels column is followed by its Label column, and only those are. */
 function expectLabelColumnsBeside(file:Sheet,label:string){
  const labelled=labelColumns(file).map(index=>file.headers[index-1]);
@@ -200,7 +231,7 @@ function expectLabelColumnsBeside(file:Sheet,label:string){
  file.headers.forEach((heading,index)=>{
   if(SYSTEM_LABEL_HEADINGS.has(heading))expect(file.headers[index+1],`${label}: after ${heading}`).toBe(`${heading} Label`);
  });
- expect(labelled,label).toEqual(expect.arrayContaining(['Department','Position','Business Unit','Nationality','Branch','Section']));
+ expect(labelled,label).toEqual(expect.arrayContaining(['Department','Position','Job Grade','Business Unit','Cost Centre','Nationality','Branch','Section']));
  return labelled;
 }
 const isLabelStatement=(statement:Captured)=>/from profile_option o\b/.test(statement.sql)||/'department' as owner/.test(statement.sql);
@@ -225,7 +256,13 @@ async function expectedOrganisationLabels(){
   select 'position',coalesce(nullif(btrim(label),''),title),coalesce(nullif(btrim(label),''),nullif(btrim(description),''),title)
   from position where tenant_id=${tenant}::uuid
   union all
-  select 'businessUnit',name,coalesce(nullif(btrim(label),''),name) from business_unit where tenant_id=${tenant}::uuid`;
+  select 'businessUnit',name,coalesce(nullif(btrim(label),''),name) from business_unit where tenant_id=${tenant}::uuid
+  union all
+  -- core/read.ts listJobGrades passes label: name, so the label is the name (then description, then code).
+  select 'jobGrade',name,coalesce(nullif(btrim(name),''),nullif(btrim(description),''),code) from job_grade where tenant_id=${tenant}::uuid
+  union all
+  -- core/admin.ts listCostCenters passes code, name and label: the label, else the name, else the code.
+  select 'costCenter',name,coalesce(nullif(btrim(label),''),nullif(btrim(name),''),code) from cost_center where tenant_id=${tenant}::uuid`;
  const map=new Map<string,string>();
  for(const row of rows){
   const key=`${row.kind}|${row.shown}`;
@@ -262,7 +299,8 @@ async function expectLabels(file:Sheet,label:string){
   }).slice(0,3);
   expect(wrong,`${label}: ${heading} Label`).toEqual([]);
  }
- for(const [heading,kind] of [['Department','department'],['Position','position'],['Business Unit','businessUnit']] as const){
+ for(const [heading,kind] of [['Department','department'],['Position','position'],['Job Grade','jobGrade'],['Business Unit','businessUnit'],
+  ['Cost Centre','costCenter']] as const){
   const shown=column(file,heading),labels=column(file,`${heading} Label`);
   const wrong=shown.flatMap((text,index)=>{const want=org(kind,text);return want!==undefined&&labels[index]===want?[]:[{text,label:labels[index],want}];}).slice(0,3);
   expect(wrong,`${label}: ${heading} Label`).toEqual([]);
@@ -283,8 +321,8 @@ describe('07593f98 Personnel export Label columns',()=>{
   expectSameRows('without System Labels',withoutLabels(before),composed.rows);
   // Every System Labels column has its Label column right after it, and nothing else does.
   const labelled=expectLabelColumnsBeside(before,'without System Labels');
-  expect(labelled.slice(0,3)).toEqual(['Department','Position','Business Unit']);
-  expect(before.rows.length-1).toBe(EMPLOYMENTS+EXTRA_COMPANIES*PER_EXTRA_COMPANY);
+  expect(labelled.slice(0,5)).toEqual(['Department','Position','Job Grade','Business Unit','Cost Centre']);
+  expect(before.rows.length-1).toBe(EMPLOYMENTS+EXTRA_COMPANIES*PER_EXTRA_COMPANY+LEAVERS);
   await expectLabels(before,'without System Labels');
 
   await setUpSystemLabels();
@@ -319,31 +357,52 @@ describe('07593f98 Personnel export Label columns',()=>{
   // A department with a description and no label: the profile shows the description, so the Label column does too.
   expect(new Set(column(after,'Department Label'))).toContain('Described Fictional A department 1');
   expect(new Set(column(after,'Department'))).toContain('Fictional A department 1');
+  // Cost Centre: the label where one is set up, the name (what the column prints) where none is.
+  const centre=column(after,'Cost Centre'),centreLabel=column(after,'Cost Centre Label');
+  expect(new Set(centreLabel)).toContain('Centre label CCA1');
+  expect(new Set(centreLabel)).toContain('Fictional cost A2');
+  expect(new Set(centre)).not.toContain('Centre label CCA1');
+  expect(centreLabel.filter((text,index)=>text!==centre[index]).length).toBeGreaterThan(100);
+  // The leaver: the Cost Centre of their last employed day, not the assignment that started on the leaving day.
+  expect([centre[at(LEAVER_CODE)],centreLabel[at(LEAVER_CODE)]]).toEqual(['Fictional cost A1','Centre label CCA1']);
+  // Job Grade: its label is its name, so the Label column repeats the column, and a grade's description never shows.
+  expect(column(after,'Job Grade Label')).toEqual(column(after,'Job Grade'));
+  expect(new Set(column(after,'Job Grade'))).toContain('Grade 12');
+  expect(JSON.stringify(after.rows)).not.toMatch(/Grade band/);
   // Never another tenant's label.
   expect(JSON.stringify(after.rows)).not.toMatch(/Other Tenant/);
  },CASE_MS);
 
  it('Current Page Information adds Label columns only beside the chosen System Labels columns',async()=>{
   as(f.admin);
-  const chosen=sheet(await synchronous({cols:'code,name,department,company,businessUnit',page:'0',size:'50'},'page'));
-  expect(chosen.headers).toEqual(['Emp ID','Full Name','Department','Department Label','Company','Business Unit','Business Unit Label']);
+  const chosen=sheet(await synchronous({cols:'code,name,department,company,businessUnit,jobGrade,costCenter',page:'0',size:'50'},'page'));
+  expect(chosen.headers).toEqual(['Emp ID','Full Name','Department','Department Label','Company','Business Unit','Business Unit Label',
+   'Job Grade','Job Grade Label','Cost Centre','Cost Centre Label']);
   // The first page (page 0) lists the drafts first, then 50 employees; every row has its labels (a draft's are blank).
   const org=await expectedOrganisationLabels();
   const department=column(chosen,'Department'),departmentLabel=column(chosen,'Department Label');
   const unit=column(chosen,'Business Unit'),unitLabel=column(chosen,'Business Unit Label');
   expect(department.length).toBeGreaterThan(40);
+  const grade=column(chosen,'Job Grade'),gradeLabel=column(chosen,'Job Grade Label');
+  const centre=column(chosen,'Cost Centre'),centreLabel=column(chosen,'Cost Centre Label');
   for(let index=0;index<department.length;index++){
    const wantDepartment=org('department',department[index]??''),wantUnit=org('businessUnit',unit[index]??'');
+   const wantGrade=org('jobGrade',grade[index]??''),wantCentre=org('costCenter',centre[index]??'');
    expect(wantDepartment,String(department[index])).toBeDefined();
    expect(wantUnit,String(unit[index])).toBeDefined();
+   expect(wantGrade,String(grade[index])).toBeDefined();
+   expect(wantCentre,String(centre[index])).toBeDefined();
    expect(departmentLabel[index]??'',String(index)).toBe(wantDepartment);
    expect(unitLabel[index]??'',String(index)).toBe(wantUnit);
+   expect(gradeLabel[index]??'',String(index)).toBe(wantGrade);
+   expect(centreLabel[index]??'',String(index)).toBe(wantCentre);
   }
+  expect(centreLabel.filter((text,index)=>text&&text!==centre[index]).length).toBeGreaterThan(5);
   expect(sheet(await synchronous({cols:'code,name,joinDate',page:'0',size:'50'},'page')).headers).toEqual(['Emp ID','Full Name','Join Date']);
   // The page file's own cells are unchanged by the Label columns.
   state.labelsOff=true;
   let composed:Sheet;
-  try{composed=sheet(await synchronous({cols:'code,name,department,company,businessUnit',page:'0',size:'50'},'page'));}finally{state.labelsOff=false;}
+  try{composed=sheet(await synchronous({cols:'code,name,department,company,businessUnit,jobGrade,costCenter',page:'0',size:'50'},'page'));}finally{state.labelsOff=false;}
   expectSameRows('current page',withoutLabels(chosen),composed.rows);
  },CASE_MS);
 
@@ -382,9 +441,12 @@ describe('07593f98 Personnel export Label columns',()=>{
   expect(rows[2]).toBeGreaterThan(rows[1]);
   const shapes=[one,company,all].map(run=>labelStatements(run.statements));
   expect(shapes[0]).toHaveLength(2);
+  // The Job Grade and Cost Centre rows are in the same second statement, not statements of their own.
+  expect(shapes[0][1]).toMatch(/from job_grade g/);
+  expect(shapes[0][1]).toMatch(/join cost_center cc/);
   expect(shapes[1]).toEqual(shapes[0]);
   expect(shapes[2]).toEqual(shapes[0]);
-  // One bind list per array whatever its length: the same parameter count for 1 and for 1,280 employees.
+  // One bind list per array whatever its length: the same parameter count for 1 and for 1,281 employees.
   const params=[one,company,all].map(run=>run.statements.filter(isLabelStatement).map(statement=>statement.params.length));
   expect(params[1]).toEqual(params[0]);
   expect(params[2]).toEqual(params[0]);
@@ -393,9 +455,10 @@ describe('07593f98 Personnel export Label columns',()=>{
  },CASE_MS);
 
  it('never reads another tenant\'s labels or organisation rows, even when asked for them',async()=>{
-  const labels=await withTenant(f.admin,tx=>readPersonnelExportLabelsTx(f.admin,tx,{
-   companyIds:[otherCompany],categories:['branch','nationality'],orgIds:{department:[otherDepartment],position:[],business_unit:[]},
+  const read=(orgIds:Parameters<typeof readPersonnelExportLabelsTx>[2]['orgIds'])=>withTenant(f.admin,tx=>readPersonnelExportLabelsTx(f.admin,tx,{
+   asOf:f.today,companyIds:[otherCompany],categories:['branch','nationality'],orgIds,
   }));
+  const labels=await read({department:[otherDepartment],position:[],business_unit:[],job_grade:[otherGrade],cost_center:[otherEmployment]});
   const shown=[...labels.options.values()].map(option=>option.label);
   expect(shown).not.toContain('Other Tenant HQ');
   expect(shown).not.toContain('Other Tenant Johor');
@@ -403,5 +466,10 @@ describe('07593f98 Personnel export Label columns',()=>{
   expect([...labels.orgs.values()]).toEqual([]);
   // Its own tenant's unscoped labels are the only ones a foreign company id can reach.
   expect(shown.sort()).toEqual(['Kuala Lumpur Headquarters','Malaysian']);
+  // The same read with its own tenant's grade and leaver finds them: the empty answer above is isolation, not a miss.
+  const own=await read({department:[],position:[],business_unit:[],job_grade:[ownGrade,otherGrade],cost_center:[leaver,otherEmployment]});
+  expect([...own.orgs.values()].map(row=>[row.name,row.label,row.listed??null]).sort()).toEqual([
+   ['Fictional cost A1','Centre label CCA1','Fictional cost A1'],['Grade 12','Grade 12',null],
+  ]);
  });
 });

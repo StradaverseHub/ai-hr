@@ -17,6 +17,8 @@ import type { MasterCell } from '../lib/employee-master-report';
 
 const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b';
 const DEPT = '00000000-0000-4000-8000-0000000000d1', POS = '00000000-0000-4000-8000-0000000000e1', BU = '00000000-0000-4000-8000-0000000000f1';
+const GRADE = '00000000-0000-4000-8000-0000000000a1';
+const EMP1 = '00000000-0000-4000-8000-000000000101', EMP2 = '00000000-0000-4000-8000-000000000102', EMP3 = '00000000-0000-4000-8000-000000000103';
 const text: PersonnelSheetText = {
   list: (key) => `list.${key}`, status: (status) => `status.${status}`, labelColumn: (field) => `${field} Label`,
 };
@@ -48,6 +50,7 @@ describe('07593f98 which exported columns come from System Labels', () => {
       'employment.organisation_assignment.businessunitname': 'business_unit',
       'employment.organisation_assignment.departmentname': 'department',
       'employment.organisation_assignment.positionname': 'position',
+      'employment.organisation_assignment.gradename': 'job_grade',
       'employment.additional_organisation_labels.orgdivision': 'division',
       'employment.additional_organisation_labels.orgbranch': 'branch',
       'employment.additional_organisation_labels.orgregion': 'region',
@@ -63,9 +66,12 @@ describe('07593f98 which exported columns come from System Labels', () => {
       expect(personnelDetailLabelSource(field(id)), id).toBeNull();
   });
 
-  it('marks the Department, Position and Business Unit listing columns', () => {
+  it('marks the Department, Position, Job Grade, Business Unit and Cost Centre listing columns', () => {
     expect(EMPLOYEE_COLUMN_KEYS.filter((key) => PERSONNEL_LISTING_LABEL_SOURCES[key]))
-      .toEqual(['department', 'position', 'businessUnit']);
+      .toEqual(['department', 'position', 'jobGrade', 'businessUnit', 'costCenter']);
+    // A Cost Centre is found by the employment (the listing row carries its name only); a Job Grade by its identity.
+    expect(PERSONNEL_LISTING_LABEL_SOURCES.costCenter).toEqual({ kind: 'org', owner: 'cost_center' });
+    expect(PERSONNEL_LISTING_LABEL_SOURCES.jobGrade).toEqual({ kind: 'org', owner: 'job_grade' });
   });
 });
 
@@ -79,6 +85,11 @@ describe('07593f98 the label an employee\'s value shows', () => {
     { owner: 'department', id: DEPT, name: 'D-FIN', code: 'D-FIN', label: 'Finance', description: 'Finance and accounts', title: null },
     { owner: 'position', id: POS, name: null, code: 'Clerk', label: null, description: null, title: 'Clerk' },
     { owner: 'business_unit', id: BU, name: 'Fictional Retail Unit', code: 'BU-R', label: 'Retail', description: null, title: null },
+    // core/read.ts listJobGrades: a grade's label is its name.
+    { owner: 'job_grade', id: GRADE, name: 'Senior Executive', code: 'G5', label: 'Senior Executive', description: 'Band five', title: null },
+    // Cost Centres, keyed by employment, each with the name found for that employment's assignment.
+    { owner: 'cost_center', id: EMP1, name: 'Fictional Finance Centre', code: 'CC-FIN', label: 'Finance CC', description: null, title: null, listed: 'Fictional Finance Centre' },
+    { owner: 'cost_center', id: EMP2, name: 'Fictional Sales Centre', code: 'CC-SAL', label: null, description: null, title: null, listed: 'Fictional Sales Centre' },
   ]);
 
   it('is the System Labels label, falling back like the profile: label, then description, then the stored value', () => {
@@ -111,28 +122,50 @@ describe('07593f98 the label an employee\'s value shows', () => {
     expect(personnelOrgLabel(labels, 'business_unit', null, 'Fictional Retail Unit')).toBe('Fictional Retail Unit');
     expect(personnelOrgLabel(labels, 'business_unit', null, null)).toBeNull();
   });
+
+  it('reads a Job Grade by its identity: its label is its name, the text the listing already prints', () => {
+    expect(personnelOrgLabel(labels, 'job_grade', GRADE, 'Senior Executive')).toBe('Senior Executive');
+    expect(personnelOrgLabel(labels, 'job_grade', null, 'Senior Executive')).toBe('Senior Executive');
+    expect(personnelOrgLabel(labels, 'job_grade', null, null)).toBeNull();
+  });
+
+  it('reads a Cost Centre by the employment: its label, else its name, and never another row\'s label', () => {
+    expect(personnelOrgLabel(labels, 'cost_center', EMP1, 'Fictional Finance Centre')).toBe('Finance CC');
+    // No label configured: the profile shows the name, which is what the listing prints.
+    expect(personnelOrgLabel(labels, 'cost_center', EMP2, 'Fictional Sales Centre')).toBe('Fictional Sales Centre');
+    // The employment's Cost Centre was not found (none, or not readable): the exported text.
+    expect(personnelOrgLabel(labels, 'cost_center', EMP3, 'Fictional Other Centre')).toBe('Fictional Other Centre');
+    expect(personnelOrgLabel(labels, 'cost_center', EMP3, null)).toBeNull();
+    // Found under another name than the row shows (the assignment changed between the reads): the exported text.
+    expect(personnelOrgLabel(labels, 'cost_center', EMP1, 'Fictional Moved Centre')).toBe('Fictional Moved Centre');
+    expect(personnelOrgLabel(labels, 'cost_center', EMP1, null)).toBeNull();
+    // An employment id is not a grade, and a grade id is not an employment.
+    expect(personnelOrgLabel(labels, 'job_grade', EMP1, 'Shown')).toBe('Shown');
+    expect(personnelOrgLabel(labels, 'cost_center', GRADE, 'Shown')).toBe('Shown');
+  });
 });
 
 describe('07593f98 the one read an export needs', () => {
   it('asks once for every printed category, every exported company and every referenced organisation row', () => {
-    const sources = personnelLabelSources(['code', 'department', 'businessUnit'],
+    const sources = personnelLabelSources(['code', 'department', 'businessUnit', 'costCenter', 'jobGrade'],
       [field('employment.additional_organisation_labels.orgbranch'), field('profile.personal_details.nationality'),
         field('employment.additional_organisation_labels.orgbranch'), field('profile.personal_details.gender')]);
     const rows = [
-      { companyId: B, departmentId: DEPT, positionId: POS, businessUnitId: BU },
-      { companyId: A, departmentId: DEPT, positionId: null, businessUnitId: null },
-      { companyId: B, departmentId: null },
+      { companyId: B, employmentId: EMP2, departmentId: DEPT, positionId: POS, businessUnitId: BU, jobGradeId: GRADE },
+      { companyId: A, employmentId: EMP1, departmentId: DEPT, positionId: null, businessUnitId: null, jobGradeId: GRADE },
+      { companyId: B, employmentId: EMP3, departmentId: null, jobGradeId: null },
+      // A draft: no employment, so no Cost Centre to find.
       { companyId: null },
     ];
-    expect(personnelLabelRequest(sources, rows)).toEqual({
-      companyIds: [A, B].sort(), categories: ['branch', 'nationality'],
-      // Position is not printed, so none of its rows is read.
-      orgIds: { department: [DEPT], position: [], business_unit: [BU] },
+    expect(personnelLabelRequest(sources, rows, '2026-12-15')).toEqual({
+      asOf: '2026-12-15', companyIds: [A, B].sort(), categories: ['branch', 'nationality'],
+      // Position is not printed, so none of its rows is read. Cost Centres are asked for by employment.
+      orgIds: { department: [DEPT], position: [], business_unit: [BU], cost_center: [EMP1, EMP2, EMP3], job_grade: [GRADE] },
     });
-    expect(personnelLabelRequest(personnelLabelSources(['code', 'name'], []), rows)).toBeNull();
-    expect(personnelLabelRequest(sources, [])).toBeNull();
-    expect(personnelLabelRequest(personnelLabelSources(['code'], [field('profile.personal_details.race')]), rows))
-      .toEqual({ companyIds: [A, B].sort(), categories: ['race'], orgIds: null });
+    expect(personnelLabelRequest(personnelLabelSources(['code', 'name'], []), rows, '2026-12-15')).toBeNull();
+    expect(personnelLabelRequest(sources, [], '2026-12-15')).toBeNull();
+    expect(personnelLabelRequest(personnelLabelSources(['code'], [field('profile.personal_details.race')]), rows, '2026-12-15'))
+      .toEqual({ asOf: '2026-12-15', companyIds: [A, B].sort(), categories: ['race'], orgIds: null });
   });
 });
 
@@ -164,6 +197,26 @@ describe('07593f98 the file layout', () => {
     // Golden: without the Label columns, exactly the headings the file had before 07593f98.
     expect(layout.filter((column) => column.kind === 'base' || column.kind === 'detail').map((column) => column.header))
       .toEqual([...headers, ...detail.map((column) => column.label)]);
+  });
+
+  it('fills the Job Grade and Cost Centre Label cells beside their columns', () => {
+    const chosen = ['code', 'jobGrade', 'costCenter'] as const;
+    const layout = personnelSheetColumns([...chosen], personnelBaseHeaders([...chosen], text), [], text.labelColumn);
+    expect(layout.map((column) => column.header)).toEqual([
+      'list.colCode', 'list.colJobGrade', 'list.colJobGrade Label', 'list.colCostCenter', 'list.colCostCenter Label',
+    ]);
+    const found = personnelExportLabels([], [
+      { owner: 'job_grade', id: GRADE, name: 'Senior Executive', code: 'G5', label: 'Senior Executive', description: null, title: null },
+      { owner: 'cost_center', id: EMP1, name: 'Fictional Finance Centre', code: 'CC-FIN', label: 'Finance CC', description: null, title: null, listed: 'Fictional Finance Centre' },
+    ]);
+    const graded = { ...row, employmentId: EMP1, jobGrade: 'Senior Executive', jobGradeId: GRADE, costCenter: 'Fictional Finance Centre' } as unknown as EmployeeListRow;
+    const base = personnelBaseCells(graded, [...chosen], text, '2026-12-15');
+    expect(personnelSheetRow(layout, base, graded, undefined, found))
+      .toEqual(['FX-1', 'Senior Executive', 'Senior Executive', 'Fictional Finance Centre', 'Finance CC']);
+    // Without a grade or a Cost Centre the Label cells are as blank as their columns.
+    const bare = { ...row, employmentId: EMP2 } as unknown as EmployeeListRow;
+    expect(personnelSheetRow(layout, personnelBaseCells(bare, [...chosen], text, '2026-12-15'), bare, undefined, found))
+      .toEqual(['FX-1', '', '', '', '']);
   });
 
   it('never drops a Label column, even where a detail heading reads like one', () => {
