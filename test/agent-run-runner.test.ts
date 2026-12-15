@@ -621,7 +621,8 @@ const BY_INPUT:Readonly<Record<string,Readonly<{decision:(who:Login)=>PlannerDec
  }},
  'leave.preview_application':{decision:who=>({tool:'preview',name:'leave.preview_application',input:applyFor(who,days[0])}),check(output){
   const value=output as ReplyRow;
-  for(const field of ['balanceAvailable','availableBalance'])expect(bandTop(value[field]),field).toBeLessThanOrEqual(A_BALANCE_TOP);
+  // The preview's recorded balance before and after (availableBalance is the owner's opt-in, which the contract does not ask for).
+  for(const field of ['balanceAvailable','balanceAfter'])expect(bandTop(value[field]),field).toBeLessThanOrEqual(A_BALANCE_TOP);
  }},
 };
 

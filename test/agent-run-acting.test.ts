@@ -281,6 +281,10 @@ describe('decision and control tables refuse an acting session (the triggers the
  const NOT_A_DECISION:Readonly<Record<string,string>>={
   'app.ai_change_review':'The checkpoint record itself: 9510 and 9520 definers own every write (prepare_acting, commit_acting, the person paths that '
    +'refuse an acting session), and the application role has no direct write.',
+  'app.recruitment_survey_invitation':'A survey link\'s private row (digest, e-mail, company, expiry). Its outcome copies the application\'s, which '
+   +'is decided on recruitment_application_event (guarded); 5874 keeps it owner-only, so the application role has no access.',
+  'tenant':'The customer workspace row. Its closure_approved_at is an operator\'s act through the operator console, not an HR decision, and the '
+   +'application role has had no insert, update or delete on it since 0313.',
  };
  it('guards every table that looks like a decision (schema scan), or lists it with the reason it is not one',async()=>{
   // A table looks like a decision by its name; by a decider column (…_by, reviewed_by, decision, approval_status); by a
@@ -307,6 +311,10 @@ describe('decision and control tables refuse an acting session (the triggers the
   for(const rel of Object.keys(NOT_A_DECISION)){
    expect(candidates.some(row=>row.rel===rel),rel+' no longer looks like a decision: drop it from the list').toBe(true);
    expect(guarded.has(rel),rel+' is guarded: drop it from the list').toBe(false);
+   // Each listed table is one the application role cannot write directly, which every reason above relies on.
+   const [rights]=await owner.client<{writes:boolean}[]>`select has_any_column_privilege('ai_hr_app',${rel}::regclass,'INSERT')
+    or has_any_column_privilege('ai_hr_app',${rel}::regclass,'UPDATE') or has_table_privilege('ai_hr_app',${rel}::regclass,'DELETE') as writes`;
+   expect(rights.writes,rel+': the application role writes it directly').toBe(false);
   }
  });
  it('refuses every write to a decision table, and only a deciding write to the leave and posting rows an agent\'s leave changes write',async()=>{
