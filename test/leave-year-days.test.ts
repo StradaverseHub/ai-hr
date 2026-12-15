@@ -6,7 +6,7 @@
 import {describe,expect,it} from 'vitest';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {addCalendarDays,calendarDaysBetween,isoWeekdayOf} from '../lib/hr-date-calendar';
-import {bookableWeekdays,giveBackWeekdays,leaveYearOf,leaveYearWeekdays,ledgerYears,weekdayFrom} from './helpers/leave-year-days';
+import {bookableWeek,bookableWeekdays,giveBackWeekdays,leaveYearOf,leaveYearWeekdays,ledgerYears,weekdayFrom} from './helpers/leave-year-days';
 
 const first=`${leaveYearOf(todayInKualaLumpur())}-01-01`;
 const sweep=Array.from({length:calendarDaysBetween(first,`${Number(first.slice(0,4))+2}-01-01`)},(_,index)=>addCalendarDays(first,index));
@@ -66,6 +66,27 @@ describe('leave fixture days on every date',()=>{
   expect(isoWeekdayOf(saturday)).toBe(6);
   expect(()=>bookableWeekdays(1,{today:saturday,fromToday:true})).toThrow('remain in its leave year');
   expect(bookableWeekdays(1,{today:saturday})).toEqual([weekdayFrom(saturday,-1)]);
+ });
+
+ it('books a Monday-based week of today\'s leave year: the first one after today, else the latest from today back',()=>{
+  for(const today of sweep){
+   const year=leaveYearOf(today),nextMonday=addCalendarDays(today,8-isoWeekdayOf(today));
+   for(const length of [3,4]){
+    const days=bookableWeek(length,{today});
+    // Adjacent calendar days from a Monday, so no weekend inside, all in today's leave year.
+    expect(days.map(isoWeekdayOf),today).toEqual([1,2,3,4].slice(0,length));
+    expect(days.every((day,index)=>index===0||day===addCalendarDays(days[index-1],1)),today).toBe(true);
+    expect(days.every(day=>leaveYearOf(day)===year),today).toBe(true);
+    // Next week when it lies in the leave year; otherwise this week or an earlier one, never a later one.
+    if(leaveYearOf(addCalendarDays(nextMonday,length-1))===year)expect(days[0],today).toBe(nextMonday);
+    else expect(days[0]<=today,today).toBe(true);
+    // A day to keep clear moves the week; the week found never holds it.
+    const clear=bookableWeek(length,{today,except:[days[1]]});
+    expect(clear.includes(days[1]),today).toBe(false);
+    expect(clear.every(day=>leaveYearOf(day)===year)&&isoWeekdayOf(clear[0])===1,today).toBe(true);
+   }
+  }
+  expect(()=>bookableWeek(6)).toThrow('1 to 5 weekdays');
  });
 
  it('gives back only weekdays strictly after today, consecutive, and books a later leave year only at the year\'s end',()=>{

@@ -60,6 +60,21 @@ export function bookableWeekdays(count:number,{today=todayInKualaLumpur(),except
  return days;
 }
 
+/**
+ * `length` (1 to 5) adjacent weekdays from a Monday, for a person's own application over several days with no weekend
+ * inside it: the first such week after today that lies in today's leave year with none of its days in `except`, else
+ * the latest one that starts on or before today (in the leave year's last weeks, when the weeks ahead are next year's).
+ */
+export function bookableWeek(length:number,{today=todayInKualaLumpur(),except=[]}:{today?:string;except?:readonly string[]}={}):string[]{
+ if(!Number.isInteger(length)||length<1||length>5)throw new Error(`A week has 1 to 5 weekdays, not ${length}.`);
+ const year=leaveYearOf(today),week=(monday:string)=>Array.from({length},(_,index)=>addCalendarDays(monday,index));
+ const fits=(days:string[])=>days.every(day=>leaveYearOf(day)===year&&!except.includes(day));
+ let monday=addCalendarDays(today,8-isoWeekdayOf(today));
+ for(;leaveYearOf(monday)===year;monday=addCalendarDays(monday,7))if(fits(week(monday)))return week(monday);
+ for(monday=addCalendarDays(today,1-isoWeekdayOf(today));leaveYearOf(addCalendarDays(monday,4))>=year;monday=addCalendarDays(monday,-7))if(fits(week(monday)))return week(monday);
+ throw new Error(`The leave year of ${today} has no week of ${length} weekdays clear of ${except.join(', ')}.`);
+}
+
 /** The first `count` weekdays after today: days a person can still give back. They may lie in the next leave year. */
 export function giveBackWeekdays(count:number,today:string=todayInKualaLumpur()):string[]{
  const days=[weekdayFrom(today,1)];
