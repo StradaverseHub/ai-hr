@@ -2070,6 +2070,15 @@ async function writePersonProfile(
       }
     }
     await tx.update(person).set({ ...after, ...profileSet }).where(eq(person.id, p.personId));
+    // Board f9b437f4 revision 3 — SOCSO and EIS on Auto decide Malaysian or Non-Malaysian from the Nationality, so a
+    // changed Nationality marks every processed run of the person that is not closed Reprocess Required (category
+    // statutory), as a changed Permanent Resident tick does on the statutory row. Every Nationality writer comes through
+    // here (Personnel, ESS direct and approved changes, the section and employee imports, Lifecycle). Closed runs are
+    // never marked; a saver who cannot administer the run's payroll leaves it pending for the next payroll refresh.
+    if ('nationality' in profileSet && (profileSet.nationality ?? '') !== (before.nationality ?? '').trim()) {
+      const { markRunsAffectedByEmploymentChangeTx } = await import('../packs/payroll/service');
+      await markRunsAffectedByEmploymentChangeTx(tx, ctx, { personId: p.personId, category: 'statutory', from: null });
+    }
     // 23ad620e — the emergency block routes into the per-person register (highest-priority row), in this
     // same transaction so the profile save and the contact can never half-apply. Presence semantics are
     // unchanged: a form that omits the block passes nothing and the contact is left alone.
