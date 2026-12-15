@@ -384,8 +384,19 @@ The leave's own effective dates stay with the leave owner.
 **How it replaces today's tables without losing history.**
 
 - No row is copied, moved or deleted. The old tables keep their history and stay readable.
-- From S3b, converted kinds stop preparing on the old store and stop issuing signed proposals. Old pending rows can
-  still be confirmed until they expire. Their confirm code is removed in a later release, once none remain.
+- From S3b, converted kinds stop preparing on the old store and stop issuing signed proposals in the chat. Old pending
+  rows can still be confirmed until they expire. Their confirm code is removed in a later release, once none remain.
+- Amended at the S3b review: the module-action pages `/assistant/leave` and `/assistant/approvals` keep preparing on the
+  old stores until a later release. Their browser handlers still prepare old-store reviews for a leave application
+  (`core/assistant-actions/own-leave-browser.ts`, `prepareOwnLeaveReviewTx`), a pending withdrawal
+  (`leaveCancellation` in `core/assistant-actions/module-action-server.ts`) and an assigned decision
+  (`assignedDecision`, `prepareLeaveDecisionReview`). S3b leaves those routes in place. A change confirmed on both a
+  page review and a chat card is refused the second time by the owner's own checks: a decision by the reviewed
+  digest's request and step versions and the pending-step check; a withdrawal because the request is no longer
+  pending; an application by the old review's available-balance recheck (`own-leave-store.ts`) and the card's digest,
+  which both move once the first application reserves its days, and, on a leave type that restricts duplicate
+  applications, by `DuplicateLeaveApplicationError` (`core/leave.ts`). Moving these pages to the checkpoint is a later
+  release's.
 - 9510 restates `app.assistant_action_outcome_summary` (0674) with a second arm over the new record, so Outcomes and
   learning read both. The restatement first checks the current function body's hash and refuses on drift.
 - The outcome record (ADR-0170 §3.11) points to the review by run id. Nothing is copied.
@@ -1741,14 +1752,24 @@ What was built for S3b, and where it differs from the S3 addendum above (section
   re-review items are folded into 9510 and `core/checkpoint` there. S3b edits neither and has no approver card in phase
   0; it adds the missing test (`test/checkpoint-path.test.ts`): with the server's AI gate refusing, or the AI Centre
   stopped, the approver's preview is not kept.
+- **Review fixes to the `leave.apply` preview** (`packs/leave/changes.ts`). A card that the Leave owner could only
+  refuse is not drawn: a later leave year than today's for anyone but an administrator (the owner's
+  `LeaveYearNotOpenError`), and days the available balance does not cover, as the old candidate did, are refused at
+  birth with `use_leave_page` and the filled-in Request Leave form's link. The balance figures are kept for the card
+  only where the leave type's employee view shows the available balance (`ess_view_config`, `resolveEssView`); the
+  card shows the available balance after, never the raw ledger figure. The digest still covers the hidden figures, so
+  a moved balance makes the card stale either way.
+- **Leave-owner fix: who decided.** `decideReviewedLeaveTx` (`core/leave.ts`) takes the confirming approver's or
+  delegate's employment and stamps it as `decided_by_employment_id` on the step and, at the final decision, the
+  request, as the bulk, per-date and cancellation decisions on `/approvals` and mobile approvals do. Both callers, the
+  chat card's commit and the old reviewed decision source, resolve it with `myDecidingEmploymentIdTx` (`core/read.ts`,
+  `myEmployment`'s rule in the caller's transaction). The admin history's "Approved by", its approver filter, the
+  approvers picker and the employee's own approval trail now name the person. A session with no person, as in some
+  tests, records none, as before. It is not part of the reviewed digest.
 - **Not done here.** The learning signals the old proposal card posted (`recordCardSignalAction`) are not posted for
-  change cards. The new copy in `messages/ai-centre` needs translation review for ms, ta, th, vi and zh. A chat
-  application for next year's leave gets an "ask me" card that the Leave owner refuses at confirm
-  (`leave_year_not_open`), because S3a's `leave.apply` preview does not read the year gate; refusing it at birth with
-  the form's link is a small change to that preview, left to its owner. The reviewed decision source
-  (`decideReviewedLeaveTx`) passes no decider employment, so a decision confirmed from the chat leaves
-  `leave_approval_step.decided_by_employment_id` empty, as old reviewed proposals already do on main. The decision
-  event still names the person as actor; filling the column is the Leave owner's change.
+  change cards. The new copy in `messages/ai-centre` needs translation review for ms, ta, th, vi and zh. The single
+  request approve on `/approvals` (`approveLeaveAction`) still passes no decider employment; that is the Leave
+  owner's, outside S3b.
 - **Re-binds for the release coordinator.** The agent source manifest and the provider-data manifest digests move
   (`core/harness/tools.ts`, `core/proposals/*` and `core/teras-wiring/*` are in their closures); all 31 approvals in
   `lib/ai/provider-data-approvals.ts` need re-binding. `test/provider-data-review-gate.test.ts` fails until then.
