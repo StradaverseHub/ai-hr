@@ -88,6 +88,8 @@ state.oracle=oracleFieldsTx as never;
 // ── Fixture ──────────────────────────────────────────────────────────────────────────────────────────
 const EMPLOYMENTS=1000,EXTRA_COMPANIES=70,PER_EXTRA_COMPANY=4;
 let f:PersonnelScaleFixture,tenant='',extra:string[]=[],wide:SessionContext;
+// The seed and clean-up hooks: at most about 30 s together on run 49532537576 (the file's 297 s less its cases' 265 s).
+const HOOK_MS=90_000;
 
 beforeAll(async()=>{
  await migrateTestDb();
@@ -125,8 +127,8 @@ beforeAll(async()=>{
  for(const table of ['company','person','employment','app_user','role_assignment'])await owner.client.unsafe('analyze '+table);
  wide={tenantId:tenant,userId:user.id,personId:person.personId,roles:['hr_admin'],
   grants:granted.map((companyId):Grant=>({role:'hr_admin',companyId})),entitlements:f.admin.entitlements};
-},180_000);
-afterAll(async()=>{try{await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},120_000);
+},HOOK_MS);
+afterAll(async()=>{try{await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},HOOK_MS);
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────────
 /** Bind lists differ only in length with the companies; everything else in a statement's text is its shape. */
@@ -169,9 +171,9 @@ async function outcome(read:()=>Promise<PersonnelFieldDescriptor[]>):Promise<Out
 }
 
 describe('Personnel export: report-field access for every company of the file at once',()=>{
- // Case timeouts are about 3x the time measured on GitHub Actions (alpha-focused-checks run 49529280156), as
- // docs/SCALE-AND-RELEASE-RULES.md rule 15 asks: the previous reader costs twenty statements a company, and the cases
- // run it at 72 and 74 companies.
+ // Case timeouts are about 3x the times measured on GitHub Actions (alpha-focused-checks run 49532537576), as
+ // docs/SCALE-AND-RELEASE-RULES.md rule 15 asks: 143 s for the first case and 119 s for the permission matrix, which
+ // run the previous reader (twenty statements a company) at 72 and 74 companies; the scoped manager's file took 3 s.
  // The wide scoped manager is measured on the reader and the details plan only. Its download is refused before the
  // details are read, with either reader: the Personnel listing statement (app.personnel_filter_companies …) runs past
  // the 20-second statement bound for a user with company HR grants on 72 companies, even with one company selected
@@ -228,7 +230,7 @@ describe('Personnel export: report-field access for every company of the file at
    expect.soft(Math.max(0,...mostRepeated(largest).map(shape=>shape.count)),`${role} most repeated statement in the whole download`).toBeLessThan(10);
    expect.soft(largest.length,`${role} the whole download was measured`).toBeGreaterThan(0);
   }
- },420_000);
+ },430_000);
 
  it('exports the same file, byte for byte, as the previous reader for a scoped manager',async()=>{
   // The fixture's manager: company HR on B (so its descendant C) and on D, Workforce view denied on C.
@@ -243,7 +245,7 @@ describe('Personnel export: report-field access for every company of the file at
   expect(first.disposition).toBe(before.disposition);expect(first.type).toBe(before.type);
   console.info('PERSONNEL_EXPORT_COMPANY_FILE '+JSON.stringify({role:'manager',bytes:first.bytes.length,fields:first.fieldCounts,
    statements:first.statements.length,previousStatements:before.statements.length,ms:first.ms,previousMs:before.ms}));
- },30_000);
+ });
 
  it('gives the same fields, or the same refusal, as the previous reader for every caller, company set and permission layout',async()=>{
   const a=f.companies.a,b=f.companies.b,c=f.companies.c,d=f.companies.d,unknown=randomUUID();
@@ -322,5 +324,5 @@ describe('Personnel export: report-field access for every company of the file at
   expect(results['personnel withdrawn from HR in one company'].admin['ten added companies']).toEqual({refused:'MasterReportAccessError'});
   expect(fieldsOf(results['code defaults'].admin['ten added companies']).length).toBeGreaterThan(0);
   expect(fieldsOf(results['code defaults'].wide['B, D and every added company']).length).toBeGreaterThan(0);
- },550_000);
+ },360_000);
 });
