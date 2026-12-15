@@ -599,7 +599,7 @@ export function EarningMethodForm({
               <option value="daily" disabled={!annualOn}>
                 {t('subStep.earningDaily')}
               </option>
-              {/* 2e1666ba Part 2 — Yearly Accrual, Annual Leave only like Monthly and Daily. */}
+              {/* 2e1666ba Part 2 — Yearly Accrual, disabled unless the annual switch is on, like Monthly and Daily. */}
               <option value="yearly" disabled={!annualOn}>
                 {t('subStep.earningYearly')}
               </option>
