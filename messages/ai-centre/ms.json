@@ -2436,8 +2436,8 @@
       "strictTitle": "Jangan hantar sebarang nama kepada AI",
       "strictOn": "Hidup. Tiada nama dihantar kepada AI: bukan nama orang, dan bukan nama jenis cuti, jenis tuntutan atau item gaji. Sembang memberitahu pengguna apabila nama ditahan.",
       "strictOff": "Mati. Nama mengikut peraturan data biasa, dan mana-mana jenis cuti, tuntutan atau item gaji yang ditanda supaya namanya dirahsiakan daripada AI kekal dirahsiakan.",
-      "strictHelp": "Ditetapkan bagi setiap syarikat. Perbualan dalam syarikat yang menghidupkannya tidak menghantar sebarang nama, begitu juga perbualan pentadbir yang boleh menunjukkan orang dari syarikat sedemikian. AI masih boleh membantu, tetapi ia merujuk kepada orang dan jenis secara umum.",
-      "strictNoCompanies": "Tiada syarikat aktif untuk ditetapkan.",
+      "strictHelp": "Ditetapkan bagi setiap [[legalEntity.oneLower]]. Perbualan dalam [[legalEntity.oneLower]] yang menghidupkannya tidak menghantar sebarang nama, begitu juga perbualan pentadbir yang boleh menunjukkan orang dari [[legalEntity.oneLower]] sedemikian. AI masih boleh membantu, tetapi ia merujuk kepada orang dan jenis secara umum.",
+      "strictNoCompanies": "Tiada [[legalEntity.otherLower]] aktif untuk ditetapkan.",
       "strictTurnOn": "Hidupkan",
       "strictTurnOff": "Matikan"
     }

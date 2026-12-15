@@ -2436,8 +2436,8 @@
       "strictTitle": "Send no names to the AI",
       "strictOn": "On. The AI is sent no names: not people's names, and not the names of leave types, claim types or pay items. The chat tells people when names were held back.",
       "strictOff": "Off. Names follow the usual data rules, and any leave, claim or pay item type marked to keep its name from the AI stays withheld.",
-      "strictHelp": "Set for each company. A conversation in a company that has it on sends no names, and neither does an administrator's conversation that can show people of such a company. The AI can still help, but it refers to people and types in general terms.",
-      "strictNoCompanies": "There are no active companies to set this for.",
+      "strictHelp": "Set for each [[legalEntity.oneLower]]. A conversation in a [[legalEntity.oneLower]] that has it on sends no names, and neither does an administrator's conversation that can show people of such a [[legalEntity.oneLower]]. The AI can still help, but it refers to people and types in general terms.",
+      "strictNoCompanies": "There are no active [[legalEntity.otherLower]] to set this for.",
       "strictTurnOn": "Turn on",
       "strictTurnOff": "Turn off"
     }

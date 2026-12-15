@@ -2436,8 +2436,8 @@
       "strictTitle": "Không gửi bất kỳ tên nào cho AI",
       "strictOn": "Đang bật. Không có tên nào được gửi cho AI: cả tên người lẫn tên loại nghỉ phép, loại khoản chi hay khoản mục lương. Cuộc trò chuyện sẽ báo cho người dùng khi tên bị ẩn.",
       "strictOff": "Đang tắt. Tên được xử lý theo quy tắc dữ liệu thông thường, và các loại nghỉ phép, khoản chi hoặc khoản mục lương được đánh dấu không cho AI biết tên vẫn được ẩn.",
-      "strictHelp": "Thiết lập cho từng công ty. Cuộc trò chuyện trong công ty đã bật sẽ không gửi tên nào, và cuộc trò chuyện của quản trị viên có thể hiển thị người của công ty đó cũng vậy. AI vẫn có thể hỗ trợ nhưng sẽ nhắc đến người và các loại một cách chung chung.",
-      "strictNoCompanies": "Không có công ty đang hoạt động nào để thiết lập.",
+      "strictHelp": "Thiết lập cho từng [[legalEntity.oneLower]]. Cuộc trò chuyện trong [[legalEntity.oneLower]] đã bật sẽ không gửi tên nào, và cuộc trò chuyện của quản trị viên có thể hiển thị người của [[legalEntity.oneLower]] đó cũng vậy. AI vẫn có thể hỗ trợ nhưng sẽ nhắc đến người và các loại một cách chung chung.",
+      "strictNoCompanies": "Không có [[legalEntity.otherLower]] đang hoạt động nào để thiết lập.",
       "strictTurnOn": "Bật",
       "strictTurnOff": "Tắt"
     }
