@@ -145,19 +145,39 @@ schema constrains its keys.
   through `resolvePayRule`, rounded by `payrollRoundAmount`. Preview, save, the day-by-day grid, both import passes and
   open-run re-pricing all go through it, and callers pricing many rows pass one preloaded map rather than reading per
   row. The screen does no arithmetic.
-- **Which date's rate.** The rate in force on the row's Effective Date, in both entry styles. A row with no Effective
-  Date yet uses the last day of the Payroll Month. The ledger stores no entry style, and re-pricing (792053e5) sees only
-  `txn_date`, so a single date rule keeps preview, save and re-price in agreement. This differs from the plan's "period
-  end for One total" only when One total is keyed with an Effective Date before a mid-month rate change.
+- **Which date's rate (decided 15 December 2026).** The rate is the one in force on the row's own Effective Date. If the
+  row has no Effective Date, the rate is the one in force on the last day of the Payroll Month. This is the same rule
+  for One total and Day by day, for the preview, the save, both import passes and open-run re-pricing. The coordinator
+  accepted it in place of the plan's "period end for One total" because the ledger stores no entry style and re-pricing
+  (792053e5) sees only `txn_date`, so one date rule is what keeps all of them in agreement. The two rules differ only
+  when One total is keyed with an Effective Date before a mid-month rate change.
 - **Refusals.** `EmployeeDailyRateUnavailableError` names the employee and the date: `not_daily` when the compensation in
   force is not `daily` (monthly or hourly), `no_rate` when there is no compensation row, or its rate is missing or 0.
   The entry is refused before anything is saved (`dailyRateNotDaily` / `dailyRateMissing` on screen and in the import).
   A correction of the rate before the payroll is closed re-prices open-run rows on the next process, as for other
   `pay_item_rule` rows; a re-price that is refused fails that row with `formula_failed`.
-- **One-off only.** The automatic daily basic (`payrollRateBasic(rate, eligibleWorkingDays(...))`) is unchanged, and the
-  keyed days are paid in addition to it. So that it cannot be paid twice through a recurring item, the kernel's
-  recurring resolution (`resolvePayComponentSet`) refuses an `employee_daily_rate` rule with `PayRuleOneOffOnlyError`,
-  naming the Pay Item, and the payroll policy validator refuses it on a daily policy, which must keep its own rate.
+- **One-off only, refused when assigned.** The automatic daily basic (`payrollRateBasic(rate, eligibleWorkingDays(...))`)
+  is unchanged, and the keyed days are paid in addition to it. So that those days cannot be paid twice through a
+  recurring item, every writer that creates or changes a recurring assignment refuses an `employee_daily_rate` item
+  with `EmployeeDailyRateRecurringError` (core/pay-rule.ts), naming the Pay Item, before anything is written:
+  - the one writer of `employment_pay_component` rows (`writeEmploymentPayComponent`: set, add, edit/re-version, the
+    Fixed Transaction screen and import, hire drafts, movements and the personnel screen all arrive there);
+  - an end-date change that lengthens such a row (`endEmploymentPayComponent`, the pop-up's in-place change). Ending it
+    earlier and removing it stay allowed, so a row written before this guard can be cleaned up;
+  - a payroll run's item (`setPayrollBatchComponent`, and the run's CSV import names the row at preview), and the
+    attendance allowance transfer;
+  - a payroll policy's converted-overtime pay item. The policy validator also refuses the rate source on a daily
+    policy's own rule, which must keep its own rate.
+
+  The Pay Item save refuses switching an item to `employee_daily_rate` while employees still hold it as a recurring
+  (`employment_pay_component`, not superseded, any window, because back pay and reprocessing re-read past windows) or
+  payroll run item, with `EmployeeDailyRateRuleInUseError` naming the number of employees. The count is read under the
+  saving administrator's row security, like `deletePayComponent`'s in-use guard.
+
+  The kernel's recurring resolution (`resolvePayComponentSet`) still refuses the rule with `PayRuleOneOffOnlyError` as
+  the last line of defence. As built, that refusal behaves like `UnsupportedPayComponentError`: it stops the company's
+  whole run (nothing is written) rather than becoming one employee's outcome. Making it a per-employee outcome is a
+  separate decision.
 - **Screens.** The Pay Item editor offers "Per day" with the rate source. The fixed-rate card appears only on an item
   already set that way (or an imported item waiting for a per-day rule); the assistant's catalogue-only panel keeps its
   three input types. Individual Transaction shows, from the server preview, the pay basis, the daily rate used, the
