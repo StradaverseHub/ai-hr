@@ -74,7 +74,7 @@ import { getActiveStatutoryMY } from './statutory-config';
 import { todayInKualaLumpur } from '../../lib/hr-date';
 import { groupTaxPriorSlips, readGroupTaxOpeningStamp } from '../../lib/payroll-group-tax-stamp';
 import { DEFAULT_MY_STATUTORY, type StatutoryRuleset } from './statutory-tables';
-import { autoSocsoCategoryMY } from './socso-category';
+import { autoSocsoCategoryMY, eisAutoReasonMY, socsoEisResidencyMY } from './socso-category';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -360,6 +360,9 @@ type ProfileRow = {
   /** Board f9b437f4 — the recorded PERKESO entry date and, for the estimate, this employment's Group Join Date. */
   perkesoFirstRegisteredOn: string | null;
   groupJoinDate: string;
+  /** Board f9b437f4 revision 3 — SOCSO and EIS residency: the Nationality and the Permanent Resident tick. */
+  nationality: string | null;
+  socsoEisPermanentResident: boolean;
 };
 
 /**
@@ -776,14 +779,17 @@ function statutoryOptsOf(e: ProfileRow, period: string, rounding: EpfRateRoundin
   const age = ageAt(e.dateOfBirth, periodEndOf(period));
   const socsoCatSel = (e.socsoCategory ?? 'auto') as 'auto' | 'first' | 'second' | 'none';
   const eisCatSel = (e.eisCategory ?? 'auto') as 'auto' | 'none';
+  // EPF only (revision 3: SOCSO and EIS no longer read it).
   const citizenship = e.epfCitizenship ?? 'citizen';
-  // Board f9b437f4 — the kernel's Auto rule, from the same pack function and the same facts.
-  const autoSocsoCategory = autoSocsoCategoryMY({ citizenship, age: age ?? null, dateOfBirth: e.dateOfBirth,
+  // Board f9b437f4 — the kernel's Auto rule, from the same pack functions and the same facts: SOCSO and EIS residency
+  // from the Nationality and the Permanent Resident tick (revision 3), then the category and the EIS reason from it.
+  const { residency } = socsoEisResidencyMY({ nationality: e.nationality, permanentResident: e.socsoEisPermanentResident });
+  const autoSocsoCategory = autoSocsoCategoryMY({ residency, age: age ?? null, dateOfBirth: e.dateOfBirth,
     recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.groupJoinDate }).category;
   return {
     socsoCategory: socsoCatSel === 'first' ? 1 : socsoCatSel === 'second' ? 2 : autoSocsoCategory,
     eisEligible:
-      eisCatSel === 'none' ? false : (e.eisEligible ?? true) && (age == null || age < 60) && citizenship !== 'non_citizen',
+      eisCatSel === 'none' ? false : eisAutoReasonMY(residency, age, e.eisEligible) === null,
     subjectToSocso: socsoCatSel === 'none' ? false : (e.subjectToSocso ?? true),
     subjectToSkbbk: e.subjectToSkbbk ?? true,
     resident: e.isResident ?? true,
@@ -904,6 +910,9 @@ async function loadProfiles(tx: Tx, employmentIds: string[]): Promise<Map<string
       groupJoinDate: employment.hiredOn,
       dateOfBirth: person.dateOfBirth,
       perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
+      // Board f9b437f4 revision 3 — same statement (person and the statutory row are already joined).
+      nationality: person.nationality,
+      socsoEisPermanentResident: employeeStatutoryMy.socsoEisPermanentResident,
       taxCategory: employeeStatutoryMy.taxCategory,
       numChildren: employeeStatutoryMy.numChildren,
       childReliefMode: employeeStatutoryMy.childReliefMode,
@@ -964,6 +973,8 @@ async function loadProfiles(tx: Tx, employmentIds: string[]): Promise<Map<string
       dateOfBirth: r.dateOfBirth,
       perkesoFirstRegisteredOn: r.perkesoFirstRegisteredOn,
       groupJoinDate: r.groupJoinDate,
+      nationality: r.nationality,
+      socsoEisPermanentResident: r.socsoEisPermanentResident,
     });
   }
   return out;
