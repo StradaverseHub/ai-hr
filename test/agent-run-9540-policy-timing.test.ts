@@ -87,20 +87,22 @@ async function counts(tenantId:string){
 }
 
 describe('9540 agent run goal and Today access rules at group scale (71 companies, 1,000 employments, 6,000 runs)',()=>{
- it('Today, as the application role, stays bounded and returns exactly the caller\'s newest runs with their goals',async()=>{
+ it('Today, as the application role, stays bounded and returns exactly the caller\'s open runs first, newest first, with their goals',async()=>{
   expect(fixture.companyIds).toHaveLength(71);
   expect(await counts(b.tenantId)).toEqual({runs:RUNS,open:RUNS/2,goals:RUNS/2});
   expect(await counts(other.tenantId)).toEqual({runs:OTHER_TENANT_RUNS,open:OTHER_TENANT_RUNS/2,goals:OTHER_TENANT_RUNS/2});
   const [leaveType]=await owner.client<{name:string}[]>`select name from public.leave_type where id=${b.annualLeaveTypeId}::uuid`;
   const {group,multi,single}=fixture.personas;
+  // Today's order: the open runs first, newest first, then those finished in the last 3 days, newest first. Each persona
+  // has 60 open runs, so the page is ten open ones.
   const newest=async(grantor:string)=>(await owner.client<{id:string;state:string}[]>`select r.id::text as id,r.state from app.ai_agent_run r
    where r.tenant_id=${b.tenantId}::uuid and r.grantor_user_id=${grantor}::uuid and (r.finished_at is null or r.finished_at>=now()-interval '3 days')
-   order by r.created_at desc,r.id desc limit 10`).map(r=>({id:r.id,state:r.state}));
+   order by r.finished_at is null desc,r.created_at desc,r.id desc limit 10`).map(r=>({id:r.id,state:r.state}));
   const cases:[string,SessionContext][]=[['today group',group],['today multi',multi],['today single',single]];
   for(const [label,ctx] of cases){
    const expected=await newest(ctx.userId!);
    expect(expected,label).toHaveLength(10);
-   expect(new Set(expected.map(r=>r.state)),label).toEqual(new Set(['completed','awaiting_human','refused','proposed']));
+   expect(new Set(expected.map(r=>r.state)),label).toEqual(new Set(['awaiting_human','proposed']));
    const explained=await withTenant(ctx,async tx=>{
     const [profile]=await tx.execute<{role:string;bypass:boolean;rowSecurity:string}>(sql`select current_user::text as role,
      (select rolbypassrls from pg_roles where rolname=current_user) as bypass,current_setting('row_security') as "rowSecurity"`);
@@ -145,10 +147,14 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
    const t=`'${b.tenantId}'::uuid`,me=`'${group.userId}'::uuid`;
    const statements=[
     ['owner goals whole table','select count(*) from app.ai_agent_run_goal g'],
-    ['owner today page',`select r.id,r.state,g.goal->>'intent' from app.ai_agent_run r
+    ['owner today page',`select r.id,r.state,g.goal->>'intent' from (
+       (select o.* from app.ai_agent_run o where o.tenant_id=${t} and o.grantor_user_id=${me} and o.finished_at is null
+        order by o.created_at desc,o.id desc limit 10)
+       union all
+       (select f.* from app.ai_agent_run f where f.tenant_id=${t} and f.grantor_user_id=${me}
+         and f.finished_at>=clock_timestamp()-interval '3 days' order by f.created_at desc,f.id desc limit 10)) r
       left join app.ai_agent_run_goal g on g.tenant_id=r.tenant_id and g.run_id=r.id
-      where r.tenant_id=${t} and r.grantor_user_id=${me} and (r.finished_at is null or r.finished_at>=clock_timestamp()-interval '3 days')
-      order by r.created_at desc,r.id desc limit 10`],
+      order by r.finished_at is null desc,r.created_at desc,r.id desc limit 10`],
     ['owner one goal',`select g.goal,g.planner from app.ai_agent_run_goal g where g.tenant_id=${t} and g.run_id='${one.id}'::uuid`],
     ['owner retention delete',`delete from app.ai_agent_run_goal g where g.tenant_id=${t} and g.run_id='${one.id}'::uuid`],
    ] as const;

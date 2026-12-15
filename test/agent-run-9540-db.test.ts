@@ -8,8 +8,11 @@
  *     run not proposed, a second put, a malformed goal, someone else's employment, an unknown leave type, a request of
  *     another employment and an acting session. The running run's grantor reads it (narrowed too); nobody else does.
  *  3. Retention: the goal goes in the transaction that ends or erases its run; a resume change keeps it.
- *  4. Today: the caller's own runs, open or finished in the last 3 days, newest first, 1 to 10, with the waiting card,
- *     and for an open run the goal and its leave type name; one SQL statement that takes no row lock.
+ *  4. Today: the caller's own runs, open ones first, then those finished in the last 3 days, each newest first, 1 to 10,
+ *     with the waiting card, and for an open run the goal and its leave type name; one SQL statement that takes no row
+ *     lock. A run waiting on a card stays on the page whatever finished after it.
+ *  4b. The tenant's agents: any signed-in person of the tenant reads them, active first; another tenant's are not shown;
+ *     an acting session and a principal that is not current are refused; PUBLIC has no execute.
  *  5. Revocation and retirement end the proposed and waiting runs refused mandate_ended in that transaction and close
  *     their prepared cards refused mandate_ended with no decider (sealed input deleted, approvers stale); a running run
  *     is left to its next step.
@@ -260,7 +263,7 @@ describe('the goal',()=>{
 });
 
 describe('Today',()=>{
- it('lists the caller\'s own runs, open or finished in the last 3 days, newest first, with the card and the open goal',async()=>{
+ it('lists the caller\'s own runs, open ones first, then those finished in the last 3 days, each newest first, with the card and the open goal',async()=>{
   const cara=await login(w,'Fictional Today Grantor'),dan=await login(w,'Fictional Today Colleague'),eli=await login(w,'Fictional Busy Grantor');
   const [mCara,mDan,mEli]=[await grant(w,cara),await grant(w,dan),await grant(w,eli)];
   const now=Date.now(),ago=(minutes:number)=>new Date(now-minutes*60_000);
@@ -285,7 +288,9 @@ describe('Today',()=>{
    goal:{intent:string;startDate:string;endDate:string;durationType:string;leaveTypeName:string|null}|null};
   const today=(who:Login,limit:number|null,acting=false)=>call<Row[]>(who.ctx,sql`select app.ai_agent_run_today(${limit}::integer) as v`,acting);
   const newestFirst=(rows:readonly {id:string;at:Date}[])=>[...rows].sort((a,b)=>b.at.getTime()-a.at.getTime()||(a.id<b.id?1:-1)).map(r=>r.id);
-  const expected=newestFirst([{id:waiting.runId,at:ago(60)},...recent,{id:recentDone,at:ago(26*60)},{id:oldOpen,at:ago(10*24*60)}]);
+  // Open runs first (the 10-day-old proposed one too), newest first; then the ones finished in the last 3 days, newest first.
+  const expected=[...newestFirst([{id:waiting.runId,at:ago(60)},{id:oldOpen,at:ago(10*24*60)}]),
+   ...newestFirst([...recent,{id:recentDone,at:ago(26*60)}])];
   expect(expected).toHaveLength(9);
   expect(expected).not.toContain(oldDone);
 
@@ -328,6 +333,58 @@ describe('Today',()=>{
   });
   expect(locks.map(l=>l.rel)).toEqual(expect.arrayContaining(['ai_agent_run','ai_agent_run_goal','ai_change_review','leave_type']));
   expect([...new Set(locks.map(l=>l.mode))]).toEqual(['AccessShareLock']);
+ });
+
+ it('puts a run waiting on a card before newer finished runs, so eleven newer finished runs never push it off',async()=>{
+  const fay=await login(w,'Fictional Waiting Today Grantor');
+  const mFay=await grant(w,fay);
+  const now=Date.now(),ago=(minutes:number)=>new Date(now-minutes*60_000);
+  const waiting=await waitingRun(w,fay,mFay,ago(300));
+  const finished:{id:string;at:Date}[]=[];
+  for(let k=0;k<11;k++){const at=ago(10+k);finished.push({id:await insertRun(w,fay,mFay,{state:'completed',createdAt:at}),at});}
+  const newest=[...finished].sort((a,b)=>b.at.getTime()-a.at.getTime()).map(r=>r.id);
+  const today=(limit:number)=>call<{runId:string;state:string;waitingReviewId:string|null}[]>(fay.ctx,
+   sql`select app.ai_agent_run_today(${limit}::integer) as v`);
+  const page=await today(10);
+  expect(page.map(r=>r.runId)).toEqual([waiting.runId,...newest.slice(0,9)]);
+  expect(page[0]).toMatchObject({runId:waiting.runId,state:'awaiting_human',waitingReviewId:waiting.cardId});
+  expect((await today(1)).map(r=>r.runId)).toEqual([waiting.runId]);
+ });
+});
+
+describe('the tenant\'s agents',()=>{
+ it('lists the tenant\'s agents to a signed-in person of it, active first, and refuses an acting session or a principal not current',async()=>{
+  const a=await world(),b=await world();
+  const ann=await login(a,'Fictional Agent List Reader'),bob=await login(b,'Fictional Other Tenant Agent Reader');
+  const list=(ctx:SessionContext,acting=false)=>call<unknown>(ctx,sql`select app.ai_agent_list() as v`,acting);
+  // Tenant A: its first agent retired by a group administrator, a second one created and retired, then a third, active.
+  await call(a.group,sql`select app.ai_agent_retire(${a.agentId}::uuid) as v`);
+  const second=await seedAgent(a.base,'leave');
+  await call(a.group,sql`select app.ai_agent_retire(${second}::uuid) as v`);
+  const third=await seedAgent(a.base,'leave');
+  // Active first, then by key, the newest first within a key.
+  expect(await list(ann.ctx)).toEqual([{agentId:third,agentKey:'leave',retired:false},{agentId:second,agentKey:'leave',retired:true},
+   {agentId:a.agentId,agentKey:'leave',retired:true}]);
+  // Tenant B's person sees B's one agent and nothing of A's.
+  expect(await list(bob.ctx)).toEqual([{agentId:b.agentId,agentKey:'leave',retired:false}]);
+  // A tenant with no agent row: an empty list.
+  const none=await seedBase();
+  const noAgents=Object.freeze({base:none,group:{...adminCtx(none),grants:[{role:'hr_admin',companyId:null}]} as SessionContext,agentId:''});
+  const cy=await login(noAgents,'Fictional Agentless Tenant Reader');
+  expect(await list(cy.ctx)).toEqual([]);
+  // An acting session is refused.
+  expect(await outcome(list(ann.ctx,true))).toBe('42501');
+  // A session whose claims are not the login's current principal (a role it does not hold) is refused.
+  const stale={...ann.ctx,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:null}]} as SessionContext;
+  expect(await call<boolean>(ann.ctx,sql`select app.principal_snapshot_current() as v`)).toBe(true);
+  expect(await call<boolean>(stale,sql`select app.principal_snapshot_current() as v`)).toBe(false);
+  expect(await outcome(list(stale))).toBe('42501');
+  // A read-only definer the application may call; PUBLIC may not.
+  const [fn]=await owner.client<{publicExecute:boolean;app:boolean;definer:boolean;volatility:string;lang:string}[]>`select
+    exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) x where x.grantee=0 and x.privilege_type='EXECUTE') as "publicExecute",
+    has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app,p.prosecdef as definer,p.provolatile::text as volatility,l.lanname::text as lang
+   from pg_proc p join pg_language l on l.oid=p.prolang where p.oid='app.ai_agent_list()'::regprocedure`;
+  expect(fn).toEqual({publicExecute:false,app:true,definer:true,volatility:'s',lang:'plpgsql'});
  });
 });
 

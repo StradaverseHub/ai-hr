@@ -12,7 +12,10 @@
 --                            security enabled and forced, no grant to ai_hr_app or PUBLIC: reached only through
 --                            app.ai_agent_run_goal_put (the grantor, in the admission transaction) and
 --                            app.ai_agent_run_goal_read (the grantor of a running run).
---   app.ai_agent_run_today   the grantor's own runs for Today: one statement on ai_agent_run_grantor, no row lock.
+--   app.ai_agent_run_today   the grantor's own runs for Today, open ones first: one statement on ai_agent_run_grantor and
+--                            a new partial index of open runs (ai_agent_run_grantor_open), no row lock.
+--   app.ai_agent_list        the tenant's agents (id, key, retired) for any signed-in person of the tenant with a current
+--                            principal, so a first grant can name its agent: one statement on the key, no row lock.
 --   Ended mandates           AFTER UPDATE triggers on public.teras_mandate (revoked) and app.ai_agent (retired) end the
 --                            open runs that hold no live unit (proposed, awaiting_human) as refused mandate_ended and close
 --                            their prepared cards refused mandate_ended with no decider, in the revoking transaction. A
@@ -155,13 +158,20 @@ CREATE TRIGGER ai_agent_run_goal_retention AFTER UPDATE ON app.ai_agent_run FOR 
  EXECUTE FUNCTION app.ai_agent_run_goal_retention();
 --> statement-breakpoint
 -- ── Today ──
--- The grantor's own runs that are open, or finished in the last 3 days, newest first, at most 10 (1 to 10): codes and ids,
--- the waiting card's contract, expiry and state, and, for an open run, the goal's dates, half-day code and leave type
--- name. One statement on ai_agent_run_grantor, with the session checks of app.ai_agent_run_mine; no row lock.
+-- A grantor's open runs (proposed, running, awaiting_human: finished_at is null, 9520's check), newest first, for
+-- Today's open part.
+CREATE INDEX ai_agent_run_grantor_open ON app.ai_agent_run(tenant_id,grantor_user_id,created_at DESC,id DESC) WHERE finished_at IS NULL;
+--> statement-breakpoint
+-- The grantor's own runs, at most 10 (1 to 10): the open ones first, newest first, then those finished in the last 3
+-- days, newest first, so a run waiting on a card is never pushed off Today by newer finished runs (the page opens and
+-- confirms cards only for runs it shows). Codes and ids, the waiting card's contract, expiry and state, and, for an open
+-- run, the goal's dates, half-day code and leave type name. One statement: each part reads at most 10 rows in index order
+-- (open runs on ai_agent_run_grantor_open, finished ones on ai_agent_run_grantor), with the session checks of
+-- app.ai_agent_run_mine; no row lock.
 CREATE FUNCTION app.ai_agent_run_today(p_limit integer) RETURNS jsonb
  LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
- SELECT coalesce(jsonb_agg(x.v ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (
-  SELECT r.created_at,r.id,jsonb_build_object('runId',r.id,'state',r.state,'reason',r.outcome_reason,'skillKey',r.skill_key,
+ SELECT coalesce(jsonb_agg(x.v ORDER BY x.is_open DESC,x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (
+  SELECT r.is_open,r.created_at,r.id,jsonb_build_object('runId',r.id,'state',r.state,'reason',r.outcome_reason,'skillKey',r.skill_key,
    'companyId',r.company_id,'createdAt',r.created_at,'finishedAt',r.finished_at,'waitingReviewId',r.waiting_review_id,
    'card',(SELECT jsonb_build_object('contract',c.contract,'expiresAt',c.expires_at,'state',c.state) FROM app.ai_change_review c
     WHERE c.tenant_id=r.tenant_id AND c.id=r.waiting_review_id),
@@ -169,17 +179,50 @@ CREATE FUNCTION app.ai_agent_run_today(p_limit integer) RETURNS jsonb
     'startDate',g.goal->>'startDate','endDate',g.goal->>'endDate','durationType',g.goal->>'durationType',
     'leaveTypeName',(SELECT lt.name FROM public.leave_type lt WHERE lt.tenant_id=g.tenant_id AND lt.id=(g.goal->>'leaveTypeId')::uuid))
     FROM app.ai_agent_run_goal g WHERE g.tenant_id=r.tenant_id AND g.run_id=r.id) END) AS v
-  FROM app.ai_agent_run r
-  WHERE r.tenant_id=(SELECT app.current_tenant_id()) AND r.grantor_user_id=(SELECT app.current_user_id())
-   AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.principal_snapshot_current()) IS TRUE
-   AND (SELECT app.ai_agent_acting_present()) IS FALSE
-   AND (r.finished_at IS NULL OR r.finished_at>=clock_timestamp()-interval '3 days')
-  ORDER BY r.created_at DESC,r.id DESC LIMIT least(greatest(coalesce(p_limit,10),1),10)) x
+  FROM (
+   (SELECT true AS is_open,o.* FROM app.ai_agent_run o
+    WHERE o.tenant_id=(SELECT app.current_tenant_id()) AND o.grantor_user_id=(SELECT app.current_user_id())
+     AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.principal_snapshot_current()) IS TRUE
+     AND (SELECT app.ai_agent_acting_present()) IS FALSE
+     AND o.finished_at IS NULL
+    ORDER BY o.created_at DESC,o.id DESC LIMIT least(greatest(coalesce(p_limit,10),1),10))
+   UNION ALL
+   (SELECT false AS is_open,f.* FROM app.ai_agent_run f
+    WHERE f.tenant_id=(SELECT app.current_tenant_id()) AND f.grantor_user_id=(SELECT app.current_user_id())
+     AND (SELECT app.current_agent_principal()) IS NULL AND (SELECT app.principal_snapshot_current()) IS TRUE
+     AND (SELECT app.ai_agent_acting_present()) IS FALSE
+     AND f.finished_at>=clock_timestamp()-interval '3 days'
+    ORDER BY f.created_at DESC,f.id DESC LIMIT least(greatest(coalesce(p_limit,10),1),10))) r
+  ORDER BY r.is_open DESC,r.created_at DESC,r.id DESC LIMIT least(greatest(coalesce(p_limit,10),1),10)) x
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.ai_agent_run_today(integer) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.ai_agent_run_today(integer) TO ai_hr_app;
+--> statement-breakpoint
+-- ── The tenant's agents ──
+-- The agents of the session's tenant, for the Helpers page (S7 services' listAgents): [{agentId, agentKey, retired}],
+-- active first, then by key, the newest first within a key; [] when there are none. An agent's id and key are what a
+-- grant names, not a person's data, so any signed-in person of the tenant may read them; a session with no login, an
+-- agent principal or an acting value, or whose principal is not current, is refused (42501). At most 100 rows: one
+-- active agent per key (ai_agent_active_key) and a retired row only per retirement, so the bound is never reached in
+-- practice and the active ones always come first. One statement on the table's key, no row lock.
+CREATE FUNCTION app.ai_agent_list() RETURNS jsonb
+ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();answer jsonb;
+BEGIN
+ IF t IS NULL OR u IS NULL OR app.current_agent_principal() IS NOT NULL OR app.ai_agent_acting_present()
+  OR app.principal_snapshot_current() IS NOT TRUE THEN RAISE EXCEPTION 'AI agent unavailable' USING ERRCODE='42501';END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('agentId',x.id,'agentKey',x.agent_key,'retired',x.retired)
+   ORDER BY x.retired,x.agent_key,x.created_at DESC,x.id),'[]'::jsonb) INTO answer
+ FROM (SELECT a.id,a.agent_key,a.retired_at IS NOT NULL AS retired,a.created_at FROM app.ai_agent a WHERE a.tenant_id=t
+  ORDER BY a.retired_at IS NOT NULL,a.agent_key,a.created_at DESC,a.id LIMIT 100) x;
+ RETURN answer;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.ai_agent_list() FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.ai_agent_list() TO ai_hr_app;
 --> statement-breakpoint
 -- ── Ended mandates ──
 -- The open runs, across tenants, for the resume tick's scan of ended mandates (and the retirement trigger's runs).

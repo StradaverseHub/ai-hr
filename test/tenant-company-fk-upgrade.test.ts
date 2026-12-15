@@ -2048,13 +2048,15 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.ai_agent_event_attribution()',app:false},
    {fn:'app.ai_agent_person_only()',app:false},
    {fn:'app.ai_agent_no_decision()',app:false},
-   // 9540 (AI-native rebuild S7): the run's goal (put at admission, read by the running unit), Today and the resume tick's
-   // ended-mandate statement. The application calls the goal definers and Today; the retention and ended-mandate
-   // triggers, their shared helper and the resume tick's statement (the owner's own session) are private.
+   // 9540 (AI-native rebuild S7): the run's goal (put at admission, read by the running unit), Today, the tenant's agents
+   // and the resume tick's ended-mandate statement. The application calls the goal definers, Today and the agent list;
+   // the retention and ended-mandate triggers, their shared helper and the resume tick's statement (the owner's own
+   // session) are private.
    {fn:'app.ai_agent_run_goal_put(uuid,jsonb,text)',app:true},
    {fn:'app.ai_agent_run_goal_read(uuid)',app:true},
    {fn:'app.ai_agent_run_goal_retention()',app:false},
    {fn:'app.ai_agent_run_today(integer)',app:true},
+   {fn:'app.ai_agent_list()',app:true},
    {fn:'app._ai_agent_run_end_mandate_ended(uuid[])',app:false},
    {fn:'app.ai_agent_run_end_on_mandate_revoked()',app:false},
    {fn:'app.ai_agent_run_end_on_agent_retired()',app:false},
