@@ -60,6 +60,10 @@ const CHAT_PREPARE_STATEMENTS_MAX=100,CHAT_CONFIRM_STATEMENTS_MAX=80;
 /** A decision card also reads the approver's context and runs the recommender (its worker is on here), as the signed
  * decision proposal did; first measured at 124 statements in 13 transactions (run 49425286242). */
 const CHAT_DECIDE_PREPARE_STATEMENTS_MAX=140;
+/** Confirming a decision runs the Leave owner's reviewed decision source again under the confirmer (its preview, then
+ * decideReviewedLeaveTx with the step chain) inside the confirm transaction; first measured at 99 statements in 2
+ * transactions (run 49432078503). */
+const CHAT_DECIDE_CONFIRM_STATEMENTS_MAX=110;
 
 function weekdayAfter(after:string):string{
  const day=new Date(after+'T00:00:00Z');
@@ -339,7 +343,7 @@ describe('an approver\'s decision card',()=>{
   const confirmed=await observeStatements(()=>confirmChangeCardAction({token,human:{decision:'rejected',rejectReason:'Fictional team offsite that day'}}));
   logged('chat confirm approvals.leave.decide, checkpoint card (confirmChangeCardAction)',confirmed);
   expect(confirmed.result).toEqual({kind:'done',done:'decisionRejected'});
-  expect(confirmed.statements.length).toBeLessThanOrEqual(CHAT_CONFIRM_STATEMENTS_MAX);
+  expect(confirmed.statements.length).toBeLessThanOrEqual(CHAT_DECIDE_CONFIRM_STATEMENTS_MAX);
   expect(await leaveRow(rejectId)).toMatchObject({status:'rejected'});
   // The rejection reason recorded is the person's own typed words.
   const [event]=await owner.client<{payload:Record<string,unknown>}[]>`select payload from public.domain_event

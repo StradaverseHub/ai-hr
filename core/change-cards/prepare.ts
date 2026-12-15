@@ -1,6 +1,6 @@
 /** AI-native rebuild, slice S3b — a converted Leave change prepared from the chat, through the checkpoint.
  *
- * The chat's suggest binding (core/harness/tools.ts) resolves what the person asked for from their own records and words
+ * The chat's suggest binding (the harness's tools.ts) resolves what the person asked for from their own records and words
  * (core/proposals/suggested.ts: the leave type from their own menu, the dates by the HR date owner, the one request
  * they mean). For a converted kind it then prepares the change here, as a person's run at the dial "Ask first" (every
  * phase-0 run), through the checkpoint's one path (core/checkpoint/path.ts prepareChange with the contract's steps and
