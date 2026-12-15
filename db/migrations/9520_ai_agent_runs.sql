@@ -166,6 +166,9 @@ CREATE TABLE app.ai_agent_run (
  waiting_review_id uuid,
  resume_after timestamptz,
  resume_seq integer NOT NULL DEFAULT 0 CHECK(resume_seq BETWEEN 0 AND 1000),
+ -- Resume admissions of this wake that failed or found no session (app.ai_agent_run_resume_defer): each pushes the
+ -- run's next try back (1, 2, 4 ... minutes, at most an hour), so a run that keeps failing never holds the tick.
+ resume_failures integer NOT NULL DEFAULT 0 CHECK(resume_failures BETWEEN 0 AND 1000),
  -- The grantor asked to stop the run while it was running (app.ai_agent_run_cancel): its next step refuses.
  cancel_requested_at timestamptz,
  subject_employment_id uuid,
@@ -228,8 +231,8 @@ CREATE TABLE app.ai_agent_run_step (
 --> statement-breakpoint
 CREATE INDEX ai_agent_run_step_mandate_changes ON app.ai_agent_run_step(tenant_id,mandate_id,created_at) WHERE tool='run' AND began_xact IS NOT NULL;
 --> statement-breakpoint
--- A run's identity never changes. Once it ends it is final, except for person erasure. The retention runner's own
--- session (no tenant) may only wake a waiting run (resume_after).
+-- A run's identity never changes. Once it ends it is final, except for person erasure. The retention runner's and the
+-- worker's own sessions (no tenant) may only wake a waiting run or put its next try back (resume_after, resume_failures).
 CREATE FUNCTION app.ai_agent_run_guard() RETURNS trigger
  LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE fixed text[]:=ARRAY['tenant_id','id','mandate_id','mandate_version','agent_id','grantor_user_id','company_id','skill_key','trigger',
@@ -250,7 +253,8 @@ BEGIN
  IF OLD.state IN ('completed','refused','failed','cancelled','uncertain') THEN RAISE EXCEPTION 'An agent run is final' USING ERRCODE='42501';END IF;
  IF EXISTS(SELECT 1 FROM unnest(fixed) k WHERE j_new->k IS DISTINCT FROM j_old->k) THEN
   RAISE EXCEPTION 'An agent run''s identity never changes' USING ERRCODE='42501';END IF;
- IF app.current_tenant_id() IS NULL AND (j_new-'resume_after'-'updated_at' IS DISTINCT FROM j_old-'resume_after'-'updated_at') THEN
+ IF app.current_tenant_id() IS NULL
+  AND (j_new-'resume_after'-'resume_failures'-'updated_at' IS DISTINCT FROM j_old-'resume_after'-'resume_failures'-'updated_at') THEN
   RAISE EXCEPTION 'Only a resume changes a run outside its tenant' USING ERRCODE='42501';END IF;
  NEW.updated_at:=clock_timestamp();
  RETURN NEW;
@@ -753,8 +757,11 @@ REVOKE ALL ON FUNCTION app.ai_agent_step_record(uuid,integer,text,text,text,uuid
 GRANT EXECUTE ON FUNCTION app.ai_agent_step_record(uuid,integer,text,text,text,uuid,text,uuid) TO ai_hr_app;
 --> statement-breakpoint
 -- The run leaves the worker: it waits on a card (awaiting_human, naming the record) or ends. Fenced, by the grantor.
--- A run its grantor asked to stop never waits: it ends cancelled, and the card is declined as the grantor (S3's own
--- close), so no open card is left. Returns the state and reason the run now has.
+-- A run its grantor asked to stop never waits: it ends cancelled. And however a stopped run ends, every record of it
+-- still prepared is declined as the grantor (S3's own close): the card it would have waited on, a "do it" not yet
+-- carried out, and one left open by a claim that saw the stop first or by a retry after a busy close (55P03, which
+-- rolls the whole finish back). So no card of a stopped run stays confirmable (S4 follow-up, item 2). Returns the
+-- state and reason the run now has.
 CREATE FUNCTION app.ai_agent_run_finish(p_run uuid,p_state text,p_reason text,p_review uuid) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();r app.ai_agent_run%ROWTYPE;
@@ -770,10 +777,15 @@ BEGIN
  -- A card the run waits on is the run's own and still open; one that has already ended wakes the run at once.
  IF p_state='awaiting_human' AND NOT EXISTS(SELECT 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.id=p_review AND c.run_id=r.id) THEN
   RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
- IF p_state='awaiting_human' AND r.cancel_requested_at IS NOT NULL THEN
-  -- The run first, so the card's close wakes nothing.
-  UPDATE app.ai_agent_run SET state='cancelled',outcome_reason='cancelled',finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
-  PERFORM app.ai_change_review_close(p_review,'declined',NULL);
+ IF r.cancel_requested_at IS NOT NULL THEN
+  -- The run first, so a record's close wakes nothing; then the run's prepared records, through the run's record index
+  -- (a run prepares at most its changes per run). Row locks NOWAIT: a record being confirmed answers busy, and the
+  -- unit retries the whole finish.
+  UPDATE app.ai_agent_run SET state=CASE WHEN p_state='awaiting_human' THEN 'cancelled' ELSE p_state END,
+   outcome_reason=CASE WHEN p_state='awaiting_human' THEN 'cancelled' ELSE p_reason END,finished_at=clock_timestamp()
+  WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+  PERFORM app.ai_change_review_close(c.id,'declined',NULL) FROM app.ai_change_review c
+  WHERE c.tenant_id=t AND c.run_id=r.id AND c.run_kind='mandate' AND c.state='prepared' ORDER BY c.id;
   RETURN jsonb_build_object('state',r.state,'reason',r.outcome_reason,'changed',true);
  END IF;
  UPDATE app.ai_agent_run SET state=p_state,outcome_reason=p_reason,waiting_review_id=p_review,
@@ -848,7 +860,8 @@ BEGIN
   h:=md5('ai-agent-resume:'||r.id::text||':'||r.waiting_review_id::text||':'||r.resume_seq::text);
   k:=(substr(h,1,8)||'-'||substr(h,9,4)||'-'||substr(h,13,4)||'-'||substr(h,17,4)||'-'||substr(h,21,12))::uuid;
  END IF;
- UPDATE app.ai_agent_run SET resume_seq=r.resume_seq,resume_after=clock_timestamp()+interval '10 minutes' WHERE tenant_id=t AND id=r.id;
+ UPDATE app.ai_agent_run SET resume_seq=r.resume_seq,resume_after=clock_timestamp()+interval '10 minutes',resume_failures=0
+ WHERE tenant_id=t AND id=r.id;
  RETURN jsonb_build_object('runId',r.id,'companyId',r.company_id,'resumeSeq',r.resume_seq,'operationKey',k);
 END $$;
 --> statement-breakpoint
@@ -859,14 +872,16 @@ GRANT EXECUTE ON FUNCTION app.ai_agent_run_resume_admit(uuid) TO ai_hr_app;
 -- The grantor stops their own run (runner review of 15 December 2026, item 5). The bulk-job cancel is not used: a
 -- running agent job sits in `finalizing`, which the kernel's cancel answers as final, and its semantics are shared. A
 -- run not yet claimed, or waiting on a card, ends cancelled at once, and the card it waits on is declined as the grantor
--- (S3's own close: no open card is left). A running run is marked; its next step refuses with 'cancelled' (planning,
--- step begin or a later claim, app._ai_agent_run_refusal) and the runner ends it cancelled, or, if it has just prepared
--- a card, its finish declines that card. A run that has ended is returned unchanged. 55P03 while the card is being
--- confirmed. A run it ends at once has no unit left to write its summary (a waiting run's last job has settled), so it
--- returns what the summary needs, as the settle does, and core/agent-run/admit.ts writes it.
+-- (S3's own close: no open card is left; any other record of the run still prepared is declined with it). A running run
+-- is marked; its next step refuses with 'cancelled' (planning, step begin or a later claim, app._ai_agent_run_refusal)
+-- and the runner ends it cancelled, and its finish declines every record of the run still prepared. Until then a card of
+-- a stopped run is not confirmed (app.ai_agent_run_stopped, asked by the confirm's mandate check). A run that has ended
+-- is returned unchanged. 55P03 while the card is being confirmed. A run it ends at once has no unit left to write its
+-- summary (a waiting run's last job has settled), so it returns what the summary needs, as the settle does, and
+-- core/agent-run/admit.ts writes it.
 CREATE FUNCTION app.ai_agent_run_cancel(p_run uuid) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();r app.ai_agent_run%ROWTYPE;waiting uuid;
+DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();r app.ai_agent_run%ROWTYPE;
 BEGIN
  IF t IS NULL OR u IS NULL OR app.current_agent_principal() IS NOT NULL OR app.ai_agent_acting_present()
   OR app.principal_snapshot_current() IS NOT TRUE THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
@@ -878,10 +893,10 @@ BEGIN
   UPDATE app.ai_agent_run SET cancel_requested_at=coalesce(cancel_requested_at,clock_timestamp()) WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
   RETURN jsonb_build_object('state',r.state,'changed',true,'cancelRequested',true);
  END IF;
- waiting:=r.waiting_review_id;
  UPDATE app.ai_agent_run SET state='cancelled',outcome_reason='cancelled',cancel_requested_at=clock_timestamp(),waiting_review_id=NULL,
   resume_after=NULL,finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
- IF waiting IS NOT NULL THEN PERFORM app.ai_change_review_close(waiting,'declined',NULL);END IF;
+ PERFORM app.ai_change_review_close(c.id,'declined',NULL) FROM app.ai_change_review c
+ WHERE c.tenant_id=t AND c.run_id=r.id AND c.run_kind='mandate' AND c.state='prepared' ORDER BY c.id;
  RETURN jsonb_build_object('state',r.state,'changed',true,'cancelRequested',true,'ended',true,'runId',r.id,'reason',r.outcome_reason,
   'mandateId',r.mandate_id,'companyId',r.company_id,'skillKey',r.skill_key,'stepsDone',r.steps_done,'createdAt',r.created_at,
   'finishedAt',r.finished_at,'agentIdentityId',(SELECT m.agent_identity_id FROM public.teras_mandate m WHERE m.tenant_id=t AND m.id=r.mandate_id),
@@ -892,8 +907,10 @@ REVOKE ALL ON FUNCTION app.ai_agent_run_cancel(uuid) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION app.ai_agent_run_cancel(uuid) TO ai_hr_app;
 --> statement-breakpoint
--- The worker tick's resume scan, in the owner's own session across tenants: waiting runs whose card has ended, oldest
--- first, through the partial index. One statement per tick.
+-- The worker tick's resume scan, in the owner's own session across tenants: waiting runs whose card has ended, longest
+-- due first, through the partial index. One statement per page of a tick. A run whose admission fails is put back
+-- (app.ai_agent_run_resume_defer) and one whose grantor is gone ends (app.ai_agent_run_resume_unresolved), so neither
+-- stays at the head of the scan.
 CREATE FUNCTION app.ai_agent_run_resume_due(p_limit integer) RETURNS TABLE(tenant_id uuid,run_id uuid,grantor_user_id uuid,company_id uuid)
  LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $$
  SELECT r.tenant_id,r.id,r.grantor_user_id,r.company_id FROM app.ai_agent_run r
@@ -902,6 +919,68 @@ CREATE FUNCTION app.ai_agent_run_resume_due(p_limit integer) RETURNS TABLE(tenan
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.ai_agent_run_resume_due(integer) FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+-- The worker tick puts back the runs whose admission failed this page (the grantor's session read or the admission
+-- threw), in the owner's own session across tenants, in one statement: each still due is next tried after a back-off
+-- that doubles with its failures (1, 2, 4 ... minutes, at most an hour). The run's admission resets the count. Changes
+-- nothing else (the run guard allows only resume_after and resume_failures outside a tenant). Returns how many.
+CREATE FUNCTION app.ai_agent_run_resume_defer(p_tenants uuid[],p_runs uuid[]) RETURNS integer
+ LANGUAGE sql SET search_path=pg_catalog,public,pg_temp AS $$
+ WITH deferred AS (
+  UPDATE app.ai_agent_run r SET resume_failures=least(r.resume_failures+1,1000),
+   resume_after=clock_timestamp()+least(interval '1 hour',interval '1 minute'*power(2,least(r.resume_failures,6)))
+  FROM unnest(p_tenants,p_runs) AS d(tenant_id,run_id)
+  WHERE cardinality(p_runs)<=500 AND r.tenant_id=d.tenant_id AND r.id=d.run_id
+   AND r.state='awaiting_human' AND r.resume_after IS NOT NULL AND r.resume_after<=clock_timestamp()
+  RETURNING 1)
+ SELECT count(*)::integer FROM deferred
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.ai_agent_run_resume_defer(uuid[],uuid[]) FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+-- The worker tick ends the due runs of one tenant whose grantor has no session any more (archived, disabled, no login:
+-- S7's session resolver answers none), on the owner connection with that tenant bound: refused, reason
+-- grantor_unavailable. Nobody can admit their wake, so waiting on would hold the scan for ever. The card they waited on
+-- has ended (that is why they are due). Returns, for each run it ended, what its summary needs (as the settle does), so
+-- the owner session reads no table itself.
+CREATE FUNCTION app.ai_agent_run_resume_unresolved(p_runs uuid[]) RETURNS jsonb
+ LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE t uuid:=app.current_tenant_id();answer jsonb;
+BEGIN
+ IF t IS NULL OR app.current_user_id() IS NOT NULL OR app.current_agent_principal() IS NOT NULL OR app.ai_agent_acting_present()
+  OR p_runs IS NULL OR cardinality(p_runs)>500 THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
+ WITH ended AS (
+  UPDATE app.ai_agent_run r SET state='refused',outcome_reason='grantor_unavailable',waiting_review_id=NULL,resume_after=NULL,
+   finished_at=clock_timestamp()
+  WHERE r.tenant_id=t AND r.id=ANY(p_runs) AND r.state='awaiting_human' AND r.resume_after IS NOT NULL AND r.resume_after<=clock_timestamp()
+  RETURNING r.*)
+ SELECT coalesce(jsonb_agg(jsonb_build_object('runId',e.id,'state',e.state,'reason',e.outcome_reason,'mandateId',e.mandate_id,
+   'companyId',e.company_id,'skillKey',e.skill_key,'stepsDone',e.steps_done,'createdAt',e.created_at,'finishedAt',e.finished_at,
+   'agentIdentityId',(SELECT m.agent_identity_id FROM public.teras_mandate m WHERE m.tenant_id=t AND m.id=e.mandate_id),
+   'principalId',(SELECT p.id FROM app.ai_agent_principal p WHERE p.tenant_id=t)) ORDER BY e.id),'[]'::jsonb) INTO answer
+ FROM ended e;
+ RETURN answer;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.ai_agent_run_resume_unresolved(uuid[]) FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+-- Whether a card's run was stopped (its grantor asked to stop it, or it ended cancelled), for the confirm's mandate check
+-- (core/checkpoint): a stopped run's card is refused as mandate_ended, never confirmed, even in the moment before the
+-- run's finish declines it. Asked by the run's grantor or an open approver of one of its prepared cards; anyone else,
+-- or a run not found, is answered as stopped (fail closed).
+CREATE FUNCTION app.ai_agent_run_stopped(p_run uuid) RETURNS boolean
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+ SELECT coalesce((SELECT r.cancel_requested_at IS NOT NULL OR r.state='cancelled' FROM app.ai_agent_run r
+  WHERE r.tenant_id=(SELECT app.current_tenant_id()) AND r.id=p_run AND (SELECT app.current_user_id()) IS NOT NULL
+   AND (r.grantor_user_id=(SELECT app.current_user_id()) OR EXISTS(SELECT 1 FROM app.ai_change_review_approver v
+    JOIN app.ai_change_review c ON c.tenant_id=v.tenant_id AND c.id=v.review_id
+    WHERE v.tenant_id=r.tenant_id AND v.approver_user_id=(SELECT app.current_user_id()) AND v.state='open'
+     AND c.run_id=r.id AND c.run_kind='mandate' AND c.state='prepared'))),true)
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.ai_agent_run_stopped(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.ai_agent_run_stopped(uuid) TO ai_hr_app;
 --> statement-breakpoint
 -- A mandate run's card that ends (confirmed, declined, decided by its approver, expired, refused or erased) wakes the run
 -- waiting on it, in the same transaction. Works in an application session (the tenant's definer policy) and in the

@@ -283,16 +283,27 @@ describe('decision and control tables refuse an acting session (the triggers the
    +'refuse an acting session), and the application role has no direct write.',
  };
  it('guards every table that looks like a decision (schema scan), or lists it with the reason it is not one',async()=>{
+  // A table looks like a decision by its name; by a decider column (…_by, reviewed_by, decision, approval_status); by a
+  // decision time (approved_at, decided_at, acknowledged_at, rejected_at, enacted_at, with any prefix); or by a status
+  // its CHECK or its enum spells as approved, rejected, acknowledged or enacted (follow-up item 3).
   const candidates=await owner.client<{rel:string}[]>`select c.oid::regclass::text as rel from pg_class c join pg_namespace n on n.oid=c.relnamespace
    where n.nspname in ('public','app') and c.relkind in ('r','p') and not c.relispartition
     and (c.relname ~ '(approval|decision|acknowledg|sign_?off|consent|attest|delegate)'
      or exists(select 1 from pg_attribute a where a.attrelid=c.oid and a.attnum>0 and not a.attisdropped
-      and a.attname ~ '^((decided_by|approved_by|rejected_by|signed_off_by|confirmed_by|acknowledged_by)[a-z_]*|decision)$'))
+      and (a.attname ~ '^((decided_by|approved_by|rejected_by|signed_off_by|confirmed_by|acknowledged_by|reviewed_by)[a-z_]*|decision|approval_status)$'
+       or a.attname ~ '^([a-z0-9_]+_)?(approved|decided|acknowledged|rejected|enacted)_at$'
+       or exists(select 1 from pg_enum e where e.enumtypid=a.atttypid and e.enumlabel in ('approved','rejected','acknowledged','enacted'))))
+     or exists(select 1 from pg_constraint k where k.conrelid=c.oid and k.contype='c'
+      and pg_get_constraintdef(k.oid) ~ '''(approved|rejected|acknowledged|enacted)'''))
    order by 1`;
   const guarded=new Set((await guards()).map(row=>row.rel));
   console.info('[decision scan] '+candidates.length+' tables look like a decision: '+candidates.map(row=>row.rel).join(', '));
+  const unclassified=candidates.filter(row=>!guarded.has(row.rel)&&!NOT_A_DECISION[row.rel]).map(row=>row.rel);
+  console.info('[decision scan] unclassified: '+(unclassified.join(', ')||'none'));
+  for(const rel of ['performance_review','probation_letter_personnel_proposal','recruitment_requisition'])
+   expect(candidates.some(row=>row.rel===rel),rel+' looks like a decision').toBe(true);
   expect(candidates.length).toBeGreaterThan(40);
-  expect(candidates.filter(row=>!guarded.has(row.rel)&&!NOT_A_DECISION[row.rel]).map(row=>row.rel),'unclassified decision tables').toEqual([]);
+  expect(unclassified,'unclassified decision tables').toEqual([]);
   for(const rel of Object.keys(NOT_A_DECISION)){
    expect(candidates.some(row=>row.rel===rel),rel+' no longer looks like a decision: drop it from the list').toBe(true);
    expect(guarded.has(rel),rel+' is guarded: drop it from the list').toBe(false);
@@ -379,10 +390,13 @@ describe('the acting session stays the narrowed grantor (database review D5, D6)
    });
    const prepare=sql`select app.ai_change_review_prepare_acting('{}'::jsonb,null,null,null,null)`;
    const commit=sql`select app.ai_change_review_commit_acting(${randomUUID()}::uuid,${randomUUID()}::uuid,null,'{}'::jsonb)`;
-   // D5: an acting value that claims another mandate version: the attribution carries the run's own.
+   // D5: an acting value that claims another mandate version, under every name it could be read by (the value holds
+   // none: app.ai_agent_acting reads the version from the run): the attribution carries the run's own.
    const version=await acting(step,async tx=>{
     const [row]=await tx.execute<{v:string}>(sql`select current_setting('app.ai_agent_acting') as v`);
-    await tx.execute(sql`select set_config('app.ai_agent_acting',${JSON.stringify({...JSON.parse(row.v),mandateVersion:99})},true)`);
+    const held=JSON.parse(row.v) as Record<string,unknown>;
+    expect(Object.keys(held).sort()).toEqual(['mandate','run','step','v','xact']);
+    await tx.execute(sql`select set_config('app.ai_agent_acting',${JSON.stringify({...held,version:99,mandateVersion:99,mandate_version:99})},true)`);
     await appendEvent(tx,{tenantId:world.base.tenantId,aggregateType:'checkpoint-test',aggregateId:world.alice.employmentId,
      eventType:'checkpoint-test.version',actor:{type:'user',id:world.alice.userId},payload:{fictional:true}});
    });

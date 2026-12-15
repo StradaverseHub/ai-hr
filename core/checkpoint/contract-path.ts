@@ -46,13 +46,17 @@ type Input=Readonly<Record<string,unknown>>;
 /** Why the person-run guard refused (core/checkpoint/path.ts). The run tool answers with the code; nothing else leaves. */
 export {ChangeGuardRefusal,type ChangeGuardCode} from './path';
 
-/** Whether a mandate still covers a contract at its current revision, as the database says (9520): 'ended' when it is
- * revoked, out of its window, stopped or its agent retired, or when the caller is neither its grantor nor acting for it. */
-async function mandateCoversTx(tx:Tx,_ctx:SessionContext,mandateId:string,contractName:string):Promise<'covers'|'outside'|'ended'>{
+/** Whether a mandate still covers a contract at its current revision for one of its runs, as the database says (9520):
+ * 'ended' when it is revoked, out of its window, stopped or its agent retired, when the caller is neither its grantor
+ * nor acting for it, or when the grantor stopped the run (app.ai_agent_run_stopped: a stopped run's card is never
+ * confirmed, even before the run's finish declines it). One statement. */
+async function mandateCoversTx(tx:Tx,_ctx:SessionContext,mandateId:string,contractName:string,runId:string):Promise<'covers'|'outside'|'ended'>{
  const revision=toolByName(contractName)?.change?.revision??null;
  if(revision===null)return 'outside';
- const [row]=await tx.execute<{state:string}>(sql`select app.ai_agent_mandate_covers(${mandateId}::uuid,${contractName}::text,${revision}::integer) as state`);
- return row?.state==='covers'||row?.state==='outside'?row.state:'ended';
+ const [row]=await tx.execute<{state:string;stopped:boolean|null}>(sql`select app.ai_agent_mandate_covers(${mandateId}::uuid,${contractName}::text,
+  ${revision}::integer) as state,app.ai_agent_run_stopped(${runId}::uuid) as stopped`);
+ if(row?.stopped!==false)return 'ended';
+ return row.state==='covers'||row.state==='outside'?row.state:'ended';
 }
 const moduleGuard=async(tx:Tx,supplied:SessionContext,pack:string,assistantGrant:boolean)=>{
  const ctx:SessionContext={...supplied,roles:supplied.roles?.slice(),grants:supplied.grants?.map(grant=>({...grant}))};
