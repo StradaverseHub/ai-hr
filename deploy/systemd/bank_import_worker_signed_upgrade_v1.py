@@ -527,8 +527,10 @@ def run(argv, fmt, base, update, stmt, now=time.time):
         refuse(base, fmt.digest(fmt.canonical(manifest)) == statement['manifestSha256'], 'signed manifest differs from the package')
         previous, unit_sha256, env_sha256 = installed_worker(base)
         refuse(base, previous != source, 'the worker already runs the signed source')
-        refuse(base, resumed_from is None or previous == resumed_from[0],
-               'resume after activation needs the worker on the last-ok release')
+        # ADR-0185 amendment, 16 December 2026: in the resume state the worker may be on last-ok's source or on any
+        # earlier release, exactly as the normal arrived path already admits a worker behind the web. Its identity is
+        # never assumed from last-ok: the unchanged validate_existing below binds the unit, environment and root-owned
+        # receipt of the source the unit actually names, and the drain pins that source as --previous-worker-source.
         resume = existing_attempt(base, source)
         if resume is None:
             try:

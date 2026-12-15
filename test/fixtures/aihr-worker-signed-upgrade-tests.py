@@ -729,10 +729,37 @@ class SignedUpgradeTests(unittest.TestCase):
         self.resume()
         self.refused_resume('current web health is not confirmed', healthy=False)
 
-    def test_resume_refuses_a_worker_on_a_third_source(self):
-        self.resume()
-        self.host.unit.write_text(self.host.base.service_unit('c' * 40))
-        self.refused_resume('needs the worker on the last-ok release')
+    def test_resume_admits_a_worker_older_than_last_ok_and_drains_its_own_source(self):
+        # 16 December 2026: two releases arrived without a worker upgrade, so the worker (OLD) is behind last-ok (THIRD).
+        third, third_build = 'c' * 40, 'fictionalBuild2'
+        self.resume(last_ok=(third, third_build))
+        summary, _, seen = self.run_resume()
+        self.assertEqual([call[0] for call in self.host.calls], ['drain', 'activate'])
+        drain = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        self.assertEqual((drain['--source'], drain['--previous-web-source'], drain['--previous-worker-source']), (NEW, NEW, OLD))
+        self.assertEqual((summary['webState'], summary['previousWebSource']), ('resume-after-activation', third))
+        self.assertTrue(all(isinstance(base, signed.ResumeWeb) for base in seen))
+
+    def test_resume_still_refuses_a_worker_unit_naming_a_release_without_its_receipt(self):
+        self.resume(last_ok=('c' * 40, 'fictionalBuild2'))
+        self.host.unit.write_text(self.host.base.service_unit('d' * 40))
+        with self.assertRaises((ValueError, OSError)):
+            self.run_resume()
+        self.assertEqual(self.host.calls, [], 'a refusal must happen before any drain or activation')
+
+    def test_resume_refuses_a_receipted_worker_unit_that_the_live_service_does_not_run(self):
+        # The unit and a receipt both name a fourth source, but systemd's loaded service still runs OLD.
+        self.resume(last_ok=('c' * 40, 'fictionalBuild2'))
+        fourth = 'd' * 40
+        self.host.unit.write_text(self.host.base.service_unit(fourth))
+        release = self.host.tmp / 'opt/releases' / fourth
+        release.mkdir()
+        (release / 'worker-install-v2.json').write_text(json.dumps(
+            {'source': fourth, 'unitSha256': hashlib.sha256(self.host.unit.read_bytes()).hexdigest(),
+             'selectedEnvironmentSha256': hashlib.sha256(self.host.env.read_bytes()).hexdigest(), 'serviceStable': True}))
+        with self.assertRaises((ValueError, OSError)):
+            self.run_resume()
+        self.assertEqual(self.host.calls, [], 'a refusal must happen before any drain or activation')
 
     # Production and other hosts.
     def test_refuses_on_a_production_host(self):
