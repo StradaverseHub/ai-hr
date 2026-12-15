@@ -190,6 +190,20 @@ export function Combobox({
     return () => document.removeEventListener('mousedown', onDoc);
   }, [open]);
 
+  // 9d152a92 — Escape inside a dialog. While the list is open, Escape closes the LIST, as it closes a native
+  // select's popup. A dialog's dismiss layer (Radix) listens on the document in the capture phase, so it hears the
+  // key before this field does and would close the whole dialog, losing what was typed in it. A window capture
+  // listener runs first: it marks the event handled (Radix skips an event already defaultPrevented), and the
+  // field's own Escape handler below still closes the list. Once the list is closed, Escape reaches the dialog.
+  useEffect(() => {
+    if (!open) return;
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && rootRef.current?.contains(e.target as Node)) e.preventDefault();
+    };
+    window.addEventListener('keydown', onEscape, true);
+    return () => window.removeEventListener('keydown', onEscape, true);
+  }, [open]);
+
   // On open: focus the search box and point the active row at the current selection — or, when a key typed
   // on the closed trigger opened it, put that key in the box and point at the first match.
   useEffect(() => {
