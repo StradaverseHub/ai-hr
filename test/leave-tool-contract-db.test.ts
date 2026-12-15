@@ -30,6 +30,7 @@ import type {SemanticField} from '../core/semantic-model/types';
 import {NegativeLeaveBalanceLimitExceededError,actionableLeaveRequests,leaveTeamPresence,listLeaveTeamMinimums,listOwnLeaveCreditHistory,myCurrentLeaveCards,
  myTeamLeaveProjection,requestLeave} from '../packs/leave/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {bookableWeekdays} from './helpers/leave-year-days';
 import {HeldValue,ToolCheckpointRequiredError,ToolFailedError,defineTool,invokeRead,revealHeld,revealInProduct,toolByName,type ToolContract,type ToolDefinition,
  type ToolOwner,type ToolReadResult} from '../core/tool-contract';
 import '../packs/register-tools';
@@ -50,12 +51,6 @@ function dayFrom(from:string,days:number):string{
  const day=new Date(from+'T00:00:00Z');
  day.setUTCDate(day.getUTCDate()+days);
  return day.toISOString().slice(0,10);
-}
-/** The next weekday strictly after `after`. */
-function weekdayAfter(after:string):string{
- let day=dayFrom(after,1);
- while([0,6].includes(new Date(day+'T00:00:00Z').getUTCDay()))day=dayFrom(day,1);
- return day;
 }
 const tool=(name:string):ToolContract=>{const contract=toolByName(name);if(!contract)throw Error('no contract named '+name);return contract;};
 const statusOf=async(id:string)=>(await owner.db.select({status:schema.leaveRequest.status}).from(schema.leaveRequest).where(eq(schema.leaveRequest.id,id)))[0]?.status;
@@ -86,7 +81,9 @@ beforeAll(async()=>{
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:outsider.employmentId,managerEmploymentId:otherBoss.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:junior.employmentId,managerEmploymentId:deputy.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
  const today=todayInKualaLumpur();
- date=weekdayAfter(today);
+ // The applicant's and the junior's own applications: the next weekday, or today on the leave year's last weekday,
+ // when the next is next year's and an ordinary employee may not apply for it (core/leave.ts LeaveYearNotOpenError).
+ [date]=bookableWeekdays(1,{today});
  requestId=(await requestLeave(applicant.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional contract reason'})).leaveRequestId;
  juniorRequestId=(await requestLeave(junior.ctx,{employmentId:junior.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional junior reason'})).leaveRequestId;
  await owner.db.update(schema.company).set({leaveTeamMinimumPresent:2}).where(eq(schema.company.id,b.companyId));
