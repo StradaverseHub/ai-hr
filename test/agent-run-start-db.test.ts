@@ -131,22 +131,23 @@ describe('the form',()=>{
 
 describe('Run now',()=>{
  it('refuses, before anything is admitted, a malformed ask and anything that is not the company\'s own employment\'s',async()=>{
-  const asks:[string,Promise<unknown>,string][]=[
-   ['end before start',startLeaveSkillRun(dual.ctx,apply({startDate:days[2],endDate:days[1]})),'invalid'],
-   ['no such day',startLeaveSkillRun(dual.ctx,apply({startDate:'2027-02-30',endDate:'2027-02-30'})),'invalid'],
-   ['apply naming a request',startLeaveSkillRun(dual.ctx,apply({leaveRequestId:ownPending})),'invalid'],
-   ['cancel naming a type',startLeaveSkillRun(dual.ctx,cancel(ownPending,{leaveTypeId:b.annualLeaveTypeId})),'invalid'],
-   ['unknown half day',startLeaveSkillRun(dual.ctx,apply({durationType:'evening' as never})),'invalid'],
-   ['no operation key',startLeaveSkillRun(dual.ctx,apply({operationKey:'again'})),'invalid'],
-   ['company B type in A',startLeaveSkillRun(dual.ctx,apply({leaveTypeId:bOnlyType})),'not_allowed'],
-   ['company B request in A',startLeaveSkillRun(dual.ctx,cancel(pendingInB)),'not_allowed'],
-   ['a colleague\'s request',startLeaveSkillRun(dual.ctx,cancel(colleaguePending)),'not_allowed'],
-   ['an approved request',startLeaveSkillRun(dual.ctx,cancel(ownApproved)),'not_allowed'],
-   ['a company outside the mandate',startLeaveSkillRun(dual.ctx,apply({companyId:companyC})),'not_allowed'],
-   ['someone else\'s mandate',startLeaveSkillRun(colleague.ctx,apply({startDate:days[1],endDate:days[1]})),'not_allowed'],
-   ['someone else\'s mandate, their own request',startLeaveSkillRun(colleague.ctx,cancel(colleaguePending)),'not_allowed'],
+  // Each ask starts only when it is checked: one at a time, nothing left unawaited.
+  const asks:[string,()=>Promise<unknown>,string][]=[
+   ['end before start',()=>startLeaveSkillRun(dual.ctx,apply({startDate:days[2],endDate:days[1]})),'invalid'],
+   ['no such day',()=>startLeaveSkillRun(dual.ctx,apply({startDate:'2027-02-30',endDate:'2027-02-30'})),'invalid'],
+   ['apply naming a request',()=>startLeaveSkillRun(dual.ctx,apply({leaveRequestId:ownPending})),'invalid'],
+   ['cancel naming a type',()=>startLeaveSkillRun(dual.ctx,cancel(ownPending,{leaveTypeId:b.annualLeaveTypeId})),'invalid'],
+   ['unknown half day',()=>startLeaveSkillRun(dual.ctx,apply({durationType:'evening' as never})),'invalid'],
+   ['no operation key',()=>startLeaveSkillRun(dual.ctx,apply({operationKey:'again'})),'invalid'],
+   ['company B type in A',()=>startLeaveSkillRun(dual.ctx,apply({leaveTypeId:bOnlyType})),'not_allowed'],
+   ['company B request in A',()=>startLeaveSkillRun(dual.ctx,cancel(pendingInB)),'not_allowed'],
+   ['a colleague\'s request',()=>startLeaveSkillRun(dual.ctx,cancel(colleaguePending)),'not_allowed'],
+   ['an approved request',()=>startLeaveSkillRun(dual.ctx,cancel(ownApproved)),'not_allowed'],
+   ['a company outside the mandate',()=>startLeaveSkillRun(dual.ctx,apply({companyId:companyC})),'not_allowed'],
+   ['someone else\'s mandate',()=>startLeaveSkillRun(colleague.ctx,apply({startDate:days[1],endDate:days[1]})),'not_allowed'],
+   ['someone else\'s mandate, their own request',()=>startLeaveSkillRun(colleague.ctx,cancel(colleaguePending)),'not_allowed'],
   ];
-  for(const [name,ask,code] of asks)expect(await fail(ask),name).toBe(code);
+  for(const [name,ask,code] of asks)expect(await fail(ask()),name).toBe(code);
   expect(await runsOf(mandateId)).toEqual([]);
  });
  it('admits the run and writes its goal in one transaction, for the company\'s own employment',async()=>{
