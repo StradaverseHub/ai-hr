@@ -70,9 +70,10 @@ let f:PersonnelScaleFixture;
 let tenant='',leaver='',ownGrade='';
 let otherTenant='',otherCompany='',otherDepartment='',otherGrade='',otherEmployment='';
 
-// About 3x the worst time measured on GitHub Actions (alpha-focused-checks run 49503450590): the slowest case took
-// 10.3 s (the golden compare, two full downloads of 1,281 employees) and the seed plus clean-up hooks about 11 s together.
-const HOOK_MS=35_000,CASE_MS=31_000;
+// About 3x the worst time measured on GitHub Actions (alpha-focused-checks run 49525072537, a runner about 1.8x slower
+// than run 49503450590): the slowest case took 18.7 s (the golden compare, four full downloads of 1,281 employees) and
+// the seed plus clean-up hooks about 20.5 s together.
+const HOOK_MS=62_000,CASE_MS=56_000;
 
 beforeAll(async()=>{
  await migrateTestDb();
