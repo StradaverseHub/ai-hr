@@ -6,6 +6,7 @@ import {TabSaveScope} from '../components/tab-save-scope';
 import {__resetUnsavedGuards} from '../lib/unsaved-changes';
 import en from '../messages/en.json';
 import {HolidayCalendarAssignments} from '../app/admin/personnel/[employmentId]/holiday-calendar-assignments';
+import {choiceLabels,isSearchableChoice,pickOption} from './helpers/choice-select';
 const state=vi.hoisted(()=>({save:vi.fn(),refresh:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>({refresh:state.refresh})}));
 vi.mock('../app/admin/personnel/[employmentId]/holiday-calendar-actions',()=>({saveHolidayCalendarAssignmentAction:state.save}));
@@ -121,6 +122,22 @@ describe('dated holiday calendar input and history',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Cancel'}));
   expect(screen.getByLabelText('Photo requirement')).toHaveValue('optional');
   expect(tabSave).not.toHaveBeenCalled();
+ });
+ /** 9d152a92 — the 5-choice rule counts the calendars a person can pick: active groups and states. The
+  *  inactive group is not offered (nor counted) unless it is the stored choice. In the searchable picker a
+  *  row's heading (Groups / States) is its second line, so rows are matched by their leading label. */
+ it.each([[['Selangor','Johor','Penang'],false],[['Selangor','Johor','Penang','Sabah'],true]] as const)('9d152a92: one active group and %j — searchable %s — posts the picked state',async(states,searchable)=>{
+  state.save.mockResolvedValue({ok:true,updated:0,reviewDates:[]});mount({states:[...states]});
+  fireEvent.click(screen.getByRole('button',{name:'Add calendar'}));
+  const calendar=screen.getByLabelText('Calendar');
+  expect(isSearchableChoice(calendar)).toBe(searchable);
+  const labels=choiceLabels(calendar);
+  expect(labels[0]).toBe(en.holidayCalendarAssignments.companyDefault);
+  expect(labels.slice(1).map(label=>label.replace(new RegExp(`(${en.holidayCalendarAssignments.groups}|${en.holidayCalendarAssignments.states})$`),''))).toEqual(['Recorded Calendar',...states]);
+  pickOption(calendar,/^Penang/);
+  fireEvent.submit(screen.getByRole('form',{name:'Add calendar'}));
+  await waitFor(()=>expect(state.refresh).toHaveBeenCalledOnce());
+  expect(Object.fromEntries(state.save.mock.calls[0][0] as FormData)).toEqual({employmentId:'employee',replacesId:'',calendar:'state:Penang',startDate:'2025-04-05',endDate:''});
  });
  it('shows a protected-payroll refusal without dismissing the edit or claiming success',async()=>{
   state.save.mockResolvedValue({ok:false,error:'closedPayroll'});mount();fireEvent.click(screen.getByRole('button',{name:'Add calendar'}));
