@@ -28,6 +28,7 @@ import type {SessionContext,Tx} from '../db/client';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {myCurrentLeaveCards,requestLeave} from '../packs/leave/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {bookableWeekdays} from './helpers/leave-year-days';
 import {ToolFailedError,defineTool,invokePreview,invokeRead,listTools,revealInProduct,toolByName,type ToolContract,type ToolDefinition,
  type ToolOwner} from '../core/tool-contract';
 import {pgSqlState} from '../lib/db-error';
@@ -37,7 +38,7 @@ import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,
 
 type Role='employee'|'manager'|'hr_admin';
 type Login={employmentId:string;personId:string;ctx:SessionContext};
-let b:Base,otherTenant:Base,hr:Login,boss:Login,applicant:Login,colleague:Login,foreignAdmin:Login,requestId:string,date:string;
+let b:Base,otherTenant:Base,hr:Login,boss:Login,applicant:Login,colleague:Login,foreignAdmin:Login,requestId:string,date:string,previewDay:string;
 
 async function login(base:Base,name:string,role:Role):Promise<Login>{
  const hired=await hireEmployee(adminCtx(base),{person:{fullName:name,primaryEmail:randomUUID()+'@fixture.test'},companyId:base.companyId,departmentId:base.deptA,employmentType:'full_time',hiredOn:'2020-01-01'});
@@ -46,11 +47,6 @@ async function login(base:Base,name:string,role:Role):Promise<Login>{
  return {employmentId:hired.employmentId,personId:hired.personId,ctx:{...await entitledCtx(base,[role]),userId,personId:hired.personId,roles:[role],grants:[{role,companyId:null}]} as SessionContext};
 }
 /** The next weekday strictly after `after`: date arithmetic on a given day, not a reading of the clock. */
-function weekdayAfter(after:string):string{
- const day=new Date(after+'T00:00:00Z');
- do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));
- return day.toISOString().slice(0,10);
-}
 const contract=(name:string):ToolContract=>{const found=toolByName(name);if(!found)throw Error('no contract named '+name);return found;};
 const open=(who:Login)=>openToolSession(who.ctx,{companyId:b.companyId});
 const toolNames=(session:ToolSession)=>session.tools.map(entry=>entry.name);
@@ -107,7 +103,7 @@ const WRITING_PREVIEW=defineTool({name:'leave.fixture_writing_preview',pack:'lea
 
 // One caller and one valid input for every registered preview. A new preview fails the test below until it has one.
 const PREVIEW_CASES:Record<string,()=>[Login,Record<string,unknown>]>={
- 'leave.preview_application':()=>[colleague,{employmentId:colleague.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:weekdayAfter(date),endDate:weekdayAfter(date)}],
+ 'leave.preview_application':()=>[colleague,{employmentId:colleague.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:previewDay,endDate:previewDay}],
 };
 
 const killBefore=process.env.MODULE_KILL;
@@ -123,7 +119,10 @@ beforeAll(async()=>{
  colleague=await login(b,'Fictional Catalogue Colleague','employee');
  for(const report of [applicant.employmentId,colleague.employmentId])
   await setReportingLine(adminCtx(b),{subordinateEmploymentId:report,managerEmploymentId:boss.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- date=weekdayAfter(todayInKualaLumpur());
+ // The applicant's own application, and another day for the colleague's preview: the next two weekdays, or today
+ // and before on the leave year's last weekdays, when the next are next year's and an ordinary employee may not apply
+ // for them (core/leave.ts LeaveYearNotOpenError).
+ [date,previewDay]=bookableWeekdays(2);
  requestId=(await requestLeave(applicant.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional catalogue reason'})).leaveRequestId;
  otherTenant=await seedBase();
  foreignAdmin=await login(otherTenant,'Fictional Other Tenant Administrator','hr_admin');
@@ -351,7 +350,7 @@ describe('the fixed tools in a session',()=>{
 
  it('preview works out an application without saving anything',async()=>{
   const session=await open(colleague);
-  const day=weekdayAfter(date);
+  const day=previewDay;
   // The recorded balance is the sum of the colleague's ledger rows for the type, read here without the owner.
   const [ledger]=await owner.db.execute<{days:string}>(sql`select coalesce(sum(days),0)::text as days from leave_ledger
    where employment_id=${colleague.employmentId}::uuid and leave_type_id=${b.annualLeaveTypeId}::uuid`);
