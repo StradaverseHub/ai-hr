@@ -33,8 +33,9 @@ BEGIN
  FOR observed IN SELECT * FROM pg_catalog.pg_proc WHERE oid IN (to_regprocedure('app.my_team_authorized_subject_ids()'),to_regprocedure('app.my_team_subject_authorized(uuid)')) LOOP
   IF observed.proowner<>current_user::regrole OR observed.prosecdef OR observed.provolatile<>'s' OR observed.proconfig IS NOT NULL
    OR observed.prolang<>(SELECT oid FROM pg_catalog.pg_language WHERE lanname='sql')
-   OR md5(observed.prosrc) IS DISTINCT FROM CASE observed.proname WHEN 'my_team_authorized_subject_ids' THEN 'f5409568b3708530f78e82dae2b7fc3b'
-    WHEN 'my_team_subject_authorized' THEN '0aa47550d24d39e5fb0382343a73cba4' END
+   -- Parenthesised: PL/pgSQL ends an IF condition at the first THEN outside parentheses, a CASE's own included.
+   OR md5(observed.prosrc) IS DISTINCT FROM (CASE observed.proname WHEN 'my_team_authorized_subject_ids' THEN 'f5409568b3708530f78e82dae2b7fc3b'
+    WHEN 'my_team_subject_authorized' THEN '0aa47550d24d39e5fb0382343a73cba4' END)
   THEN RAISE EXCEPTION 'Unexpected My Team authority predecessor %',observed.proname USING ERRCODE='55000';END IF;
  END LOOP;
  IF (SELECT count(*) FROM my_team_9450_acl)<>2 THEN RAISE EXCEPTION 'My Team authority functions are missing' USING ERRCODE='55000';END IF;

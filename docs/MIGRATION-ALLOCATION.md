@@ -4,7 +4,7 @@ Provisional, pending the staging release coordinator's confirmation: reserve
 `9440_attendance_headers_reader_gates` (journal index `12840`, timestamp `1795495009440`, SQL SHA-256
 `52e635c170352e5b8e96484926d57bf64b4747c2e876b04e57c603b237051615`),
 `9450_my_team_role_check_per_company` (index `12850`, timestamp `1795495009450`, SHA-256
-`e299c58df12ffb2e0b8e7fbd376d0442a9cc9dad8a568f0f0fd4b62e30850ea7`) and
+`6978763ea5b12fec3a10cf409d68e308e17879f5bee4984d67eaa11a0fde54a7`) and
 `9460_spend_source_payroll_employer_once` (index `12860`, timestamp `1795495009460`, SHA-256
 `96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666`). Free on 15 December 2026 in history, every
 `origin` branch and this file; 9500-9540 belong to the AI-native phase 0 branches and 9700 and above were not to be
