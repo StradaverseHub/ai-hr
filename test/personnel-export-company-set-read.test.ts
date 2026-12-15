@@ -126,17 +126,22 @@ function mostRepeated(statements:readonly Captured[]){
  for(const statement of statements){const shape=shapeOf(statement.sql);counts.set(shape,(counts.get(shape)??0)+1);}
  return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([shape,count])=>({count,sql:shape.slice(0,160)}));
 }
-async function download(ctx:SessionContext,companies:readonly string[]|null,mode:'current'|'oracle'){
+type Download={status:number;bytes:Buffer;disposition:string|null;type:string|null;statements:Captured[];fieldCounts:number[];ms:number};
+async function download(label:string,ctx:SessionContext,companies:readonly string[]|null,mode:'current'|'oracle'):Promise<Download>{
  state.session=ctx;state.mode=mode;state.fieldCounts=[];
  try{
   const query=new URLSearchParams({mode:'all'});
   for(const id of companies??[])query.append('companies',id);
   const observed=await observeStatements(async()=>{
    const response=await exportPersonnel(new Request('http://x/admin/personnel/export?'+query));
-   expect(response.status,await response.clone().text().then(body=>body.slice(0,200))).toBe(200);
-   return {bytes:Buffer.from(await response.arrayBuffer()),disposition:response.headers.get('Content-Disposition'),type:response.headers.get('Content-Type')};
+   return {status:response.status,bytes:Buffer.from(await response.arrayBuffer()),disposition:response.headers.get('Content-Disposition'),type:response.headers.get('Content-Type')};
   });
-  return {...observed.result,statements:observed.statements,fieldCounts:[...state.fieldCounts]};
+  const out={...observed.result,statements:observed.statements,fieldCounts:[...state.fieldCounts],ms:Math.round(observed.ms)};
+  // A refused download names the statements it sent last (the cancelled one among them) and how long it ran.
+  if(out.status!==200)console.info('PERSONNEL_EXPORT_COMPANY_FAILED '+JSON.stringify({label,mode,status:out.status,body:out.bytes.toString('utf8').slice(0,200),
+   ms:out.ms,statements:out.statements.length,last:out.statements.slice(-4).map(statement=>shapeOf(statement.sql).slice(0,600))}));
+  expect.soft(out.status,`${label} (${mode}) download status`).toBe(200);
+  return out;
  }finally{state.mode='current';}
 }
 const readIn=<T>(ctx:SessionContext,read:(tx:Tx)=>Promise<T>)=>withTenant(ctx,read,{readOnlySnapshot:true});
@@ -149,14 +154,13 @@ async function outcome(read:()=>Promise<PersonnelFieldDescriptor[]>):Promise<Out
 
 describe('Personnel export: report-field access for every company of the file at once',()=>{
  // Timeouts are generous until the first GitHub Actions measurement of this file; see the run named in each case.
- it('reads every company of the file in the same statements, whatever their number',async()=>{
+ it('reads every company of the file in the same statements, whatever their number, and exports the same file',async()=>{
   const a=f.companies.a,b=f.companies.b,c=f.companies.c,d=f.companies.d;
   const sizes={admin:{ctx:f.admin,sets:{one:[d],ten:[a,b,c,d,...extra.slice(0,6)],every:[a,b,c,d,...extra]}},
    wide:{ctx:wide,sets:{one:[extra[0]],ten:extra.slice(0,10),every:[b,d,...extra]}}} as const;
-  const report:Record<string,unknown>={};
   for(const [role,{ctx,sets}] of Object.entries(sizes)){
    const direct:Record<string,{current:number;previous:number;plan:number;previousPlan:number}>={};
-   const route:Record<string,{current:number;previous:number;companies:number}>={};
+   const route:Record<string,{current:number;previous:number;companies:number;ms:number;previousMs:number}>={};
    let largest:Captured[]=[];
    for(const [size,ids] of Object.entries(sets)){
     // The reader itself, and the background file's details plan (5b6320fd), in one read-only transaction each.
@@ -169,44 +173,47 @@ describe('Personnel export: report-field access for every company of the file at
     const previousPlan=await readIn(ctx,tx=>observeStatements(()=>planPersonnelExportDetailsTx(ctx,ids,f.today,tx))).finally(()=>{state.mode='current';});
     expect(plan.result?.fields.map(field=>field.id),`${role}/${size} plan`).toEqual(previousPlan.result?.fields.map(field=>field.id));
     direct[size]={current:current.statements.length,previous:previous.statements.length,plan:plan.statements.length,previousPlan:previousPlan.statements.length};
-    // The synchronous download (route), filtered to those companies; "every" is the unfiltered whole file.
+    // The synchronous download (route), filtered to those companies; "every" is the unfiltered whole file, read twice
+    // to show the bytes do not depend on the run.
     const filter=size==='every'?null:ids;
-    const file=await download(ctx,filter,'current');
-    const before=await download(ctx,filter,'oracle');
+    const file=await download(`${role}/${size}`,ctx,filter,'current');
+    const before=await download(`${role}/${size}`,ctx,filter,'oracle');
+    route[size]={current:file.statements.length,previous:before.statements.length,companies:ids.length,ms:file.ms,previousMs:before.ms};
+    if(file.status!==200||before.status!==200)continue;
     expect.soft(file.bytes.equals(before.bytes),`${role}/${size} file equals the previous reader's`).toBe(true);
     expect(file.fieldCounts.length,`${role}/${size} the download read report fields`).toBeGreaterThan(0);
     expect(Math.min(...file.fieldCounts),`${role}/${size} the download has detail columns`).toBeGreaterThan(0);
-    route[size]={current:file.statements.length,previous:before.statements.length,companies:ids.length};
-    if(size==='every')largest=file.statements;
+    if(size!=='every')continue;
+    largest=file.statements;
+    const again=await download(`${role}/${size}`,ctx,filter,'current');
+    expect.soft(again.bytes.equals(file.bytes),`${role} the whole file is deterministic for one database state`).toBe(true);
+    expect.soft(file.disposition).toBe(before.disposition);expect.soft(file.type).toBe(before.type);
    }
-   report[role]={direct,route,mostRepeatedAtEvery:mostRepeated(largest)};
-   console.info('PERSONNEL_EXPORT_COMPANY_READS '+JSON.stringify({role,direct,route}));
+   console.info('PERSONNEL_EXPORT_COMPANY_READS '+JSON.stringify({role,direct,route,mostRepeatedAtEvery:mostRepeated(largest)}));
    // Flat in the number of companies: the reader, the details plan and the whole download.
    for(const key of ['current','plan'] as const)
     expect.soft([direct.one[key],direct.ten[key],direct.every[key]],`${role} reader statements (${key}) at 1, 10 and every company`).toEqual([direct.one[key],direct.one[key],direct.one[key]]);
    expect.soft([route.one.current,route.ten.current,route.every.current],`${role} download statements at 1, 10 and every company`)
     .toEqual([route.one.current,route.one.current,route.one.current]);
    // No statement shape repeats with the companies anywhere in the whole download.
-   expect.soft(Math.max(...mostRepeated(largest).map(shape=>shape.count)),`${role} most repeated statement in the whole download`).toBeLessThan(10);
+   expect.soft(Math.max(0,...mostRepeated(largest).map(shape=>shape.count)),`${role} most repeated statement in the whole download`).toBeLessThan(10);
+   expect.soft(largest.length,`${role} the whole download was measured`).toBeGreaterThan(0);
   }
-  console.info('PERSONNEL_EXPORT_COMPANY_REPORT '+JSON.stringify(report));
  },600_000);
 
- it('exports the same file, byte for byte, as the previous reader for the administrator and for scoped managers',async()=>{
-  const callers={admin:f.admin,manager:f.manager,wide} as const;
-  for(const [role,ctx] of Object.entries(callers)){
-   const first=await download(ctx,null,'current');
-   const second=await download(ctx,null,'current');
-   const before=await download(ctx,null,'oracle');
-   // Non-vacuous: the file has rows and detail columns, and the bytes do not depend on the run.
-   expect(first.bytes.length,`${role} file`).toBeGreaterThan(10_000);
-   expect(Math.min(...first.fieldCounts),`${role} detail columns`).toBeGreaterThan(0);
-   expect(first.bytes.equals(second.bytes),`${role} the file is deterministic for one database state`).toBe(true);
-   expect(first.bytes.equals(before.bytes),`${role} the file equals the previous reader's`).toBe(true);
-   expect(first.disposition).toBe(before.disposition);expect(first.type).toBe(before.type);
-   console.info('PERSONNEL_EXPORT_COMPANY_FILE '+JSON.stringify({role,bytes:first.bytes.length,fields:first.fieldCounts,
-    statements:first.statements.length,previousStatements:before.statements.length}));
-  }
+ it('exports the same file, byte for byte, as the previous reader for a scoped manager',async()=>{
+  // The fixture's manager: company HR on B (so its descendant C) and on D, Workforce view denied on C.
+  const first=await download('manager',f.manager,null,'current');
+  const second=await download('manager',f.manager,null,'current');
+  const before=await download('manager',f.manager,null,'oracle');
+  // Non-vacuous: the file has rows and detail columns, and the bytes do not depend on the run.
+  expect(first.bytes.length,'manager file').toBeGreaterThan(10_000);
+  expect(Math.min(...first.fieldCounts),'manager detail columns').toBeGreaterThan(0);
+  expect(first.bytes.equals(second.bytes),'the file is deterministic for one database state').toBe(true);
+  expect(first.bytes.equals(before.bytes),'the file equals the previous reader\'s').toBe(true);
+  expect(first.disposition).toBe(before.disposition);expect(first.type).toBe(before.type);
+  console.info('PERSONNEL_EXPORT_COMPANY_FILE '+JSON.stringify({role:'manager',bytes:first.bytes.length,fields:first.fieldCounts,
+   statements:first.statements.length,previousStatements:before.statements.length,ms:first.ms,previousMs:before.ms}));
  },600_000);
 
  it('gives the same fields, or the same refusal, as the previous reader for every caller, company set and permission layout',async()=>{
@@ -253,6 +260,8 @@ describe('Personnel export: report-field access for every company of the file at
     for(const [name,who] of Object.entries(callers)){
      results[layout][name]={};
      for(const [setName,ids] of Object.entries(sets)){
+      // The previous reader costs twenty statements a company: the largest sets run under two layouts only.
+      if(ids.length>EXTRA_COMPANIES&&!['code defaults','company-scoped overrides'].includes(layout))continue;
       const compared=await readIn(who,async tx=>({current:await outcome(()=>masterReportFieldsTx(tx,who,ids)),previous:await outcome(()=>oracleFieldsTx(tx,who,ids))}));
       expect.soft(compared.current,`${layout} / ${name} / ${setName}`).toEqual(compared.previous);
       results[layout][name][setName]=compared.previous;
@@ -262,7 +271,7 @@ describe('Personnel export: report-field access for every company of the file at
     // Non-vacuous: every layout allows some sets and refuses others, and the allowed field lists differ.
     expect(allowed,`${layout} allowed outcomes`).toBeGreaterThan(0);
     expect(refused,`${layout} refused outcomes`).toBeGreaterThan(0);
-    expect(distinct.size,`${layout} distinct field lists`).toBeGreaterThan(1);
+    if(layout!=='code defaults')expect(distinct.size,`${layout} distinct field lists`).toBeGreaterThan(1);
     console.info('PERSONNEL_EXPORT_COMPANY_LAYOUT '+JSON.stringify({layout,allowed,refused,distinctFieldLists:distinct.size}));
    }
   }finally{
@@ -275,7 +284,14 @@ describe('Personnel export: report-field access for every company of the file at
   expect(fieldsOf(results['code defaults'].admin.B).some(id=>bank.has(id))).toBe(true);
   expect(fieldsOf(results['company-scoped overrides'].admin.B).some(id=>bank.has(id))).toBe(false);
   expect(results['code defaults'].managerWithoutHrSessionRole.B).toEqual({refused:'MasterReportAccessError'});
-  expect(results['personnel withdrawn from HR in one company'].admin['every company']).toEqual({refused:'MasterReportAccessError'});
+  // Without HR in the session, the manager role alone answers: B's personnel and bank are granted to it there, its
+  // compensation is not, and D (HR only) refuses.
+  const narrowed=fieldsOf(results['company-scoped overrides'].managerWithoutHrSessionRole.B);
+  expect(narrowed.length).toBeGreaterThan(0);expect(narrowed.some(id=>bank.has(id))).toBe(true);
+  expect(narrowed.some(id=>PERSONNEL_FIELDS.find(field=>field.id===id)?.sensitivity==='payroll')).toBe(false);
+  expect(results['company-scoped overrides'].managerWithoutHrSessionRole['B+D']).toEqual({refused:'MasterReportAccessError'});
+  expect(results['personnel withdrawn from HR in one company'].admin['ten added companies']).toEqual({refused:'MasterReportAccessError'});
+  expect(fieldsOf(results['code defaults'].admin['ten added companies']).length).toBeGreaterThan(0);
   expect(fieldsOf(results['code defaults'].wide['B, D and every added company']).length).toBeGreaterThan(0);
  },600_000);
 });

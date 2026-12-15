@@ -2,7 +2,7 @@
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx, type Grant } from '../db/client';
 import { PERSONNEL_FIELDS, type PersonnelFieldDescriptor, type PersonnelFieldSensitivity } from '../lib/personnel-field-registry';
-import { resolvePayrollPermission } from '../packs/payroll/service';
+import { resolvePayrollPermissionsTx } from '../packs/payroll/service';
 import { isModuleEnabled } from './entitlements';
 
 export const MASTER_REPORT_CATEGORIES=['personnel','compensation','identity','bank','statutory','confidential_hr'] as const;
@@ -17,19 +17,32 @@ export async function assertReportPrincipalTx(tx:Tx,ctx:SessionContext):Promise<
   const normalized=(grants:readonly Grant[])=>JSON.stringify(grants.map(grant=>[grant.role,grant.companyId]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
   if(!principal||principal.tenant_id!==ctx.tenantId||principal.person_id!==(ctx.personId??null)||principal.archived_at||principal.blocked||normalized(principal.grants)!==normalized(ctx.grants??[]))throw new MasterReportAccessError();
 }
+const REPORT_KEYS=MASTER_REPORT_CATEGORIES.map(category=>`report.read.${category}` as const);
+/** The report fields the session may read in EVERY one of `companyIds` (an intersection), or MasterReportAccessError when
+ * one of them is not a company of this tenant or grants no personnel report. A fixed five statements whatever the
+ * number of companies (docs/SCALE-AND-RELEASE-RULES.md rule 2): the principal proof, the companies with the session's
+ * roles, and resolvePayrollPermissionsTx's three for every category at every company. It answers exactly as the
+ * previous loop of a scope check, a role read and six resolvePayrollPermission calls per company did
+ * (test/personnel-export-company-set-read.test.ts keeps that loop as its oracle). */
 export async function masterReportFieldsTx(tx:Tx,ctx:SessionContext,companyIds:readonly string[]):Promise<PersonnelFieldDescriptor[]>{
   if(!ctx.userId||!companyIds.length)return [];
   await assertReportPrincipalTx(tx,ctx);
+  // Each requested id with its company of this tenant (row security applies; the canonical id keys the permission
+  // read, so an upper-case id answers as before), and the session's current roles.
+  const scope=await tx.execute(sql`select x.id as input,c.id::text as "companyId",app.current_roles() as roles
+    from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb) as x(id)
+    left join company c on c.id=x.id::uuid and c.tenant_id=app.current_tenant_id()`) as unknown as {input:string;companyId:string|null;roles:string[]}[];
+  const canonical=new Map(scope.map(row=>[row.input,row.companyId]));
+  if(companyIds.some(companyId=>!canonical.get(companyId)))throw new MasterReportAccessError();
+  // The granular resolver accepts role names. A grant answers only where its role is a current session role and
+  // app.has_role_for holds at THAT company (resolvePayrollPermissionsTx applies has_role_for and the grant's company
+  // per company): a role in another company must not satisfy this company's report category.
+  const roles=scope[0]?.roles??[], narrowed={...ctx,roles,grants:ctx.grants?.filter(grant=>roles.includes(grant.role))};
+  const answers=await resolvePayrollPermissionsTx(tx,narrowed,REPORT_KEYS,[...new Set(canonical.values())] as string[]);
   const access=new Map<string,Set<MasterReportCategory>>();
   for(const companyId of companyIds){
-    const [scope]=await tx.execute(sql`select exists(select 1 from company where id=${companyId}::uuid and tenant_id=app.current_tenant_id()) as allowed`) as unknown as {allowed:boolean}[];
-    if(!scope?.allowed)throw new MasterReportAccessError();
-    // The existing granular resolver accepts role names. Strip grants that do not cover THIS company
-    // before passing them; a role in another company must not satisfy this company's report category.
-    const rows=await tx.execute(sql`select role from unnest(app.current_roles()) as role where app.has_role_for(role,${companyId}::uuid)`) as unknown as {role:string}[];
-    const roles=rows.map(row=>row.role), scopedContext={...ctx,roles,grants:ctx.grants?.filter(grant=>roles.includes(grant.role))};
-    const allowed=new Set<MasterReportCategory>();
-    for(const category of MASTER_REPORT_CATEGORIES)if(await resolvePayrollPermission(tx,scopedContext,`report.read.${category}`,companyId))allowed.add(category);
+    const id=canonical.get(companyId);
+    const allowed=new Set(MASTER_REPORT_CATEGORIES.filter(category=>answers.get(`${id}|report.read.${category}`)===true));
     if(!allowed.has('personnel'))throw new MasterReportAccessError();
     access.set(companyId,allowed);
   }
