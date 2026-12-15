@@ -35,15 +35,18 @@ async function identityOf(ctx:SessionContext):Promise<Identity>{
 }
 
 /** One control-context read on `connection` as `identity`: its company scope, the caller's visible employments and the
- * number of app.can_see_employment calls it made (this transaction's own function statistics). */
+ * number of app.can_see_employment calls it made. The backend's pending function counts can still hold calls of earlier
+ * transactions not yet flushed (at most once a second), so the count is taken before and after the read. */
+const CHECKS=`select coalesce(sum(calls),0)::int as calls from pg_stat_xact_user_functions where schemaname='app' and funcname='can_see_employment'`;
 async function controlContext(connection:ReturnType<typeof postgres>,identity:Identity){
  return connection.begin(async tx=>{
   await tx.unsafe(identity.sql,identity.params as never[]);
   await tx.unsafe(`set local track_functions='all'`);
+  const [before]=await tx.unsafe<{calls:number}[]>(CHECKS);
   const [context]=await tx.unsafe<{company_ids:string[]}[]>(`select company_ids from app._ai_control_context('hr_assistant',false)`);
-  const [checks]=await tx.unsafe<{calls:number}[]>(`select coalesce(sum(calls),0)::int as calls from pg_stat_xact_user_functions where schemaname='app' and funcname='can_see_employment'`);
+  const [after]=await tx.unsafe<{calls:number}[]>(CHECKS);
   const [visible]=await tx.unsafe<{n:number}[]>(`select cardinality(app.visible_employment_ids())::int as n`);
-  return{companyIds:[...context.company_ids].sort(),checks:checks.calls,visible:visible.n};
+  return{companyIds:[...context.company_ids].sort(),checks:after.calls-before.calls,visible:visible.n};
  });
 }
 
@@ -88,7 +91,7 @@ describe('the AI control context company scope on a connection that served an ad
   const [groupIdentity,employeeIdentity]=[await identityOf(group),await identityOf(employee)];
   const connection=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{}});
   try{
-   for(let call=0;call<8;call++){const own=await controlContext(connection,employeeIdentity);expect(own.companyIds).toEqual([b.companyId]);expect(own.checks).toBeLessThanOrEqual(own.visible);}
+   for(let call=0;call<8;call++){const own=await controlContext(connection,employeeIdentity);expect(own.companyIds).toEqual([b.companyId]);expect(own.checks,`call ${call}`).toBeLessThanOrEqual(own.visible);}
    for(let call=0;call<3;call++)expect((await controlContext(connection,groupIdentity)).companyIds).toEqual(tenantCompanies);
    const own=await controlContext(connection,employeeIdentity);
    expect(own.companyIds).toEqual([b.companyId]);expect(own.checks).toBeLessThanOrEqual(own.visible);
