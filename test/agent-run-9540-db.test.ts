@@ -19,6 +19,10 @@
  *  6. The resume tick's statement ends the waiting and proposed runs of an expired mandate, of a tenant whose agent job
  *     type is off and of a stopped tenant, oldest first within its limit, in the owner's own session only, and returns
  *     what each ended run's outcome summary needs, by tenant then run id.
+ *  6b. Its expired cause reads from a durable watermark (PR 515 review round 2, item 2): a mandate expired six days ago
+ *     after a ten-day outage is still swept; the watermark moves (to an hour before the pass) only after a page with
+ *     room, never after a full one; a mandate that expired since is read, one before it never again; the application
+ *     role cannot read it.
  *  7. One active helper per person per agent: a second unrevoked mandate is refused by the index, and a grant revokes
  *     the grantor's previous one, whose open runs end.
  *  8. agent_skill_planning: the spend root is a running run of the caller's tenant whose grantor is the caller; the
@@ -528,6 +532,58 @@ describe('ended mandates end their open runs',()=>{
    open('awaiting_human',valid.cardId),{state:'awaiting_human',reason:null,finished:false,waiting:expiredWoken.cardId,resume:true}]);
   expect(await card(expiredWoken.cardId)).toMatchObject({state:'declined',closed_reason:null});
   expect(await card(valid.cardId)).toEqual(OPEN_CARD);
+  expect(await closeEnded(500)).toEqual([]);
+ });
+
+ it('its expired cause reads from a durable watermark, moved only after a page with room, so nothing expired is left behind',async()=>{
+  const ivy=await login(w,'Fictional Long Expired Grantor'),jay=await login(w,'Fictional Recently Expired Grantor'),
+   kay=await login(w,'Fictional Swept Expired Grantor');
+  const now=Date.now(),ago=(minutes:number)=>new Date(now-minutes*60_000);
+  const sweep=async()=>(await owner.client<{at:string;lag:number}[]>`select swept_until::text as at,
+   extract(epoch from (clock_timestamp()-swept_until))::float8/60 as lag from app.ai_agent_run_expiry_sweep where id`)[0];
+  const closeEnded=(limit:number)=>owner.client.begin(async tx=>{
+   await tx`select set_config('app.tenant_id','',true),set_config('app.user_id','',true)`;
+   return (await tx<{v:{runId:string}[]}[]>`select app.ai_agent_run_close_ended(${limit}::integer) as v`)[0].v.map(e=>e.runId);
+  });
+  /** An unrevoked agent mandate of `who` that expired `minutes` ago, written by the owner. */
+  const expiredMandate=async(who:Login,minutes:number)=>(await asOwner(w.base.tenantId,tx=>tx<{id:string}[]>`insert into public.teras_mandate(
+    tenant_id,job_type,grantor_user_id,grantor_person_id,scope,limits,schedule,notify,valid_from,valid_until,agent_id,company_ids,contracts)
+   values(${w.base.tenantId}::uuid,'agent_skill',${who.userId}::uuid,${who.personId}::uuid,${JSON.stringify({skills:[SKILL]})}::jsonb,
+    ${JSON.stringify(LIMITS)}::jsonb,'{}'::jsonb,'each_action',now()-make_interval(mins=>${minutes}+3*24*60),now()-make_interval(mins=>${minutes}),
+    ${w.agentId}::uuid,${uuids([w.base.companyId])}::uuid[],'{leave.apply@1}'::text[]) returning id::text as id`))[0].id;
+  // The application role never reads it.
+  expect(await outcome(withTenant(ivy.ctx,tx=>tx.execute(sql`select swept_until from app.ai_agent_run_expiry_sweep`)))).toBe('42501');
+  // Ten days without a pass (a tick outage): the watermark is that far back.
+  await owner.client`update app.ai_agent_run_expiry_sweep set swept_until=now()-interval '10 days' where id`;
+  // A mandate that expired six days ago, with two proposed runs left behind (jobs whose settle ran out).
+  const longAgo=await expiredMandate(ivy,6*24*60);
+  const first=await insertRun(w,ivy,longAgo,{state:'proposed',createdAt:ago(8*24*60)});
+  const second=await insertRun(w,ivy,longAgo,{state:'proposed',createdAt:ago(7*24*60)});
+  const before=await sweep();
+  expect(before.lag).toBeGreaterThan(10*24*60-1);
+  // A full page may have left due runs behind: it ends the oldest, and the watermark stays.
+  expect(await closeEnded(1)).toEqual([first]);
+  expect((await sweep()).at).toBe(before.at);
+  // A page with room has seen every due run: it ends the other, and the watermark moves to an hour before the pass.
+  expect(await closeEnded(500)).toEqual([second]);
+  expect(await runs([first,second])).toEqual([ENDED,ENDED]);
+  const moved=await sweep();
+  expect(moved.lag).toBeGreaterThan(59);
+  expect(moved.lag).toBeLessThan(66);
+  // Since then: one expired 30 minutes ago (after the watermark: a transaction that found it valid just before may
+  // still have been writing) is read; one that expired two hours ago, before the watermark, is never read again (written
+  // here only to show the bound: no service writes a run under an expired mandate).
+  const recent=await expiredMandate(jay,30),swept=await expiredMandate(kay,120);
+  const recentRun=await insertRun(w,jay,recent,{state:'proposed',createdAt:ago(40)});
+  const sweptRun=await insertRun(w,kay,swept,{state:'proposed',createdAt:ago(130)});
+  expect(await closeEnded(500)).toEqual([recentRun]);
+  expect(await runs([recentRun,sweptRun])).toEqual([ENDED,{state:'proposed',reason:null,finished:false,waiting:null,resume:false}]);
+  // Moved at most once in five minutes: this pass left it where it was.
+  expect((await sweep()).at).toBe(moved.at);
+  // The run left behind ends with its revocation, as the grantor revokes (its trigger).
+  await asOwner(w.base.tenantId,tx=>tx`update public.teras_mandate set revoked_at=now(),revoked_by_user_id=grantor_user_id,revoked_by='grantor'
+   where id=${swept}::uuid`);
+  expect(await runs([sweptRun])).toEqual([ENDED]);
   expect(await closeEnded(500)).toEqual([]);
  });
 });

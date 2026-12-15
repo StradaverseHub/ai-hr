@@ -1954,7 +1954,7 @@ The allocation entry is added with the build.
 | Goal table | `app.ai_agent_run_goal(tenant_id, run_id, skill_key, goal jsonb, planner text, created_at)`. Primary key `(tenant_id,run_id)`, composite foreign key to `app.ai_agent_run` on delete cascade; `goal` an object of at most 1 KiB; `planner IN ('procedure','model')`. Row security enabled and forced; `REVOKE ALL` from `PUBLIC` and `ai_hr_app`; reached only through the definers below, like 9520's tables. |
 | Goal definers | `app.ai_agent_run_goal_put(p_run, p_goal, p_planner)`: the caller is the run's grantor, the run is `proposed`, no goal yet, not an agent or acting session; same transaction as admission. `app.ai_agent_run_goal_read(p_run)`: the narrowed grantor of a `running` run. |
 | Goal retention | a trigger deletes the goal when the run reaches a final state or is erased (`erased_at` set), in the same transaction. Finished rows on Today show codes only. |
-| Today reader | `app.ai_agent_run_today(p_limit)`: the caller's own runs that are open or finished in the last 3 days, newest first, at most 10, with the waiting card's contract and expiry, and, for open runs, the goal's dates and leave type name. One statement on the existing `ai_agent_run_grantor` index. Same session checks as `ai_agent_run_mine`. |
+| Today reader | `app.ai_agent_run_today(p_limit)`: the caller's own runs, at most 10: the open ones first, newest first, then those finished in the last 3 days, most recently finished first (ordered by `finished_at`), with the waiting card's contract and expiry, and, for open runs, the goal's dates and leave type name. One statement: the open part on `ai_agent_run_grantor_open`, the finished part on `ai_agent_run_grantor_finished`, which stops at the 3-day bound. Same session checks as `ai_agent_run_mine`. |
 | Ended-mandate cleanup | `app.ai_agent_end_runs(p_mandate, p_agent)`: when the mandate (or every mandate of the agent) is already revoked, expired or its agent retired, ends its open runs as refused `mandate_ended` and declines their prepared cards, in one statement. It grants nothing, so any session of the tenant may call it (question 5). |
 | Grants | `EXECUTE` on the four definers to `ai_hr_app`; owner-only otherwise. Applies as the restricted owner. |
 
@@ -2326,3 +2326,27 @@ What was built for S7, and where it differs from the S7 addendum above (sections
   test seeds waiting runs as the owner and drives no planner. The fixture's `admitAgentRunWithGoal` writes the goal
   through `admitAgentRun`'s in-transaction hook, as the start service does, so a refused goal leaves no run and no
   queued job. Leave dates come from the HR date owner (`test/helpers/leave-year-days.ts`).
+- **A helper that ends while its step runs (PR 515 review, round 2, item 1).** Step begin holds the agent and mandate
+  rows `FOR SHARE`, so a revocation or a retirement during a step waits for the step to commit, and its trigger then
+  finds the run `running` and leaves it. 9540 restates `app.ai_agent_run_finish`: a run about to wait takes the agent
+  row, then the mandate row, `FOR SHARE` (9520's lock order) and re-checks the run (`app._ai_agent_run_refusal`). If it
+  may no longer run and the card it would wait on is still prepared, the run ends as the ended-mandate triggers and the
+  tick's close end a waiting run, whatever the cause: `refused` `mandate_ended`, its prepared cards closed `refused`
+  `mandate_ended` with no decider (the same helper, `app._ai_agent_run_end_mandate_ended`), and the runner writes the
+  one `refused` summary. Today shows it stopped because the helper ended. An expiry, agent skills switched off or the
+  stop switch that commits after the finish leaves the run waiting; the tick's close ends it.
+- **The expired cause reads from a watermark (PR 515 review, round 2, item 2).** A fixed window ("expired in the last
+  4 days") was not safe: a proposed run whose job ended without its settle (the kernel stops retrying a settle) and a
+  waiting run whose card no retention pass has expired have no other way to end, so a tick that had not run for that
+  long would leave them open for good. `app.ai_agent_run_expiry_sweep` holds one row, `swept_until`; the close reads
+  the expiry index only after it, and moves it to an hour before the pass, only after a page with room (one that held
+  every due run) and at most once in five minutes. The hour covers a transaction that found the mandate valid just
+  before it expired. Forced row security and no grant: only the owner's own session reads and moves it. With 3,000
+  mandates expired before the watermark and a tenant with agent skills off, the close reads within 8 buffers of the
+  same close with none (`test/agent-run-9540-policy-timing.test.ts`).
+- **A stop after the card committed (the phase 0 coordinator's ruling, 15 December 2026).** The committed card wins:
+  the change was really made, so the run is never `cancelled`. `app.ai_agent_run_cancel` (restated in 9540) completes
+  a run waiting on a committed card at once, and the runner completes a woken run whose card committed whatever stop
+  it then reads (at its claim, its next planning or its finish), with the card's receipt and a `done` summary. To take
+  the change back, the person undoes it the normal way (for leave, by cancelling the request). The stop still wins
+  over a card still prepared, or none: the run ends `cancelled` and the card is declined.

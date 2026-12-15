@@ -3421,8 +3421,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    'app.ai_agent_run':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
    'app.ai_agent_run_step':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
    // 9540 (AI-native rebuild S7): a run's goal; forced row security and no application grant, reached only through the
-   // 9540 definers.
+   // 9540 definers. The resume tick's expiry watermark (PR 515 review round 2, item 2): one row, forced row security and
+   // no grant, read and moved only in the owner's own session.
    'app.ai_agent_run_goal':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
+   'app.ai_agent_run_expiry_sweep':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -3744,6 +3746,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // session reading proposed runs (read only) for the resume tick's ended-mandate statement.
    {table:'app.ai_agent_run_goal',name:'ai_agent_run_goal_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_goal'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_goal'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
    {table:'app.ai_agent_run',name:'ai_agent_run_proposed_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run'::regclass)) AND state='proposed'",check:null},
+   // 9540 (PR 515 review round 2, item 2): the expiry watermark, read and moved only in the owner's own session.
+   {table:'app.ai_agent_run_expiry_sweep',name:'ai_agent_run_expiry_sweep_owner_read',cmd:'SELECT',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_expiry_sweep'::regclass))",check:null},
+   {table:'app.ai_agent_run_expiry_sweep',name:'ai_agent_run_expiry_sweep_owner_move',cmd:'UPDATE',role:'public',using:"current_user=session_user AND session_user<>'ai_hr_app' AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_expiry_sweep'::regclass))",check:'id'},
    {table:'app.ai_agent_run_step',name:'ai_agent_run_step_definer',cmd:'ALL',role:'public',using:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_step'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())",check:"current_user<>'ai_hr_app' AND current_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_step'::regclass)) AND tenant_id=(SELECT app.current_tenant_id())"},
    {table:'teras_mandate',name:'teras_mandate_agent_skill_definer_only',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:"job_type<>'agent_skill'"},
    {table:'teras_outcome_followup',name:'teras_outcome_followup_not_acting',restrictive:true,cmd:'INSERT',role:'ai_hr_app',using:null,check:'NOT (SELECT app.ai_agent_acting_present())'},

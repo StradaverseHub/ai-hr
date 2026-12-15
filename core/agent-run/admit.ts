@@ -20,7 +20,8 @@
  *
  * cancelAgentRun: the grantor stops their own run (app.ai_agent_run_cancel). A run not yet claimed or waiting on a card
  * ends cancelled at once, its card declined, and its summary is written here (no unit of it is left to write one); a
- * running one is stopped at its next planning or step begin, and its runner writes the summary. */
+ * running one is stopped at its next planning or step begin, and its runner writes the summary. A run waiting on a card
+ * that has already committed (the change was really made) completes instead, and its summary here says done (9540). */
 import {createHash} from 'node:crypto';
 import {sql} from 'drizzle-orm';
 import type postgres from 'postgres';

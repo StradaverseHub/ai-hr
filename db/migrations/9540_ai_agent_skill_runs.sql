@@ -25,9 +25,15 @@
 --                            resume tick, which ends it by its card (core/agent-run/runner.ts). app.ai_agent_run_close_ended,
 --                            the resume tick's owner statement, does the same for an expired mandate, the agent job type
 --                            switched off and the stop switch, which change no mandate row: driven from those causes (the
---                            expired mandates through a partial index, the tenants switched off or stopped), never from a
---                            scan of every open run, and returns what each ended run's outcome summary needs. Runs ended
---                            by the triggers get no summary (a known gap).
+--                            expired mandates through a partial index, from a durable watermark,
+--                            app.ai_agent_run_expiry_sweep; the tenants switched off or stopped), never from a scan of
+--                            every open run, and returns what each ended run's outcome summary needs. Runs ended by the
+--                            triggers get no summary (a known gap).
+--   Waiting and stopping     app.ai_agent_run_finish and app.ai_agent_run_cancel, restated from 9520 (PR 515 review, round
+--                            2). A run about to wait on its card re-checks its mandate and agent under their rows: when the
+--                            mandate or the agent ended while its step ran (the triggers above saw it running and left it),
+--                            it ends refused mandate_ended at once and its prepared card closes the same way. The grantor's
+--                            stop of a run whose card has already committed completes the run instead of cancelling it.
 --   One active helper        per person per agent: older duplicates are revoked (the newest is kept), a partial unique
 --                            index holds it, and app.ai_agent_mandate_grant (restated from 9520) revokes the grantor's
 --                            previous mandate for the agent before it writes the new one.
@@ -37,9 +43,11 @@
 --
 -- Locks. Ending a mandate's runs locks their prepared cards first (a confirm holds its card, NOWAIT, then wakes its run),
 -- then ends the runs (so the cards' wake trigger finds no waiting run), then closes the cards. Revocation and retirement
--- already hold the mandate or the agent row, so a step in flight (which holds both FOR SHARE) finishes first. A grant
--- takes the agent FOR SHARE (9520), then a lock per grantor and agent, then revokes the previous mandate. The readers take
--- no row lock and nothing here takes the Access configuration lock.
+-- already hold the mandate or the agent row, so a step in flight (which holds both FOR SHARE) finishes first. The finish
+-- holds the run row, then takes the agent row then the mandate row FOR SHARE (9520's order), then the run's prepared cards
+-- NOWAIT. A grant takes the agent FOR SHARE (9520), then a lock per grantor and agent, then revokes the previous mandate.
+-- The resume tick's statement moves the expiry watermark last. The readers take no row lock and nothing here takes the
+-- Access configuration lock.
 --
 -- Errors: 42501 not yours, not admitted or not in that state; 22023 malformed.
 
@@ -241,8 +249,43 @@ GRANT EXECUTE ON FUNCTION app.ai_agent_list() TO ai_hr_app;
 CREATE INDEX ai_agent_run_open ON app.ai_agent_run(tenant_id,mandate_id,created_at,id) WHERE state IN ('proposed','awaiting_human') AND resume_after IS NULL;
 --> statement-breakpoint
 -- The unrevoked agent-skill mandates by expiry, for app.ai_agent_run_close_ended's expired cause. An expired mandate is
--- never renewed (0924's guard), so it stays in this index until revoked.
+-- never renewed and a valid one is never moved into the past (0924's guard), so an expired one stays in this index, at
+-- the same place, until revoked, and every pass would find it again: the expired cause reads only the range after the
+-- watermark below (valid_until > swept_until and <= now), so the old expired mandates are never read again.
 CREATE INDEX teras_mandate_agent_skill_expiry ON public.teras_mandate(valid_until) WHERE revoked_at IS NULL AND job_type='agent_skill';
+--> statement-breakpoint
+-- How far app.ai_agent_run_close_ended has swept the expired agent-skill mandates (PR 515 review, round 2, item 2): no
+-- unrevoked agent-skill mandate that expired at or before swept_until has an open run that waits on no ended card, and none
+-- can get one, because a run is admitted, and starts to wait (app.ai_agent_run_finish below), only in a transaction that
+-- has just found its mandate valid. The statement moves it only after a pass whose page held every due run, and only to an
+-- hour before that pass, so a transaction that found a mandate valid just before it expired has committed long before the
+-- mandate leaves the range. A fixed window (expired in the last few days) would not do: a proposed run whose job ended
+-- without its settle (the kernel stops retrying a settle) and a waiting run whose card no retention pass has expired have no
+-- other way to end, so a tick that had not run for that long would leave them open for good. The watermark is durable: after
+-- any pause the next pass resumes from the last complete one. One row, from the start of time ('-infinity': the first pass
+-- reads every expired mandate once). Forced row security and no grant: only the owner's own session (the resume tick)
+-- reads it and moves it.
+CREATE TABLE app.ai_agent_run_expiry_sweep (
+ id boolean PRIMARY KEY DEFAULT true CHECK(id),
+ swept_until timestamptz NOT NULL
+);
+--> statement-breakpoint
+INSERT INTO app.ai_agent_run_expiry_sweep(id,swept_until) VALUES(true,'-infinity');
+--> statement-breakpoint
+ALTER TABLE app.ai_agent_run_expiry_sweep ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE app.ai_agent_run_expiry_sweep FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+REVOKE ALL ON TABLE app.ai_agent_run_expiry_sweep FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+CREATE POLICY ai_agent_run_expiry_sweep_owner_read ON app.ai_agent_run_expiry_sweep FOR SELECT TO PUBLIC
+ USING (current_user=session_user AND session_user<>'ai_hr_app'
+  AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_expiry_sweep'::regclass)));
+--> statement-breakpoint
+CREATE POLICY ai_agent_run_expiry_sweep_owner_move ON app.ai_agent_run_expiry_sweep FOR UPDATE TO PUBLIC
+ USING (current_user=session_user AND session_user<>'ai_hr_app'
+  AND session_user=pg_catalog.pg_get_userbyid((SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='app.ai_agent_run_expiry_sweep'::regclass)))
+ WITH CHECK (id);
 --> statement-breakpoint
 -- The owner's own session (the worker's resume tick, no tenant) sees proposed runs too, read only, for
 -- app.ai_agent_run_close_ended's scan; 9520's waiting-run rule already shows it the waiting ones. Codes and ids only.
@@ -342,23 +385,29 @@ CREATE TRIGGER ai_agent_run_end_on_agent_retired AFTER UPDATE OF retired_at ON a
 -- The resume tick's first statement, in the owner's own session (no tenant, no login): the open runs that wait on no
 -- ended card (proposed, or awaiting_human not yet woken) whose mandate has ended without a change to its row, at most
 -- p_limit (1 to 500), oldest first. Driven from the causes, never from a scan of every open run: the unrevoked
--- agent-skill mandates past valid_until (teras_mandate_agent_skill_expiry), and the tenants whose agent job type is
--- switched off or whose stop switch is on (the enablement and control rows, one per tenant); each cause's runs are read on
+-- agent-skill mandates that expired after the sweep watermark (teras_mandate_agent_skill_expiry, valid_until after
+-- app.ai_agent_run_expiry_sweep's swept_until and not after now), and the tenants whose agent job type is switched off
+-- or whose stop switch is on (the enablement and control rows, one per tenant); each cause's runs are read on
 -- ai_agent_run_open, at most p_limit per cause. Revocation and retirement end their runs in their own transaction (the
 -- triggers above); a tenant with runs always has its enablement row (admission requires it, and the application never
 -- deletes one). Each tenant's runs are then ended with that tenant bound, as 9520's run guard requires, re-checking the
--- cause, and their cards close the same way. A woken run is left to the resume tick, which ends it by its card. Returns a
--- JSON array, one object per run it ended, by tenant then run id: tenantId, runId, state ('refused'), reason
--- ('mandate_ended'), mandateId, companyId, skillKey, stepsDone, createdAt, finishedAt, agentIdentityId and principalId,
--- what the tick needs to write each run's outcome summary as its tenant's agent principal (the keys of
--- app.ai_agent_run_resume_unresolved, plus the tenant).
+-- cause, and their cards close the same way. A woken run is left to the resume tick, which ends it by its card. When the
+-- page held fewer than p_limit runs (every due run of every cause was in it), the watermark moves to an hour before this
+-- pass, written only when that is more than 5 minutes ahead of it (at most one write in 5 minutes). Returns a JSON array,
+-- one object per run it ended, by tenant then run id: tenantId, runId, state ('refused'), reason ('mandate_ended'),
+-- mandateId, companyId, skillKey, stepsDone, createdAt, finishedAt, agentIdentityId and principalId, what the tick needs
+-- to write each run's outcome summary as its tenant's agent principal (the keys of app.ai_agent_run_resume_unresolved,
+-- plus the tenant).
 CREATE FUNCTION app.ai_agent_run_close_ended(p_limit integer) RETURNS jsonb
  LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE bound text:=current_setting('app.tenant_id',true);lim integer:=least(greatest(coalesce(p_limit,100),1),500);
- at_time timestamptz:=clock_timestamp();page record;answer jsonb:='[]'::jsonb;
+ at_time timestamptz:=clock_timestamp();swept timestamptz;seen integer:=0;page record;answer jsonb:='[]'::jsonb;
 BEGIN
  IF app.current_tenant_id() IS NOT NULL OR app.current_user_id() IS NOT NULL OR app.current_agent_principal() IS NOT NULL
   OR app.ai_agent_acting_present() THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
+ -- Only the owner's own session sees the watermark (its rule): any other session is refused here.
+ SELECT s.swept_until INTO swept FROM app.ai_agent_run_expiry_sweep s WHERE s.id;
+ IF swept IS NULL THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
  FOR page IN
   SELECT d.tenant_id,array_agg(d.id ORDER BY d.id) AS runs FROM (
    SELECT u.tenant_id,u.id FROM (
@@ -366,7 +415,7 @@ BEGIN
     CROSS JOIN LATERAL (SELECT r.tenant_id,r.id,r.created_at FROM app.ai_agent_run r
      WHERE r.tenant_id=m.tenant_id AND r.mandate_id=m.id AND r.state IN ('proposed','awaiting_human') AND r.resume_after IS NULL
      ORDER BY r.created_at,r.id LIMIT lim) o
-    WHERE m.job_type='agent_skill' AND m.revoked_at IS NULL AND m.valid_until<=at_time
+    WHERE m.job_type='agent_skill' AND m.revoked_at IS NULL AND m.valid_until>swept AND m.valid_until<=at_time
     UNION
     SELECT o.tenant_id,o.id,o.created_at FROM (
      SELECT k.tenant_id FROM public.teras_mandate_job_type_enablement k WHERE k.job_type='agent_skill' AND NOT k.enabled
@@ -378,6 +427,7 @@ BEGIN
    ORDER BY u.created_at,u.tenant_id,u.id LIMIT lim) d
   GROUP BY d.tenant_id ORDER BY d.tenant_id
  LOOP
+  seen:=seen+cardinality(page.runs);
   PERFORM set_config('app.tenant_id',page.tenant_id::text,true);
   answer:=answer||app._ai_agent_run_end_mandate_ended(ARRAY(SELECT r.id FROM app.ai_agent_run r
    LEFT JOIN public.teras_mandate m ON m.tenant_id=r.tenant_id AND m.id=r.mandate_id
@@ -390,10 +440,121 @@ BEGIN
    ORDER BY r.id));
  END LOOP;
  PERFORM set_config('app.tenant_id',coalesce(bound,''),true);
+ -- Every due run was in this page, so every mandate that expired after the watermark has been swept.
+ IF seen<lim THEN
+  UPDATE app.ai_agent_run_expiry_sweep SET swept_until=at_time-interval '1 hour' WHERE id AND swept_until<at_time-interval '65 minutes';
+ END IF;
  RETURN answer;
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.ai_agent_run_close_ended(integer) FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+-- ── Waiting and stopping ──
+-- 9520's finish, restated with its signature, body, owner, security and grants (the grantor's stop included), plus one
+-- check (PR 515 review, round 2, item 1). Step begin holds the agent and mandate rows FOR SHARE, so a revocation or a
+-- retirement during a step waits for the step to commit; its trigger then finds the run running and leaves it, and the
+-- runner next leaves it waiting on the card the step prepared. An expiry, agent skills switched off and the stop switch
+-- change no row a step holds. So a run about to wait takes the agent row, then the mandate row, FOR SHARE (9520's order: a
+-- revocation or retirement in flight commits first) and re-checks the run (app._ai_agent_run_refusal). Refused, with the
+-- card it would wait on still prepared, the run ends as the ended-mandate triggers and app.ai_agent_run_close_ended end a
+-- waiting run, whatever the cause: refused mandate_ended, its prepared cards closed refused mandate_ended with no decider
+-- (app._ai_agent_run_end_mandate_ended, the same code), and the answer is {state 'refused', reason 'mandate_ended',
+-- changed true}, so the runner writes that summary. The run's prepared cards are taken NOWAIT first: a card being
+-- confirmed answers busy (55P03) and the unit retries the finish. A card that has already ended wakes the run at once, as
+-- before, and the resume tick ends it by that card.
+CREATE OR REPLACE FUNCTION app.ai_agent_run_finish(p_run uuid,p_state text,p_reason text,p_review uuid) RETURNS jsonb
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE t uuid:=app.current_tenant_id();r app.ai_agent_run%ROWTYPE;
+BEGIN
+ IF t IS NULL OR app.ai_agent_acting_present() OR p_state IS NULL
+  OR p_state NOT IN ('awaiting_human','completed','refused','failed','cancelled','uncertain')
+  OR (p_state='awaiting_human')<>(p_review IS NOT NULL) OR (p_state NOT IN ('completed','awaiting_human') AND p_reason IS NULL) THEN
+  RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='22023';END IF;
+ SELECT * INTO r FROM app.ai_agent_run WHERE tenant_id=t AND id=p_run FOR UPDATE;
+ IF r.id IS NULL OR r.grantor_user_id IS DISTINCT FROM app.current_user_id() OR r.bulk_job_id IS NULL
+  OR NOT app.bulk_job_capability_held(r.bulk_job_id) THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
+ IF r.state<>'running' THEN RETURN jsonb_build_object('state',r.state,'reason',r.outcome_reason,'changed',false);END IF;
+ -- A card the run waits on is the run's own and still open; one that has already ended wakes the run at once.
+ IF p_state='awaiting_human' AND NOT EXISTS(SELECT 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.id=p_review AND c.run_id=r.id) THEN
+  RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
+ IF r.cancel_requested_at IS NOT NULL THEN
+  -- The run first, so a record's close wakes nothing; then the run's prepared records, through the run's record index
+  -- (a run prepares at most its changes per run). Row locks NOWAIT: a record being confirmed answers busy, and the
+  -- unit retries the whole finish.
+  UPDATE app.ai_agent_run SET state=CASE WHEN p_state='awaiting_human' THEN 'cancelled' ELSE p_state END,
+   outcome_reason=CASE WHEN p_state='awaiting_human' THEN 'cancelled' ELSE p_reason END,finished_at=clock_timestamp()
+  WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+  PERFORM app.ai_change_review_close(c.id,'declined',NULL) FROM app.ai_change_review c
+  WHERE c.tenant_id=t AND c.run_id=r.id AND c.run_kind='mandate' AND c.state='prepared' ORDER BY c.id;
+  RETURN jsonb_build_object('state',r.state,'reason',r.outcome_reason,'changed',true);
+ END IF;
+ IF p_state='awaiting_human' THEN
+  PERFORM 1 FROM app.ai_agent WHERE tenant_id=t AND id=r.agent_id FOR SHARE;
+  PERFORM 1 FROM public.teras_mandate WHERE tenant_id=t AND id=r.mandate_id FOR SHARE;
+  IF app._ai_agent_run_refusal(r)<>'' THEN
+   PERFORM 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.run_id=r.id AND c.run_kind='mandate' AND c.state='prepared'
+    ORDER BY c.id FOR UPDATE NOWAIT;
+   IF EXISTS(SELECT 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.id=p_review AND c.state='prepared') THEN
+    -- Waiting on its card for this instant, then ended as a waiting run is.
+    UPDATE app.ai_agent_run SET state='awaiting_human',waiting_review_id=p_review WHERE tenant_id=t AND id=r.id;
+    PERFORM app._ai_agent_run_end_mandate_ended(ARRAY[r.id]);
+    SELECT * INTO r FROM app.ai_agent_run WHERE tenant_id=t AND id=r.id;
+    RETURN jsonb_build_object('state',r.state,'reason',r.outcome_reason,'changed',true);
+   END IF;
+  END IF;
+ END IF;
+ UPDATE app.ai_agent_run SET state=p_state,outcome_reason=p_reason,waiting_review_id=p_review,
+  resume_after=CASE WHEN p_state='awaiting_human' AND EXISTS(SELECT 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.id=p_review AND c.state<>'prepared')
+   THEN clock_timestamp() END,
+  finished_at=CASE WHEN p_state NOT IN ('awaiting_human') THEN clock_timestamp() END
+ WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+ RETURN jsonb_build_object('state',r.state,'reason',r.outcome_reason,'changed',true);
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.ai_agent_run_finish(uuid,text,text,uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.ai_agent_run_finish(uuid,text,text,uuid) TO ai_hr_app;
+--> statement-breakpoint
+-- 9520's cancel, restated with its signature, body, owner, security and grants, plus the phase 0 coordinator's ruling of
+-- 15 December 2026 (PR 515 review, round 2): a run waiting on a card that has already committed (the change was really
+-- made, for example the leave request sent) is not cancelled. The stop only ends any further step: the run completes at
+-- once, as the resume tick would have ended it by that card, the card and its receipt kept, and Today shows it done. To
+-- take the change back the person undoes it the normal way (for leave, by cancelling the request). The stop still wins
+-- over a card still prepared, or when there is none: the run ends cancelled and the card is declined. A confirm in flight
+-- holds its card and then wakes the run, which this holds: the decline below then answers busy (55P03), as before.
+CREATE OR REPLACE FUNCTION app.ai_agent_run_cancel(p_run uuid) RETURNS jsonb
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();r app.ai_agent_run%ROWTYPE;
+BEGIN
+ IF t IS NULL OR u IS NULL OR app.current_agent_principal() IS NOT NULL OR app.ai_agent_acting_present()
+  OR app.principal_snapshot_current() IS NOT TRUE THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
+ SELECT * INTO r FROM app.ai_agent_run WHERE tenant_id=t AND id=p_run FOR UPDATE;
+ IF r.id IS NULL OR r.grantor_user_id<>u THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
+ IF r.state IN ('completed','refused','failed','cancelled','uncertain') THEN
+  RETURN jsonb_build_object('state',r.state,'changed',false,'cancelRequested',r.cancel_requested_at IS NOT NULL);END IF;
+ IF r.state='running' THEN
+  UPDATE app.ai_agent_run SET cancel_requested_at=coalesce(cancel_requested_at,clock_timestamp()) WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+  RETURN jsonb_build_object('state',r.state,'changed',true,'cancelRequested',true);
+ END IF;
+ IF r.state='awaiting_human' AND EXISTS(SELECT 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.id=r.waiting_review_id AND c.run_id=r.id
+  AND c.state='committed') THEN
+  UPDATE app.ai_agent_run SET state='completed',outcome_reason=NULL,cancel_requested_at=clock_timestamp(),waiting_review_id=NULL,
+   resume_after=NULL,finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+ ELSE
+  UPDATE app.ai_agent_run SET state='cancelled',outcome_reason='cancelled',cancel_requested_at=clock_timestamp(),waiting_review_id=NULL,
+   resume_after=NULL,finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
+  PERFORM app.ai_change_review_close(c.id,'declined',NULL) FROM app.ai_change_review c
+  WHERE c.tenant_id=t AND c.run_id=r.id AND c.run_kind='mandate' AND c.state='prepared' ORDER BY c.id;
+ END IF;
+ RETURN jsonb_build_object('state',r.state,'changed',true,'cancelRequested',true,'ended',true,'runId',r.id,'reason',r.outcome_reason,
+  'mandateId',r.mandate_id,'companyId',r.company_id,'skillKey',r.skill_key,'stepsDone',r.steps_done,'createdAt',r.created_at,
+  'finishedAt',r.finished_at,'agentIdentityId',(SELECT m.agent_identity_id FROM public.teras_mandate m WHERE m.tenant_id=t AND m.id=r.mandate_id),
+  'principalId',(SELECT p.id FROM app.ai_agent_principal p WHERE p.tenant_id=t));
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.ai_agent_run_cancel(uuid) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.ai_agent_run_cancel(uuid) TO ai_hr_app;
 --> statement-breakpoint
 -- ── One active helper per person per agent ──
 -- Older duplicates are revoked, the newest unrevoked mandate of each grantor and agent kept, attributed to the grantor

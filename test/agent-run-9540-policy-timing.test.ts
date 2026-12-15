@@ -17,8 +17,13 @@
  *  - Today's finished part (PR 515 review item 2): with 4 runs of one grantor finished in the last 3 days, then with 600
  *    more finished before that, the part reads ai_agent_run_grantor_finished, returns the same 4, and reads no more;
  *  - the tick's close when no mandate has ended (review item 3): the same buffers with 4,200 open runs in three tenants
- *    as with none, and one statement per idle tick to close plus one to find due runs.
- * Every measurement is printed as a POLICY_TIMING_9540 line. Fictional data only. */
+ *    as with none, and one statement per idle tick to close plus one to find due runs;
+ *  - the tick's close with 3,000 agent-skill mandates expired before its watermark (2,700 of them 4 to 30 days ago, 300
+ *    between 2 hours and 4 days ago) and a tenant with agent skills off (PR 515 review round 2, item 2): the expired
+ *    cause reads no mandate, and the page and the function read within a small constant of the same tick with none
+ *    (the old unbounded form reads all 3,000).
+ * The page mirrors below are the function's statement with its watermark (app.ai_agent_run_expiry_sweep) read as the
+ * function reads it. Every measurement is printed as a POLICY_TIMING_9540 line. Fictional data only. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {sql} from 'drizzle-orm';
@@ -33,7 +38,7 @@ const CASE_TIMEOUT=300_000;
 const RUNS=6000,OTHER_TENANT_RUNS=2000;
 let b:Base,other:Base,fixture:ScaleFixture;
 
-type Plan={'Node Type':string;'Parent Relationship'?:string;'Index Name'?:string;'Actual Rows'?:number;'Shared Hit Blocks'?:number;
+type Plan={'Node Type':string;'Parent Relationship'?:string;'Index Name'?:string;'Relation Name'?:string;'Actual Rows'?:number;'Shared Hit Blocks'?:number;
  'Shared Read Blocks'?:number;Plans?:Plan[]};
 type Explained={plan:Plan;executionMs:number;planningMs:number};
 const nodes=(n:Plan):Plan[]=>[n,...(n.Plans??[]).flatMap(nodes)];
@@ -73,6 +78,48 @@ async function writeRuns(base:Base,companyIds:readonly string[],grantors:readonl
   select r.tenant_id,r.id,r.skill_key,jsonb_build_object('intent','apply','employmentId',gen_random_uuid()::text,'leaveTypeId',$2::text,
    'startDate','2027-03-01','endDate','2027-03-02','durationType','full_day'),'model'
   from app.ai_agent_run r where r.tenant_id=$1::uuid and r.state in ('proposed','awaiting_human')`,[base.tenantId,base.annualLeaveTypeId]);
+}
+
+/** app.ai_agent_run_close_ended's page statement (9540) in the owner's own session (no tenant, no login), with the
+ * watermark the function read (`swept`, a value, as the function's variable is in its plan). `swept` null is the
+ * expired cause before the watermark (PR 515 review round 2, item 2): every expired mandate. */
+const closePage=(lim:number,swept:string|null)=>`select d.tenant_id,array_agg(d.id order by d.id) as runs from (
+  select u.tenant_id,u.id from (
+   select o.tenant_id,o.id,o.created_at from public.teras_mandate m
+   cross join lateral (select r.tenant_id,r.id,r.created_at from app.ai_agent_run r
+    where r.tenant_id=m.tenant_id and r.mandate_id=m.id and r.state in ('proposed','awaiting_human') and r.resume_after is null
+    order by r.created_at,r.id limit ${lim}) o
+   where m.job_type='agent_skill' and m.revoked_at is null and m.valid_until<=now()
+    ${swept===null?'':`and m.valid_until>'${swept}'::timestamptz`}
+   union
+   select o.tenant_id,o.id,o.created_at from (
+    select k.tenant_id from public.teras_mandate_job_type_enablement k where k.job_type='agent_skill' and not k.enabled
+    union
+    select c.tenant_id from public.teras_mandate_control c where c.stopped) e
+   cross join lateral (select r.tenant_id,r.id,r.created_at from app.ai_agent_run r
+    where r.tenant_id=e.tenant_id and r.state in ('proposed','awaiting_human') and r.resume_after is null
+    order by r.tenant_id,r.mandate_id,r.created_at,r.id limit ${lim}) o) u
+  order by u.created_at,u.tenant_id,u.id limit ${lim}) d
+ group by d.tenant_id order by d.tenant_id`;
+type OwnerTx=Parameters<Parameters<typeof owner.db.transaction>[0]>[0];
+/** The watermark, as app.ai_agent_run_close_ended reads it (the owner's own session only, by its rule). */
+async function watermark(tx:OwnerTx):Promise<string>{
+ const [row]=await tx.execute<{swept:string}>(sql`select s.swept_until::text as swept from app.ai_agent_run_expiry_sweep s where s.id`);
+ expect(row?.swept).toEqual(expect.any(String));
+ return row.swept;
+}
+/** One idle close, measured: the page statement, then the whole function (planned once in this session first); it ends
+ * nothing. */
+async function idleClose(tx:OwnerTx,label:string,extra:Record<string,unknown>){
+ await tx.execute(sql`select set_config('app.tenant_id','',true),set_config('app.user_id','',true)`);
+ const statement=parse(await tx.execute<Record<string,unknown>>(sql.raw(`explain (analyze, buffers, format json) ${closePage(100,await watermark(tx))}`)));
+ held(label+' (page)',statement,{...extra,buffers:blocks(statement.plan)});
+ await tx.execute(sql`select app.ai_agent_run_close_ended(100)`);
+ const call=parse(await tx.execute<Record<string,unknown>>(sql.raw('explain (analyze, buffers, format json) select app.ai_agent_run_close_ended(100)')));
+ held(label+' (function)',call,{...extra,buffers:blocks(call.plan)});
+ const [answer]=await tx.execute<{v:unknown}>(sql`select app.ai_agent_run_close_ended(100) as v`);
+ expect(answer.v,label).toEqual([]);
+ return {page:blocks(statement.plan),call:blocks(call.plan),plan:statement.plan};
 }
 
 beforeAll(async()=>{
@@ -147,7 +194,8 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
    await tx.execute(sql.raw(`GRANT USAGE ON SCHEMA public,app TO ${role}`));
    await tx.execute(sql.raw(`GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app TO ${role}`));
    // The tick's scan reads the mandate tables as their owner too (row security enabled, not forced).
-   for(const table of ['app.ai_agent_run','app.ai_agent_run_goal','public.teras_mandate','public.teras_mandate_job_type_enablement','public.teras_mandate_control'])
+   for(const table of ['app.ai_agent_run','app.ai_agent_run_goal','public.teras_mandate','public.teras_mandate_job_type_enablement','public.teras_mandate_control',
+    'app.ai_agent_run_expiry_sweep'])
     await tx.execute(sql.raw(`ALTER TABLE ${table} OWNER TO ${role}`));
    await tx.execute(sql.raw(`SET LOCAL ROLE ${role}`));
    await tx.execute(sql`select set_config('app.tenant_id',${b.tenantId},true),set_config('app.user_id',${group.userId!},true)`);
@@ -188,26 +236,11 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
    expect(session.sessionIsOwner).toBe(true);
    expect(await count('app.ai_agent_run')).toBe(mine.open+theirs.open);
    expect(await count('app.ai_agent_run_goal')).toBe(0);
-   // app.ai_agent_run_close_ended's page, driven from the causes: no agent-skill mandate has expired (the runs here name
-   // none), agent skills are off nowhere, and the other tenant is stopped, so its open runs that wait on no ended card
-   // (all of them here) are due, at most 500, and this tenant's are not read.
-   const scan=`select d.tenant_id,array_agg(d.id order by d.id) as runs from (
-     select u.tenant_id,u.id from (
-      select o.tenant_id,o.id,o.created_at from public.teras_mandate m
-      cross join lateral (select r.tenant_id,r.id,r.created_at from app.ai_agent_run r
-       where r.tenant_id=m.tenant_id and r.mandate_id=m.id and r.state in ('proposed','awaiting_human') and r.resume_after is null
-       order by r.created_at,r.id limit 500) o
-      where m.job_type='agent_skill' and m.revoked_at is null and m.valid_until<=now()
-      union
-      select o.tenant_id,o.id,o.created_at from (
-       select k.tenant_id from public.teras_mandate_job_type_enablement k where k.job_type='agent_skill' and not k.enabled
-       union
-       select c.tenant_id from public.teras_mandate_control c where c.stopped) e
-      cross join lateral (select r.tenant_id,r.id,r.created_at from app.ai_agent_run r
-       where r.tenant_id=e.tenant_id and r.state in ('proposed','awaiting_human') and r.resume_after is null
-       order by r.tenant_id,r.mandate_id,r.created_at,r.id limit 500) o) u
-     order by u.created_at,u.tenant_id,u.id limit 500) d
-    group by d.tenant_id order by d.tenant_id`;
+   // app.ai_agent_run_close_ended's page, driven from the causes: no agent-skill mandate has expired after the watermark
+   // (the runs here name none), agent skills are off nowhere, and the other tenant is stopped, so its open runs that wait
+   // on no ended card (all of them here) are due, at most 500, and this tenant's are not read. The owner's own session
+   // reads the watermark (its rule).
+   const scan=closePage(500,await watermark(tx));
    perStatement('resume tick ended-cause page',parse(await tx.execute<Record<string,unknown>>(sql.raw(`explain (analyze, buffers, format json) ${scan}`))));
    measured++;
    const pages=await tx.execute<{tenant:string;runs:number}>(sql.raw(`select p.tenant_id::text as tenant,cardinality(p.runs)::int as runs from (${scan}) p`));
@@ -291,36 +324,10 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
   await expect(owner.db.transaction(async tx=>{
    const open=async()=>(await tx.execute<{runs:number;tenants:number}>(sql`select count(*)::int as runs,count(distinct tenant_id)::int as tenants
     from app.ai_agent_run where state in ('proposed','awaiting_human')`)).map(r=>({runs:Number(r.runs),tenants:Number(r.tenants)}))[0];
-   // The function's own statement, in the owner's own session (no tenant, no login).
-   const page=`select d.tenant_id,array_agg(d.id order by d.id) as runs from (
-     select u.tenant_id,u.id from (
-      select o.tenant_id,o.id,o.created_at from public.teras_mandate m
-      cross join lateral (select r.tenant_id,r.id,r.created_at from app.ai_agent_run r
-       where r.tenant_id=m.tenant_id and r.mandate_id=m.id and r.state in ('proposed','awaiting_human') and r.resume_after is null
-       order by r.created_at,r.id limit 100) o
-      where m.job_type='agent_skill' and m.revoked_at is null and m.valid_until<=now()
-      union
-      select o.tenant_id,o.id,o.created_at from (
-       select k.tenant_id from public.teras_mandate_job_type_enablement k where k.job_type='agent_skill' and not k.enabled
-       union
-       select c.tenant_id from public.teras_mandate_control c where c.stopped) e
-      cross join lateral (select r.tenant_id,r.id,r.created_at from app.ai_agent_run r
-       where r.tenant_id=e.tenant_id and r.state in ('proposed','awaiting_human') and r.resume_after is null
-       order by r.tenant_id,r.mandate_id,r.created_at,r.id limit 100) o) u
-     order by u.created_at,u.tenant_id,u.id limit 100) d
-    group by d.tenant_id order by d.tenant_id`;
    const idle=async(label:string,runs:number)=>{
-    await tx.execute(sql`select set_config('app.tenant_id','',true),set_config('app.user_id','',true)`);
-    const statement=parse(await tx.execute<Record<string,unknown>>(sql.raw(`explain (analyze, buffers, format json) ${page}`)));
-    held(label+' (page)',statement,{openRuns:runs,buffers:blocks(statement.plan)});
-    // The whole function: planned once in this session first, then measured; it ends nothing.
-    await tx.execute(sql`select app.ai_agent_run_close_ended(100)`);
-    const call=parse(await tx.execute<Record<string,unknown>>(sql.raw('explain (analyze, buffers, format json) select app.ai_agent_run_close_ended(100)')));
-    held(label+' (function)',call,{openRuns:runs,buffers:blocks(call.plan)});
-    const [answer]=await tx.execute<{v:unknown}>(sql`select app.ai_agent_run_close_ended(100) as v`);
-    expect(answer.v,label).toEqual([]);
+    const measuredIdle=await idleClose(tx,label,{openRuns:runs});
     measured++;
-    return {page:blocks(statement.plan),call:blocks(call.plan)};
+    return measuredIdle;
    };
    expect(await open()).toEqual({runs:openRuns,tenants:3});
    const many=await idle('close idle, 4,200 open runs in 3 tenants',openRuns);
@@ -335,6 +342,68 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
    expect(many.page).toBe(none.page);
    expect(many.call).toBeLessThanOrEqual(none.call+2);
    expect(many.call).toBeLessThanOrEqual(200);
+   throw rollback;
+  })).rejects.toBe(rollback);
+  expect(measured).toBe(2);
+ },CASE_TIMEOUT);
+ it('the tick\'s close reads no mandate that expired before its watermark: 3,000 of them and a tenant with agent skills off read as none',async()=>{
+  // A tenant with agent skills off (key 1) and no runs, committed like the others (written with the guards off: the
+  // fixture has no administrator session there).
+  const off=await seedBase();
+  await owner.client.begin(async tx=>{
+   await tx`set local session_replication_role=replica`;
+   await tx`insert into public.teras_mandate_job_type_enablement(tenant_id,job_type,enabled,changed_by_user_id)
+    values(${off.tenantId}::uuid,'agent_skill',false,${off.adminUserId}::uuid) on conflict (tenant_id,job_type) do update set enabled=false`;
+  });
+  const rollback=new Error('rollback-9540-timing-expired');
+  let measured=0;
+  await expect(owner.db.transaction(async tx=>{
+   // A pass of the close first, as every tick makes: nothing is due, so the watermark is an hour before it.
+   await tx.execute(sql`select set_config('app.tenant_id','',true),set_config('app.user_id','',true)`);
+   expect((await tx.execute<{v:unknown}>(sql`select app.ai_agent_run_close_ended(100) as v`))[0].v).toEqual([]);
+   const [mark]=await tx.execute<{recent:boolean}>(sql`select s.swept_until>now()-interval '66 minutes' and s.swept_until<clock_timestamp()-interval '59 minutes'
+    as recent from app.ai_agent_run_expiry_sweep s where s.id`);
+   expect(mark.recent).toBe(true);
+   const none=await idleClose(tx,'close idle, no expired mandate, agent skills off in one tenant',{expiredMandates:0});
+   measured++;
+   // 3,000 agent-skill mandates of this tenant, unrevoked and expired before the watermark: 2,700 from 4 to 30 days ago,
+   // 300 from about 2 hours to 4 days ago. Each its own grantor and agent (one active helper per person per agent).
+   // Written with the guards off; rolled back with the rest.
+   await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+   const written=await tx.execute<{id:string}>(sql`insert into public.teras_mandate(tenant_id,job_type,grantor_user_id,grantor_person_id,scope,limits,
+     schedule,notify,valid_from,valid_until,agent_id,company_ids,contracts)
+    select ${b.tenantId}::uuid,'agent_skill',gen_random_uuid(),gen_random_uuid(),'{"skills":["leave.apply_for_me"]}'::jsonb,
+     '{"changesPerDay":20,"changesPerRun":3,"runsPerDay":10,"stepsPerRun":8}'::jsonb,'{}'::jsonb,'each_action',x.e-interval '7 days',x.e,
+     gen_random_uuid(),array[${b.companyId}::uuid],'{leave.apply@1}'::text[]
+    from generate_series(1,3000) n
+    cross join lateral (select case when n<=2700 then now()-make_interval(hours=>96+(n%624)) else now()-make_interval(mins=>120+(n-2700)*18) end as e) x
+    returning id::text as id`);
+   await tx.execute(sql`SET LOCAL session_replication_role = origin`);
+   expect(written).toHaveLength(3000);
+   const [ages]=await tx.execute<{older:number;newer:number;after:number}>(sql`select
+     count(*) filter (where m.valid_until<now()-interval '4 days')::int as older,
+     count(*) filter (where m.valid_until>=now()-interval '4 days')::int as newer,
+     count(*) filter (where m.valid_until>(select s.swept_until from app.ai_agent_run_expiry_sweep s where s.id))::int as after
+    from public.teras_mandate m where m.tenant_id=${b.tenantId}::uuid and m.job_type='agent_skill' and m.revoked_at is null and m.valid_until<=now()`);
+   expect({older:Number(ages.older),newer:Number(ages.newer),after:Number(ages.after)}).toEqual({older:2700,newer:300,after:0});
+   await tx.execute(sql.raw('analyze public.teras_mandate'));
+   const many=await idleClose(tx,'close idle, 3,000 expired mandates before the watermark, agent skills off in one tenant',{expiredMandates:3000});
+   measured++;
+   // The expired cause reads the expiry index from the watermark: no mandate.
+   const expiry=nodes(many.plan).filter(n=>n['Index Name']==='teras_mandate_agent_skill_expiry');
+   expect(expiry).toHaveLength(1);
+   expect(expiry[0]['Actual Rows']).toBe(0);
+   expect(many.page).toBeLessThanOrEqual(none.page+8);
+   expect(many.call).toBeLessThanOrEqual(none.call+8);
+   expect(many.call).toBeLessThanOrEqual(200);
+   // Independently: without the watermark the same cause reads every one of them (whatever scan the planner picks).
+   const unbounded=parse(await tx.execute<Record<string,unknown>>(sql.raw(`explain (analyze, buffers, format json) ${closePage(100,null)}`)));
+   const read=Math.max(0,...nodes(unbounded.plan).filter(n=>n['Relation Name']==='teras_mandate'||n['Index Name']==='teras_mandate_agent_skill_expiry')
+    .map(n=>n['Actual Rows']??0));
+   console.log('POLICY_TIMING_9540 '+JSON.stringify({label:'close page without the watermark, 3,000 expired mandates',
+    executionMs:round(unbounded.executionMs),buffers:blocks(unbounded.plan),mandatesRead:read}));
+   expect(read).toBe(3000);
+   expect(blocks(unbounded.plan)).toBeGreaterThan(many.page+8);
    throw rollback;
   })).rejects.toBe(rollback);
   expect(measured).toBe(2);

@@ -23,7 +23,8 @@
  *     transaction act for the agent;
  *  5. record the step (codes and ids only), and end the run, or leave it waiting on its card.
  * The grantor's stop (app.ai_agent_run_cancel) is read at every planning and step begin: the run ends cancelled, and a
- * card it had just prepared is declined by its finish, so no open card is left.
+ * card it had just prepared is declined by its finish, so no open card is left. After a card it was woken by committed,
+ * the stop only ends the steps after it and the run completes (the change was really made).
  * Models propose; the checkpoint, the owners and the database decide. Nothing the planner returns is stored.
  *
  * Slice S7 (ADR 2026-12-14, S7 addendum, sections 1 to 3, and section 14):
@@ -209,13 +210,20 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
  const fenced=<T>(fn:(tx:Tx)=>Promise<T>)=>withTenant(narrowed,async tx=>{await unit.fenceTx(tx);return fn(tx);});
  const steps:(AgentStepView&{reviewId:string|null;began:boolean})[]=claim.steps.map(step=>({...step}));
  const out=(state:string,reason:string|null)=>Object.freeze({runId,state,reason,steps:steps.length});
+ /** After a wake (2c below): how the card the run waited on ended. */
+ let resumed:PlannerResumed|null=null;
  /** Ends the run, or leaves it waiting on its card; the summary is written by whoever ended it. The grantor's stop
-  * ends it cancelled (and declines a card it would have waited on). Returns the state the run now has. */
+  * ends it cancelled (and declines a card it would have waited on), except after the card it was woken by committed:
+  * the change was really made, so the stop only ends the steps after it and the run completes (the phase 0
+  * coordinator's ruling of 15 December 2026). A run that may no longer wait (its mandate or agent ended while its step
+  * ran) is ended by the database instead of waiting: refused mandate_ended, its card closed (9540's finish). Returns
+  * the state the run now has. */
  const finish=async(state:'completed'|'refused'|'failed'|'uncertain'|'awaiting_human',reason:string|null,review:string|null=null)=>{
-  const wanted=state==='refused'&&reason==='cancelled'?'cancelled':state;
+  const stopAfterCommit=state==='refused'&&reason==='cancelled'&&resumed?.state==='committed';
+  const wanted=stopAfterCommit?'completed':state==='refused'&&reason==='cancelled'?'cancelled':state,asked=stopAfterCommit?null:reason;
   const done=await fenced(tx=>one<{state?:unknown;reason?:unknown;changed?:unknown}|null>(tx,sql`select app.ai_agent_run_finish(${runId}::uuid,${wanted},
-   ${reason},${review}::uuid) as v`));
-  const ended=typeof done?.state==='string'?done.state:wanted,why=typeof done?.reason==='string'?done.reason:done?.state?null:reason;
+   ${asked},${review}::uuid) as v`));
+  const ended=typeof done?.state==='string'?done.state:wanted,why=typeof done?.reason==='string'?done.reason:done?.state?null:asked;
   // A run someone else ended (erasure, the kind's settle) is theirs to record; the settle writes a summary still missing.
   if(done?.changed===true&&ended!=='awaiting_human')
    await writeRunOutcome(ctx,claim,{kind:'summary',state:ended,reason:why,steps:steps.length,startedAt,finishedAt:now()});
@@ -240,10 +248,11 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
   // A woken run whose card ended before its mandate did (the grantor confirmed, then the helper was revoked or
   // renewed, or it expired, agent skills went off or the stop switch went on before the tick resumed it) ends by that
   // card, without the planner: the change was decided while the mandate held, so a committed card completes the run.
-  // With the card still prepared, or none, the run ends refused for the claim's reason; so does the grantor's own stop
-  // (cancelled), which wins over the card.
+  // With the card still prepared, or none, the run ends refused for the claim's reason. The grantor's own stop
+  // (cancelled) wins over a card that did not commit; over a committed one it only ends the steps after it, and the run
+  // completes (the phase 0 coordinator's ruling of 15 December 2026).
   const ended=lastCard();
-  if(ended&&ended.state!=='prepared'&&claim.refusal!=='cancelled')
+  if(ended&&ended.state!=='prepared'&&(claim.refusal!=='cancelled'||ended.state==='committed'))
    return fromCard({state:String(ended.state),closedReason:ended.closedReason??null});
   return finish('refused',claim.refusal);
  }
@@ -256,10 +265,16 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
  if(typeof claim.stepsDone!=='number'||!Number.isInteger(claim.stepsDone)||claim.stepsDone<0)throw new AgentRunFault('Agent run claim malformed.');
  const handles=new HandleTable(runId,claim.stepsDone);
  const goal=goalView(stored.goal,handles);
- /** How the run ends for what a planner threw; null for anything the runner does not map. */
+ /** How the run ends for what a planner threw; null for anything the runner does not map. A planner that could not
+  * answer after the card the run was woken by committed may have been refused for the grantor's stop (the gateway
+  * refuses a stopped run's call, app.ai_agent_run_stopped): the stop then ends the run as it does after a committed card,
+  * completed (finish above). One read, on that path only. */
+ const unavailable=async():Promise<AgentRunResult>=>resumed?.state==='committed'
+  &&await fenced(tx=>one<boolean|null>(tx,sql`select app.ai_agent_run_stopped(${runId}::uuid) as v`))===true
+  ?finish('refused','cancelled'):finish('failed','planner_unavailable');
  const plannerEnded=(error:unknown):Promise<AgentRunResult>|null=>
   error instanceof PlannerRefused?finish('refused',CODE.test(error.code)?error.code:'refused')
-   :error instanceof PlannerUnavailable?finish('failed','planner_unavailable'):null;
+   :error instanceof PlannerUnavailable?unavailable():null;
  let port:AgentPlanner;
  try{port=typeof planner==='function'?planner(Object.freeze({ctx:narrowed,runId,companyId:claim.companyId,planner:stored.planner})):planner;}
  catch(error){
@@ -362,8 +377,7 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
   if(ended)return ended;
  }
  // 2c. The last step's card: still open, the run waits on it (again: a worker lost between recording the step and
- // leaving the run waiting); ended, it is how the card the run waited on ended, which the planner reads.
- let resumed:PlannerResumed|null=null;
+ // leaving the run waiting); ended, it is how the card the run waited on ended (`resumed`), which the planner reads.
  const card=lastCard(),tail=steps.at(-1);
  if(card&&tail){
   if(card.state==='prepared'){
