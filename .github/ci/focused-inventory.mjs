@@ -51,6 +51,14 @@ export const CONDITIONAL_INVENTORY = Object.freeze([
   // them, and no focused run had selected them. They join when a catalog, the catalog loaders, the organisation-name
   // owner or the tests' catalog fill changes. The navigation checks that read the same keys are browser tests (gate only).
   ...['identity-email-layout.dom', 'onboarding-routing-rules.dom', 'r388-public-error'].map(name => ({name, when: MESSAGE_PATHS})),
+  // Gate 49451375100 (board f9b437f4): three sweeps no focused run had selected.
+  // The AI Centre catalogue check formats every message with one shared value list, so a new placeholder fails it.
+  {name: 'review/review-ui-ai-centre-i18n-completeness.dom', when: MESSAGE_PATHS},
+  // r422 renders the whole employee profile and refuses any native date input drawn outside DateField.
+  {name: 'r422-profile-dates', when: [/^app\/admin\/personnel\/\[employmentId\]\//, /^components\/[^/]*(fields?|dates?)\.tsx$/,
+    /^components\/ui\/date-field\.tsx$/, /^lib\/date-display\.ts$/, /^lib\/personnel-(field-registry|form-contract)\.ts$/]},
+  // The Salary payroll loop reports the size of the payroll check registry.
+  {name: 'payroll-cycle-loops', when: [/^core\/payroll-anomaly[^/]*\.ts$/, /^core\/loops\/(salary-payroll|payroll-cycle-views)\.ts$/]},
 ]);
 /** Every pack's drift guard joins without an edit, as in scripts/gate-affected-plan.ts. */
 export const INVENTORY_PATTERNS = Object.freeze([/^test\/[A-Za-z0-9_.-]*pack-drift\.test\.ts$/]);
@@ -63,7 +71,8 @@ const stem = file => file.slice('test/'.length).replace(/\.test\.tsx?$/, '');
  * `changed` is the candidate's changed paths, or null when unknown — then every conditional sweep runs.
  */
 export function inventorySelection(tracked, selected = [], changed = null) {
-  const files = [...new Set(tracked)].filter(file => testFile(file) && !file.slice(5).includes('/'));
+  // A file in a folder under test/ joins only by its exact named stem (e.g. review/…); pack-drift patterns stay top-level.
+  const files = [...new Set(tracked)].filter(testFile);
   const conditional = CONDITIONAL_INVENTORY.map(({name, when}) => ({name,
     run: changed === null || changed.some(path => when.some(re => re.test(path)))}));
   const wanted = name => INVENTORY_TESTS.includes(name) || conditional.some(c => c.name === name && c.run);
