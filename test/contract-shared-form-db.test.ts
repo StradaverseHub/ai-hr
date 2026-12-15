@@ -18,6 +18,7 @@ import {readBulkJob} from '../core/bulk-job';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {addDaysIso} from '../lib/roster-month';
 import {pgSqlState} from '../lib/db-error';
+import {stampedHrDay} from './helpers/database-hr-day';
 
 import {recordSigningAction,type SigningDocument} from '../lib/document-signing-model';
 import {fixture,formFixture,submit,letters,review,visible,saveAnswers,actForm,fields as baseFields} from './helpers/contract-document-fixture';
@@ -98,7 +99,9 @@ describe('actual shared Contract Form owner',()=>{
  it('hands a retrospective End to actual Offboarding with truthful notice/date review and no automatic termination',async()=>{
   const lastDay=addDaysIso(todayInKualaLumpur(),-30),f=await fixture('end',false,{start:addDaysIso(lastDay,-365),end:lastDay});await submit(f,'end');const [letter]=await letters(f);const released=await review(f,letter.id);expect(released.state).toBe('released');
   const [offboarding]=await owner.db.execute<{data:{facts:{lastDay:string;noticeDate:string};contractSharedNoticeReviewRequired:boolean;contractSharedClearance:string}}>(sql`select data from lc_v9_case where tenant_id=${f.b.tenantId}::uuid and employment_id=${f.employee.employmentId}::uuid and module='off'`);
-  expect(offboarding.data.facts.lastDay).toBe(lastDay);expect(offboarding.data.facts.noticeDate).toBe(todayInKualaLumpur());expect(offboarding.data.contractSharedNoticeReviewRequired).toBe(true);expect(offboarding.data.contractSharedClearance).toBe('pending-manual-personnel');
+  // Notice date is the Kuala Lumpur day of the letter's database release stamp (releasedAt: the final signing action's now()).
+  const releasedOn=await stampedHrDay(sql`select (data->>'releasedAt')::timestamptz from contract_shared_letter where tenant_id=${f.b.tenantId}::uuid and id=${letter.id}::uuid`);
+  expect(offboarding.data.facts.lastDay).toBe(lastDay);expect(offboarding.data.facts.noticeDate).toBe(releasedOn);expect(offboarding.data.contractSharedNoticeReviewRequired).toBe(true);expect(offboarding.data.contractSharedClearance).toBe('pending-manual-personnel');
   const [personnel]=await owner.db.execute<{ended:string|null;lastDay:string|null;counter:number}>(sql`select terminated_on::text as ended,last_working_date::text as "lastDay",contract_number as counter from employment where tenant_id=${f.b.tenantId}::uuid and id=${f.employee.employmentId}::uuid`);expect(personnel).toEqual({ended:null,lastDay:null,counter:3});
  },120_000);
 

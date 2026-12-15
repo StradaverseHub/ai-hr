@@ -102,6 +102,12 @@ export const LEAVE_TYPE_REFERRERS: readonly LeaveTypeRef[] = [
     note: 'What a leave-generation run produced. THE TWELFTH TABLE — it arrived with 6e9a126e release two and every hand-written list missed it.',
   },
   {
+    table: 'leave_approval_rule',
+    column: 'leave_type_id',
+    disposition: 'history',
+    note: 'A leave type approval priority rule (d2736b4c part 2, migration 8990). Rules are never deleted: a change supersedes the old version and every version is kept as the record of how approvals were routed, so the application has no DELETE grant on it. Cascading it would fail, so a type that has ever had a rule shows Archive.',
+  },
+  {
     table: 'replacement_leave_request',
     column: 'leave_type_id',
     disposition: 'history',

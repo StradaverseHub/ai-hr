@@ -20,8 +20,7 @@ export type NavIndexEntry = {
   section: string | null;
   /** The module a child row belongs to (translated), when it is a module child. */
   parent: string | null;
-  /** Explicit module landing page (`defaultHref`, or Security Center's breadcrumb-only `landingHref`), or null for a
-   *  grouping heading without a page. */
+  /** Explicit module landing page (`defaultHref`), or null for a grouping heading without a page. */
   parentHref: string | null;
 };
 

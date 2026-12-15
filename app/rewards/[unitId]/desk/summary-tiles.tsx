@@ -73,8 +73,10 @@ function LumpPlanToggle({ plan, on, label, action }: { plan: 'standard' | 'h'; o
  * never cut off), and one "Bonus budget" frame holds the Bonus and Lump sum tiles: the lump sum is paid from the bonus
  * pool. The Lump sum tile shows each plan's switch and, for a plan that is on, the amount per person, people and total.
  */
-export function SummaryTiles({ lumpEditor, salaryDetail = null, bonusDetail = null, open = [], switchLumpPlan = null }: { lumpEditor: ReactNode | null;
-  salaryDetail?: ReactNode; bonusDetail?: ReactNode; open?: readonly string[]; switchLumpPlan?: LumpPlanSwitchAction | null }) {
+export function SummaryTiles({ lumpEditor, salaryDetail = null, bonusDetail = null, open = [], switchLumpPlan = null, salarySharing = null, bonusSharing = null }: { lumpEditor: ReactNode | null;
+  salaryDetail?: ReactNode; bonusDetail?: ReactNode; open?: readonly string[]; switchLumpPlan?: LumpPlanSwitchAction | null;
+  /** 189d139a: the budget-sharing line, transfer list and Transfer budget form of each box (Team Review only). */
+  salarySharing?: ReactNode; bonusSharing?: ReactNode }) {
   const { summary } = useReviewDesk();
   const t = useTranslations('rewards'), d = useTranslations('rewards.desk'), team = useTranslations('rewardTeamReview'), locale = useLocale();
   const [lumpOpen, setLumpOpen] = useState(false);
@@ -86,6 +88,7 @@ export function SummaryTiles({ lumpEditor, salaryDetail = null, bonusDetail = nu
   return <div className="grid gap-3 lg:grid-cols-3" data-budget-tiles>
     <Card className={`min-w-0 space-y-3 p-4 ${wide}`} aria-labelledby="tile-salary"><h2 id="tile-salary" className="font-semibold">{d('tiles.salary')}</h2>
       {plans.map(plan => <PlanLine key={plan} label={t(plan)} used={summary.plans[plan].salaryUsedCents} pool={summary.plans[plan].salaryPoolCents} kind="salary" showLeft />)}
+      {salarySharing}
       {salaryDetail && <TileDetail id="salary-increase" title={team('salary.title')} open={open.includes('salary')}>{salaryDetail}</TileDetail>}
     </Card>
     <fieldset className={`min-w-0 rounded-lg border border-border p-3 lg:col-span-2 ${wide}`} data-bonus-budget aria-describedby="bonus-budget-help">
@@ -94,6 +97,7 @@ export function SummaryTiles({ lumpEditor, salaryDetail = null, bonusDetail = nu
       <div className="grid gap-3 md:grid-cols-2">
         <Card className={`min-w-0 space-y-3 p-4 ${wide}`} aria-labelledby="tile-bonus"><h2 id="tile-bonus" className="font-semibold">{d('tiles.bonus')}</h2>
           {plans.map(plan => <PlanLine key={plan} label={t(plan)} used={summary.plans[plan].bonusUsedCents} pool={summary.plans[plan].bonusPoolCents} kind="bonus" showLeft={false} />)}
+          {bonusSharing}
           <p className="text-[13px]">{d('tiles.multiplier')}: <strong className="tabular-nums">{summary.multiplierBp == null ? t('branchStructure') : decimal(summary.multiplierBp)}</strong></p>
           {bonusDetail && <TileDetail id="bonus" title={team('bonus.title')} open={open.includes('bonus')}>{bonusDetail}</TileDetail>}
         </Card>

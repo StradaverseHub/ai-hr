@@ -1,7 +1,7 @@
 /** Real native readers, populated facts and independent expectations; no provider or delivery calls. */
 import {createHash,randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
-import {afterAll,beforeEach,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeEach,expect,it,vi} from 'vitest';
 import * as database from '../db/client';
 import type {SessionContext,Tx} from '../db/client';
 import * as s from '../db/schema';
@@ -11,15 +11,20 @@ import {setCompensation} from '../core/comp';
 import {sweepLetterAutomationFromSweep} from '../core/letter-automation';
 import {listPresentationWorkforcePickPageTx,readPresentationWorkforcePickRowsTx,listReadOnlyWorkforcePickPageTx} from '../core/read';
 import {assertWorkforcePresentationEmploymentTx} from '../core/workforce-access';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {pgSqlState} from '../lib/db-error';
 import type {LetterDocument,LetterField,LetterValue} from '../lib/letter-model';
 import type {LetterPolicy} from '../lib/letter-workflow';
 import {closeAll,createAppUser,entitledCtx,owner,resetDb,seedBase,type Base} from './harness';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 
 let b:Base,ctx:SessionContext,reviewer:SessionContext,signer:SessionContext,self:SessionContext;
 let employees:Awaited<ReturnType<typeof hireEmployee>>[],templateId:string,versionId:string,policyId:string,ruleId:string,headId:string;
 let fields:{id:string;definition:LetterField}[],draftId:string,pendingId:string,issuedId:string,issuedHash:string;
+// One database HR day per case (test/helpers/database-hr-day.ts): the report filters letters on the Kuala Lumpur day of
+// letter_record.created_at (default now()), stamped by the fixture hook below. Declared before that hook.
+const hrDay=createDatabaseHrDay({pinNode:false});
+let today:string;
+beforeEach(async context=>{today=await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 const effectiveDate='2030-01-15';
 const customValues:Record<string,LetterValue>={effectiveDate:{kind:'date',value:effectiveDate},bonus:{kind:'currency',value:'125.50',currency:'MYR'}};
 const definitions:LetterField[]=[
@@ -40,7 +45,7 @@ function expectedValues(index:number,name='Fictional snapshot subject '+(index+1
 function expectedDocument(index:number,name='Fictional snapshot subject '+(index+1),salary=index===0?'MYR 7,654.32':'MYR 4,321.09'){
  return {version:1,language:'en',blocks:[name,'SNAP-'+(index+1),'3 February 2020','Finance','Executive','Acme Sdn Bhd',salary,'15 January 2030','MYR 125.50'].map(text=>({type:'paragraph',content:[{type:'text',text}]}))};
 }
-function expectedSourceHash(index:number,name?:string,salary?:string){return fingerprint({employmentId:employees[index].employmentId,companyId:b.companyId,templateVersionId:versionId,policyVersionId:policyId,referenceDate:todayInKualaLumpur(),values:expectedValues(index,name,salary),fields:[...fields].sort((a,b)=>a.definition.key<b.definition.key?-1:1)});}
+function expectedSourceHash(index:number,name?:string,salary?:string){return fingerprint({employmentId:employees[index].employmentId,companyId:b.companyId,templateVersionId:versionId,policyVersionId:policyId,referenceDate:today,values:expectedValues(index,name,salary),fields:[...fields].sort((a,b)=>a.definition.key<b.definition.key?-1:1)});}
 function selection(ids:string[]){return {companyId:b.companyId,templateVersionId:versionId,employmentIds:ids,customValues:Object.fromEntries(ids.map(id=>[id,customValues])),operationKey:randomUUID()};}
 async function nativeActor(name:string){const [person]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:name,primaryEmail:randomUUID()+'@example.invalid'}).returning();return {...ctx,userId:await createAppUser(b.tenantId,person.id,'hr_admin'),personId:person.id};}
 
@@ -53,7 +58,7 @@ beforeEach(async()=>{
  }
  self={...ctx,userId:await createAppUser(b.tenantId,employees[0].personId,'employee'),personId:employees[0].personId,roles:['employee']};
  fields=[];for(const definition of definitions){const saved=await letters.saveLetterField(ctx,{companyId:b.companyId,definition,active:true});fields.push({id:saved.id,definition});}
- const template=await letters.saveLetterTemplate(ctx,{companyId:b.companyId,code:'SNAPSHOT',name:'Fictional salary confirmation',category:'confirmation',effectiveFrom:todayInKualaLumpur(),document,fieldVersionIds:fields.map(field=>field.id)});templateId=template.templateId;versionId=template.versionId;
+ const template=await letters.saveLetterTemplate(ctx,{companyId:b.companyId,code:'SNAPSHOT',name:'Fictional salary confirmation',category:'confirmation',effectiveFrom:today,document,fieldVersionIds:fields.map(field=>field.id)});templateId=template.templateId;versionId=template.versionId;
  await letters.decideLetterTemplate(ctx,{versionId,expectedStatus:'draft',action:'submit'});await letters.decideLetterTemplate(signer,{versionId,expectedStatus:'submitted',action:'approve'});
  const policy:LetterPolicy={version:1,stages:[{key:'officer',label:'HR officer',userIds:[reviewer.userId!],allowDelegation:true},{key:'signatory',label:'Authorised signatory',userIds:[signer.userId!],allowDelegation:false}],signatoryUserId:signer.userId!,signingMode:'authenticated',signatureAssetId:null,letterheadAssetId:null,referenceFormat:'HR/{YYYY}/{SEQ:6}',retentionDays:365,sensitiveLinkMinutes:15,acknowledgement:'acknowledge',approvalDueHours:48,acknowledgementDueDays:7,reminderHours:24,escalationUserId:null,portalNotifications:false,emailNotifications:false};
  policyId=(await letters.saveLetterPolicy(ctx,{companyId:b.companyId,category:'confirmation',policy,enabled:true})).id;
@@ -68,7 +73,7 @@ beforeEach(async()=>{
  await letters.issueLetter(ctx,{letterId:issuedId,expectedRevisionId:issued.revision!.id,expectedLockVersion:issued.record.lockVersion+2});issuedHash=(await letters.getMyLetter(self,issuedId)).artifact.contentHash;
  const pending=(await letters.createLetterDraftBatch(ctx,selection([employees[1].employmentId]))).batchId;await letters.submitLetterBatch(ctx,pending);pendingId=(await letters.getLetterGenerationBatch(ctx,pending))!.rows[0].record.id;
  ruleId=(await letters.saveLetterAutomationRule(ctx,{companyId:b.companyId,templateId,trigger:'probation_due',expectedOrdinal:0,enabled:true,customValues})).id;
- await setEmploymentInfo(ctx,{employmentId:employees[1].employmentId,confirmationDate:todayInKualaLumpur()});
+ await setEmploymentInfo(ctx,{employmentId:employees[1].employmentId,confirmationDate:today});
  expect(await sweepLetterAutomationFromSweep({tenantId:b.tenantId,roles:[]},owner)).toMatchObject({registered:1,created:1,failed:0});
 });
 afterAll(async()=>{vi.unstubAllEnvs();await closeAll();});
@@ -88,7 +93,7 @@ function displayRoots(){const co={companyId:b.companyId},fieldId=fields[0].id;re
  {name:'automation rules',run:()=>letters.listLetterAutomationRules(ctx,co),expected:{rows:[{id:ruleId,enabled:true}]}},
  {name:'automation rule detail',run:()=>letters.getLetterAutomationRule(ctx,{...co,templateId,trigger:'probation_due'}),expected:{id:ruleId,enabled:true}},
  {name:'automation rule info',run:()=>letters.letterAutomationRuleInfo(ctx,{...co,ruleIds:[ruleId]}),expected:{canEnable:true,rows:[{id:ruleId,eligible:true,templateCode:'SNAPSHOT'}]}},
- {name:'automation jobs',run:()=>letters.listLetterAutomationJobs(ctx,co),expected:{rows:[{ruleId,status:'completed',sourceDate:todayInKualaLumpur()}]}},
+ {name:'automation jobs',run:()=>letters.listLetterAutomationJobs(ctx,co),expected:{rows:[{ruleId,status:'completed',sourceDate:today}]}},
  {name:'generation batch',run:()=>letters.getLetterGenerationBatch(ctx,draftId),expected:{total:2,ready:2,needsCorrection:0,rows:expect.arrayContaining([expect.objectContaining({employee:expect.objectContaining({name:'Fictional snapshot subject 1'}),sourceChanged:false,revision:expect.objectContaining({values:expectedValues(0),document:expectedDocument(0),sourceHash:expectedSourceHash(0),contentHash:fingerprint({document:expectedDocument(0),sourceHash:expectedSourceHash(0)})})}),expect.objectContaining({employee:expect.objectContaining({name:'Fictional snapshot subject 2'}),sourceChanged:false,revision:expect.objectContaining({values:expectedValues(1),document:expectedDocument(1),sourceHash:expectedSourceHash(1)})})])}},
  {name:'generation batches',run:()=>letters.listLetterGenerationBatches(ctx,co),expected:{rows:expect.arrayContaining([expect.objectContaining({id:draftId,total:2,drafts:2})])}},
  {name:'my letters',run:()=>letters.listMyLetters(self),expected:{rows:[{id:issuedId,state:'issued',viewed:false,confirmed:null}]}},
@@ -108,7 +113,7 @@ function displayRoots(){const co={companyId:b.companyId},fieldId=fields[0].id;re
  {name:'field history',run:()=>letters.letterFieldHistory(ctx,{...co,key:'employeeName'}),expected:{rows:[{id:fieldId,ordinal:1}]}},
  {name:'policy history',run:()=>letters.letterPolicyHistory(ctx,{...co,category:'confirmation'}),expected:{rows:[{id:policyId,ordinal:1}]}},
  {name:'report departments',run:()=>letters.letterReportDepartments(ctx,b.companyId),expected:expect.arrayContaining([expect.objectContaining({id:b.deptA,name:'Finance'})])},
- {name:'report',run:()=>letters.readLetterReport(ctx,{...co,from:todayInKualaLumpur(),to:todayInKualaLumpur()}),expected:{summary:{total:5,issued:1,pendingApproval:1,pendingAcknowledgement:1},rows:expect.arrayContaining([expect.objectContaining({id:issuedId,employee_name:'Fictional snapshot subject 1',state:'issued'})]),period:{from:todayInKualaLumpur(),to:todayInKualaLumpur()},timezone:'Asia/Kuala_Lumpur'}},
+ {name:'report',run:()=>letters.readLetterReport(ctx,{...co,from:today,to:today}),expected:{summary:{total:5,issued:1,pendingApproval:1,pendingAcknowledgement:1},rows:expect.arrayContaining([expect.objectContaining({id:issuedId,employee_name:'Fictional snapshot subject 1',state:'issued'})]),period:{from:today,to:today},timezone:'Asia/Kuala_Lumpur'}},
 ];}
 
 it.each(['access-configuration:','payroll-history:'])('completes all 35 populated display roots while actual exclusive %s writer is held',async namespace=>{
@@ -193,7 +198,7 @@ it('retains company, tenant, subject, sensitive-field and specific Letters-capab
  for(const capability of ['template','generate'] as const)await letters.saveLetterPermission(ctx,{companyId:b.companyId,role:'hr_admin',capability,allowed:false});
  await expect(letters.previewLetterTemplate(ctx,{templateVersionId:versionId,employmentId:employees[0].employmentId,customValues})).rejects.toMatchObject({code:'permission'});
  await letters.saveLetterPermission(ctx,{companyId:b.companyId,role:'hr_admin',capability:'report',allowed:false});
- await expect(letters.readLetterReport(ctx,{companyId:b.companyId,from:todayInKualaLumpur(),to:todayInKualaLumpur()})).rejects.toMatchObject({code:'permission'});
+ await expect(letters.readLetterReport(ctx,{companyId:b.companyId,from:today,to:today})).rejects.toMatchObject({code:'permission'});
 });
 
 it('reads old committed source rows behind a real row writer, then detects the commit and commands recapture the new facts',async()=>{

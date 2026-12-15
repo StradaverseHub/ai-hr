@@ -8,7 +8,7 @@ import en from '../messages/en.json';
 
 const state = vi.hoisted(() => ({
   internal: true,
-  read: vi.fn(async (_session: unknown) => ({policy: {rememberDays: 7}, revision: 3})),
+  read: vi.fn(async (_session: unknown) => ({policy: {enabled: true, rememberDays: 7}, revision: 3})),
 }));
 
 vi.mock('../lib/security-center-authz', () => ({
@@ -53,7 +53,7 @@ describe('authenticator frequency on the Password page', () => {
     const copy = rememberedMfaCopy('en');
     const frequency = screen.getByRole('spinbutton', {name: copy.days});
     expect(frequency).toHaveValue(7);
-    expect(frequency).toHaveAttribute('min', '0');
+    expect(frequency).toHaveAttribute('min', '1');
     expect(frequency).toHaveAttribute('max', '90');
     expect(frequency.closest('form')?.querySelector('input[name="revision"]')).toHaveValue('3');
     const forms = [...document.querySelectorAll('form')];

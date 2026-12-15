@@ -4877,6 +4877,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // employee's base from the HRD Corp levy; explicit true keeps it in.
         subjectToHrdf: employeeStatutoryMy.subjectToHrdf,
         epfCitizenship: employeeStatutoryMy.epfCitizenship,
+        // Board f9b437f4 — the recorded PERKESO entry date: Auto's SOCSO category for a non-citizen is chosen by the
+        // age on that date (or, when it is blank, on this employment's Group Join Date, `hiredOn` above).
+        perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
         epfMode: employeeStatutoryMy.epfMode,
         epfEmployeeRate: employeeStatutoryMy.epfEmployeeRate,
         epfEmployerRate: employeeStatutoryMy.epfEmployerRate,
@@ -8034,12 +8037,19 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // the category, so this is belt-and-braces and stays correct even for a legacy row that predates the column).
       const socsoCatSel = (e.socsoCategory ?? 'auto') as 'auto' | 'first' | 'second' | 'none';
       const eisCatSel = (e.eisCategory ?? 'auto') as 'auto' | 'none';
-      const autoSocsoCategory = ((age != null && age >= 60) || (e.epfCitizenship ?? 'citizen') === 'non_citizen' ? 2 : 1) as 1 | 2;
+      // Board f9b437f4 — what "Auto" means is the pack's rule: citizens and PRs unchanged (Second Category from 60); a
+      // non-citizen by the age on the PERKESO entry date (recorded, else this employment's Group Join Date — the run
+      // row's own fact, so the figure never depends on which companies the operator can see), Second Category when
+      // that age cannot be stated. The basis is recorded in the trace for the payroll checks; no arithmetic reads it.
+      const autoSocso = pack.payroll.autoSocsoCategory({ citizenship: e.epfCitizenship ?? 'citizen', age, dateOfBirth: e.dateOfBirth,
+        recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.hiredOn });
+      const autoSocsoCategory = autoSocso.category;
       const resolvedTaxScheme = resolvedTaxSchemes.get(e.employmentId)
         ?? {scheme:e.taxResidency ?? (e.isResident === false ? 'non_resident' : 'resident'),declarationId:undefined};
       const stOpts = {
-        // SOCSO Second Category (employer Injury-only) for age 60+ AND foreign workers (#156); both
-        // still pay the employee SKBBK leg. EIS (Act 800) is Malaysian 18–60 only — not 60+, not foreign.
+        // SOCSO Second Category (employer Injury-only) for age 60+ (#156) and, board f9b437f4, for a foreign
+        // worker who first entered PERKESO at 55 or older (or whose entry age is unknown); both still pay the
+        // employee SKBBK leg. EIS (Act 800) is Malaysian 18–60 only — not 60+, not foreign.
         // 'auto' keeps that derivation; 'first'/'second' force the band (item a7271737).
         socsoCategory: (socsoCatSel === 'first' ? 1 : socsoCatSel === 'second' ? 2 : autoSocsoCategory) as 1 | 2,
         eisEligible:
@@ -8057,6 +8067,8 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // is off). Read by no arithmetic.
         trace: {
           socsoNotApplicable: socsoCatSel === 'none' ? ('category_none' as const) : ('not_subject' as const),
+          // Board f9b437f4 — only when Auto chose the category (a manual first/second/none records no basis).
+          socsoCategoryBasis: socsoCatSel === 'auto' ? autoSocso.basis ?? undefined : undefined,
           eisNotApplicable:
             eisCatSel === 'none' ? ('category_none' as const)
               : !(e.eisEligible ?? true) ? ('not_eligible' as const)

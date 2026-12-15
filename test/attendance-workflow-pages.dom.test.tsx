@@ -37,7 +37,7 @@ describe('workflow company navigation and scope', () => {
     show(await Page({searchParams:Promise.resolve({})}));
     expect(screen.getByText('CLOCK')).toBeVisible();
     expect(screen.getByRole('cell',{name:'Company A, Company B'})).toBeVisible();
-    expect(screen.getByRole('link',{name:'Attendance Irregularity'})).toHaveAttribute('aria-current','page');
+    expect(screen.getByRole('link',{name:'Exception Request'})).toHaveAttribute('aria-current','page');
     expect(screen.getByRole('link',{name:'Self Overtime'})).toHaveAttribute('href','/admin/attendance/approval-workflow?applicationType=self_overtime');
     expect(screen.queryByRole('link',{name:'View / Edit Company A'})).toBeNull();
     expect(screen.getByRole('link',{name:'Create workflow'})).toHaveAttribute('href','/admin/attendance/approval-workflow/new?applicationType=irregularity');

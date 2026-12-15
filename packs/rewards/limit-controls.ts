@@ -11,6 +11,7 @@ import {
  rewardConfigurableLimitKeys,rewardLimitKeys,rewardBudgetsLimitsKeys,type RewardLimitAccess,type RewardLimitKey,type RewardLimitReviewStage,type RewardLimitValues,type RewardLimitVersionValues,type RewardLimits,
 } from './limit-controls-model';
 import type {RewardPolicy} from './model';
+import {rewardUnitTransfersFrom} from './budget-sharing-model';
 export * from './limit-controls-model';
 
 /** Rewards Limit Controls (board fc804e8c, docs/adr/2026-11-12-rewards-limit-controls.md).
@@ -38,22 +39,25 @@ export type StoredVersion={id:string;revision:number;year:number;values:unknown}
 /** The limits a review calculates with. The database function authorizes through the review's own row security,
  * so the reviewers' calculation uses the confirmed values without exposing them to the reviewers' pages. */
 export async function rewardLimitsForUnitTx(tx:Tx,unit:{id:string;policy?:Pick<RewardPolicy,'standardPools'|'hPools'|'lumpShareBp'|'lumpStepCents'|'lumpCapCents'>|null}):Promise<RewardLimits>{
- const [ready]=await tx.execute<{ready:boolean;exemption:boolean}>(sql`select to_regprocedure('app.reward_unit_limit_version(uuid)') is not null as ready,
-  to_regprocedure('app.reward_unit_budget_exemption(uuid)') is not null as exemption`);
+ const [ready]=await tx.execute<{ready:boolean;exemption:boolean;sharing:boolean}>(sql`select to_regprocedure('app.reward_unit_limit_version(uuid)') is not null as ready,
+  to_regprocedure('app.reward_unit_budget_exemption(uuid)') is not null as exemption,to_regprocedure('app.reward_unit_budget_transfers(uuid)') is not null as sharing`);
  if(!ready?.ready)return baselineRewardLimits(unit.policy);
  // Board ce856fee: the company's budget-limit exemption for the cycle (Configuration › Exemptions) travels with the limits,
- // read in the same statement and authorized the same way (the review's own row security).
- const [row]=await tx.execute<{value:{mode:'current'|'pinned'|'legacy';year:number;version:StoredVersion|null}|null;exempt:boolean|null}>(ready.exemption
-  ?sql`select app.reward_unit_limit_version(${unit.id}::uuid) as value,app.reward_unit_budget_exemption(${unit.id}::uuid) as exempt`
-  :sql`select app.reward_unit_limit_version(${unit.id}::uuid) as value,null::boolean as exempt`);
- return rewardUnitLimitsFrom(unit,row?.value??null,row?.exempt??null);
+ // read in the same statement and authorized the same way (the review's own row security). Board 189d139a: so do the
+ // review's budget-sharing transfers (null outside a Business Unit with a budget-sharing exemption).
+ const transfers=ready.sharing?sql`app.reward_unit_budget_transfers(${unit.id}::uuid)`:sql`null::jsonb`;
+ const [row]=await tx.execute<{value:{mode:'current'|'pinned'|'legacy';year:number;version:StoredVersion|null}|null;exempt:boolean|null;transfers:unknown}>(ready.exemption
+  ?sql`select app.reward_unit_limit_version(${unit.id}::uuid) as value,app.reward_unit_budget_exemption(${unit.id}::uuid) as exempt,${transfers} as transfers`
+  :sql`select app.reward_unit_limit_version(${unit.id}::uuid) as value,null::boolean as exempt,${transfers} as transfers`);
+ return rewardUnitLimitsFrom(unit,row?.value??null,row?.exempt??null,row?.transfers??null);
 }
 type LimitUnit={policy?:Pick<RewardPolicy,'standardPools'|'hPools'|'lumpShareBp'|'lumpStepCents'|'lumpCapCents'>|null};
-/** The pure part of rewardLimitsForUnitTx: the limits from app.reward_unit_limit_version and app.reward_unit_budget_exemption.
- *  One owner for the per-review reader above and the set-based review reader (service.ts reviewFinancialProjectionsTx). */
-export function rewardUnitLimitsFrom(unit:LimitUnit,value:{version:StoredVersion|null}|null,exempt:boolean|null):RewardLimits{
- const version=value?.version;
- return{...(version?versionRewardLimits(version):baselineRewardLimits(unit.policy)),budgetExemption:exempt??null};
+/** The pure part of rewardLimitsForUnitTx: the limits from app.reward_unit_limit_version, app.reward_unit_budget_exemption
+ *  and (189d139a) app.reward_unit_budget_transfers. One owner for the per-review reader above and the set-based review
+ *  readers (service.ts reviewFinancialProjectionsTx, budget.ts). */
+export function rewardUnitLimitsFrom(unit:LimitUnit,value:{version:StoredVersion|null}|null,exempt:boolean|null,transfers:unknown=null):RewardLimits{
+ const version=value?.version,sharing=rewardUnitTransfersFrom(transfers);
+ return{...(version?versionRewardLimits(version):baselineRewardLimits(unit.policy)),budgetExemption:exempt??null,...(sharing?{transfers:sharing}:{})};
 }
 /** The pure part of rewardOffcycleLimitsTx (app.reward_offcycle_limit_version), shared the same way. */
 export function rewardOffcycleLimitsFrom(unit:LimitUnit,value:{version:StoredVersion|null}|null):RewardLimits{
@@ -272,7 +276,9 @@ export type RewardExemptionCompany={id:string;name:string;businessUnits:string}&
 export type RewardExemptionRow={companyId:string;active:boolean;reason:string;revision:number;changedAt:string;changedBy:string|null;legacy?:boolean};
 export type RewardExemptionPage={access:'edit'|'view';cycles:{id:string;name:string;year:number}[];cycle:{id:string;name:string;year:number}|null;
  limits:{withoutPromotion:number|null;withPromotion:number|null}|null;
- companies:RewardExemptionCompany[];exemptions:RewardExemptionRow[];legacy:{companyId:string;reason:string;confirmedAt:string|null}[]};
+ companies:RewardExemptionCompany[];exemptions:RewardExemptionRow[];legacy:{companyId:string;reason:string;confirmedAt:string|null}[];
+ /** Board 189d139a: the "Budget sharing within Business Unit" exemptions of the cycle (migration 9110; packs/rewards/budget-sharing.ts). */
+ sharing?:import('./budget-sharing').RewardBudgetSharingSection};
 /** The Exemptions page: one statement. null when the reader has no Limit Controls access. */
 export async function rewardBudgetExemptions(ctx:SessionContext,cycleId:string|null):Promise<RewardExemptionPage|null>{
  const cycle=cycleId&&z.uuid().safeParse(cycleId).success?cycleId:null;

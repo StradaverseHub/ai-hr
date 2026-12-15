@@ -50,6 +50,8 @@ export type RewardHomeRow={
  due:string|null;payrollDue:string|null;expectedRelease:string|null;
  /** Visible people, by the same rules as the review itself; null where the review list would show none. */
  headcount:number|null;
+ /** 189d139a: a BU CEO's review included in an active budget-sharing exemption (absent on preparing rows). */
+ sharesBudget?:boolean;
  /** The viewer holds the current step and may decide it. */
  waiting:boolean;
  roles:RewardRole[];

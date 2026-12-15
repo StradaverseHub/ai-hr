@@ -23,10 +23,23 @@ test('company-referrers joins when schema, migrations or company declarations ch
   for (const changed of [null, ['db/schema.ts'], ['db/migrations/0900_x.sql'], ['core/company-refs.ts'], ['app/x/page.tsx', 'core/company-organisation.ts']]) {
     assert.ok(inventorySelection(tracked, [], changed).files.includes('test/company-referrers.test.ts'), JSON.stringify(changed));
   }
-  for (const changed of [[], ['app/admin/x/page.tsx', 'messages/en.json', 'lib/navigation/catalogue.ts'], ['core/companyx/a.ts', 'packs/db/x.ts']]) {
+  for (const changed of [[], ['app/admin/x/page.tsx', 'lib/navigation/catalogue.ts'], ['core/companyx/a.ts', 'packs/db/x.ts']]) {
     const selection = inventorySelection(tracked, [], changed);
     assert.deepEqual(selection.files, always.slice().sort(), JSON.stringify(changed));
-    assert.deepEqual(selection.conditional, [{name: 'company-referrers', run: false, reason: 'diff does not touch its paths'}]);
+    assert.deepEqual(selection.conditional.filter(c => c.run), [], JSON.stringify(changed));
+    assert.deepEqual(selection.conditional.find(c => c.name === 'company-referrers'), {name: 'company-referrers', run: false, reason: 'diff does not touch its paths'});
+  }
+});
+const messageSweeps = ['test/identity-email-layout.dom.test.tsx', 'test/onboarding-routing-rules.dom.test.tsx', 'test/r388-public-error.test.ts'];
+test('Gate 49342112531: the message-key sweeps join when a catalog, its loaders, the names owner or the test fill changes', () => {
+  const withSweeps = [...tracked, ...messageSweeps];
+  for (const changed of [null, ['messages/en.json'], ['messages/ai-centre/ms.json'], ['i18n/catalogs.ts'], ['lib/organisation-names.ts'], ['test/stubs/filled-catalog-text.ts']]) {
+    const {files} = inventorySelection(withSweeps, [], changed);
+    for (const file of messageSweeps) assert.ok(files.includes(file), file + ' ' + JSON.stringify(changed));
+  }
+  for (const changed of [['app/admin/x/page.tsx'], ['lib/organisation-names-other.ts'], ['test/messages.ts']]) {
+    const {files} = inventorySelection(withSweeps, [], changed);
+    for (const file of messageSweeps) assert.ok(!files.includes(file), file + ' ' + JSON.stringify(changed));
   }
 });
 test('A file already selected runs once, in the selected batch', () => {

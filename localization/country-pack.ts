@@ -565,6 +565,12 @@ export interface CountryPack {
       category?: 1 | 2,
       cfg?: StatutoryRuleset['socso'],
     ) => { employer: number; employee: number; skbbk: number };
+    /**
+     * Board f9b437f4 — the category "Auto" selects for one employee-month, and (for a rule that rests on recorded
+     * facts, such as a non-citizen's PERKESO entry age) the basis the kernel records in the statutory trace. The
+     * kernel supplies the facts it loads set-based; the rule is the pack's.
+     */
+    autoSocsoCategory: typeof import('./my/socso-category').autoSocsoCategoryMY;
     eis: (wage: number, cfg?: StatutoryRuleset['eis']) => { employer: number; employee: number };
     pcbMonth: (p: {
       monthlyWage: number;

@@ -275,6 +275,12 @@ function toRow(r:RawRow):RewardActivityRow{
  const detail=r.detail;
  const changes=Array.isArray(detail)?detail.flatMap(c=>c&&typeof c==='object'&&'field' in c?[{field:String((c as {field:unknown}).field),before:(c as {before?:unknown}).before??null,after:(c as {after?:unknown}).after??null}]:[]):[];
  const config=!Array.isArray(detail)&&detail&&typeof detail==='object'?detail as {area?:string;actorKind?:string;changed?:number;lines?:{key?:string;label?:string;before?:string|null;after?:string|null}[]|null}:null;
+ if(r.kind==='transfer'){const x=(detail&&!Array.isArray(detail)?detail:{}) as Record<string,unknown>;
+  return {id:r.id,kind:r.kind,at:r.at,actorName:r.actorName,fromStage:null,toStage:null,action:r.action,unitId:r.unitId,company:r.company||null,businessUnit:r.businessUnit,
+   subjectName:r.subjectName,reason:r.reason,changes:[],config:null,
+   transfer:{budget:x.budget==='bonus'?'bonus':'salary',plan:x.plan==='h'?'h':'standard',pool:x.pool==='merit'||x.pool==='promotion'||x.pool==='special'?x.pool:null,
+    amountCents:Number(x.amountCents)||0,fromCompany:typeof x.fromCompany==='string'?x.fromCompany:null,toCompany:typeof x.toCompany==='string'?x.toCompany:null,
+    balances:x.balances&&typeof x.balances==='object'?x.balances as NonNullable<RewardActivityRow['transfer']>['balances']:null}};}
  return {id:r.id,kind:r.kind,at:r.at,actorName:r.actorName,fromStage:r.fromStage,toStage:r.toStage,action:r.action,unitId:r.unitId,company:r.company||null,
   businessUnit:r.businessUnit,subjectName:r.subjectName,reason:r.reason,changes,
   config:config?{area:config.area??'',system:config.actorKind==='system',changed:config.changed??0,

@@ -4,7 +4,7 @@
  * company's partner, another interviewer and private offer fields. All people and data are fictional.
  */
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import { appUser, company, employment, jobGrade, person, roleAssignment } from '../db/schema';
@@ -20,6 +20,7 @@ import {
 } from '../packs/recruitment/service';
 import { closeAll, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { expectNoLeakedValue } from './helpers/leaf-values';
+import { createDatabaseHrDay } from './helpers/database-hr-day';
 
 let base: Base;
 let admin: SessionContext;
@@ -65,6 +66,11 @@ const ratingsAll = (value: number) => Object.fromEntries(['c1', 'c2', 'c3', 'c4'
 
 beforeAll(migrateTestDb);
 afterAll(closeAll);
+// One database HR day per case (test/helpers/database-hr-day.ts): the talent pool counts "archived today" by comparing the
+// Kuala Lumpur day of state_changed_at (stamped now() by the database) with the service's own today.
+const hrDay = createDatabaseHrDay({ pinNode: false });
+beforeEach(async (context) => { await hrDay.pin(context); }, hrDay.hookTimeoutMs);
+afterEach(() => hrDay.release());
 beforeEach(async () => {
   await resetDb();
   base = await seedBase();

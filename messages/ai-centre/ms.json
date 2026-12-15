@@ -76,7 +76,7 @@
       },
       "on": "Hidup",
       "off": "Mati",
-      "stopped": "Dihentikan oleh suis henti syarikat",
+      "stopped": "Dihentikan oleh suis henti [[legalEntity.oneLower]]",
       "turnOn": "Hidupkan",
       "turnOff": "Matikan",
       "never": "Belum dijalankan",
@@ -90,10 +90,10 @@
       "changedRate": "{rate} ({count, plural, other {# kad}})",
       "sponsorUnnamed": "Seorang pentadbir",
       "noSponsor": "Tiada semasa mati",
-      "pausedIn": "{count, plural, other {Dijeda di # syarikat}}",
+      "pausedIn": "{count, plural, other {Dijeda di # [[legalEntity.oneLower]]}}",
       "saved": "Disimpan.",
-      "switchNote": "Menghidupkan atau mematikan gelung terpakai untuk setiap syarikat dalam kumpulan, dan sesiapa yang menghidupkannya menjadi penajanya. Jeda untuk satu syarikat di halamannya sendiri.",
-      "switchNoteCompany": "Hanya pentadbir kumpulan boleh menghidupkan atau mematikan gelung. Anda boleh menjeda gelung untuk syarikat anda di halamannya sendiri.",
+      "switchNote": "Menghidupkan atau mematikan gelung terpakai untuk setiap [[legalEntity.oneLower]] dalam kumpulan, dan sesiapa yang menghidupkannya menjadi penajanya. Jeda untuk satu [[legalEntity.oneLower]] di halamannya sendiri.",
+      "switchNoteCompany": "Hanya pentadbir kumpulan boleh menghidupkan atau mematikan gelung. Anda boleh menjeda gelung untuk [[legalEntity.otherLower]] anda di halamannya sendiri.",
       "cap": "Gaji, status pekerjaan, akses sistem dan tindakan tatatertib kekal pada tahap Sediakan: seseorang sentiasa membuat keputusan.",
       "errors": {
         "invalid": "Perubahan itu tidak difahami.",
@@ -117,7 +117,7 @@
           "verify": "Ditutup apabila keputusan direkodkan. Tarikh tamat baharu tanpa keputusan membukanya semula."
         },
         "loop_payroll_inputs": {
-          "detect": "Dari awal tempoh gaji hingga tarikh tutup, mengikut selang setiap syarikat: lembaran masa, kerja lebih masa, cuti, tuntutan, pekerja baharu dan yang berhenti, butiran bank dan berkanun, perubahan gaji serta tetapan gaji.",
+          "detect": "Dari awal tempoh gaji hingga tarikh tutup, mengikut selang setiap [[legalEntity.oneLower]]: lembaran masa, kerja lebih masa, cuti, tuntutan, pekerja baharu dan yang berhenti, butiran bank dan berkanun, perubahan gaji serta tetapan gaji.",
           "diagnose": "Item terbuka, menunggu dan untuk disemak bagi setiap semakan, dibaca daripada pemiliknya.",
           "prepare": "Satu kes untuk pentadbir gaji di halaman Kitaran gaji, dan kad Hari Ini dalam 7 hari terakhir sebelum tarikh tutup. Setiap semakan memautkan halaman tempat ia dibetulkan.",
           "verify": "Selesai apabila tiada apa yang terbuka atau menunggu sebelum tarikh tutup. Penghalang baharu sebelum tarikh tutup membukanya semula."
@@ -141,7 +141,7 @@
           "verify": "Ditutup apabila tarikh tamat tempoh yang diperbaharui direkodkan. Tarikh yang dialihkan semula ke dalam tempoh membukanya semula."
         },
         "loop_salary_payroll": {
-          "detect": "Selepas tarikh tutup, larian setiap syarikat untuk bulan itu: gaji, bonus dan luar kitaran. Larian yang belum dimulakan disediakan untuk HR memulakannya.",
+          "detect": "Selepas tarikh tutup, larian setiap [[legalEntity.oneLower]] untuk bulan itu: gaji, bonus dan luar kitaran. Larian yang belum dimulakan disediakan untuk HR memulakannya.",
           "diagnose": "11 semakan anomali, perubahan berbanding bulan lepas mengikut sebab, bendera perubahan gaji bersih, versi peraturan berkanun dan fail bank berbanding gaji bersih.",
           "prepare": "Satu kes bagi setiap larian untuk pentadbir gaji, dan satu bendera bagi setiap orang untuk HR gaji tandakan dijangka atau masalah sebenar. Ia tidak pernah menjalankan, meluluskan atau menutup gaji.",
           "verify": "Selesai apabila seseorang telah menutup larian dan fail bank sepadan. Larian yang dibuka semula selepas ditutup membukanya semula."
@@ -155,11 +155,11 @@
         "noSpend": "Tiada perbelanjaan AI: gelung ini menggunakan peraturan sahaja, tidak pernah model."
       },
       "openWaiting": "{open} terbuka · {waiting} menunggu",
-      "companySettings": "Tetapan syarikat",
+      "companySettings": "Tetapan [[legalEntity.oneLower]]",
       "pause": {
-        "title": "Jeda untuk syarikat",
-        "help": "Gelung yang dijeda tidak berjalan dan tidak menunjukkan kadnya di syarikat itu. Mematikannya menghentikannya di semua syarikat.",
-        "none": "Anda tidak mentadbir mana-mana syarikat di sini.",
+        "title": "Jeda untuk [[legalEntity.oneLower]]",
+        "help": "Gelung yang dijeda tidak berjalan dan tidak menunjukkan kadnya di [[legalEntity.oneLower]] itu. Mematikannya menghentikannya di semua [[legalEntity.oneLower]].",
+        "none": "Anda tidak mentadbir mana-mana [[legalEntity.oneLower]] di sini.",
         "paused": "Dijeda",
         "running": "Berjalan",
         "pause": "Jeda",
@@ -203,11 +203,11 @@
         "confirm": "Ia tidak mengubah sebarang rekod: ia menyediakan kad dan seseorang mengesahkan di halaman biasa.",
         "scope": "Ia hanya membaca apa yang boleh dilihat oleh penajanya, dan berhenti jika penaja kehilangan akses pentadbir.",
         "model": "Ia tidak memanggil sebarang model AI.",
-        "cap": "Paling banyak 200 kad baharu semalam bagi setiap syarikat."
+        "cap": "Paling banyak 200 kad baharu semalam bagi setiap [[legalEntity.oneLower]]."
       },
       "owner": {
         "title": "Siapa yang bertanggungjawab",
-        "agent": "Ejen: gelung {name}, dijalankan sebagai prinsipal ejen syarikat",
+        "agent": "Ejen: gelung {name}, dijalankan sebagai prinsipal ejen [[legalEntity.oneLower]]",
         "sponsor": "Penaja: {name}",
         "noSponsor": "Tiada penaja semasa ia mati",
         "note": "Penaja ialah pentadbir kumpulan yang menghidupkannya. Setiap larian direkodkan bersama versi peraturannya."
@@ -223,17 +223,17 @@
     "capacity": {
       "title": "Kapasiti HR",
       "descriptionCompany": "Apa yang dilakukan AI Centre untuk pasukan HR {company}, diukur berbanding garis dasarnya sendiri.",
-      "descriptionAll": "Apa yang dilakukan AI Centre untuk pasukan HR syarikat yang anda tadbir, setiap satu diukur berbanding garis dasarnya sendiri.",
+      "descriptionAll": "Apa yang dilakukan AI Centre untuk pasukan HR [[legalEntity.otherLower]] yang anda tadbir, setiap satu diukur berbanding garis dasarnya sendiri.",
       "periodLabel": "Tempoh",
       "periods": {
         "last30": "30 hari lepas",
         "quarter": "Suku tahun ini",
         "year": "Tahun ini"
       },
-      "companyLabel": "Syarikat",
-      "allCompanies": "Semua syarikat anda ({count})",
+      "companyLabel": "[[legalEntity.one]]",
+      "allCompanies": "Semua [[legalEntity.otherLower]] anda ({count})",
       "show": "Tunjukkan",
-      "noCompanies": "Anda belum mentadbir mana-mana syarikat.",
+      "noCompanies": "Anda belum mentadbir mana-mana [[legalEntity.oneLower]].",
       "hours": "{hours} j",
       "minutes": "{minutes} minit",
       "items": {
@@ -274,29 +274,29 @@
         "noWork": "Belum ada kerja diselesaikan dalam tempoh ini.",
         "notInBaseline": "Tiada dalam garis dasar",
         "withoutBaseline": "{count, plural, other {# selesai tetapi garis dasar tiada minit untuknya}}",
-        "averaged": "Jika garis dasar syarikat anda berbeza, masa manual setiap satu ialah puratanya, ditimbang mengikut kerja yang selesai."
+        "averaged": "Jika garis dasar [[legalEntity.otherLower]] anda berbeza, masa manual setiap satu ialah puratanya, ditimbang mengikut kerja yang selesai."
       },
       "method": {
         "summary": "Cara ia diukur: jam dijimatkan = kerja selesai × masa manual anda sendiri bagi setiap item (diukur daripada log peristiwa sebelum Autopilot) − masa yang digunakan untuk menyemak. Tiada apa-apa dianggarkan daripada purata industri.",
         "link": "Kaedah penuh",
         "work": "Kerja selesai: setiap kad gelung yang diselesaikan oleh seseorang dalam tempoh ini, setiap soalan pekerja yang dijawab oleh AI Centre, dan setiap tindakan yang disediakan oleh AI Centre dan disahkan oleh seseorang. Ralat gaji yang dikesan ialah penemuan anomali yang dibetulkan sebelum larian gaji ditutup; ia dikira, bukan ditukar kepada jam.",
-        "baseline": "Masa manual anda setiap satu datang daripada garis dasar anda: satu tempoh sebelum Autopilot bermula di syarikat itu. Bagi rekod keluar tertinggal dan data pekerja tiada, log peristiwa mengukur tindakan kakitangan bagi setiap kes dalam tempoh itu (pembetulan kehadiran dan perubahan profil), dan minit anda bagi setiap tindakan kakitangan menukarnya kepada masa. Bagi kerja lain, ia ialah minit yang anda masukkan. Syarikat tanpa garis dasar mengira kerjanya sebagai selesai tanpa menjimatkan masa.",
+        "baseline": "Masa manual anda setiap satu datang daripada garis dasar anda: satu tempoh sebelum Autopilot bermula di [[legalEntity.oneLower]] itu. Bagi rekod keluar tertinggal dan data pekerja tiada, log peristiwa mengukur tindakan kakitangan bagi setiap kes dalam tempoh itu (pembetulan kehadiran dan perubahan profil), dan minit anda bagi setiap tindakan kakitangan menukarnya kepada masa. Bagi kerja lain, ia ialah minit yang anda masukkan. [[legalEntity.one]] tanpa garis dasar mengira kerjanya sebagai selesai tanpa menjimatkan masa.",
         "review": "Masa semakan: bagi setiap item, masa antara AI Centre menyediakannya dan seseorang mengesahkannya, sehingga {cap} minit dan tidak melebihi masa manual item itu sendiri. Jurang yang lebih panjang bermakna item itu menunggu, bukan seseorang bekerja padanya. Gelung merekodkan pengesahan apabila ia menyemak semula, jadi kebanyakan item mengira had penuh: lejar ini mengurangkan anggaran masa dijimatkan, bukan melebihkannya. Soalan yang dijawab tiada langkah semakan.",
-        "arithmetic": "Jam dijimatkan = kerja selesai × masa manual anda setiap satu − masa semakan, bagi setiap syarikat dengan garis dasarnya sendiri, kemudian dijumlahkan. Satu hari bekerja ialah {hours} jam.",
-        "access": "Pentadbir HR dan pentadbir kumpulan melihat ini bagi syarikat yang mereka tadbir. Bilangan soalan dan tindakan yang disahkan datang daripada rekod hasil AI Centre, yang hanya boleh dibaca merentas orang oleh pentadbir kumpulan, jadi pentadbir lain tidak melihatnya.",
+        "arithmetic": "Jam dijimatkan = kerja selesai × masa manual anda setiap satu − masa semakan, bagi setiap [[legalEntity.oneLower]] dengan garis dasarnya sendiri, kemudian dijumlahkan. Satu hari bekerja ialah {hours} jam.",
+        "access": "Pentadbir HR dan pentadbir kumpulan melihat ini bagi [[legalEntity.otherLower]] yang mereka tadbir. Bilangan soalan dan tindakan yang disahkan datang daripada rekod hasil AI Centre, yang hanya boleh dibaca merentas orang oleh pentadbir kumpulan, jadi pentadbir lain tidak melihatnya.",
         "records": "Setiap angka datang daripada rekod: kad gelung, rekod hasil dan penemuan anomali gaji, dibaca dengan akses anda sendiri. Tiada apa-apa dianggarkan daripada purata industri."
       },
       "baseline": {
         "set": "Tetapkan garis dasar",
         "notSet": "Garis dasar belum ditetapkan",
         "notSetBody": "Jam dijimatkan diukur berbanding masa manual anda sendiri sebelum Autopilot bermula. Tetapkan garis dasar untuk melihatnya; log peristiwa mengukur apa yang boleh, dan anda menambah minit yang tidak dapat diketahuinya.",
-        "missingSome": "{count, plural, other {# syarikat belum mempunyai garis dasar, jadi kerjanya dikira sebagai selesai tanpa menjimatkan masa.}}",
+        "missingSome": "{count, plural, other {# [[legalEntity.oneLower]] belum mempunyai garis dasar, jadi kerjanya dikira sebagai selesai tanpa menjimatkan masa.}}",
         "setFor": "Tetapkan garis dasar untuk {company}",
         "saved": "Garis dasar disimpan (versi {version}).",
         "errors": {
           "invalid": "Masukkan minit sebagai nombor sehingga {max}, dengan paling banyak satu perpuluhan, atau biarkan medan kosong.",
           "empty": "Masukkan sekurang-kurangnya satu angka, atau minit anda bagi setiap tindakan kakitangan jika log peristiwa boleh mengukur kerja itu.",
-          "not_administrator": "Anda hanya boleh menetapkan garis dasar syarikat yang anda tadbir.",
+          "not_administrator": "Anda hanya boleh menetapkan garis dasar [[legalEntity.oneLower]] yang anda tadbir.",
           "conflict": "Seseorang menyimpan garis dasar pada masa yang sama. Cuba lagi.",
           "failed": "Garis dasar tidak dapat disimpan. Cuba lagi."
         }
@@ -338,7 +338,7 @@
         "estimateLabel": "Dianggarkan dengan {minutes} minit setiap tindakan kakitangan daripada garis dasar yang disimpan, bukan ukuran.",
         "minutesFromBaseline": "Jam dianggarkan daripada garis dasar {company} yang disimpan: {minutes} minit setiap tindakan kakitangan.",
         "minutesNoBaseline": "Tetapkan garis dasar {company} untuk menganggarkan jam: minit setiap tindakan kakitangannya ialah satu-satunya minit yang digunakan di sini.",
-        "minutesSeveral": "Angka ini meliputi setiap syarikat yang anda tadbir, jadi tiada jam dianggarkan: garis dasar sesebuah syarikat hanya menerangkan syarikat itu.",
+        "minutesSeveral": "Angka ini meliputi setiap [[legalEntity.oneLower]] yang anda tadbir, jadi tiada jam dianggarkan: garis dasar sesebuah [[legalEntity.oneLower]] hanya menerangkan [[legalEntity.oneLower]] itu.",
         "limitHours": "Jam hanya dipaparkan daripada minit setiap tindakan kakitangan dalam garis dasar yang disimpan, tidak sekali-kali sebagai bilangan kakitangan. Tiada penjimatan dituntut sehingga ejen berjalan dan perbandingan sebelum dan selepas diukur.",
         "setBaseline": "Tetapkan garis dasar untuk {company}"
       }
@@ -361,7 +361,7 @@
     },
     "descriptions": {
       "workers": "Setiap ejen automatik, dikumpulkan mengikut tugasnya, dengan suisnya dan perkara terakhir yang dilakukannya.",
-      "setup": "Sama ada AI boleh berjalan untuk syarikat anda, dan cara pembantu ditawarkan.",
+      "setup": "Sama ada AI boleh berjalan untuk [[legalEntity.oneLower]] anda, dan cara pembantu ditawarkan.",
       "spend": "Peruntukan, perbelanjaan, penyedia model dan panggilan model terkini.",
       "buildList": "Keupayaan ejen disusun mengikut kerja pengendalian yang boleh diambil alih daripada HR, diukur daripada rekod anda, dengan eksport lengkap. Untuk pentadbir kumpulan."
     },
@@ -380,7 +380,7 @@
         "prepared": "Disediakan untuk anda",
         "preparedHelp": "Permohonan yang disediakan oleh pembantu menunggu di halaman semakannya sehingga anda mengesahkannya. Buka sembang tersimpan dalam Tanya untuk kembali kepadanya.",
         "findings": "Untuk makluman anda",
-        "findingsHelp": "Penemuan yang dibangkitkan oleh semakan sistem sendiri untuk syarikat anda."
+        "findingsHelp": "Penemuan yang dibangkitkan oleh semakan sistem sendiri untuk [[legalEntity.oneLower]] anda."
       },
       "empty": "Tiada apa yang menunggu anda.",
       "emptyHelp": "Apabila kelulusan atau penemuan memerlukan anda, ia akan muncul di sini.",
@@ -421,13 +421,13 @@
       "approvalAuthority": "Anda pelulus yang ditetapkan",
       "approvalRead": "Permohonan, dibaca oleh modulnya sendiri sebagai anda",
       "noModel": "Tiada. Item ini datang daripada modul itu sendiri.",
-      "findingAuthority": "Suis syarikat anda untuk semakan ini",
+      "findingAuthority": "Suis [[legalEntity.oneLower]] anda untuk semakan ini",
       "findingRead": "Rekod dalam skop pentadbiran anda",
       "findingModel": "Tiada untuk penemuan ini. Huraian dalam bahasa mudah, jika dihidupkan, ditunjukkan pada halamannya."
     },
     "insights": {
       "title": "Wawasan",
-      "description": "Kapasiti HR dan kualiti AI, untuk syarikat yang anda tadbir."
+      "description": "Kapasiti HR dan kualiti AI, untuk [[legalEntity.otherLower]] yang anda tadbir."
     },
     "jobs": {
       "title": "Tugas diwakilkan",
@@ -435,7 +435,7 @@
       "leadStrong": "Tiada apa yang diwakilkan melainkan anda memilihnya.",
       "lead": "Tugas diwakilkan membenarkan ejen AI melakukan satu tugas bernama untuk anda, dalam lingkungan perkara yang sudah boleh anda lakukan, sehingga tarikh tamatnya. Anda boleh menghentikannya pada bila-bila masa, begitu juga pentadbir anda.",
       "none": "Anda tiada tugas diwakilkan.",
-      "noneHelp": "Tugas diwakilkan belum tersedia untuk syarikat anda. Apabila syarikat anda membenarkan sesuatu jenis tugas, anda boleh mewakilkannya di sini.",
+      "noneHelp": "Tugas diwakilkan belum tersedia untuk [[legalEntity.oneLower]] anda. Apabila [[legalEntity.oneLower]] anda membenarkan sesuatu jenis tugas, anda boleh mewakilkannya di sini.",
       "neverTitle": "Tidak boleh diwakilkan",
       "neverHelp": "Perkara ini sentiasa memerlukan seseorang, walau apa pun tetapannya.",
       "never": {
@@ -550,7 +550,7 @@
         "s1Quote": "“Bolehkah saya bercuti pada hari Jumaat?”",
         "s2": "Pengawal menyemak dahulu",
         "s2Body": "Sebelum mana-mana model melihat soalan itu, kod menyemaknya.",
-        "s2c1": "AI dihidupkan untuk syarikat ini",
+        "s2c1": "AI dihidupkan untuk [[legalEntity.oneLower]] ini",
         "s2c2": "Dalam peruntukan hari ini",
         "s2c3": "Bukan topik sensitif",
         "s2c4": "Hanya tentang rekod Aina sendiri",
@@ -566,7 +566,7 @@
         "s5": "Satu keupayaan menyediakan",
         "s5Body": "Penyusun cuti meminta perkhidmatan cuti menyemak permohonan itu. Belum ada apa yang berubah, dan model tidak mengira sebarang angka.",
         "s6": "Sistem rekod memutuskan",
-        "s6Body": "Perkhidmatan cuti menyemak permohonan itu berdasarkan versi peraturan semasa syarikat. Hanya di sini hari dan wang dikira.",
+        "s6Body": "Perkhidmatan cuti menyemak permohonan itu berdasarkan versi peraturan semasa [[legalEntity.oneLower]]. Hanya di sini hari dan wang dikira.",
         "s6c1": "Baki mencukupi untuk permohonan",
         "s6c2": "Tidak bertindih dengan cuti lain",
         "s6c3": "Bukan cuti umum",
@@ -577,7 +577,7 @@
         "s8Mark": "Disahkan oleh Aina"
       },
       "jobs": {
-        "k1": "Syarikat membenarkan satu tugas",
+        "k1": "[[legalEntity.one]] membenarkan satu tugas",
         "k1Body": "Pentadbir memilih tugas mana yang boleh diwakilkan, dengan had. Secara lalai, tiada.",
         "k2": "Seseorang mewakilkannya",
         "k2Body": "Dalam lingkungan kuasanya sendiri, untuk tempoh tertentu, dengan had dan pilihan pemberitahuan.",
@@ -608,7 +608,7 @@
         "n6": "Menghantar nombor pengenalan kepada penyedia",
         "n6Body": "Nombor IC, pasport, bank dan cukai tidak pernah keluar."
       },
-      "adminLink": "Lihat apa yang dihidupkan untuk syarikat anda",
+      "adminLink": "Lihat apa yang dihidupkan untuk [[legalEntity.oneLower]] anda",
       "walkthroughLink": "Ikuti satu permohonan melalui AI, langkah demi langkah",
       "figureCaption": "Pandangan terurai · seperti mekanisme jam tangan",
       "parts": {
@@ -665,7 +665,7 @@
       },
       "authority": {
         "requester": "Orang yang meminta",
-        "agent_principal": "Suis syarikat, sebagai prinsipal ejen",
+        "agent_principal": "Suis [[legalEntity.oneLower]], sebagai prinsipal ejen",
         "mandate": "Tugas diwakilkan seseorang"
       },
       "mandates": "{active} daripada {total} tugas diwakilkan aktif",
@@ -674,16 +674,16 @@
       "chatHeld": "Sembang belum dihidupkan oleh AI HR",
       "chatHeldOn": "Suis anda hidup, tetapi AI HR belum menghidupkan sembang Pusat AI untuk pemasangan ini, jadi ia tidak berjalan. Ia bermula sebaik sahaja AI HR menghidupkan sembang.",
       "chatHeldOff": "AI HR belum menghidupkan sembang Pusat AI untuk pemasangan ini. Menghidupkan suis anda berkuat kuasa sebaik sahaja AI HR menghidupkan sembang.",
-      "stopped": "Dihentikan oleh suis henti syarikat",
+      "stopped": "Dihentikan oleh suis henti [[legalEntity.oneLower]]",
       "unattributed": "Hidup, tetapi tidak dikaitkan dengan pentadbir, jadi ia tidak berjalan",
-      "stopPending": "Belum dapat menyemak suis henti syarikat",
+      "stopPending": "Belum dapat menyemak suis henti [[legalEntity.oneLower]]",
       "turnOn": "Hidupkan",
       "turnOff": "Matikan",
       "switchOwner": {
         "tenant_setting": "Tukar pada suis ciri",
         "ai_provider": "Tukar pada suis ciri",
         "job_type": "Urus jenis kerja berulang",
-        "worker_control": "Ditukar di sini, untuk setiap syarikat dalam kumpulan"
+        "worker_control": "Ditukar di sini, untuk setiap [[legalEntity.oneLower]] dalam kumpulan"
       },
       "never": "Tidak pernah",
       "accepted": "{rate} diterima",
@@ -778,8 +778,8 @@
       },
       "youDecide": "Ini nasihat sahaja. Anda membuat keputusan pada halaman permohonan itu sendiri.",
       "unavailable": {
-        "switched_off": "Cadangan dimatikan untuk syarikat anda.",
-        "stopped": "Cadangan dijeda oleh suis henti syarikat.",
+        "switched_off": "Cadangan dimatikan untuk [[legalEntity.oneLower]] anda.",
+        "stopped": "Cadangan dijeda oleh suis henti [[legalEntity.oneLower]].",
         "not_registered": "Cadangan tidak tersedia.",
         "no_login": "Cadangan memerlukan log masuk anda sendiri.",
         "not_assigned": "Permohonan ini tidak ditugaskan kepada anda.",
@@ -992,7 +992,7 @@
         "product_destinations": "halaman produk",
         "available_actions": "tindakan tersedia",
         "setup_readiness": "status persediaan",
-        "company_setup": "persediaan syarikat",
+        "company_setup": "persediaan [[legalEntity.oneLower]]",
         "explain_leave_entitlement": "pengiraan kelayakan",
         "explain_payslip_statutory": "pengiraan berkanun",
         "explain_attendance_day": "pengiraan kehadiran",
@@ -1008,8 +1008,8 @@
         "not_configured": "AI tidak tersedia buat masa ini. AI HR belum selesai menyediakan perkhidmatan AI untuk pemasangan ini.",
         "provider_not_compliant": "AI HR belum menghidupkan sembang Pusat AI untuk pemasangan ini.",
         "budget_daily": "Anda telah mencapai had soalan hari ini. Cuba lagi esok.",
-        "budget_monthly": "Syarikat anda telah mencapai had AI bulan ini.",
-        "ai_control": "AI dijeda atau dihadkan untuk anda atau syarikat anda sekarang.",
+        "budget_monthly": "[[legalEntity.one]] anda telah mencapai had AI bulan ini.",
+        "ai_control": "AI dijeda atau dihadkan untuk anda atau [[legalEntity.oneLower]] anda sekarang.",
         "protected_input": "Soalan ini tidak dapat dihantar dengan selamat. Cuba tanya dengan cara lain.",
         "provider_error": "Pusat AI tidak dapat menjawab sekarang. Sila cuba lagi."
       },
@@ -1094,13 +1094,13 @@
       "levelNumber": "Tahap {n} · {level}",
       "levelOnly": "Tahap {n}",
       "summaryNamed": "{level} · {companies}",
-      "summaryCount": "{level} · {count, plural, one {# syarikat} other {# syarikat}}",
-      "companiesTitle": "Tahap di setiap syarikat",
-      "companiesHelp": "Setiap syarikat mempunyai tahapnya sendiri. Gelung naik satu tahap pada satu masa, dengan bukti, dan boleh diturunkan semula pada bila-bila masa.",
-      "capped": "Gaji, status pekerjaan, akses sistem, tindakan tatatertib dan pemfailan berkanun kekal pada tahap Sediakan di setiap syarikat: seseorang sentiasa membuat keputusan.",
-      "stayPrepare": "Gelung ini kekal pada tahap Sediakan di setiap syarikat: seseorang sentiasa membuat keputusan.",
+      "summaryCount": "{level} · {count, plural, one {# [[legalEntity.oneLower]]} other {# [[legalEntity.otherLower]]}}",
+      "companiesTitle": "Tahap di setiap [[legalEntity.oneLower]]",
+      "companiesHelp": "Setiap [[legalEntity.oneLower]] mempunyai tahapnya sendiri. Gelung naik satu tahap pada satu masa, dengan bukti, dan boleh diturunkan semula pada bila-bila masa.",
+      "capped": "Gaji, status pekerjaan, akses sistem, tindakan tatatertib dan pemfailan berkanun kekal pada tahap Sediakan di setiap [[legalEntity.oneLower]]: seseorang sentiasa membuat keputusan.",
+      "stayPrepare": "Gelung ini kekal pada tahap Sediakan di setiap [[legalEntity.oneLower]]: seseorang sentiasa membuat keputusan.",
       "noActor": "Gelung ini boleh naik melebihi Sediakan, tetapi langkah automatiknya belum dibina, jadi ia kekal pada Sediakan buat masa ini.",
-      "noCompanies": "Anda tidak mentadbir mana-mana syarikat di sini.",
+      "noCompanies": "Anda tidak mentadbir mana-mana [[legalEntity.oneLower]] di sini.",
       "changedBy": "Ditetapkan oleh {name} pada {date}",
       "changedAuto": "Turun dengan sendirinya pada {date}",
       "anAdministrator": "seorang pentadbir",
@@ -1273,7 +1273,7 @@
         "dropBackValue": "Lebih 1% diubah dalam 7 hari (tetap)",
         "currentLimits": "Paling banyak {count} semalam, boleh dibuat asal selama {days} hari, hanya apabila: {condition}.",
         "noLimits": "Pada tahap ini ia tidak mengubah sebarang rekod, jadi tiada had untuk ditetapkan.",
-        "capNote": "Gaji, status pekerjaan, akses sistem dan tindakan tatatertib tidak boleh naik melebihi Sediakan, di mana-mana syarikat. Seseorang sentiasa membuat keputusan tersebut.",
+        "capNote": "Gaji, status pekerjaan, akses sistem dan tindakan tatatertib tidak boleh naik melebihi Sediakan, di mana-mana [[legalEntity.oneLower]]. Seseorang sentiasa membuat keputusan tersebut.",
         "submit": "Naikkan ke Tahap {n} di {company}",
         "notYet": "Belum lagi",
         "moveDown": "Turunkan ke {level}",
@@ -1288,16 +1288,16 @@
         "errors": {
           "invalid": "Perubahan itu tidak difahami.",
           "refused": "Hanya pentadbir kumpulan boleh mengubah tahap gelung.",
-          "capped": "Gelung ini kekal pada Sediakan di setiap syarikat.",
+          "capped": "Gelung ini kekal pada Sediakan di setiap [[legalEntity.oneLower]].",
           "no_actor": "Langkah automatik gelung ini belum dibina.",
           "not_next_level": "Gelung naik satu tahap pada satu masa.",
           "certificate": "Belum semua keperluan dipenuhi, jadi ia tidak dinaikkan.",
           "changed": "Tahap telah berubah sejak anda membuka halaman ini. Semak semula.",
           "unchanged": "Ia sudah berada pada tahap itu.",
-          "not_found": "Syarikat atau gelung itu tidak ditemui.",
+          "not_found": "[[legalEntity.one]] atau gelung itu tidak ditemui.",
           "failed": "Perubahan tidak dapat disimpan. Cuba lagi.",
           "raise_needs_promotion": "Menaikkan had memerlukan kenaikan tahap.",
-          "not_acting": "Gelung tidak berada di atas Sediakan di syarikat ini."
+          "not_acting": "Gelung tidak berada di atas Sediakan di [[legalEntity.oneLower]] ini."
         },
         "rosterEndNote": "Dengan syarat tamat jadual tugas, rekod keluar ditetapkan kepada tamat jadual tugas, pekerja diberitahu dan boleh membuat asal, dan pembetulan tidak sekali-kali mewujudkan kerja lebih masa.",
         "maxPerNightRequests": "Paling banyak permintaan semalam",
@@ -1338,13 +1338,13 @@
     },
     "payrollCycle": {
       "title": "Kitaran gaji: {month}",
-      "description": "Tiga gelung membawa gaji setiap syarikat daripada input hingga audit.",
+      "description": "Tiga gelung membawa gaji setiap [[legalEntity.oneLower]] daripada input hingga audit.",
       "headerOne": "Tarikh tutup {cutOff} · hari gaji {payDay} · KWSP, PERKESO, SIP dan PCB perlu dibayar {due}.",
-      "headerGroup": "KWSP, PERKESO, SIP dan PCB perlu dibayar {due}. Setiap syarikat mempunyai tarikh tutup dan hari gajinya sendiri.",
-      "company": "Syarikat",
-      "allCompanies": "{count, plural, one {Semua # syarikat} other {Semua # syarikat}}",
+      "headerGroup": "KWSP, PERKESO, SIP dan PCB perlu dibayar {due}. Setiap [[legalEntity.oneLower]] mempunyai tarikh tutup dan hari gajinya sendiri.",
+      "company": "[[legalEntity.one]]",
+      "allCompanies": "{count, plural, one {Semua # [[legalEntity.oneLower]]} other {Semua # [[legalEntity.otherLower]]}}",
       "show": "Tunjukkan",
-      "noCompanies": "Anda tidak mentadbir mana-mana syarikat di sini.",
+      "noCompanies": "Anda tidak mentadbir mana-mana [[legalEntity.oneLower]] di sini.",
       "loopsLabel": "Gelung gaji mengikut turutan",
       "backToCycle": "Kitaran gaji",
       "checks": {
@@ -1384,7 +1384,7 @@
       "salary": {
         "title": "2 · Gelung penggajian",
         "done": "Selesai apabila setiap larian disemak, diluluskan oleh seseorang, ditutup dan fail bank sepadan.",
-        "note": "Gaji dikira hanya oleh perkhidmatan gaji. Gelung ini kekal pada Sediakan di setiap syarikat: ia menyemak dan menyediakan, dan seseorang meluluskan serta menutup.",
+        "note": "Gaji dikira hanya oleh perkhidmatan gaji. Gelung ini kekal pada Sediakan di setiap [[legalEntity.oneLower]]: ia menyemak dan menyediakan, dan seseorang meluluskan serta menutup.",
         "open": "Buka gelung penggajian",
         "state": {
           "before_cut_off": "Bermula pada tarikh tutup",
@@ -1397,7 +1397,7 @@
           "off": "Dimatikan"
         },
         "rows": {
-          "run": "Jalankan gaji setiap syarikat",
+          "run": "Jalankan gaji setiap [[legalEntity.oneLower]]",
           "change": "Perubahan berbanding bulan lepas, setiap orang",
           "anomalies": "{count} semakan anomali",
           "rules": "KWSP, PERKESO, SIP, PCB mengikut peraturan semasa",
@@ -1445,9 +1445,9 @@
         "closed": "Ditutup"
       },
       "byCompany": {
-        "title": "Setiap syarikat",
+        "title": "Setiap [[legalEntity.oneLower]]",
         "columns": {
-          "company": "Syarikat",
+          "company": "[[legalEntity.one]]",
           "preSalary": "Pra-gaji",
           "salary": "Penggajian",
           "audit": "Audit"
@@ -1513,9 +1513,9 @@
       "salaryPage": {
         "title": "Gelung penggajian: {month}",
         "description": "Semakan setiap larian seperti yang terakhir direkodkan oleh gelung. Seseorang menjalankan, meluluskan dan menutup gaji di meja kerja gaji.",
-        "level": "Sediakan di setiap syarikat",
+        "level": "Sediakan di setiap [[legalEntity.oneLower]]",
         "off": "Gelung penggajian dimatikan. Hidupkannya di Gelung untuk menyemak larian.",
-        "noCompanies": "Anda tidak menguruskan gaji bagi mana-mana syarikat di sini.",
+        "noCompanies": "Anda tidak menguruskan gaji bagi mana-mana [[legalEntity.oneLower]] di sini.",
         "companyLine": "Tarikh tutup {cutOff} · ambang perubahan gaji bersih ±{threshold}",
         "readyToStart": "Sedia untuk dimulakan: belum ada larian gaji untuk {month}.",
         "openPayroll": "Buka gaji",
@@ -1547,7 +1547,7 @@
       },
       "flags": {
         "title": "Bendera perubahan gaji bersih",
-        "help": "Orang yang gaji bersihnya berubah melebihi ambang syarikat berbanding bulan lepas. Tandakan setiap satu: dijangka, atau masalah sebenar.",
+        "help": "Orang yang gaji bersihnya berubah melebihi ambang [[legalEntity.oneLower]] berbanding bulan lepas. Tandakan setiap satu: dijangka, atau masalah sebenar.",
         "none": "Tiada bendera bulan ini.",
         "columns": {
           "person": "Orang",
@@ -1571,7 +1571,7 @@
       },
       "settings": {
         "title": "Tetapan kitaran gaji",
-        "description": "Kekerapan gelung pra-gaji menyemak setiap syarikat, dan ambang perubahan gaji bersih yang ditandakan oleh gelung penggajian. Setiap perubahan direkodkan bersama siapa yang membuatnya.",
+        "description": "Kekerapan gelung pra-gaji menyemak setiap [[legalEntity.oneLower]], dan ambang perubahan gaji bersih yang ditandakan oleh gelung penggajian. Setiap perubahan direkodkan bersama siapa yang membuatnya.",
         "defaults": "Lalai: disemak setiap hari, ambang ±15%",
         "version": "Versi {version}",
         "interval": "Selang semakan pra-gaji",
@@ -1655,7 +1655,7 @@
         "none": "Tiada yang direkodkan.",
         "netSwing": "Perubahan gaji bersih berbanding bulan lalu",
         "group": "Jabatan",
-        "company": "Seluruh syarikat",
+        "company": "Seluruh [[legalEntity.oneLower]]",
         "warningLine": "Amaran, disembunyikan daripada tugasan: {reason}. {name}, {when}",
         "blockLine": "Sekatan, penyelesaian diisi awal: {reason}. {name}, {when}",
         "reviewOn": "semak pada {date}",
@@ -1667,14 +1667,14 @@
     },
     "policies": {
       "title": "Polisi",
-      "descriptionAdmin": "Buku panduan syarikat anda, dalam kata-kata anda sendiri. AI Centre membaca nilai dalam setiap polisi; anda mengesahkannya, pentadbir kedua meluluskan perubahan, dan perkhidmatan tuntutan dan cuti menerapkannya.",
-      "descriptionReader": "Polisi syarikat anda yang telah diluluskan. AI Centre menjawab soalan anda daripada versi yang diluluskan ini sahaja.",
+      "descriptionAdmin": "Buku panduan [[legalEntity.oneLower]] anda, dalam kata-kata anda sendiri. AI Centre membaca nilai dalam setiap polisi; anda mengesahkannya, pentadbir kedua meluluskan perubahan, dan perkhidmatan tuntutan dan cuti menerapkannya.",
+      "descriptionReader": "Polisi [[legalEntity.oneLower]] anda yang telah diluluskan. AI Centre menjawab soalan anda daripada versi yang diluluskan ini sahaja.",
       "handbook": "Buku panduan",
       "none": "Belum ada polisi.",
       "new": "Polisi baharu",
       "choose": "Pilih polisi untuk membacanya.",
       "emptyAdmin": "Belum ada polisi. Tulis yang pertama dengan Polisi baharu.",
-      "emptyReader": "Syarikat anda belum menerbitkan sebarang polisi di sini.",
+      "emptyReader": "[[legalEntity.one]] anda belum menerbitkan sebarang polisi di sini.",
       "versionShort": "v{version}",
       "badges": {
         "draft": "draf",
@@ -1696,8 +1696,8 @@
       },
       "statusLine": "{status} v{version} · ditulis oleh {author} · terpakai kepada {companies} mulai {date}",
       "anAdministrator": "seorang pentadbir",
-      "otherCompany": "syarikat lain",
-      "allCompanies": "semua {count} syarikat",
+      "otherCompany": "[[legalEntity.oneLower]] lain",
+      "allCompanies": "semua {count} [[legalEntity.otherLower]]",
       "actions": {
         "edit": "Sunting teks",
         "read": "Baca nilai",
@@ -1738,7 +1738,7 @@
       "perClaimNote": "Ditunjukkan seperti yang ditulis. Perkhidmatan tuntutan mengira harga jarak setiap tuntutan berdasarkan jalur ini dan tidak menyimpan jumlah bulanan, jadi had bulanan dalam teks anda tidak dikuatkuasakan.",
       "notEnforced": "Belum dikuatkuasakan",
       "notEnforcedBody": "Polisi ini disimpan sebagai teks. AI Centre menjawab soalan daripada versi yang diluluskan; sistem belum menguatkuasakannya.",
-      "sharedSetting": "Tetapan tuntutan dan cuti dikongsi oleh setiap syarikat dalam kumpulan anda, jadi ia hanya dikuatkuasakan daripada polisi yang terpakai kepada semuanya. Polisi ini disimpan sebagai teks.",
+      "sharedSetting": "Tetapan tuntutan dan cuti dikongsi oleh setiap [[legalEntity.oneLower]] dalam kumpulan anda, jadi ia hanya dikuatkuasakan daripada polisi yang terpakai kepada semuanya. Polisi ini disimpan sebagai teks.",
       "noValuesDraft": "Belum ada nilai dibaca. Gunakan Baca nilai apabila teks sudah sedia.",
       "noValues": "Tiada nilai disahkan untuk versi ini.",
       "impact": {
@@ -1839,9 +1839,9 @@
       "errors": {
         "unmarked": "Teks anda menyebut tetapan yang dikuatkuasakan oleh sistem. Sahkan satu nilai untuknya, atau kekalkannya sebagai teks sahaja, sebelum menghantar.",
         "mismatch": "Teks ini menyatakan angka yang tidak akan dikuatkuasakan oleh sistem. Kembalikan kepada draf dan ubah teks, atau sahkan nilai itu.",
-        "not_administrator": "Hanya pentadbir bagi setiap syarikat yang tertakluk pada polisi ini boleh berbuat demikian.",
+        "not_administrator": "Hanya pentadbir bagi setiap [[legalEntity.oneLower]] yang tertakluk pada polisi ini boleh berbuat demikian.",
         "not_group_admin": "Hanya pentadbir kumpulan boleh meluluskan atau mengembalikan polisi.",
-        "invalid": "Semak tajuk, tarikh, teks dan sekurang-kurangnya satu syarikat.",
+        "invalid": "Semak tajuk, tarikh, teks dan sekurang-kurangnya satu [[legalEntity.oneLower]].",
         "not_found": "Polisi itu tidak tersedia.",
         "not_draft": "Versi ini bukan lagi draf, atau teksnya telah berubah. Muat semula dan cuba lagi.",
         "not_submitted": "Versi ini tidak menunggu kelulusan.",
@@ -1849,7 +1849,7 @@
         "undecided": "Sahkan atau tolak setiap nilai sebelum menghantarnya.",
         "same_administrator": "Anda menulis atau menghantar perubahan ini. Pentadbir kumpulan lain mesti meluluskannya.",
         "stale_submission": "Sistem telah berubah sejak ini dihantar, jadi ia kini mengubah tetapan yang dikuatkuasakan. Kembalikan kepada draf dan hantar semula.",
-        "shared_setting": "Tetapan ini dikongsi oleh setiap syarikat dalam kumpulan anda. Jadikan polisi terpakai kepada semuanya dahulu.",
+        "shared_setting": "Tetapan ini dikongsi oleh setiap [[legalEntity.oneLower]] dalam kumpulan anda. Jadikan polisi terpakai kepada semuanya dahulu.",
         "draft_open": "Polisi ini sudah mempunyai draf terbuka. Selesaikan atau kembalikan dahulu.",
         "no_drift": "Buku panduan dan sistem kini sepadan.",
         "not_due": "Nilai itu belum tiba masanya.",
@@ -1898,17 +1898,17 @@
     "quality": {
       "title": "Kualiti AI",
       "descriptionCompany": "Cara orang menggunakan jawapan dan tindakan yang disediakan oleh AI Centre di {company}, perkara yang tidak dapat dilakukannya, dan cadangan gelung.",
-      "descriptionAll": "Cara orang menggunakan jawapan dan tindakan yang disediakan oleh AI Centre di syarikat anda, perkara yang tidak dapat dilakukannya, dan cadangan gelung.",
+      "descriptionAll": "Cara orang menggunakan jawapan dan tindakan yang disediakan oleh AI Centre di [[legalEntity.otherLower]] anda, perkara yang tidak dapat dilakukannya, dan cadangan gelung.",
       "periodLabel": "Tempoh",
       "periods": {
         "last30": "30 hari lepas",
         "quarter": "Suku tahun ini",
         "year": "Tahun ini"
       },
-      "companyLabel": "Syarikat",
-      "allCompanies": "Semua {count} syarikat",
+      "companyLabel": "[[legalEntity.one]]",
+      "allCompanies": "Semua {count} [[legalEntity.otherLower]]",
       "show": "Tunjuk",
-      "noCompanies": "Anda tidak mentadbir mana-mana syarikat, jadi tiada apa untuk ditunjukkan.",
+      "noCompanies": "Anda tidak mentadbir mana-mana [[legalEntity.oneLower]], jadi tiada apa untuk ditunjukkan.",
       "noData": "Belum ada data",
       "undoDismiss": "Buat asal",
       "saved": {
@@ -1926,7 +1926,7 @@
       },
       "errors": {
         "invalid": "Ada sesuatu dalam borang yang tidak sah. Semak dan cuba lagi.",
-        "not_administrator": "Hanya pentadbir syarikat ini boleh berbuat demikian.",
+        "not_administrator": "Hanya pentadbir [[legalEntity.oneLower]] ini boleh berbuat demikian.",
         "not_found": "Item itu sudah tiada di sini.",
         "changed": "Seseorang telah mengubah perkara ini sejak anda membuka halaman. Muat semula dan cuba lagi.",
         "not_redacted": "Teks masih mengandungi nama, nombor, ID atau alamat selepas penyuntingan. Tulis semula dengan butiran rekaan.",
@@ -1963,7 +1963,7 @@
         "none": "Tiada perkara yang tidak dapat dijawab atau dilakukan oleh AI Centre dalam tempoh ini.",
         "roles": "Ditanya oleh: {roles}",
         "statusFor": "Status bagi {intent}",
-        "mixed": "Berbeza mengikut syarikat",
+        "mixed": "Berbeza mengikut [[legalEntity.oneLower]]",
         "statuses": {
           "open": "Terbuka",
           "planned": "Dirancang",
@@ -2065,7 +2065,7 @@
       },
       "candidates": {
         "title": "Calon penilaian",
-        "help": "Calon hanya keluar dari syarikat anda selepas anda meluluskan teks yang disunting dan mengeksportnya. Fail itu diberikan kepada pembangun yang menambahkannya pada penilaian; tiada apa yang mengubah AI Centre secara automatik.",
+        "help": "Calon hanya keluar dari [[legalEntity.oneLower]] anda selepas anda meluluskan teks yang disunting dan mengeksportnya. Fail itu diberikan kepada pembangun yang menambahkannya pada penilaian; tiada apa yang mengubah AI Centre secara automatik.",
         "question": "Soalan",
         "role": "Peranan",
         "state": "Keadaan",
@@ -2118,10 +2118,10 @@
         "gaps": "Jurang terbuka: jenis soalan yang tidak dapat dijawab atau dilakukan oleh AI Centre dalam tempoh itu yang statusnya masih terbuka, dan bahagian soalan tersebut yang menunggunya. Soalan dikira apabila jawapan menyatakan ia belum boleh melakukannya, apabila tiada apa dapat disediakan untuk sesuatu permintaan, atau apabila ia tidak dapat menjawab. Soalan dikumpulkan mengikut jenis jurang dan bidang produk yang disebut.",
         "trend": "Carta menunjukkan, bagi setiap bulan, bahagian tindakan disediakan yang diputuskan pada bulan itu yang disahkan tanpa perubahan, dilukis dari 0 hingga 100%.",
         "corrections": "Pembetulan untuk disemak: tindakan disediakan yang dibuka untuk disunting atau dibuang, cadangan yang tidak diikuti dan jawapan yang ditanda tidak membantu, yang terbaharu dahulu, yang belum diketepikan atau dijadikan calon penilaian oleh mana-mana pentadbir. Pembetulan menunjukkan peranan orang itu, bukan namanya.",
-        "candidates": "Calon penilaian ialah tulisan semula rekaan anda sendiri bagi sesuatu soalan dan apa yang dilakukan oleh jawapan yang baik. Ia disunting setiap kali disimpan dan hanya keluar dari syarikat anda sebagai fail yang anda eksport selepas meluluskannya; nilai rekaan menggantikan pemegang tempat. Pembangun menyemaknya sebelum ia dimasukkan ke dalam penilaian.",
+        "candidates": "Calon penilaian ialah tulisan semula rekaan anda sendiri bagi sesuatu soalan dan apa yang dilakukan oleh jawapan yang baik. Ia disunting setiap kali disimpan dan hanya keluar dari [[legalEntity.oneLower]] anda sebagai fail yang anda eksport selepas meluluskannya; nilai rekaan menggantikan pemegang tempat. Pembangun menyemaknya sebelum ia dimasukkan ke dalam penilaian.",
         "proposals": "Cadangan datang daripada rekod gelung sendiri, kini ambang perubahan bersih gelung gaji. Meluluskan menulis versi tetapan baharu; mengembalikan menulis satu lagi dengan nilai terdahulu. Setiap versi disimpan.",
-        "access": "Hanya pentadbir HR dan kumpulan melihat halaman ini, bagi syarikat yang mereka tadbir. Setiap angka ialah kiraan, atau bahagian kiraan, daripada rekod AI Centre sendiri tentang kerjanya.",
-        "privacy": "Perbualan tentang topik sensitif tidak menyimpan sebarang perkataan dan tidak pernah dikira di sini. Tiada apa yang dipelajari di sini keluar dari syarikat anda melainkan anda mengeksportnya, dan pembelajaran tidak pernah mengubah pengiraan, kebenaran atau apa yang boleh ditunjukkan oleh AI Centre."
+        "access": "Hanya pentadbir HR dan kumpulan melihat halaman ini, bagi [[legalEntity.otherLower]] yang mereka tadbir. Setiap angka ialah kiraan, atau bahagian kiraan, daripada rekod AI Centre sendiri tentang kerjanya.",
+        "privacy": "Perbualan tentang topik sensitif tidak menyimpan sebarang perkataan dan tidak pernah dikira di sini. Tiada apa yang dipelajari di sini keluar dari [[legalEntity.oneLower]] anda melainkan anda mengeksportnya, dan pembelajaran tidak pernah mengubah pengiraan, kebenaran atau apa yang boleh ditunjukkan oleh AI Centre."
       }
     },
     "payrollCycleSubnavLabel": "Halaman kitaran gaji",
@@ -2155,8 +2155,8 @@
         "size": {
           "people": "{people, plural, other {# orang}}",
           "exceptions": "{exceptions, plural, other {# pengecualian}} dalam {runs, plural, other {# larian gaji}}",
-          "companies": "Syarikat: {names}",
-          "companiesMore": "Syarikat: {names} dan {more, plural, other {# lagi}}"
+          "companies": "[[legalEntity.other]]: {names}",
+          "companiesMore": "[[legalEntity.other]]: {names} dan {more, plural, other {# lagi}}"
         },
         "action": {
           "oneByOne": "Semak satu demi satu",
@@ -2168,7 +2168,8 @@
           "openRun": "Buka larian gaji",
           "fixTab": {
             "payroll": "Tetapkan cara mereka dibayar",
-            "bankStatutory": "Tambah butiran yang tiada"
+            "bankStatutory": "Tambah butiran yang tiada",
+            "profile": "Lengkapkan profil mereka"
           },
           "back": "Kembali ke semua corak"
         },
@@ -2191,7 +2192,7 @@
           "title": "Tandakan ini sebagai dijangka",
           "help": "{count, plural, other {# pengecualian di halaman ini}} ditutup sebagai dijangka, dan keputusan direkodkan bagi setiap orang. Gaji tidak diubah, dan semakan masih dijalankan pada gaji seterusnya.",
           "noteLabel": "Mengapa ini dijangka?",
-          "notePlaceholder": "Contohnya: syarikat ini tidak menggunakan perakam waktu",
+          "notePlaceholder": "Contohnya: [[legalEntity.otherLower]] ini tidak menggunakan perakam waktu",
           "submit": "{count, plural, other {Tandakan # ini sebagai dijangka}}",
           "none": "Tiada apa-apa di halaman ini boleh ditanda sekali gus. Putuskan setiap satu di bawah.",
           "done": "{count, plural, =0 {Tiada apa-apa ditandakan sebagai dijangka.} other {# pengecualian ditandakan sebagai dijangka.}}",
@@ -2253,8 +2254,8 @@
           },
           "payWithoutAttendance": {
             "title": "Dibayar, tetapi tiada hari bekerja direkodkan",
-            "why": "Orang ini dibayar, tetapi tiada kehadiran dan tiada cuti yang diluluskan untuk bulan ini. Bagi syarikat yang tidak menggunakan perakam waktu, ini adalah biasa.",
-            "todo": "Jika syarikat ini tidak merekod kehadiran, tandakan ini sebagai dijangka. Jika sepatutnya merekod, semak rekod kehadiran."
+            "why": "Orang ini dibayar, tetapi tiada kehadiran dan tiada cuti yang diluluskan untuk bulan ini. Bagi [[legalEntity.otherLower]] yang tidak menggunakan perakam waktu, ini adalah biasa.",
+            "todo": "Jika [[legalEntity.otherLower]] ini tidak merekod kehadiran, tandakan ini sebagai dijangka. Jika sepatutnya merekod, semak rekod kehadiran."
           },
           "prorationMismatch": {
             "title": "Hari dibayar tidak sepadan dengan bulan",
@@ -2269,7 +2270,7 @@
           "componentAppeared": {
             "title": "Satu item gaji muncul buat kali pertama",
             "titleNamed": "{component} muncul buat kali pertama",
-            "why": "Item gaji ini tiada dalam slip gaji bulan lepas. Ini sering merupakan perubahan yang dirancang, seperti elaun baharu atau levi yang mula dibayar oleh syarikat.",
+            "why": "Item gaji ini tiada dalam slip gaji bulan lepas. Ini sering merupakan perubahan yang dirancang, seperti elaun baharu atau levi yang mula dibayar oleh [[legalEntity.oneLower]].",
             "todo": "Jika perubahan itu dirancang, tandakan sebagai dijangka. Ia hanya perlu disahkan sekali."
           },
           "componentVanished": {
@@ -2282,6 +2283,21 @@
             "title": "Sesuatu yang luar biasa wajar dilihat",
             "why": "AI Centre mendapati sesuatu dalam slip gaji ini yang tidak sepadan dengan corak biasa. Ia hanya cadangan, dan ia tidak pernah menyekat larian.",
             "todo": "Buka larian gaji dan putuskan sama ada ia masalah sebenar."
+          },
+          "socsoEntryDateEstimated": {
+            "title": "Kategori PERKESO pekerja asing berdasarkan Tarikh Menyertai Kumpulan",
+            "why": "Pekerja asing yang mula didaftarkan dengan PERKESO sebelum berumur 55 tahun mencarum kepada kedua-dua skim PERKESO. Tanpa tarikh pendaftaran dalam rekod, gaji menggunakan Tarikh Menyertai Kumpulan mereka, yang mungkin tidak tepat.",
+            "todo": "Tambah tarikh setiap orang mula didaftarkan dengan PERKESO pada butiran SOCSO dan EIS mereka, kemudian proses semula gaji. Jika Tarikh Menyertai Kumpulan itu betul, tandakan sebagai dijangka."
+          },
+          "socsoEntryAgeUnknown": {
+            "title": "Pekerja asing tanpa tarikh lahir",
+            "why": "Tanpa tarikh lahir, gaji tidak dapat menentukan sama ada pekerja asing ini menyertai PERKESO sebelum berumur 55 tahun, jadi hanya skim bencana pekerjaan digunakan. Mereka yang menyertai lebih muda juga perlu mencarum kepada skim keilatan.",
+            "todo": "Tambah tarikh lahir setiap orang pada profil mereka, kemudian proses semula gaji."
+          },
+          "citizenshipNationalityMismatch": {
+            "title": "Kewarganegaraan tidak sepadan dengan status warganegara",
+            "why": "Rekod menunjukkan kewarganegaraan asing, tetapi orang ini ditetapkan sebagai warganegara, jadi KWSP, PERKESO dan SIP dikira seperti untuk warganegara.",
+            "todo": "Semak kedua-duanya pada rekod setiap orang dan betulkan yang salah, kemudian proses semula gaji. Jika kedua-duanya betul, tandakan sebagai dijangka."
           },
           "unknown": {
             "title": "Satu semakan gaji memerlukan keputusan anda",
@@ -2310,7 +2326,13 @@
           "componentAppeared": "{component} sebanyak {amount} bulan ini, dan tiada bulan lepas.",
           "componentVanished": "{component} sebanyak {priorAmount} bulan lepas, dan tiada bulan ini.",
           "hypothesis": "Buka larian gaji untuk membaca apa yang didapati.",
-          "netSwingExplained": "Sebahagiannya dijelaskan oleh {causes}; kira-kira {pct}% daripada perubahan tidak dijelaskan."
+          "netSwingExplained": "Sebahagiannya dijelaskan oleh {causes}; kira-kira {pct}% daripada perubahan tidak dijelaskan.",
+          "socsoEntryDateEstimated": {
+            "category1": "Tiada tarikh pendaftaran PERKESO. Mengikut Tarikh Menyertai Kumpulan, mereka menyertai pada umur {age}, jadi kedua-dua skim PERKESO terpakai.",
+            "category2": "Tiada tarikh pendaftaran PERKESO. Mengikut Tarikh Menyertai Kumpulan, mereka menyertai pada umur {age}, jadi hanya skim bencana pekerjaan terpakai."
+          },
+          "socsoEntryAgeUnknown": "Tiada tarikh lahir dalam rekod mereka, jadi hanya skim bencana pekerjaan digunakan.",
+          "citizenshipNationalityMismatch": "Kewarganegaraan asing dalam rekod mereka, tetapi ditetapkan sebagai warganegara."
         },
         "component": {
           "allowance": "Elaun",
@@ -2355,9 +2377,9 @@
       "cycle": {
         "title": "Dipelajari kitaran ini",
         "help": "Bilangan orang yang gaji biasanya telah dipelajari oleh AI Centre daripada larian gaji yang ditutup. Kiraan sahaja. Julat biasa menerangkan sesuatu bendera; ia tidak pernah mengubah angka atau semakan.",
-        "caption": "Dipelajari kitaran ini, mengikut syarikat",
+        "caption": "Dipelajari kitaran ini, mengikut [[legalEntity.oneLower]]",
         "columns": {
-          "company": "Syarikat",
+          "company": "[[legalEntity.one]]",
           "mode": "Pembelajaran",
           "stable": "Stabil (6+ larian)",
           "provisional": "Sementara (3–5)",
@@ -2372,7 +2394,7 @@
           "classify": "Klasifikasi"
         },
         "never": "Belum lagi",
-        "allOff": "Pembelajaran daripada sejarah gaji dimatikan untuk syarikat ini."
+        "allOff": "Pembelajaran daripada sejarah gaji dimatikan untuk [[legalEntity.otherLower]] ini."
       },
       "settings": {
         "title": "Belajar daripada sejarah gaji",
@@ -2407,7 +2429,7 @@
       "configure": "Buka tetapan",
       "platform": "Diurus oleh platform",
       "required": "Perkhidmatan wajib",
-      "parentHelp": "Membenarkan fungsi tidak memberikan akses. Henti semua, suis induk, skop syarikat, kebenaran dan had masih terpakai. Perkhidmatan wajib tidak boleh dimatikan di sini.",
+      "parentHelp": "Membenarkan fungsi tidak memberikan akses. Henti semua, suis induk, skop [[legalEntity.oneLower]], kebenaran dan had masih terpakai. Perkhidmatan wajib tidak boleh dimatikan di sini.",
       "jobsTitle": "Jenis kerja berulang",
       "jobsHelp": "Membolehkan jenis kerja berulang. Seseorang masih perlu memberikan delegasi yang sah sebelum ia berjalan.",
       "saveFailed": "Perubahan tidak dapat disimpan. Muat semula tetapan semasa dan cuba lagi.",
@@ -2678,8 +2700,8 @@
     "admin": {
       "unavailable": "Bahagian ini tidak dapat dimuatkan sekarang. Halamannya sendiri masih berfungsi.",
       "sideLabel": "Pemantauan, rekod anda sendiri dan soalan untuk ditanya",
-      "scopeAll": "Semua syarikat",
-      "scopeSome": "{count, plural, other {# syarikat}}",
+      "scopeAll": "Semua [[legalEntity.otherLower]]",
+      "scopeSome": "{count, plural, other {# [[legalEntity.oneLower]]}}",
       "headline": "{count, plural, =0 {Tiada apa yang perlukan anda sekarang} other {# perkara perlukan anda}}",
       "headlineOverdue": "{count} lewat",
       "headlineCutOff": "{days, plural, =0 {gaji ditutup hari ini} one {gaji ditutup esok} other {gaji ditutup dalam # hari}}",
@@ -2712,7 +2734,7 @@
         "preparedDetail": "AI Centre telah menyediakannya. Tiada apa berlaku sehingga anda sahkan.",
         "probation": "{count, plural, other {# tempoh percubaan akan tamat}}",
         "probationDetail": "Yang pertama tamat pada {date}. Seorang manusia memutuskan keputusannya.",
-        "payrollInputs": "{count, plural, other {# syarikat masih ada input gaji yang belum lengkap}}",
+        "payrollInputs": "{count, plural, other {# [[legalEntity.oneLower]] masih ada input gaji yang belum lengkap}}",
         "payrollInputsBlockers": "{count, plural, =0 {Belum ada yang menyekat gaji.} other {# semakan menyekat gaji.}}",
         "cutOff": "Tarikh tutup {date}.",
         "passports": "{count, plural, other {# pasport tamat tempoh dalam 30 hari}}",
@@ -2724,7 +2746,7 @@
           "leftAlone": "{loop} meninggalkan beberapa kes untuk manusia"
         },
         "aLoop": "Satu gelung AI Centre",
-        "companies": "{count, plural, other {# syarikat}}"
+        "companies": "{count, plural, other {# [[legalEntity.oneLower]]}}"
       },
       "cta": {
         "statutory": "Buka borang berkanun",
@@ -2736,14 +2758,14 @@
       "readinessTitle": "Kesediaan gaji",
       "readinessNext": "Gaji {period} · tarikh tutup seterusnya {date}",
       "readinessOpen": "Buka gaji",
-      "readinessBar": "{ready} daripada {companies} syarikat sedia",
+      "readinessBar": "{ready} daripada {companies} [[legalEntity.otherLower]] sedia",
       "readiness": {
-        "ready": "{count, plural, other {syarikat sedia}}",
-        "waiting": "{count, plural, other {syarikat menunggu input}}",
-        "notStarted": "{count, plural, other {syarikat belum disemak}}"
+        "ready": "{count, plural, other {[[legalEntity.oneLower]] sedia}}",
+        "waiting": "{count, plural, other {[[legalEntity.oneLower]] menunggu input}}",
+        "notStarted": "{count, plural, other {[[legalEntity.oneLower]] belum disemak}}"
       },
-      "readinessOff": "{count, plural, other {# syarikat menggunakan gaji.}} Semakan pra-gaji dalam AI Centre dimatikan, jadi kesediaan belum disemak.",
-      "readinessNone": "Gaji tidak digunakan untuk syarikat yang dipaparkan.",
+      "readinessOff": "{count, plural, other {# [[legalEntity.oneLower]] menggunakan gaji.}} Semakan pra-gaji dalam AI Centre dimatikan, jadi kesediaan belum disemak.",
+      "readinessNone": "Gaji tidak digunakan untuk [[legalEntity.otherLower]] yang dipaparkan.",
       "handledTitle": "Diuruskan oleh AI Centre minggu ini",
       "handled": {
         "answered": "{count, plural, other {soalan dijawab}}",
@@ -2803,8 +2825,8 @@
       "decidePartial": "Sesetengah keputusan tidak dapat dimuatkan sekarang. Halaman kelulusan masih berfungsi.",
       "sent": "Dihantar {date}",
       "open": "Buka",
-      "checking": "Menyemak berdasarkan peraturan syarikat anda…",
-      "recommendationNote": "Cadangan datang daripada peraturan dan rekod syarikat anda, bukan tekaan. Anda tetap membuat setiap keputusan, dan setiap satu direkodkan atas nama anda.",
+      "checking": "Menyemak berdasarkan peraturan [[legalEntity.oneLower]] anda…",
+      "recommendationNote": "Cadangan datang daripada peraturan dan rekod [[legalEntity.oneLower]] anda, bukan tekaan. Anda tetap membuat setiap keputusan, dan setiap satu direkodkan atas nama anda.",
       "comingUpTitle": "Akan datang untuk pasukan anda",
       "probation": "Tempoh percubaan {name} tamat pada {date}",
       "probationUnnamed": "Satu tempoh percubaan tamat pada {date}",
@@ -2904,7 +2926,7 @@
       "table": "Jadual kelayakan: {name}.",
       "prorated": "Anda tidak bekerja sepanjang tahun cuti, jadi {annual} setahun penuh diprorata kepada {display}.",
       "rounded": "Kaedah pembundaran jenis cuti ini telah digunakan.",
-      "withheld": "Syarikat anda tidak menunjukkan sebahagian angka ini kepada pekerja.",
+      "withheld": "[[legalEntity.one]] anda tidak menunjukkan sebahagian angka ini kepada pekerja.",
       "expiry": "Hari yang dibawa ke hadapan luput pada {date}.",
       "takenOnly": "Jenis cuti ini tiada kelayakan; hanya yang telah anda ambil dikira.",
       "daysValue": "{days} hari",
@@ -3035,19 +3057,19 @@
     "reasons": {
       "missing_column": "Lajur wajib tiada",
       "missing_value": "Nilai wajib kosong",
-      "unknown_employee": "Tiada pekerja sebegini dalam syarikat anda",
+      "unknown_employee": "Tiada pekerja sebegini dalam [[legalEntity.otherLower]] anda",
       "unknown_type": "Bukan jenis yang dikenali sistem",
       "invalid_date": "Tarikh tidak sah",
       "invalid_time": "Masa tidak sah",
       "invalid_number": "Nombor tidak sah",
       "duplicate_in_file": "Baris yang sama muncul dua kali dalam fail",
       "already_imported": "Sudah diimport, jadi dilangkau",
-      "not_permitted": "Di luar syarikat yang anda uruskan",
+      "not_permitted": "Di luar [[legalEntity.otherLower]] yang anda uruskan",
       "not_employed": "Pekerja tidak bekerja pada tarikh itu",
       "period_closed": "Tempoh itu tidak boleh diubah lagi",
       "needs_page": "Perkara ini perlu diputuskan di halaman import",
       "other": "Halaman import menerangkan baris ini",
-      "other_company": "Milik syarikat lain, tidak diimport"
+      "other_company": "Milik [[legalEntity.oneLower]] lain, tidak diimport"
     },
     "confirm": "{count, plural, other {Sahkan # baris}}",
     "confirming": "Mengimport…",
@@ -3058,7 +3080,7 @@
     "actionsLabel": "Tindakan import",
     "done": "{count, plural, other {# baris diimport.}}",
     "doneLeftOut": "{count, plural, other {# baris tidak diimport.}}",
-    "otherCompany": "{count, plural, other {# baris milik syarikat lain, tidak diimport.}}",
+    "otherCompany": "{count, plural, other {# baris milik [[legalEntity.oneLower]] lain, tidak diimport.}}",
     "replayed": "Import ini sudah disahkan.",
     "history": "Buka rekod import",
     "historyRevert": "Buka sejarah import, tempat anda boleh membatalkannya",
@@ -3099,7 +3121,7 @@
         "bank": "{count, plural, =0 {Tiada fail bank direkodkan} other {# fail bank direkodkan}}",
         "corrections": "{count, plural, =0 {Tiada · sasaran sifar} other {# · sasaran sifar}}",
         "findings": "{count, plural, =0 {Tiada yang terbuka} other {# dapatan terbuka}}",
-        "pack": "Pek audit setiap syarikat",
+        "pack": "Pek audit setiap [[legalEntity.oneLower]]",
         "packLink": "Muat turun pek audit",
         "repeat": "{count, plural, =0 {Tiada} other {# dihantar ke gelung Pra-gaji seterusnya}}",
         "bankReconciled": "Diselaraskan",
@@ -3112,7 +3134,7 @@
     },
     "errors": {
       "invalid": "Itu tidak dapat direkodkan. Semak borang dan cuba lagi.",
-      "refused": "Hanya pentadbir gaji syarikat ini boleh melakukannya.",
+      "refused": "Hanya pentadbir gaji [[legalEntity.oneLower]] ini boleh melakukannya.",
       "module": "Modul gaji tidak digunakan, jadi gelung audit tidak boleh dihidupkan.",
       "failed": "Itu tidak selesai. Tiada apa yang diubah. Cuba lagi.",
       "subject": "Anda tidak boleh memutuskan dapatan tentang diri anda sendiri. Pentadbir gaji lain atau pentadbir kumpulan boleh.",
@@ -3132,8 +3154,8 @@
     },
     "filter": {
       "period": "Bulan gaji",
-      "company": "Syarikat",
-      "allCompanies": "{count, plural, other {Semua # syarikat}}",
+      "company": "[[legalEntity.one]]",
+      "allCompanies": "{count, plural, other {Semua # [[legalEntity.oneLower]]}}",
       "show": "Papar"
     },
     "monthLine": "{month}: fail berkanun perlu dihantar pada {due}.",
@@ -3147,7 +3169,7 @@
     "stepText": {
       "capture": "Bagi setiap larian, biasa, bonus dan luar kitaran: inputnya, setiap perubahan dari draf ke muktamad dengan siapa dan sebab, pelarasan, versi peraturan, pengecualian, kelulusan, fail bank dan berkanun, pemfailan, slip gaji yang dibuka, pembetulan, siapa melihat atau mengeksport data gaji dan perubahan konfigurasi. Setiap salinan dicincang dan dirantai.",
       "check": "Tujuh semakan kawalan setiap malam, masing-masing dengan buktinya. Tiada apa yang disekat atau diubah.",
-      "prepare": "Dapatan untuk diputuskan oleh pentadbir gaji, punca utama bagi setiap pembetulan, dan pek audit setiap syarikat.",
+      "prepare": "Dapatan untuk diputuskan oleh pentadbir gaji, punca utama bagi setiap pembetulan, dan pek audit setiap [[legalEntity.oneLower]].",
       "verify": "Slip gaji dikeluarkan, fail berkanun disediakan sebelum {due} dan difailkan dengan resit, pembetulan pada sifar, dan setiap rakaman tidak berubah."
     },
     "figures": {
@@ -3158,10 +3180,10 @@
     },
     "ofForms": "{filed} daripada {forms}",
     "companies": {
-      "title": "Syarikat",
-      "none": "Anda tidak mentadbir mana-mana syarikat dengan gaji di sini.",
+      "title": "[[legalEntity.other]]",
+      "none": "Anda tidak mentadbir mana-mana [[legalEntity.oneLower]] dengan gaji di sini.",
       "columns": {
-        "company": "Syarikat",
+        "company": "[[legalEntity.one]]",
         "runs": "Larian",
         "payslips": "Slip gaji",
         "statutory": "Difailkan",
@@ -3202,7 +3224,7 @@
     "statutory": {
       "title": "Fail berkanun, tarikh akhir {due}",
       "columns": {
-        "company": "Syarikat",
+        "company": "[[legalEntity.one]]",
         "form": "Fail",
         "prepared": "Disediakan",
         "filed": "Difailkan"
@@ -3241,7 +3263,7 @@
     },
     "what": {
       "bank_change_before_pay_day": "Akaun bank diubah pada {changed}, {days} hari sebelum hari gaji pada {payDay} (kini berakhir {last4}).",
-      "shared_bank_account": "Satu akaun berakhir {last4} digunakan oleh {people} orang; {paid} dibayar oleh syarikat ini.",
+      "shared_bank_account": "Satu akaun berakhir {last4} digunakan oleh {people} orang; {paid} dibayar oleh [[legalEntity.oneLower]] ini.",
       "pay_after_last_day": "Gaji bersih pada slip gaji yang bermula selepas pekerjaan tamat, {lastDay}.",
       "pay_without_attendance": "Gaji bersih tanpa kehadiran dan tanpa cuti yang diluluskan dalam tempoh itu.",
       "preparer_closed_run": "Orang yang sama memproses dan menutup larian {seq}. Ditanda sahaja: tiada pelulus kedua.",
@@ -3287,7 +3309,7 @@
     },
     "pack": {
       "title": "Pek audit gaji",
-      "company": "Syarikat",
+      "company": "[[legalEntity.one]]",
       "payPeriod": "Bulan gaji",
       "generated": "Dijana",
       "by": "Oleh",
@@ -3354,7 +3376,7 @@
       "login": "Log masuk",
       "choose": "Pilih log masuk",
       "grant": "Beri akses",
-      "auditorsHelp": "Juruaudit membaca bukti gelung audit dan pek audit syarikat ini, baca sahaja, sehingga ditarik balik. Setiap pemberian dan penarikan balik direkodkan.",
+      "auditorsHelp": "Juruaudit membaca bukti gelung audit dan pek audit [[legalEntity.oneLower]] ini, baca sahaja, sehingga ditarik balik. Setiap pemberian dan penarikan balik direkodkan.",
       "preparerClosedMode": "Log masuk yang sama memproses dan menutup larian",
       "preparerClosed": {
         "info": "Maklumat sahaja (tiada dapatan)",
@@ -3363,14 +3385,14 @@
       "loosenHelp": "Tetingkap perubahan bank 3 hingga 30 hari dan amaun 100.00 hingga 50,000.00. Tetingkap lebih pendek, amaun lebih tinggi atau dapatan dijadikan maklumat melonggarkan kawalan dan memerlukan pentadbir kumpulan. Setiap perubahan ada dalam pek audit bulan itu."
     },
     "auditor": {
-      "readOnly": "Anda mempunyai akses juruaudit baca sahaja kepada syarikat yang disenaraikan di sini. Anda boleh membaca bukti dan memuat turun pek audit; anda tidak boleh mengubah apa-apa."
+      "readOnly": "Anda mempunyai akses juruaudit baca sahaja kepada [[legalEntity.otherLower]] yang disenaraikan di sini. Anda boleh membaca bukti dan memuat turun pek audit; anda tidak boleh mengubah apa-apa."
     },
     "acknowledged": {
       "label": "Dijangka (pengakuan tetap)",
       "scope": {
         "person": "untuk orang ini",
         "group": "untuk jabatan mereka",
-        "company": "untuk seluruh syarikat"
+        "company": "untuk seluruh [[legalEntity.oneLower]]"
       },
       "note": "Dijangka (pengakuan tetap): {reason}",
       "for": "Dijangka",

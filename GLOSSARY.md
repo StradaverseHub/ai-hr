@@ -69,6 +69,20 @@ A Rewards role assigned at group scope on Access › Users that records IR / ER 
 reaches no review, pay figure or configuration.
 _Avoid_: ER officer, IR admin, case manager
 
+**Organisation names** (board 0364a272):
+What the product calls each organisation level and its head. They are held once, on System Configuration ›
+Organisation names (`organisation.names`, `lib/organisation-names.ts`), and every screen, email, export and template
+reads them from there. They are words only: levels, codes, role codes, access and routes do not change with them. The
+decided names: the **Group** is the top level that Rewards shows above everything else; a **Business Group (BG)** is a
+group of companies, the `business_unit` system label (CHBM, CHCE, FIAMMA…); a **Business Unit (BU)** is one legal
+entity, a `company` row. The **BU CEO** heads a legal entity (reward role code `bu`), the **BG CEO** heads a group of
+companies (role code `bg`; proxy `proxy_bg`).
+_Reading earlier records_: feedback, plans, ADRs and code comments written before this change say "Business Unit" for a
+Business Group, "Company" for a Business Unit, "Company CEO" for the BU CEO and "BU CEO" for the BG CEO. Text already
+saved (sent notifications, Activity entries, comments, files) keeps its original words. Code, tables and role codes keep
+their historical names (`company`, `business_unit`, `bu`, `bg`).
+_Avoid_: reading "BU CEO" in a record dated before the change as the head of a legal entity
+
 ## Employee submissions
 
 **Reported clock attempt**:

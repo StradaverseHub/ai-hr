@@ -10,7 +10,7 @@ import * as s from '../db/schema';
 import {withModulePresentationRead} from '../core/module-presentation-read';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {createDatabaseHrDay,eventHrDay} from './helpers/database-hr-day';
 import {cancelRewardReview,emptyRewardCalendar,listRewardReviewStatus,listRewardUnits,observeRewardPlanLandingAccess,rewardConfigurationListView,rewardCoverageForUnits,saveRewardCalendar,type RewardConfigurationFilters} from '../packs/rewards/service';
 import {rewardUnitCoverage} from '../packs/rewards/coverage';
 import {rewardWholeGroupSetupCompanies,saveRewardGroupRole} from '../packs/rewards/group-roles';
@@ -23,9 +23,14 @@ import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,
 import {createApprovedRewardUnit,setupCompanyStructureFixture} from './rewards-setup-fixture';
 import {legacyRewardConfigurationListTx} from './helpers/rewards-configuration-list-legacy';
 import {observeNativeRead} from './helpers/native-read-observer';
+import {grantRewardsToContext,keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
-beforeAll(migrateTestDb);beforeEach(resetDb);afterEach(()=>vi.restoreAllMocks());afterAll(closeAll);
-const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
+// One HR day per case: the list reads todayInKualaLumpur() when called, so a day captured at module load is a day behind
+// it after Kuala Lumpur midnight. The day is the database's and no case runs over its midnight
+// (test/helpers/database-hr-day.ts): SQL dates the cancellation (domain_event.occurred_at) and checks seats by its own day.
+const hrDay=createDatabaseHrDay({longestCaseMs:90_000});
+let today:string,year:number;
+beforeAll(migrateTestDb);beforeEach(async context=>{today=await hrDay.pin(context);year=Number(today.slice(0,4));},hrDay.hookTimeoutMs);beforeEach(resetDb);afterEach(()=>{vi.restoreAllMocks();hrDay.release();});afterAll(closeAll);
 async function fixture(){
  const b=await seedBase();await setModule(b.tenantId,'rewards','active');
  const [person]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:'Fictional snapshot operator',primaryEmail:randomUUID()+'@example.invalid'}).returning();
@@ -109,7 +114,9 @@ it('preserves retained cancellation metadata and omits coverage for terminal rev
  expect((await rewardConfigurationListView(f.ctx,[f.b.companyId])).coverage.has(f.unitId)).toBe(true);
  await cancelRewardReview(f.ctx,f.unitId,1,reason);
  const value=await rewardConfigurationListView(f.ctx,[f.b.companyId]);expect(value).toEqual(await oracle(f.ctx,[f.b.companyId]));
- expect(value.all[0]).toMatchObject({status:'withdrawn',seat:null,holders:[],cancellation:{on:today,reason,by:'Fictional snapshot operator'}});
+ // The day PostgreSQL stamped on the cancellation event, converted by PostgreSQL; on the case's day by the fence.
+ const cancelledOn=await eventHrDay(f.unitId,'reward-unit.cancelled');expect(cancelledOn).toBe(today);
+ expect(value.all[0]).toMatchObject({status:'withdrawn',seat:null,holders:[],cancellation:{on:cancelledOn,reason,by:'Fictional snapshot operator'}});
  expect(value.coverage.size).toBe(0);expect((await rewardConfigurationListView(f.ctx,[f.b.companyId],{stage:'draft'})).units).toEqual([]);
 },60000);
 
@@ -243,7 +250,13 @@ it('rechecks fresh module and native login grants and keeps foreign and seatless
  expect((await rewardConfigurationListView(f.ctx,[foreign.companyId])).all).toEqual([]);
  const [person]=await owner.db.insert(s.person).values({tenantId:f.b.tenantId,fullName:'Fictional seatless operator',primaryEmail:randomUUID()+'@example.invalid'}).returning();
  const userId=await createAppUser(f.b.tenantId,person.id,'hr_admin'),seatless={...f.ctx,userId,personId:person.id};
+ // Board 6b85f06a (9010): a Security Center administrator reads and acts in Rewards only through the HR Admin (Rewards) grant the carry-over keeps.
+ await keepCarriedRewardsAdmin({...seatless,grants:[{role:'hr_admin',companyId:f.b.companyId}]});
+ // A company-scoped HR Admin (Rewards) holds no Rewards role on the review, so it stays metadata-only. A kept whole-group
+ // HR Admin (Rewards) reads review entries without a seat (owner-approved 10 December 2026), asserted below.
  const value=await rewardConfigurationListView(seatless,[f.b.companyId]);expect(value.all[0]).toMatchObject({people:null,verified:null});expect(value).toEqual(await oracle(seatless,[f.b.companyId]));
+ await grantRewardsToContext(seatless,['hr_admin']);
+ const whole=(await rewardConfigurationListView(seatless,[f.b.companyId])).all[0];expect(whole.people).toEqual(expect.any(Number));expect(whole.verified).toEqual(expect.any(Number));
  await setModule(f.b.tenantId,'rewards','disabled');await expect(rewardConfigurationListView(f.ctx,[f.b.companyId])).rejects.toThrow();
  await setModule(f.b.tenantId,'rewards','active');expect((await rewardConfigurationListView(f.ctx,[f.b.companyId])).all.map(u=>u.id)).toEqual([f.unitId]);
  for(const ctx of [{...f.ctx,personId:randomUUID()},{...f.ctx,entitlementsExempt:'platform' as const},{...f.ctx,statutoryOverride:'Fictional refusal control'}])await expect(rewardConfigurationListView(ctx,[f.b.companyId])).rejects.toThrow();

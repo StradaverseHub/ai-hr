@@ -1,10 +1,10 @@
 /** Real browser writes against the disposable fixture. Drafts stay isolated and are never published. */
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
+import { readFilledCatalog } from '../organisation-names/filled-catalog.mjs';
 
-const english=JSON.parse(readFileSync(new URL('../../messages/en.json',import.meta.url),'utf8'));
+const english=readFilledCatalog(new URL('../../messages/en.json',import.meta.url));
 const cycleCopy=english.performance.list;
 const rewardPlansPath='/admin/rewards/plans';
 // Board ab2ec873: All reviews is removed; Approvals › List with "Show finished, cancelled and unreleased reviews" lists

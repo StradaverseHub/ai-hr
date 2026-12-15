@@ -74,6 +74,7 @@ import { getActiveStatutoryMY } from './statutory-config';
 import { todayInKualaLumpur } from '../../lib/hr-date';
 import { groupTaxPriorSlips, readGroupTaxOpeningStamp } from '../../lib/payroll-group-tax-stamp';
 import { DEFAULT_MY_STATUTORY, type StatutoryRuleset } from './statutory-tables';
+import { autoSocsoCategoryMY } from './socso-category';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -356,6 +357,9 @@ type ProfileRow = {
   tp3Pcb: number | null;
   tp3Zakat: number | null;
   dateOfBirth: string | null;
+  /** Board f9b437f4 — the recorded PERKESO entry date and, for the estimate, this employment's Group Join Date. */
+  perkesoFirstRegisteredOn: string | null;
+  groupJoinDate: string;
 };
 
 /**
@@ -773,7 +777,9 @@ function statutoryOptsOf(e: ProfileRow, period: string, rounding: EpfRateRoundin
   const socsoCatSel = (e.socsoCategory ?? 'auto') as 'auto' | 'first' | 'second' | 'none';
   const eisCatSel = (e.eisCategory ?? 'auto') as 'auto' | 'none';
   const citizenship = e.epfCitizenship ?? 'citizen';
-  const autoSocsoCategory = ((age != null && age >= 60) || citizenship === 'non_citizen' ? 2 : 1) as 1 | 2;
+  // Board f9b437f4 — the kernel's Auto rule, from the same pack function and the same facts.
+  const autoSocsoCategory = autoSocsoCategoryMY({ citizenship, age: age ?? null, dateOfBirth: e.dateOfBirth,
+    recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.groupJoinDate }).category;
   return {
     socsoCategory: socsoCatSel === 'first' ? 1 : socsoCatSel === 'second' ? 2 : autoSocsoCategory,
     eisEligible:
@@ -895,7 +901,9 @@ async function loadProfiles(tx: Tx, employmentIds: string[]): Promise<Map<string
   const rows = await tx
     .select({
       employmentId: employment.id,
+      groupJoinDate: employment.hiredOn,
       dateOfBirth: person.dateOfBirth,
+      perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
       taxCategory: employeeStatutoryMy.taxCategory,
       numChildren: employeeStatutoryMy.numChildren,
       childReliefMode: employeeStatutoryMy.childReliefMode,
@@ -954,6 +962,8 @@ async function loadProfiles(tx: Tx, employmentIds: string[]): Promise<Map<string
       tp3Pcb: r.tp3Pcb == null ? null : Number(r.tp3Pcb),
       tp3Zakat: r.tp3Zakat == null ? null : Number(r.tp3Zakat),
       dateOfBirth: r.dateOfBirth,
+      perkesoFirstRegisteredOn: r.perkesoFirstRegisteredOn,
+      groupJoinDate: r.groupJoinDate,
     });
   }
   return out;

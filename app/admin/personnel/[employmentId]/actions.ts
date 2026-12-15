@@ -1831,6 +1831,9 @@ async function applyStatutorySection(
       return c === 'first' || c === 'second' || c === 'none' ? c : 'auto';
     })(),
     eisCategory: String(formData.get('eisCategory') ?? 'auto') === 'none' ? 'none' : 'auto',
+    // Board f9b437f4 — "Date first registered with PERKESO" (beside the number). Blank clears it; a form without the
+    // input sends nothing, so the stored date is kept. The setter refuses a date that is not real or after today.
+    perkesoFirstRegisteredOn: formData.has('perkesoFirstRegisteredOn') ? (String(formData.get('perkesoFirstRegisteredOn') ?? '').trim() || null) : undefined,
     // Item 5a461b99 — "Subject to SKBBK" stays its own switch (SKBBK is not part of the SOCSO category).
     subjectToSkbbk: formData.get('subjectToSkbbk') === 'on',
     employerBearsSocso: formData.get('employerBearsSocso') === 'on',

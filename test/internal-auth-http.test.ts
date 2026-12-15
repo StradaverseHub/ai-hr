@@ -5,7 +5,9 @@ const entra = vi.hoisted(() => ({ rotateEntraRefresh: vi.fn(), revokeEntraSessio
 vi.mock('../lib/entra/sessions', () => entra);
 const intl=vi.hoisted(()=>({getLocale:vi.fn(async()=> 'en')}));
 vi.mock('next-intl/server',()=>({getLocale:intl.getLocale}));
-const recovery = vi.hoisted(() => ({ requestRecovery: vi.fn(), completeRecovery: vi.fn() }));
+const recovery = vi.hoisted(() => ({ requestRecovery: vi.fn(), completeRecovery: vi.fn(), recoveryPasswordRules: vi.fn() }));
+const organizationCheck = vi.hoisted(() => ({ organizationKnown: vi.fn() }));
+vi.mock('../lib/internal-auth/organization-check', () => organizationCheck);
 const postResponse = vi.hoisted(() => ({ after: vi.fn() }));
 vi.mock('next/server', async original => ({ ...await original<typeof import('next/server')>(), after: postResponse.after }));
 vi.mock('../lib/internal-auth/service', () => ({ ...service, InternalAuthError: class extends Error { constructor(public code: string) { super(code); } } }));
@@ -18,6 +20,7 @@ vi.mock('../lib/internal-auth/web-session', async original => ({
   ...identity,
 }));
 import { POST } from '../app/login/api/[operation]/route';
+import { InternalAuthError } from '../lib/internal-auth/service';
 const access = 'aihr_' + 'a'.repeat(43), refresh = 'aihr_refresh_' + 'b'.repeat(43);
 function request(operation: string, body: unknown, headers: Record<string, string> = {}) {
   return POST(new NextRequest(`https://hr.test/login/api/${operation}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }), { params: Promise.resolve({ operation }) });
@@ -179,5 +182,44 @@ describe('remembered MFA HTTP carriers', () => {
     service.verifyMfa.mockClear();
     const invalid = await request('mfa', { challenge: 'c'.repeat(43), code: '123456', rememberDevice: 'anything' }, { origin: 'https://hr.test' });
     expect(invalid.status).toBe(400); expect(service.verifyMfa).not.toHaveBeenCalled();
+  });
+});
+describe('board 9a318f96: clearer refusals, Organization Code check and reset rules', () => {
+  const web = { origin: 'https://hr.test' }, native = { 'x-aihr-client': 'native' };
+  it('says why only after the correct password, and keeps installed mobile apps on the codes they know', async () => {
+    for (const [code, status] of [['accountUnavailable', 403], ['temporaryExpired', 401], ['invalidLogin', 401]] as const) {
+      service.startLogin.mockRejectedValueOnce(new InternalAuthError(code as never));
+      const browser = await request('login', { organization: 'alpha', username: 'user', password: 'secret' }, web);
+      expect(browser.status).toBe(status); expect(await browser.json()).toEqual({ error: code });
+      service.startLogin.mockRejectedValueOnce(new InternalAuthError(code as never));
+      const phone = await request('login', { organization: 'alpha', username: 'user', password: 'secret' }, native);
+      expect(phone.status).toBe(401); expect(await phone.json()).toEqual({ error: 'invalidLogin' });
+    }
+    service.changeInitialPassword.mockRejectedValueOnce(new InternalAuthError('historyReused' as never)).mockRejectedValueOnce(new InternalAuthError('historyReused' as never));
+    const browser = await request('password', { challenge: 'c'.repeat(43), password: 'Reused phrase 1!' }, web);
+    expect(browser.status).toBe(400); expect(await browser.json()).toEqual({ error: 'historyReused' });
+    const phone = await request('password', { challenge: 'c'.repeat(43), password: 'Reused phrase 1!' }, native);
+    expect(phone.status).toBe(400); expect(await phone.json()).toEqual({ error: 'passwordPolicy' });
+  });
+  it('answers the Organization Code check with known only, from the body, under the same Origin rule', async () => {
+    organizationCheck.organizationKnown.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    expect(await (await request('organization', { organization: 'alpha' }, web)).json()).toEqual({ known: true });
+    expect(await (await request('organization', { organization: 'nope' }, web)).json()).toEqual({ known: false });
+    expect(organizationCheck.organizationKnown.mock.calls.map(([code]) => code)).toEqual(['alpha', 'nope']);
+    expect((await request('organization', { organization: 'alpha' }, { origin: 'https://other.test' })).status).toBe(403);
+    expect((await request('organization', { organization: 'x'.repeat(65) }, web)).status).toBe(400);
+    organizationCheck.organizationKnown.mockRejectedValueOnce(new InternalAuthError('rateLimited' as never));
+    expect((await request('organization', { organization: 'alpha' }, web)).status).toBe(429);
+    expect(organizationCheck.organizationKnown).toHaveBeenCalledTimes(3);
+    expect(service.startLogin).not.toHaveBeenCalled();
+  });
+  it('returns a reset link\'s rules for its token only, and refuses an invalid link', async () => {
+    const rules = { requirements: {}, history: 'all', expiry: null, username: 'user', email: 'user@example.test' };
+    recovery.recoveryPasswordRules.mockResolvedValueOnce(rules).mockRejectedValueOnce(new InternalAuthError('invalidChallenge' as never));
+    expect(await (await request('reset-rules', { token: 't'.repeat(43) }, web)).json()).toEqual({ passwordRules: rules });
+    expect(recovery.recoveryPasswordRules).toHaveBeenCalledWith('t'.repeat(43));
+    const refused = await request('reset-rules', { token: 'u'.repeat(43) }, web);
+    expect(refused.status).toBe(400); expect(await refused.json()).toEqual({ error: 'invalidChallenge' });
+    expect(recovery.completeRecovery).not.toHaveBeenCalled();
   });
 });

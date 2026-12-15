@@ -19,6 +19,7 @@ import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee} from '../core/org';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {previewLeaveDeduction,requestLeave} from '../packs/leave/service';
+import {bookableWeekdays,weekdayFrom} from './helpers/leave-year-days';
 import {listEligibleLeaveTypesFor} from '../core/read';
 import {issueProposal,verifyProposal,type Proposal} from '../core/proposals/proposal';
 import {LEAVE_APPLY_FORM_ROUTE,leaveApplyEditHref} from '../core/proposals/leave-apply';
@@ -40,7 +41,6 @@ async function hire(name:string):Promise<Person>{
  await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:hired.employmentId,leaveTypeId:base.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});
  return{uid,employmentId:hired.employmentId,personId:hired.personId};
 }
-const weekdayAfter=(iso:string)=>{const next=new Date(iso+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));return next.toISOString().slice(0,10);};
 beforeEach(async()=>{
  vi.stubEnv('AUTH_PROVIDER','workos');vi.stubEnv('NODE_ENV','test');vi.stubEnv('ALLOW_DEMO_SESSION','false');
  vi.stubEnv('AI_CONFIG_SECRET','fictional-lifecycle-storage-master-key');
@@ -51,7 +51,11 @@ beforeEach(async()=>{
  const [type]=await owner.db.insert(schema.leaveType).values({tenantId:base.tenantId,code:'COMPASSIONATE',name:'Compassionate Leave',paid:true,allowNegativeBalance:true,aiSensitive:false})
   .returning({id:schema.leaveType.id});compassionateId=type.id;
  applicant=await hire('Fictional Chat Applicant');colleague=await hire('Fictional Chat Colleague');
- date=weekdayAfter(todayInKualaLumpur());nextDate=weekdayAfter(date);
+ // The applicant applies in the chat for `date`, so it is not before today (the own-leave candidate refuses that) and is
+ // in today's leave year (LeaveYearNotOpenError): the next weekday, or today on the leave year's last weekday.
+ // `nextDate` is the weekday after it, which is next year's then; the chat only prepares it, and the request on it
+ // below is booked by the administrator.
+ [date]=bookableWeekdays(1,{fromToday:true});nextDate=weekdayFrom(date,1);
  browser.selected=applicant.uid;browser.locale='en';vi.stubEnv('DEV_USER_ID',base.adminUserId);
 });
 const caller=()=>getBrowserCommandSession();
@@ -153,7 +157,8 @@ describe('one full day: prepared, then submitted only on Confirm through the rev
   await owner.db.update(schema.leaveLedger).set({days:'10'}).where(accrual);
 
   const overlapped=await chat({leaveType:'annual',startDate:nextDate},'annual leave on '+nextDate);
-  await requestLeave(await caller(),{employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:nextDate,endDate:nextDate,durationType:'full_day',today:todayInKualaLumpur()});
+  // Booked by the administrator on every date: `nextDate` is next year's in the leave year's last days.
+  await requestLeave(adminCtx(base),{employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:nextDate,endDate:nextDate,durationType:'full_day',today:todayInKualaLumpur()});
   expect(await confirmLeaveApplyProposal(await caller(),{proposal:overlapped,confirm:true},'en')).toEqual({kind:'refused',reason:'unavailable'});
   expect(await counts()).toMatchObject({requests:1});
  });

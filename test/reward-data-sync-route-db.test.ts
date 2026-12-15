@@ -16,7 +16,7 @@
  *  - the application role cannot read the request or check tables, and every reader stays inside its tenant.
  * All names are invented; no pay value is asserted or printed. */
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {eq,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
@@ -31,8 +31,14 @@ import {pgSqlState} from '../lib/db-error';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {createApprovedRewardUnit,createPreparingRewardUnit} from './rewards-setup-fixture';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
+// The correction's as_of is PostgreSQL's own day when it applies, after a preview that reads the Node day: a case runs on
+// one database HR day (test/helpers/database-hr-day.ts; the fixture is shared, so no fixture hook runs after the fence).
+const hrDay=createDatabaseHrDay({pinNode:false,longestCaseMs:300_000,fixtureHooks:0});
+let caseDay:string;
+beforeEach(async context=>{caseDay=await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 const kl=(day:string,time='02:30')=>`${day}T${time}:00+08:00`;
 type Key='A'|'B'|'C';
 let b:Base,admin:SessionContext,gr:SessionContext,ctro:SessionContext,grSeatB:SessionContext,outsider:SessionContext,grade13:string,cycleId:string;
@@ -219,14 +225,14 @@ describe('Team Review Employee Core sync, Refresh and the 31 December cut-off (f
   // The CTRO's sync line offers the correction, not a request.
   expect(rewardReviewSyncLine(await rewardDataRefreshStatus(ctro,units.C))).toMatchObject({refresh:'correct',busy:false});
   const preview=await previewRewardDataCorrection(ctro,units.C);
-  expect(preview).toMatchObject({stage:'route',asOf:today,counts:expect.objectContaining({grade:1})});
+  expect(preview).toMatchObject({stage:'route',asOf:caseDay,counts:expect.objectContaining({grade:1})});
   await expect(applyRewardDataCorrection(ctro,units.C,before.revision,preview.digest,'short')).rejects.toThrow(/at least 10 characters/);
   const result=await applyRewardDataCorrection(ctro,units.C,before.revision,preview.digest,'Fictional promotion recorded late in Employee Core');
   expect(result).toMatchObject({stage:'route',applied:true,changed:1});
   expect((await entry(units.C,staff.C[0])).source).toMatchObject({grade:'13'});
   expect(await unitRow(units.C)).toMatchObject({revision:before.revision+1,status:'gr'});
   const [correction]=await owner.client<{actor_kind:string;actor_id:string;as_of:string}[]>`select actor_kind,actor_id::text,as_of::text from reward_data_sync_run where mode='correction' and unit_id=${units.C}::uuid`;
-  expect(correction).toEqual({actor_kind:'user',actor_id:ctro.userId,as_of:today});
+  expect(correction).toEqual({actor_kind:'user',actor_id:ctro.userId,as_of:caseDay});
   // Readiness D01: every review is now checked with matching headcounts.
   const [d01]=await withTenant(gr,tx=>tx.execute<{v:{d01:number;d01Total:number}}>(sql`select app.reward_cycle_headcount_check(${cycleId}::uuid) as v`));
   expect(d01.v).toEqual({d01:0,d01Total:3});

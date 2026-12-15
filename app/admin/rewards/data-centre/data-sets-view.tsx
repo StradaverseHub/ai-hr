@@ -6,7 +6,7 @@ import {Button,Field,inputCls} from '@/components/ui';
 import {HomePill} from '@/app/rewards/home/pills';
 import type {BulkJobProgress} from '@/lib/bulk-job';
 import {MATRIX_GRADES,resolveRewardSalaryRange,type SalaryOverride} from '@/packs/rewards/matrices-model';
-import type {RewardDataCheck} from '@/packs/rewards/data-check-model';
+import type {RewardDataSets} from '@/packs/rewards/data-check-model';
 import type {RewardMatricesView} from '@/packs/rewards/libraries';
 import {RewardHistoryUploadEditor} from '@/app/rewards/history-upload/upload-editor';
 import {saveSalaryStructureAction,uploadSalaryStructureAction} from './actions';
@@ -16,8 +16,10 @@ const rm=(cents:number)=>(cents/100).toLocaleString('en-MY',{maximumFractionDigi
 
 /** v42 `datacentre()` Data sets: Ratings and reward history beside the Salary structure (Upload or edit). Group Rewards
  * only. Board 88e26a6f removed the Employee data and Company data boxes: employee data syncs nightly from Employee Core
- * and company data is read from Organisation & route, so only the salary structure is maintained here. */
-export async function DataSetsView({data,sp,year,structure,history}:{data:RewardDataCheck;sp:DataCentreSearch;year:number;
+ * and company data is read from Organisation & route, so only the salary structure is maintained here.
+ * Board 5932fc04 rev 2: the tab reads its own reward year (app.reward_data_sets), so it is there with no annual review
+ * running; the ratings line then says the ratings come in with the year's review. */
+export async function DataSetsView({sets,sp,year,structure,history}:{sets:RewardDataSets;sp:DataCentreSearch;year:number;
  structure:RewardMatricesView|null;history:{companies:{id:string;name:string}[];progress:BulkJobProgress|null}|null}){
  const t=await getTranslations('rewardDataCentre');
  const back=dataCentreHref(sp,{tab:'up'});
@@ -26,7 +28,7 @@ export async function DataSetsView({data,sp,year,structure,history}:{data:Reward
   <p className="text-sm text-muted-foreground">{description}</p>{children}</section>;
  const stat=(title:string,line:ReactNode)=><div className="rounded-lg bg-muted px-4 py-3"><b className="block">{title}</b><span className="text-sm text-muted-foreground">{line}</span></div>;
  const ratings=card(t('sets.ratings.title'),<HomePill tone="ok">{t('sets.ratings.source')}</HomePill>,t('sets.ratings.description'),<>
-  {stat(t('sets.ratings.ratings'),t('sets.ratings.ratingsLine',{rated:data.sets.rated,people:data.sets.people,missing:Math.max(0,data.sets.people-data.sets.rated)}))}
+  {stat(t('sets.ratings.ratings'),sets.reviews>0?t('sets.ratings.ratingsLine',{rated:sets.rated,people:sets.people,missing:Math.max(0,sets.people-sets.rated)}):t('sets.ratings.noReview',{year}))}
   {stat(t('sets.ratings.history'),t('sets.ratings.historyLine'))}
   {history?<div className="space-y-2"><RewardHistoryUploadEditor companies={history.companies} initialProgress={history.progress}/>
     <Link href={dataCentreHref(sp,{tab:'up',panel:null})} className="text-sm font-semibold text-primary">{t('close')}</Link></div>
@@ -99,4 +101,16 @@ async function SalaryStructureCard({structure,sp,year,back,canManage}:{structure
    <div className="flex gap-2"><Button type="submit">{t('structure.save')}</Button><Link href={dataCentreHref(sp,{tab:'up',panel:null,scope:null})} className="inline-flex items-center rounded-md border border-border px-3 text-sm font-semibold">{t('cancel')}</Link></div>
   </ActionNavigateForm>}
  </section>;
+}
+
+/** 5932fc04 rev 2: the Data sets reward year (this year and the 2 previous years), a plain GET form like the cycle picker. */
+export async function DataSetsYearPicker({sets}:{sets:RewardDataSets}){
+ const t=await getTranslations('rewardDataCentre');
+ return<form action="/admin/rewards/data-centre" className="flex items-center gap-2 text-sm">
+  <input type="hidden" name="tab" value="up"/>
+  <label htmlFor="dc-year" className="text-muted-foreground">{t('sets.year')}</label>
+  <select id="dc-year" name="year" defaultValue={String(sets.year)} className="rounded-md border border-border bg-background px-2 py-1">
+   {sets.years.map(y=><option key={y} value={y}>{y}</option>)}</select>
+  <button type="submit" className="rounded-md border border-border px-2 py-1 font-semibold">{t('show')}</button>
+ </form>;
 }

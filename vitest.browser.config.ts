@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
+import { filledCatalogsForTests } from './test/stubs/filled-catalogs-plugin';
 
 /**
  * The REAL-BROWSER project (r93). Separate config, separate command: `pnpm test:browser`.
@@ -25,6 +26,8 @@ import { playwright } from '@vitest/browser-playwright';
  * `pnpm exec playwright install chromium`.
  */
 export default defineConfig({
+  // Board 0364a272: a browser test's catalog import reads the default-filled names, as in vitest.config.ts.
+  plugins: [filledCatalogsForTests()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('.', import.meta.url)) },
     /**

@@ -115,7 +115,9 @@ describe('the capability catalogue per role',()=>{
    expect(list.filter(path=>/^\/(admin|control-tower|payroll|reports|analytics)(\/|\?|$)/.test(path)),'no administrator page').toEqual([]);
   // The payroll pages guard with requireAdmin (scopedAdmin): a payroll partner is not sent there.
   expect(asPayroll).not.toContain('/payroll');expect(asPayroll).not.toContain('/payroll/statutory-forms');
-  expect(asAdmin).toEqual(expect.arrayContaining(['/payroll','/payroll/statutory-forms','/admin/organization','/control-tower/readiness','/admin/security-center']));
+  expect(asAdmin).toEqual(expect.arrayContaining(['/payroll','/payroll/statutory-forms','/admin/organization','/control-tower/readiness','/admin/users']));
+  // Board 7288d2cc: the removed Security Center overview is a forward stub, never offered as a page.
+  for(const list of [asAdmin,asGroup])expect(list).not.toContain('/admin/security-center');
   // Creating logins is a group administrator's (requireGroupAdministration); access configuration is never assumed.
   expect(asAdmin).not.toContain('/admin/users/create');expect(asGroup).toContain('/admin/users/create');
   for(const list of [asAdmin,asGroup])expect(list).not.toContain('/admin/users/access');

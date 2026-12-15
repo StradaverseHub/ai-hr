@@ -1,7 +1,7 @@
 import {createApprovedRewardUnit} from './rewards-setup-fixture';
 import {configureRewardFixture,refreshRewardFixtureBudget,changeRewardFixtureInputs} from './rewards-governance-fixture';
 import {setRewardMember} from './rewards-access-fixture';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { and, desc, eq } from 'drizzle-orm';
 import { type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
@@ -12,10 +12,15 @@ import { rewardPrelaunchDataCheck } from '../packs/rewards/data-check';
 import { rewardReviewActivity } from '../packs/rewards/activity';
 import { emptyFacts } from '../packs/rewards/model';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { createDatabaseHrDay, eventHrDay } from './helpers/database-hr-day';
 
 // 8ad87ae8 pay-change exclusion, 4e3e1af7 lump-sum choice and c28db2f0 lump-sum preview — fictional fixtures.
-const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
+// One HR day per case, the database's (test/helpers/database-hr-day.ts): the lump-sum decision is dated by the instant
+// PostgreSQL stamps on its event, and a day read at module load drifted from it when a run crossed Kuala Lumpur midnight.
+const hrDay = createDatabaseHrDay();
+let today: string, year: number;
+beforeEach(async context => { today = await hrDay.pin(context); year = Number(today.slice(0, 4)); }, hrDay.hookTimeoutMs);
+afterEach(() => hrDay.release());
 const inWindow = (md: string) => `${year}-${md}`;
 describe('Rewards board items 8ad87ae8, 4e3e1af7, c28db2f0', () => {
   let b: Base, admin: SessionContext, bu: SessionContext, unitId: string, employmentId: string;
@@ -133,7 +138,10 @@ describe('Rewards board items 8ad87ae8, 4e3e1af7, c28db2f0', () => {
       const withheld = await view();
       expect(withheld.unit.policy.lumpUnitCents).toBe(0);
       expect(withheld.unit.policy.lumpReason).toBe('BU missed the PAT floor');
-      expect(withheld.lumpDecision).toMatchObject({ reason: 'BU missed the PAT floor', actorName: 'BU reviewer', at: today });
+      // The day PostgreSQL stamped on the lump-sum event, converted by PostgreSQL; on the case's day by the fence.
+      const decidedOn = await eventHrDay(unitId, 'reward-unit.lump-updated');
+      expect(decidedOn).toBe(today);
+      expect(withheld.lumpDecision).toMatchObject({ reason: 'BU missed the PAT floor', actorName: 'BU reviewer', at: decidedOn });
       expect((await lastEvent('reward-unit.lump-updated'))?.payload).toMatchObject({ mode: 'withhold', before: null, after: 0, reason: 'BU missed the PAT floor' });
       await setRewardUnitLump(bu, unitId, withheld.unit.revision, { mode: 'auto' });
       const auto = await view();

@@ -641,6 +641,28 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12330,when:1795495008930,tag:'8930_personnel_details_export'},
  // 9 Dec 2026 (b390f05c) — why a login's account actions are unavailable: one read-only definer, no table.
  {idx:12340,when:1795495008940,tag:'8940_account_access_reasons'},
+ // 14 Dec 2026 (7595a9c5) — the blank-means-Probation rule only for Group Join Dates from 1 Jan 2027 (function bodies, typed facts column).
+ {idx:12350,when:1795495008950,tag:'8950_employment_status_join_cutover'},
+ // 9 Dec 2026 (d2736b4c) — leave approval CC: template and request columns, the delivery queue and its relay functions.
+ {idx:12370,when:1795495008970,tag:'8970_leave_approval_cc'},
+ // 14 Dec 2026 (d2736b4c part 2) — leave type approval priority rules: two tables, the company retention guard (no data change).
+ {idx:12390,when:1795495008990,tag:'8990_leave_approval_rules'},
+ // Board 6b85f06a — Rewards access has one owner (Rewards grants only), carry-over confirmations and list reviews (two new tables,
+ // a nullable reward_scope_grant cycle for company HR Admin (Rewards) rows, functions and a one-off carry-over list).
+ {idx:12410,when:1795495009010,tag:'9010_reward_access_single_owner'},
+ // 6b7f4edf (renumbered from 8790, 14 Dec 2026) — Alliance Bank file settings: one nullable jsonb column and its shape check.
+ {idx:12430,when:1795495009030,tag:'9030_alliance_payment_settings'},
+ // 14 Dec 2026 (5932fc04 rev 2) — Data Centre › Data sets without a running annual review: one read-only definer, no table.
+ {idx:12470,when:1795495009070,tag:'9070_reward_data_sets_year'},
+ // 14 Dec 2026 (189d139a) — budget sharing within a Business Unit: five private tables, definers, two restated readers.
+ {idx:12510,when:1795495009110,tag:'9110_reward_budget_sharing'},
+ // 14 Dec 2026 (a8305c22) — error records for Search Error ID: two owner-only tables and their definers.
+ {idx:12550,when:1795495009150,tag:'9150_error_record'},
+ // (Renumbered from 9050 and 9130, 14 Dec 2026.) Access-primitive sweep Part 1.1 — app.access_workforce_company's precomputed fast path behind the 7460 step
+ // workforce_company_access, installed legacy (one control row; function bodies only; no data change).
+ {idx:12570,when:1795495009170,tag:'9170_access_workforce_company_fast_path'},
+ // 15 Dec 2026 (f9b437f4) — date first registered with PERKESO: one nullable date on employee_statutory_my.
+ {idx:12610,when:1795495009210,tag:'9210_perkeso_first_registered'},
  // 14 Dec 2026 (AI-native S6b, PROVISIONAL number) — whether a type's name is kept from the AI: one NOT NULL column on
  // each of four type tables, derived from each existing type's names; one private strict-setting table and two definers.
  {idx:12900,when:1795495009500,tag:'9500_ai_sensitive_type_mark'},
@@ -740,6 +762,11 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8470_payroll_cycle_admin_read':'4735ff5c69b36bc956907ce622d1a486dbd6a22d6dc462eaf63c523705b5a6eb',
  '8510_reward_voided_employment_reads':'506fef689285c4051f53fc05674c37f4f77261d7fc6c527ea2c68360e635bd0f',
  '8940_account_access_reasons':'67e0a962f7a82a14e944408adfa3644ca495dddc492332d492834c3b790ec2d1',
+ '8950_employment_status_join_cutover':'c4a4680a79a7174b93edb4d7a82adb2f2be87d4b0694b867b4106a05606c7efd',
+ '9070_reward_data_sets_year':'ce373a92e8a11707d15e086384fc413ddb7fe9b8b2ff236cf3f245a1b0a44810',
+ '9110_reward_budget_sharing':'bd9835075153e3ebf39900cc2b76f51efbb090d9a0d1edd9678c7f165c4e0b83',
+ '9150_error_record':'169618f8aa6d87a2fa5343d94b7a4774f404ad870d820e049b3405ff0e4ab4f7',
+ '9210_perkeso_first_registered':'6677aeb60ef4958d94f97f4aaf0b8c03bfafb43fe7af412ae9f7e0639c7c27f1',
  '9500_ai_sensitive_type_mark':'4031e259b9dea37261492bb5f3f76dceb2a01bed776798a46695b0c3e588e872',
  '9510_ai_change_review':'43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884',
  '9520_ai_agent_runs':'7c1efff998357efd7065b7aaaeba625e03229e3e268a0321c0c0bb7fdee3ac6a',
@@ -749,6 +776,9 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
  '8920_employment_status_confirmation':'001651d87ff01bcab893edb4eb0b2741aaedc1880bbb36b3aaea4dd179909770',
  '8930_personnel_details_export':'0da718ed447a75a5e866ff3aa110ef50c8753a89446dcd4b764219c4c4cd19e1',
+ '8970_leave_approval_cc':'cf1af32fbae3aa699d64891a64af5266cb54a7f0064812bcde5996ce8d5582f0',
+ '8990_leave_approval_rules':'8011c18a96811e95cb022157252dc7a4dfb523461036684693556be733220783',
+ '9030_alliance_payment_settings':'3fa312c34c1b334361ed3cd9abe761a444029ef46b2249a187f5171d2c80f1fa',
  '8490_reward_voided_employment':'9753485438c66d0beae24a27cad15e2c55980082e4072a655c477b9a2fbccebb',
  '8590_reward_branch_headcount':'1c2202057bb48a52a58c6e74bc673ce9612476821d1bbf145796d36c1d331ea8',
  '8630_group_structure_background_publish':'7dc1372337421d4a08d17721b5afd248bf713eda8f6e8debb46d1dae45937c75',
@@ -756,6 +786,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '8870_reward_org_companies_grid':'d1592f130e5f47dfdb0d6fa2ae93609ac58c1708114e74bf3f539f3d4393356b',
  '8880_reward_cycle_timeline':'b94372b477e38aee753db139e491f87c665abba5a51a7660c89700e987269879',
  '8910_overtime_line_quantity':'2933b44024e34d293f63bd86bbcd60e7e5c95421c563beb8561325bad007f6f5',
+ '9010_reward_access_single_owner':'4b915e9004835dd7606289570f8151acf801f1be4d083698ab3268aa71ca06cf',
+ '9170_access_workforce_company_fast_path':'84afdb6135611d6012927e81734a6a3a486835e3e22ae180ac649f6dc25cfe04',
  '8120_reward_group_grant_store':'6420db75fb49754b8b69b4108ac7a7145d3186dc9df168e51dd33b7072e8cc79',
  '8110_reward_access_backfill':'970255d22c3f296f52ac5a73311f0e022999d228df7d9d0480e2ab72354be9c5',
  '8100_reward_access_scope_grants':'b495b6863cd5c5d74fdae638664bb92e18e79e91ed3608aca30049aa2469207b',

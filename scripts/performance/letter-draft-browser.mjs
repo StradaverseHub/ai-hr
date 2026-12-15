@@ -1,10 +1,10 @@
 /** Real draft actions and protected routes on the isolated fictional browser fixture. */
 import assert from 'node:assert/strict';
 import {driverErrorFact} from './driver-shutdown.mjs';
-import {readFileSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
+import { readFilledCatalog } from '../organisation-names/filled-catalog.mjs';
 
-const {letters}=JSON.parse(readFileSync(new URL('../../messages/en.json',import.meta.url),'utf8'));
+const {letters}=readFilledCatalog(new URL('../../messages/en.json',import.meta.url));
 const timeout=90000;
 const dateInput='input[name="custom:effectiveDate:value"]';
 const batchRoute=/^\/letters\/generate\/([0-9a-f-]{36})$/i;

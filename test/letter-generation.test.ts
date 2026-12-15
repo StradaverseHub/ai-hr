@@ -1,4 +1,4 @@
-import {afterAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {randomUUID,createHash} from 'node:crypto';
 import {and,asc,eq,sql as sq} from 'drizzle-orm';
 import {PDFDocument,PDFRawStream,PDFName} from 'pdf-lib';
@@ -15,12 +15,16 @@ import {sweepDueMovements} from '../core/movement-apply';
 import {createMovementEvent,reverseMovementEvent} from '../core/movement';
 import {sweepLetterAutomationFromSweep} from '../core/letter-automation';
 import {readLetterAutomationSourcesTx} from '../core/letter-automation-sources';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {LetterWorkflowError,type LetterPolicy} from '../lib/letter-workflow';
 import {companyOrganisationRunReport,decideCompanyOrganisationRun,prepareCompanyOrganisationRun,processCompanyOrganisationRun} from '../core/company-organisation';
 import {closeAll,createAppUser,entitledCtx,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 let b:Base,ctx:SessionContext,reviewer:SessionContext,templateId:string,templateVersionId:string,templateRevision:number,employees:string[];
-const today=()=>todayInKualaLumpur();
+// One database HR day per case (test/helpers/database-hr-day.ts): the letter report and register filter on the Kuala Lumpur
+// day PostgreSQL stamps (letter_record.created_at default now(), issued_at:=now() on issue). Declared before the fixture hook.
+const hrDay=createDatabaseHrDay({pinNode:false});
+beforeEach(async context=>{await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
+const today=()=>hrDay.today();
 const custom=(ids:string[])=>Object.fromEntries(ids.map(id=>[id,{effectiveDate:{kind:'date' as const,value:today()}}]));
 beforeEach(async()=>{
  vi.stubEnv('AUTH_PROVIDER','workos');vi.stubEnv('NEXT_PUBLIC_WORKOS_REDIRECT_URI','https://letters.fixture.test/callback');

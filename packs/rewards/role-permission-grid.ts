@@ -11,7 +11,7 @@ import {sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
 import {withRewardsTenant} from '../../core/module-gate';
-import en from '../../messages/en.json';
+import en from '../../i18n/filled/en';
 import {assertRewardWritableTx} from './access-policy';
 import {assertRewardConfigReviewed,recordRewardConfigChangeTx,rewardConfigSummary,rewardConfigSummaryDigest,RewardConfigReviewError,type RewardConfigSummary} from './config-change';
 import {
