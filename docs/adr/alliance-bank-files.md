@@ -3,7 +3,7 @@
 Date: 9 December 2026. Status: built on branch `claude/alliance-bank-files-6b7f4edf`, migration 9030 (renumbered from 8790 on 14 December 2026), not installed. The
 approved plan on item 6b7f4edf is the requirement. It grants no deployment authority and
 changes no data. Stages 2 and 3 (plan revision 2) are recorded in the amendment at the end: 15 December 2026, branch
-`claude/alliance-bank-stage2-6b7f4edf`, migration 9480, not installed.
+`claude/alliance-bank-stage2-6b7f4edf`, migration 9560, not installed.
 
 ## Context
 
@@ -95,7 +95,7 @@ samples (SCEF and SCNF).
    `company_statutory_authority` (`epf`, `socso`, `eis`, `lhdn`, `zakat`), or else the primary account, as stage 1 does for
    LHDN. Payment Submission gains the `eis` payment category; only an Alliance account offers a file for it, so an OCBC or
    Maybank account shows it as not matching, and their own files are unchanged.
-10. **Excel files are stored as bytes (9480).** `bank_payment_export` gains `content_bytes` and `content_type`, and
+10. **Excel files are stored as bytes (9560).** `bank_payment_export` gains `content_bytes` and `content_type`, and
     `bank_payment_export_content_one` keeps exactly one of text `content` or non-empty bytes with an Excel media type. The
     owner's download insert is the only writer. A repeated request key returns the stored bytes; the route serves the
     stored type as an attachment with `nosniff` and records the hand-over as `xls` or `xlsx`; the payroll audit hashes a

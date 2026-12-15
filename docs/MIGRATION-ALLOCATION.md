@@ -1,13 +1,16 @@
 # Board 6b7f4edf rev 2: Alliance Bank stages 2 and 3, binary Excel bank files, 15 December 2026
 
-Reserve `9480_bank_payment_export_bytes`, journal index `12880`, timestamp `1795495009480`, SQL SHA-256
-`69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412`. Number given by the staging release coordinator on
-15 December 2026 (in place of 9560). Built on origin/main `653801f03b`, whose journal ends at
-`9210_perkeso_first_registered` (index `12610`). Competing reservations open when allocated: `9440`–`9470` below it
-(`9440`, `9450` and `9460` for PR 517; `9470` for the contract-stall fix replacing `app.contract_shared_page`, which may
-release first) and `9500`–`9540` above it (AI-native phase 0 and PR 515). Admission must recheck both installations'
-watermarks, ordered applied hashes and every competing reservation: a lower number arriving after a higher one is
-applied would be silently skipped. Applies as the restricted owner.
+Reserve `9560_bank_payment_export_bytes`, journal index `12960`, timestamp `1795495009560`, SQL SHA-256
+`69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412`. First given 9480 by the staging release coordinator
+on 15 December 2026 (in place of 9560), then renumbered back to 9560 by the same coordinator on 15 December 2026
+because AI-native phase 0 (`9500`–`9540`) releases first. Only the file name, journal entry and pins changed; the SQL
+bytes and hash are unchanged, so the file's own header still says "Allocated 9480". 9480 was never applied outside CI
+scratch databases and is not reused by this entry. Built on origin/main `653801f03b`, whose journal ends at
+`9210_perkeso_first_registered` (index `12610`). Competing numbers when renumbered, all below it: `9440`–`9470`
+installed or installing (`9440`, `9450` and `9460` for PR 517; `9470` for the contract-stall fix replacing
+`app.contract_shared_page`) and `9500`–`9540` (AI-native phase 0); nothing above it. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after a
+higher one is applied would be silently skipped. Applies as the restricted owner.
 
 `public.bank_payment_export.content` becomes nullable and the table gains two nullable columns, `content_bytes bytea`
 and `content_type text`, with the check `bank_payment_export_content_one`: a row holds either text `content` (and no

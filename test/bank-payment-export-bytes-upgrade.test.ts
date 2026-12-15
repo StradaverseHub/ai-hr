@@ -1,5 +1,5 @@
-/** Board 6b7f4edf rev 2 (migration 9480): populated ordinary-journal upgrade of the generated bank-file record.
- * A disposable localhost database is built at the journal prefix just below 9480 and holds retained text bank files
+/** Board 6b7f4edf rev 2 (migration 9560): populated ordinary-journal upgrade of the generated bank-file record.
+ * A disposable localhost database is built at the journal prefix just below 9560 and holds retained text bank files
  * for two tenants; the stock migrator then applies the rest of the journal. Every retained row must be unchanged with
  * the two new columns present and null, and the exactly-one content check must hold for every existing row and refuse
  * every other shape on later writes. No installation data; nothing here touches an installation. */
@@ -13,14 +13,14 @@ import {expect,it} from 'vitest';
 import {createDb} from '../db/client';
 
 type Entry={idx:number;version:string;when:number;tag:string;breakpoints:boolean};
-const TAG='9480_bank_payment_export_bytes';
+const TAG='9560_bank_payment_export_bytes';
 const XLS='application/vnd.ms-excel',XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-it('keeps every retained text bank file and admits exactly one of text content or Excel bytes after 9480',async()=>{
+it('keeps every retained text bank file and admits exactly one of text content or Excel bytes after 9560',async()=>{
  const journal=JSON.parse(readFileSync('db/migrations/meta/_journal.json','utf8')) as {entries:Entry[]};
  const boundary=journal.entries.findIndex(entry=>entry.tag===TAG);
  expect(boundary).toBeGreaterThan(0);
- expect(journal.entries[boundary]).toEqual({idx:12880,version:'7',when:1795495009480,tag:TAG,breakpoints:true});
+ expect(journal.entries[boundary]).toEqual({idx:12960,version:'7',when:1795495009560,tag:TAG,breakpoints:true});
  expect(journal.entries[boundary].when).toBeGreaterThan(journal.entries[boundary-1].when);
  const directory=mkdtempSync(join(tmpdir(),'bank-export-bytes-upgrade-')),name='ai_hr_bank_bytes_'+randomUUID().replaceAll('-','');
  const ownerUrl=new URL(process.env.TEST_MIGRATION_DATABASE_URL!);
@@ -33,8 +33,8 @@ it('keeps every retained text bank file and admits exactly one of text content o
   for(const entry of journal.entries.slice(0,boundary))copyFileSync(`db/migrations/${entry.tag}.sql`,join(directory,entry.tag+'.sql'));
   writeFileSync(join(directory,'meta/_journal.json'),JSON.stringify({...journal,entries:journal.entries.slice(0,boundary)}));
   await migrate(storage.db,{migrationsFolder:directory});
-  const [before9480]=await storage.client`select count(*)::int as n from information_schema.columns where table_schema='public' and table_name='bank_payment_export' and column_name in ('content_bytes','content_type')`;
-  expect(before9480.n).toBe(0);
+  const [before9560]=await storage.client`select count(*)::int as n from information_schema.columns where table_schema='public' and table_name='bank_payment_export' and column_name in ('content_bytes','content_type')`;
+  expect(before9560.n).toBe(0);
   const actors:{tenantId:string;companyId:string;userId:string}[]=[];
   for(let index=0;index<2;index++){
    const [tenant]=await storage.client`insert into tenant(workos_org_id,name) values(${randomUUID()},'Fictional bank-file upgrade tenant') returning id`;

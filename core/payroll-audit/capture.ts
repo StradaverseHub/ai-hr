@@ -145,7 +145,7 @@ export async function collectPayrollPeriodArtefactsTx(tx:Tx,reader:SessionContex
    push('correction','correction:'+item.id,batchId,{correctionKey:'status:'+item.id,statusHistory:item.row,rootCauses:causes});
   }
  }
- // Company and month: bank files (hash, never the file; a text file's characters or, 9480, an Excel file's bytes), statutory
+ // Company and month: bank files (hash, never the file; a text file's characters or, 9560, an Excel file's bytes), statutory
  // returns and files, filing evidence.
  for(const item of await optional(tx,sql`select x.id,x.format,x.value_date,x.tape_id,x.bank_profile_id,bp.bank,x.record_count,x.total_cents,x.filename,x.source_digest,
    x.actor_user_id,x.created_at,coalesce(app.payroll_audit_hash(x.content),encode(sha256(x.content_bytes),'hex')) as content_sha256,d.payload->>'periodKey' as period_key,coalesce((d.payload->>'testFile')::boolean,false) as test_file

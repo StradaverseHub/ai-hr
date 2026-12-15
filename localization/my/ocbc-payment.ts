@@ -368,14 +368,14 @@ export const ocbcBankPaymentFiles:BankPaymentFiles={
   const tapeId=Number(sequence.tape_id);
   if(!Number.isInteger(tapeId)||tapeId<1||tapeId>999)throw new OcbcFileError('All 999 bank Tape IDs for this value date have been used. Choose another payment date.');
   const built=await buildFile(value,tapeId);
-  // 9480 — a text file is stored as its characters, an Excel file as its bytes with its media type: exactly one of the two.
+  // 9560 — a text file is stored as its characters, an Excel file as its bytes with its media type: exactly one of the two.
   const body=typeof built.content==='string'?{content:built.content}:{content:null,contentBytes:Buffer.from(built.content),contentType:(built as AllianceWorkbook).contentType};
   const [saved]=await tx.insert(bankPaymentExport).values({tenantId:ctx.tenantId,companyId:p.companyId,bankProfileId:p.bankProfileId,actorUserId:ctx.userId!,requestKey,requestFingerprint:requestFingerprint(request),valueDate:p.paymentDate,tapeId,format:p.formatId,sourceDigest:value.digest,filename:built.filename,...body,recordCount:built.recordCount,totalCents:built.totalCents}).returning({id:bankPaymentExport.id});
   await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'bank-payment-export',aggregateId:saved.id,eventType:'bank-payment-file.generated',actor:actorOf(ctx),payload:{companyId:p.companyId,bankProfileId:p.bankProfileId,format:p.formatId,periodKey:p.periodKey,recordCount:built.recordCount,totalCents:built.totalCents,testFile:p.testFile}});
   return storedFile({filename:built.filename,...body});
  })),
 };
-/** The file as stored: its text, or its Excel bytes and media type (the 9480 check keeps exactly one). */
+/** The file as stored: its text, or its Excel bytes and media type (the 9560 check keeps exactly one). */
 function storedFile(row:{filename:string;content:string|null;contentBytes?:Buffer|null;contentType?:string|null}):BankPaymentDownload{
  if(row.content!==null)return {content:row.content,filename:row.filename};
  if(!row.contentBytes?.length||!isBinaryType(row.contentType))throw new Error('Stored bank file has no content.');

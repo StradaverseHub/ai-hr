@@ -3859,7 +3859,7 @@ export const bankPaymentExport = pgTable('bank_payment_export', {
   bankProfileId:uuid('bank_profile_id').notNull(),actorUserId:uuid('actor_user_id').notNull().references(()=>appUser.id),
   requestKey:uuid('request_key').notNull(),requestFingerprint:text('request_fingerprint').notNull(),valueDate:date('value_date').notNull(),tapeId:integer('tape_id').notNull(),
   format:text('format').notNull(),sourceDigest:text('source_digest').notNull(),filename:text('filename').notNull(),
-  // Exactly one of content (a text file) or contentBytes with its Excel contentType (9480, board 6b7f4edf).
+  // Exactly one of content (a text file) or contentBytes with its Excel contentType (9560, board 6b7f4edf).
   content:text('content'),contentBytes:bytea('content_bytes'),contentType:text('content_type'),
   recordCount:integer('record_count').notNull(),totalCents:bigint('total_cents',{mode:'number'}).notNull(),createdAt:createdAt(),
 },t=>[uniqueIndex('bank_payment_export_tape_uq').on(t.tenantId,t.valueDate,t.tapeId),uniqueIndex('bank_payment_export_request_uq').on(t.tenantId,t.actorUserId,t.requestKey),check('bank_payment_export_tape_range',sql`${t.tapeId} between 1 and 999`),

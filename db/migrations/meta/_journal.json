@@ -8725,10 +8725,10 @@
       "breakpoints": true
     },
     {
-      "idx": 12880,
+      "idx": 12960,
       "version": "7",
-      "when": 1795495009480,
-      "tag": "9480_bank_payment_export_bytes",
+      "when": 1795495009560,
+      "tag": "9560_bank_payment_export_bytes",
       "breakpoints": true
     }
   ]
