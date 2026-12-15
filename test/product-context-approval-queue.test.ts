@@ -5,6 +5,7 @@ import type {SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {requestLeave,decideLeave} from '../packs/leave/service';
+import {giveBackWeekdays} from './helpers/leave-year-days';
 import {listPendingTasks} from '../core/approvals-inbox';
 import {approvalQueueFor} from '../core/product-context/approval-queue';
 import {runContextTool} from '../core/product-context/tools';
@@ -12,7 +13,6 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,harnessSnapshot,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 let b:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);beforeEach(async()=>{await resetDb();b=await seedBase();});
-const add=(date:string,days:number)=>new Date(Date.parse(date+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);
 const NAMES=['Fictional Queue Requester','Fictional Queue Manager'];
 async function worker(name:string){
  const hired=await hireEmployee(adminCtx(b),{person:{fullName:name,primaryEmail:randomUUID()+'@example.test'},companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:todayInKualaLumpur()});
@@ -23,8 +23,10 @@ async function pendingLeave(){
  const employee=await worker(NAMES[0]),manager=await worker(NAMES[1]);
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:employee.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:todayInKualaLumpur()});
  await owner.db.insert(s.leaveLedger).values({tenantId:b.tenantId,employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'20.00',effectiveOn:todayInKualaLumpur().slice(0,4)+'-01-01'});
- let date=add(todayInKualaLumpur(),3);while([0,6].includes(new Date(date+'T12:00:00Z').getUTCDay()))date=add(date,1);
- const request=await requestLeave(employee.ctx,{employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date});
+ // The next weekday, after the reporting line starts today. In the leave year's last days it is next year's, which an
+ // employee may not apply for (LeaveYearNotOpenError), so the administrator books the request on every date.
+ const [date]=giveBackWeekdays(1);
+ const request=await requestLeave(adminCtx(b),{employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date});
  return {employee,manager,request};
 }
 describe('Assistant approval queue (counts only)',()=>{

@@ -12,6 +12,7 @@ import * as schema from '../db/schema';
 import type {SessionContext} from '../db/client';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {requestLeave} from '../packs/leave/service';
+import {bookableWeekdays} from './helpers/leave-year-days';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {ensureAgentPrincipal} from '../core/agent-principal';
 import {MandateRefused} from '../core/mandates/job-types';
@@ -40,7 +41,8 @@ beforeEach(async()=>{
  const boss=await login('Fictional Digest Manager','manager');manager=boss.ctx;
  const report=await login('Fictional Digest Applicant','employee');applicant=report.ctx;
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:report.employmentId,managerEmploymentId:boss.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));const date=next.toISOString().slice(0,10);
+ // The next weekday, or today on the leave year's last weekday: an employee may not apply for next year's (LeaveYearNotOpenError).
+ const [date]=bookableWeekdays(1);
  await requestLeave(applicant,{employmentId:report.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional digest reason'});
  principalId=await ensureAgentPrincipal(owner.db,b.tenantId);
 });

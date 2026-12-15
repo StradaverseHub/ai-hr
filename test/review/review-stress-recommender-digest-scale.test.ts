@@ -17,6 +17,7 @@ import * as schema from '../../db/schema';
 import type {SessionContext} from '../../db/client';
 import {hireEmployee,setReportingLine} from '../../core/org';
 import {requestLeave} from '../../packs/leave/service';
+import {bookableWeekdays} from '../helpers/leave-year-days';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {setWorkerSwitch} from '../../core/agent-registry/controls';
 import {recommendLeaveDecision} from '../../core/recommenders/leave-decision';
@@ -51,7 +52,9 @@ beforeEach(async()=>{
  colleague=await login('Fictional Scale Colleague','employee');
  for(const report of [applicant.employmentId,colleague.employmentId])
   await setReportingLine(adminCtx(b),{subordinateEmploymentId:report,managerEmploymentId:boss.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));date=next.toISOString().slice(0,10);
+ // Not before today, which the recommender calls unusual: the next weekday, or today on the leave year's last weekday,
+ // when the next is next year's and an employee may not apply for it (LeaveYearNotOpenError).
+ date=bookableWeekdays(1,{fromToday:true})[0];
  requestId=(await requestLeave(applicant.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional scale reason'})).leaveRequestId;
  await setWorkerSwitch(hr,{workerId:'approver_recommendation',enabled:true});
 });

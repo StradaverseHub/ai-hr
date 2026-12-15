@@ -23,6 +23,7 @@ import {getSession} from '../../lib/session';
 import {grantAssistant} from '../../core/assistant-grant';
 import {hireEmployee,setReportingLine} from '../../core/org';
 import {decideLeave,requestLeave} from '../../packs/leave/service';
+import {bookableWeekdays} from '../helpers/leave-year-days';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {leaveDecideReviewPackets,prepareLeaveDecideProposal} from '../../core/proposals/leave-decide';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from '../harness';
@@ -57,7 +58,8 @@ beforeEach(async()=>{
  await resetDb();base=await seedBase();await setModule(base.tenantId,'assistant','active');
  applicant=await hire('Fictional Race Applicant');manager=await hire('Fictional Race Manager');
  await setReportingLine(adminCtx(base),{subordinateEmploymentId:applicant.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));const date=next.toISOString().slice(0,10);
+ // The next weekday, or today on the leave year's last weekday: an employee may not apply for next year's (LeaveYearNotOpenError).
+ const [date]=bookableWeekdays(1);
  requestId=(await requestLeave(await login(applicant),{employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional race reason'})).leaveRequestId;
  await login(manager);
 });
