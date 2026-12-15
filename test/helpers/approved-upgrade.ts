@@ -670,6 +670,9 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12860,when:1795495009460,tag:'9460_spend_source_payroll_employer_once'},
  // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (function body only; no data change).
  {idx:12870,when:1795495009470,tag:'9470_contract_list_candidate_rows'},
+ // 15 Dec 2026 (f9b437f4 revision 3) — "Malaysian Permanent Resident" for SOCSO and EIS: one defaulted boolean on
+ // employee_statutory_my, its one-time backfill (EPF pr + non-Malaysian Nationality), and the ESS insert baseline.
+ {idx:12980,when:1795495009580,tag:'9580_socso_eis_permanent_resident'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -766,6 +769,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9450_my_team_role_check_per_company':'6978763ea5b12fec3a10cf409d68e308e17879f5bee4984d67eaa11a0fde54a7',
  '9460_spend_source_payroll_employer_once':'96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666',
  '9470_contract_list_candidate_rows':'51ff468cb28342bad48cbce75e96b143f58f79ae118088746f330efb69dc12bc',
+ '9580_socso_eis_permanent_resident':'76d85ef96fee317f2b61b492b329ed3b1b7b65200c8a8bec4b00bf2d1d52205f',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

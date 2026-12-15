@@ -442,6 +442,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12860,version:'7',when:1795495009460,tag:'9460_spend_source_payroll_employer_once',breakpoints:true},
  // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (one function body).
  {idx:12870,version:'7',when:1795495009470,tag:'9470_contract_list_candidate_rows',breakpoints:true},
+ // 15 Dec 2026 (f9b437f4 revision 3) — "Malaysian Permanent Resident" for SOCSO and EIS (one defaulted boolean, its backfill, the ESS insert baseline). No company or tenant key.
+ {idx:12980,version:'7',when:1795495009580,tag:'9580_socso_eis_permanent_resident',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

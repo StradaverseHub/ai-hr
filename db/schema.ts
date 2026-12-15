@@ -3554,6 +3554,11 @@ export const employeeStatutoryMy = pgTable(
     // non-citizen: entered before age 55 (and under 60 today) ⇒ First Category, else Second. NULL = not recorded; the
     // payroll load then estimates it from the employment's Group Join Date (hired_on) and a payroll check lists it.
     perkesoFirstRegisteredOn: date('perkeso_first_registered_on'),
+    // Board f9b437f4 revision 3 (migration 9580) — "Malaysian Permanent Resident" on the SOCSO & EIS card. SOCSO and EIS
+    // on Auto decide Malaysian or Non-Malaysian from person.nationality only (EPF citizenship stays EPF's); this tick makes
+    // a non-Malaysian Nationality calculate as a Malaysian. Read only when the Nationality is filled in and not Malaysian.
+    // Backfilled once from epf_citizenship = 'pr' with a non-Malaysian Nationality; no later coupling to epf_citizenship.
+    socsoEisPermanentResident: boolean('socso_eis_permanent_resident').notNull().default(false),
     // SOCSO & EIS statutory controls (item 5a461b99). subject_to_* gate whether a scheme is contributed at
     // all; employer_bears_* keep the scheme computed + reported in full but fund the EMPLOYEE share from
     // employer cost instead of deducting it from net pay. subject_to_skbbk defaults false for NEW rows
