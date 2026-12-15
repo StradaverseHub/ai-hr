@@ -37,6 +37,7 @@ import {
   dependentPanelOf,
 } from '@/lib/dependent-vocabulary';
 import { PersonnelField } from '@/components/personnel-field';
+import { ChoiceSelect, legacyChoice } from '@/components/ui/choice-select';
 import { personnelInput, personnelControl, personnelDisplay, personnelFormLabel, personnelFormChoices } from '@/lib/personnel-form-contract';
 import type { EmployeeDraftFamilyMember } from '@/lib/employee-draft-schema';
 
@@ -329,10 +330,8 @@ function MemberFields({
    * ProfileOptionSelect: the legacy row sits directly under the placeholder.
    */
   const storedCountry = (value.studyCountry ?? '').trim();
-  const countryChoices =
-    storedCountry !== '' && !countryOptions.some((o) => o.value === storedCountry)
-      ? [{ value: storedCountry, label: `${storedCountry} ${tDetail('optionLegacySuffix')}` }, ...countryOptions]
-      : countryOptions;
+  // 9d152a92 — the legacy row is passed apart from the catalogue so it is shown (same place) but not counted.
+  const countryLegacy = legacyChoice(storedCountry, countryOptions, (stored) => `${stored} ${tDetail('optionLegacySuffix')}`);
   const ro = readOnly ? { disabled: true } : {};
   const box = `${inputCls}${readOnly ? ' bg-muted/50' : ''}`;
 
@@ -387,14 +386,11 @@ function MemberFields({
 
   const genderField = (
     <PersonnelField fieldId={FAMILY_FORM_IDS.gender} mode="draft">
-      <select {...personnelControl(FAMILY_FORM_IDS.gender, 'draft')} className={box} value={value.gender ?? ''} onChange={(e) => onChange({ gender: e.target.value })} {...ro}>
-        <option value="">{t('genderUnset')}</option>
-        {personnelFormChoices(FAMILY_FORM_IDS.gender).map((g) => (
-          <option key={g.value} value={g.value}>
-            {tRoot(g.labelKey)}
-          </option>
-        ))}
-      </select>
+      {/* 9d152a92 — every list in this dialog follows the 5-choice rule: fewer than 5 choices is a plain select,
+          5 or more opens with a search box. */}
+      <ChoiceSelect {...personnelControl(FAMILY_FORM_IDS.gender, 'draft')} className={box} value={value.gender ?? ''} onChange={(next) => onChange({ gender: next })} {...ro}
+        blank={t('genderUnset')}
+        options={personnelFormChoices(FAMILY_FORM_IDS.gender).map((g) => ({ value: g.value, label: tRoot(g.labelKey) }))} />
     </PersonnelField>
   );
 
@@ -406,19 +402,14 @@ function MemberFields({
     <div className="space-y-4">
       <div className={grid}>
         <PersonnelField fieldId={FAMILY_FORM_IDS.relationship} mode="draft">
-          <select {...personnelControl(FAMILY_FORM_IDS.relationship, 'draft')}
+          <ChoiceSelect {...personnelControl(FAMILY_FORM_IDS.relationship, 'draft')}
             className={box}
             value={rel}
-            onChange={(e) => onChange({ relationship: e.target.value })}
+            onChange={(next) => onChange({ relationship: next })}
             {...ro}
-          >
-            <option value="">{t('relationshipPlaceholder')}</option>
-            {relationshipOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+            blank={t('relationshipPlaceholder')}
+            options={relationshipOptions.map((o) => ({ value: o.value, label: o.label }))}
+          />
         </PersonnelField>
       </div>
 
@@ -445,19 +436,15 @@ function MemberFields({
               {text('schoolName')}
               {text('studyLevel')}
               <PersonnelField fieldId={FAMILY_FORM_IDS.studyCountry} mode="draft">
-                <select {...personnelControl(FAMILY_FORM_IDS.studyCountry, 'draft')}
+                <ChoiceSelect {...personnelControl(FAMILY_FORM_IDS.studyCountry, 'draft')}
                   className={box}
                   value={value.studyCountry ?? ''}
-                  onChange={(e) => onChange({ studyCountry: e.target.value })}
+                  onChange={(next) => onChange({ studyCountry: next })}
                   {...ro}
-                >
-                  <option value="">{t('genderUnset')}</option>
-                  {countryChoices.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+                  blank={t('genderUnset')}
+                  legacy={countryLegacy}
+                  options={countryOptions.map((o) => ({ value: o.value, label: o.label }))}
+                />
               </PersonnelField>
               <div className="flex items-end pb-1">{check('isStudent')}</div>
             </div>
@@ -477,30 +464,24 @@ function MemberFields({
             </legend>
             <div className={grid}>
               <PersonnelField fieldId={FAMILY_FORM_IDS.childReliefCategory} mode="draft">
-                <select {...personnelControl(FAMILY_FORM_IDS.childReliefCategory, 'draft')}
+                <ChoiceSelect {...personnelControl(FAMILY_FORM_IDS.childReliefCategory, 'draft')}
                   className={box}
                   value={value.childReliefCategory ?? ''}
-                  onChange={(e) => onChange({ childReliefCategory: e.target.value })}
+                  onChange={(next) => onChange({ childReliefCategory: next })}
                   {...ro}
-                >
-                  <option value="">{t('childReliefCategoryUnset')}</option>
-                  {personnelFormChoices(FAMILY_FORM_IDS.childReliefCategory).map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {tRoot(c.labelKey)}
-                    </option>
-                  ))}
-                </select>
+                  blank={t('childReliefCategoryUnset')}
+                  options={personnelFormChoices(FAMILY_FORM_IDS.childReliefCategory).map((c) => ({ value: c.value, label: tRoot(c.labelKey) }))}
+                />
               </PersonnelField>
               <PersonnelField fieldId={FAMILY_FORM_IDS.childReliefPercentage} mode="draft">
-                <select {...personnelControl(FAMILY_FORM_IDS.childReliefPercentage, 'draft')}
+                <ChoiceSelect {...personnelControl(FAMILY_FORM_IDS.childReliefPercentage, 'draft')}
                   className={box}
                   value={value.childReliefPercentage ?? ''}
-                  onChange={(e) => onChange({ childReliefPercentage: e.target.value })}
+                  onChange={(next) => onChange({ childReliefPercentage: next })}
                   {...ro}
-                >
-                  <option value="">{t('childReliefCategoryUnset')}</option>
-                  {personnelFormChoices(FAMILY_FORM_IDS.childReliefPercentage).map(choice=><option key={choice.value} value={choice.value}>{tRoot(choice.labelKey)}</option>)}
-                </select>
+                  blank={t('childReliefCategoryUnset')}
+                  options={personnelFormChoices(FAMILY_FORM_IDS.childReliefPercentage).map(choice=>({value:choice.value,label:tRoot(choice.labelKey)}))}
+                />
               </PersonnelField>
               <PersonnelField fieldId={FAMILY_FORM_IDS.age} mode="draft">
                 <input {...personnelDisplay(FAMILY_FORM_IDS.age)} readOnly disabled value={childAgeYears(value.dateOfBirth) ?? '—'} className={`${inputCls} bg-muted/50`} />
@@ -525,19 +506,14 @@ function MemberFields({
             <>
               {date('marriageDate')}
               <PersonnelField fieldId={FAMILY_FORM_IDS.marriageStatus} mode="draft">
-                <select {...personnelControl(FAMILY_FORM_IDS.marriageStatus, 'draft')}
+                <ChoiceSelect {...personnelControl(FAMILY_FORM_IDS.marriageStatus, 'draft')}
                   className={box}
                   value={value.marriageStatus ?? ''}
-                  onChange={(e) => onChange({ marriageStatus: e.target.value })}
+                  onChange={(next) => onChange({ marriageStatus: next })}
                   {...ro}
-                >
-                  <option value="">{t('genderUnset')}</option>
-                  {personnelFormChoices(FAMILY_FORM_IDS.marriageStatus).map((m) => (
-                    <option key={m.value} value={m.value}>
-                      {tRoot(m.labelKey)}
-                    </option>
-                  ))}
-                </select>
+                  blank={t('genderUnset')}
+                  options={personnelFormChoices(FAMILY_FORM_IDS.marriageStatus).map((m) => ({ value: m.value, label: tRoot(m.labelKey) }))}
+                />
               </PersonnelField>
               {text('occupation')}
               {text('companyName')}
