@@ -27,6 +27,7 @@ import { useTranslations } from 'next-intl';
 import { employeeUploadErrorMessage } from '@/lib/employee-import-upload-errors';
 import { UploadCloud } from 'lucide-react';
 import { Button, Card, Field, inputCls } from '@/components/ui';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import { DownloadTemplate } from '@/components/download-template';
 import { employeeTemplate } from '@/lib/import-template';
 import { IMPORT_COLUMNS, type ImportPreview, type ImportResult } from '@/lib/import-schema';
@@ -557,21 +558,17 @@ unknownSheet:t('headerAssistance.unknownSheet'),aiTitle:t('headerAssistance.aiTi
         <fieldset disabled={committing||evaluationStatus.blocked} className="min-w-0 space-y-4">
         <div className="sm:max-w-[260px]">
           <Field label={t('targetCompany')}>
-            <select
+            {/* 9d152a92 — the 5-choice rule: a search box once 5 or more companies are offered. */}
+            <ChoiceSelect
               className={inputCls}
               value={companyId}
-              onChange={(e) => {
+              onChange={(next) => {
                 if (commitPending.current) return;
-                setCompanyId(e.target.value);setSourceEpoch(value=>value+1);setGuidedUsed(false);manualCorrection.current=false;originalSourceFingerprint.current=null;headerAssistanceAnnotation.current=null;setWorkbookReview(null);setPreparationReview(null);setLocalEvidence([]);
+                setCompanyId(next);setSourceEpoch(value=>value+1);setGuidedUsed(false);manualCorrection.current=false;originalSourceFingerprint.current=null;headerAssistanceAnnotation.current=null;setWorkbookReview(null);setPreparationReview(null);setLocalEvidence([]);
                 reset();
               }}
-            >
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              options={companies.map((c) => ({ value: c.id, label: c.name }))}
+            />
           </Field>
         </div>
 
