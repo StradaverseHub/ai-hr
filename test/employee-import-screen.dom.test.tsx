@@ -124,7 +124,8 @@ describe('9d152a92 · the target company picker follows the 5-choice rule', () =
         reference={{ departments: ['Finance'], positions: ['Executive'], costCenters: ['CC1'], states: ['Selangor'], countries: ['Malaysia'], nationalities: ['Malaysian'], relationships: ['Spouse'], familyRelationships: ['spouse', 'child'] }}
       />,
     );
-    const picker = screen.getByRole('button', { name: /Fictional Company A/ });
+    // The closed picker shows the default company; its trigger is the control a person presses.
+    const picker = screen.getByText('Fictional Company A', { selector: 'button[aria-haspopup="listbox"] span' }).closest('button')!;
     expect(isSearchableChoice(picker)).toBe(true);
     pickOption(picker, 'Fictional Company E');
     expect(picker).toHaveTextContent('Fictional Company E');

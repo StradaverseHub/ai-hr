@@ -127,7 +127,7 @@ const activate = () => screen.getByRole('button', { name: en.people.wizard.activ
  * value is read from what the closed trigger shows (or from what Save stores).
  */
 const pick = async (control: HTMLElement | string, label: string) => {
-  await act(async () => { pickOption(control, label); });
+  pickOption(control, label); await act(async () => {});
 };
 /** The record's words for an EPF category value, from the independently declared UI contract. */
 const epfLabel = (d: Msgs['people']['detail'], value: string) =>

@@ -180,7 +180,7 @@ it.each(['manual', 'auto_table'] as const)('live %s category changes agree with 
   const category = screen.getByRole('button', { name: D.taxCategoryLabel });
   expect(isSearchableChoice(category)).toBe(true);
   expect(document.querySelectorAll('input[type="hidden"][name="taxCircumstance"]')).toHaveLength(1);
-  const pick = async (label: string) => { await act(async () => { pickOption('taxCircumstance', label); }); };
+  const pick = async (label: string) => { pickOption('taxCircumstance', label); await act(async () => {}); };
   const numericFields = document.querySelectorAll<HTMLInputElement>('input[name="taxCategory"]');
   expect(numericFields, 'exactly one field posts the stable numeric category').toHaveLength(1);
   const numeric = numericFields[0];

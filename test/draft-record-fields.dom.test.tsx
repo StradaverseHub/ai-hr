@@ -304,7 +304,7 @@ describe('Bank & Statutory — the EPF category, the employer-bears switches, th
     // The UI keeps manual percentage and legacy top-up distinct even though other categories share
     // persisted calculation modes. 'manual_fixed' is retired and offered on neither screen.
     expect(choiceLabels(epf)).toEqual(EXPECTED_EPF_UI_CHOICES.map((choice) => detail[choice.message]));
-    await act(async () => { pickOption(epf, detail.epfModeSemiAuto); });
+    pickOption(epf, detail.epfModeSemiAuto); await act(async () => {});
     await save();
     expect(savedData().statutory?.epfMode).toBe('semi_auto');
   });

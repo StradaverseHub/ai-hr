@@ -46,9 +46,9 @@ function relationshipLabel(locale:keyof typeof catalogues,value:string){
  const choice=personnelFieldChoices(field).find(option=>option.value===value)!;
  return root.has(choice.labelKey)?root(choice.labelKey):value;
 }
-/** A searchable pick re-renders the posted value; the panels follow it, so the pick is awaited inside act. */
+/** A searchable pick (each event already wrapped in act by Testing Library), then the panels' follow-up effects settle. */
 async function pickRelationship(form:HTMLFormElement,locale:keyof typeof catalogues,value:string){
- await act(async()=>{pickOption('relationship',relationshipLabel(locale,value),form);});
+ pickOption('relationship',relationshipLabel(locale,value),form); await act(async () => {});
 }
 describe('bounded Workforce Family relationship forms',()=>{
  it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('submits only effective relationship values with one value per field in %s',async locale=>{

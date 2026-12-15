@@ -100,7 +100,7 @@ describe('5e204d56 manual EPF percentages',()=>{
   const employee=document.querySelector<HTMLInputElement>('input[name="epfEmployeeRate"]')!;
   expect(employee.min).toBe('0');expect(employee.max).toBe('100');
   expect(screen.getByText(en.people.detail.epfTopupLegacyHint)).toBeVisible();
-  await act(async()=>{pickOption('epfMode',en.people.detail.epfModeManualPercentage);});
+  pickOption('epfMode',en.people.detail.epfModeManualPercentage); await act(async () => {});
   expect(choiceValue('epfMode')).toBe('manual_percentage');
   expect(screen.queryByRole('checkbox')).toBeNull();
   expect(document.querySelector('[name="epfManualPercentageAdoptionConfirmed"]')).toBeNull();

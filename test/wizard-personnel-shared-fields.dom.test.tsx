@@ -135,7 +135,7 @@ describe('group 1 — the two screens offer the SAME genders and marital statuse
       />,
     );
     await userEvent.selectOptions(screen.getByLabelText('Gender'), 'undisclosed');
-    await act(async () => { pickOption(screen.getByLabelText('Marital status'), 'Divorced'); });
+    pickOption(screen.getByLabelText('Marital status'), 'Divorced'); await act(async () => {});
     expect(seen).toEqual(['gender=undisclosed', 'marital=divorced']);
   });
 });
@@ -455,7 +455,7 @@ describe('group 5 — the two screens offer the SAME bank catalog', () => {
         onChange={(p) => patches.push(p)}
       />,
     );
-    await act(async () => { pickOption(screen.getByLabelText('Bank'), 'Public Bank'); });
+    pickOption(screen.getByLabelText('Bank'), 'Public Bank'); await act(async () => {});
     await userEvent.type(screen.getByLabelText('Bank account'), '7');
     expect(patches).toEqual([{ bankName: 'Public Bank' }, { bankAccountNo: '7' }]);
   });

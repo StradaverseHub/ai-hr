@@ -72,7 +72,9 @@ describe('the review of a correction that replaces earlier ones',()=>{
   actions.context.mockResolvedValue(context);actions.preview.mockResolvedValue(preview);
   render(<NextIntlClientProvider locale="en" messages={en}><HireCorrectionModes employmentId={preview.employmentId}><p>Existing correction form</p></HireCorrectionModes></NextIntlClientProvider>);
   fireEvent.click(screen.getByRole('radio',{name:en.people.informationCorrection.title}));
-  const company=await screen.findByLabelText(en.people.informationCorrection.fields.companyId);
+  // The caption labels the picker's trigger (and its required proxy); the trigger is what a person presses.
+  const company=(await screen.findAllByLabelText(en.people.informationCorrection.fields.companyId)).find(element=>element.tagName==='BUTTON')!;
+  expect(company).toHaveTextContent('GAMMA · Gamma Fictional Sdn Bhd');
   expect(isSearchableChoice(company)).toBe(true);
   pickOption(company,'ALPHA · Alpha Fictional Sdn Bhd');
   fireEvent.change(screen.getByLabelText(en.people.informationCorrection.reason),{target:{value:preview.reason}});

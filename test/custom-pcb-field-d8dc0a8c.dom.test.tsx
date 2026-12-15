@@ -29,7 +29,7 @@ const wrap = (node: ReactNode, messages: typeof en = en, locale = 'en') =>
 const STANDARD = [d.taxResidencyResident, d.taxResidencyNonResident, d.taxResidencyRep, d.taxResidencyKnowledgeWorker, d.taxResidencyCSuite];
 /** A pick re-renders the custom number box, so it is awaited inside act. */
 const pick = async (target: string | Element, label: string, scope: ParentNode = document) => {
-  await act(async () => { pickOption(target, label, scope); });
+  pickOption(target, label, scope); await act(async () => {});
 };
 const posted = (container: HTMLElement) => [...container.querySelectorAll('input[name="customPcbValue"]')] as HTMLInputElement[];
 

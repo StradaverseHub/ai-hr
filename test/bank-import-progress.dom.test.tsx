@@ -15,7 +15,9 @@ describe('background import progress',()=>{
   const jobs:Progress[]=['first','second','third','fourth','fifth'].map((name,i)=>({...job,id:`1111111${i}-1111-4111-8111-111111111111`,sourceName:`${name}.csv`,state:'ready',processed:0,saved:0}));
   const fetch=vi.fn((url:string)=>response(url.endsWith('/jobs')?{jobs}:{job:jobs.find(v=>url.includes(v.id))??jobs[0],rows:[]}));vi.stubGlobal('fetch',fetch);view();
   expect(await screen.findByRole('heading',{name:'first.csv'})).toBeVisible();
-  const picker=screen.getByRole('button',{name:/first\.csv/});
+  // The trigger is named by its field label and shows the import on screen.
+  const picker=screen.getByRole('button',{name:'Recent imports'});
+  expect(picker).toHaveTextContent('first.csv');
   expect(isSearchableChoice(picker)).toBe(true);
   pickOption(picker,/^fourth\.csv · /);
   expect(await screen.findByRole('heading',{name:'fourth.csv'})).toBeVisible();

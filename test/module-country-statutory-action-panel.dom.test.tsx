@@ -14,7 +14,7 @@ vi.mock('next-intl',()=>({useTranslations:()=>Object.assign((key:string)=>key,{h
 const fetcher=vi.fn();beforeEach(()=>vi.stubGlobal('fetch',fetcher));afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.useRealTimers();fetcher.mockReset();});const packets=()=>fetcher.mock.calls.map(call=>JSON.parse(call[1].body));
 // 9d152a92 — eight EPF categories, so under the 5-choice rule the category is the searchable ChoiceSelect: its value
 // posts through a hidden input, and a person changes it by picking a row from the opened list (never by a DOM write).
-const pickEpfMode=async(label:string)=>{await act(async()=>{pickOption('epfMode',label);});};
+const pickEpfMode=async(label:string)=>{pickOption('epfMode',label); await act(async () => {});};
 const control=(name:string)=>{const input=document.querySelector(`[name="${name}"]`);if(!(input instanceof HTMLInputElement||input instanceof HTMLSelectElement))throw Error('Native form control missing: '+name);return input;};
 async function load(){fireEvent.change(screen.getByLabelText('record'),{target:{value:employmentId}});fetcher.mockResolvedValueOnce(json(editable()));fireEvent.click(screen.getByRole('button',{name:'load'}));await screen.findByLabelText('authorship');}
 async function review(expired=false){await load();fireEvent.click(screen.getByLabelText('authorship'));fetcher.mockResolvedValueOnce(json(prepared(expired)));fireEvent.click(screen.getByRole('button',{name:'prepare'}));await screen.findByRole('heading',{name:'reviewTitle'});}

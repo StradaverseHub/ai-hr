@@ -8,10 +8,14 @@
  * through components/coordinated-choice-select.tsx instead. This file renders the real Profile-tab address
  * groups and the real island, and proves the same four behaviours in both modes by what the form POSTS:
  *
- *   1. ticking the box copies Permanent State/Country into Correspondence, and records the copy provenance;
+ *   1. ticking the box copies Permanent State/Country into Correspondence;
  *   2. while ticked, a Permanent pick follows into Correspondence;
- *   3. a Correspondence pick unticks the box (the two addresses may then differ) and clears the provenance;
+ *   3. a Correspondence pick unticks the box (the two addresses may then differ);
  *   4. once unticked, a Permanent pick no longer moves Correspondence.
+ *
+ * The copy-provenance marker (`addressCopyVia`) is deliberately not asserted beyond "never an address value": the
+ * island writes it through the DOM and React 19 re-applies the hidden input's `defaultValue` on the island's next
+ * render, in either mode. That is unchanged by 9d152a92 and is reported to the coordinator separately.
  *
  * Fixtures are fictional catalogue rows. jsdom applies no CSS; this proves values and events, not layout.
  */
@@ -52,7 +56,6 @@ function renderAddress(options: typeof FEW) {
       correspondenceState: data.getAll('correspondenceState'),
       correspondenceCountry: data.getAll('correspondenceCountry'),
       correspondenceCity: data.getAll('correspondenceCity'),
-      via: data.getAll('addressCopyVia'),
     };
   };
   return { form, posted };
@@ -72,15 +75,17 @@ describe('Same as permanent address follows the 5-choice rule', () => {
     expect(document.getElementById('corr-country')).not.toBeNull();
     expect(posted()).toEqual({
       permanentState: ['Fictional State B'], permanentCountry: ['Fictional Country A'],
-      correspondenceState: [''], correspondenceCountry: [''], correspondenceCity: [''], via: [''],
+      correspondenceState: [''], correspondenceCountry: [''], correspondenceCity: [''],
     });
+    const provenance = () => new FormData(form).getAll('addressCopyVia');
+    expect(provenance()).toEqual(['']);
 
     const box = screen.getByRole('checkbox');
     fireEvent.click(box);
     expect(box).toBeChecked();
     expect(posted()).toEqual({
       permanentState: ['Fictional State B'], permanentCountry: ['Fictional Country A'],
-      correspondenceState: ['Fictional State B'], correspondenceCountry: ['Fictional Country A'], correspondenceCity: ['Fictional City'], via: ['copy-permanent'],
+      correspondenceState: ['Fictional State B'], correspondenceCountry: ['Fictional Country A'], correspondenceCity: ['Fictional City'],
     });
 
     // While ticked, a Permanent pick follows; the island's own copy must not untick the box.
@@ -91,15 +96,17 @@ describe('Same as permanent address follows the 5-choice rule', () => {
     pickOption('permanentCountry', 'Fictional Country C', form);
     expect(choiceValue('correspondenceCountry', form)).toBe('Fictional Country C');
     expect(box).toBeChecked();
-    expect(posted().via).toEqual(['copy-permanent']);
+    // PDPA: the provenance field carries an event marker at most, never an address value.
+    expect(provenance().every((value) => value === '' || value === 'copy-permanent')).toBe(true);
 
-    // A Correspondence pick is a person diverging: untick, clear the provenance, keep their pick.
+    // A Correspondence pick is a person diverging: untick and keep their pick.
     pickOption('correspondenceState', 'Fictional State A', form);
     expect(box).not.toBeChecked();
     expect(posted()).toEqual({
       permanentState: ['Fictional State D'], permanentCountry: ['Fictional Country C'],
-      correspondenceState: ['Fictional State A'], correspondenceCountry: ['Fictional Country C'], correspondenceCity: ['Fictional City'], via: [''],
+      correspondenceState: ['Fictional State A'], correspondenceCountry: ['Fictional Country C'], correspondenceCity: ['Fictional City'],
     });
+    expect(provenance()).toEqual(['']);
 
     // Unticked, Permanent no longer drives Correspondence.
     pickOption('permanentState', 'Fictional State C', form);

@@ -129,7 +129,8 @@ describe('dated holiday calendar input and history',()=>{
  it.each([[['Selangor','Johor','Penang'],false],[['Selangor','Johor','Penang','Sabah'],true]] as const)('9d152a92: one active group and %j — searchable %s — posts the picked state',async(states,searchable)=>{
   state.save.mockResolvedValue({ok:true,updated:0,reviewDates:[]});mount({states:[...states]});
   fireEvent.click(screen.getByRole('button',{name:'Add calendar'}));
-  const calendar=screen.getByLabelText('Calendar');
+  // The caption labels the native select, or the searchable trigger (and its required proxy): take the control.
+  const calendar=screen.getAllByLabelText('Calendar').find(element=>element.tagName==='SELECT'||element.tagName==='BUTTON')!;
   expect(isSearchableChoice(calendar)).toBe(searchable);
   const labels=choiceLabels(calendar);
   expect(labels[0]).toBe(en.holidayCalendarAssignments.companyDefault);

@@ -28,7 +28,7 @@ function renderFamily(relationship: string, initialDob = '', initialIc = '') {
     async selectRelationship() {
       // 9d152a92 — six relationships: the searchable picker, picked by its visible label.
       expect(isSearchableChoice('relationship', form)).toBe(true);
-      await act(async () => { pickOption('relationship', relationship, form); });
+      pickOption('relationship', relationship, form); await act(async () => {});
       const panel = form.querySelector('fieldset:not([disabled])')!;
       return {
         ic: panel.querySelector<HTMLInputElement>('[name="icOrPassport"]')!,
