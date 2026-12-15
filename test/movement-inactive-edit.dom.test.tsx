@@ -9,6 +9,7 @@ import type {MovementCurrentValues} from '../app/admin/personnel/[employmentId]/
 import {PERSONNEL_FIELDS} from '../lib/personnel-field-registry';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import messages from '../messages/en.json';
+import {choiceValue} from './helpers/choice-select';
 vi.mock('../app/admin/personnel/[employmentId]/actions',()=>({createMovementEventAction:vi.fn(),editMovementEventAction:vi.fn()}));
 
 const current:MovementCurrentValues={companyId:'company-a',companyName:'Fictional A',departmentId:'department-a',positionId:null,businessUnitId:null,locationId:null,employmentType:'full_time',gradeId:null,managerEmploymentId:null,basicSalary:'3500.00',currency:'MYR',payMode:'monthly',paymentTerm:'monthly',orgDivision:null,employmentCategory:null,orgRegion:null,orgBranch:null,orgTeam:null,orgSection:null,orgLine:null,orgBase:null};
@@ -27,7 +28,7 @@ describe('an inactive custom Movement keeps its authorized Edit behavior metadat
   expect(screen.getByText(messages.people.detail.movement.detail.afterChanges)).toBeInTheDocument();
   expect(container.querySelector('select[name="kind"]')).toHaveValue(inactive.code);
   expect(screen.getByRole('option',{name:inactive.label})).toHaveValue(inactive.code);
-  expect(container.querySelector('input[type="hidden"][name="departmentId"]')).toHaveValue('department-a'); // de4294b2 — searchable Combobox
+  expect(choiceValue('departmentId',container)).toBe('department-a'); // 9d152a92 — one department: a plain select
   expect(container.querySelector('input[name="basicSalary"]')).toHaveValue(3500);
   expect(container.querySelector('select[name="companyId"]')).toBeNull();
   expect(screen.queryByRole('option',{name:'Other inactive type'})).toBeNull();
