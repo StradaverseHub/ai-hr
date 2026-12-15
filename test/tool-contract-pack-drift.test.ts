@@ -280,7 +280,10 @@ describe('the slice is additive',()=>{
  // types and refusals. Nothing else.
  const catalogue=(file:string)=>file.startsWith('core/tool-catalogue/');
  const checkpoint=(file:string)=>file.startsWith('core/checkpoint/');
- const own=(file:string)=>file.startsWith('core/tool-contract/')||catalogue(file)||checkpoint(file)||file==='packs/register-tools.ts'
+ // Slice S7: the card a mandate run waits on, answered on Today (core/agent-run/today.ts), confirms through the checkpoint
+ // with the registered contract the record names, as the chat's change cards do.
+ const todayCard=(file:string)=>file==='core/agent-run/today.ts';
+ const own=(file:string)=>file.startsWith('core/tool-contract/')||catalogue(file)||checkpoint(file)||todayCard(file)||file==='packs/register-tools.ts'
   ||packs.some(pack=>file==='packs/'+pack+'/tools.ts')||file==='packs/leave/changes.ts';
  it('nothing at run time imports the kernel, a tools file or the tools wiring, except the catalogue and the checkpoint',()=>{
   for(const boundary of tools){
@@ -297,7 +300,9 @@ describe('the slice is additive',()=>{
   const path=runImportRatchet({root,scan,boundary:'core/checkpoint',allowedImporters:checkpoint,allowlist:[]});
   // Slice S4: the agent runner prepares, commits and closes a mandate run's changes (core/agent-run/runner.ts) and digests
   // a run's input with the checkpoint's canonical JSON (core/agent-run/admit.ts).
-  expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/agent-run/admit.ts','core/agent-run/runner.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
+  // Slice S7: and Today's card of a mandate run (core/agent-run/today.ts), which opens, confirms and declines it.
+  expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/agent-run/admit.ts','core/agent-run/runner.ts',
+   'core/agent-run/today.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
   expect(readFileSync(root+'scripts/ai-retention-runner.ts','utf8').match(/core\/checkpoint\/[a-z-]+/g)).toEqual(['core/checkpoint/expiry']);
  });
  it('the catalogue\'s only run-time caller is the agent runner of slice S4',()=>{
