@@ -248,6 +248,9 @@ export type EmployeeDraftStatutory = {
   /** Board f9b437f4 — "Date first registered with PERKESO", YYYY-MM-DD or blank. Decides a foreign worker's Auto SOCSO
    *  category; blank (or absent, a draft saved before this field) lands as no date, and the payroll estimates it. */
   perkesoFirstRegisteredOn?: string;
+  /** Board f9b437f4 revision 3 — "Malaysian Permanent Resident", 'yes' | 'no' or blank. With a non-Malaysian Nationality,
+   *  SOCSO and EIS on Auto are calculated as for a Malaysian. Blank or absent (a draft saved before this field) is No. */
+  socsoEisPermanentResident?: string;
   /** LEGACY, kept so a draft saved before group 7 still opens and still creates the same employee.
    *  The wizard no longer writes it; completeEmployeeDraft maps 'no' forward to eisCategory 'none'. */
   eisEligible?: string;

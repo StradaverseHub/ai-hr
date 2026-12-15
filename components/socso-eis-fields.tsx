@@ -38,16 +38,29 @@
  * the Group Join Date and a payroll check lists them. It is OPT-IN (`perkesoFirstRegistered`): the Personnel card
  * and the Create Employee wizard render it; any other caller of this group keeps exactly the inputs it had.
  *
+ * Board f9b437f4 revision 3 — SOCSO and EIS on Auto decide Malaysian or Non-Malaysian from the NATIONALITY (Profile), not
+ * EPF citizenship. With `autoExplain` (OPT-IN, the Personnel card and the wizard; the reviewed AI statutory panel keeps
+ * exactly its inputs) the group also renders:
+ *   - "Malaysian Permanent Resident", only while the Nationality is filled in and not Malaysian (ticked, SOCSO and EIS
+ *     are calculated as for a Malaysian). In form mode a hidden `__present` marker tells the save the tick was on the
+ *     form, so an unticked box clears it and a form without it keeps the stored value;
+ *   - one "Auto: ..." line under each category while it is on Auto, from the SAME pack leaf the payroll reads
+ *     (`pack.statutory.socsoEisAuto`), so the card cannot say something the payroll does not do;
+ *   - the PERKESO date only for a non-Malaysian (it decides nothing for anyone else; hidden, it is not posted, so the
+ *     stored date is kept).
+ *
  * LABELS ARE READ WHERE THEY LIVE — `people.detail.*`, the Personnel card's own keys. The wizard's
  * `fields.socsoNumber` and `fields.eisEligible` are retired with this change. Checked first, per the trap
  * that nearly cost three keys in r159: `missingByTab` never returns either name, so the Review step's
  * computed t(`fields.${f}`) cannot ask for them.
  */
+import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { inputCls } from '@/components/ui';
 import { DateField } from '@/components/ui/date-field';
 import { PersonnelField } from '@/components/personnel-field';
-import { personnelControl,personnelInput,personnelFormChoices,personnelFormLabel } from '@/lib/personnel-form-contract';
+import { personnelControl,personnelInput,personnelFormChoices,personnelFormLabel,personnelPresence } from '@/lib/personnel-form-contract';
+import { fullYearsBetween } from '@/lib/hr-date';
 import { PERSONNEL_SOCSO_CATEGORIES,PERSONNEL_EIS_CATEGORIES } from '@/lib/personnel-choice-vocabulary';
 import { clientPackFor } from '@/localization/registry.client';
 
@@ -61,9 +74,13 @@ export type SocsoEisValue = {
   socsoCategory?: string | null;
   eisCategory?: string | null;
   perkesoFirstRegisteredOn?: string | null;
+  /** Board f9b437f4 revision 3 — "Malaysian Permanent Resident" (the wizard's draft holds 'yes' / 'no'). */
+  socsoEisPermanentResident?: boolean | string | null;
 };
 
 const PERKESO_FIRST_REGISTERED = 'bank_statutory.socso_eis_and_others_statutory.perkesofirstregisteredon';
+const PERMANENT_RESIDENT = 'bank_statutory.socso_eis_and_others_statutory.socsoeispermanentresident';
+const ticked = (v: boolean | string | null | undefined) => v === true || v === 'yes';
 
 type Common = {
   /** Drives the Malaysian-IC default for a blank number; both screens pass what they know. */
@@ -73,6 +90,10 @@ type Common = {
   country?: string | null;
   /** Board f9b437f4 — render "Date first registered with PERKESO" after the number (opt-in). */
   perkesoFirstRegistered?: boolean;
+  /** Board f9b437f4 revision 3 — the Permanent Resident tick and the "Auto: ..." lines (opt-in; see the header). The
+   *  facts the payroll reads besides this card's own: the date of birth, the employment's Group Join Date, and the day
+   *  the age is worked out on (today; the payroll uses the pay month's last day). */
+  autoExplain?: { dateOfBirth?: string | null; groupJoinDate?: string | null; asOf: string };
 };
 
 export function SocsoEisFields(
@@ -83,7 +104,7 @@ export function SocsoEisFields(
     | (Common & {
         mode: 'controlled';
         value: SocsoEisValue;
-        onChange: (patch: { socsoNumber?: string; socsoCategory?: string; eisCategory?: string; perkesoFirstRegisteredOn?: string }) => void;
+        onChange: (patch: { socsoNumber?: string; socsoCategory?: string; eisCategory?: string; perkesoFirstRegisteredOn?: string; socsoEisPermanentResident?: string }) => void;
       }),
 ) {
   const t = useTranslations('people.detail');
@@ -102,8 +123,56 @@ export function SocsoEisFields(
       nationality: props.nationality,
     }) ?? current.socsoNumber ?? '';
 
-  const socsoCat = current.socsoCategory ?? 'auto';
-  const eisCat = current.eisCategory ?? 'auto';
+  // Form mode keeps its inputs uncontrolled (the save reads FormData), but the Auto lines and the tick's effect follow
+  // what is chosen on screen, so the three choices that change them are mirrored here.
+  const [formSocsoCat, setFormSocsoCat] = useState(current.socsoCategory ?? 'auto');
+  const [formEisCat, setFormEisCat] = useState(current.eisCategory ?? 'auto');
+  const [formPr, setFormPr] = useState(ticked(current.socsoEisPermanentResident));
+  const socsoCat = props.mode === 'form' ? formSocsoCat : current.socsoCategory ?? 'auto';
+  const eisCat = props.mode === 'form' ? formEisCat : current.eisCategory ?? 'auto';
+  const permanentResident = props.mode === 'form' ? formPr : ticked(current.socsoEisPermanentResident);
+
+  // Board f9b437f4 revision 3 — what Auto does, from the pack leaf the payroll reads. Absent: no tick, no lines, and the
+  // PERKESO date shows exactly as `perkesoFirstRegistered` asks (the pre-revision-3 behaviour).
+  const dob = props.autoExplain?.dateOfBirth || null;
+  const age = dob && props.autoExplain ? fullYearsBetween(dob, props.autoExplain.asOf) : null;
+  const explain = props.autoExplain && pack?.statutory?.socsoEisAuto
+    ? pack.statutory.socsoEisAuto({
+        nationality: props.nationality, permanentResident,
+        age, dateOfBirth: dob, recordedEntryDate: current.perkesoFirstRegisteredOn || null,
+        groupJoinDate: props.autoExplain.groupJoinDate || null,
+      })
+    : null;
+  const prApplicable = !!explain && !!pack?.statutory?.socsoEisPermanentResidentApplicable?.(props.nationality);
+  const showPerkeso = !!props.perkesoFirstRegistered && (!explain || explain.residency.residency === 'foreign');
+  const nationalityText = (props.nationality ?? '').trim();
+  const lead = explain
+    ? explain.residency.basis === 'nationality_blank' ? t('socsoEisAutoBlank')
+      : explain.residency.residency === 'permanent_resident' ? t('socsoEisAutoPermanentResident')
+        : explain.residency.residency === 'foreign' ? t('socsoEisAutoForeign', { nationality: nationalityText })
+          : t('socsoEisAutoMalaysian')
+    : '';
+  // The blank-Nationality sentence already says "calculated as Malaysian": the outcome is added only when it is not the
+  // ordinary one (Second Category, or no EIS).
+  const withOutcome = (outcome: string, ordinary: boolean) =>
+    explain?.residency.basis === 'nationality_blank' && ordinary ? lead : t('socsoEisAutoLine', { lead, outcome });
+  const socsoLine = (() => {
+    if (!explain) return '';
+    const basis = explain.socso.basis;
+    const category = explain.socso.category;
+    if (!basis) return withOutcome(t(category === 2 ? 'socsoAutoSecondAge60' : 'socsoAutoFirst'), category === 1);
+    if (age != null && age >= 60) return withOutcome(t('socsoAutoSecondAge60'), false);
+    if (basis.entryAge == null) return withOutcome(t('socsoAutoSecondUnknown'), false);
+    const key = basis.entrySource === 'recorded'
+      ? category === 1 ? 'socsoAutoFirstRegistered' : 'socsoAutoSecondRegistered'
+      : category === 1 ? 'socsoAutoFirstEstimated' : 'socsoAutoSecondEstimated';
+    return withOutcome(t(key, { age: String(basis.entryAge) }), false);
+  })();
+  const eisLine = explain
+    ? withOutcome(t(explain.eisReason === null ? 'eisAutoApplies' : explain.eisReason === 'age_60_plus' ? 'eisAutoAge60' : 'eisAutoNotApplicable'), explain.eisReason === null)
+    : '';
+  const socsoLineId = useId();
+  const eisLineId = useId();
 
   return (
     <>
@@ -120,7 +189,30 @@ export function SocsoEisFields(
         )}
       </PersonnelField>
 
-      {props.perkesoFirstRegistered ? (
+      {prApplicable ? (
+        <div className="flex flex-col gap-1.5">
+          <label className="flex items-center gap-2 text-sm">
+            {props.mode === 'form' ? (
+              <>
+                <input {...personnelInput(PERMANENT_RESIDENT, mode)} defaultChecked={formPr} onChange={(e) => setFormPr(e.target.checked)} className="size-4 rounded" />
+                {/* Present only while the tick is on the form: an unticked box then clears it, and a form without it
+                    (a Malaysian or blank Nationality) keeps whatever is stored. */}
+                <input {...personnelPresence(PERMANENT_RESIDENT)} value="1" />
+              </>
+            ) : (
+              <input {...personnelInput(PERMANENT_RESIDENT, mode)}
+                checked={permanentResident}
+                onChange={(e) => props.onChange({ socsoEisPermanentResident: e.target.checked ? 'yes' : 'no' })}
+                className="size-4 rounded"
+              />
+            )}
+            {label(PERMANENT_RESIDENT)}
+          </label>
+          <p className="text-xs text-muted-foreground">{t('socsoEisPermanentResidentHint')}</p>
+        </div>
+      ) : null}
+
+      {showPerkeso ? (
         <PersonnelField fieldId={PERKESO_FIRST_REGISTERED} mode={mode}>
           {props.mode === 'form' ? (
             // r422: the profile draws every date as DD-MMM-YYYY; the native input inside still posts yyyy-mm-dd.
@@ -137,9 +229,11 @@ export function SocsoEisFields(
         </PersonnelField>
       ) : null}
 
+      <div className="flex flex-col gap-1">
       <PersonnelField fieldId="bank_statutory.socso_eis_and_others_statutory.socsocategory" mode={mode}>
         {props.mode === 'form' ? (
-          <select {...personnelControl('bank_statutory.socso_eis_and_others_statutory.socsocategory',mode)} defaultValue={socsoCat} title={t('socsoCategoryHint')} className={inputCls}>
+          <select {...personnelControl('bank_statutory.socso_eis_and_others_statutory.socsocategory',mode)} defaultValue={socsoCat} onChange={(e) => setFormSocsoCat(e.target.value)} title={t('socsoCategoryHint')} className={inputCls}
+            aria-describedby={explain && socsoCat === 'auto' ? socsoLineId : undefined}>
             {personnelFormChoices('bank_statutory.socso_eis_and_others_statutory.socsocategory').map(({value:c,labelKey}) => (
               <option key={c} value={c}>
                 {t(labelKey.slice(14))}
@@ -153,6 +247,7 @@ export function SocsoEisFields(
             title={t('socsoCategoryHint')}
             className={inputCls}
             aria-label={label('bank_statutory.socso_eis_and_others_statutory.socsocategory')}
+            aria-describedby={explain && socsoCat === 'auto' ? socsoLineId : undefined}
           >
             {personnelFormChoices('bank_statutory.socso_eis_and_others_statutory.socsocategory').map(({value:c,labelKey}) => (
               <option key={c} value={c}>
@@ -163,9 +258,14 @@ export function SocsoEisFields(
         )}
       </PersonnelField>
 
+      {explain && socsoCat === 'auto' ? <p id={socsoLineId} className="text-xs text-muted-foreground" data-testid="socso-auto-line">{socsoLine}</p> : null}
+      </div>
+
+      <div className="flex flex-col gap-1">
       <PersonnelField fieldId="bank_statutory.socso_eis_and_others_statutory.eiscategory" mode={mode}>
         {props.mode === 'form' ? (
-          <select {...personnelControl('bank_statutory.socso_eis_and_others_statutory.eiscategory',mode)} defaultValue={eisCat} title={t('eisCategoryHint')} className={inputCls}>
+          <select {...personnelControl('bank_statutory.socso_eis_and_others_statutory.eiscategory',mode)} defaultValue={eisCat} onChange={(e) => setFormEisCat(e.target.value)} title={t('eisCategoryHint')} className={inputCls}
+            aria-describedby={explain && eisCat === 'auto' ? eisLineId : undefined}>
             {personnelFormChoices('bank_statutory.socso_eis_and_others_statutory.eiscategory').map(({value:c,labelKey}) => (
               <option key={c} value={c}>
                 {t(labelKey.slice(14))}
@@ -179,6 +279,7 @@ export function SocsoEisFields(
             title={t('eisCategoryHint')}
             className={inputCls}
             aria-label={label('bank_statutory.socso_eis_and_others_statutory.eiscategory')}
+            aria-describedby={explain && eisCat === 'auto' ? eisLineId : undefined}
           >
             {personnelFormChoices('bank_statutory.socso_eis_and_others_statutory.eiscategory').map(({value:c,labelKey}) => (
               <option key={c} value={c}>
@@ -188,6 +289,8 @@ export function SocsoEisFields(
           </select>
         )}
       </PersonnelField>
+      {explain && eisCat === 'auto' ? <p id={eisLineId} className="text-xs text-muted-foreground" data-testid="eis-auto-line">{eisLine}</p> : null}
+      </div>
     </>
   );
 }

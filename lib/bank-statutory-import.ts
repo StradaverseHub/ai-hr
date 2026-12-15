@@ -30,7 +30,7 @@ export const REGISTRATION_COLUMNS=['epf_number','socso_number'] as const;
 export const TAX_COLUMNS=['tax_number','tax_category','tax_circumstance','tax_residency','disabled_individual','disabled_spouse','child_relief_mode','num_children','employer_bears_tax'] as const;
 export const CHILD_RELIEF_GRID_FIELDS=STATUTORY_WRITER_FIELDS.filter(field=>field.childReliefCell);
 export const CHILD_RELIEF_GRID_COLUMNS:readonly string[]=CHILD_RELIEF_GRID_FIELDS.map(column);
-export const STATUTORY_ROW_COLUMNS=['epf_citizenship','epf_category','epf_employee_rate','epf_employer_rate','epf_employee_amount','epf_employer_amount','epf_manual_reason','employer_bears_epf','perkeso_first_registered_on','socso_category','eis_category','subject_to_skbbk','employer_bears_socso','employer_bears_eis','employer_bears_skbbk'] as const;
+export const STATUTORY_ROW_COLUMNS=['epf_citizenship','epf_category','epf_employee_rate','epf_employer_rate','epf_employee_amount','epf_employer_amount','epf_manual_reason','employer_bears_epf','perkeso_first_registered_on','socso_eis_permanent_resident','socso_category','eis_category','subject_to_skbbk','employer_bears_socso','employer_bears_eis','employer_bears_skbbk'] as const;
 export const OTHERS_COLUMNS=['subject_to_hrdf'] as const;
 /** Every column whose value is recorded in import history and compared by revert, in tab order. */
 export const BANK_STATUTORY_STATE_COLUMNS:readonly string[]=[...BANK_COLUMNS,...REGISTRATION_COLUMNS,...STATUTORY_ROW_COLUMNS,...OTHERS_COLUMNS,...TAX_COLUMNS,...CHILD_RELIEF_GRID_COLUMNS,'payment_method'];
@@ -120,6 +120,8 @@ export function bankStatutoryStateFrom(row:Record<string,unknown>|null,extra:{ta
  state.epf_manual_reason=str(s.epfManualReason);
  for(const [c,k] of [['employer_bears_epf','employerBearsEpf'],['subject_to_skbbk','subjectToSkbbk'],['employer_bears_socso','employerBearsSocso'],['employer_bears_eis','employerBearsEis'],['employer_bears_skbbk','employerBearsSkbbk'],['disabled_individual','disabledIndividual'],['disabled_spouse','disabledSpouse'],['employer_bears_tax','employerBearsTax']] as const)state[c]=yn(s[k]);
  state.perkeso_first_registered_on=str(s.perkesoFirstRegisteredOn);
+ // Board f9b437f4 revision 3 — "Malaysian Permanent Resident" (Yes/No; No for a row without the tick).
+ state.socso_eis_permanent_resident=yn(s.socsoEisPermanentResident);
  state.socso_category=str(s.socsoCategory??(row?'auto':''));state.eis_category=str(s.eisCategory??(row?'auto':''));
  state.subject_to_hrdf=s.subjectToHrdf===true?'yes':s.subjectToHrdf===false?'no':'default';
  state.tax_number=str(s.taxNumber);state.tax_category=row?str(s.taxCategory??1):'';state.tax_circumstance=str(s.taxCircumstance);
