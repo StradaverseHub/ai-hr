@@ -93,6 +93,13 @@ describe('Alliance SOCSO / PERKESO text file with SKBBK (November 2026 layout)',
       .toEqual(['00000000008900', '201901012345', '15012027', 'B', '00000000400000', '00000000001000']);
     expect(file).toMatchObject({recordCount: 2, totalCents: 12140, filename: 'SCEF_20270215001.txt'});
   });
+  // Owner decision 15 December 2026: the guide's M (died) is written; every other leaving stays H.
+  it('writes M with the date for a death in the month and H for any other leaving, at status position 233', () => {
+    const base = socso().rows[0], at = (line: string, start: number, end: number) => line.slice(start - 1, end - 1);
+    const lines = buildAllianceSocsoFile(socso({rows: [{...base, key: 'E006', change: {status: 'M', date: '2027-01-09'}}, {...base, key: 'E007', change: {status: 'H', date: '2027-01-20'}}]}))
+      .content.split('\r\n');
+    expect(lines.slice(1, 3).map(line => [at(line, 225, 233), at(line, 233, 234), line.length])).toEqual([['09012027', 'M', 273], ['20012027', 'H', 273]]);
+  });
   it('refuses an employee without a Malaysian new IC by name, a month with no recorded wage, and a change outside the month', () => {
     const base = socso().rows[0];
     expect(problemsOf(() => buildAllianceSocsoFile(socso({rows: [
@@ -129,6 +136,12 @@ describe('Alliance EIS / SIP text file (12-digit employer reference)', () => {
     ]);
     expect(lines.map(line => line.length)).toEqual([9, 245, 245, 22]);
     expect(file).toMatchObject({recordCount: 2, totalCents: 1660, filename: 'SEIS_20270215002.txt'});
+  });
+  it('writes M with the date for a death in the month and H for any other leaving, at status position 233', () => {
+    const base = eis().rows[0], at = (line: string, start: number, end: number) => line.slice(start - 1, end - 1);
+    const lines = buildAllianceEisFile(eis({rows: [{...base, key: 'E006', change: {status: 'M', date: '2027-01-09'}}, {...base, key: 'E007', change: {status: 'H', date: '2027-01-20'}}]}))
+      .content.split('\r\n');
+    expect(lines.slice(1, 3).map(line => [at(line, 225, 233), at(line, 233, 234), line.length])).toEqual([['09012027', 'M', 245], ['20012027', 'H', 245]]);
   });
   it('refuses an employee with only a passport, by name', () => {
     expect(problemsOf(() => buildAllianceEisFile(eis({rows: [{...eis().rows[0], key: 'E003', name: 'FICTIONAL VISITOR', identity: '', oldIdentity: ''}]}))))
