@@ -423,6 +423,9 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — agents, agent mandates and agent runs. The run's company is a
  // nominal id with no key; the mandate's agent key is (tenant_id, agent_id), so no company/tenant key changes.
  {idx:12920,version:'7',when:1795495009520,tag:'9520_ai_agent_runs',breakpoints:true},
+ // 15 Dec 2026 (AI-native follow-up, provisional 9530) — one owner-only function body (the AI control context's company
+ // scope) replaced in place; no table, key or grant changes.
+ {idx:12930,version:'7',when:1795495009530,tag:'9530_control_context_visible_check_once',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

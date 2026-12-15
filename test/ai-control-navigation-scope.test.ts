@@ -31,15 +31,17 @@ it('keeps the full native pause-policy audience with bounded visibility candidat
  // 7db757ef9 (installed as 4338) moved the unchanged company-policy discovery statement into the
  // shared policy-facts owner; the legacy command entry point now only locks and delegates to it.
  // Swapping that owner's statement therefore still governs the actual native pause audience.
+ // 9530 moved the visibility check into the materialized visible set (once per visible employment, whatever plan a
+ // connection keeps); the audiences below compare it with the original per-row statement.
  const [legacy]=await owner.client<{ddl:string}[]>`select pg_get_functiondef('app._ai_control_context_for_purpose(text,boolean,boolean)'::regprocedure)as ddl`;
  expect(legacy.ddl).toContain('FROM app._ai_control_context_policy_facts(wanted_feature,forced_pause,pause_only) f;');
  expect(legacy.ddl).not.toContain('INTO company_ids');
  const [installed]=await owner.client<{ddl:string;attributes:Record<string,unknown>}[]>`select pg_get_functiondef(oid)as ddl,to_jsonb(p)-'prosrc' as attributes from pg_proc p where oid='app._ai_control_context_policy_facts(text,boolean,boolean)'::regprocedure`;
  const statement="SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}') INTO company_ids FROM company c WHERE c.tenant_id=tid AND(app.is_admin_for(c.id) OR EXISTS(SELECT 1 FROM employment e WHERE e.tenant_id=tid AND e.company_id=c.id AND app.can_see_employment(e.id)));";
- const optimized=`WITH navigation_visible AS MATERIALIZED(SELECT unnest(app.visible_employment_ids())AS id)
+ const optimized=`WITH navigation_visible AS MATERIALIZED(SELECT v.id FROM unnest(app.visible_employment_ids()) v(id) WHERE app.can_see_employment(v.id))
  SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}') INTO company_ids FROM company c WHERE c.tenant_id=tid
  AND(app.is_admin_for(c.id) OR EXISTS(SELECT 1 FROM employment e JOIN navigation_visible v ON v.id=e.id
- WHERE e.tenant_id=tid AND e.company_id=c.id AND app.can_see_employment(e.id)));`;
+ WHERE e.tenant_id=tid AND e.company_id=c.id));`;
  expect(installed.ddl).toContain(optimized);
  const original={...installed,ddl:installed.ddl.replace(optimized,statement)},candidate=installed.ddl;
  const check=(ctx:SessionContext)=>withTenant(ctx,async tx=>{
