@@ -1,3 +1,28 @@
+# ADR access-primitive sweep Part 2 (early slice): three per-row readers, 15 December 2026
+
+Provisional, pending the staging release coordinator's confirmation: reserve
+`9440_attendance_headers_reader_gates` (journal index `12840`, timestamp `1795495009440`, SQL SHA-256
+`52e635c170352e5b8e96484926d57bf64b4747c2e876b04e57c603b237051615`),
+`9450_my_team_role_check_per_company` (index `12850`, timestamp `1795495009450`, SHA-256
+`e299c58df12ffb2e0b8e7fbd376d0442a9cc9dad8a568f0f0fd4b62e30850ea7`) and
+`9460_spend_source_payroll_employer_once` (index `12860`, timestamp `1795495009460`, SHA-256
+`96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666`). Free on 15 December 2026 in history, every
+`origin` branch and this file; 9500-9540 belong to the AI-native phase 0 branches and 9700 and above were not to be
+taken. Ordering hazard: if any of 9500-9540 is applied to an installation first, these three must be renumbered above
+it before they ship, or they would be silently skipped. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+Function bodies only. Each migration pins its predecessor (owner, SECURITY DEFINER or not, volatility, language,
+search path and the body's md5) and asserts afterwards that signature, volatility, security, search path, owner and
+grants are unchanged. 9440 rewrites `app.attendance_pending_visible_headers(uuid)` so each per-request reader runs only
+where the caller's own facts can admit the request (delegation line, named in the frozen stages or a reassignment, an
+HR grant over the request's company, a visible routed employment). 9450 rewrites `app.my_team_authorized_subject_ids()`
+to check roles once per company, and `app.my_team_subject_authorized(uuid)` back to the 0507 per-subject body.
+9460 rewrites the payroll arm of `app._ai_spend_task_source_allowed(text,text,uuid,text)` to check each payslip
+employer company once. Answers are unchanged (equivalence tests over every grant shape against the predecessor
+bodies). No table, column, policy, grant or data change; no lock beyond the catalogue lock of CREATE OR REPLACE. This
+entry carries no deployment authority.
+
 # ADR access-primitive sweep Part 1.1: precomputed fast path inside `app.access_workforce_company`, 14 December 2026
 
 Reserve `9170_access_workforce_company_fast_path`, journal index `12570`, timestamp `1795495009170`, SQL SHA-256
