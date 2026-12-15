@@ -1657,6 +1657,35 @@ the build:
 29. An agent mandate is renewed by a new grant, not by `renewMandate` (point 3). Recommendation: accept until
     `core/mandates/*` may change.
 
+**S4 follow-up (re-review of PR 501, 15 December 2026).** 9520 is still applied nowhere, so it was edited in place and
+re-pinned. These amend 19, 20 and 24 above, and are recommendations until the owner rules like them.
+
+30. *No row holds the resume tick* (amends 20). A row whose admission fails is no longer left due at its old
+    `resume_after`, where the scan (oldest first, 50 a tick) would meet it first on every tick. The tick puts the
+    page's failed rows back in one owner statement (`app.ai_agent_run_resume_defer`): `resume_failures` counts them and
+    the next try is 1, 2, 4 ... minutes on, at most an hour; the run's admission resets the count. A run whose grantor
+    has no session any more (S7's resolver answers none: archived, disabled, no login; a fault it cannot settle throws
+    and is put back) ends `refused`, reason `grantor_unavailable`, with its summary, one owner transaction per tenant
+    (`app.ai_agent_run_resume_unresolved`); nobody could admit its wake. A full page is followed by the next, up to
+    four. Sixty such rows ahead of a good one no longer delay it (`test/agent-run-runner.test.ts`, 16).
+31. *A stopped run leaves no open card* (amends 19). However a stopped run ends, its finish declines every record of
+    the run still prepared, as the grantor: the card it would have waited on, a "do it" not yet carried out, and one
+    left open when the next claim saw the stop first (it ends the run before reaching 2b and 2c) or when a busy close
+    (55P03) rolled the finish back and the unit retried. The stop of a waiting run declines every prepared record of
+    the run too. Until the finish runs, the confirm's mandate check also asks `app.ai_agent_run_stopped`, so a card
+    of a stopped run is refused `mandate_ended` (recorded) and never confirmed, by its grantor or an approver.
+32. *The decision scan is wider* (amends 24). A table looks like a decision by its name, by a decider column
+    (`…_by`, `reviewed_by`, `decision`, `approval_status`), by a decision time (`approved_at`, `decided_at`,
+    `acknowledged_at`, `rejected_at`, `enacted_at`, with any prefix), or by a status its CHECK or enum spells as
+    approved, rejected, acknowledged or enacted. The scan found 100 such tables; 31 were neither guarded nor listed.
+    29 are now guarded `any` in 9520 (among them `performance_review`, `probation_letter_personnel_proposal` and
+    `recruitment_requisition`); `tenant` (an operator's closure approval) and `app.recruitment_survey_invitation` (a
+    survey link copying a decided outcome) are listed as not decisions, and the test checks that the application role
+    cannot write either. Their live writers' tests ran in the same run as the agent tests.
+33. *Tests only* (S4 follow-up notes). Company A's pending figure is compared with the band B's pending request would
+    move it into; the dual-employment fixture covers every read and preview tied by its input, and a new one fails the
+    coverage test until it has an entry; the D5 forgery also forges `version`.
+
 ## S3b build notes (protected wiring, 15 December 2026)
 
 What was built for S3b, and where it differs from the S3 addendum above (sections 5 and 7).
