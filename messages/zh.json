@@ -983,7 +983,7 @@
       "epfNumber": "EPF 号码",
       "socsoNumber": "SOCSO 号码",
       "perkesoFirstRegisteredOnLabel": "首次在 PERKESO 注册日期",
-      "perkesoFirstRegisteredOnHint": "适用于选择自动模式的外籍员工：其首次加入社险的日期。员工在该日期的年龄决定类别（未满 55 岁：第一类别）。留空则按其集团入职日期估算。",
+      "perkesoFirstRegisteredOnHint": "适用于选择自动模式的非马来西亚籍员工：其首次加入社险的日期。员工在该日期的年龄决定类别（未满 55 岁：第一类别）。留空则按其集团入职日期估算。",
       "taxNumber": "税号",
       "taxNumberSharedTitle": "{count, plural, other {该所得税参考号已登记在其他员工名下：{names}。请在申报前更正登记错误的一方 —— CP39 会打印每位员工名下所存的号码。}}",
       "pcbCategory": "PCB 类别",
@@ -1000,13 +1000,13 @@
       "subjectToSocso": "需缴纳 SOCSO",
       "subjectToEis": "需缴纳 EIS",
       "socsoCategoryLabel": "社险类别",
-      "socsoCategoryHint": "自动模式依据员工年龄与国籍遵循 PERKESO 规则。可选择特定类别以覆盖，或选择不缴纳以豁免社险。",
+      "socsoCategoryHint": "自动模式依据员工年龄与国籍（个人资料）遵循 PERKESO 规则。可选择特定类别以覆盖，或选择不缴纳以豁免社险。",
       "socsoCategoryAuto": "自动（遵循 PERKESO 规则）",
       "socsoCategoryFirst": "第一类别（工伤 + 伤残）",
       "socsoCategorySecond": "第二类别（仅工伤）",
       "socsoCategoryNone": "不缴纳",
       "eisCategoryLabel": "就业保险类别",
-      "eisCategoryHint": "自动模式遵循 PERKESO 规则。选择不缴纳以豁免就业保险。",
+      "eisCategoryHint": "自动模式依据员工年龄与国籍（个人资料）遵循 PERKESO 规则。选择不缴纳以豁免就业保险。",
       "eisCategoryAuto": "自动（遵循 PERKESO 规则）",
       "eisCategoryNone": "不缴纳",
       "subjectToSkbbk": "需缴纳 SKBBK",
@@ -2414,7 +2414,24 @@
       "correctionCompanyConflict": {
         "named": "此{event}（{date}）与日期为 {recordDate} 的“资料已更正”事件{fields}冲突，该事件记录 {company} 为该日期之前的[[legalEntity.oneLower]]。请先更正或删除该事件，或使用 {recordDate} 当天或之后的日期。",
         "unnamed": "此{event}（{date}）与日期为 {recordDate} 的“资料已更正”事件{fields}冲突，该事件记录了该日期之前的另一家[[legalEntity.oneLower]]。请先更正或删除该事件，或使用 {recordDate} 当天或之后的日期。"
-      }
+      },
+      "socsoEisPermanentResidentLabel": "马来西亚永久居民",
+      "socsoEisPermanentResidentHint": "仅在国籍不是马来西亚时显示。永久居民请勾选：社险和就业保险将按马来西亚人计算。",
+      "socsoEisAutoLine": "{lead}{outcome}",
+      "socsoEisAutoMalaysian": "自动：马来西亚人。",
+      "socsoEisAutoPermanentResident": "自动：永久居民。",
+      "socsoEisAutoForeign": "自动：非马来西亚人（国籍：{nationality}）。",
+      "socsoEisAutoBlank": "自动：未记录国籍，按马来西亚人计算。请在个人资料中填写国籍。",
+      "socsoAutoFirst": "第一类别。",
+      "socsoAutoSecondAge60": "第二类别：年满 60 岁。",
+      "socsoAutoFirstRegistered": "第一类别：{age} 岁时在 PERKESO 注册。",
+      "socsoAutoSecondRegistered": "第二类别：{age} 岁时在 PERKESO 注册。",
+      "socsoAutoFirstEstimated": "第一类别：集团入职日期时 {age} 岁（未记录 PERKESO 日期）。",
+      "socsoAutoSecondEstimated": "第二类别：集团入职日期时 {age} 岁（未记录 PERKESO 日期）。",
+      "socsoAutoSecondUnknown": "第二类别：加入 PERKESO 时的年龄未知（请填写出生日期）。",
+      "eisAutoApplies": "适用就业保险。",
+      "eisAutoNotApplicable": "不适用就业保险。",
+      "eisAutoAge60": "不适用就业保险：年满 60 岁。"
     },
     "import": {
       "title": "导入员工",
@@ -9775,7 +9792,7 @@
       "traceSkbbkNotSubject": "无需缴纳 SKBBK",
       "traceSkbbkNotInRuleset": "此工资月份 SKBBK 尚未生效",
       "traceEisAge60": "就业保险于 60 岁停止",
-      "traceEisNonCitizen": "就业保险不涵盖非公民",
+      "traceEisNonCitizen": "就业保险不涵盖非马来西亚籍员工",
       "traceEisCategoryNone": "就业保险类别设为无",
       "traceEisNotEligible": "不符合就业保险资格",
       "traceRunKind": "工资批次",
@@ -9789,7 +9806,13 @@
       "traceEarlierUnstamped": "本月一个较早批次在记录详细计算之前已处理，因此其全部额外工资均被计入。请重新处理该批次以应用其工资项目设置。",
       "traceThisRunEmployee": "此工资单上的雇员金额",
       "traceThisRunEmployer": "此工资单上的雇主金额",
-      "traceEarlierFromItemLines": "本月一个较早批次在记录详细计算之前已处理。其公积金工资按该工资单上保存的工资项目设置读取。"
+      "traceEarlierFromItemLines": "本月一个较早批次在记录详细计算之前已处理。其公积金工资按该工资单上保存的工资项目设置读取。",
+      "traceResidencyMalaysian": "马来西亚人",
+      "traceResidencyForeign": "非马来西亚人",
+      "traceResidencyBasis": "社险与就业保险身份依据",
+      "traceResidencyBasisNationality": "国籍",
+      "traceResidencyBasisBlank": "未记录国籍，按马来西亚人计算",
+      "traceResidencyBasisPrTick": "已勾选马来西亚永久居民"
     },
     "tp3Import": {
       "downloadTemplate": "下载模板",
@@ -20399,7 +20422,8 @@
       "batchSwing": "整体运行大幅变动",
       "socsoEntryDateEstimated": "社险类别依据估算的 PERKESO 日期",
       "socsoEntryAgeUnknown": "外籍员工加入 PERKESO 的年龄未知",
-      "citizenshipNationalityMismatch": "国籍与公民身份不一致"
+      "citizenshipNationalityMismatch": "国籍与公民身份不一致",
+      "nationalityNotRecorded": "未记录国籍"
     },
     "action": {
       "negativeNet": "请检查各项扣款——实发工资不可能为负数。",
@@ -20421,7 +20445,8 @@
       "hypothesisStatutoryCategoryDoubt": "法定缴款在此人薪酬中所占比例与同事相差很大。请检查记录上的缴款类别。",
       "socsoEntryDateEstimated": "在其 SOCSO 与 EIS 资料中填写首次在 PERKESO 注册的日期，或标记为预期情况。",
       "socsoEntryAgeUnknown": "填写其出生日期以确定社险类别，然后重新处理薪资。",
-      "citizenshipNationalityMismatch": "核对其国籍与 EPF 公民身份，更正错误的一项，然后重新处理薪资。"
+      "citizenshipNationalityMismatch": "核对其国籍与 EPF 公民身份：EPF 依据公民身份，社险和就业保险依据国籍。更正错误的一项，然后重新处理薪资。",
+      "nationalityNotRecorded": "请在个人资料中填写其国籍：社险和就业保险已按马来西亚人计算，但其 EPF 公民身份显示并非如此。然后重新处理薪资。"
     },
     "closeBlockedByAnomalies": "仍有 {count} 名员工处于阻断状态，无法关账。请打开「薪资异常」处理。",
     "closeBlockedBySwing": "本次运行的薪资总额相较上期变动 {movement}%，超过 {threshold}% 的上限。请确认本次运行，或提高该[[legalEntity.oneLower]]的上限。",

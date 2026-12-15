@@ -983,7 +983,7 @@
       "epfNumber": "Nombor EPF",
       "socsoNumber": "Nombor SOCSO",
       "perkesoFirstRegisteredOnLabel": "Tarikh pertama berdaftar dengan PERKESO",
-      "perkesoFirstRegisteredOnHint": "Bagi pekerja asing dengan pilihan Auto: tarikh mereka mula-mula menyertai PERKESO. Umur pada tarikh ini menentukan kategori (bawah 55 tahun: Kategori Pertama). Biarkan kosong untuk menganggarkannya daripada Tarikh Menyertai Kumpulan mereka.",
+      "perkesoFirstRegisteredOnHint": "Bagi pekerja bukan warga Malaysia dengan pilihan Auto: tarikh mereka mula-mula menyertai PERKESO. Umur pada tarikh ini menentukan kategori (bawah 55 tahun: Kategori Pertama). Biarkan kosong untuk menganggarkannya daripada Tarikh Menyertai Kumpulan mereka.",
       "taxNumber": "Nombor cukai",
       "taxNumberSharedTitle": "{count, plural, other {Nombor rujukan cukai pendapatan ini sudah didaftarkan kepada pekerja lain: {names}. Betulkan rekod yang salah sebelum anda memfailkan — CP39 mencetak apa yang tersimpan bagi setiap pekerja.}}",
       "pcbCategory": "Kategori PCB",
@@ -1000,13 +1000,13 @@
       "subjectToSocso": "Tertakluk kepada SOCSO",
       "subjectToEis": "Tertakluk kepada EIS",
       "socsoCategoryLabel": "Kategori PERKESO",
-      "socsoCategoryHint": "Auto mengikut peraturan PERKESO berdasarkan umur dan kewarganegaraan pekerja. Pilih kategori tertentu untuk menggantikan, atau Tiada caruman untuk mengecualikan PERKESO.",
+      "socsoCategoryHint": "Auto mengikut peraturan PERKESO berdasarkan umur dan Kewarganegaraan pekerja (Profil). Pilih kategori tertentu untuk menggantikan, atau Tiada caruman untuk mengecualikan PERKESO.",
       "socsoCategoryAuto": "Auto (ikut peraturan PERKESO)",
       "socsoCategoryFirst": "Kategori Pertama (Kecederaan + Keilatan)",
       "socsoCategorySecond": "Kategori Kedua (Kecederaan sahaja)",
       "socsoCategoryNone": "Tiada caruman",
       "eisCategoryLabel": "Kategori SIP (EIS)",
-      "eisCategoryHint": "Auto mengikut peraturan PERKESO. Pilih Tiada caruman untuk mengecualikan SIP.",
+      "eisCategoryHint": "Auto mengikut peraturan PERKESO berdasarkan umur dan Kewarganegaraan pekerja (Profil). Pilih Tiada caruman untuk mengecualikan SIP.",
       "eisCategoryAuto": "Auto (ikut peraturan PERKESO)",
       "eisCategoryNone": "Tiada caruman",
       "subjectToSkbbk": "Tertakluk kepada SKBBK",
@@ -2414,7 +2414,24 @@
       "correctionCompanyConflict": {
         "named": "{event} ini pada {date} bercanggah dengan peristiwa Maklumat dibetulkan{fields} bertarikh {recordDate}, yang merekodkan {company} sebagai [[legalEntity.oneLower]] sebelum tarikh itu. Betulkan atau padam peristiwa itu dahulu, atau gunakan tarikh pada atau selepas {recordDate}.",
         "unnamed": "{event} ini pada {date} bercanggah dengan peristiwa Maklumat dibetulkan{fields} bertarikh {recordDate}, yang merekodkan [[legalEntity.oneLower]] yang berbeza sebelum tarikh itu. Betulkan atau padam peristiwa itu dahulu, atau gunakan tarikh pada atau selepas {recordDate}."
-      }
+      },
+      "socsoEisPermanentResidentLabel": "Pemastautin Tetap Malaysia",
+      "socsoEisPermanentResidentHint": "Dipaparkan hanya apabila Kewarganegaraan bukan Malaysia. Tandakan bagi Pemastautin Tetap: PERKESO dan SIP kemudian dikira seperti untuk warga Malaysia.",
+      "socsoEisAutoLine": "{lead} {outcome}",
+      "socsoEisAutoMalaysian": "Auto: Warga Malaysia.",
+      "socsoEisAutoPermanentResident": "Auto: Pemastautin Tetap.",
+      "socsoEisAutoForeign": "Auto: Bukan warga Malaysia (Kewarganegaraan: {nationality}).",
+      "socsoEisAutoBlank": "Auto: Kewarganegaraan tidak direkodkan, dikira seperti warga Malaysia. Tambah Kewarganegaraan dalam Profil.",
+      "socsoAutoFirst": "Kategori Pertama.",
+      "socsoAutoSecondAge60": "Kategori Kedua: berumur 60 tahun atau lebih.",
+      "socsoAutoFirstRegistered": "Kategori Pertama: berdaftar dengan PERKESO pada umur {age} tahun.",
+      "socsoAutoSecondRegistered": "Kategori Kedua: berdaftar dengan PERKESO pada umur {age} tahun.",
+      "socsoAutoFirstEstimated": "Kategori Pertama: berumur {age} tahun pada Tarikh Menyertai Kumpulan (tarikh PERKESO tidak direkodkan).",
+      "socsoAutoSecondEstimated": "Kategori Kedua: berumur {age} tahun pada Tarikh Menyertai Kumpulan (tarikh PERKESO tidak direkodkan).",
+      "socsoAutoSecondUnknown": "Kategori Kedua: umur semasa menyertai PERKESO tidak diketahui (tambah tarikh lahir).",
+      "eisAutoApplies": "SIP terpakai.",
+      "eisAutoNotApplicable": "SIP tidak terpakai.",
+      "eisAutoAge60": "SIP tidak terpakai: berumur 60 tahun atau lebih."
     },
     "import": {
       "title": "Import pekerja",
@@ -9775,7 +9792,7 @@
       "traceSkbbkNotSubject": "Tidak tertakluk kepada SKBBK",
       "traceSkbbkNotInRuleset": "SKBBK belum berkuat kuasa bagi bulan gaji ini",
       "traceEisAge60": "SIP berhenti pada umur 60",
-      "traceEisNonCitizen": "SIP tidak meliputi bukan warganegara",
+      "traceEisNonCitizen": "SIP tidak meliputi pekerja bukan warga Malaysia",
       "traceEisCategoryNone": "Kategori SIP ditetapkan kepada Tiada",
       "traceEisNotEligible": "Tidak layak untuk SIP",
       "traceRunKind": "Larian gaji",
@@ -9789,7 +9806,13 @@
       "traceEarlierUnstamped": "Larian terdahulu bulan ini diproses sebelum pengiraan terperinci direkodkan, jadi keseluruhan bayaran tambahannya dikira. Proses semula larian itu untuk menggunakan tetapan item gajinya.",
       "traceThisRunEmployee": "Jumlah pekerja pada slip gaji ini",
       "traceThisRunEmployer": "Jumlah majikan pada slip gaji ini",
-      "traceEarlierFromItemLines": "Larian terdahulu bulan ini diproses sebelum pengiraan terperinci direkodkan. Upah KWSPnya dibaca daripada tetapan item gaji yang disimpan pada slip gaji itu."
+      "traceEarlierFromItemLines": "Larian terdahulu bulan ini diproses sebelum pengiraan terperinci direkodkan. Upah KWSPnya dibaca daripada tetapan item gaji yang disimpan pada slip gaji itu.",
+      "traceResidencyMalaysian": "Warga Malaysia",
+      "traceResidencyForeign": "Bukan warga Malaysia",
+      "traceResidencyBasis": "Status PERKESO dan SIP daripada",
+      "traceResidencyBasisNationality": "Kewarganegaraan",
+      "traceResidencyBasisBlank": "Kewarganegaraan tidak direkodkan, dikira seperti warga Malaysia",
+      "traceResidencyBasisPrTick": "Pemastautin Tetap Malaysia ditandakan"
     },
     "tp3Import": {
       "downloadTemplate": "Muat turun templat",
@@ -20399,7 +20422,8 @@
       "batchSwing": "Seluruh pusingan berubah mendadak",
       "socsoEntryDateEstimated": "Kategori PERKESO daripada tarikh PERKESO anggaran",
       "socsoEntryAgeUnknown": "Umur pekerja asing semasa menyertai PERKESO tidak diketahui",
-      "citizenshipNationalityMismatch": "Kewarganegaraan dan status warganegara tidak sepadan"
+      "citizenshipNationalityMismatch": "Kewarganegaraan dan status warganegara tidak sepadan",
+      "nationalityNotRecorded": "Kewarganegaraan tidak direkodkan"
     },
     "action": {
       "negativeNet": "Semak potongan — gaji bersih tidak boleh negatif.",
@@ -20421,7 +20445,8 @@
       "hypothesisStatutoryCategoryDoubt": "Caruman berkanun merupakan bahagian gaji orang ini yang sangat berbeza berbanding rakan sekerja. Semak kategori caruman pada rekod.",
       "socsoEntryDateEstimated": "Tambah tarikh mereka mula didaftarkan dengan PERKESO pada butiran SOCSO & EIS mereka, atau tandakan ini sebagai dijangka.",
       "socsoEntryAgeUnknown": "Tambah tarikh lahir mereka supaya kategori PERKESO dapat ditentukan, kemudian proses semula gaji.",
-      "citizenshipNationalityMismatch": "Semak kewarganegaraan dan status warganegara KWSP mereka, betulkan yang salah, kemudian proses semula gaji."
+      "citizenshipNationalityMismatch": "Semak kewarganegaraan dan status warganegara KWSP mereka: KWSP mengikut status warganegara, manakala PERKESO dan SIP mengikut kewarganegaraan. Betulkan yang salah, kemudian proses semula gaji.",
+      "nationalityNotRecorded": "Tambah Kewarganegaraan mereka dalam Profil: PERKESO dan SIP dikira seperti untuk warga Malaysia, tetapi status warganegara KWSP mereka menyatakan sebaliknya. Kemudian proses semula gaji."
     },
     "closeBlockedByAnomalies": "Pusingan ini tidak boleh ditutup selagi {count} pekerja disekat. Buka Pengecualian gaji untuk menyelesaikannya.",
     "closeBlockedBySwing": "Jumlah gaji pusingan ini berubah {movement}% berbanding kitaran lalu, melebihi had {threshold}%. Sahkan pusingan ini, atau naikkan had bagi [[legalEntity.oneLower]] ini.",

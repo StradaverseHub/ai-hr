@@ -983,7 +983,7 @@
       "epfNumber": "EPF number",
       "socsoNumber": "SOCSO number",
       "perkesoFirstRegisteredOnLabel": "Date first registered with PERKESO",
-      "perkesoFirstRegisteredOnHint": "For a foreign worker on Auto: the date they first joined SOCSO. Their age on this date sets the category (under 55: First Category). Leave blank to estimate it from their Group Join Date.",
+      "perkesoFirstRegisteredOnHint": "For a non-Malaysian employee on Auto: the date they first joined SOCSO. Their age on this date sets the category (under 55: First Category). Leave blank to estimate it from their Group Join Date.",
       "taxNumber": "Tax number",
       "taxNumberSharedTitle": "{count, plural, one {This income tax reference number is already filed against another employee: {names}. Correct whichever record is wrong before you file — the CP39 prints what is stored under each employee.} other {This income tax reference number is already filed against other employees: {names}. Correct whichever record is wrong before you file — the CP39 prints what is stored under each employee.}}",
       "pcbCategory": "PCB category",
@@ -1000,13 +1000,13 @@
       "subjectToSocso": "Subject to SOCSO",
       "subjectToEis": "Subject to EIS",
       "socsoCategoryLabel": "SOCSO category",
-      "socsoCategoryHint": "Auto follows PERKESO rules from the employee's age and citizenship. Pick a specific category to override, or No contribution to exempt SOCSO.",
+      "socsoCategoryHint": "Auto follows PERKESO rules from the employee's age and Nationality (Profile). Pick a specific category to override, or No contribution to exempt SOCSO.",
       "socsoCategoryAuto": "Auto (follow PERKESO regulations)",
       "socsoCategoryFirst": "First Category (Injury + Invalidity)",
       "socsoCategorySecond": "Second Category (Injury only)",
       "socsoCategoryNone": "No contribution",
       "eisCategoryLabel": "EIS category",
-      "eisCategoryHint": "Auto follows PERKESO rules. Choose No contribution to exempt EIS.",
+      "eisCategoryHint": "Auto follows PERKESO rules from the employee's age and Nationality (Profile). Choose No contribution to exempt EIS.",
       "eisCategoryAuto": "Auto (follow PERKESO regulations)",
       "eisCategoryNone": "No contribution",
       "subjectToSkbbk": "Subject to SKBBK",
@@ -2414,7 +2414,24 @@
       "correctionCompanyConflict": {
         "named": "This {event} on {date} conflicts with the Information corrected event{fields} dated {recordDate}, which records {company} as the [[legalEntity.oneLower]] before that date. Correct or delete that event first, or use a date on or after {recordDate}.",
         "unnamed": "This {event} on {date} conflicts with the Information corrected event{fields} dated {recordDate}, which records a different [[legalEntity.oneLower]] before that date. Correct or delete that event first, or use a date on or after {recordDate}."
-      }
+      },
+      "socsoEisPermanentResidentLabel": "Malaysian Permanent Resident",
+      "socsoEisPermanentResidentHint": "Shown only when Nationality is not Malaysian. Tick it for a Permanent Resident: SOCSO and EIS are then calculated as for a Malaysian.",
+      "socsoEisAutoLine": "{lead} {outcome}",
+      "socsoEisAutoMalaysian": "Auto: Malaysian.",
+      "socsoEisAutoPermanentResident": "Auto: Permanent Resident.",
+      "socsoEisAutoForeign": "Auto: Non-Malaysian (Nationality: {nationality}).",
+      "socsoEisAutoBlank": "Auto: Nationality not recorded, calculated as Malaysian. Add the Nationality in Profile.",
+      "socsoAutoFirst": "First Category.",
+      "socsoAutoSecondAge60": "Second Category: aged 60 or over.",
+      "socsoAutoFirstRegistered": "First Category: registered with PERKESO at {age}.",
+      "socsoAutoSecondRegistered": "Second Category: registered with PERKESO at {age}.",
+      "socsoAutoFirstEstimated": "First Category: aged {age} on the Group Join Date (PERKESO date not recorded).",
+      "socsoAutoSecondEstimated": "Second Category: aged {age} on the Group Join Date (PERKESO date not recorded).",
+      "socsoAutoSecondUnknown": "Second Category: age on joining PERKESO not known (add the date of birth).",
+      "eisAutoApplies": "EIS applies.",
+      "eisAutoNotApplicable": "EIS not applicable.",
+      "eisAutoAge60": "EIS not applicable: aged 60 or over."
     },
     "import": {
       "title": "Import employees",
@@ -9775,7 +9792,7 @@
       "traceSkbbkNotSubject": "Not subject to SKBBK",
       "traceSkbbkNotInRuleset": "SKBBK was not in effect for this payroll month",
       "traceEisAge60": "EIS stops at age 60",
-      "traceEisNonCitizen": "EIS does not cover non-citizens",
+      "traceEisNonCitizen": "EIS does not cover non-Malaysian workers",
       "traceEisCategoryNone": "EIS category is set to None",
       "traceEisNotEligible": "Not eligible for EIS",
       "traceRunKind": "Payroll run",
@@ -9789,7 +9806,13 @@
       "traceEarlierUnstamped": "An earlier run this month was processed before the detailed working was recorded, so its whole additional pay is counted. Reprocess that run to apply its pay item settings.",
       "traceThisRunEmployee": "Employee amount on this payslip",
       "traceThisRunEmployer": "Employer amount on this payslip",
-      "traceEarlierFromItemLines": "An earlier run this month was processed before the detailed working was recorded. Its EPF wages were read from the pay item settings saved on that payslip."
+      "traceEarlierFromItemLines": "An earlier run this month was processed before the detailed working was recorded. Its EPF wages were read from the pay item settings saved on that payslip.",
+      "traceResidencyMalaysian": "Malaysian",
+      "traceResidencyForeign": "Non-Malaysian",
+      "traceResidencyBasis": "SOCSO and EIS residency from",
+      "traceResidencyBasisNationality": "Nationality",
+      "traceResidencyBasisBlank": "Nationality not recorded, calculated as Malaysian",
+      "traceResidencyBasisPrTick": "Malaysian Permanent Resident ticked"
     },
     "tp3Import": {
       "downloadTemplate": "Download Template",
@@ -20399,7 +20422,8 @@
       "batchSwing": "Whole run moved sharply",
       "socsoEntryDateEstimated": "SOCSO category from an estimated PERKESO date",
       "socsoEntryAgeUnknown": "Foreign worker’s PERKESO entry age unknown",
-      "citizenshipNationalityMismatch": "Nationality and citizenship status disagree"
+      "citizenshipNationalityMismatch": "Nationality and citizenship status disagree",
+      "nationalityNotRecorded": "Nationality not recorded"
     },
     "action": {
       "negativeNet": "Review the deductions — take-home pay cannot be negative.",
@@ -20421,7 +20445,8 @@
       "hypothesisStatutoryCategoryDoubt": "Statutory contributions are a very different share of this person’s pay than their colleagues’. Check the contribution category on the record.",
       "socsoEntryDateEstimated": "Add the date they were first registered with PERKESO on their SOCSO & EIS details, or mark this as expected.",
       "socsoEntryAgeUnknown": "Add their date of birth so the SOCSO category can be worked out, then reprocess the payroll.",
-      "citizenshipNationalityMismatch": "Check their nationality and EPF citizenship status, correct whichever is wrong, then reprocess the payroll."
+      "citizenshipNationalityMismatch": "Check their nationality and EPF citizenship status: EPF follows the citizenship status, while SOCSO and EIS follow the nationality. Correct whichever is wrong, then reprocess the payroll.",
+      "nationalityNotRecorded": "Add their Nationality in Profile: SOCSO and EIS were calculated as for a Malaysian, but their EPF citizenship status says otherwise. Then reprocess the payroll."
     },
     "closeBlockedByAnomalies": "This run cannot be closed while {count} employee(s) are blocked. Open Payroll exceptions to resolve them.",
     "closeBlockedBySwing": "This run's total pay moved {movement}% against last cycle, beyond the {threshold}% limit. Confirm the run, or raise the limit for this [[legalEntity.oneLower]].",

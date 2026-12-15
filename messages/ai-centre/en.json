@@ -2224,8 +2224,13 @@
           },
           "citizenshipNationalityMismatch": {
             "title": "Nationality doesn’t match citizenship status",
-            "why": "The record shows a foreign nationality, but the person is set up as a citizen, so EPF, SOCSO and EIS are worked out as for a citizen.",
+            "why": "The record shows a foreign nationality, but the person is set up as a citizen for EPF. EPF is worked out as for a citizen, while SOCSO and EIS follow the nationality.",
             "todo": "Check both on each person’s record and correct whichever is wrong, then reprocess the payroll. If both are right, mark it as expected."
+          },
+          "nationalityNotRecorded": {
+            "title": "Nationality not recorded",
+            "why": "SOCSO and EIS follow the Nationality on the profile. With none recorded, payroll calculated them as for a Malaysian, but the EPF citizenship status says non-citizen or permanent resident, so the figures may be wrong.",
+            "todo": "Add each person’s Nationality on their profile, then reprocess the payroll. If they are Malaysian, mark it as expected."
           },
           "unknown": {
             "title": "A payroll check needs your decision",
@@ -2260,7 +2265,11 @@
             "category2": "No PERKESO registration date. By their Group Join Date they joined at age {age}, so only the employment injury scheme applies."
           },
           "socsoEntryAgeUnknown": "No date of birth on their record, so only the employment injury scheme was applied.",
-          "citizenshipNationalityMismatch": "Foreign nationality on their record, but set up as a citizen."
+          "citizenshipNationalityMismatch": "Foreign nationality on their record, but set up as a citizen for EPF.",
+          "nationalityNotRecorded": {
+            "pr": "No Nationality on their record, so SOCSO and EIS were calculated as for a Malaysian. EPF says permanent resident.",
+            "nonCitizen": "No Nationality on their record, so SOCSO and EIS were calculated as for a Malaysian. EPF says non-citizen."
+          }
         },
         "component": {
           "allowance": "Allowance",

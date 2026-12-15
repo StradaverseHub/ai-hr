@@ -154,8 +154,9 @@ describe('pay stays at Prepare, enforced in code',()=>{
   expect(LOOP_DEFINITIONS.loop_salary_payroll.prepareOnly).toBe(true);
   expect(LOOP_DEFINITIONS.loop_payroll_inputs.due).toBeTypeOf('function');
   expect(LOOP_DEFINITIONS.loop_salary_payroll.due).toBeUndefined();
-  // 11, plus board f9b437f4's three SOCSO category checks (detectors the loops do not own).
-  expect(DETECTORS).toHaveLength(14);
+  // 11, plus board f9b437f4's three SOCSO category checks and revision 3's "Nationality not recorded" (detectors the
+  // loops do not own).
+  expect(DETECTORS).toHaveLength(15);
  });
  it('the Salary payroll loop\'s code cannot run, approve or close payroll, or produce a bank file',()=>{
   const source=(file:string)=>readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
