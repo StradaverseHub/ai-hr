@@ -1,3 +1,23 @@
+# Board 6b7f4edf rev 2: Alliance Bank stages 2 and 3, binary Excel bank files, 15 December 2026
+
+Reserve `9480_bank_payment_export_bytes`, journal index `12880`, timestamp `1795495009480`, SQL SHA-256
+`6525986bc04d251a2967a2709d28d7f41cf86b287c1f009a27e05b05f49f44fa`. Number given by the staging release coordinator on
+15 December 2026 (in place of 9560). Built on origin/main `653801f03b`, whose journal ends at
+`9210_perkeso_first_registered` (index `12610`). Competing reservations open when allocated: `9440`, `9450` and `9460`
+below it (PR 517) and `9500`–`9540` above it (AI-native phase 0 and PR 515). Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation: a lower number arriving after a higher one is
+applied would be silently skipped. Applies as the restricted owner.
+
+`public.bank_payment_export.content` becomes nullable and the table gains two nullable columns, `content_bytes bytea`
+and `content_type text`, with the check `bank_payment_export_content_one`: a row holds either text `content` (and no
+bytes or type) or non-empty `content_bytes` with `content_type` `application/vnd.ms-excel` or
+`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` (and no text). Every existing row holds text
+content (the column was NOT NULL) and no bytes or type, so every existing row passes and nothing is backfilled. The
+only writer is the bank-file download in `localization/my/ocbc-payment.ts`. Covered by the table-level `SELECT, INSERT`
+grant of 0684 and its column-blind read and insert policies; no grant, policy, function or data change. DROP NOT NULL
+and ADD COLUMN without a default are catalogue-only; the check reads the small table once, under `lock_timeout = 5s`.
+This entry carries no deployment authority.
+
 # Board f9b437f4: date first registered with PERKESO for foreign workers' SOCSO category, 15 December 2026
 
 Reserve `9210_perkeso_first_registered`, journal index `12610`, timestamp `1795495009210`, SQL SHA-256

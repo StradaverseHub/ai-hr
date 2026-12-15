@@ -8723,6 +8723,13 @@
       "when": 1795495009210,
       "tag": "9210_perkeso_first_registered",
       "breakpoints": true
+    },
+    {
+      "idx": 12880,
+      "version": "7",
+      "when": 1795495009480,
+      "tag": "9480_bank_payment_export_bytes",
+      "breakpoints": true
     }
   ]
 }
