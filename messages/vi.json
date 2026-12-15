@@ -30239,6 +30239,7 @@
       "provider_evaluation": "Đánh giá năng lực nhà cung cấp",
       "personnel_import_mapping": "Gợi ý tiêu đề nhập nhân viên",
       "module_agent_planning": "Lập kế hoạch công việc của Trợ lý",
+      "agent_skill_planning": "Lập kế hoạch bước của trợ lý AI",
       "hr_assistant": "Trợ lý HR",
       "readiness_reminders": "Nhắc nhở hồ sơ",
       "claims_triage": "Phân loại yêu cầu chi phí",
@@ -30441,6 +30442,7 @@
       "module_agent_evaluation": "Câu hỏi và giá trị hồ sơ được giữ trong ứng dụng. AI chỉ nhận tham chiếu được bảo vệ hoặc thông tin tổng hợp được hỗ trợ. Đầu vào không được hỗ trợ sẽ bị chặn.",
       "personnel_import_mapping": "Câu hỏi và giá trị hồ sơ được giữ trong ứng dụng. AI chỉ nhận tham chiếu được bảo vệ hoặc thông tin tổng hợp được hỗ trợ. Đầu vào không được hỗ trợ sẽ bị chặn.",
       "module_agent_planning": "Câu hỏi và giá trị hồ sơ được giữ trong ứng dụng. AI chỉ nhận tham chiếu được bảo vệ hoặc thông tin tổng hợp được hỗ trợ. Đầu vào không được hỗ trợ sẽ bị chặn.",
+      "agent_skill_planning": "Lý do nghỉ phép, ghi chú và giá trị hồ sơ của bạn được giữ trong ứng dụng. AI chỉ nhận mã, ngày của chính bạn, khoảng số dư và mã định danh ngắn thay cho hồ sơ.",
       "readiness_reminders": "Câu hỏi và giá trị hồ sơ được giữ trong ứng dụng. AI chỉ nhận tham chiếu được bảo vệ hoặc thông tin tổng hợp được hỗ trợ. Đầu vào không được hỗ trợ sẽ bị chặn.",
       "claims_triage": "Câu hỏi và giá trị hồ sơ được giữ trong ứng dụng. AI chỉ nhận tham chiếu được bảo vệ hoặc thông tin tổng hợp được hỗ trợ. Đầu vào không được hỗ trợ sẽ bị chặn.",
       "payroll_hypotheses": "Câu hỏi và giá trị hồ sơ được giữ trong ứng dụng. AI chỉ nhận tham chiếu được bảo vệ hoặc thông tin tổng hợp được hỗ trợ. Đầu vào không được hỗ trợ sẽ bị chặn.",
@@ -30573,7 +30575,8 @@
           "authored_formula_request": "Yêu cầu công thức do người dùng viết",
           "authored_policy_text": "Văn bản chính sách do quản trị viên nhân sự viết (bị từ chối nếu chứa thông tin định danh cá nhân)",
           "authored_job_architecture": "Thông tin về kiến trúc công việc do nhân viên được ủy quyền cung cấp",
-          "authored_candidate_profile": "Yêu cầu công việc cùng chức danh và quá trình của ứng viên do HR nhập (bị từ chối nếu chứa thông tin định danh)"
+          "authored_candidate_profile": "Yêu cầu công việc cùng chức danh và quá trình của ứng viên do HR nhập (bị từ chối nếu chứa thông tin định danh)",
+          "own_leave_plan": "Kế hoạch nghỉ phép của chính bạn: mã, ngày của bạn, khoảng số dư và mã định danh ngắn thay cho hồ sơ (lý do và ghi chú được giữ lại trong ứng dụng)"
         },
         "redaction": {
           "pii_masked": "Đã che",
