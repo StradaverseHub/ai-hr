@@ -6,8 +6,10 @@
  * (core/agent-registry/controls.ts tenantStoppedTx: any signed-in person of the tenant reads it, unlike AI Centre's
  * administrator-only control state). The two reads this module makes itself are one statement each, set-based, with no
  * loop per company or per row:
- *  - the companies where the person may turn on the Leave helper (their own current employment there, the employment
- *    Run now resolves, and the skill's changes offered to them there, which the grant itself checks first); and
+ *  - the companies where the person may turn on the Leave helper: their own current employment there, the employment
+ *    Run now resolves. Whether the skill's changes are offered to them there is the grant's own first check
+ *    (core/agent-run/grant.ts, through the tool catalogue, whose only run-time callers are the agent runner's), so a
+ *    company where they are not is refused in words when the form is sent; and
  *  - an administrator's company choices for the runs filter (every company for a group administrator, otherwise the
  *    companies their own grants name). The runs reader decides which runs they see; the filter only narrows. */
 import {sql} from 'drizzle-orm';
@@ -16,10 +18,9 @@ import {uuidArrayParam} from '@/db/sql-arrays';
 import {isGroupAdmin} from '@/lib/authz-model';
 import {addCalendarDays} from '@/lib/hr-date-calendar';
 import {todayInKualaLumpur} from '@/lib/hr-date';
-import {callerToolCandidates} from '@/core/tool-catalogue';
 import {mayUseAssistant} from '@/core/assistant-grant';
 import {tenantStoppedTx} from '@/core/agent-registry/controls';
-import {agentByKey,listAgents,readMyAgentHelpers,readMyAgentRuns,type AgentRunRow,type AgentRunsCursor} from '@/core/agent-run';
+import {listAgents,readMyAgentHelpers,readMyAgentRuns,type AgentRunRow,type AgentRunsCursor} from '@/core/agent-run';
 import type {RunView} from './run-words';
 
 export type HelperCompany=Readonly<{companyId:string;name:string}>;
@@ -31,12 +32,6 @@ export const DEFAULT_VALID_DAYS=30;
 /** A runs page on these screens: the readers' default page of 20. */
 export const HELPER_RUNS_PAGE=20;
 
-/** The skill's change contracts offered to the caller in `companyId`, with no query (the grant's own steps 1 and 2). */
-function offersLeaveSkill(ctx:SessionContext,companyId:string):boolean{
- const changes=new Set(agentByKey(LEAVE_AGENT_KEY)?.skills.flatMap(skill=>skill.changes)??[]);
- return callerToolCandidates(ctx,companyId).some(entry=>changes.has(entry.name)&&entry.effect==='change'&&!!entry.checkpoint);
-}
-
 /** Companies where the person may turn on the Leave helper. One statement. The grant's definer is still the authority. */
 export async function grantableHelperCompanies(ctx:SessionContext):Promise<readonly HelperCompany[]>{
  if(!ctx.userId||!ctx.personId||ctx.agent)return [];
@@ -46,8 +41,7 @@ export async function grantableHelperCompanies(ctx:SessionContext):Promise<reado
     and e.person_id=${ctx.personId}::uuid and app.is_self_person(${ctx.personId}::uuid)
     and (e.terminated_on is null or e.terminated_on>=${todayInKualaLumpur()}::date))
    order by c.legal_name,c.id limit 50`),{readOnlySnapshot:true});
- return Object.freeze(Array.from(rows).filter(row=>offersLeaveSkill(ctx,row.id))
-  .map(row=>Object.freeze({companyId:row.id.toLowerCase(),name:String(row.name??'')})));
+ return Object.freeze(Array.from(rows).map(row=>Object.freeze({companyId:row.id.toLowerCase(),name:String(row.name??'')})));
 }
 
 /** An administrator's company choices for the runs filter. One statement. */
