@@ -60,6 +60,7 @@ import {addDependent} from '../../core/workforce-registers';
 import {bankMaintenanceReviews,readBankMaintenanceChoices} from '../../core/assistant-actions/bank-maintenance-review-store';
 import {emergencyContactMaintenanceReviews,readEmergencyContactMaintenanceChoices} from '../../core/assistant-actions/emergency-contact-maintenance-review-store';
 import {addEmergencyContact} from '../../core/workforce-registers';
+import {keepCarriedRewardsAdmin} from './rewards-owner';
 /** ADR-0151 §7 "Parity", review R16 (WP8) — the generic per-entry role matrix, driven by the agent action
  * registry through test/helpers/agent-action-parity-matrix.ts.
  *
@@ -103,6 +104,7 @@ import {readToilRequestModuleActionChoices} from '../../core/assistant-actions/m
 import {myEmployment,employeeDetail} from '../../core/read';
 import {resolveEntitlementsTx} from '../../core/entitlements';
 import {setToilPolicy,submitReplacementLeaveRequest,decideReplacementLeaveRequestTx,applyLeaveAdjustmentBatchTx,grantLeaveCreditRowsTx,requestLeave,cancelOwnLeaveTx,editLeaveRequestTx} from '../../packs/leave/service';
+import {bookableWeekdays} from './leave-year-days';
 import {claimDecisionReviews,attendanceDecisionReviews,toilDecisionReviews,readClaimDecisionChoices,readAttendanceDecisionChoices,readToilDecisionChoices} from '../../core/assistant-actions/assigned-decision-review-store';
 import {leaveCancellationReviews,leaveEditReviews,readLeaveChangeChoices} from '../../core/assistant-actions/leave-change-review-store';
 import {compensationMaintenanceReviews,readCompensationMaintenanceChoices} from '../../core/assistant-actions/compensation-maintenance-review-store';
@@ -278,8 +280,12 @@ async function pendingClaim(w:World,h:Home):Promise<Item>{
  const claim=await submitClaim(await h.session(),{employmentId:h.person.employmentId,claimTypeId:typeId,amount:42.5,incurredOn:todayInKualaLumpur(),description:'Fictional taxi fare'});
  return itemOf(h,claim.id);
 }
-/** The next n weekdays after today (HR date owner). */
-function weekdays(n:number){const out:string[]=[],next=new Date(todayInKualaLumpur()+'T00:00:00Z');while(out.length<n){next.setUTCDate(next.getUTCDate()+1);if(![0,6].includes(next.getUTCDay()))out.push(next.toISOString().slice(0,10));}return out;}
+/** n adjacent weekdays of today's leave year, in date order, which the home subject may apply for and edit to: the next
+ * n, or today and before in the leave year's last days, when the next are next year's (LeaveYearNotOpenError). */
+const weekdays=(n:number)=>bookableWeekdays(n).sort();
+/** The day the leave.apply probe applies for: not before today, which the own-leave candidate refuses; the next weekday,
+ * or today on the leave year's last weekday. */
+const ownLeaveDay=()=>bookableWeekdays(1,{fromToday:true})[0];
 /** One plain pending full-day leave request of the home subject's, applied on their own leave screen path. */
 async function pendingLeave(_w:World,h:Home):Promise<Item>{
  await owner.db.insert(schema.leaveLedger).values({tenantId:h.base.tenantId,employmentId:h.person.employmentId,leaveTypeId:h.base.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});
@@ -303,6 +309,10 @@ async function notificationIdentity(who:SessionContext){
  const identity={issuer:'https://fictional.parity.test',subject:who.userId!,email:person.email!,emailVerified:true};
  await owner.db.insert(schema.appExternalIdentity).values({issuer:identity.issuer,subject:identity.subject,appUserId:who.userId!}).onConflictDoNothing();provider.current.mockResolvedValue(identity);return identity;
 }
+/** Board 6b85f06a (9010): Security Center roles give no Rewards access. The world's HR personas act in Rewards through the
+ * HR Admin (Rewards) grants the one-time carry-over keeps (company HR for its company; group HR and the system
+ * administrator for the whole group), so the declared HR_ON_EMPLOYMENT screen allowances describe kept holders. */
+async function keepRewardsHrPersonas(w:World){for(const role of ['company_hr','group_hr','super_admin'] as const)await keepCarriedRewardsAdmin(await w.as(role));}
 async function submitParityRewardReview(w:World,h:Home,returnAtBg:boolean){
  const root=groupOf(h.base),year=Number(todayInKualaLumpur().slice(0,4)),[bu]=await owner.db.insert(schema.businessUnit).values({tenantId:h.base.tenantId,companyId:h.companyId,code:'FIC-BU',name:'Fictional Unit'}).returning(),[grade]=await owner.db.insert(schema.jobGrade).values({tenantId:h.base.tenantId,code:'12',name:'Fictional Grade12'}).returning();await owner.db.update(schema.assignment).set({businessUnitId:bu.id}).where(eq(schema.assignment.employmentId,h.person.employmentId));await owner.db.update(schema.employment).set({gradeId:grade.id,confirmationDate:hiredOn()}).where(eq(schema.employment.id,h.person.employmentId));
    // Canonical Group structure puts the whole company in its published Business unit.
@@ -411,12 +421,12 @@ const ADAPTERS:Record<ProbedActionId,Adapter>={
   store:{prepare:async(who,input)=>{await notificationIdentity(who);return prepareModuleActionReview(who,input,await resolveOwnNotificationServerIdentity());},confirm:async(who,p)=>{await notificationIdentity(who);return confirmModuleActionReview(who,{action:'notifications.email_preferences.save',contractVersion:1,...p},await resolveOwnNotificationServerIdentity());}},
   async create(_w,h){await saveNotificationEmailPolicy(groupOf(h.base),['leave','claims']);return itemOf(h,h.person.employmentId);},human:item=>({action:'notifications.email_preferences.save',contractVersion:1,intent:{version:1,employmentId:item.employmentId,enabledCategories:['leave'],locale:'en',consent:'selected_categories_only'}}),offered:async(who,item)=>listed(await readNotificationModuleActionChoices(who),'employments','employmentId',item.employmentId),screen:async(_tx,who,item)=>saveNotificationEmailPreferences(who,item.employmentId,['leave'],'en',await notificationIdentity(who))},
  'rewards.cancel_review':{family:'hr_on_employment',store:packetStore('rewards.cancel_review',prepareRewardsCancelReview,confirmRewardsCancelReview),
-  async create(w,h){const root=groupOf(h.base),[bu]=await owner.db.insert(schema.businessUnit).values({tenantId:h.base.tenantId,companyId:h.companyId,code:'FIC-CANCEL',name:'Fictional cancellation unit'}).returning();await establishRewardMembership(root,{tenantId:h.base.tenantId,companyId:h.companyId!,businessUnitId:bu.id,departmentId:h.base.deptA,year:Number(todayInKualaLumpur().slice(0,4))});const unitId=await createApprovedRewardUnit(root,{name:'Fictional cancellation review',year:Number(todayInKualaLumpur().slice(0,4)),companyId:h.companyId,businessUnitId:bu.id,snapshotDate:todayInKualaLumpur()});await setRewardMember(root,unitId,(await rewards.getRewardUnit(root,unitId)).unit.revision,(await w.as('assigned_approver')).userId!,'gr');return itemOf(h,unitId,{revision:(await rewards.getRewardUnit(root,unitId)).unit.revision});},
+  async create(w,h){await keepRewardsHrPersonas(w);const root=groupOf(h.base),[bu]=await owner.db.insert(schema.businessUnit).values({tenantId:h.base.tenantId,companyId:h.companyId,code:'FIC-CANCEL',name:'Fictional cancellation unit'}).returning();await establishRewardMembership(root,{tenantId:h.base.tenantId,companyId:h.companyId!,businessUnitId:bu.id,departmentId:h.base.deptA,year:Number(todayInKualaLumpur().slice(0,4))});const unitId=await createApprovedRewardUnit(root,{name:'Fictional cancellation review',year:Number(todayInKualaLumpur().slice(0,4)),companyId:h.companyId,businessUnitId:bu.id,snapshotDate:todayInKualaLumpur()});await setRewardMember(root,unitId,(await rewards.getRewardUnit(root,unitId)).unit.revision,(await w.as('assigned_approver')).userId!,'gr');return itemOf(h,unitId,{revision:(await rewards.getRewardUnit(root,unitId)).unit.revision});},
   human:item=>({action:'rewards.cancel_review',contractVersion:1,unitId:item.subjectId,revision:item.revision,reason:'Fictional duplicate Rewards review',confirmWholeReview:true}),
   offered:async(who,item)=>listed(await readRewardsCancelChoices(who),'units','unitId',item.subjectId),
   screen:(tx,who,item)=>rewards.cancelRewardReviewTx(tx,who,item.subjectId,item.revision!,'Fictional duplicate Rewards review')},
  'rewards.calendar.update':{family:'hr_on_employment',store:packetStore('rewards.calendar.update',prepareRewardsCalendarReview,confirmRewardsCalendarReview),
-  async create(w,h){const root=groupOf(h.base),[bu]=await owner.db.insert(schema.businessUnit).values({tenantId:h.base.tenantId,companyId:h.companyId,code:'FIC-CALENDAR',name:'Fictional calendar unit'}).returning();await establishRewardMembership(root,{tenantId:h.base.tenantId,companyId:h.companyId!,businessUnitId:bu.id,departmentId:h.base.deptA,year:Number(todayInKualaLumpur().slice(0,4))});const unitId=await createApprovedRewardUnit(root,{name:'Fictional calendar review',year:Number(todayInKualaLumpur().slice(0,4)),companyId:h.companyId,businessUnitId:bu.id,snapshotDate:todayInKualaLumpur()});await setRewardMember(root,unitId,(await rewards.getRewardUnit(root,unitId)).unit.revision,(await w.as('assigned_approver')).userId!,'gr');const cal=await rewards.getRewardCalendar(root,unitId);return itemOf(h,unitId,{revision:cal.revision,companyId:cal.companyId,cycleId:cal.cycleId});},
+  async create(w,h){await keepRewardsHrPersonas(w);const root=groupOf(h.base),[bu]=await owner.db.insert(schema.businessUnit).values({tenantId:h.base.tenantId,companyId:h.companyId,code:'FIC-CALENDAR',name:'Fictional calendar unit'}).returning();await establishRewardMembership(root,{tenantId:h.base.tenantId,companyId:h.companyId!,businessUnitId:bu.id,departmentId:h.base.deptA,year:Number(todayInKualaLumpur().slice(0,4))});const unitId=await createApprovedRewardUnit(root,{name:'Fictional calendar review',year:Number(todayInKualaLumpur().slice(0,4)),companyId:h.companyId,businessUnitId:bu.id,snapshotDate:todayInKualaLumpur()});await setRewardMember(root,unitId,(await rewards.getRewardUnit(root,unitId)).unit.revision,(await w.as('assigned_approver')).userId!,'gr');const cal=await rewards.getRewardCalendar(root,unitId);return itemOf(h,unitId,{revision:cal.revision,companyId:cal.companyId,cycleId:cal.cycleId});},
   human:item=>({action:'rewards.calendar.update',contractVersion:1,unitId:item.subjectId,revision:item.revision,cycleId:item.cycleId,companyId:item.companyId,calendarId:null,values:{...rewards.emptyRewardCalendar(),caseDue:todayInKualaLumpur()},confirmSharedCalendar:true}),
   offered:async(who,item)=>listed(await readRewardsCalendarChoices(who),'units','unitId',item.subjectId),
   screen:(tx,who,item)=>rewards.saveRewardCalendarTx(tx,who,item.subjectId,item.revision!,{...rewards.emptyRewardCalendar(),caseDue:todayInKualaLumpur()})},
@@ -430,6 +440,7 @@ const ADAPTERS:Record<ProbedActionId,Adapter>={
   screen:(tx,who,item)=>rewards.returnAnnualRewardReviewTx(tx,who,item.subjectId,item.revision!,'Fictional return for another BU review')},
  'rewards.post':{family:'hr_on_employment',independentScreen:true,store:packetStore('rewards.post',prepareRewardsPostReview,confirmRewardsPostReview),
   async create(w,h){
+   await keepRewardsHrPersonas(w);
    const {root,unitId,view,actors}=await submitParityRewardReview(w,h,false);
    for(const role of view.route.slice(1))await rewards.decideRewardUnit(actors[role],unitId,view.unit.revision,'approve','Fictional human recommendation');
    const {batchId}=await createBatch(root,{companyId:h.companyId,payPeriod:todayInKualaLumpur().slice(0,7),scope:{employmentIds:view.rows.map(row=>row.source.employmentId)}});
@@ -437,7 +448,7 @@ const ADAPTERS:Record<ProbedActionId,Adapter>={
   },human:item=>({action:'rewards.post',contractVersion:1,unitId:item.subjectId,revision:item.revision,batchId:item.batchId,confirmWholeApprovedUnit:true}),offered:async(who,item)=>listed(await readRewardsPostModuleActionChoices(who),'units','unitId',item.subjectId),screen:(_tx,who,item)=>rewards.postRewardUnit(who,item.subjectId,item.revision!,item.batchId)},
  'leave.apply':{family:'own',screenAdmits:ownEmploymentScreen,
   store:{prepare:async(who,input)=>{const h=input as ReturnType<typeof leaveNomination>;const r=await withTenant(who,tx=>prepareOwnLeaveReviewTx(tx,who,h,{employmentId:h.employmentId,leaveTypeId:h.leaveTypeId},{reason:'Fictional parity leave reason'},'en'));if(r.kind!=='prepared')throw Error('No native leave candidate');return r;},confirm:(who,p)=>confirmOwnLeaveReview(who,{contractVersion:1,...p},'en')},
-  async create(_w,h){await owner.db.insert(schema.leaveLedger).values({tenantId:h.base.tenantId,employmentId:h.person.employmentId,leaveTypeId:h.base.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});return itemOf(h,h.person.employmentId,{date:weekdays(1)[0]});},human:leaveNomination,
+  async create(_w,h){await owner.db.insert(schema.leaveLedger).values({tenantId:h.base.tenantId,employmentId:h.person.employmentId,leaveTypeId:h.base.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});return itemOf(h,h.person.employmentId,{date:ownLeaveDay()});},human:leaveNomination,
   offered:async(who,item)=>(await withTenant(who,tx=>readOwnLeaveCandidateTx(tx,who,leaveNomination(item),{employmentId:item.employmentId,leaveTypeId:item.leaveTypeId},{reason:'Fictional parity leave reason'},'en'))).kind==='candidate',
   screen:(tx,who,item)=>requestLeave(who,{employmentId:item.employmentId,leaveTypeId:item.leaveTypeId,startDate:item.date!,endDate:item.date!,durationType:'full_day',reason:'Fictional parity leave reason'},tx)},
  'ess.profile.request':{family:'own',screenAdmits:ownEmploymentScreen,store:packetStore('ess.profile.request',prepareProfileModuleActionReview,confirmProfileModuleActionReview),

@@ -7,6 +7,9 @@ import localFont from 'next/font/local';
 import { cookies, headers } from 'next/headers';
 import {NextIntlClientProvider} from 'next-intl';
 import {CatalogClientProvider} from '@/i18n/client-provider';
+import {organisationNamesForDisplay} from './organisation-names-display';
+import {organisationNameOverridesFor} from '@/lib/organisation-names';
+import {isLocale} from '@/i18n/config';
 import { getLocale } from 'next-intl/server';
 import './globals.css';
 import './action-feedback.css';
@@ -155,6 +158,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     if (e instanceof AuthRequiredError) redirect('/login');
     throw e;
   }
+  // Board 0364a272: the tenant's renamed organisation levels for this language (usually none), so the client catalogue
+  // reads the same names the server rendered. From the memoised session snapshot: no statement of its own.
+  const organisationNames = isLocale(locale) ? organisationNameOverridesFor(await organisationNamesForDisplay(), locale) : {};
   const usesOperatorShell = isOperator(session) && !isDemoDeployment();
   // These exact admin entry pages have loading boundaries. Refuse before rendering the shell so
   // a direct request can return HTTP 307 before a loading response starts streaming. Keep the
@@ -171,7 +177,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     const viewer = await viewerIdentity(session);
     return <html lang={locale} data-ui-theme={uiTheme} className={`${fontVariables} h-full antialiased`} suppressHydrationWarning>
       <body className="h-dvh overflow-hidden font-sans">
-        <NextIntlClientProvider messages={null}><CatalogClientProvider locale={locale}><Providers><UiThemeProvider theme={uiTheme}>
+        <NextIntlClientProvider messages={null}><CatalogClientProvider locale={locale} organisationNames={organisationNames}><Providers><UiThemeProvider theme={uiTheme}>
           <OperatorShell name={viewer.name}>{children}</OperatorShell>
           <SessionLifecycle idleTimeoutSeconds={idleTimeoutSeconds} sessionChannel={idleSessionChannel} />
           <OnboardingTour tours={toursForRoles(session.roles)} autoStartTourId={null}/>
@@ -308,7 +314,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       suppressHydrationWarning
     >
       <body className="h-dvh overflow-hidden bg-canvas p-3 font-sans lg:p-4 monolith:bg-background! monolith:p-0!">
-        <NextIntlClientProvider messages={null}><CatalogClientProvider locale={locale}>
+        <NextIntlClientProvider messages={null}><CatalogClientProvider locale={locale} organisationNames={organisationNames}>
         <Providers>
         {/* r398 — the theme the shell's structural branches render on the server (components/ui-theme-context.tsx);
             on the client they follow <html data-ui-theme> itself. */}

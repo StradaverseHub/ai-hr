@@ -19,6 +19,7 @@ import {getSession} from '../lib/session';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {cancelOwnLeave,requestLeave} from '../packs/leave/service';
+import {giveBackWeekdays} from './helpers/leave-year-days';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {MAX_QUEUE_LEAVE_REQUESTS,approvalQueueWithLeaveRequests} from '../core/harness/tools';
 import {approvalQueueFor} from '../core/product-context/approval-queue';
@@ -40,7 +41,6 @@ async function hire(name:string):Promise<Hired>{
  return{uid,employmentId:hired.employmentId,personId:hired.personId};
 }
 const login=(who:Hired)=>{browser.selected=who.uid;vi.stubEnv('DEV_USER_ID',who.uid);return getSession();};
-const nextWorkday=(from:string)=>{const day=new Date(from+'T00:00:00Z');do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));return day.toISOString().slice(0,10);};
 const UUID=/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 beforeEach(async()=>{
  vi.stubEnv('NODE_ENV','development');vi.stubEnv('REAL_AUTH','false');
@@ -52,11 +52,15 @@ beforeEach(async()=>{
  // The approver holds the employee role only: their decisions come from the reporting line, not a manager role.
  for(const who of [first,second])await setReportingLine(adminCtx(base),{subordinateEmploymentId:who.employmentId,managerEmploymentId:approver.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
  await setReportingLine(adminCtx(base),{subordinateEmploymentId:outsider.employmentId,managerEmploymentId:otherApprover.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- date=nextWorkday(todayInKualaLumpur());laterDate=nextWorkday(date);
- firstId=(await requestLeave(await login(first),{employmentId:first.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional reason one'})).leaveRequestId;
- secondId=(await requestLeave(await login(second),{employmentId:second.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:laterDate,endDate:laterDate,durationType:'full_day',reason:'Fictional reason two'})).leaveRequestId;
+ // Both days start after today (this_week/next_week below): the next two weekdays. In the leave year's last days they
+ // are next year's, which an employee may not apply for (LeaveYearNotOpenError), so the administrator books all three
+ // requests for the applicants on every date (./helpers/leave-year-days).
+ [date,laterDate]=giveBackWeekdays(2);
+ const bookFor=async(who:Hired,day:string,reason:string)=>(await requestLeave(adminCtx(base),{employmentId:who.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:day,endDate:day,durationType:'full_day',reason})).leaveRequestId;
+ firstId=await bookFor(first,date,'Fictional reason one');
+ secondId=await bookFor(second,laterDate,'Fictional reason two');
  // Someone else's request, waiting for another approver on the same day: never this approver's to see in the queue.
- await requestLeave(await login(outsider),{employmentId:outsider.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional reason three'});
+ await bookFor(outsider,date,'Fictional reason three');
 });
 
 type QueueRow={request:number;applicant:string;leaveType:string;days:number;starts:string;startDate:string;endDate:string};

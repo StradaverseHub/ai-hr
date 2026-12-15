@@ -1,6 +1,10 @@
 /**
  * 7709ffd1 (r369) — MY REQUEST, EXPORTED. "It downloads exactly what you are looking at."
  *
+ * 99da8d42 — now Approval Status: the file carries the screen's submitted-date window (`from` / `to`, through the
+ * same `parseSubmittedWindow`), its latest-submitted-first order and its column order (Submitted, then Attendance
+ * date). A reversed window answers the screen's sentence with a 400 rather than a file.
+ *
  * ── WHOSE ROWS, AND WHY NOTHING ON THE QUERY STRING DECIDES ─────────────────────────────────────────
  * The employment is resolved SERVER-SIDE from the session (`myEmployment`), and no employment id is read
  * off the query string at all — not validated, not compared, not read. A download of somebody else's
@@ -38,17 +42,17 @@ import { MY_ATTENDANCE_REQUEST_ROW_CEILING, myAttendanceCorrections } from '@/pa
 import { serializeReport, type ReportFormat } from '@/lib/report-export';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { KIND_LABEL, askedFor, requestStatusFilterLabel, statusLabel } from '../../request-ui';
-import { parseRequestStatus, requestRowsProbeLimit, resolveRequestRows } from '../rows';
+import { parseRequestStatus, parseSubmittedWindow, requestRowsProbeLimit, resolveRequestRows, submittedWindowRead } from '../rows';
 
 export const runtime = 'nodejs'; // pdf-lib needs the Node runtime (serializeReport dispatches to it)
 
 const FORMATS: ReportFormat[] = ['csv', 'xlsx', 'pdf'];
 
 /** Export-payload headers, ENGLISH and in the screen's own column order (ADR-0047 §9). */
-const COLUMNS = ['Date', 'Type', 'What was asked for', 'Reason', 'Remark', 'Submitted', 'Goes to', 'Status', 'Rejection reason'] as const;
+const COLUMNS = ['Submitted', 'Attendance date', 'Type', 'What was asked for', 'Reason', 'Remark', 'Goes to', 'Status', 'Rejection reason'] as const;
 
 /** Relative column weights. "What was asked for" carries the most words on screen and in the file. */
-const WIDTHS = [10, 12, 26, 18, 14, 10, 14, 10, 18];
+const WIDTHS = [10, 10, 12, 26, 18, 14, 14, 10, 18];
 
 /** RFC 5987 Content-Disposition: an ASCII-safe fallback plus a UTF-8-encoded `filename*`. */
 function contentDisposition(base: string, ext: string): string {
@@ -73,11 +77,14 @@ export async function GET(req: Request) {
   const fmtRaw = url.searchParams.get('format');
   const format: ReportFormat = FORMATS.includes(fmtRaw as ReportFormat) ? (fmtRaw as ReportFormat) : 'xlsx';
   const status = parseRequestStatus(url.searchParams.get('status'));
+  const dates = parseSubmittedWindow(url.searchParams.get('from'), url.searchParams.get('to'));
+  if (dates.problem === 'reversed') return new Response(t('maSubmittedReversed'), { status: 400 });
 
   try {
     const [fetched, lines] = await Promise.all([
       myAttendanceCorrections(s, me.employmentId, {
         ...(status ? { status } : {}),
+        ...submittedWindowRead(dates),
         limit: requestRowsProbeLimit(MY_ATTENDANCE_REQUEST_ROW_CEILING),
       }),
       reportingLinesFor(s, me.employmentId),
@@ -94,12 +101,12 @@ export async function GET(req: Request) {
     const isOvertime = (r: (typeof shown)[number]) => attendanceApplicationType(r) === 'self_overtime';
 
     const rows = shown.map((r) => [
+      dmy(todayInKualaLumpur(r.createdAt)),
       dmy(r.attendanceDate),
       t(KIND_LABEL[r.requestKind ?? (isOvertime(r) ? 'self_overtime' : 'other')]),
       askedFor(r, t),
       r.reason ?? '',
       r.remark ?? '',
-      dmy(todayInKualaLumpur(r.createdAt)),
       // The screen prints this only on a PENDING row, because on a decided one it asserts the request is
       // still with somebody (see app/attendance/request-status/page.tsx A3). The file follows the screen.
       r.status === 'pending' ? r.workflow?.stages[r.workflow.currentStage] ? r.workflow.stages[r.workflow.currentStage].name + ' — ' + r.workflow.stages[r.workflow.currentStage].approvers.map(a=>a.kind==='hr_admin'?historyT('hrApprover'):a.name).join(' / ') : approver : '',
@@ -108,7 +115,7 @@ export async function GET(req: Request) {
     ]);
 
     const stamp = todayInKualaLumpur().replace(/-/g, '');
-    const base = `MyRequest_${me.employeeCode ?? me.employmentId}_${stamp}`;
+    const base = `ApprovalStatus_${me.employeeCode ?? me.employmentId}_${stamp}`;
     const { bytes, contentType, ext } = await serializeReport(
       {
         filename: base,
@@ -118,7 +125,10 @@ export async function GET(req: Request) {
         layout: {
           // Who this is, which tab produced it, and when — so a file sent on can still answer all three.
           header: [me.name, me.employeeCode, me.position, me.company].filter(Boolean).join(' · '),
-          subtitle: requestStatusFilterLabel(status, t, historyT('cancelledFilter')),
+          // The pressed status and, when set, the submitted dates, so a file sent on says what it was narrowed to.
+          subtitle: [requestStatusFilterLabel(status, t, historyT('cancelledFilter')),
+            dates.from || dates.to ? `${t('maColSubmitted')}: ${dates.from ? dmy(dates.from) : '…'} – ${dates.to ? dmy(dates.to) : '…'}` : null]
+            .filter(Boolean).join(' · '),
           // WHEN THE FILE WAS PRODUCED, not a column value. `me.maColSubmitted` ("Submitted") was tried here
           // first and read as a second Submitted figure sitting above a Submitted COLUMN — so this is its own
           // unambiguous sentence, English like every other part of the payload (ADR-0047 §9), and it names the

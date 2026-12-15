@@ -11,6 +11,8 @@ import {rewardVisibleCompanies} from '@/packs/rewards/access-policy';
 import {getRewardDashboardPreference,rewardOffcycleDashboard} from '@/packs/rewards/service';
 import {decodeRewardDashboardPreference} from '@/packs/rewards/dashboard-model';
 import {rewardHome} from '@/packs/rewards/home';
+import {rewardBusinessUnitLines} from '@/packs/rewards/budget-sharing';
+import {formatMoney} from '@/lib/money';
 import {rewardCycleReadinessCard} from '@/packs/rewards/readiness';
 import {rewardHomeCompanies,rewardHomePayrollOnly,rewardHomeSort} from '@/packs/rewards/home-model';
 import type {RewardRole} from '@/packs/rewards/model';
@@ -73,6 +75,13 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
  // Board 343ae9cf: Group Rewards' Cycle readiness card (the readiness owner returns null to anyone else).
  const [offcycle,readiness]=await Promise.all([kind==='offcycle'?rewardOffcycleDashboard(s,offcycleScope):null,
   kind!=='offcycle'&&home.roles.includes('gr')&&home.cycle?rewardCycleReadinessCard(s):null]);
+ // Board 189d139a: the BU CEO's Business Unit line (total pool, used and balance across the companies sharing budget).
+ // Read only for a BU CEO with at least two reviews in an active exemption (rewardHome's sharesBudget, no extra read
+ // otherwise); a review the reader cannot open leaves the line out rather than failing Home.
+ const bgRows=home.rows.filter(row=>row.sharesBudget&&row.roles.includes('bg')&&row.stage!=='preparing');
+ const unitLines=kind!=='offcycle'&&bgRows.length>=2?await rewardBusinessUnitLines(s,bgRows.map(row=>row.id)).catch(()=>[]):[];
+ const unitLabel=(id:string)=>home.rows.find(row=>row.businessUnitId===id)?.businessUnit??'';
+ const money=(cents:number)=>formatMoney(cents/100,'MYR',locale);
  // Monthly / Annual: the URL choice, else the saved dashboard display period.
  const basis=one(sp.basis),offcyclePeriod=basis==='annual'||basis==='monthly'?basis:decodeRewardDashboardPreference(preference).period;
 
@@ -103,6 +112,12 @@ export default async function RewardsPage({searchParams}:{searchParams:Promise<S
     {offcycle?<RewardHomeOffcycle value={offcycle} today={home.today} companies={pills} company={company} period={offcyclePeriod} waitingIds={home.offcycleWaiting.map(w=>w.id)} query={query}/>
      :<>
       <RewardHomeReadinessCard value={readiness}/>
+      {unitLines.map(line=><section key={line.businessUnitId} className="rounded-lg border border-border bg-card p-4 text-sm" data-testid="reward-home-unit-line" aria-label={t('unitLine.label',{unit:unitLabel(line.businessUnitId)})}>
+       <h2 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">{t('unitLine.title',{unit:unitLabel(line.businessUnitId),count:line.companies})}</h2>
+       <dl className="mt-2 grid gap-2 sm:grid-cols-2">{(['salary','bonus'] as const).flatMap(budget=>{const x=line[budget];return x?[<div key={budget}>
+        <dt className="font-medium">{t(`unitLine.${budget}`)}</dt>
+        <dd className={`tabular-nums ${x.balanceCents<0?'text-destructive':'text-muted-foreground'}`}>{t('unitLine.figures',{pool:money(x.poolCents),used:money(x.usedCents),balance:money(x.balanceCents)})}</dd></div>]:[];})}</dl>
+      </section>)}
       <RewardHomeCompaniesCard home={home} flat={flat} sort={rewardHomeSort(sp.sort)} dir={sp.dir==='desc'?'desc':'asc'}
        query={Object.fromEntries(['bu','year','sort','dir'].flatMap(key=>{const v=one(sp[key as keyof Search]);return v?[[key,v]]:[];}))}/>
      </>}

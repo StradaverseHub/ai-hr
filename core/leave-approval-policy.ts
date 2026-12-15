@@ -1,4 +1,5 @@
 import {lockLeaveDependencyConfigurationTx} from './leave-dependency-lock';
+import { refuseOldAssignmentWriteTx } from './leave-approval-cutover';
 /**
  * ADR-0039 2B-2 + ADR-0071 — the configurable leave approval chain, now a SCOPED RULE MATRIX. A
  * leave_approval_policy row is a RULE whose `levels` is an ordered list of approver level kinds, scoped by
@@ -50,10 +51,11 @@ export {
 } from '../lib/leave-approval-kinds';
 
 /** The chain an opted-in company gets when no rule matches — identical to 2B-1. */
-const FALLBACK_CHAIN: ApprovalLevel[] = [
+export const LEAVE_APPROVAL_FALLBACK_CHAIN: readonly ApprovalLevel[] = [
   { kind: 'direct_manager', employmentId: null, alternates: [] },
   { kind: 'hr_admin', employmentId: null, alternates: [] },
 ];
+const FALLBACK_CHAIN = LEAVE_APPROVAL_FALLBACK_CHAIN as ApprovalLevel[];
 
 type EmploymentType = (typeof employmentTypeEnum.enumValues)[number];
 
@@ -174,9 +176,13 @@ export type ApprovalDecision = {
   /** r293 phase 3 — the same chain with each level's named approver, where it has one. Step generation
    *  needs this; nothing else does, which is why `levels` keeps its shape. */
   resolvedLevels: ApprovalLevel[];
-  /** The winning rule's id when `source === 'rule'`; null for the tenant default and the built-in chain. */
+  /** The winning rule's id when `source === 'rule'`; null for the tenant default and the built-in chain. After the
+   *  d2736b4c cutover this is the priority rule's lineage id (core/leave-approval-rules.ts). */
   ruleId: string | null;
   source: ApprovalDecisionSource;
+  /** d2736b4c part 2 — the template the chain came from, when the priority rules decided (null for the built-in chain).
+   *  Absent on a leave_approval_policy decision, whose template is read through `ruleId`. */
+  templateId?: string | null;
 };
 
 /**
@@ -313,6 +319,16 @@ export function decideApproval(
   return decision(FALLBACK_CHAIN, null, 'fallback');
 }
 
+/** d2736b4c part 2 — the same builder for the priority-rule resolver (core/leave-approval-rules.ts). */
+export function approvalDecisionOf(
+  resolvedLevels: readonly ApprovalLevel[],
+  ruleId: string | null,
+  source: ApprovalDecisionSource,
+  templateId: string | null,
+): ApprovalDecision {
+  return { ...decision([...resolvedLevels], ruleId, source), templateId };
+}
+
 /** The ONE place an ApprovalDecision is built, so `levels` can only ever be `resolvedLevels`' kinds. */
 function decision(
   resolvedLevels: ApprovalLevel[],
@@ -403,6 +419,7 @@ export async function setLeaveApprovalPolicy(
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await refuseOldAssignmentWriteTx(tx);
     // 4ec5a940 — capture the prior chain BEFORE the write, so the audit event carries a real before→after
     // comparison (forward-only). The default rule row holds the chain.
     const [existing] = await tx
@@ -592,6 +609,7 @@ export async function createLeaveApprovalRule(ctx: SessionContext, p: LeaveAppro
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await refuseOldAssignmentWriteTx(tx);
     await assertNoDuplicateRule(tx, p.companyId, c, null);
     const [row] = await tx
       .insert(leaveApprovalPolicy)
@@ -641,6 +659,7 @@ export async function updateLeaveApprovalRule(
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await refuseOldAssignmentWriteTx(tx);
     await assertNoDuplicateRule(tx, p.companyId, c, ruleId);
     // 4ec5a940 — snapshot the prior rule scope + chain BEFORE the update, for a real before→after audit diff.
     const [prev] = await tx
@@ -717,6 +736,7 @@ export async function archiveLeaveApprovalRule(ctx: SessionContext, ruleId: stri
   return withTenant(ctx, async (tx) => {
     await tx.execute(sql`select app.access_configuration_write_lock()`);
     await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
+    await refuseOldAssignmentWriteTx(tx);
     await tx
       .update(leaveApprovalPolicy)
       .set({ active: false, updatedAt: sql`now()` })

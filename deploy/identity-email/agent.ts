@@ -82,6 +82,11 @@ const notifications=createNotificationEmailService({
   start:async(id,token,target)=>(await database`select identity_email.start_attendance_cc(${id}::uuid,${token}::uuid,${process.env.WORKFLOW_EMAIL_ISSUER||''},${database.json(target)}::jsonb) as started`)[0]?.started===true,
   finish:async(id,token,outcome,error)=>(await database`select identity_email.finish_attendance_cc(${id}::uuid,${token}::uuid,${outcome},${error}) as finished`)[0]?.finished===true,
  },
+ leaveCc:{
+  target:async(id,token)=>(await database`select identity_email.leave_cc_target(${id}::uuid,${token}::uuid,${process.env.WORKFLOW_EMAIL_ISSUER||''}) as target`)[0]?.target,
+  start:async(id,token,target)=>(await database`select identity_email.start_leave_cc(${id}::uuid,${token}::uuid,${process.env.WORKFLOW_EMAIL_ISSUER||''},${database.json(target)}::jsonb) as started`)[0]?.started===true,
+  finish:async(id,token,outcome,error)=>(await database`select identity_email.finish_leave_cc(${id}::uuid,${token}::uuid,${outcome},${error}) as finished`)[0]?.finished===true,
+ },
  verifyRecipient:verifyWorkflowRecipient,
  start:async(id,token,target)=>(await database`select identity_email.start_delivery(${id}::uuid,${token}::uuid,${process.env.WORKFLOW_EMAIL_ISSUER||''},${database.json(target)}::jsonb) as started`)[0]?.started===true,
  finish:async(id,token,outcome,error)=>(await database`select identity_email.finish_delivery(${id}::uuid,${token}::uuid,${outcome},${error}) as finished`)[0]?.finished===true,

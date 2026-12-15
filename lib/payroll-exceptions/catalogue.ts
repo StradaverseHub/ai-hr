@@ -38,7 +38,7 @@ export type CatalogueEntry = Readonly<{
   fixTab?: Readonly<Record<string, RecordTab>>;
 }>;
 
-export type RecordTab = 'payroll' | 'bankStatutory';
+export type RecordTab = 'payroll' | 'bankStatutory' | 'profile';
 
 export const BANK_REASONS = ['payment-method-not-set', 'bank-details-missing'] as const;
 
@@ -68,6 +68,12 @@ export const CATALOGUE: Readonly<Record<string, CatalogueEntry>> = Object.freeze
   'net-swing': { key: 'netSwing', natural: 'check' },
   'component-appeared': { key: 'componentAppeared', natural: 'setup', variant: componentVariant },
   'component-vanished': { key: 'componentVanished', natural: 'setup', variant: componentVariant },
+  // Board f9b437f4 — a foreign worker's SOCSO category: the PERKESO entry date is estimated from the Group Join Date (fill in the
+  // date on the SOCSO & EIS card), or the entry age is unknown (almost always no date of birth, on the Profile tab); and a
+  // Nationality that contradicts the EPF citizenship status (look at each: either could be the wrong one).
+  'socso-entry-date-estimated': { key: 'socsoEntryDateEstimated', natural: 'missing', fixTab: { '': 'bankStatutory' } },
+  'socso-entry-age-unknown': { key: 'socsoEntryAgeUnknown', natural: 'missing', fixTab: { '': 'profile' } },
+  'citizenship-nationality-mismatch': { key: 'citizenshipNationalityMismatch', natural: 'check' },
   [HYPOTHESIS_CHECK_ID]: { key: 'hypothesis', natural: 'check' },
 });
 

@@ -20,7 +20,7 @@ const state = vi.hoisted(() => ({
   internal: true,
   session: null as unknown,
   readSession: vi.fn(async (_session: unknown) => ({idleTimeoutMinutes: 30, revision: 4})),
-  readMfa: vi.fn(async (_session: unknown) => ({policy: {rememberDays: 7}, revision: 3})),
+  readMfa: vi.fn(async (_session: unknown) => ({policy: {enabled: true, rememberDays: 7}, revision: 3})),
   readPresentation: vi.fn(async (_session: unknown) => ({presentation: {} as import('../lib/login-presentation').LoginPresentation, revision: 2})),
 }));
 
@@ -119,7 +119,8 @@ describe('Automatic sign-out on Security Center > Password Policy', () => {
 
   it('turns away a company-scoped HR administrator before the saved limit is read', async () => {
     state.session = companyAdmin;
-    await expect(PasswordPolicyPage()).rejects.toThrow('REDIRECT:/admin/security-center');
+    // Board 7288d2cc: to the first Security Center page this administrator may open (Users), not the removed overview.
+    await expect(PasswordPolicyPage()).rejects.toThrow(/^REDIRECT:\/admin\/users$/);
     expect(state.readSession).not.toHaveBeenCalled();
   });
 

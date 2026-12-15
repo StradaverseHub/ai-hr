@@ -68,6 +68,7 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/admin/auditTrail": {"id": "shell.auditTrail", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:auditTrail", "status": "declared"},
   "audience/admin/systemSettings/peopleSettings": {"id": "shell.peopleSettings", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:peopleSettings", "status": "declared"},
   "audience/admin/systemSettings/dashboardCardConfig": {"id": "shell.dashboardCardConfig", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:dashboardCardConfig", "status": "declared"},
+  "audience/admin/systemSettings/organisationNames": {"id": "shell.organisationNames", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:organisationNames", "status": "declared"},
   "audience/admin/systemSettings/delegations": {"id": "shell.delegations", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:delegations", "status": "declared"},
   "audience/admin/systemSettings/holidays": {"id": "shell.holidays", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:holidays", "status": "declared"},
   "audience/admin/systemSettings/entra": {"id": "shell.entra", "sourceOwner": "lib/navigation/shell-inventory.ts", "sourceKey": "shell-slot:entra", "status": "declared"},
@@ -123,6 +124,7 @@ export const REVIEWED_SHELL_BINDINGS:Readonly<Record<string,Binding>> = {
   "audience/admin/inviteUser": {"id": "shell.inviteUser", "sourceOwner": "lib/security-center-navigation.ts", "sourceKey": "shell-slot:inviteUser", "status": "declared"},
   "audience/admin/users": {"id": "shell.users", "sourceOwner": "lib/security-center-navigation.ts", "sourceKey": "shell-slot:users", "status": "declared"},
   "audience/admin/passwordPolicy": {"id": "shell.passwordPolicy", "sourceOwner": "lib/security-center-navigation.ts", "sourceKey": "shell-slot:passwordPolicy", "status": "declared"},
+  "audience/admin/searchErrorId": {"id": "shell.searchErrorId", "sourceOwner": "lib/security-center-navigation.ts", "sourceKey": "shell-slot:searchErrorId", "status": "declared"},
   "additional/letterTemplates": {"id": "shell.letterTemplates", "sourceOwner": "lib/letter-navigation.ts", "sourceKey": "shell-slot:letterTemplates", "status": "declared"},
   "additional/letterFields": {"id": "shell.letterFields", "sourceOwner": "lib/letter-navigation.ts", "sourceKey": "shell-slot:letterFields", "status": "declared"},
   "additional/letterGenerate": {"id": "shell.letterGenerate", "sourceOwner": "lib/letter-navigation.ts", "sourceKey": "shell-slot:letterGenerate", "status": "declared"},
@@ -245,7 +247,7 @@ const PUBLISHED_SUBMENU_IDS:Readonly<Record<string,string>>={
  'security/permissions':'submenu.security.permissions','security/functions':'submenu.security.functions',
  'security/create':'submenu.security.create','security/invite':'submenu.security.invite',
  'security/users':'submenu.security.users','security/passwordPolicy':'submenu.security.passwordPolicy',
- 'security/roles':'submenu.security.roles',
+ 'security/roles':'submenu.security.roles','security/errors':'submenu.security.errors',
 };
 
 /** Declaration coverage only. Each owner still resolves visibility/disabled state

@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Drawer } from '@/components/ui/drawer';
 import type { RewardFlag } from '@/packs/rewards/model';
 import { flagSection, flagText } from './flag-text';
@@ -16,13 +16,13 @@ const chip: Record<RewardFlag['severity'], string> = {
 
 /** 37f82412 — one flag in plain words, from rewards.flagText when the engine message is a known rule. */
 export function useFlagWording() {
-  const t = useTranslations('rewards'), u = useTranslations('rewardUploaded');
+  const t = useTranslations('rewards'), u = useTranslations('rewardUploaded'), locale = useLocale();
   return (flag: Pick<RewardFlag, 'code' | 'message'>) => {
     if (flag.code === 'ARCH-01') return t('architectureMismatch');
     if (flag.code === 'UPL-02') return u(`warnings.${flag.message}`);
     const text = flagText(flag);
     if (!text) return flag.message;
-    return t(`flagText.${text.key}`, { plan: text.plan ? t(text.plan) : '', part: text.part ? t(`flagText.parts.${text.part}`) : '', reason: text.reason ?? '' });
+    return t(`flagText.${text.key}`, { plan: text.plan ? t(text.plan) : '', part: text.part ? t(`flagText.parts.${text.part}`) : '', reason: text.reason ?? '', amount: text.amount ? Number(text.amount).toLocaleString(locale) : '', company: text.company ?? '' });
   };
 }
 

@@ -24,6 +24,7 @@ import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 /** Ceilings (rule 15, about 3x the worst CI value), the same as the 8120 timing case whose reads these are. */
 const LIMITS={executionMs:1500,planningMs:200};
@@ -33,6 +34,9 @@ beforeAll(async()=>{
  await migrateTestDb();await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');
  fixture=await buildScaleFixture(b,{employments:1000,events:200});
  const group=fixture.personas.group;
+ // Board 6b85f06a (9010): the group administrator reaches IR / ER cases as the whole-group HR Admin (Rewards) the carry-over
+ // keeps (app.reward_er_case_allowed has no Security Center branch any more). The company persona stays unkept.
+ await keepCarriedRewardsAdmin(group);
  const people=await owner.db.execute<{id:string}>(sql`select person_id::text as id from employment where tenant_id=${b.tenantId}::uuid
   and id=any(${`{${fixture.activeEmploymentIds.slice(0,2).join(',')}}`}::uuid[]) order by id`);
  const [ercUser,ctroUser]=[await createAppUser(b.tenantId,people[0].id,'employee'),await createAppUser(b.tenantId,people[1].id,'employee')];

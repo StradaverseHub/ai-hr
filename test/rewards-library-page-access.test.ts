@@ -8,6 +8,7 @@ import {appUser,person,roleAssignment} from '../db/schema';
 import {rewardLibraries,rewardLibraryPageAccess} from '../packs/rewards/libraries';
 import {pgSqlState} from '../lib/db-error';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 beforeAll(migrateTestDb);beforeEach(resetDb);afterEach(()=>vi.restoreAllMocks());afterAll(closeAll);
 async function actor(b:Base,role:'gr'|'ctro',companyId:string|null=null){
@@ -43,10 +44,14 @@ async function held(tenantId:string,kind:'access'|'history',signal:AbortSignal,r
 }
 
 it('describes actual GR and CTRO (both configuration editors, board 60f1fdcd) access in RR/RO without an event or financial disclosure',async()=>{
- const f=await fixture(),before=await audit(f.b.tenantId),modes:{isolation:string;readonly:string;role:string}[]=[];budgets(modes);
+ const f=await fixture();
+ // Board 6b85f06a (9010): the group-wide HR Admin edits configuration as the whole-group HR Admin (Rewards) the carry-over
+ // keeps; the Security Center role alone gives no Rewards access.
+ await keepCarriedRewardsAdmin(adminCtx(f.b));
+ const before=await audit(f.b.tenantId),modes:{isolation:string;readonly:string;role:string}[]=[];budgets(modes);
  expect(await rewardLibraryPageAccess(f.gr.ctx)).toEqual({canManage:true});
  expect(await rewardLibraryPageAccess(f.ctro.ctx)).toEqual({canManage:true});
- // A group-wide HR Admin is a configuration editor too (board 60f1fdcd).
+ // A whole-group HR Admin (Rewards) is a configuration editor too (board 60f1fdcd).
  expect(await rewardLibraryPageAccess(adminCtx(f.b))).toEqual({canManage:true});
  expect(modes).toHaveLength(3);expect(modes.every(mode=>mode.isolation==='repeatable read'&&mode.readonly==='on'&&mode.role==='ai_hr_app')).toBe(true);
  expect(await audit(f.b.tenantId)).toEqual(before);

@@ -15,7 +15,7 @@ If the app says your login is not linked to an employee, ask HR to check the exa
 | Review requests and leave credit | [Leave history](/leave/history), [Leave credit](/leave/credit) |
 | Clock in/out | [Clocking](/attendance/clock) |
 | Check punches and calculated attendance | [My records](/attendance/my-records) |
-| Request attendance changes | [Attendance requests](/attendance/requests) |
+| Request attendance changes | [Exception Request](/attendance/requests) |
 | Apply for planned overtime | [Plan overtime](/attendance/plan-ot) |
 | Submit expenses | [Claims](/claims) |
 | Complete reviews and goals | [My performance](/me/performance) |

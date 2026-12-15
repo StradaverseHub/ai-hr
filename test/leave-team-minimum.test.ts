@@ -17,6 +17,7 @@ import * as schema from '../db/schema';
 import type {SessionContext} from '../db/client';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {requestLeave} from '../packs/leave/service';
+import {bookableWeek,bookableWeekdays} from './helpers/leave-year-days';
 import {LeaveTeamMinimumError,leaveTeamPresence,listLeaveTeamMinimums,parseLeaveTeamMinimum,setLeaveTeamMinimum} from '../core/leave-team-minimum';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {setWorkerSwitch} from '../core/agent-registry/controls';
@@ -73,12 +74,6 @@ async function login(name:string,role:'employee'|'manager'|'hr_admin'){
  await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:hired.employmentId,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});
  return{...hired,ctx:{...await entitledCtx(b,[role]),userId,personId:hired.personId,roles:[role],grants:[{role,companyId:null}]} as SessionContext};
 }
-/** The next `count` weekdays strictly after `after`. */
-function weekdaysAfter(after:string,count:number):string[]{
- const out:string[]=[],day=new Date(after+'T00:00:00Z');
- while(out.length<count){day.setUTCDate(day.getUTCDate()+1);if(![0,6].includes(day.getUTCDay()))out.push(day.toISOString().slice(0,10));}
- return out;
-}
 async function approvedLeave(employmentId:string,day:string,durationType:'full_day'|'half_day_am'|'hourly'='full_day'){
  const days=durationType==='full_day'?'1':durationType==='half_day_am'?'0.5':'0.25';
  const [row]=await owner.db.insert(schema.leaveRequest).values({tenantId:b.tenantId,employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day,days,
@@ -108,7 +103,9 @@ beforeEach(async()=>{
  for(const report of [applicant.employmentId,colleague.employmentId])
   await setReportingLine(adminCtx(b),{subordinateEmploymentId:report,managerEmploymentId:boss.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:outsider.employmentId,managerEmploymentId:otherBoss.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- date=weekdaysAfter(todayInKualaLumpur(),1)[0];
+ // Not before today, which the recommender calls unusual (recommend_approve below): the next weekday, or today on the
+ // leave year's last weekday, when the next is next year's and an employee may not apply for it (LeaveYearNotOpenError).
+ [date]=bookableWeekdays(1,{fromToday:true});
  requestId=(await requestLeave(applicant.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional minimum reason'})).leaveRequestId;
  await setWorkerSwitch(hr,{workerId:'approver_recommendation',enabled:true});
 });
@@ -205,9 +202,10 @@ describe('the recommendation against the minimum',()=>{
 
  it('names exactly the days of a multi-day request that fall below the minimum',async()=>{
   await setMinimum(2);
-  // A Monday-to-Wednesday request at least a week later; the colleague is away on its middle day only.
-  const monday=new Date(weekdaysAfter(todayInKualaLumpur(),5)[4]+'T00:00:00Z');do{monday.setUTCDate(monday.getUTCDate()+1);}while(monday.getUTCDay()!==1);
-  const [first,middle,last]=[0,1,2].map(offset=>new Date(monday.getTime()+offset*86_400_000).toISOString().slice(0,10));
+  // A Monday-to-Wednesday request of the applicant's in today's leave year, clear of their request on `date`: next week,
+  // or a later or earlier week in the leave year's last weeks, when next week is next year's and an employee may not
+  // apply for it (./helpers/leave-year-days). The colleague is away on its middle day only.
+  const [first,middle,last]=bookableWeek(3,{except:[date]});
   const id=(await requestLeave(applicant.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:first,endDate:last,durationType:'full_day',reason:'Fictional three days'})).leaveRequestId;
   await approvedLeave(colleague.employmentId,middle);
   const presence=await leaveTeamPresence(boss.ctx,{leaveRequestId:id,today:todayInKualaLumpur()});

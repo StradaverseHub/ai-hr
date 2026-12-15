@@ -24,7 +24,7 @@ it('keeps point/fact fields, stable equal-name paging, native refusals and fresh
  expect(await point(Array.from({length:2000},()=>ids[0]))).toEqual([full[0]]);
  const tooMany=await point(Array.from({length:2001},()=>ids[0])).then(()=>null,(e:unknown)=>e);expect(pgSqlState(tooMany)).toBe('22023');
  const typed=await facts();expect(typed.map(r=>r.employment_id)).toEqual(ids);
- const keys={employment_id:'employmentId',name:'name',email:'email',employee_code:'employeeCode',company:'company',company_id:'companyId',department_id:'departmentId',employment_type:'employmentType',terminated_on:'terminatedOn',final_confirmation_date:'finalConfirmationDate',confirmation_date:'confirmationDate',probation_end_date:'probationEndDate',provisional_end_on:'provisionalEndOn',resignation_date:'resignationDate',last_working_date:'lastWorkingDate',blacklisted_at:'blacklistedAt'};
+ const keys={employment_id:'employmentId',name:'name',email:'email',employee_code:'employeeCode',company:'company',company_id:'companyId',department_id:'departmentId',employment_type:'employmentType',terminated_on:'terminatedOn',final_confirmation_date:'finalConfirmationDate',confirmation_date:'confirmationDate',probation_end_date:'probationEndDate',provisional_end_on:'provisionalEndOn',resignation_date:'resignationDate',last_working_date:'lastWorkingDate',blacklisted_at:'blacklistedAt',hired_on:'hiredOn'};
  for(let i=0;i<typed.length;i++)for(const [key,jsonKey]of Object.entries(keys))expect(typed[i][key]).toEqual(full[i].value[jsonKey]);
  for(const sort of ['name','company'] as const){
   for(let offset=0;offset<3;offset++){

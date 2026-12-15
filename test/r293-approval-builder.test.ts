@@ -236,8 +236,15 @@ describe('r293 — the vocabulary the builder offers is the kernel’s, not a co
     expect(editor).toContain('const KIND_LABEL_FIELD: Record<LeaveLevelKind, keyof StepListLabels>');
     for (const kind of LEVEL_KINDS) expect(editor, `KIND_LABEL_FIELD is missing ${kind}`).toContain(`${kind}: '`);
     // The other file must USE it, not re-derive it. A second `case 'hr_admin':` here is the whole defect.
-    expect(manager).toContain('kindLabelOf(');
+    // d2736b4c — template-manager.tsx no longer names kinds at all (its template list went with the drawer);
+    // the new template list summarises levels through labels.ts's full Record<LeaveLevelKind, string>, which
+    // cannot compile with a kind missing and has no default to hide a miss behind.
     expect(manager).not.toContain("case 'hr_admin':");
+    const tplLabels = readFileSync(join(ROOT, 'app/admin/leave-config/approval-chains/labels.ts'), 'utf8');
+    expect(tplLabels).toContain('const kindLabels: Record<LeaveLevelKind, string>');
+    for (const kind of LEVEL_KINDS) expect(tplLabels, `template kindLabels is missing ${kind}`).toContain(`${kind}: t(`);
+    const tplData = readFileSync(join(ROOT, 'app/admin/leave-config/approval-chains/page-data.ts'), 'utf8');
+    expect(tplData).not.toMatch(/case '[a-z_]+':/);
     // And the fallback must be the raw kind: a default that returns a real label makes a miss invisible.
     expect(editor).toContain("return typeof value === 'string' ? value : kind;");
   });

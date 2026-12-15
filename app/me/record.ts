@@ -150,6 +150,7 @@ export async function myProfileRecord(ctx: SessionContext,selectedEmploymentId?:
       socsoNumber: statutoryRow?.socsoNumber ?? null,
       socsoCategory: statutoryRow?.socsoCategory ?? null,
       eisCategory: statutoryRow?.eisCategory ?? null,
+      perkesoFirstRegisteredOn: statutoryRow?.perkesoFirstRegisteredOn ?? null,
       taxNumber: statutoryRow?.taxNumber ?? null,
       taxCategory: statutoryRow?.taxCategory ?? null,
       taxCircumstance:statutoryRow?.taxCircumstance??null,

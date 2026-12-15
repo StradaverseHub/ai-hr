@@ -93,6 +93,15 @@ export type DetectorContext = {
     exclusions: readonly string[];
     componentIds?: ComponentIds;
   };
+  /** Board f9b437f4 — the statutory facts the SOCSO checks read. `socsoCategoryBasis`: how Auto chose a non-citizen's
+   *  SOCSO category, exactly as this payslip's own statutory trace recorded it (absent for everyone else and for a manual
+   *  category). `nationalityConflict`: the record's Nationality is filled in and is not the country's own while its EPF
+   *  citizenship status says citizen. Absent (a context built before these facts existed) = neither check fires. */
+  statutoryFacts?: {
+    socsoCategory: 1 | 2 | null;
+    socsoCategoryBasis: { entrySource: string; entryDate: string | null; entryAge: number | null } | null;
+    nationalityConflict: boolean;
+  };
 };
 
 export type PayslipFigures = {
@@ -509,6 +518,89 @@ const componentVanished: Detector = {
   },
 };
 
+/** Board f9b437f4 — the SOCSO category and, for a non-citizen on Auto, how it was chosen, read from the payslip's own
+ *  statutory trace (`statutoryTrace.socso`). Anything not in the recorded shape reads as "no basis", so a payslip written
+ *  before the basis existed, or by a manual category, raises no SOCSO check. */
+export function socsoCategoryFactsOf(statutory: unknown): { socsoCategory: 1 | 2 | null; socsoCategoryBasis: { entrySource: string; entryDate: string | null; entryAge: number | null } | null } {
+  const socso = (statutory as { statutoryTrace?: { socso?: { category?: unknown; categoryBasis?: unknown } } } | null)?.statutoryTrace?.socso;
+  const socsoCategory = socso?.category === 1 || socso?.category === 2 ? socso.category : null;
+  const b = socso?.categoryBasis as { rule?: unknown; entrySource?: unknown; entryDate?: unknown; entryAge?: unknown } | undefined;
+  if (!b || b.rule !== 'non_citizen_entry_age' || typeof b.entrySource !== 'string') return { socsoCategory, socsoCategoryBasis: null };
+  return { socsoCategory, socsoCategoryBasis: {
+    entrySource: b.entrySource,
+    entryDate: typeof b.entryDate === 'string' ? b.entryDate : null,
+    entryAge: typeof b.entryAge === 'number' && Number.isInteger(b.entryAge) && b.entryAge >= 0 ? b.entryAge : null,
+  } };
+}
+
+/**
+ * Board f9b437f4 — a foreign worker's SOCSO category rests on an ESTIMATED PERKESO entry date.
+ *
+ * Auto puts a non-citizen in the First Category when they first entered PERKESO before 55, by the "Date first registered
+ * with PERKESO" on their record; when that is blank the payroll uses their Group Join Date as the best estimate. The
+ * estimate is usually right (most foreign workers are registered when first hired), so this is a REVIEW, never a block:
+ * HR fills in the real date, or marks it expected. DATA-AWARE: it fires only on what the payslip's own trace recorded
+ * (a non-citizen on Auto whose entry date came from the Group Join Date), never for a recorded date or a manual category.
+ */
+const socsoEntryDateEstimated: Detector = {
+  id: 'socso-entry-date-estimated',
+  requires: { priorCycles: 0 },
+  evaluate: (ctx) => {
+    const basis = ctx.statutoryFacts?.socsoCategoryBasis;
+    if (!basis || basis.entrySource !== 'estimated_from_hire' || basis.entryAge == null) return [];
+    return [{
+      detectorId: 'socso-entry-date-estimated',
+      severity: 'review',
+      facts: { entryAge: basis.entryAge, socsoCategory: ctx.statutoryFacts?.socsoCategory ?? 0, ...(basis.entryDate ? { entryDate: basis.entryDate } : {}) },
+      sourceEventIds: ctx.eventIds,
+      suggestedAction: 'anomaly.action.socsoEntryDateEstimated',
+    }];
+  },
+};
+
+/**
+ * Board f9b437f4 — a foreign worker's PERKESO entry age could not be worked out, so Auto kept the Second Category
+ * (Employment Injury only), which is what it did for every foreign worker before. Almost always a missing date of birth.
+ * REVIEW: the figures are lawful for the Second Category, but a worker who joined PERKESO before 55 should also pay
+ * Invalidity. Fires only on the payslip's own recorded basis (a non-citizen on Auto with no entry age).
+ */
+const socsoEntryAgeUnknown: Detector = {
+  id: 'socso-entry-age-unknown',
+  requires: { priorCycles: 0 },
+  evaluate: (ctx) => {
+    const basis = ctx.statutoryFacts?.socsoCategoryBasis;
+    if (!basis || basis.entryAge != null) return [];
+    return [{
+      detectorId: 'socso-entry-age-unknown',
+      severity: 'review',
+      facts: { socsoCategory: ctx.statutoryFacts?.socsoCategory ?? 0, entrySource: basis.entrySource },
+      sourceEventIds: ctx.eventIds,
+      suggestedAction: 'anomaly.action.socsoEntryAgeUnknown',
+    }];
+  },
+};
+
+/**
+ * Board f9b437f4 — the record says the person's Nationality is not the country's own, but their EPF citizenship status
+ * (which decides EPF, EIS and the SOCSO category) says Citizen. One of the two is wrong, and the statutory figures follow
+ * the citizenship status. REVIEW: HR corrects whichever is wrong, or marks it expected. A blank Nationality is not a
+ * conflict (nothing to compare), and a Permanent Resident of another nationality is the normal case, not this one.
+ */
+const citizenshipNationalityMismatch: Detector = {
+  id: 'citizenship-nationality-mismatch',
+  requires: { priorCycles: 0 },
+  evaluate: (ctx) =>
+    ctx.statutoryFacts?.nationalityConflict
+      ? [{
+          detectorId: 'citizenship-nationality-mismatch',
+          severity: 'review',
+          facts: { eisEmployee: num(ctx.current.statutory.eisEmployee), socsoEmployee: num(ctx.current.statutory.socsoEmployee) },
+          sourceEventIds: ctx.eventIds,
+          suggestedAction: 'anomaly.action.citizenshipNationalityMismatch',
+        }]
+      : [],
+};
+
 /**
  * THE REGISTRY. Order is display order in the queue, not evaluation order — evaluation is order-independent
  * because every detector is pure and reads only its context.
@@ -525,6 +617,9 @@ export const DETECTORS: readonly Detector[] = [
   netSwing,
   componentAppeared,
   componentVanished,
+  socsoEntryDateEstimated,
+  socsoEntryAgeUnknown,
+  citizenshipNationalityMismatch,
 ];
 
 /**

@@ -40,6 +40,9 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  // a9cfdca9 (owner exception, 10 Dec 2026, "Record gap like siblings"; listed like 0735d1b7 and 6c833a14): Role / User Groups ships with its guide link
  // (admin-users-roles-audit); a semantic read of access configuration would be a new AI guidance purpose.
  'page:/admin/security-center/roles',
+ // a8305c22 (owner exception, 14 Dec 2026, "List like siblings"; listed like a9cfdca9): Search Error ID ships with its guide link
+ // (admin-users-roles-audit); a semantic read of error records would be a new AI guidance purpose.
+ 'page:/admin/security-center/errors',
  // 038c304b (owner exception, 26 Nov 2026, "List it like its siblings"): the CP38 Deduction page ships with its guide link;
  // its semantic read would be a new AI guidance purpose, so it waits beside Zakat, Fixed, TP1 and TP3 until one is approved.
  'page:/payroll/transactions/cp38',
@@ -72,6 +75,10 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/claims/mileage','page:/admin/claims/reimbursements','page:/admin/holidays','page:/admin/leave-config/adjustments',
  'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health','page:/admin/leave-config/company-rules',
  'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
+ // d2736b4c part 1 (owner standing staging approval 2 Dec 2026, routine sibling-style exemption, applied 14 Dec 2026): the
+ // new approval workflow template page ships with its guide link (admin-leave-attendance), beside its parent above and the
+ // sibling /new pages; its semantic read would be a new AI guidance purpose, outside this change.
+ 'page:/admin/leave-config/approval-chains/new',
  // 50d9b809 (Shared Leave Groups card): the admin leave guide now links Leave Settings, so its guide gap closed and the
  // hub moved here from 'semantic,guide,corpus'. The new Shared Leave Groups page ships with no gap: its guide link, its
  // semantic entry (core/semantic-model/entities-leave-settings.ts) and its corpus turn (test/explainer-corpus.ts).
@@ -134,10 +141,15 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/notice-board/new','page:/admin/organization/new','page:/admin/pay-components','page:/admin/pay-components/new',
  'page:/admin/payroll-config','page:/admin/payroll-cycle','page:/admin/payroll-permissions','page:/admin/payroll-policy',
  'page:/admin/personnel/child-relief','page:/admin/personnel/import/history','page:/admin/personnel/new','page:/admin/personnel/profile-changes',
- 'page:/admin/personnel/settings','page:/admin/security-center','page:/admin/settings','page:/admin/settings/dashboard',
+ // Board 7288d2cc: the Security Center overview became a guarded forward stub, so page:/admin/security-center left the
+ // linkable pages and its entry closed.
+ 'page:/admin/personnel/settings','page:/admin/settings','page:/admin/settings/dashboard',
  // arrived via main 50ea2471
  'page:/admin/settings/entra',
  'page:/admin/settings/login',
+ // Board 0364a272 (owner decision, 14 December 2026, "List like siblings"): Organisation names, beside the other
+ // System Settings pages. Its semantic read would be a new AI guidance purpose, which the standing staging approval does not cover.
+ 'page:/admin/settings/organisation-names',
  'page:/admin/settings/movement','page:/admin/settings/movement/reasons','page:/admin/settings/movement/types/new',
  'page:/admin/settings/people-general','page:/admin/settings/profile-options','page:/admin/settings/system-labels',
  'page:/admin/settings/system-labels/profile-options','page:/admin/system-settings/approval-delegation','page:/admin/system-testing/new',

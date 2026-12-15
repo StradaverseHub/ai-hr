@@ -10,6 +10,7 @@ import { pgSqlState } from '../lib/db-error';
 import { listRewardUnits } from '../packs/rewards/service';
 import { rewardLibraryPageAccess } from '../packs/rewards/libraries';
 import { closeAll, createAppUser, entitledCtx, migrateTestDb, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { keepCarriedRewardsAdmin } from './helpers/rewards-owner';
 
 let base: Base;
 let admin: SessionContext;
@@ -36,6 +37,9 @@ beforeEach(async () => {
     .where(eq(employment.id, employmentId));
   const userId = await createAppUser(base.tenantId, employee.personId, 'employee');
   reviewer = { ...admin, userId, personId: employee.personId, roles: ['employee'], grants: [{ role: 'employee', companyId: null }] };
+  // Board 6b85f06a (9010): a group administrator only names the first Group Rewards; every later whole-group grant is
+  // made by a Rewards holder. The administrator acts as the HR Admin (Rewards) the carry-over keeps.
+  await keepCarriedRewardsAdmin(admin);
 });
 
 async function save(actor: SessionContext, userId: string, active: boolean, revision: number) {

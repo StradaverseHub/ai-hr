@@ -4,6 +4,7 @@ import {useEffect} from 'react';
 import {useTranslations} from 'next-intl';
 import {Button} from '@/components/ui';
 import {isDatabaseCapacityDigest} from '@/lib/database-capacity';
+import {ErrorIdLine} from '@/components/error-id-line';
 
 /** Automatic attempts survive the boundary remounting after each failed refetch. */
 const MAX_AUTOMATIC_RETRIES = 6;
@@ -31,6 +32,8 @@ export function DegradedState({error, retry}: {error: Error & {digest?: string};
     <div role="alert" className="mx-auto max-w-xl space-y-4 px-4 py-8">
       <h2 className="text-lg font-semibold">{capacity ? t('title') : t('unexpectedTitle')}</h2>
       <p className="text-sm text-muted-foreground">{capacity ? t('body') : t('unexpectedBody')}</p>
+      {/* Board a8305c22: the Error ID the person gives their administrator. A capacity wait retries by itself. */}
+      {!capacity && <ErrorIdLine digest={error.digest} />}
       <Button variant="secondary" onClick={retry}>{t('retryNow')}</Button>
     </div>
   );

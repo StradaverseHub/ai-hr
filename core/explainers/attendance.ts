@@ -12,7 +12,7 @@ import {fmtClock,fmtShort} from '../../components/attendance-format';
 import {withAssistantRead} from '../assistant-read-session';
 import {attendanceForEmploymentRange,explainAttendanceDay,flagOf,personalAttendanceStatus,type ExplainStep} from '../../packs/attendance/service';
 import {provenance,refuse,type ExplainerOutcome} from './outcome';
-import en from '../../messages/en.json';import ms from '../../messages/ms.json';import zh from '../../messages/zh.json';import vi from '../../messages/vi.json';import ta from '../../messages/ta.json';import th from '../../messages/th.json';
+import en from '../../i18n/filled/en';import ms from '../../i18n/filled/ms';import zh from '../../i18n/filled/zh';import vi from '../../i18n/filled/vi';import ta from '../../i18n/filled/ta';import th from '../../i18n/filled/th';
 
 type AttendanceMessages={explain:Record<string,unknown>}&Record<string,unknown>;
 const MESSAGES:Readonly<Record<string,AttendanceMessages>>={en:en.attendance,ms:ms.attendance,zh:zh.attendance,vi:vi.attendance,ta:ta.attendance,th:th.attendance} as Record<string,AttendanceMessages>;

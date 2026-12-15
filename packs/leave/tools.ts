@@ -419,6 +419,13 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',
   'nextApprovedLeavePresenceSql','ownReplacementChecklistBundleSql','pendingLeaveCancellationCandidatesExistSql',
   'pendingLeaveDecisionCandidatesSql','pendingLeaveDecisionTasksBundleSql','pendingReplacementLeaveTaskBundleSql']},
+ {reason:'Pure approval-routing arithmetic over values its caller already holds (a resolved chain, its levels, a template\'s CC '
+  +'sources): it reads nothing by itself, so a tool call has nothing to ask it. Main\'s d2736b4c, classified at the phase 0 main sync '
+  +'(15 December 2026).',names:['approvalDecisionOf','requiresApprovalSteps','resolveLeaveCcSources']},
+ {reason:'Reads behind the approval routing administration screens (main\'s d2736b4c: the template View and Edit pages, the draft '
+  +'template preview and the leave type Test panel), classified at the phase 0 main sync (15 December 2026). Approval routing is '
+  +'configuration a person keeps (9520 refuses an agent\'s write to it) and no Leave tool reads it; a contract for these is the '
+  +'owner\'s decision, not the merge\'s.',names:['getApprovalTemplate','previewApprovalTemplate','previewLeaveTypeApproval']},
  {reason:'The HR date owner (lib/hr-date.ts), re-exported by the facade. Not a Leave function.',names:['todayInKualaLumpur']},
  {reason:'Shared date arithmetic (lib/completed-years.ts), re-exported by the facade. Not a Leave function.',names:['completedYearsAt','serviceYearsAt']},
 ]);

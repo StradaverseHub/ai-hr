@@ -71,10 +71,12 @@ describe('A · one calendar, mounted on both Plan OT screens', () => {
     expect(APPLY).toContain("t('otCalActuallyClocked')");
   });
 
-  it('the Self Overtime list offers the SAME component behind a Table / Calendar switch', () => {
+  it('the Self Overtime list offers the SAME component behind a Records / Applications / Calendar switch', () => {
     expect(LIST).toContain('<OtPlanCalendar');
     expect(LIST).toContain("from '@/components/ot-plan-calendar'");
-    expect(LIST).toContain("t('otViewTable')");
+    // d1ac7134: the table view became Overtime Records (default) and Applications (the former table).
+    expect(LIST).toContain("t('otRecViewRecords')");
+    expect(LIST).toContain("t('otRecViewApplications')");
     expect(LIST).toContain("t('otViewCalendar')");
     // A second grid written for the list is the failure this component exists to prevent.
     expect(code(LIST).includes('grid-cols-7'), 'the list must not grow a month grid of its own').toBe(false);
@@ -371,7 +373,8 @@ describe('F · the contract between the form and the server action', () => {
       false,
     );
     // Single column below lg, two from lg up — the calendar on top, the day panel and the form under it.
-    expect(APPLY).toContain('grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]');
+    // d1ac7134: with a date given the day panel comes first and takes the wider column; the calendar folds under Change date.
+    expect(APPLY).toContain("grid gap-4 ${hasDate ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'}");
     // And the old breakpoint is gone from the page, not merely joined by the new one: `md:static` beside
     // `lg:static` would leave the footer un-pinning a breakpoint early, which is the defect this pins.
     expect(code(APPLY).includes('md:'), 'no `md:` variant survives on this screen').toBe(false);

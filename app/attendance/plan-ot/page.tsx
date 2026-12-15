@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getSession } from '@/lib/session';
 import { myEmployment, reportingLinesFor } from '@/core/read';
-import { myOvertimePlanCounts, myOvertimePlans, otPlanCalendarMonth } from '@/packs/attendance/service';
+import { OWN_OVERTIME_RECORD_STATUSES, myOvertimePlanCounts, myOvertimePlans, otPlanCalendarMonth } from '@/packs/attendance/service';
 import type { OvertimePlanSort } from '@/packs/attendance/service';
 import {
   Button,
@@ -26,6 +26,7 @@ import { addMonths, isMonthParam, monthRange } from '@/lib/roster-month';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 import { myWithdrawOvertimePlan } from '@/app/me/actions';
 import { Pill, REQUEST_STATUSES, statusLabel, type RequestStatus } from '../request-ui';
+import { OvertimeRecordsView } from './overtime-records-view';
 
 /**
  * My Attendance > Self Overtime — the employee's own overtime plans, on a screen of their own.
@@ -84,12 +85,19 @@ import { Pill, REQUEST_STATUSES, statusLabel, type RequestStatus } from '../requ
  *    it was not recorded. The employee note remains a distinct field.
  *
  * Withdraw confirmation, a narrow-screen block face, and 20-row paging remain outside this change.
+ *
+ * ── d1ac7134 (Part 1) — OVERTIME RECORDS BECOMES THE DEFAULT VIEW ────────────────────────────────────
+ * The screen now opens on Overtime Records (./overtime-records-view.tsx): one row per date with overtime worked,
+ * planned or applied for, with the actual clocking and the payable figure attendance recorded. The application list
+ * below is UNCHANGED and is the "Applications" view (`?view=applications`), so no history is removed; its reads run
+ * only on that view. The calendar view is unchanged. The date window is shared by Records and Applications.
  */
 export default async function SelfOvertimePage({
   searchParams,
 }: {
   searchParams: Promise<{
     error?: string;
+    /** Absent = Overtime Records (d1ac7134); 'applications' = the application list; 'calendar'. */
     view?: string;
     month?: string;
     /** pending | approved | rejected | cancelled (absent = All). */
@@ -103,6 +111,11 @@ export default async function SelfOvertimePage({
     dir?: string;
     page?: string;
     size?: string;
+    /** Overtime Records keyset cursor (d1ac7134). */
+    after?: string;
+    before?: string;
+    last?: string;
+    count?: string;
   }>;
 }) {
   const t = await getTranslations('me');
@@ -130,6 +143,8 @@ export default async function SelfOvertimePage({
 
   const today = todayInKualaLumpur();
   const isCalendar = sp.view === 'calendar';
+  const isApplications = sp.view === 'applications';
+  const isRecords = !isCalendar && !isApplications;
   const month = isMonthParam(sp.month) ? sp.month : today.slice(0, 7);
   const { from: monthFrom, to: monthTo } = monthRange(month);
 
@@ -151,14 +166,17 @@ export default async function SelfOvertimePage({
   const filter = { from: dateWindow.from, to: dateWindow.to, q: q || undefined };
 
   const [plans, lines, calendar, monthPlans, counts] = await Promise.all([
-    myOvertimePlans(s, me.employmentId, {
-      ...filter,
-      status: statusFilter ?? undefined,
-      sort: sortKey,
-      dir: sortDir,
-      limit: pq.limit,
-      offset: pq.offset,
-    }),
+    // The application list's two reads run only on the Applications view (d1ac7134); Records has its own read.
+    isApplications
+      ? myOvertimePlans(s, me.employmentId, {
+          ...filter,
+          status: statusFilter ?? undefined,
+          sort: sortKey,
+          dir: sortDir,
+          limit: pq.limit,
+          offset: pq.offset,
+        })
+      : Promise.resolve([]),
     reportingLinesFor(s, me.employmentId),
     // The calendar's two reads are paid for ONLY when the calendar is on screen. The table is the
     // default and is byte-identical to what it costs today.
@@ -168,7 +186,7 @@ export default async function SelfOvertimePage({
       : Promise.resolve([]),
     // ⚠️ The SAME `filter` the rows were read with, minus the status — that is what makes every chip's
     // number describe the same set the list underneath is a page of.
-    myOvertimePlanCounts(s, me.employmentId, filter),
+    isApplications ? myOvertimePlanCounts(s, me.employmentId, filter) : Promise.resolve([]),
   ]);
   // Who the plan goes to. Resolved from the administrative reporting line — the edge assertCanDecide routes
   // the decision along — falling back to HR rather than blank, because "nobody" is never the answer.
@@ -187,8 +205,16 @@ export default async function SelfOvertimePage({
   const state = pageState(pq, total, plans.length);
 
   // ── Addresses. Everything rides in the URL, so a copied link opens the view its sender was reading ──
+  // The window params alone, shared by Records and Applications so switching view keeps the period.
+  const windowParams: Record<string, string | undefined> = {
+    preset: preset === 'custom' ? 'custom' : undefined,
+    from: preset === 'recent' ? undefined : dateWindow.from,
+    to: preset === 'recent' ? undefined : dateWindow.to,
+  };
   const viewParams: Record<string, string | undefined> = {
-    status: statusFilter ?? undefined,
+    view: isRecords ? undefined : 'applications',
+    // Records has its own status set (OWN_OVERTIME_RECORD_STATUSES); the service whitelists it again.
+    status: isRecords ? (OWN_OVERTIME_RECORD_STATUSES.includes(sp.status as never) ? sp.status : undefined) : (statusFilter ?? undefined),
     preset: preset === 'custom' ? 'custom' : undefined,
     // The default window is the one thing NOT written into the address: pinning "three months back" to a
     // literal date would freeze a bookmark's window on the day it was made, and this screen's default is
@@ -254,8 +280,10 @@ export default async function SelfOvertimePage({
   const dowFmt = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
   // 2024-01-01 is a Monday, so 1…7 names Monday…Sunday — the week isoWeekdayOf counts in.
   const weekdayLabels = [1, 2, 3, 4, 5, 6, 7].map((d) => dowFmt.format(new Date(Date.UTC(2024, 0, d))));
-  const viewHref = (v: 'table' | 'calendar') =>
-    v === 'calendar' ? `/attendance/plan-ot?view=calendar&month=${month}` : '/attendance/plan-ot';
+  const viewHref = (v: 'records' | 'applications' | 'calendar') =>
+    v === 'calendar'
+      ? `/attendance/plan-ot?view=calendar&month=${month}`
+      : pageHref(LIST_PATH, { ...windowParams, view: v === 'applications' ? 'applications' : undefined }, {});
   const toggleCls = (on: boolean) =>
     `rounded-md px-2.5 py-1 text-xs font-medium ${on ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`;
   const sortTh = (key: OvertimePlanSort, label: string) => {
@@ -291,12 +319,15 @@ export default async function SelfOvertimePage({
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <span className="text-sm font-semibold">{t('maSectionOvertime')}</span>
+          <span className="text-sm font-semibold">{isRecords ? t('otRecTitle') : t('maSectionOvertime')}</span>
           <div className="inline-flex items-center gap-1 rounded-md border border-border p-0.5">
-            <Link href={viewHref('table')} className={toggleCls(!isCalendar)}>
-              {t('otViewTable')}
+            <Link href={viewHref('records')} className={toggleCls(isRecords)} aria-current={isRecords ? 'page' : undefined}>
+              {t('otRecViewRecords')}
             </Link>
-            <Link href={viewHref('calendar')} className={toggleCls(isCalendar)}>
+            <Link href={viewHref('applications')} className={toggleCls(isApplications)} aria-current={isApplications ? 'page' : undefined}>
+              {t('otRecViewApplications')}
+            </Link>
+            <Link href={viewHref('calendar')} className={toggleCls(isCalendar)} aria-current={isCalendar ? 'page' : undefined}>
               {t('otViewCalendar')}
             </Link>
           </div>
@@ -324,7 +355,7 @@ export default async function SelfOvertimePage({
           <>
             {/* THE CHIPS. Derived from the ONE tuple, never restated — and labelled through
                 statusLabel(…, true), which is what turns the stored `cancelled` into "Withdrawn". */}
-            <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+            {isApplications && <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
               {STATUS_FILTERS.map((f) => {
                 const on = (f ?? null) === statusFilter;
                 return (
@@ -343,7 +374,7 @@ export default async function SelfOvertimePage({
                   </Link>
                 );
               })}
-            </div>
+            </div>}
 
             <form method="get" action={LIST_PATH} className="flex flex-wrap items-end gap-3 border-b border-border px-4 py-3">
               {formHidden.map(([k, v]) => (
@@ -382,20 +413,33 @@ export default async function SelfOvertimePage({
                   </label>
                 </>
               )}
-              <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              {/* Search reads the application's reason, so it belongs to the Applications view only. */}
+              {isApplications && <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                 {t('otSearchLabel')}
                 <input name="q" defaultValue={q} placeholder={t('otSearchPlaceholder')} className={inputCls} />
-              </label>
-              <Button type="submit" size="sm" variant="outline">
+              </label>}
+              {(isApplications || preset === 'custom') && <Button type="submit" size="sm" variant="outline">
                 {t('otFilterApply')}
-              </Button>
+              </Button>}
               {filtered && (
-                <Link href={LIST_PATH} className="pb-1.5 text-xs font-medium text-primary underline-offset-2 hover:underline">
+                <Link href={isApplications ? `${LIST_PATH}?view=applications` : LIST_PATH} className="pb-1.5 text-xs font-medium text-primary underline-offset-2 hover:underline">
                   {t('otResetFilters')}
                 </Link>
               )}
             </form>
 
+            {isRecords && (
+              <OvertimeRecordsView
+                session={s}
+                employmentId={me.employmentId}
+                searchParams={sp}
+                period={dateWindow}
+                basePath={LIST_PATH}
+                viewParams={windowParams}
+                approverFallback={approver}
+              />
+            )}
+            {isApplications && <>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-border px-4 py-2.5 text-sm">
               <span className="font-medium">{t('otSummaryRequests', { count: total })}</span>
               <span className="text-muted-foreground">·</span>
@@ -548,6 +592,7 @@ export default async function SelfOvertimePage({
                 </table>
               </div>
             )}
+            </>}
           </>
         )}
       </Card>

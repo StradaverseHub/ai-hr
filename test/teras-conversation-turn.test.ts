@@ -29,6 +29,7 @@ import type {SessionContext} from '../db/client';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {requestLeave} from '../packs/leave/service';
+import {bookableWeekdays} from './helpers/leave-year-days';
 import {setWorkerSwitch} from '../core/agent-registry/controls';
 import {conversationRoute} from '../core/teras-wiring/switch';
 import {ConversationTurnError,runConversationTurn,type ConversationTurn} from '../core/teras-wiring/turn';
@@ -88,7 +89,8 @@ beforeEach(async()=>{
  const boss=await hire(b,'Fictional Wiring Manager','manager');manager=boss.ctx;
  const applicant=await hire(b,'Fictional Wiring Applicant','employee');
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:applicant.employmentId,managerEmploymentId:boss.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));
+ // The next weekday, or today on the leave year's last weekday: an employee may not apply for next year's (LeaveYearNotOpenError).
+ const next=new Date(bookableWeekdays(1)[0]+'T00:00:00Z');
  applicantRequest=(await requestLeave(applicant.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:next.toISOString().slice(0,10),endDate:next.toISOString().slice(0,10),durationType:'full_day',reason:'Fictional wiring reason'})).leaveRequestId;
  const [medical]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:'MEDICAL',name:'Medical Leave',paid:true}).returning({id:schema.leaveType.id});otherLeaveType=medical.id;
  await setWorkerSwitch(group,{workerId:'conversation',enabled:true});

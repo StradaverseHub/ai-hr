@@ -24,6 +24,7 @@ import {rewardAnalytics} from '../packs/rewards/analytics';
 import {removeRewardConfigItem,rewardConfigItemReviews} from '../packs/rewards/full-config';
 import {emptyFacts} from '../packs/rewards/model';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
 type Actor=SessionContext&{personId:string;employmentId:string};
@@ -45,7 +46,9 @@ async function wholeGroup(role:'gr'|'ctro'|'ec'){
 async function companyHrAdmin(companyId:string){
  const a=await person('Fictional other company HR Admin');
  await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:a.userId!,companyId,role:'hr_admin'});
- return{...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId}]} as Actor;
+ const r={...a,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId}]} as Actor;
+ await keepCarriedRewardsAdmin(r);
+ return r;
 }
 const view=()=>getRewardUnit(admin,unitId);
 const unit=async(id=unitId)=>(await owner.db.execute<{status:string;revision:number;digest:string|null}>(sql`select status,revision,approved_digest as digest from reward_unit where id=${id}::uuid`))[0];
@@ -69,6 +72,7 @@ beforeEach(async()=>{
  const [adminPerson]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Fictional Rewards administrator',primaryEmail:'administrator@review-cancel.test'}).returning();
  await owner.db.update(schema.appUser).set({personId:adminPerson.id}).where(eq(schema.appUser.id,admin.userId!));
  admin={...admin,personId:adminPerson.id};
+ await keepCarriedRewardsAdmin(admin);
  const [bu]=await owner.db.insert(schema.businessUnit).values({tenantId:b.tenantId,companyId:b.companyId,code:'RC',name:'Fictional Review Unit'}).returning();buId=bu.id;
  const [grade]=await owner.db.insert(schema.jobGrade).values({tenantId:b.tenantId,code:'12',name:'Grade 12'}).returning();
  for(const n of [1,2]){

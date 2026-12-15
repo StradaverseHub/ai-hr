@@ -2,6 +2,8 @@
 import process from 'node:process';
 import { workerDb } from './db-names';
 import { installFakeTestClockFromEnv } from './fake-clock';
+// Board 0364a272: a test's read of messages/<locale>.json sees names filled, as every production reader does.
+import './stubs/filled-catalog-reads';
 
 // Opt-in clock sweep (AIHR_TEST_FAKE_TODAY); a no-op when unset. First, before any test code reads the clock.
 // The database half is moved outside Node and verified by test/global-setup.ts — see test/fake-clock.ts.

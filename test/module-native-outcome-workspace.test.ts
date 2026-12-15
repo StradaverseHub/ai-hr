@@ -12,6 +12,7 @@ import {runGovernedModuleReadPlan} from '../core/module-agent-releases';
 import {loadOwnNativeOutcomeWorkspace} from '../core/module-native-outcome-workspace';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {bookableWeekdays} from './helpers/leave-year-days';
 let base:Base;
 beforeAll(async()=>{await migrateTestDb();const[r]=await owner.db.execute<{installed:boolean}>(sql`select to_regprocedure('app.native_outcome_completed_review_choices(jsonb)') is not null as installed`);expect(r.installed,'Coordinated native outcome migration must be installed through the normal journal.').toBe(true);});
 afterAll(closeAll);afterEach(()=>vi.unstubAllEnvs());
@@ -22,8 +23,10 @@ async function fixture(){
   const ctx:SessionContext={...await entitledCtx(base,['employee']),userId,personId:employee.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]};
   await applyLeaveAdjustmentBatch(admin,{leaveTypeIds:[base.annualLeaveTypeId],days:10,effectiveOn:todayInKualaLumpur(),reason:'Fictional discovery fixture credit',targetMode:'individual',employmentIds:[employee.employmentId]});
   const job=await runGovernedModuleReadPlan(ctx,{version:1,modules:['leave']},{nonce:randomUUID()});
-  const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));
-  const prepared=await withTenant(ctx,tx=>prepareOwnLeaveReviewTx(tx,ctx,{action:'leave.apply',contractVersion:1,employmentId:employee.employmentId,leaveTypeId:base.annualLeaveTypeId,date:next.toISOString().slice(0,10),durationType:'full_day'},{employmentId:employee.employmentId,leaveTypeId:base.annualLeaveTypeId},{reason:'PRIVATE human reason must not appear in discovery'},'en'));
+  // Not before today, which the own-leave candidate refuses: the next weekday, or today on the leave year's last weekday,
+  // when the next is next year's and an employee may not apply for it (LeaveYearNotOpenError).
+  const [day]=bookableWeekdays(1,{fromToday:true});
+  const prepared=await withTenant(ctx,tx=>prepareOwnLeaveReviewTx(tx,ctx,{action:'leave.apply',contractVersion:1,employmentId:employee.employmentId,leaveTypeId:base.annualLeaveTypeId,date:day,durationType:'full_day'},{employmentId:employee.employmentId,leaveTypeId:base.annualLeaveTypeId},{reason:'PRIVATE human reason must not appear in discovery'},'en'));
   // An empty remark box is absent, as the human input owner sends it; '' is handed to the full form.
   if(prepared.kind!=='prepared')throw Error('Canonical Leave discovery fixture failed: '+prepared.kind);return{ctx,employee,job,review:prepared.review};};
  return{admin,mine:await make(),peer:await make()};

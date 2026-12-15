@@ -1,6 +1,7 @@
 import {rewardArchitectureFlags} from './architecture-parity';
 import { type RewardEntry, type RewardPolicy, type Plan, type RewardFlag, type RewardGradeCheck, type RewardPromotionOption, rewardDataChangeUnchecked, performances, policySchema, factsSchema, recommendationSchema, isSeniorPlanMember, REWARD_BUSINESS_CASE_MIN, rewardCalibrationNominated, rewardSuccessorRequired, rewardGradeLabelFor, rewardGradeValid, rewardUpgrading, rewardIrErActive, rewardNormalisedGrade, rewardLumpPlanOn, type RewardGradeLabel } from './model';
 import { baselineRewardLimits, limitFlagText, limitNumber, limitSeverity, limitValue, type RewardLimits } from './limit-controls-model';
+import { rewardPoolAdjustments, rewardTransferFlagMessage } from './budget-sharing-model';
 
 /** BigInt intermediates prevent precision loss while keeping JSON outputs as safe integers. */
 export function ratio(n: number, a: number, b: number, round: 'floor' | 'nearest' = 'floor'): number {
@@ -51,7 +52,9 @@ export type CalculatedEntry = RewardEntry & {
 };
 /** 8ad87ae8 — the increment reasons that mean "salary adjusted inside the exclusion window". */
 export const payWindowReasons = ['Confirmation included a pay change', 'Pay change in the exclusion window'];
-export type PlanBudget = { excludedCount: number; excludedPayrollCents: number; irErCount: number; irErPayrollCents: number; payrollCents: number; pools: number[]; used: number[]; bonusPayrollCents: number; bonusPoolCents: number; bonusUsedCents: number; standardBonusCents: number; increasesCents: number; reductionsCents: number; lumpCents: number; lumpCount: number; balanceCents: number };
+/** 189d139a: `ownPools` / `ownBonusPoolCents` are the plan's pools before budget-sharing transfers; set only for a review
+ *  in a Business Unit with a budget-sharing exemption (limits.transfers), where `pools` / `bonusPoolCents` are after them. */
+export type PlanBudget = { ownPools?: number[]; ownBonusPoolCents?: number; excludedCount: number; excludedPayrollCents: number; irErCount: number; irErPayrollCents: number; payrollCents: number; pools: number[]; used: number[]; bonusPayrollCents: number; bonusPoolCents: number; bonusUsedCents: number; standardBonusCents: number; increasesCents: number; reductionsCents: number; lumpCents: number; lumpCount: number; balanceCents: number };
 export const blankBudget = (): PlanBudget => ({ excludedCount: 0, excludedPayrollCents: 0, irErCount: 0, irErPayrollCents: 0, payrollCents: 0, pools: [0, 0, 0], used: [0, 0, 0], bonusPayrollCents: 0, bonusPoolCents: 0, bonusUsedCents: 0, standardBonusCents: 0, increasesCents: 0, reductionsCents: 0, lumpCents: 0, lumpCount: 0, balanceCents: 0 });
 
 /** 328ebe84 — defensive invariant: a salary review never lowers basic salary. Every component is >= 0
@@ -218,12 +221,18 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     return { ...e, facts: f, recommendation: r, suggestedMeritBp: meritDefault, suggestedPromotionBp: promotionIncrementBp, suggestedSpecialBp: 0, suggestedSpecialCents: 0, suggestedMultiplierBp: 0, suggestedLumpCents: 0, rangePosition: (['below', 'in', 'above'] as const)[pos], rangeMissing, gradeLabel: gradeRow?.label ?? null, gradeInvalid, gradeInvalidReason: !gradeInvalid ? null : !gradeRow ? 'unknown' : !gradeRow.active ? 'archived' : 'scope', promotionOptions: irEr?.promotion ? [] : options, successorRequired, allowedPromotionGrades: irEr?.promotion ? [] : options.filter(o => o.hasRange).map(o => o.grade), paidBonusMonthsBp: 0, activeInReview:!left, plan, incrementEligible, bonusEligible, lumpEligible: !left && !bonusEligible && !senior && plan !== 'ec' && !legacyEr && !irEr?.bonus && !zeroed.has(e.id) && rewardLumpPlanOn(policy, plan), incrementReason, bonusReason, meritBp, promotionBp, specialBp: 0, payChange: windowChange && { on: windowChange.on, kind: windowChange.kind }, payWindowKept: kept && !!windowChange, bonusBasicCents: payChange ? payChange.basicCents : s.basicCents, meritCents: increase(s.basicCents, meritBp), promotionCents: increase(s.basicCents, promotionBp), specialCents: 0, newBasicCents: s.basicCents, bonusCents: 0, standardBonusCents: 0, lumpCents: 0, bonusMultiplierBp: 0, bonusMonthsBp: 0 };
   });
   const budgets = { standard: blankBudget(), h: blankBudget(), ec: blankBudget() };
+  // 189d139a: approved budget-sharing transfers move money between companies of one Business Unit, within one budget,
+  // plan and pool. Every check below (POOL-03, BUD-01, the lump-sum and multiplier suggestions, the off-cycle remainder
+  // frozen at posting) then uses each company's pool after transfers. A review outside such a Business Unit has no
+  // transfers, so nothing changes for it.
+  const sharing = limits.transfers ?? null, adjustments = rewardPoolAdjustments(sharing?.transfers);
   const inPool = (x: CalculatedEntry) => x.incrementEligible || ['Nil increment rating', 'PIP confirmed or awaiting decision'].includes(x.incrementReason) && !(x.facts.pipCase && x.facts.pipDecision === 'pending');
   for (const plan of ['standard', 'h', 'ec'] as const) {
     const group = rows.filter(x => x.plan === plan && !isSeniorPlanMember(policy,x.facts,x.source.grade)), b = budgets[plan];
     b.payrollCents = sum(group.filter(inPool).map(x => x.source.basicCents));
     const percentages = plan === 'h' ? policy.hPools : policy.standardPools;
     b.pools = percentages.map(bp => ratio(b.payrollCents, bp, 10000));
+    if (sharing && plan !== 'ec') { b.ownPools = [...b.pools]; b.pools = b.pools.map((amount, i) => sum([amount, adjustments[plan].salary[i]])); }
     b.bonusPayrollCents = sum(group.filter(x => x.bonusEligible).map(x => x.bonusBasicCents));
     const excluded = group.filter(x => payWindowReasons.includes(x.incrementReason));
     b.excludedCount = excluded.length; b.excludedPayrollCents = sum(excluded.map(x => x.source.basicCents));
@@ -231,12 +240,13 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     const irErOut = group.filter(x => x.activeInReview && (x.caseEffects?.increment || x.caseEffects?.bonus));
     b.irErCount = irErOut.length; b.irErPayrollCents = sum(irErOut.map(x => x.source.basicCents));
     b.bonusPoolCents = plan!=='ec'&&controls.bonusPools ? controls.bonusPools[plan] : ratio(ratio(b.bonusPayrollCents, policy.patActual, policy.patTarget), policy.targetMonthsBp, 10000);
+    if (sharing && plan !== 'ec') { b.ownBonusPoolCents = b.bonusPoolCents; b.bonusPoolCents = sum([b.bonusPoolCents, adjustments[plan].bonus]); }
     // STAR / SSTAR below the CR floor. Cohort mode (reviews released before e87723c4 only): the special pool funds the
     // same half-percent catch-up cohort as the reference, within each plan. Flag mode: candidates only.
     const stars = group.filter(x => x.incrementEligible && !zeroed.has(x.id) && ['STAR', 'SSTAR'].includes(x.facts.talent ?? '') && policy.ranges[x.recommendation.promotionGrade ?? x.source.grade] && x.source.basicCents * 10000 < policy.ranges[x.recommendation.promotionGrade ?? x.source.grade][1] * crFloorBp);
     const starPayroll = sum(stars.map(x => x.source.basicCents));
     const maximumNeed = Math.max(0, ...stars.map(x => Math.max(0, ratio(Math.max(0, ratio(policy.ranges[x.recommendation.promotionGrade ?? x.source.grade][1], crFloorBp, 10000) - x.source.basicCents - x.meritCents - x.promotionCents), 10000, x.source.basicCents))));
-    const cohortBp = starPayroll > 0 ? Math.floor(Math.min(ratio(b.pools[2], 10000, starPayroll), maximumNeed) / 50) * 50 : 0;
+    const cohortBp = starPayroll > 0 ? Math.floor(Math.min(ratio(Math.max(0, b.pools[2]), 10000, starPayroll), maximumNeed) / 50) * 50 : 0;
     for (const x of group) {
       const r = x.recommendation, range = policy.ranges[r.promotionGrade ?? x.source.grade];
       // e87723c4: a catch-up candidate is only flagged; the Company CEO keys any catch-up as a special adjustment.
@@ -264,7 +274,7 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     return ratio(ratio(x.bonusBasicCents, months, 10000), days, yearDays);
   };
   // A single unit multiplier must fit BOTH independently funded plans. EC never consumes either pot.
-  const affordableBy = Object.fromEntries((['standard', 'h'] as const).map(plan => { const cost = sum(rows.filter(x => x.plan === plan).map(bonusBase)); return [plan, cost > 0 ? ratio(budgets[plan].bonusPoolCents, 10000, cost) : null]; })) as Record<'standard' | 'h', number | null>;
+  const affordableBy = Object.fromEntries((['standard', 'h'] as const).map(plan => { const cost = sum(rows.filter(x => x.plan === plan).map(bonusBase)); return [plan, cost > 0 ? ratio(Math.max(0, budgets[plan].bonusPoolCents), 10000, cost) : null]; })) as Record<'standard' | 'h', number | null>;
   const affordable = Object.values(affordableBy).filter((bp): bp is number => bp != null);
   const suggestedMultiplierBp = affordable.length ? Math.floor(Math.min(...affordable) / 100) * 100 : 0;
   // bcd7cc0f: the inputs of the suggestion, as rates only (no money beyond the budget tab's own figures).
@@ -336,6 +346,8 @@ export function calculateRewards(entries: RewardEntry[], input: RewardPolicy, co
     row.bonusCents=!row.activeInReview?0:award?.bonusCents??0;
     row.paidBonusMonthsBp = row.bonusBasicCents ? ratio(row.bonusCents, 10000, row.bonusBasicCents, 'nearest') : 0;
   }
+  // 189d139a: each approved transfer is an exception on both reviews (POOL-11), so it reaches the approval pack.
+  for (const x of sharing?.transfers ?? []) if (x.status === 'approved') add('exception', 'POOL-11', rewardTransferFlagMessage(x));
   if(controls.poolStatus==='not-set') add('block','PAT-01','Enter a valid unit PAT and target before calculating the bonus pool.');
   flags.push(...salaryReductionFlags(rows));
   return { rows, budgets, flags, poolStatus:controls.poolStatus??'legacy', suggestedMultiplierBp, suggestion, suggestedLumpCents, lumpUnitCents, lumpWorking };

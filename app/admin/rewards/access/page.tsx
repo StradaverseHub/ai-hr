@@ -7,7 +7,7 @@ import {rewardAccessRequests,rewardAccessAdministration} from '@/packs/rewards/s
 import {rewardPersonalPages,rewardAccessPageEntry,rewardSetupEntry} from '@/packs/rewards/access-policy';
 import {rewardGroupGrantEntry} from '@/packs/rewards/group-roles';
 import {rewardRolePermissionEntry,rewardRolePermissionGrid} from '@/packs/rewards/role-permission-grid';
-import {rewardAccessScopeRows} from '@/packs/rewards/access-users';
+import {rewardAccessOwnerState,rewardAccessScopeRows} from '@/packs/rewards/access-users';
 import {currentAccessCycle,rewardActiveAccessUserCount} from '@/packs/rewards/access-users-model';
 import {PageHeader,ErrorBanner} from '@/components/ui';
 import {RewardAccessRequests} from './requests';
@@ -15,18 +15,20 @@ import {RewardRolePermissions} from './role-permissions';
 import {RewardAccessUsers} from './users';
 import {RewardAccessCopyPanel} from './copy-panel';
 
-/** Reward Desk › Access (boards f156ce40, 5785648f, b47378d2, df0567ea): Role permissions and Users. Users is one table
- * with an inline Add / Edit form and a coverage banner by company; waiting requests show only when something is waiting.
- * Group Rewards, HR Admin and CTRO are granted here (the Manage setup permissions page is gone, df0567ea) by a holder of
- * one of them or a group administrator. Review activity is under Activity in the menu. */
+/** Reward Desk › Access (boards f156ce40, 5785648f, b47378d2, df0567ea, 6b85f06a): Role permissions and Users. Users is one
+ * table with an Actions menu per row and a coverage banner by company; waiting requests show only when something is waiting.
+ * Board 6b85f06a: this page is the one owner of Rewards access. Security Center roles give none. Every Rewards role is
+ * granted here by a holder of Group Rewards, HR Admin (Rewards) or CTRO for the whole group; a group administrator only
+ * names the first Group Rewards while the company group has none. Pending confirmation rows (the one-time carry-over)
+ * are kept or revoked by Group Rewards, who also marks the list as reviewed each quarter. Activity is under the menu. */
 export default async function RewardAccessPage({searchParams}:{searchParams:Promise<{tab?:string;copy?:string;policyError?:string}>}){
  await requireModule('rewards');const{s}=await scopedSession(),v=await getTranslations('rewardDeskAccess'),p=await getTranslations('rewardAccessPolicy'),c=await getTranslations('rewardsAccessControl'),b=await getTranslations('rewardsAccessBatch'),sp=await searchParams;
- const setup=await rewardSetupEntry(s),grantEntry=await rewardGroupGrantEntry(s);
+ const setup=await rewardSetupEntry(s),grantEntry=await rewardGroupGrantEntry(s),ownerState=await rewardAccessOwnerState(s);
  const {companies,groupRewards}=await rewardAccessPageEntry(s);
  // Board db14e49c: HR Admin and whole-group CTRO open the Role permissions tab only (no user list, no reward figures).
  const roleEntry=await rewardRolePermissionEntry(s);
  const roleGrid=async()=>roleEntry.reader?await rewardRolePermissionGrid(s).catch(()=>null):null;
- if(!companies.length&&!setup.bootstrap&&!grantEntry.full){
+ if(!companies.length&&!setup.bootstrap&&!grantEntry.full&&!ownerState.allowed){
   if(!roleEntry.immediate)notFound();
   const grid=await roleGrid();
   return <div data-tour="rewards-access" className="w-full space-y-6"><PageHeader title={v('title')} description={v('description')}/>
@@ -39,8 +41,8 @@ export default async function RewardAccessPage({searchParams}:{searchParams:Prom
  // HR Admin and whole-group CTRO keep their Role permissions tab (board db14e49c) beside the Users table.
  const permissions=groupRewards||roleEntry.immediate?await roleGrid():null,pages=setup.manage?[...await rewardPersonalPages(s)]:[];
  const cycleId=currentAccessCycle(value.reviews),scope=await rewardAccessScopeRows(s,cycleId);
- // Whole-group roles may be granted before any review exists: a holder of Group Rewards, HR Admin or CTRO, or a group
- // administrator, picks from the current employees' logins (df0567ea).
+ // Whole-group roles may be granted before any review exists: a holder of Group Rewards, HR Admin (Rewards) or CTRO picks
+ // from the current employees' logins (df0567ea); a group administrator only the first Group Rewards (6b85f06a).
  const groupPeople=grantEntry.people.map(u=>({id:u.id,name:u.name,email:u.email}));
  const tab=sp.tab==='roles'&&permissions?'roles':'users',count=rewardActiveAccessUserCount(value.members,value.wholeGroup);
  const seg=(on:boolean)=>`inline-flex min-h-9 items-center gap-1.5 rounded-md px-4 text-sm ${on?'bg-primary font-semibold text-primary-foreground':'text-foreground hover:bg-muted'}`;
@@ -59,7 +61,8 @@ export default async function RewardAccessPage({searchParams}:{searchParams:Prom
    {groupRewards&&value.reviews.length>0&&<div className="flex flex-wrap gap-3"><Link href="/admin/rewards/access/export" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">{c('export')}</Link><Link href="/admin/rewards/access/audit" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">{c('exportAudit')}</Link>
     <Link href="/admin/rewards/access?tab=users&copy=1" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">{b('copyOpen')}</Link></div>}
    {copyOpen&&<RewardAccessCopyPanel value={value}/>}
-   {await RewardAccessUsers({value,scope,pages,groupPeople,cycleId,selfUserId:s.userId??null,canEditGroup:grantEntry.full||grantEntry.groupAdmin,canEditEc:grantEntry.groupAdmin,canEditExtras:setup.manage})}
+   {await RewardAccessUsers({value,scope,pages,groupPeople,cycleId,selfUserId:s.userId??null,canEditGroup:grantEntry.full,bootstrap:grantEntry.bootstrap&&!grantEntry.full,canEditEc:grantEntry.full,canEditExtras:setup.manage,
+    canEditOrg:groupRewards||grantEntry.full,owner:ownerState})}
    <p className="text-xs text-muted-foreground"><Link href="/rewards/activity" className="text-primary underline">{v('users.activityLink')}</Link></p>
   </div>}
  </div>;
