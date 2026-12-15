@@ -4109,6 +4109,13 @@
         "fifth_child": "5th surviving child"
       }
     },
+    "eventQuota": {
+      "notice": "Given per event: up to {perEvent} day(s) for each event.",
+      "maxEvents": "At most {maxEvents} event(s) over your service.",
+      "maxTotalDays": "At most {maxDays} day(s) over your service.",
+      "eventDateLabel": "Event date",
+      "used": "This event: {usedThisEvent} day(s) used, {available} day(s) left. Over your service: {daysUsed} day(s) across {eventsUsed} event(s)."
+    },
     "errors": {
       "documentRequiredAfter": "A supporting document is required for {typeName} exceeding {days} days.",
       "documentRequired": "A supporting document is required for {typeName} (e.g. a medical certificate).",
@@ -4145,6 +4152,10 @@
       "consecutiveUnitCalendar": "calendar day(s)",
       "consecutiveUnitWorking": "working day(s)",
       "leaveYearApplicationLimit": "{typeName} is limited to {maxDays} day(s) per leave year. {usedDays} day(s) have already been applied for between {yearStart} and {yearEnd}, so this application of {days} day(s) cannot be submitted.",
+      "eventDateRequired": "{typeName} is given per event. Enter the date of the event this leave is for.",
+      "eventQuotaPerEvent": "{typeName} allows {perEvent} day(s) per event. {usedDays} day(s) have already been applied for for this event, so {available} day(s) are left and this application of {days} day(s) cannot be submitted.",
+      "eventQuotaMaxEvents": "{typeName} can be taken for at most {maxEvents} event(s), and that number has been reached, so an application for a new event cannot be submitted.",
+      "eventQuotaMaxTotalDays": "{typeName} allows at most {maxDays} day(s) over your service. {usedDays} day(s) have already been applied for, so {available} day(s) are left and this application of {days} day(s) cannot be submitted.",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
       "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
@@ -4323,7 +4334,7 @@
         "adjManualItem": "{date}: {days} — {reason}",
         "adjManualItemNoReason": "{date}: {days} — no reason recorded",
         "adjSystemIntro": "System corrections, posted automatically:",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {automatic recalculation after a leave rule changed, replaced by the Anniversary to Calendar correction} profile_recalc {automatic entitlement recalculation, replaced by the Anniversary to Calendar correction} a2c_recalc {Anniversary to Calendar correction} ineligible_grant_reversal {reversal of a grant the employee was not eligible for} other {automatic correction}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {automatic recalculation after a leave rule changed, replaced by the Anniversary to Calendar correction} profile_recalc {automatic entitlement recalculation, replaced by the Anniversary to Calendar correction} a2c_recalc {Anniversary to Calendar correction} ineligible_grant_reversal {reversal of a grant the employee was not eligible for} event_quota {Event / Lifetime Quota credit for approved event leave} other {automatic correction}}",
         "totalFormula": "{bf} brought forward + {earned} earned to date + {adj} adjustments = {total}.",
         "takenNone": "No leave taken from {start} to {asOf}.",
         "takenLeave": "Approved leave taken from {start} to {asOf}: {days}.",
@@ -4360,7 +4371,7 @@
         "eligibleViaDefault": "Entitlement table: {table}. It applies because it is this leave type's default table; no benefit scheme matches you.",
         "joinMonthsRemaining": "You joined on {hiredOn}, during this leave year: Annual Leave counts the months left in the year you joined, including the month you joined.",
         "joinFull": "You joined on {hiredOn}, during this leave year: this leave type is given in full in the year you join.",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {automatic recalculation after a leave rule changed, replaced by the Anniversary to Calendar correction} profile_recalc {automatic entitlement recalculation, replaced by the Anniversary to Calendar correction} a2c_recalc {Anniversary to Calendar correction} ineligible_grant_reversal {reversal of a grant you were not eligible for} other {automatic correction}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {automatic recalculation after a leave rule changed, replaced by the Anniversary to Calendar correction} profile_recalc {automatic entitlement recalculation, replaced by the Anniversary to Calendar correction} a2c_recalc {Anniversary to Calendar correction} ineligible_grant_reversal {reversal of a grant you were not eligible for} event_quota {Event / Lifetime Quota credit for approved event leave} other {automatic correction}}",
         "entitlementProrated": "You joined part way through the leave year, so the {annual} day allowance is prorated: {eligibleDays} eligible days out of {yearDays} gives {unrounded} days."
       }
     },
@@ -12351,6 +12362,13 @@
         "yearTypeA2aHelp": "From the employee's joining date to the day before the next joining anniversary.",
         "yearTypeA2c": "Anniversary to Calendar",
         "yearTypeA2cHelp": "From the employee's joining date to 31 December of the same year.",
+        "yearTypeEvent": "Event / Lifetime Quota",
+        "yearTypeEventHelp": "No leave year. Days are given per event (a marriage, a bereavement): up to the days per event, and optionally up to a number of events and a number of days over the employee's service. The employee enters the event date when applying. Not available for Annual, Maternity or Paternity leave, whose statutory rules decide their days.",
+        "eventDaysPerEvent": "Days per event",
+        "eventMaxEvents": "Maximum events",
+        "eventMaxTotalDays": "Maximum days over service",
+        "eventNoLimit": "No limit",
+        "eventQuotaHelp": "Leave a limit blank for no limit. All applications naming the same event date share that event's days; a rejected or cancelled application gives its days back.",
         "yearTypeC2c": "Calendar Year",
         "yearTypeC2cHelp": "1 January to 31 December.",
         "yearTypeHelp": "Types without a choice follow their [[legalEntity.oneLower]]'s saved leave cycle; picking a value overrides that cycle for this type only.",

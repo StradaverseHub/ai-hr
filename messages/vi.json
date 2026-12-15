@@ -4109,6 +4109,13 @@
         "fifth_child": "con thứ 5 còn sống"
       }
     },
+    "eventQuota": {
+      "notice": "Cấp theo sự kiện: tối đa {perEvent} ngày cho mỗi sự kiện.",
+      "maxEvents": "Tối đa {maxEvents} sự kiện trong thời gian làm việc của bạn.",
+      "maxTotalDays": "Tối đa {maxDays} ngày trong thời gian làm việc của bạn.",
+      "eventDateLabel": "Ngày sự kiện",
+      "used": "Sự kiện này: đã dùng {usedThisEvent} ngày, còn {available} ngày. Trong thời gian làm việc: {daysUsed} ngày cho {eventsUsed} sự kiện."
+    },
     "errors": {
       "documentRequiredAfter": "Cần có tài liệu hỗ trợ cho {typeName} vượt quá {days} ngày.",
       "documentRequired": "Cần có tài liệu hỗ trợ cho {typeName} (ví dụ: giấy chứng nhận y tế).",
@@ -4145,6 +4152,10 @@
       "consecutiveUnitCalendar": "ngày theo lịch",
       "consecutiveUnitWorking": "ngày làm việc",
       "leaveYearApplicationLimit": "{typeName} bị giới hạn {maxDays} ngày mỗi năm nghỉ phép. Đã xin {usedDays} ngày trong khoảng {yearStart} đến {yearEnd}, nên đơn xin {days} ngày này không thể nộp.",
+      "eventDateRequired": "{typeName} được cấp theo sự kiện. Hãy nhập ngày của sự kiện mà kỳ nghỉ này dành cho.",
+      "eventQuotaPerEvent": "{typeName} cho phép {perEvent} ngày mỗi sự kiện. Đã có {usedDays} ngày được đăng ký cho sự kiện này nên chỉ còn {available} ngày, và không thể nộp đơn {days} ngày này.",
+      "eventQuotaMaxEvents": "{typeName} chỉ được dùng cho tối đa {maxEvents} sự kiện và đã đạt số đó, nên không thể nộp đơn cho sự kiện mới.",
+      "eventQuotaMaxTotalDays": "{typeName} cho phép tối đa {maxDays} ngày trong thời gian làm việc của bạn. Đã có {usedDays} ngày được đăng ký nên chỉ còn {available} ngày, và không thể nộp đơn {days} ngày này.",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
       "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
@@ -4323,7 +4334,7 @@
         "adjManualItem": "{date}: {days} — {reason}",
         "adjManualItemNoReason": "{date}: {days} — không ghi lý do",
         "adjSystemIntro": "Hiệu chỉnh hệ thống, ghi nhận tự động:",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {tự động tính lại sau khi quy tắc nghỉ phép thay đổi, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} profile_recalc {tự động tính lại định mức, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} a2c_recalc {điều chỉnh Ngày vào làm đến năm dương lịch} ineligible_grant_reversal {hoàn lại khoản cấp mà nhân viên không đủ điều kiện nhận} other {điều chỉnh tự động}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {tự động tính lại sau khi quy tắc nghỉ phép thay đổi, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} profile_recalc {tự động tính lại định mức, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} a2c_recalc {điều chỉnh Ngày vào làm đến năm dương lịch} ineligible_grant_reversal {hoàn lại khoản cấp mà nhân viên không đủ điều kiện nhận} event_quota {ghi có hạn mức theo sự kiện / trọn đời cho kỳ nghỉ sự kiện đã duyệt} other {điều chỉnh tự động}}",
         "totalFormula": "{bf} chuyển sang + {earned} đã tích lũy đến nay + {adj} điều chỉnh = {total}.",
         "takenNone": "Không có ngày nghỉ nào đã dùng từ {start} đến {asOf}.",
         "takenLeave": "Nghỉ phép đã duyệt và đã dùng từ {start} đến {asOf}: {days}.",
@@ -4360,7 +4371,7 @@
         "eligibleViaDefault": "Bảng định mức: {table}. Bảng này áp dụng vì là bảng mặc định của loại nghỉ phép này; không có chế độ phúc lợi nào khớp với bạn.",
         "joinMonthsRemaining": "Bạn vào làm ngày {hiredOn}, trong năm nghỉ phép này: Nghỉ phép năm tính số tháng còn lại trong năm bạn vào làm, kể cả tháng bạn vào làm.",
         "joinFull": "Bạn vào làm ngày {hiredOn}, trong năm nghỉ phép này: loại nghỉ phép này được cấp đủ trong năm bạn vào làm.",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {tự động tính lại sau khi quy tắc nghỉ phép thay đổi, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} profile_recalc {tự động tính lại định mức, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} a2c_recalc {điều chỉnh Ngày vào làm đến năm dương lịch} ineligible_grant_reversal {hoàn lại khoản cấp mà bạn không đủ điều kiện nhận} other {điều chỉnh tự động}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {tự động tính lại sau khi quy tắc nghỉ phép thay đổi, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} profile_recalc {tự động tính lại định mức, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} a2c_recalc {điều chỉnh Ngày vào làm đến năm dương lịch} ineligible_grant_reversal {hoàn lại khoản cấp mà bạn không đủ điều kiện nhận} event_quota {ghi có hạn mức theo sự kiện / trọn đời cho kỳ nghỉ sự kiện đã duyệt} other {điều chỉnh tự động}}",
         "entitlementProrated": "Bạn vào làm giữa năm nghỉ phép, nên quyền lợi {annual} ngày được chia theo tỷ lệ: {eligibleDays} ngày đủ điều kiện trên {yearDays} ngày cho ra {unrounded} ngày."
       }
     },
@@ -12351,6 +12362,13 @@
         "yearTypeA2aHelp": "Từ ngày nhân viên vào làm đến ngày trước ngày kỷ niệm vào làm tiếp theo.",
         "yearTypeA2c": "Ngày vào làm đến năm dương lịch",
         "yearTypeA2cHelp": "Từ ngày nhân viên vào làm đến 31 tháng 12 cùng năm.",
+        "yearTypeEvent": "Hạn mức theo sự kiện / trọn đời",
+        "yearTypeEventHelp": "Không có năm nghỉ phép. Ngày nghỉ được cấp theo từng sự kiện (kết hôn, tang lễ): tối đa số ngày mỗi sự kiện, và tùy chọn giới hạn số sự kiện và số ngày trong suốt thời gian làm việc của nhân viên. Nhân viên nhập ngày diễn ra sự kiện khi nộp đơn. Không áp dụng cho nghỉ phép năm, nghỉ thai sản hoặc nghỉ chăm vợ sinh, vốn do quy định pháp luật quyết định số ngày.",
+        "eventDaysPerEvent": "Số ngày mỗi sự kiện",
+        "eventMaxEvents": "Số sự kiện tối đa",
+        "eventMaxTotalDays": "Số ngày tối đa trong thời gian làm việc",
+        "eventNoLimit": "Không giới hạn",
+        "eventQuotaHelp": "Để trống một giới hạn nếu không giới hạn. Mọi đơn ghi cùng ngày sự kiện dùng chung số ngày của sự kiện đó; đơn bị từ chối hoặc bị hủy sẽ hoàn lại số ngày.",
         "yearTypeC2c": "Năm dương lịch",
         "yearTypeC2cHelp": "Từ 1 tháng 1 đến 31 tháng 12.",
         "yearTypeHelp": "Các loại chưa chọn sẽ theo chu kỳ nghỉ phép đã lưu của [[legalEntity.oneLower]]; chọn một giá trị chỉ ghi đè chu kỳ đó cho loại này.",

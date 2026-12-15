@@ -454,6 +454,10 @@ export default async function LeaveConfigTypesPage({
                 icon: lt.icon ?? null,
                 leaveUnit: lt.leaveUnit ?? 'day',
                 yearCycleOverride: lt.yearCycleOverride ?? null,
+                // 2e1666ba Part 3 — the Event / Lifetime Quota (NULL unless the cycle is 'event').
+                eventDaysPerEvent: lt.eventDaysPerEvent == null ? null : Number(lt.eventDaysPerEvent),
+                eventMaxEvents: lt.eventMaxEvents ?? null,
+                eventMaxTotalDays: lt.eventMaxTotalDays == null ? null : Number(lt.eventMaxTotalDays),
                 probationEligibility: lt.probationEligibility ?? null,
                 visibleToEmployee: lt.visibleToEmployee ?? null,
                 employeeCanApply: lt.employeeCanApply ?? null,

@@ -41,6 +41,9 @@ import {
   CombinedLeaveApplicationTooLongError,
   LeaveTypeApplicationTooLongError,
   LeaveYearApplicationLimitExceededError,
+  // 2e1666ba Part 3 — the Event / Lifetime Quota's two refusals.
+  EventDateRequiredError,
+  EventLeaveQuotaExceededError,
   LeaveApplyNotAllowedError,
   MissingRejectReasonError,
   LeaveCancellationNotAllowedError,
@@ -194,11 +197,14 @@ export async function myRequestLeave(formData: FormData) {
         { mimeType: file.type || 'application/octet-stream', sizeBytes: file.size },
       );
     }
+    // 2e1666ba Part 3 — the event an Event / Lifetime Quota application is for (ignored by the service for any other type).
+    const eventDateRaw = String(formData.get('eventDate') ?? '').trim();
     const { leaveRequestId } = await requestLeave(s, {
       employmentId,
       leaveTypeId,
       startDate,
       endDate,
+      ...(eventDateRaw !== '' ? { eventDate: eventDateRaw } : {}),
       hasDocument: hasFile,
       employeeRemark,
       durationType,
@@ -464,6 +470,17 @@ export async function localizeLeaveError(
       yearEnd: e.yearEnd,
       days: e.requestedDays,
     });
+  // 2e1666ba Part 3 — Event / Lifetime Quota. Each refusal names its rule and the figures, so the employee is told
+  // whether this event's days are spent, the number of events is reached, or the days over their service.
+  if (e instanceof EventDateRequiredError) return t('eventDateRequired', { typeName: e.leaveTypeName });
+  if (e instanceof EventLeaveQuotaExceededError) {
+    const q = e.status;
+    if (e.limit === 'max_events')
+      return t('eventQuotaMaxEvents', { typeName: e.leaveTypeName, maxEvents: q.maxEvents ?? 0 });
+    if (e.limit === 'max_total_days')
+      return t('eventQuotaMaxTotalDays', { typeName: e.leaveTypeName, maxDays: q.maxTotalDays ?? 0, usedDays: q.daysUsed, available: q.available, days: e.requestedDays });
+    return t('eventQuotaPerEvent', { typeName: e.leaveTypeName, perEvent: q.daysPerEvent, usedDays: q.usedThisEvent, available: q.available, days: e.requestedDays });
+  }
   // Leave Type Employee Visibility (7b11f1c1): HR has closed this leave type to employee applications
   // (employee_can_apply=false). Localized so the /me apply form shows a clear "contact HR" message.
   if (e instanceof LeaveApplyNotAllowedError) return t('applyNotAllowed', { typeName: name });

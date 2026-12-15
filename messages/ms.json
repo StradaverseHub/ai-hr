@@ -4109,6 +4109,13 @@
         "fifth_child": "anak kelima yang masih hidup"
       }
     },
+    "eventQuota": {
+      "notice": "Diberi bagi setiap peristiwa: sehingga {perEvent} hari bagi setiap peristiwa.",
+      "maxEvents": "Paling banyak {maxEvents} peristiwa sepanjang perkhidmatan anda.",
+      "maxTotalDays": "Paling banyak {maxDays} hari sepanjang perkhidmatan anda.",
+      "eventDateLabel": "Tarikh peristiwa",
+      "used": "Peristiwa ini: {usedThisEvent} hari digunakan, {available} hari berbaki. Sepanjang perkhidmatan anda: {daysUsed} hari bagi {eventsUsed} peristiwa."
+    },
     "errors": {
       "documentRequiredAfter": "Dokumen sokongan diperlukan untuk {typeName} yang melebihi {days} hari.",
       "documentRequired": "Dokumen sokongan diperlukan untuk {typeName} (cth. sijil perubatan).",
@@ -4145,6 +4152,10 @@
       "consecutiveUnitCalendar": "hari kalendar",
       "consecutiveUnitWorking": "hari bekerja",
       "leaveYearApplicationLimit": "{typeName} dihadkan kepada {maxDays} hari setiap tahun cuti. {usedDays} hari telah pun dipohon antara {yearStart} dan {yearEnd}, jadi permohonan {days} hari ini tidak boleh dihantar.",
+      "eventDateRequired": "{typeName} diberi bagi setiap peristiwa. Masukkan tarikh peristiwa bagi cuti ini.",
+      "eventQuotaPerEvent": "{typeName} membenarkan {perEvent} hari bagi setiap peristiwa. {usedDays} hari telah dipohon bagi peristiwa ini, jadi {available} hari berbaki dan permohonan {days} hari ini tidak boleh dihantar.",
+      "eventQuotaMaxEvents": "{typeName} boleh diambil bagi paling banyak {maxEvents} peristiwa, dan bilangan itu telah dicapai, jadi permohonan bagi peristiwa baharu tidak boleh dihantar.",
+      "eventQuotaMaxTotalDays": "{typeName} membenarkan paling banyak {maxDays} hari sepanjang perkhidmatan anda. {usedDays} hari telah dipohon, jadi {available} hari berbaki dan permohonan {days} hari ini tidak boleh dihantar.",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
       "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
@@ -4323,7 +4334,7 @@
         "adjManualItem": "{date}: {days} — {reason}",
         "adjManualItemNoReason": "{date}: {days} — tiada sebab direkodkan",
         "adjSystemIntro": "Pembetulan sistem, direkodkan secara automatik:",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {pengiraan semula automatik selepas peraturan cuti berubah, digantikan oleh pembetulan Ulang Tahun ke Kalendar} profile_recalc {pengiraan semula kelayakan automatik, digantikan oleh pembetulan Ulang Tahun ke Kalendar} a2c_recalc {pembetulan Ulang Tahun ke Kalendar} ineligible_grant_reversal {pembalikan pemberian yang pekerja tidak layak terima} other {pembetulan automatik}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {pengiraan semula automatik selepas peraturan cuti berubah, digantikan oleh pembetulan Ulang Tahun ke Kalendar} profile_recalc {pengiraan semula kelayakan automatik, digantikan oleh pembetulan Ulang Tahun ke Kalendar} a2c_recalc {pembetulan Ulang Tahun ke Kalendar} ineligible_grant_reversal {pembalikan pemberian yang pekerja tidak layak terima} event_quota {kredit Kuota Peristiwa / Sepanjang Perkhidmatan bagi cuti peristiwa yang diluluskan} other {pembetulan automatik}}",
         "totalFormula": "{bf} bawa ke hadapan + {earned} diperoleh setakat ini + {adj} pelarasan = {total}.",
         "takenNone": "Tiada cuti diambil dari {start} hingga {asOf}.",
         "takenLeave": "Cuti yang diluluskan dan diambil dari {start} hingga {asOf}: {days}.",
@@ -4360,7 +4371,7 @@
         "eligibleViaDefault": "Jadual kelayakan: {table}. Ia terpakai kerana ia jadual lalai jenis cuti ini; tiada skim faedah sepadan dengan anda.",
         "joinMonthsRemaining": "Anda mula bekerja pada {hiredOn}, dalam tahun cuti ini: Cuti Tahunan mengira bulan yang tinggal dalam tahun anda mula bekerja, termasuk bulan anda mula.",
         "joinFull": "Anda mula bekerja pada {hiredOn}, dalam tahun cuti ini: jenis cuti ini diberi sepenuhnya pada tahun anda mula bekerja.",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {pengiraan semula automatik selepas peraturan cuti berubah, digantikan oleh pembetulan Ulang Tahun ke Kalendar} profile_recalc {pengiraan semula kelayakan automatik, digantikan oleh pembetulan Ulang Tahun ke Kalendar} a2c_recalc {pembetulan Ulang Tahun ke Kalendar} ineligible_grant_reversal {pembalikan pemberian yang anda tidak layak terima} other {pembetulan automatik}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {pengiraan semula automatik selepas peraturan cuti berubah, digantikan oleh pembetulan Ulang Tahun ke Kalendar} profile_recalc {pengiraan semula kelayakan automatik, digantikan oleh pembetulan Ulang Tahun ke Kalendar} a2c_recalc {pembetulan Ulang Tahun ke Kalendar} ineligible_grant_reversal {pembalikan pemberian yang anda tidak layak terima} event_quota {kredit Kuota Peristiwa / Sepanjang Perkhidmatan bagi cuti peristiwa yang diluluskan} other {pembetulan automatik}}",
         "entitlementProrated": "Anda menyertai pertengahan tahun cuti, jadi kelayakan {annual} hari dibahagikan pro rata: {eligibleDays} hari layak daripada {yearDays} memberi {unrounded} hari."
       }
     },
@@ -12351,6 +12362,13 @@
         "yearTypeA2aHelp": "Dari tarikh pekerja menyertai hingga sehari sebelum ulang tahun penyertaan yang berikutnya.",
         "yearTypeA2c": "Ulang Tahun ke Kalendar",
         "yearTypeA2cHelp": "Dari tarikh pekerja menyertai hingga 31 Disember tahun yang sama.",
+        "yearTypeEvent": "Kuota Peristiwa / Sepanjang Perkhidmatan",
+        "yearTypeEventHelp": "Tiada tahun cuti. Hari diberi bagi setiap peristiwa (perkahwinan, kematian): sehingga hari bagi setiap peristiwa, dan secara pilihan sehingga suatu bilangan peristiwa dan suatu bilangan hari sepanjang perkhidmatan pekerja. Pekerja memasukkan tarikh peristiwa semasa memohon. Tidak tersedia untuk cuti Tahunan, Bersalin atau Paterniti, yang harinya ditentukan oleh peraturan berkanun.",
+        "eventDaysPerEvent": "Hari bagi setiap peristiwa",
+        "eventMaxEvents": "Bilangan peristiwa maksimum",
+        "eventMaxTotalDays": "Hari maksimum sepanjang perkhidmatan",
+        "eventNoLimit": "Tiada had",
+        "eventQuotaHelp": "Biarkan had kosong untuk tiada had. Semua permohonan bagi tarikh peristiwa yang sama berkongsi hari peristiwa itu; permohonan yang ditolak atau dibatalkan memulangkan harinya.",
         "yearTypeC2c": "Tahun Kalendar",
         "yearTypeC2cHelp": "1 Januari hingga 31 Disember.",
         "yearTypeHelp": "Jenis tanpa pilihan mengikut kitaran cuti [[legalEntity.oneLower]] yang disimpan; memilih nilai mengatasi kitaran itu untuk jenis ini sahaja.",

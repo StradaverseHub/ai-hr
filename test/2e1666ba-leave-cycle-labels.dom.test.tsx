@@ -164,26 +164,34 @@ describe('Part 1 · Leave Cycle — renamed, every option described, stored valu
       ['a2a', 'Anniversary Year'],
       ['a2c', 'Anniversary to Calendar'],
       ['c2c', 'Calendar Year'],
+      // Part 3 — the fifth value, disabled on this Annual Leave type (pinned in 2e1666ba-event-quota.dom.test.tsx).
+      ['event', 'Event / Lifetime Quota'],
     ]);
     expect(guideEntries(screen.getByTestId('leave-cycle-options'))).toEqual([
       ['', 'Company default', "Follow the company's leave cycle."],
       ['c2c', 'Calendar Year', '1 January to 31 December.'],
       ['a2a', 'Anniversary Year', "From the employee's joining date to the day before the next joining anniversary."],
       ['a2c', 'Anniversary to Calendar', "From the employee's joining date to 31 December of the same year."],
+      [
+        'event',
+        'Event / Lifetime Quota',
+        "No leave year. Days are given per event (a marriage, a bereavement): up to the days per event, and optionally up to a number of events and a number of days over the employee's service. The employee enters the event date when applying. Not available for Annual, Maternity or Paternity leave, whose statutory rules decide their days.",
+      ],
     ]);
     expect(errors).toEqual([]);
   });
 
-  it('Malay: the same four options, in Malay', () => {
+  it('Malay: the same five options, in Malay', () => {
     const { errors } = mountTabs('ms', typeData());
     const S = sub('ms');
     expect(screen.getByText('Kitaran Cuti')).toBeInTheDocument();
-    expect(optionTexts(cycleSelect('ms')).map(([v]) => v)).toEqual(['', 'a2a', 'a2c', 'c2c']);
+    expect(optionTexts(cycleSelect('ms')).map(([v]) => v)).toEqual(['', 'a2a', 'a2c', 'c2c', 'event']);
     expect(optionTexts(cycleSelect('ms')).map(([, t]) => t)).toEqual([
       S.yearTypeCompanyDefault,
       'Tahun Ulang Tahun',
       'Ulang Tahun ke Kalendar',
       'Tahun Kalendar',
+      'Kuota Peristiwa / Sepanjang Perkhidmatan',
     ]);
     const guide = guideEntries(screen.getByTestId('leave-cycle-options'));
     expect(guide.map(([k, , help]) => [k, help])).toEqual([
@@ -191,6 +199,7 @@ describe('Part 1 · Leave Cycle — renamed, every option described, stored valu
       ['c2c', '1 Januari hingga 31 Disember.'],
       ['a2a', 'Dari tarikh pekerja menyertai hingga sehari sebelum ulang tahun penyertaan yang berikutnya.'],
       ['a2c', 'Dari tarikh pekerja menyertai hingga 31 Disember tahun yang sama.'],
+      ['event', S.yearTypeEventHelp],
     ]);
     for (const [, name, help] of guide) {
       expect(name).not.toMatch(/MISSING_MESSAGE|admin\.leave|\[\[/);

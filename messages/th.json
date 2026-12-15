@@ -4109,6 +4109,13 @@
         "fifth_child": "บุตรคนที่ 5 ที่ยังมีชีวิตอยู่"
       }
     },
+    "eventQuota": {
+      "notice": "ให้ตามเหตุการณ์: สูงสุด {perEvent} วันต่อเหตุการณ์",
+      "maxEvents": "สูงสุด {maxEvents} เหตุการณ์ตลอดอายุงานของคุณ",
+      "maxTotalDays": "สูงสุด {maxDays} วันตลอดอายุงานของคุณ",
+      "eventDateLabel": "วันที่ของเหตุการณ์",
+      "used": "เหตุการณ์นี้: ใช้ไป {usedThisEvent} วัน เหลือ {available} วัน ตลอดอายุงานของคุณ: {daysUsed} วัน จาก {eventsUsed} เหตุการณ์"
+    },
     "errors": {
       "documentRequiredAfter": "ต้องมีเอกสารประกอบสำหรับ {typeName} ที่เกิน {days} วัน",
       "documentRequired": "ต้องมีเอกสารประกอบสำหรับ {typeName} (เช่น ใบรับรองแพทย์)",
@@ -4145,6 +4152,10 @@
       "consecutiveUnitCalendar": "วันตามปฏิทิน",
       "consecutiveUnitWorking": "วันทำงาน",
       "leaveYearApplicationLimit": "{typeName} จำกัดไม่เกิน {maxDays} วันต่อปีการลา มีการยื่นขอไปแล้ว {usedDays} วัน ระหว่าง {yearStart} ถึง {yearEnd} จึงไม่สามารถยื่นคำขอ {days} วันนี้ได้",
+      "eventDateRequired": "{typeName} ให้ตามเหตุการณ์ กรุณาระบุวันที่ของเหตุการณ์ที่ขอลานี้",
+      "eventQuotaPerEvent": "{typeName} ให้ {perEvent} วันต่อเหตุการณ์ ได้ยื่นขอสำหรับเหตุการณ์นี้แล้ว {usedDays} วัน จึงเหลือ {available} วัน และไม่สามารถยื่นคำขอ {days} วันนี้ได้",
+      "eventQuotaMaxEvents": "{typeName} ใช้ได้สูงสุด {maxEvents} เหตุการณ์ และครบจำนวนแล้ว จึงไม่สามารถยื่นคำขอสำหรับเหตุการณ์ใหม่ได้",
+      "eventQuotaMaxTotalDays": "{typeName} ให้สูงสุด {maxDays} วันตลอดอายุงานของคุณ ได้ยื่นขอแล้ว {usedDays} วัน จึงเหลือ {available} วัน และไม่สามารถยื่นคำขอ {days} วันนี้ได้",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
       "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
@@ -4323,7 +4334,7 @@
         "adjManualItem": "{date}: {days} — {reason}",
         "adjManualItemNoReason": "{date}: {days} — ไม่มีบันทึกเหตุผล",
         "adjSystemIntro": "การแก้ไขโดยระบบ บันทึกอัตโนมัติ:",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {การคำนวณใหม่อัตโนมัติหลังจากกฎการลาเปลี่ยน ถูกแทนที่ด้วยการแก้ไขวันครบรอบถึงปีปฏิทิน} profile_recalc {การคำนวณสิทธิ์ใหม่อัตโนมัติ ถูกแทนที่ด้วยการแก้ไขวันครบรอบถึงปีปฏิทิน} a2c_recalc {การแก้ไขวันครบรอบถึงปีปฏิทิน} ineligible_grant_reversal {การยกเลิกสิทธิ์ที่ให้แก่พนักงานซึ่งไม่มีสิทธิ์ได้รับ} other {การแก้ไขอัตโนมัติ}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {การคำนวณใหม่อัตโนมัติหลังจากกฎการลาเปลี่ยน ถูกแทนที่ด้วยการแก้ไขวันครบรอบถึงปีปฏิทิน} profile_recalc {การคำนวณสิทธิ์ใหม่อัตโนมัติ ถูกแทนที่ด้วยการแก้ไขวันครบรอบถึงปีปฏิทิน} a2c_recalc {การแก้ไขวันครบรอบถึงปีปฏิทิน} ineligible_grant_reversal {การยกเลิกสิทธิ์ที่ให้แก่พนักงานซึ่งไม่มีสิทธิ์ได้รับ} event_quota {เครดิตโควตาตามเหตุการณ์ / ตลอดอายุงานสำหรับการลาตามเหตุการณ์ที่อนุมัติแล้ว} other {การแก้ไขอัตโนมัติ}}",
         "totalFormula": "{bf} ยกมา + {earned} สะสมถึงปัจจุบัน + {adj} การปรับปรุง = {total}",
         "takenNone": "ไม่มีการลาตั้งแต่ {start} ถึง {asOf}",
         "takenLeave": "การลาที่อนุมัติและใช้ไปตั้งแต่ {start} ถึง {asOf}: {days}",
@@ -4360,7 +4371,7 @@
         "eligibleViaDefault": "ตารางสิทธิ์: {table} ใช้ตารางนี้เพราะเป็นตารางเริ่มต้นของประเภทการลานี้ ไม่มีแผนสวัสดิการใดตรงกับคุณ",
         "joinMonthsRemaining": "คุณเริ่มงานเมื่อ {hiredOn} ระหว่างปีการลานี้: ลาพักร้อนนับเดือนที่เหลือในปีที่คุณเริ่มงาน รวมเดือนที่คุณเริ่มงานด้วย",
         "joinFull": "คุณเริ่มงานเมื่อ {hiredOn} ระหว่างปีการลานี้: ประเภทการลานี้ให้เต็มจำนวนในปีที่คุณเริ่มงาน",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {การคำนวณใหม่อัตโนมัติหลังจากกฎการลาเปลี่ยน ถูกแทนที่ด้วยการแก้ไขวันครบรอบถึงปีปฏิทิน} profile_recalc {การคำนวณสิทธิ์ใหม่อัตโนมัติ ถูกแทนที่ด้วยการแก้ไขวันครบรอบถึงปีปฏิทิน} a2c_recalc {การแก้ไขวันครบรอบถึงปีปฏิทิน} ineligible_grant_reversal {การยกเลิกสิทธิ์ที่ให้แก่คุณซึ่งคุณไม่มีสิทธิ์ได้รับ} other {การแก้ไขอัตโนมัติ}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {การคำนวณใหม่อัตโนมัติหลังจากกฎการลาเปลี่ยน ถูกแทนที่ด้วยการแก้ไขวันครบรอบถึงปีปฏิทิน} profile_recalc {การคำนวณสิทธิ์ใหม่อัตโนมัติ ถูกแทนที่ด้วยการแก้ไขวันครบรอบถึงปีปฏิทิน} a2c_recalc {การแก้ไขวันครบรอบถึงปีปฏิทิน} ineligible_grant_reversal {การยกเลิกสิทธิ์ที่ให้แก่คุณซึ่งคุณไม่มีสิทธิ์ได้รับ} event_quota {เครดิตโควตาตามเหตุการณ์ / ตลอดอายุงานสำหรับการลาตามเหตุการณ์ที่อนุมัติแล้ว} other {การแก้ไขอัตโนมัติ}}",
         "entitlementProrated": "คุณเข้าทำงานระหว่างปีวันลา สิทธิ์ {annual} วันจึงถูกคำนวณตามสัดส่วน: {eligibleDays} วันที่มีสิทธิ์จาก {yearDays} วัน ได้ {unrounded} วัน"
       }
     },
@@ -12351,6 +12362,13 @@
         "yearTypeA2aHelp": "ตั้งแต่วันที่พนักงานเริ่มงาน ถึงวันก่อนวันครบรอบการเริ่มงานครั้งถัดไป",
         "yearTypeA2c": "วันครบรอบถึงปีปฏิทิน",
         "yearTypeA2cHelp": "ตั้งแต่วันที่พนักงานเริ่มงาน ถึง 31 ธันวาคมของปีเดียวกัน",
+        "yearTypeEvent": "โควตาตามเหตุการณ์ / ตลอดอายุงาน",
+        "yearTypeEventHelp": "ไม่มีปีการลา ให้วันลาตามเหตุการณ์ (การสมรส การเสียชีวิต): สูงสุดตามจำนวนวันต่อเหตุการณ์ และเลือกจำกัดจำนวนเหตุการณ์และจำนวนวันตลอดอายุงานของพนักงานได้ พนักงานระบุวันที่ของเหตุการณ์เมื่อยื่นคำขอ ใช้ไม่ได้กับการลาพักร้อน ลาคลอด หรือลาเพื่อช่วยภรรยาเลี้ยงดูบุตร ซึ่งจำนวนวันกำหนดโดยกฎหมาย",
+        "eventDaysPerEvent": "จำนวนวันต่อเหตุการณ์",
+        "eventMaxEvents": "จำนวนเหตุการณ์สูงสุด",
+        "eventMaxTotalDays": "จำนวนวันสูงสุดตลอดอายุงาน",
+        "eventNoLimit": "ไม่จำกัด",
+        "eventQuotaHelp": "เว้นว่างไว้หากไม่ต้องการจำกัด คำขอทั้งหมดที่ระบุวันที่เหตุการณ์เดียวกันจะใช้วันลาของเหตุการณ์นั้นร่วมกัน คำขอที่ถูกปฏิเสธหรือยกเลิกจะคืนวันลา",
         "yearTypeC2c": "ปีปฏิทิน",
         "yearTypeC2cHelp": "1 มกราคม ถึง 31 ธันวาคม",
         "yearTypeHelp": "ประเภทที่ไม่ได้เลือกจะตามรอบการลาที่บันทึกไว้ของ[[legalEntity.oneLower]] การเลือกค่าจะแทนที่รอบนั้นเฉพาะประเภทนี้เท่านั้น",
