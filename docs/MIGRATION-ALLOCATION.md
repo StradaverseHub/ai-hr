@@ -3,8 +3,9 @@
 Reserve `9480_bank_payment_export_bytes`, journal index `12880`, timestamp `1795495009480`, SQL SHA-256
 `6525986bc04d251a2967a2709d28d7f41cf86b287c1f009a27e05b05f49f44fa`. Number given by the staging release coordinator on
 15 December 2026 (in place of 9560). Built on origin/main `653801f03b`, whose journal ends at
-`9210_perkeso_first_registered` (index `12610`). Competing reservations open when allocated: `9440`, `9450` and `9460`
-below it (PR 517) and `9500`–`9540` above it (AI-native phase 0 and PR 515). Admission must recheck both installations'
+`9210_perkeso_first_registered` (index `12610`). Competing reservations open when allocated: `9440`–`9470` below it
+(`9440`, `9450` and `9460` for PR 517; `9470` for the contract-stall fix replacing `app.contract_shared_page`, which may
+release first) and `9500`–`9540` above it (AI-native phase 0 and PR 515). Admission must recheck both installations'
 watermarks, ordered applied hashes and every competing reservation: a lower number arriving after a higher one is
 applied would be silently skipped. Applies as the restricted owner.
 
