@@ -248,12 +248,21 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
   // A woken run whose card ended before its mandate did (the grantor confirmed, then the helper was revoked or
   // renewed, or it expired, agent skills went off or the stop switch went on before the tick resumed it) ends by that
   // card, without the planner: the change was decided while the mandate held, so a committed card completes the run.
-  // With the card still prepared, or none, the run ends refused for the claim's reason. The grantor's own stop
+  // With no card, the run ends refused for the claim's reason; with it still prepared, see below. The grantor's own stop
   // (cancelled) wins over a card that did not commit; over a committed one it only ends the steps after it, and the run
   // completes (the phase 0 coordinator's ruling of 15 December 2026).
   const ended=lastCard();
   if(ended&&ended.state!=='prepared'&&(claim.refusal!=='cancelled'||ended.state==='committed'))
    return fromCard({state:String(ended.state),closedReason:ended.closedReason??null});
+  // Its card still prepared (a finish that answered busy and was retried, or a worker lost before the run waited): the
+  // run goes to wait on it, and the finish re-checks the run under its agent and mandate rows and ends it as a waiting
+  // run ends, refused mandate_ended with the card closed refused mandate_ended (9540; PR 515 review, round 3, item 1).
+  // Ended here for the claim's own reason instead, the card would stay open until it expired. The grantor's stop
+  // declines it at the finish below.
+  if(ended&&ended.state==='prepared'&&claim.refusal!=='cancelled'){
+   await writeRunOutcome(ctx,claim,{kind:'card',reviewId:ended.reviewId,contract:steps.at(-1)?.contract??'unknown.contract',startedAt,finishedAt:now()});
+   return finish('awaiting_human',null,ended.reviewId);
+  }
   return finish('refused',claim.refusal);
  }
  // The skill must be the run's own agent's: an agent never runs another agent's skill.

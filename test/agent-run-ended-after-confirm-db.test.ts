@@ -20,7 +20,8 @@
  *     leaves it; the finish then ends it refused mandate_ended and closes its card refused mandate_ended; one refused
  *     summary; Today shows it stopped because the helper ended; the tick finds nothing left.
  *  7. The phase 0 coordinator's ruling (15 December 2026): the grantor cancels a run whose card has committed, before the
- *     tick resumes it, while the resumed run is running, or while its planner is being asked (refused for the stop).
+ *     tick resumes it, while the resumed run is running (its planner asking for one more step, refused for the stop),
+ *     before a lost unit's claim (which reads the stop), or while its planner is being asked (refused for the stop).
  *     The run completes with the card's receipt, never cancelled, and Today shows it done; a run whose card is still
  *     prepared is cancelled and its card declined. A planner unavailable with no stop still fails the run. */
 import {randomUUID} from 'node:crypto';
@@ -443,21 +444,68 @@ describe('the grantor cancels a run whose card has committed (the phase 0 coordi
   expect(await summaries(confirmed.runId)).toEqual(['done']);
   expect(await today(x)).toEqual([[confirmed.runId,'completed',null]]);
  };
- it('while the resumed run is running: its stop only ends the steps after the card, and the run completes',async()=>{
+ /** The run's recorded steps. */
+ const stepCount=async(runId:string)=>{
+  const [row]=await owner.client<{n:number}[]>`select count(*)::int as n from app.ai_agent_run_step where run_id=${runId}::uuid`;
+  return row.n;
+ };
+ it('while the resumed run is running: its stop refuses the next step the planner asks for, and the run completes',async()=>{
   const x=await world('Cancelled While Resumed');
   const confirmed=await waitingOnCard(x,x.days[0]);
   await confirm(x,confirmed);
+  const before=await stepCount(confirmed.runId);
   const jobId=await resumeJob(confirmed.runId);
+  // After the wake this planner asks for one more step (the balance again) before it would finish, as a model planner
+  // may, where the procedure finishes at once. The stop is then read at that step's planning, not at the finish: the
+  // runner's stop after a committed card (runner.ts, finish's stopAfterCommit) is what completes the run.
+  const resumedAs:unknown[]=[];
+  const onward:AgentPlannerFactory=scope=>{const procedure=router(scope);return {next:async input=>{
+   if(input.resumed&&resumedAs.length===0){
+    resumedAs.push(input.resumed);
+    return {tool:'read',name:'leave.balance',input:{employmentId:input.goal.employment}};
+   }
+   return procedure.next(input);
+  }};};
   let stopped:unknown=null;
-  const inner=agentRunHandler(router);
+  const inner=agentRunHandler(onward);
   const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,j:BulkJobRow,unit:BulkJobUnit)=>inner.finalize!(ctx,j,{...unit,
    async fenceTx(tx:Tx){
-    // The resumed run has been claimed (running): the grantor stops it before its next planning or finish.
+    // The resumed run has been claimed (running) and its planner has asked for the read: the grantor stops the run
+    // before the read is planned.
     if(stopped===null&&(await run(confirmed.runId)).state==='running')stopped=await cancelAgentRun(x.emp.ctx,confirmed.runId);
     await unit.fenceTx(tx);
    }})});
   expect(await driveJob(jobId,[handler])).toBe('completed');
   expect(stopped).toEqual({state:'running',changed:true,cancelRequested:true});
+  expect(resumedAs).toEqual([expect.objectContaining({state:'committed'})]);
+  // The read was refused at its planning ('cancelled'), which writes no step: nothing ran after the card.
+  expect(await stepCount(confirmed.runId)).toBe(before);
+  await completedWithReceipt(x,confirmed);
+ },240_000);
+
+ it('a claim that reads the stop, with the committed card the run was woken by as its last: the run completes',async()=>{
+  const x=await world('Cancelled Before Reclaim');
+  const confirmed=await waitingOnCard(x,x.days[0]);
+  await confirm(x,confirmed);
+  const before=await stepCount(confirmed.runId);
+  const jobId=await resumeJob(confirmed.runId);
+  // The resumed run has been claimed (running): the grantor stops it, and the unit is then lost before its finish (a
+  // transient error, as a lost connection raises). The kernel runs the unit again, and its claim refuses 'cancelled'.
+  let stopped:unknown=null,lost=false;
+  const inner=agentRunHandler(router);
+  const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,j:BulkJobRow,unit:BulkJobUnit)=>inner.finalize!(ctx,j,{...unit,
+   async fenceTx(tx:Tx){
+    if(!lost&&(await run(confirmed.runId)).state==='running'){
+     stopped=await cancelAgentRun(x.emp.ctx,confirmed.runId);
+     lost=true;
+     throw Object.assign(new Error('Fictional worker lost after the stop'),{code:'40001'});
+    }
+    await unit.fenceTx(tx);
+   }})});
+  expect(await driveJob(jobId,[handler])).toBe('completed');
+  expect(lost).toBe(true);
+  expect(stopped).toEqual({state:'running',changed:true,cancelRequested:true});
+  expect(await stepCount(confirmed.runId)).toBe(before);
   await completedWithReceipt(x,confirmed);
  },240_000);
 

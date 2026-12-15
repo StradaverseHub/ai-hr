@@ -2,7 +2,7 @@
 
 Provisional `9540_ai_agent_skill_runs`, journal index `12940`, timestamp `1795495009540`, renumbered from 9530 because PR
 510's `9530_control_context_visible_check_once` took 9530. SQL written in the S7 build (SHA-256
-`7470f82a6fbf2bfc3330e0ab3ac7e4be4f54b081c7d54d6e8ffd58d163a863ce`; changes until it is applied anywhere, and again if renumbered).
+`4f7136559fcdff39183e8a5da86258f7ca51268abed68878f9a85ac418ab272a`; changes until it is applied anywhere, and again if renumbered).
 Reserved provisionally for branch `claude/ai-native-s7-db` (built from `claude/ai-native-s7` at `168b58b5e1` and merged
 with it at `dcc5b11514`, whose journal ends at `9530_control_context_visible_check_once`, index `12930`). It must stay
 above 9530; never at 9700 or above. Renumber it above whatever has landed at integration, under the owner's decision of
