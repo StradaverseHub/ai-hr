@@ -73,6 +73,32 @@ describe('9d152a92 — the 5-choice rule', () => {
     expect(rendered).not.toContain('aria-haspopup');
   });
 
+  it('grouped rows: native <optgroup> runs below 5, the group as a searchable second line at 5 or more', () => {
+    const grouped = (extra: ChoiceSelectOption[]): ChoiceSelectOption[] => [
+      { value: 'resign', label: 'Resignation', group: 'Voluntary' },
+      { value: 'retire', label: 'Retirement', group: 'Voluntary' },
+      { value: 'dismiss', label: 'Dismissal', group: 'Involuntary' },
+      ...extra,
+    ];
+    const rendered = renderToStaticMarkup(<ChoiceSelect name="reason" defaultValue="" blank="— Select —" options={grouped([{ value: 'redundant', label: 'Redundancy', group: 'Involuntary' }])} />);
+    expect(rendered).toBe(renderToStaticMarkup(
+      <select name="reason" defaultValue="">
+        <option value="">— Select —</option>
+        <optgroup label="Voluntary"><option value="resign">Resignation</option><option value="retire">Retirement</option></optgroup>
+        <optgroup label="Involuntary"><option value="dismiss">Dismissal</option><option value="redundant">Redundancy</option></optgroup>
+      </select>,
+    ));
+    const { container } = wrap(<ChoiceSelect name="reason" defaultValue="" blank="— Select —" options={grouped([
+      { value: 'redundant', label: 'Redundancy', group: 'Involuntary' }, { value: 'expiry', label: 'Contract expiry', group: 'Involuntary' }])} />);
+    expect(choiceLabels('reason', container)).toEqual(['— Select —', 'ResignationVoluntary', 'RetirementVoluntary', 'DismissalInvoluntary', 'RedundancyInvoluntary', 'Contract expiryInvoluntary']);
+    fireEvent.click(choiceControl('reason', container));
+    fireEvent.change(screen.getByRole('combobox', { expanded: true }), { target: { value: 'invol' } });
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((row) => row.firstElementChild?.firstElementChild?.textContent))
+      .toEqual(['Dismissal', 'Redundancy', 'Contract expiry']);
+    pickOption('reason', /^Redundancy/, container);
+    expect(choiceValue('reason', container)).toBe('redundant');
+  });
+
   it('5 choices render the searchable field: a trigger that opens a listbox, and a hidden input that posts', () => {
     const { container } = wrap(<ChoiceSelect name="region" defaultValue="east" blank="None" options={five} />);
     expect(container.querySelector('select')).toBeNull();

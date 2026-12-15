@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Combobox, type ComboboxDataAttributes } from '@/components/ui/combobox';
 
@@ -37,6 +37,12 @@ export type ChoiceSelectOption = {
   disabled?: boolean;
   /** A row that is offered but is not a choice — a "None" that clears the field. Shown, never counted. */
   uncounted?: boolean;
+  /**
+   * The heading of the group this row belongs to. Natively, each run of consecutive rows with the same group
+   * is an <optgroup label={group}> (pass rows already in group order); in the search box the group is the
+   * row's muted second line, and searchable. Counted like any row.
+   */
+  group?: string;
 };
 
 /** The number of real choices a list offers (the count the 5-choice rule reads). */
@@ -125,13 +131,36 @@ function NativeChoiceSelect(props: ChoiceSelectProps) {
     >
       {blank != null && <option value="">{blank}</option>}
       {legacy && <option value={legacy.value}>{legacy.label}</option>}
-      {options.map((option) => (
-        <option key={option.value} value={option.value} disabled={option.disabled}>
-          {option.label}
-        </option>
-      ))}
+      {groupRuns(options).map((run, index) =>
+        run.group === undefined ? (
+          <Fragment key={index}>{run.options.map(nativeOption)}</Fragment>
+        ) : (
+          <optgroup key={`${index}-${run.group}`} label={run.group}>
+            {run.options.map(nativeOption)}
+          </optgroup>
+        ),
+      )}
     </select>
   );
+}
+
+function nativeOption(option: ChoiceSelectOption) {
+  return (
+    <option key={option.value} value={option.value} disabled={option.disabled}>
+      {option.label}
+    </option>
+  );
+}
+
+/** Consecutive rows sharing a group, in the order given. Rows with no group form runs of their own. */
+function groupRuns(options: readonly ChoiceSelectOption[]) {
+  const runs: { group: string | undefined; options: ChoiceSelectOption[] }[] = [];
+  for (const option of options) {
+    const last = runs[runs.length - 1];
+    if (last && last.group === option.group) last.options.push(option);
+    else runs.push({ group: option.group, options: [option] });
+  }
+  return runs;
 }
 
 function SearchableChoiceSelectWithSharedCopy(props: ChoiceSelectProps) {
@@ -164,10 +193,11 @@ function SearchableChoiceSelect(props: ChoiceSelectProps & { searchPlaceholder: 
       value={current}
       clearable={blank != null}
       placeholder={blank ?? ''}
-      options={[...(legacy ? [legacy] : []), ...options].map(({ value: optionValue, label, disabled: optionDisabled }) => ({
+      options={[...(legacy ? [legacy] : []), ...options].map(({ value: optionValue, label, disabled: optionDisabled, group }) => ({
         value: optionValue,
         label,
         disabled: optionDisabled,
+        ...(group === undefined ? {} : { description: group }),
       }))}
       searchPlaceholder={props.searchPlaceholder}
       noResultsLabel={props.noResultsLabel}
