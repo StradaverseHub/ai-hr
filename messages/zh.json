@@ -8087,7 +8087,8 @@
         "savedToast": "已保存",
         "removedToast": "已移除",
         "endClosedMonth": "薪资批次 {period} 已关账，而此结束日期会改变 {code} 在 {period} 是否发放。请选择不影响 {period} 的结束日期，或重新打开该批次。",
-        "endSameMonth": "下一条 {code} 记录于 {from} 开始，与此结束日期在同一个月，该月两条记录都会全额发放。请将此记录的结束日期设为 {latestEnd} 或更早。"
+        "endSameMonth": "下一条 {code} 记录于 {from} 开始，与此结束日期在同一个月，该月两条记录都会全额发放。请将此记录的结束日期设为 {latestEnd} 或更早。",
+        "employeeDailyRateRecurring": "{code} 使用员工本人的日薪，因此不能作为固定交易。请改为将这些天数录入为个别交易。"
       },
       "individual": {
         "title": "个别交易",
@@ -8376,7 +8377,19 @@
         "unsavedBodyClose": "关闭前是否要先保存？",
         "invalidEffectiveDate": "请输入有效的生效日期。该日期可以不在工资月份内。",
         "effectiveDateHint": "生效日期记录本交易适用的日期。工资月份决定其处理期间。",
-        "excludedFromPayroll": "该员工在 {period} 已排除于薪资，因此该月无法支付一次性项目。请更改薪资排除或选择其他月份。"
+        "excludedFromPayroll": "该员工在 {period} 已排除于薪资，因此该月无法支付一次性项目。请更改薪资排除或选择其他月份。",
+        "employeeDailyRateItemOption": "员工日薪 × 天数",
+        "dailyRateNotDaily": "{employee} 在 {date} 不是按日计薪。此薪资项目使用员工本人的日薪，因此只能用于按日计薪的员工。",
+        "dailyRateMissing": "{employee} 在 {date} 没有保存日薪。请在其薪资资料中保存日薪后再试。",
+        "dailyRatePayBasis": "计薪方式",
+        "dailyRatePayBasisDaily": "按日",
+        "dailyRateFromProfile": "日薪（来自档案）",
+        "dailyRateAutomaticDays": "本月自动支付",
+        "dailyRateWorkingDays": "{count, plural, other {# 个工作日}}",
+        "dailyRateWorking": "{days, plural, other {日薪 {rate} × # 天}}",
+        "dailyRateInAddition": "这 {days, plural, other {# 天}}是在薪资已按日薪自动支付给 {employee} 的 {automatic, plural, other {# 个工作日}}之外<strong>额外</strong>支付的。",
+        "dailyRateInAdditionNoCount": "这 {days, plural, other {# 天}}是在薪资已按日薪自动支付给 {employee} 的工作日之外<strong>额外</strong>支付的。",
+        "dailyRatePerLineHint": "每一行使用该日期当日生效的日薪。"
       },
       "tp1": {
         "title": "TP1 减免",
@@ -10074,7 +10087,10 @@
         "runAmbiguous": "该周期和月份存在多个可修改的薪资批次，请先解决歧义。",
         "previewChanged": "预览后薪资项目或计算金额已变更。请重新验证新导入后再确认。",
         "duplicateInRunDated": "薪资批次中已有该员工于 {date} 按{type, select, amount {金额} qty {数量} hours {小时} days {天数} units {单位} other {{type}}} {value} 录入的 {code}：所有字段都与已保存的交易相同",
-        "duplicateInFileDated": "与本文件第 {row} 行完全重复：所有字段（包括生效日期）都相同"
+        "duplicateInFileDated": "与本文件第 {row} 行完全重复：所有字段（包括生效日期）都相同",
+        "dailyRateNotDaily": "{employee} 在 {date} 不是按日计薪 — 此薪资项目使用员工本人的日薪",
+        "dailyRateMissing": "{employee} 在 {date} 没有保存日薪",
+        "employeeDailyRateRecurring": "{code} 使用员工本人的日薪 — 请作为个别交易导入，而不是固定交易"
       },
       "warning": {
         "runAlreadyProcessed": "{period} 的薪资批次已经生成过工资单。此行会被加入，批次将标记为需重新处理 — 在你重新处理之前它不会被发放。",
@@ -18413,7 +18429,10 @@
       "CYCLE": "这些薪资项目相互循环依赖。请修改其中一项，使依赖链有终点。",
       "UNKNOWN_COMPONENT": "请选择一个存在且仍在启用的薪资项目。",
       "STATUTORY_FORBIDDEN": "EPF、SOCSO、EIS 和 PCB 由法律规定，不能通过公式计算。",
-      "UNSAFE_DIVISION": "不能除以零。请选择其他数值作为除数。"
+      "UNSAFE_DIVISION": "不能除以零。请选择其他数值作为除数。",
+      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "该员工不是按日计薪，或未保存日薪，因此无法为其计算此薪资项目。",
+      "EMPLOYEE_DAILY_RATE_RECURRING": "{code} 使用员工本人的日薪，因此只能作为个别交易录入，不能作为定期固定交易、薪资批次项目或薪资政策的薪资项目。",
+      "EMPLOYEE_DAILY_RATE_IN_USE": "{code} 仍是 {count, plural, other {# 名员工}}的定期项目或薪资批次项目，因此不能使用员工本人的日薪。请先从这些员工中移除该项目，或为按日薪计算的天数另建一个薪资项目。"
     },
     "assistButton": "AI 协助",
     "assistTitle": "选择薪资规则模板",
@@ -18482,7 +18501,13 @@
     "builderNoneEligible": "没有已保存的公式。请在薪资公式编辑器中创建并保存公式。",
     "builderSavedUnavailable": "{formulaId}（已保存，目前不可用）",
     "builderFormula": "公式编号",
-    "kind_formula_builder": "薪资公式构建器"
+    "kind_formula_builder": "薪资公式构建器",
+    "rateSourceLabel": "日薪的设定方式",
+    "rateSource_fixed": "按天，固定费率",
+    "rateSourceHint_fixed": "所有人相同的费率（与现在一样）。",
+    "rateSource_employee_daily_rate": "按天，按员工本人的日薪",
+    "rateSourceHint_employee_daily_rate": "仅适用于按日计薪的员工。金额 = 员工档案中的日薪 × 输入的天数。",
+    "rateSourceEmployeeNote": "此项目只能用于个人交易，不能作为固定发放的薪资项目。若为非按日计薪或未保存日薪的员工选择此项目，系统会在保存任何内容之前拒绝该录入，并注明该员工的姓名。"
   },
   "review": {
     "title": "评估",

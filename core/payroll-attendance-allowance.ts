@@ -8,6 +8,7 @@ import { allowanceCents, allowanceMoney } from '../lib/attendance-allowance-rule
 import { assertModuleEnabled } from './entitlements';
 import { isUnsupportedTaxableComponent } from './pay-components';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
+import { assertNotEmployeeDailyRateAssignment } from './pay-rule';
 export class AllowancePayrollConflictError extends Error {
   constructor(message='An unrelated payroll input uses this pay code. Review it in Payroll before transferring.') { super(message); this.name='AllowancePayrollConflictError'; }
 }
@@ -28,7 +29,8 @@ export async function projectAttendanceAllowanceTx(tx:Tx,ctx:SessionContext,p:{b
   const scope=await resolveBatchScopeFilter(tx,batch.scope as BatchScope|null);
   if(scope.employmentIds&&p.contributions.some(c=>!scope.employmentIds!.includes(c.employmentId)))throw new Error('Allowance recipient is outside the payroll run scope');
   const componentIds=[...new Set(p.contributions.map(c=>c.componentId))];
-  if(componentIds.length){const components=await tx.select({code:payComponent.code,pendingInputKind:payComponent.pendingInputKind}).from(payComponent).where(inArray(payComponent.id,componentIds));for(const component of components)assertPayComponentReady(component);}
+  // 7fbcc1e0 — a transferred allowance is a payroll run item; an item priced at the employee's own daily rate is not.
+  if(componentIds.length){const components=await tx.select({code:payComponent.code,pendingInputKind:payComponent.pendingInputKind,rule:payComponent.rule}).from(payComponent).where(inArray(payComponent.id,componentIds));for(const component of components){assertPayComponentReady(component);assertNotEmployeeDailyRateAssignment(component);}}
   const previous=await tx.select().from(payrollAttendanceAllowanceSource).where(and(eq(payrollAttendanceAllowanceSource.batchId,p.batchId),eq(payrollAttendanceAllowanceSource.policyId,p.policyId)));
   const touched=new Map<string,{employmentId:string;componentId:string}>();
   for(const row of [...previous,...p.contributions]) touched.set(`${row.employmentId}:${row.componentId}`,{employmentId:row.employmentId,componentId:row.componentId});

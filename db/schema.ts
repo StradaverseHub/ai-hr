@@ -5017,7 +5017,11 @@ export type PayRule =
   // pct% of basic, or (61bf109d) pct% of another pay item named by `componentCode`. Legacy stored rows are
   // `{base:'basic'}` with no componentCode and parse unchanged.
   | { kind: 'percent_of'; base: 'basic' | 'component'; pct: number; componentCode?: string }
-  | { kind: 'per_day'; rate: number } //                    rate × days_worked (component MUST have prorates=false)
+  | { kind: 'per_day'; rate: number; rateSource?: 'fixed' } // rate × days_worked (component MUST have prorates=false)
+  // 7fbcc1e0 — the day rate is the EMPLOYEE'S own Daily Rate (compensation.rate_amount, pay_mode 'daily') in force on
+  // the transaction's Effective Date, so the rule stores no rate. One-off Individual Transactions only: the kernel
+  // refuses it as a recurring or batch item (PayRuleOneOffOnlyError). An absent rateSource reads as 'fixed'.
+  | { kind: 'per_day'; rateSource: 'employee_daily_rate'; rate?: undefined }
   | { kind: 'per_hour'; rate: number; onlyPullHoursWithinShiftSchedule?: boolean } // rate × attendance hours (component MUST have prorates=false)
   | { kind: 'flat_capped'; value: number; cap: number } //  min(value, cap)
   | { kind: 'qty_rate'; qty: number; rate: number } //      61bf109d — a quantity multiplied by a rate

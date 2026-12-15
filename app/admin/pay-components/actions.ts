@@ -31,7 +31,7 @@ import {
   type PcbRemunerationType,
 } from '@/core/pay-components';
 import { draftPayRule, PayRuleDraftError } from '@/core/pay-rule-ai';
-import type { PayRule, PayRuleTraceStep } from '@/core/pay-rule';
+import { EmployeeDailyRateRuleInUseError, type PayRule, type PayRuleTraceStep } from '@/core/pay-rule';
 import { payItemIssueMessage } from '@/lib/pay-item-import-messages';
 import { PAY_ITEM_COLUMNS } from '@/lib/pay-component-import';
 
@@ -137,6 +137,11 @@ async function messageOf(e: unknown, t: Awaited<ReturnType<typeof getTranslation
   // exemption code, EPF Bonus 2012 without EPF). Stable code → localised message, like PayRuleInvalidError.
   if (e instanceof PayComponentStatutoryConfigError) {
     return t(`errorStatutory_${e.code}`);
+  }
+  // 7fbcc1e0 — switched to the employee's own daily rate while still a recurring / payroll run item: names how many.
+  if (e instanceof EmployeeDailyRateRuleInUseError) {
+    const tr = await getTranslations('payRule');
+    return tr('errors.EMPLOYEE_DAILY_RATE_IN_USE', { code: e.code, count: e.employees });
   }
   return publicErrorMessage(e);
 }

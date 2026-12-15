@@ -8087,7 +8087,8 @@
         "savedToast": "Đã lưu",
         "removedToast": "Đã xóa",
         "endClosedMonth": "Kỳ lương {period} đã chốt, và ngày kết thúc này sẽ thay đổi việc {code} có được trả trong {period} hay không. Hãy chọn ngày kết thúc giữ nguyên {period}, hoặc mở lại kỳ lương.",
-        "endSameMonth": "Bản ghi {code} tiếp theo bắt đầu ngày {from}, cùng tháng với ngày kết thúc này, nên cả hai bản ghi sẽ được trả đủ cho tháng đó. Hãy kết thúc bản ghi này vào hoặc trước ngày {latestEnd}."
+        "endSameMonth": "Bản ghi {code} tiếp theo bắt đầu ngày {from}, cùng tháng với ngày kết thúc này, nên cả hai bản ghi sẽ được trả đủ cho tháng đó. Hãy kết thúc bản ghi này vào hoặc trước ngày {latestEnd}.",
+        "employeeDailyRateRecurring": "{code} dùng mức lương ngày của chính nhân viên, nên không thể là Giao dịch cố định. Hãy nhập những ngày đó dưới dạng Giao dịch Riêng lẻ."
       },
       "individual": {
         "title": "Giao dịch Riêng lẻ",
@@ -8376,7 +8377,19 @@
         "unsavedBodyClose": "Bạn có muốn lưu trước khi đóng không?",
         "invalidEffectiveDate": "Nhập Ngày hiệu lực hợp lệ. Ngày này có thể nằm ngoài Tháng lương.",
         "effectiveDateHint": "Ngày hiệu lực ghi nhận ngày giao dịch này áp dụng. Tháng lương xác định kỳ xử lý giao dịch.",
-        "excludedFromPayroll": "Nhân viên này bị loại trừ khỏi bảng lương trong {period}, nên không thể trả khoản một lần trong tháng đó. Hãy sửa mục Loại trừ hoặc chọn tháng khác."
+        "excludedFromPayroll": "Nhân viên này bị loại trừ khỏi bảng lương trong {period}, nên không thể trả khoản một lần trong tháng đó. Hãy sửa mục Loại trừ hoặc chọn tháng khác.",
+        "employeeDailyRateItemOption": "Mức lương ngày của nhân viên × số ngày",
+        "dailyRateNotDaily": "{employee} không hưởng lương theo ngày vào {date}. Mục lương này dùng mức lương ngày của chính nhân viên, nên chỉ dùng được cho nhân viên hưởng lương theo ngày.",
+        "dailyRateMissing": "{employee} chưa lưu mức lương ngày cho {date}. Hãy lưu mức lương ngày trong thông tin lương của họ rồi thử lại.",
+        "dailyRatePayBasis": "Hình thức trả lương",
+        "dailyRatePayBasisDaily": "Theo ngày",
+        "dailyRateFromProfile": "Mức lương ngày (từ hồ sơ)",
+        "dailyRateAutomaticDays": "Trả tự động tháng này",
+        "dailyRateWorkingDays": "{count, plural, other {# ngày làm việc}}",
+        "dailyRateWorking": "{days, plural, other {Mức lương ngày {rate} × # ngày}}",
+        "dailyRateInAddition": "{days, plural, other {# ngày này}} được trả <strong>thêm vào</strong> {automatic, plural, other {# ngày làm việc}} mà bảng lương đã tự động trả cho {employee} theo mức lương ngày.",
+        "dailyRateInAdditionNoCount": "{days, plural, other {# ngày này}} được trả <strong>thêm vào</strong> các ngày làm việc mà bảng lương đã tự động trả cho {employee} theo mức lương ngày.",
+        "dailyRatePerLineHint": "Mỗi dòng dùng mức lương ngày có hiệu lực vào ngày đó."
       },
       "tp1": {
         "title": "Miễn giảm TP1",
@@ -10074,7 +10087,10 @@
         "runAmbiguous": "Có nhiều kỳ có thể sửa khớp với chu kỳ và tháng. Giải quyết sự trùng khớp trước khi nhập.",
         "previewChanged": "Khoản lương hoặc số tiền tính đã thay đổi sau xem trước. Kiểm tra một lần nhập mới trước khi xác nhận.",
         "duplicateInRunDated": "Kỳ chạy lương đã có {code} dạng {type, select, amount {Số tiền} qty {Số lượng} hours {Giờ} days {Ngày} units {Đơn vị} other {{type}}} {value} cho nhân viên này vào ngày {date}: mọi trường đều khớp một giao dịch đã lưu",
-        "duplicateInFileDated": "Trùng hoàn toàn với dòng {row} của tệp này: mọi trường đều khớp, kể cả Ngày hiệu lực"
+        "duplicateInFileDated": "Trùng hoàn toàn với dòng {row} của tệp này: mọi trường đều khớp, kể cả Ngày hiệu lực",
+        "dailyRateNotDaily": "{employee} không hưởng lương theo ngày vào {date} — mục lương này dùng mức lương ngày của chính nhân viên",
+        "dailyRateMissing": "{employee} chưa lưu mức lương ngày cho {date}",
+        "employeeDailyRateRecurring": "{code} dùng mức lương ngày của chính nhân viên — hãy nhập dưới dạng Giao dịch Riêng lẻ, không phải Giao dịch cố định"
       },
       "warning": {
         "runAlreadyProcessed": "Kỳ lương {period} đã tạo phiếu lương. Dòng này sẽ được thêm vào và kỳ lương được đánh dấu cần xử lý lại — chưa được trả cho đến khi bạn xử lý lại.",
@@ -18413,7 +18429,10 @@
       "CYCLE": "Các mục lương này phụ thuộc lẫn nhau thành vòng lặp. Hãy sửa một mục để chuỗi có điểm kết thúc.",
       "UNKNOWN_COMPONENT": "Hãy chọn một mục lương đang tồn tại và còn hoạt động.",
       "STATUTORY_FORBIDDEN": "EPF, SOCSO, EIS và PCB do luật định và không thể tính bằng công thức.",
-      "UNSAFE_DIVISION": "Bạn không thể chia cho không. Hãy chọn một giá trị khác để chia."
+      "UNSAFE_DIVISION": "Bạn không thể chia cho không. Hãy chọn một giá trị khác để chia.",
+      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "Nhân viên này không hưởng lương theo ngày, hoặc chưa lưu mức lương ngày, nên không tính được mục lương này cho họ.",
+      "EMPLOYEE_DAILY_RATE_RECURRING": "{code} dùng mức lương ngày của chính nhân viên, nên chỉ có thể nhập dưới dạng Giao dịch Riêng lẻ. Mục này không thể là Giao dịch cố định định kỳ, mục của đợt tính lương hoặc mục lương của chính sách lương.",
+      "EMPLOYEE_DAILY_RATE_IN_USE": "{code} vẫn là mục định kỳ hoặc mục của đợt tính lương cho {count, plural, other {# nhân viên}}, nên không thể dùng mức lương ngày của chính nhân viên. Hãy gỡ mục này khỏi các nhân viên đó trước, hoặc tạo một mục lương riêng cho các ngày tính theo lương ngày."
     },
     "assistButton": "Hỗ trợ bằng AI",
     "assistTitle": "Chọn mẫu quy tắc lương",
@@ -18482,7 +18501,13 @@
     "builderNoneEligible": "Chưa có công thức đã lưu. Tạo và lưu trong Trình tạo công thức lương.",
     "builderSavedUnavailable": "{formulaId} (lựa chọn đã lưu, hiện không khả dụng)",
     "builderFormula": "Mã công thức",
-    "kind_formula_builder": "Trình tạo công thức lương"
+    "kind_formula_builder": "Trình tạo công thức lương",
+    "rateSourceLabel": "Cách đặt mức mỗi ngày",
+    "rateSource_fixed": "Theo ngày, với mức cố định",
+    "rateSourceHint_fixed": "Cùng một mức cho mọi người (hoạt động như hiện nay).",
+    "rateSource_employee_daily_rate": "Theo ngày, với mức lương ngày của chính nhân viên",
+    "rateSourceHint_employee_daily_rate": "Chỉ dành cho nhân viên hưởng lương theo ngày. Số tiền = mức lương ngày trong hồ sơ nhân viên × số ngày đã nhập.",
+    "rateSourceEmployeeNote": "Chỉ dùng mục này trong Giao dịch cá nhân, không dùng làm mục lương định kỳ. Nếu mục này được chọn cho nhân viên không hưởng lương theo ngày, hoặc chưa lưu mức lương ngày, mục nhập sẽ bị từ chối kèm tên nhân viên đó trước khi lưu bất cứ điều gì."
   },
   "review": {
     "title": "Đánh giá",

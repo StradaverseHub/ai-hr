@@ -8087,7 +8087,8 @@
         "savedToast": "Disimpan",
         "removedToast": "Dibuang",
         "endClosedMonth": "Larian gaji {period} telah ditutup, dan tarikh tamat ini akan mengubah sama ada {code} dibayar pada {period}. Pilih tarikh tamat yang mengekalkan {period} seperti asal, atau buka semula larian itu.",
-        "endSameMonth": "Rekod {code} seterusnya bermula pada {from}, dalam bulan yang sama dengan tarikh tamat ini, jadi kedua-dua rekod akan dibayar penuh bagi bulan tersebut. Tamatkan rekod ini pada atau sebelum {latestEnd}."
+        "endSameMonth": "Rekod {code} seterusnya bermula pada {from}, dalam bulan yang sama dengan tarikh tamat ini, jadi kedua-dua rekod akan dibayar penuh bagi bulan tersebut. Tamatkan rekod ini pada atau sebelum {latestEnd}.",
+        "employeeDailyRateRecurring": "{code} menggunakan kadar harian pekerja sendiri, jadi ia tidak boleh menjadi Transaksi Tetap. Masukkan hari tersebut sebagai Transaksi Individu."
       },
       "individual": {
         "title": "Transaksi Individu",
@@ -8376,7 +8377,19 @@
         "unsavedBodyClose": "Adakah anda mahu menyimpan sebelum menutup?",
         "invalidEffectiveDate": "Masukkan Tarikh Berkuat Kuasa yang sah. Tarikh ini boleh di luar Bulan Gaji.",
         "effectiveDateHint": "Tarikh Berkuat Kuasa merekodkan bila transaksi ini terpakai. Bulan Gaji menentukan bila transaksi diproses.",
-        "excludedFromPayroll": "Pekerja ini dikecualikan daripada gaji untuk {period}, jadi tiada entri sekali sahaja boleh dibayar bulan itu. Ubah Pengecualian Gaji atau pilih bulan lain."
+        "excludedFromPayroll": "Pekerja ini dikecualikan daripada gaji untuk {period}, jadi tiada entri sekali sahaja boleh dibayar bulan itu. Ubah Pengecualian Gaji atau pilih bulan lain.",
+        "employeeDailyRateItemOption": "Kadar harian pekerja × hari",
+        "dailyRateNotDaily": "{employee} tidak dibayar mengikut hari pada {date}. Item gaji ini menggunakan kadar harian pekerja sendiri, jadi ia hanya boleh digunakan untuk pekerja berkadar harian.",
+        "dailyRateMissing": "{employee} tiada kadar harian disimpan untuk {date}. Simpan kadar harian dalam butiran gajinya, kemudian cuba lagi.",
+        "dailyRatePayBasis": "Asas gaji",
+        "dailyRatePayBasisDaily": "Harian",
+        "dailyRateFromProfile": "Kadar harian (daripada profil)",
+        "dailyRateAutomaticDays": "Dibayar secara automatik bulan ini",
+        "dailyRateWorkingDays": "{count, plural, other {# hari bekerja}}",
+        "dailyRateWorking": "{days, plural, other {Kadar harian {rate} × # hari}}",
+        "dailyRateInAddition": "{days, plural, other {# hari ini}} dibayar <strong>sebagai tambahan kepada</strong> {automatic, plural, other {# hari bekerja}} yang telah dibayar oleh gaji kepada {employee} secara automatik pada kadar hariannya.",
+        "dailyRateInAdditionNoCount": "{days, plural, other {# hari ini}} dibayar <strong>sebagai tambahan kepada</strong> hari bekerja yang telah dibayar oleh gaji kepada {employee} secara automatik pada kadar hariannya.",
+        "dailyRatePerLineHint": "Setiap baris menggunakan kadar harian yang berkuat kuasa pada tarikh tersebut."
       },
       "tp1": {
         "title": "Pelepasan TP1",
@@ -10074,7 +10087,10 @@
         "runAmbiguous": "Lebih daripada satu proses gaji boleh ditulis sepadan dengan kitaran dan bulan ini. Selesaikan pertindihan dahulu.",
         "previewChanged": "Item gaji atau amaun dikira berubah selepas pratonton. Sahkan import baharu sebelum meneruskan.",
         "duplicateInRunDated": "Larian gaji sudah mempunyai {code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} other {{type}}} {value} untuk pekerja ini pada {date}: semua medan sepadan dengan transaksi yang disimpan",
-        "duplicateInFileDated": "Pendua tepat bagi baris {row} fail ini: semua medan sepadan, termasuk Tarikh Berkuat Kuasa"
+        "duplicateInFileDated": "Pendua tepat bagi baris {row} fail ini: semua medan sepadan, termasuk Tarikh Berkuat Kuasa",
+        "dailyRateNotDaily": "{employee} tidak dibayar mengikut hari pada {date} — item gaji ini menggunakan kadar harian pekerja sendiri",
+        "dailyRateMissing": "{employee} tiada kadar harian disimpan untuk {date}",
+        "employeeDailyRateRecurring": "{code} menggunakan kadar harian pekerja sendiri — import sebagai Transaksi Individu, bukan Transaksi Tetap"
       },
       "warning": {
         "runAlreadyProcessed": "Larian gaji {period} telah pun menghasilkan slip gaji. Baris ini akan ditambah dan larian ditanda untuk diproses semula — ia belum dibayar sehingga anda memprosesnya semula.",
@@ -18413,7 +18429,10 @@
       "CYCLE": "Item gaji ini bergantung antara satu sama lain dalam gelung. Ubah salah satunya supaya rantaian itu mempunyai penghujung.",
       "UNKNOWN_COMPONENT": "Pilih item gaji yang wujud dan masih aktif.",
       "STATUTORY_FORBIDDEN": "KWSP, PERKESO, SIP dan PCB ditetapkan oleh undang-undang dan tidak boleh dikira dengan formula.",
-      "UNSAFE_DIVISION": "Anda tidak boleh membahagi dengan sifar. Pilih nilai lain untuk membahagi."
+      "UNSAFE_DIVISION": "Anda tidak boleh membahagi dengan sifar. Pilih nilai lain untuk membahagi.",
+      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "Pekerja ini tidak dibayar mengikut hari, atau tiada kadar harian disimpan, jadi item gaji ini tidak dapat dikira untuknya.",
+      "EMPLOYEE_DAILY_RATE_RECURRING": "{code} menggunakan kadar harian pekerja sendiri, jadi ia hanya boleh dimasukkan sebagai Transaksi Individu. Ia tidak boleh menjadi Transaksi Tetap berulang, item larian gaji atau item gaji dalam dasar gaji.",
+      "EMPLOYEE_DAILY_RATE_IN_USE": "{code} masih menjadi item berulang atau item larian gaji bagi {count, plural, other {# pekerja}}, jadi ia tidak boleh menggunakan kadar harian pekerja sendiri. Keluarkan item ini daripada pekerja tersebut dahulu, atau cipta item gaji berasingan untuk hari berkadar harian."
     },
     "assistButton": "Bantuan AI",
     "assistTitle": "Pilih templat peraturan gaji",
@@ -18482,7 +18501,13 @@
     "builderNoneEligible": "Tiada formula disimpan. Cipta dan simpan formula dalam Pembina Formula Gaji.",
     "builderSavedUnavailable": "{formulaId} (pilihan disimpan, tidak tersedia buat masa ini)",
     "builderFormula": "ID formula",
-    "kind_formula_builder": "Pembina Formula Gaji"
+    "kind_formula_builder": "Pembina Formula Gaji",
+    "rateSourceLabel": "Cara kadar sehari ditetapkan",
+    "rateSource_fixed": "Sehari, pada kadar tetap",
+    "rateSourceHint_fixed": "Kadar yang sama untuk semua orang (berfungsi seperti hari ini).",
+    "rateSource_employee_daily_rate": "Sehari, pada kadar harian pekerja sendiri",
+    "rateSourceHint_employee_daily_rate": "Untuk pekerja berkadar harian sahaja. Jumlah = kadar harian dalam profil pekerja × hari yang dimasukkan.",
+    "rateSourceEmployeeNote": "Gunakan item ini pada Transaksi Individu sahaja, bukan sebagai item gaji berulang. Jika item ini dipilih untuk pekerja yang tidak dibayar mengikut hari, atau yang tiada kadar harian disimpan, entri ditolak dengan nama pekerja tersebut sebelum apa-apa disimpan."
   },
   "review": {
     "title": "Penilaian",
