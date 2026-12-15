@@ -145,6 +145,62 @@ and `ai_hr_app`, and access only through owner-only definers executable by `ai_h
 One erasure definer. No existing table, column, policy, grant or data change. The name has the word `ai`, so the file
 is in the agent source scope and the release coordinator regenerates the agent source manifest. This entry carries no
 deployment authority.
+
+# Contract list: per-case permission check only for superior and PBP candidate cases, 15 December 2026
+
+Reserve `9470_contract_list_candidate_rows`, journal index `12870`, timestamp `1795495009470`, SQL SHA-256
+`51ff468cb28342bad48cbce75e96b143f58f79ae118088746f330efb69dc12bc`. Number given by the staging release coordinator
+on 15 December 2026. Built on main `7b6ccef5a7` (main = alpha = staging), whose journal ends at `9210_perkeso_first_registered` (index `12610`; staging
+watermark 9210). Competing reservations: below, PR 517's `9440`, `9450` and `9460`; above, the board combined ticket's
+`9480`, phase 0's `9500`-`9530` (claude/ai-native-phase0*) and PR 515's `9540`. Expected release order: PR 517, this
+change, the board ticket, phase 0. Admission must recheck both installations' watermarks, ordered applied hashes and
+every competing reservation: a lower number arriving after a higher one is applied would be silently skipped. Applies
+as the restricted owner.
+
+Replaces the body of `app.contract_shared_page(text, integer, integer)` (7150): with the company grant false, the
+per-case `app.contract_shared_permitted` call now runs only for cases that meet a necessary condition of one of its two
+employment terms (a reporting line from the case employment to an employment of the current user's Person, or a
+non-revoked `pbp` contract_role_assignment of the current user in the case company); any other such case was already
+false. Rows, order and paging unchanged. A predecessor guard pins the 7150 list body and the bodies of
+`contract_shared_permitted`, `contract_manager_users`, `contract_users_for_employment` (7130),
+`contract_pbp_for_employment` and `contract_pbp_users`, and the list's attributes. The exact 7150 body is kept as
+`app.contract_shared_page_7150(text, integer, integer)`, owner-only (no PUBLIC or application execution), for
+rollback; the replacement asserts the list's OID, arguments and defaults, SECURITY DEFINER, search_path, volatility,
+cost, rows, parallel safety, strictness, language, return type, owner and ACL unchanged. No table, column, policy,
+grant or data change; no lock beyond the catalogue lock of CREATE OR REPLACE and CREATE FUNCTION. This entry carries no
+deployment authority.
+
+# ADR access-primitive sweep Part 2 (early slice): three per-row readers, 15 December 2026
+
+Confirmed by the staging release coordinator on 15 December 2026 (released together with 9470 in one candidate): reserve
+`9440_attendance_headers_reader_gates` (journal index `12840`, timestamp `1795495009440`, SQL SHA-256
+`b626bf24275fa64da3259addd9363fa14a96d4e0bcac73a05dae4081248ba3a5`),
+`9450_my_team_role_check_per_company` (index `12850`, timestamp `1795495009450`, SHA-256
+`6978763ea5b12fec3a10cf409d68e308e17879f5bee4984d67eaa11a0fde54a7`) and
+`9460_spend_source_payroll_employer_once` (index `12860`, timestamp `1795495009460`, SHA-256
+`96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666`). Free on 15 December 2026 in history, every
+`origin` branch and this file; 9210 landed on main the same day (below these); 9500-9540 belong to the AI-native phase 0 branches and 9700 and above were not to be
+taken. **Release dependency (recorded at the AI-native phase 0 coordinator's request, 15 December 2026):** 9440, 9450
+and 9460 must reach each installation before phase 0's provisional `9500`, `9510`, `9520`, `9530` and `9540`
+(`claude/ai-native-phase0`; none applied anywhere on that date). If any of those reaches staging or production first,
+the timestamp watermark would make the installer silently skip 9440-9460: renumber these three above the highest
+applied phase 0 migration before admission. The two sets share no function (9540 restates
+`_ai_control_context_for_purpose`, `_ai_optional_root_allowed`, `_ai_spend_policy_context`, `ai_agent_mandate_grant`,
+`ai_control_policy_guard` and `ai_spend_budget_save`; 9460 changes only `_ai_spend_task_source_allowed`). Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
+
+Function bodies only. Each migration pins its predecessor (owner, SECURITY DEFINER or not, volatility, language,
+search path and the body's md5) and asserts afterwards that signature, volatility, security, search path, owner and
+grants are unchanged. 9440 rewrites `app.attendance_pending_visible_headers(uuid)` so each per-request reader runs only
+where the caller's own facts can admit the request (delegation line, named in the frozen stages or a reassignment, an
+HR grant over the request's company, a visible routed employment). 9450 rewrites `app.my_team_authorized_subject_ids()`
+to check roles once per company, and `app.my_team_subject_authorized(uuid)` back to the 0507 per-subject body.
+9460 rewrites the payroll arm of `app._ai_spend_task_source_allowed(text,text,uuid,text)` to check each payslip
+employer company once. Answers are unchanged (equivalence tests over every grant shape against the predecessor
+bodies). No table, column, policy, grant or data change; no lock beyond the catalogue lock of CREATE OR REPLACE. This
+entry carries no deployment authority.
+
 # Board f9b437f4: date first registered with PERKESO for foreign workers' SOCSO category, 15 December 2026
 
 Reserve `9210_perkeso_first_registered`, journal index `12610`, timestamp `1795495009210`, SQL SHA-256

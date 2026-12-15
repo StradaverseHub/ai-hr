@@ -663,6 +663,14 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12570,when:1795495009170,tag:'9170_access_workforce_company_fast_path'},
  // 15 Dec 2026 (f9b437f4) — date first registered with PERKESO: one nullable date on employee_statutory_my.
  {idx:12610,when:1795495009210,tag:'9210_perkeso_first_registered'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — attendance task headers run each per-request reader only where the caller's facts can admit (one function body).
+ {idx:12840,when:1795495009440,tag:'9440_attendance_headers_reader_gates'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — My Team subject set checks roles once per company; the boolean reads one subject (two function bodies).
+ {idx:12850,when:1795495009450,tag:'9450_my_team_role_check_per_company'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — AI spend payroll admission checks each employer company once (one function body).
+ {idx:12860,when:1795495009460,tag:'9460_spend_source_payroll_employer_once'},
+ // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (function body only; no data change).
+ {idx:12870,when:1795495009470,tag:'9470_contract_list_candidate_rows'},
  // 14 Dec 2026 (AI-native S6b, PROVISIONAL number) — whether a type's name is kept from the AI: one NOT NULL column on
  // each of four type tables, derived from each existing type's names; one private strict-setting table and two definers.
  {idx:12900,when:1795495009500,tag:'9500_ai_sensitive_type_mark'},
@@ -772,6 +780,10 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9110_reward_budget_sharing':'bd9835075153e3ebf39900cc2b76f51efbb090d9a0d1edd9678c7f165c4e0b83',
  '9150_error_record':'169618f8aa6d87a2fa5343d94b7a4774f404ad870d820e049b3405ff0e4ab4f7',
  '9210_perkeso_first_registered':'6677aeb60ef4958d94f97f4aaf0b8c03bfafb43fe7af412ae9f7e0639c7c27f1',
+ '9440_attendance_headers_reader_gates':'b626bf24275fa64da3259addd9363fa14a96d4e0bcac73a05dae4081248ba3a5',
+ '9450_my_team_role_check_per_company':'6978763ea5b12fec3a10cf409d68e308e17879f5bee4984d67eaa11a0fde54a7',
+ '9460_spend_source_payroll_employer_once':'96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666',
+ '9470_contract_list_candidate_rows':'51ff468cb28342bad48cbce75e96b143f58f79ae118088746f330efb69dc12bc',
  '9500_ai_sensitive_type_mark':'4031e259b9dea37261492bb5f3f76dceb2a01bed776798a46695b0c3e588e872',
  '9510_ai_change_review':'43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884',
  '9520_ai_agent_runs':'ce20b74900f36b6a1e44af41b6b40e56e08c8c9a07520e7485dfaa0ee29dfae9',
