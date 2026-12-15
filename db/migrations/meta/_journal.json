@@ -8751,6 +8751,13 @@
       "when": 1795495009470,
       "tag": "9470_contract_list_candidate_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 13000,
+      "version": "7",
+      "when": 1795495009600,
+      "tag": "9600_leave_event_quota",
+      "breakpoints": true
     }
   ]
 }

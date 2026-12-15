@@ -72,6 +72,8 @@ import {
   // r303 (31492f74) — the Anniversary-to-Calendar correction's reason prefix, so classifyLedgerAdjustment
   // treats its reversal row as the system correction it is.
   A2C_RECALC_REASON_PREFIX,
+  // 2e1666ba Part 3 — an Event / Lifetime Quota approval's credit (and its release) is an automatic row too.
+  EVENT_QUOTA_REASON,
   AGED_FORFEIT_REASON,
   CARRY_FORFEIT_REASON_CAP,
   CARRY_FORFEIT_REASON_EXPIRY,
@@ -1974,6 +1976,11 @@ export function listLeaveTypes(
         // Leave Year Type override (e1a51aea): feeds the General step's "Leave Year Type" select (MUST be
         // projected or the select renders at its company-default on every reload). null ⇒ company cycle.
         yearCycleOverride: leaveType.yearCycleOverride,
+        // 2e1666ba Part 3 — the Event / Lifetime Quota: the admin panel's three quota fields and the Apply form's
+        // event-date field and notice. NULL unless the cycle is 'event'.
+        eventDaysPerEvent: leaveType.eventDaysPerEvent,
+        eventMaxEvents: leaveType.eventMaxEvents,
+        eventMaxTotalDays: leaveType.eventMaxTotalDays,
         // Probation eligibility (d6bdbd55): feeds the admin panel's Probation select in the eligibility editor
         // (MUST be projected or the select renders at its default on every reload). null ⇒ no restriction.
         probationEligibility: leaveType.probationEligibility,
@@ -5085,11 +5092,14 @@ export type LedgerAdjustmentClass = 'config' | 'system' | 'forfeit';
  *  same function the Earned to Date predicate uses, so the two can never disagree about which rows they are. */
 export function systemCorrectionKind(
   reason: string | null,
-): 'policy_recalc' | 'profile_recalc' | 'a2c_recalc' | 'ineligible_grant_reversal' | null {
+): 'policy_recalc' | 'profile_recalc' | 'a2c_recalc' | 'ineligible_grant_reversal' | 'event_quota' | null {
   const recalc = entitlementRecalcKind(reason);
   if (recalc) return recalc;
   const r = reason ?? '';
   if (r.startsWith(`${A2C_RECALC_REASON_PREFIX}:`)) return 'a2c_recalc';
+  // 2e1666ba Part 3 — `sys:event_quota:<event date>`: the credit an Event / Lifetime Quota approval posts so the
+  // type's ledger records the leave without a debt, or its release on cancellation. Never typed by HR.
+  if (r.startsWith(`${EVENT_QUOTA_REASON}:`)) return 'event_quota';
   // An exact match, as the script that writes it stamps it (scripts/reverse-ineligible-leave-grants.ts).
   if (r === INELIGIBLE_GRANT_REVERSAL_REASON) return 'ineligible_grant_reversal';
   return null;

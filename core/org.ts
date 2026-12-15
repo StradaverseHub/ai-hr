@@ -48,7 +48,7 @@ import { generateEmployeeCode } from './employee-id-config';
 // so the rule cannot live there without a cycle — and two copies of it would let an ID be issued twice.
 import { findEmployeeCodeClaim } from './employee-code-claims';
 import { requireEmployeeCode } from '../lib/employee-code';
-import { applyMaxBalance, applyRounding, composeEntitlement, hireYearGrantDays, isAccrualUnconfigured, isEarnedMethod, leaveTypeRuleColumns } from './leave';
+import { applyMaxBalance, applyRounding, composeEntitlement, EVENT_CYCLE_OVERRIDE, hireYearGrantDays, isAccrualUnconfigured, isEarnedMethod, leaveTypeRuleColumns } from './leave';
 // 6e9a126e RELEASE TWO — the entitlement TEMPLATE resolver. Imported from its own module rather than
 // re-exported through core/leave, which core/org.ts already imports: one hop, no cycle either way.
 import { buildTemplateEntitlementResolver } from './entitlement-template';
@@ -607,11 +607,14 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
         // parameter is built by three separate callers (the admin hire action, the bulk importer, tests)
         // and a caller that forgot to populate them would silently fall back to the policy's rules.
         const typeRuleRows = await tx
-          .select({ id: leaveType.id, ...leaveTypeRuleColumns })
+          // 2e1666ba Part 3 — `yearCycleOverride` rides along so an Event / Lifetime Quota type is skipped below.
+          .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, ...leaveTypeRuleColumns })
           .from(leaveType)
           .where(inArray(leaveType.id, p.grantLeaveTypes.map((t) => t.id)));
         const typeRulesById = new Map(typeRuleRows.map((r) => [r.id, r]));
         for (const lt of p.grantLeaveTypes) {
+          // 2e1666ba Part 3 — an Event / Lifetime Quota type is never granted at hire: its days come per event.
+          if (typeRulesById.get(lt.id)?.yearCycleOverride === EVENT_CYCLE_OVERRIDE) continue;
           const grant = hireOpeningGrantDays({ pack, leaveType: lt, templateBand: templates.bandFor(emp.id, lt.id, 0), rules: typeRulesById.get(lt.id), hiredOn: p.hiredOn });
           if (grant === null) continue;
           await tx.insert(leaveLedger).values({

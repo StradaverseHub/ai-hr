@@ -113,7 +113,7 @@ export type LeaveSummaryDerivation = {
     system: {
       effectiveOn: string;
       days: number;
-      kind: 'policy_recalc' | 'profile_recalc' | 'a2c_recalc' | 'ineligible_grant_reversal';
+      kind: 'policy_recalc' | 'profile_recalc' | 'a2c_recalc' | 'ineligible_grant_reversal' | 'event_quota';
     }[];
   };
   /** Taken — approved leave (debits tied to a leave application) and every other deduction, as positive days. */
