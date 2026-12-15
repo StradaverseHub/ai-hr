@@ -391,7 +391,9 @@ describe('complete AI management inventory and boundary',()=>{
   expect(wrapper).toContain("p.oid IS DISTINCT FROM before_row.oid OR (to_jsonb(p)-'prosrc'-'proconfig') IS DISTINCT FROM before_row.attributes");
   expect(wrapper).toContain('FROM app._ai_control_context_before_centre(wanted_feature,forced_pause) c');
   expect(wrapper).toContain('c.feature_paused OR EXISTS(SELECT 1 FROM public.teras_mandate_control t WHERE t.tenant_id=app.current_tenant_id() AND t.stopped)');
-  const context=read('db/migrations/0812_ai_feature_switch_owner.sql');
+  // The admission's closed feature list is the live _ai_control_context_for_purpose (0812's list, carried by 4338, then
+  // 9530 with agent_skill_planning).
+  const context=live('FUNCTION app._ai_control_context_for_purpose(');
   expect(journal.filter(f=>read(f).includes('FUNCTION app.ai_admit(')).length).toBeGreaterThanOrEqual(2);
   // 0648 replaced ai_admit again; the live admission owns no feature list of its own and resolves the
   // feature through the live control context (0621), which refuses every unlisted feature.

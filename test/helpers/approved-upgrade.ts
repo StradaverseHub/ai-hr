@@ -650,6 +650,11 @@ export const APPROVED_UPGRADE_TAIL=[
  // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — named agents, agent mandates, the runner's run and step records,
  // the acting session, its event attribution and the person-only refusals (dormant: the release gate is off).
  {idx:12920,when:1795495009520,tag:'9520_ai_agent_runs'},
+ // 15 Dec 2026 (AI-native rebuild S7, provisional 9530) — one Leave skill end to end: the agent run kind, the run's goal
+ // (a new forced-RLS table with no application grant) and Today reader, ended-mandate triggers on teras_mandate and
+ // ai_agent, one active agent mandate per grantor and agent, and the AI feature agent_skill_planning (five restated
+ // functions, each with one addition).
+ {idx:12930,when:1795495009530,tag:'9530_ai_agent_skill_runs'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -740,6 +745,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9500_ai_sensitive_type_mark':'4031e259b9dea37261492bb5f3f76dceb2a01bed776798a46695b0c3e588e872',
  '9510_ai_change_review':'43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884',
  '9520_ai_agent_runs':'60e8a1ba682a6be200625576325e598e82f32a2c39964c43ed76bd61568808fc',
+ '9530_ai_agent_skill_runs':'1d1b9ee90900e049568deb8baa08717211de27e1852f0fb9724966bfc7c55e67',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

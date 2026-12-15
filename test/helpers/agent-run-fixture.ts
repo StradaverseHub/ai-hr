@@ -1,8 +1,8 @@
 /** Fixtures for slice S4 (core/agent-run, migration 9520): the `ai_agent_run` kind's row, the agent job type, a named
  * agent and an agent mandate, and a real acting step inside a real bulk job's finalize unit. Fictional people only.
  *
- * 9520 carries no `bulk_job_kind` row for the kind (build adjustment 2: S7 adds it with the lane and the planner), so
- * the tests install it, as S7's migration will. Everything else goes through the real definers: a run is admitted by
+ * 9530 (S7) adds the `bulk_job_kind` row for the kind, so installAgentRunKind only checks it is there as the migration
+ * wrote it. Everything else goes through the real definers: a run is admitted by
  * its grantor (app.ai_agent_run_admit), claimed by its job under the job's lease (app.ai_agent_run_claim), and a step
  * acts only after app.ai_agent_step_begin in its own transaction. */
 import {randomUUID} from 'node:crypto';
@@ -18,12 +18,16 @@ import type {MandateAct} from '../../core/checkpoint/contract-path';
 import {owner,type Base} from '../harness';
 
 export const AGENT_RUN_KIND='ai_agent_run';
-/** The kind's row as S7's migration will add it: no exclusivity (the claim definer keeps two runners off one run). */
+/** The kind's row as 9530 adds it: no exclusivity (the claim definer keeps two runners off one run). Writes nothing;
+ * throws when the row is missing or differs, so a test never runs against a kind the migration did not install. */
 export async function installAgentRunKind():Promise<void>{
- await owner.client`insert into bulk_job_kind(kind,scope_kind,exclusive,input_shape,finalize_owner)
-  values(${AGENT_RUN_KIND},null,'none','{"runId":"string","companyId":"string"}'::jsonb,false)
-  on conflict(kind) do update set scope_kind=excluded.scope_kind,exclusive=excluded.exclusive,input_shape=excluded.input_shape,
-   finalize_owner=excluded.finalize_owner`;
+ const rows=await owner.client<{scope_kind:string|null;exclusive:string;shape:boolean;input_max_bytes:number;finalize_owner:boolean}[]>`
+  select scope_kind,exclusive,input_shape='{"runId":"string","companyId":"string"}'::jsonb as shape,input_max_bytes,finalize_owner
+  from public.bulk_job_kind where kind=${AGENT_RUN_KIND}`;
+ const row=rows[0];
+ const actual=row?[row.scope_kind,row.exclusive,row.shape,Number(row.input_max_bytes),row.finalize_owner]:null;
+ if(JSON.stringify(actual)!==JSON.stringify([null,'none',true,1024,false]))
+  throw new Error(`bulk_job_kind ${AGENT_RUN_KIND} is not the row 9530 installs: ${JSON.stringify(actual)}`);
 }
 /** One owner transaction with the tenant bound (the control tables' triggers read it). */
 async function asOwner<T>(tenantId:string,fn:(tx:typeof owner.client)=>Promise<T>):Promise<T>{
@@ -57,15 +61,22 @@ export async function seedAgent(base:Base,key='leave'):Promise<string>{
 export type SeededMandate=Readonly<{agentId:string;grantorUserId:string;grantorPersonId:string;companyIds:readonly string[];
  contracts:readonly string[];skills?:readonly string[];limits?:Readonly<Record<string,number>>}>;
 /** An agent mandate written by the owner, for a contract only a test registers (the real path, grantAgentMandate,
- * freezes registered contracts from the grantor's catalogue). */
+ * freezes registered contracts from the grantor's catalogue). One active helper per person per agent (9530): as the
+ * grant does, the grantor's previous unrevoked mandate for the agent is revoked first, as the grantor, in the same
+ * transaction (its open runs end refused mandate_ended). */
 export async function seedAgentMandate(base:Base,m:SeededMandate):Promise<string>{
  const limits=m.limits??{changesPerDay:20,changesPerRun:3,runsPerDay:10,stepsPerRun:8};
- const [row]=await asOwner(base.tenantId,tx=>tx`insert into public.teras_mandate(tenant_id,job_type,grantor_user_id,grantor_person_id,scope,
-   limits,schedule,notify,valid_from,valid_until,agent_id,company_ids,contracts)
-  values(${base.tenantId}::uuid,'agent_skill',${m.grantorUserId}::uuid,${m.grantorPersonId}::uuid,
-   ${JSON.stringify({skills:m.skills??['leave.apply_for_me']})}::jsonb,${JSON.stringify(limits)}::jsonb,'{}'::jsonb,'each_action',
-   now()-interval '1 hour',now()+interval '30 days',${m.agentId}::uuid,${`{${m.companyIds.join(',')}}`}::uuid[],${`{${m.contracts.join(',')}}`}::text[])
-  returning id`);
+ const [row]=await asOwner(base.tenantId,async tx=>{
+  await tx`update public.teras_mandate set revoked_at=now(),revoked_by_user_id=grantor_user_id,revoked_by='grantor'
+   where tenant_id=${base.tenantId}::uuid and job_type='agent_skill' and grantor_user_id=${m.grantorUserId}::uuid
+    and agent_id=${m.agentId}::uuid and revoked_at is null`;
+  return tx`insert into public.teras_mandate(tenant_id,job_type,grantor_user_id,grantor_person_id,scope,
+    limits,schedule,notify,valid_from,valid_until,agent_id,company_ids,contracts)
+   values(${base.tenantId}::uuid,'agent_skill',${m.grantorUserId}::uuid,${m.grantorPersonId}::uuid,
+    ${JSON.stringify({skills:m.skills??['leave.apply_for_me']})}::jsonb,${JSON.stringify(limits)}::jsonb,'{}'::jsonb,'each_action',
+    now()-interval '1 hour',now()+interval '30 days',${m.agentId}::uuid,${`{${m.companyIds.join(',')}}`}::uuid[],${`{${m.contracts.join(',')}}`}::text[])
+   returning id`;
+ });
  return String(row.id);
 }
 

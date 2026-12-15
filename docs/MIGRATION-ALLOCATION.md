@@ -1,3 +1,29 @@
+# AI-native S7: one Leave skill end to end (provisional), 15 December 2026
+
+Provisional `9530_ai_agent_skill_runs`, journal index `12930`, timestamp `1795495009530`. SQL written in the S7 build (SHA-256
+`1d1b9ee90900e049568deb8baa08717211de27e1852f0fb9724966bfc7c55e67`; changes until it is applied anywhere, and again if renumbered).
+Reserved provisionally for branch `claude/ai-native-s7-db` (built from `claude/ai-native-s7` at `168b58b5e1`, whose
+journal ends at `9520_ai_agent_runs`, index `12920`). It must stay above 9520; never at 9700 or above. If the S4
+follow-up appends a migration first, it takes 9530 and this one moves to 9540 (`12940`, `1795495009540`), as the S7
+addendum records. Renumber it above whatever has landed at integration, under the owner's decision of 8 December 2026
+recorded in the 8690 entry. Competing reservations: `9500_ai_sensitive_type_mark` (S6b), `9510_ai_change_review` (S3) and
+`9520_ai_agent_runs` (S4), all already in this branch's journal and ordered before 9530. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Content (the S7 addendum of `docs/adr/2026-12-14-ai-native-rebuild.md`, section 4 with section 14's review revisions 2,
+5 and 6): the `bulk_job_kind` row `ai_agent_run`; new table `app.ai_agent_run_goal` (row security enabled and forced,
+`REVOKE ALL` from `PUBLIC` and `ai_hr_app`, one definer policy) with its put and read definers and a retention trigger
+on `app.ai_agent_run`; the Today reader `app.ai_agent_run_today`; AFTER UPDATE triggers on `public.teras_mandate`
+(revoked agent mandates) and `app.ai_agent` (retired agents) that end open runs refused `mandate_ended` and close their
+prepared cards with no decider, and the owner-only resume-tick statement `app.ai_agent_run_close_ended` for expiry, the
+agent job type switched off and the stop switch, with a partial index and an owner-session read policy on
+`app.ai_agent_run`; older duplicate agent mandates revoked, a partial unique index for one active mandate per grantor
+and agent, and `app.ai_agent_mandate_grant` restated to revoke the previous one; and the AI feature
+`agent_skill_planning`, restating `_ai_control_context_for_purpose`, `ai_control_policy_guard`,
+`_ai_spend_policy_context`, `_ai_optional_root_allowed` and `ai_spend_budget_save` from their latest bodies with that one
+addition. The name has the word `ai`, so the release coordinator regenerates the agent source manifest. This entry
+carries no deployment authority.
+
 # AI-native S4: multi-step runner and agent identity (provisional), 15 December 2026
 
 Provisional `9520_ai_agent_runs`, journal index `12920`, timestamp `1795495009520`. SQL written in the S4 build (SHA-256
