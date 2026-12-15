@@ -13,6 +13,8 @@ import {bankPaymentExport,companyBankProfile,companyStatutoryAuthority,companySt
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {withRunPayPeriod} from '../core/payroll-period-lock';
 import type {BankPaymentRequest} from '../localization/country-pack';
+/** 6b7f4edf — a bank download is text or Excel bytes; these files are text. */
+const textOf=(file:{content:string|Uint8Array})=>{if(typeof file.content!=='string')throw new Error('expected a text bank file');return file.content;};
 describe('OCBC immutable generated bank artifacts',()=>{
  let b:Base;const day=todayInKualaLumpur(),period=day.slice(0,7),start=day.slice(0,4)+'-01-01';
  beforeAll(migrateTestDb);beforeEach(async()=>{await resetDb();b=await seedBase();});afterAll(closeAll);
@@ -146,7 +148,7 @@ describe('OCBC immutable generated bank artifacts',()=>{
   await owner.db.insert(companyStatutoryMy).values({tenantId:b.tenantId,companyId:b.companyId,epfEmployerNo:'1234567',socsoEmployerCode:'SOCSO123'}).onConflictDoUpdate({target:companyStatutoryMy.companyId,set:{epfEmployerNo:'1234567',socsoEmployerCode:'SOCSO123'}});
   const {runSeq:_run,...monthly}=request;
   const kwspRequest={...monthly,formatId:'my.ocbc.kwsp'},kwsp=await ocbcBankPaymentFiles.preview(ctx,kwspRequest);expect(kwsp.recordCount).toBe(1);expect(kwsp.totalCents).toBe(28800);
-  const file=await ocbcBankPaymentFiles.download(ctx,{...kwspRequest,expectedDigest:kwsp.digest,requestKey:randomUUID()});const detail=file.content.split('\r\n')[1];expect(detail.slice(136,153)).toBe('00000000000015600');expect(detail.slice(153,170)).toBe('00000000000013200');expect(detail.slice(170,187)).toBe('00000000000120000');
+  const file=await ocbcBankPaymentFiles.download(ctx,{...kwspRequest,expectedDigest:kwsp.digest,requestKey:randomUUID()});const detail=textOf(file).split('\r\n')[1];expect(detail.slice(136,153)).toBe('00000000000015600');expect(detail.slice(153,170)).toBe('00000000000013200');expect(detail.slice(170,187)).toBe('00000000000120000');
   const socso=await ocbcBankPaymentFiles.preview(ctx,{...monthly,formatId:'my.ocbc.socso'});expect(socso.recordCount).toBe(1);expect(socso.totalCents).toBe(2630);
   expect(employee.employmentId).toBe(slip.employmentId);
  });
@@ -154,7 +156,7 @@ describe('OCBC immutable generated bank artifacts',()=>{
   const {ctx,request,batchId}=await fixture();await owner.db.update(payslip).set({statutory:{zakat:12.34,zakatRebateTp1:999}}).where(eq(payslip.batchId,batchId));
   await owner.db.insert(companyStatutoryAuthority).values({tenantId:b.tenantId,companyId:b.companyId,authority:'zakat',accountNo:'Z1234'});
   const {runSeq:_run,...monthly}=request,p={...monthly,formatId:'my.ocbc.zakat'},preview=await ocbcBankPaymentFiles.preview(ctx,p);expect(preview.totalCents).toBe(1234);
-  const file=await ocbcBankPaymentFiles.download(ctx,{...p,expectedDigest:preview.digest,requestKey:randomUUID()}),lines=file.content.split('\r\n');expect(lines[1].slice(93,103)).toBe('PENDAPATAN');expect(lines[2].slice(26,46)).toBe(' '.repeat(20));
+  const file=await ocbcBankPaymentFiles.download(ctx,{...p,expectedDigest:preview.digest,requestKey:randomUUID()}),lines=textOf(file).split('\r\n');expect(lines[1].slice(93,103)).toBe('PENDAPATAN');expect(lines[2].slice(26,46)).toBe(' '.repeat(20));
  });
 
  it('does not reuse an idempotency key for changed inputs, but preserves immutable retries after bank edits',async()=>{
@@ -165,7 +167,7 @@ describe('OCBC immutable generated bank artifacts',()=>{
 
  it('exports approved saved TIN suffix as Wife Code and preserves the full Tax Number',async()=>{
   const {ctx,request,batchId,employee}=await fixture();await owner.db.update(employeeStatutoryMy).set({taxNumber:'IG10234567091'}).where(eq(employeeStatutoryMy.personId,employee.personId));await owner.db.update(payslip).set({statutory:{pcb:10,cp38:5,zakat:999}}).where(eq(payslip.batchId,batchId));await owner.db.insert(companyStatutoryMy).values({tenantId:b.tenantId,companyId:b.companyId,lhdnEmployerNo:'E 908915-10'}).onConflictDoUpdate({target:companyStatutoryMy.companyId,set:{lhdnEmployerNo:'E 908915-10'}});
-  const {runSeq:_run,...monthly}=request,p={...monthly,formatId:'my.ocbc.lhdn'},preview=await ocbcBankPaymentFiles.preview(ctx,p);expect(preview.totalCents).toBe(1500);const file=await ocbcBankPaymentFiles.download(ctx,{...p,expectedDigest:preview.digest,requestKey:randomUUID()}),lines=file.content.split('\r\n');expect(lines[1].slice(2,13)).toBe('10234567091');expect(lines[1].slice(119,135)).toBe('0000100000000500');expect(lines[2].slice(32,52)).toBe(' '.repeat(20));const [saved]=await owner.db.select({taxNumber:employeeStatutoryMy.taxNumber}).from(employeeStatutoryMy).where(eq(employeeStatutoryMy.personId,employee.personId));expect(saved.taxNumber).toBe('IG10234567091');
+  const {runSeq:_run,...monthly}=request,p={...monthly,formatId:'my.ocbc.lhdn'},preview=await ocbcBankPaymentFiles.preview(ctx,p);expect(preview.totalCents).toBe(1500);const file=await ocbcBankPaymentFiles.download(ctx,{...p,expectedDigest:preview.digest,requestKey:randomUUID()}),lines=textOf(file).split('\r\n');expect(lines[1].slice(2,13)).toBe('10234567091');expect(lines[1].slice(119,135)).toBe('0000100000000500');expect(lines[2].slice(32,52)).toBe(' '.repeat(20));const [saved]=await owner.db.select({taxNumber:employeeStatutoryMy.taxNumber}).from(employeeStatutoryMy).where(eq(employeeStatutoryMy.personId,employee.personId));expect(saved.taxNumber).toBe('IG10234567091');
  });
 
 });
