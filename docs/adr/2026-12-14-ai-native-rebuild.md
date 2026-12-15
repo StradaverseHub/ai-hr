@@ -2156,6 +2156,11 @@ manifest is 505 files. Nothing changes at run time: the gateway still refuses ev
 `agent_planner_step_v1` has no record, and the agent source digest gates only module-agent candidates, not helper runs.
 A separate controller change on main, after phase 0 is installed and merged, restores both additions and the approved
 1,957-file coverage. It must land before any record for `agent_planner_step_v1` is created.
+
+**Controller change (follow-up to the release note above).** Restores `core/agent-run/planner-gateway.ts` as a root of
+the provider-data closure and `core/agent-run/` in the agent source scope, with the WP11 scope test that names
+`core/agent-run/runner.ts` and `agents.ts`. The release coordinator re-binds the approvals to the approved 1,957-file
+coverage in the same change.
 9. After decision 10, if approved: record the approval with its evidence. The spend root for agent runs is built in
    S7 (revision 2), but the model planner still needs its own staging proof before the start form offers it.
 
