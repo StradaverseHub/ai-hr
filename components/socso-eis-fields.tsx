@@ -124,13 +124,15 @@ export function SocsoEisFields(
     }) ?? current.socsoNumber ?? '';
 
   // Form mode keeps its inputs uncontrolled (the save reads FormData), but the Auto lines and the tick's effect follow
-  // what is chosen on screen, so the three choices that change them are mirrored here.
+  // what is chosen on screen, so the four inputs that change them are mirrored here.
   const [formSocsoCat, setFormSocsoCat] = useState(current.socsoCategory ?? 'auto');
   const [formEisCat, setFormEisCat] = useState(current.eisCategory ?? 'auto');
   const [formPr, setFormPr] = useState(ticked(current.socsoEisPermanentResident));
+  const [formPerkeso, setFormPerkeso] = useState(current.perkesoFirstRegisteredOn ?? '');
   const socsoCat = props.mode === 'form' ? formSocsoCat : current.socsoCategory ?? 'auto';
   const eisCat = props.mode === 'form' ? formEisCat : current.eisCategory ?? 'auto';
   const permanentResident = props.mode === 'form' ? formPr : ticked(current.socsoEisPermanentResident);
+  const perkesoDate = props.mode === 'form' ? formPerkeso : current.perkesoFirstRegisteredOn ?? '';
 
   // Board f9b437f4 revision 3 — what Auto does, from the pack leaf the payroll reads. Absent: no tick, no lines, and the
   // PERKESO date shows exactly as `perkesoFirstRegistered` asks (the pre-revision-3 behaviour).
@@ -139,7 +141,7 @@ export function SocsoEisFields(
   const explain = props.autoExplain && pack?.statutory?.socsoEisAuto
     ? pack.statutory.socsoEisAuto({
         nationality: props.nationality, permanentResident,
-        age, dateOfBirth: dob, recordedEntryDate: current.perkesoFirstRegisteredOn || null,
+        age, dateOfBirth: dob, recordedEntryDate: perkesoDate || null,
         groupJoinDate: props.autoExplain.groupJoinDate || null,
       })
     : null;
@@ -216,7 +218,7 @@ export function SocsoEisFields(
         <PersonnelField fieldId={PERKESO_FIRST_REGISTERED} mode={mode}>
           {props.mode === 'form' ? (
             // r422: the profile draws every date as DD-MMM-YYYY; the native input inside still posts yyyy-mm-dd.
-            <DateField {...personnelControl(PERKESO_FIRST_REGISTERED,mode)} defaultValue={current.perkesoFirstRegisteredOn ?? ''} title={t('perkesoFirstRegisteredOnHint')} className={inputCls} label={label(PERKESO_FIRST_REGISTERED)} />
+            <DateField {...personnelControl(PERKESO_FIRST_REGISTERED,mode)} defaultValue={current.perkesoFirstRegisteredOn ?? ''} onChange={(e) => setFormPerkeso(e.target.value)} title={t('perkesoFirstRegisteredOnHint')} className={inputCls} label={label(PERKESO_FIRST_REGISTERED)} />
           ) : (
             <input {...personnelInput(PERKESO_FIRST_REGISTERED,mode)}
               value={current.perkesoFirstRegisteredOn ?? ''}
