@@ -17,7 +17,7 @@ import type {SessionContext} from '../db/client';
 import {hireEmployee} from '../core/org';
 import {grantAssistant} from '../core/assistant-grant';
 import {AgentRunStartError,createAgent,grantAgentMandate,leaveSkillFormOptions,startLeaveSkillRun,type LeaveSkillRunRequest} from '../core/agent-run';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {ledgerYears,leaveYearWeekdays} from './helpers/leave-year-days';
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 import {enableAgentSkill,installAgentRunKind} from './helpers/agent-run-fixture';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
@@ -30,11 +30,6 @@ let dual:Login,colleague:Login,inB='',bOnlyType='',mandateId='';
 let ownPending='',ownApproved='',pendingInB='',colleaguePending='';
 let days:string[];
 
-function weekdayAfter(after:string):string{
- const day=new Date(after+'T00:00:00Z');
- do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));
- return day.toISOString().slice(0,10);
-}
 async function login(name:string):Promise<Login>{
  const hired=await hireEmployee(group,{person:{fullName:name,primaryEmail:randomUUID()+'@fixture.test'},companyId:b.companyId,departmentId:b.deptA,
   employmentType:'full_time',hiredOn:'2020-01-01'});
@@ -85,10 +80,11 @@ beforeAll(async()=>{
   .employmentId;
  await owner.db.update(schema.employment).set({employmentCategory:'FX-CATEGORY-A'}).where(eq(schema.employment.id,dual.employmentId));
  await owner.db.update(schema.employment).set({employmentCategory:'FX-CATEGORY-B'}).where(eq(schema.employment.id,inB));
- days=[weekdayAfter(todayInKualaLumpur())];
- while(days.length<8)days.push(weekdayAfter(days[days.length-1]));
- for(const employmentId of [dual.employmentId,inB,colleague.employmentId])await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,
-  employmentId,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'20',effectiveOn:todayInKualaLumpur()});
+ // Weekdays of today's leave year through the HR date owner (./helpers/leave-year-days), in calendar order, so a later
+ // index is a later day; each employment's opening balance where they fall.
+ days=leaveYearWeekdays(8).sort();
+ for(const {effectiveOn} of ledgerYears(days))for(const employmentId of [dual.employmentId,inB,colleague.employmentId])
+  await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'20',effectiveOn});
  ownPending=await pendingRow(dual.employmentId,days[5]);
  ownApproved=await pendingRow(dual.employmentId,days[6],'approved');
  pendingInB=await pendingRow(inB,days[4]);

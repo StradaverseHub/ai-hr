@@ -17,7 +17,8 @@
  * Centre stop or a paused feature -> PlannerRefused('ai_stopped'); a daily, monthly or concurrency limit ->
  * PlannerRefused('spend_limit'); any other privacy refusal, no provider configured, or a session wider than the run's
  * company -> PlannerUnavailable. A provider failure passes on, and the model planner tries the call once more before
- * PlannerUnavailable. Touches nothing in core/teras-wiring or core/harness (a type import of the ModelClient port only). */
+ * PlannerUnavailable. Touches nothing in core/teras-wiring or core/harness but a type import of the ModelClient port, through
+ * the wiring's harness bridge (core/teras-wiring/harness-bridge.ts). */
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
 import {converse} from '../../lib/ai';
@@ -27,7 +28,7 @@ import {AiPrivacyGateError} from '../../lib/ai/provider-privacy-error';
 import {AiAllowanceError,type ConverseArgs,type ConverseResult} from '../../lib/ai/types';
 import {resolveActiveAiConfig} from '../ai-config';
 import {bindStrictAiSpendRoot,preparePrivateAiTask,withAiAdmissionCheck} from '../ai-governance';
-import type {ModelClient,ModelRequest,ModelResponse} from '../harness/model-client';
+import type {ModelClient,ModelRequest,ModelResponse} from '../teras-wiring/harness-bridge';
 import {modelPlannerOver,type AgentPlannerSource} from './model-planner';
 import {PlannerInvalid,PlannerRefused,PlannerUnavailable} from './planner-contract';
 import type {AgentPlanner} from './runner';

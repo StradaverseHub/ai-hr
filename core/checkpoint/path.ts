@@ -395,6 +395,36 @@ export async function openChangeAsApprover<I>(ctx:SessionContext,server:ChangePa
  });
 }
 
+/** What a starter's open found (slice S7): `card`, their prepared "ask me" card with the owner's preview of it now (an
+ * allowed preview, or the owner's refusal); `closed`, the record is no longer a prepared "ask me" card; `changed`, the
+ * contract or the rule moved since it was made, so confirming would be refused as version_changed. */
+export type ChangeStarterOpened=
+ |Readonly<{kind:'card';record:ChangeReviewRecord;preview:ChangePreview}>
+ |Readonly<{kind:'closed';record:ChangeReviewRecord}>
+ |Readonly<{kind:'changed';record:ChangeReviewRecord}>;
+/** Slice S7: the starter opens their own "ask me" card again, away from the chat that drew it (Today's card of a mandate
+ * run): the server's guard, the record nominated as the caller's own (`not_yours` unless they are its starter and it is
+ * this contract's), then the sealed input opened and checked as confirm checks it before its lock (the versions, the
+ * sealed input and its envelope, no human input, the intent digest; else `unavailable`), and the owner's preview of it
+ * under the starter. Read only: nothing is recorded, so a refusal is answered and the card stays as it is, and confirm
+ * checks everything again. In the caller's transaction, which must already hold Access (shared), as an approver's open
+ * takes it: the owner's preview may lock the owner's records. */
+export async function openChangeAsStarterTx<I>(tx:Tx,ctx:SessionContext,server:ChangePathServer,steps:ChangeOwnerSteps<I>,reviewId:string)
+ :Promise<ChangeStarterOpened>{
+ await server.guardTx(tx,ctx);
+ const nominated=await nominateChangeReviewTx(tx,reviewId),stored=nominated.record;
+ if(stored.contract!==steps.contract||nominated.part!=='starter')throw new ChangeReviewError('not_yours');
+ const record=publicChangeReview(stored);
+ if(stored.state!=='prepared'||stored.decision.answer!=='ask_me')return Object.freeze({kind:'closed' as const,record});
+ if(versionsMoved(stored,steps))return Object.freeze({kind:'changed' as const,record});
+ if(!nominated.sealed||!stored.intentDigest||!HEX64.test(stored.intentDigest))throw new ChangeReviewError('unavailable');
+ const input=envelopeFor(steps).unseal({tenantId:ctx.tenantId,reviewId:stored.id,contract:stored.contract,intentDigest:stored.intentDigest},nominated.sealed);
+ if(carriesHumanInput(steps,input)||changeIntentDigest({contract:stored.contract,revision:stored.contractRevision,ruleVersion:stored.ruleVersion,
+  input,companyId:stored.companyId,subjectKind:stored.subjectKind,subjectId:stored.subjectId,subjectEmploymentId:stored.subjectEmploymentId})!==stored.intentDigest)
+  throw new ChangeReviewError('unavailable');
+ return Object.freeze({kind:'card' as const,record,preview:await steps.previewTx(tx,ctx,input)});
+}
+
 /** What the agent's commit answered (slice S4). `committed` holds the receipt; `refused` was recorded on the record
  * (or the record had already ended); `gate_closed` means the database release gate for "do it" is off, so nothing was
  * written or recorded and the run falls back to asking; `busy` and `try_later` leave the record as it is. */

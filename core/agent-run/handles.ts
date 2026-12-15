@@ -38,7 +38,7 @@ export const AGENT_HANDLE_INPUTS:Readonly<Record<string,Readonly<Record<string,H
  'leave.request_cancellation':Object.freeze({leaveRequestId:'leave_request' as const}),
 });
 
-/** A disclosure placeholder (core/harness/spec.ts disclosure.placeholder and textPlaceholder). */
+/** A disclosure placeholder (the harness spec's disclosure.placeholder and textPlaceholder). */
 export const PLACEHOLDER_PATTERN=/\{\{[FT]\d+\}\}/;
 const GUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CROCKFORD='0123456789ABCDEFGHJKMNPQRSTVWXYZ';

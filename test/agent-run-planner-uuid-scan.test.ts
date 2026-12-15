@@ -20,7 +20,7 @@ import {toolByName,type ToolContract} from '../core/tool-contract';
 import {confirmContractChange} from '../core/checkpoint/contract-path';
 import {HANDLE_PATTERN,agentRunHandler,createAgent,grantAgentMandate,plannerRouter,runAgentResumeTick,type AgentPlanner,type PlannerDecision,
  type PlannerInput,type StoredGoal} from '../core/agent-run';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {ledgerYears,leaveYearWeekdays} from './helpers/leave-year-days';
 import {AGENT_RUN_KIND,admitAgentRunWithGoal,driveJob,enableAgentSkill,installAgentRunKind} from './helpers/agent-run-fixture';
 import {PlannerRecorder,expectNoRecordIds} from './helpers/agent-run-recorder';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
@@ -30,11 +30,6 @@ let b:Base,group:SessionContext,agentId='';
 let emp:Login;
 let days:string[];
 
-function weekdayAfter(after:string):string{
- const day=new Date(after+'T00:00:00Z');
- do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));
- return day.toISOString().slice(0,10);
-}
 type Login=Readonly<{employmentId:string;personId:string;userId:string;ctx:SessionContext}>;
 async function login(name:string,role:'employee'|'hr_admin'):Promise<Login>{
  const hired=await hireEmployee(group,{person:{fullName:name,primaryEmail:randomUUID()+'@fixture.test'},companyId:b.companyId,departmentId:b.deptA,
@@ -76,10 +71,10 @@ beforeAll(async()=>{
  const boss=await login('Fictional Scanned Line Manager','hr_admin');
  emp=await login('Fictional Scanned Applicant','employee');
  await setReportingLine(group,{subordinateEmploymentId:emp.employmentId,managerEmploymentId:boss.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- days=[weekdayAfter(todayInKualaLumpur())];
- while(days.length<4)days.push(weekdayAfter(days[days.length-1]));
- for(const year of new Set(days.map(day=>day.slice(0,4))))await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:emp.employmentId,
-  leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'20',effectiveOn:year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01'});
+ // Weekdays of today's leave year through the HR date owner (./helpers/leave-year-days), with an opening balance there.
+ days=leaveYearWeekdays(4);
+ for(const {effectiveOn} of ledgerYears(days))await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:emp.employmentId,
+  leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'20',effectiveOn});
  await installAgentRunKind();
  await enableAgentSkill(b,{runsPerDay:24,stepsPerRun:8,changesPerDay:20});
  agentId=await createAgent(group,'leave');

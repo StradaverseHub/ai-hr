@@ -89,9 +89,9 @@ const refuse=privatePolicyRefusal;
 /** A code: lower-case words joined by `_`, in dotted parts (skill keys, contract names, states, answers, reasons). */
 const CODE=/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/;
 const CONTRACT=/^[a-z][a-z0-9_]{0,39}(?:\.[a-z][a-z0-9_]{0,39}){1,3}$/;
-/** A text or figure placeholder (core/harness/spec.ts disclosure.textPlaceholder and placeholder). */
+/** A text or figure placeholder (the harness spec's disclosure.textPlaceholder and placeholder). */
 const PLACEHOLDER=/^\{\{[TF][1-9][0-9]{0,3}\}\}$/;
-/** A banded figure as the disclosure writes it: its placeholder and its band (core/harness/disclosure.ts bandOf). */
+/** A banded figure as the disclosure writes it: its placeholder and its band (the harness disclosure's bandOf). */
 const BAND=/^\{\{F[1-9][0-9]{0,3}\}\} \((?:below [0-9]{1,7}|at least [0-9]{1,7}|between [0-9]{1,7} and [0-9]{1,7})\)$/;
 const DATE=/^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/;
 /** A refusal issue's declared path (core/tool-catalogue/fixed-tools.ts declaredPath): property names and positions. */

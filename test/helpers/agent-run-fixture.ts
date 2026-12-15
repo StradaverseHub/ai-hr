@@ -170,10 +170,12 @@ export async function inActingStep<T>(grantor:SessionContext,o:Readonly<{mandate
 export async function putAgentRunGoal(grantor:SessionContext,runId:string,goal:StoredGoal,planner:PlannerKind='procedure'):Promise<void>{
  await withTenant(grantor,tx=>tx.execute(sql`select app.ai_agent_run_goal_put(${runId}::uuid,${JSON.stringify(goal)}::jsonb,${planner})`));
 }
-/** Admits a run and writes its goal. An admission that found its run already admitted writes none (it has one). */
+/** Admits a run and writes its goal in the admission's own transaction, through admitAgentRun's hook, as the start
+ * service does (core/agent-run/start.ts): a goal the definer refuses rolls the admission back, so no run and no queued
+ * job is left. An admission that found its run already admitted writes none (it has one). */
 export async function admitAgentRunWithGoal(grantor:SessionContext,admission:AgentRunAdmission,goal:StoredGoal,
  planner:PlannerKind='procedure'):Promise<AgentRunAdmitted>{
- const admitted=await admitAgentRun(grantor,admission);
- if(!admitted.existing)await putAgentRunGoal(grantor,admitted.runId,goal,planner);
- return admitted;
+ return admitAgentRun(grantor,admission,async(tx,run)=>{
+  if(!run.existing)await tx.execute(sql`select app.ai_agent_run_goal_put(${run.runId}::uuid,${JSON.stringify(goal)}::jsonb,${planner})`);
+ });
 }

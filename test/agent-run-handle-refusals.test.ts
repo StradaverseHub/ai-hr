@@ -36,7 +36,7 @@ import {AgentRunAdmissionError,PlannerInvalid,PlannerRefused,PlannerUnavailable,
 import {setAiStrictDisclosure} from '../core/ai-sensitivity';
 import {HARNESS_SPEC} from '../core/harness/spec';
 import {runAiRetentionTick} from '../scripts/ai-retention-runner';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {ledgerYears,leaveYearWeekdays} from './helpers/leave-year-days';
 import {AGENT_RUN_KIND,admitAgentRunWithGoal,driveJob,enableAgentSkill,installAgentRunKind,putAgentRunGoal} from './helpers/agent-run-fixture';
 import {PlannerRecorder,expectNoRecordIds} from './helpers/agent-run-recorder';
 import {ageReview} from './helpers/checkpoint-fixture';
@@ -53,11 +53,6 @@ let dayCursor=2;
 const nextDay=()=>days[dayCursor++];
 const TEXT=new RegExp('^'+HARNESS_SPEC.disclosure.textPlaceholder.replace(/[{}]/g,'\\$&').replace('#','\\d+')+'$');
 
-function weekdayAfter(after:string):string{
- const day=new Date(after+'T00:00:00Z');
- do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));
- return day.toISOString().slice(0,10);
-}
 const contract=(name:string):ToolContract=>{const found=toolByName(name);if(!found)throw Error('no contract named '+name);return found;};
 const pgCode=(error:unknown):string|null=>{
  const e=error as {code?:unknown;cause?:{code?:unknown}}|null;
@@ -72,8 +67,8 @@ async function login(name:string,role:'employee'|'hr_admin',companyId:string,dep
  return Object.freeze({employmentId:hired.employmentId,personId:hired.personId,userId,ctx});
 }
 async function accrue(employmentId:string,amount='20'):Promise<void>{
- for(const year of new Set(days.map(day=>day.slice(0,4))))await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId,
-  leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:amount,effectiveOn:year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01'});
+ for(const {effectiveOn} of ledgerYears(days))await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId,
+  leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:amount,effectiveOn});
 }
 
 /** A scripted planner: each turn is a function of the planner's input (and every input so far); then "finish". */
@@ -145,8 +140,9 @@ beforeAll(async()=>{
  const [dept]=await owner.db.insert(schema.department).values({tenantId:b.tenantId,companyId:companyB,name:'Fictional Handle Other Finance'})
   .returning({id:schema.department.id});
  deptB=dept.id;
- days=[weekdayAfter(todayInKualaLumpur())];
- while(days.length<24)days.push(weekdayAfter(days[days.length-1]));
+ // Weekdays of today's leave year through the HR date owner (./helpers/leave-year-days): an ordinary employee applies
+ // only there.
+ days=leaveYearWeekdays(24);
  const boss=await login('Fictional Handle Line Manager','hr_admin',b.companyId,b.deptA);
  ann=await login('Fictional Handle Applicant','employee',b.companyId,b.deptA);
  cid=await login('Fictional Handle Card Holder','employee',b.companyId,b.deptA);
@@ -354,6 +350,13 @@ describe('a grantor employed in both companies',()=>{
   ];
   expect(goals).toHaveLength(3);
   for(const [label,goal] of goals){
+   // Written with the admission (the start service's way): refused, and the admission with it. No run, no job.
+   const key=randomUUID();
+   await expect(admitAgentRunWithGoal(dual.ctx,{...admission,operationKey:key},goal),label).rejects.toBeInstanceOf(AgentRunAdmissionError);
+   const [left]=await owner.client<{runs:number;jobs:number}[]>`select (select count(*)::int from app.ai_agent_run where operation_key=${key}::uuid) as runs,
+    (select count(*)::int from public.bulk_job where kind=${AGENT_RUN_KIND} and operation_key=${key}::uuid) as jobs`;
+   expect(left,label).toEqual({runs:0,jobs:0});
+   // Written after it, in a transaction of its own: refused, and the run has no goal.
    const admitted=await admitAgentRun(dual.ctx,{...admission,operationKey:randomUUID()});
    const put=await putAgentRunGoal(dual.ctx,admitted.runId,goal).then(()=>'written',(error:unknown)=>pgCode(error));
    expect(put,label).toBe('42501');

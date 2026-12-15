@@ -35,9 +35,9 @@ import {AiAllowanceError} from '../../lib/ai/types';
 import {ToolLoginNotConfirmedError,ToolChangeInputError,ToolChangeRefusedError,toolByName,type ToolChangePreview,type ToolContract} from '../tool-contract';
 import {invokeChangeTx} from '../tool-contract/contract';
 import {
- ChangeGuardRefusal,ChangeOwnerRefusal,commitMandateChange,confirmChange,declineChange,prepareChange,recordMandateRefusal,
+ ChangeGuardRefusal,ChangeOwnerRefusal,commitMandateChange,confirmChange,declineChange,openChangeAsStarterTx,prepareChange,recordMandateRefusal,
  type ChangeCard,type ChangeConfirmed,type ChangeOwnerSteps,type ChangePathServer,type ChangePrepared,type ChangePreview,type ChangeRun,
- type ChangeStaticFacts,type MandateCommitted,
+ type ChangeStarterOpened,type ChangeStaticFacts,type MandateCommitted,
 } from './path';
 import {CHANGE_REVIEW_ACTING_WRITERS,ChangeReviewError,type ChangeReviewReceipt,type ChangeReviewRefusal} from './record';
 
@@ -205,3 +205,9 @@ export function confirmContractChange(ctx:SessionContext,contract:ToolContract,r
  return confirmChange(ctx,personRunServer(contract.pack),contractChangeSteps(contract),reviewId,confirmKey,human,card);
 }
 export {declineChange};
+
+/** Slice S7: the starter opens their own prepared "ask me" card of a registered change again (Today's card of a mandate
+ * run), under the person-run server, in the caller's transaction (core/checkpoint/path.ts openChangeAsStarterTx). */
+export function openContractChangeAsStarterTx(tx:Tx,ctx:SessionContext,contract:ToolContract,reviewId:string):Promise<ChangeStarterOpened>{
+ return openChangeAsStarterTx(tx,ctx,personRunServer(contract.pack),contractChangeSteps(contract),reviewId);
+}

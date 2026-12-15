@@ -2269,3 +2269,60 @@ migration. PR 510 then took 9530 (`9530_control_context_visible_check_once`, whi
 which only calls that function, so no body of 9530 is carried. S7 merges
 `claude/ai-native-phase0` when it moves (merge, not rebase). Rendered-screen proof of the AI helpers page and the Today
 card is pending: it is taken on staging under a lease after the release.
+
+## S7 build notes (15 December 2026)
+
+What was built for S7, and where it differs from the S7 addendum above (sections 1 to 13 as revised by section 14).
+
+- **What the planner reads of a refused step.** `PlannerLast` gains `{tool:'refused', name, refused}`: after a step the
+  runner refused (or an `invalid_plan` decision), the next planner call is told the code and nothing else.
+- **`invalid_plan` is handled in memory.** A decision the runner cannot read records no step; the planner is asked
+  again with the refusal as its `last`. Two in a row end the run `refused` `invalid_plan`; one followed by a good step
+  does not.
+- **A raw id ends the run.** A record id anywhere in a decision, a finish included, ends the run `refused` `raw_id`
+  before the step runs. Separately, a record id in what would be sent to the planner fails the run
+  `planner_input_refused` before the call (RAW_ID_PATTERN, on every planner input).
+- **An owner's refusal at prepare.** The change step is recorded with the owner's code (for example `use_leave_page`)
+  and the run goes on; when the planner then finishes, the run ends `refused` with that code. No card waits.
+- **No goal, or an unreadable one.** A run with no goal row fails `goal_missing`, and one whose goal does not parse
+  fails `goal_invalid`, at its first unit, before the planner is asked anything.
+- **The model planner.** It builds `toolChoice:'required'` requests on the harness's port, but the gateway's
+  transports send `tool_choice: auto`; "exactly one `next_step` call" is enforced by the strict parse. A malformed reply
+  (cut off, arguments not JSON) or a failed call is tried once more, then `planner_unavailable`; a reply that parses
+  but is not a valid `next_step` call is `PlannerInvalid` (`invalid_plan` above, or the run fails
+  `planner_unavailable` when the factory itself cannot give a planner). A stop while the planner is being asked ends
+  the run `failed` `planner_unavailable`.
+- **The grant and the catalogue.** `grantAgentMandate` reaches change contracts through the catalogue only
+  (`callerToolCandidates`): the revision it freezes is the catalogue entry's. A change whose checkpoint steps are still
+  pending is not left out at grant; it is refused at prepare as `not_enabled`, as before.
+- **The agent tick.** When idle it sends two owner statements, not one: `app.ai_agent_run_close_ended` and
+  `app.ai_agent_run_resume_due`, at most once every 10 seconds per process, under the stall watchdog's `bulk` phase
+  (the watchdog has no phase of its own for it). `ai_agent_run_close_ended` returns a jsonb array of the runs it ended
+  (`tenantId`, `runId`, `state`, `reason`, `mandateId`, `companyId`, `skillKey`, `stepsDone`, `createdAt`,
+  `finishedAt`, `agentIdentityId`, `principalId`), and the tick writes each run's outcome summary bound to that run's
+  tenant, as its agent principal. Runs ended by the revoke and retire triggers get no outcome summary: the triggers
+  run in the revoking transaction and write none; the tick writes them only for the runs `close_ended` and the resume
+  follow-up end.
+- **Spend limits on the AI helpers page** are read only for a group administrator whose login is current (one
+  statement, `ai_spend_status`); anyone else sees none.
+- **The kind's handler.** `core/bulk-job-handlers.ts` registers `agentRunHandler(plannerRouter({modelPlannerFor:
+  gatewayModelPlannerFor}))`, in the `default` lane. "No completion notice" is the handler's `quietNotice`, so the
+  kernel appends no `bulk-job.finished` event at all, rather than an event with no notice entry.
+- **The harness bridge.** Section 3 said the planner gateway touches nothing in `core/teras-wiring` or `core/harness`.
+  It, the model planner and the planner's disclosure (`core/tool-catalogue/disclose.ts`) use harness pieces (the
+  disclosure ledger and its rules, the identifier screen, the policy read, the `ModelClient` port's types), which broke
+  the rule that only `core/teras-wiring` imports the harness. `core/teras-wiring/harness-bridge.ts` re-exports exactly
+  those pieces and nothing else; those three files import it, and `test/teras-wiring-boundary.test.ts` pins its
+  importers and its contents. The bridge is in the provider-data closure (the gateway, a root, imports it), so the
+  digest changes with it (section 11).
+- **Today's card opens through the checkpoint.** `core/agent-run/today.ts` no longer keeps its own copy of the sealed
+  input's envelope. `core/checkpoint/path.ts` exports `openChangeAsStarterTx` (with `openContractChangeAsStarterTx` in
+  `contract-path.ts`): in the caller's transaction, after Access, the server's guard, the record nominated as the
+  starter's own, the sealed input opened and checked as confirm checks it, and the owner's preview. Open is therefore
+  the Access lock, the run on Today, the guard, the custody statement and the preview, in one transaction (section 6
+  said one statement plus the preview, in two).
+- **Tests drive runs as production does.** The services' DB tests drive a run through the kind's real handler with
+  `plannerRouter` (the procedure planner) or with scripted planners that name records by handle; the resume tick's DB
+  test seeds waiting runs as the owner and drives no planner. The fixture's `admitAgentRunWithGoal` writes the goal
+  through `admitAgentRun`'s in-transaction hook, as the start service does, so a refused goal leaves no run and no
+  queued job. Leave dates come from the HR date owner (`test/helpers/leave-year-days.ts`).

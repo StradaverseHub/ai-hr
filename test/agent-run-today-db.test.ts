@@ -1,6 +1,7 @@
 /** AI-native rebuild, slice S7 — the person's helper runs on Today, the card a run waits on, and the AI helpers page's
  * reads (core/agent-run/today.ts and helpers.ts; S7 brief items 4 and 5), against the real definers (9520, 9540) and the
- * real runner with a scripted planner. Fictional people only.
+ * real runner with the production planner factory (plannerRouter, the procedure planner: no record id reaches a planner).
+ * Fictional people only.
  *  1. Today: one statement; only the grantor's own runs, newest first, each waiting run with its card and its goal.
  *  2. Only the grantor may act: a colleague and a group administrator can neither open, confirm nor discard the card,
  *     and the grantor cannot answer one run with another run's card. Nothing is decided or written.
@@ -19,9 +20,9 @@ import {hireEmployee} from '../core/org';
 import {grantAssistant} from '../core/assistant-grant';
 import {
  AgentRunCardError,TODAY_AGENT_RUNS_MAX,agentRunHandler,confirmAgentRunCard,createAgent,discardAgentRunCard,grantAgentMandate,openAgentRunCard,
- readAgentRunsAdmin,readMyAgentHelpers,readMyAgentRuns,readTodayAgentRuns,startLeaveSkillRun,type AgentPlanner,type PlannerDecision,
+ plannerRouter,readAgentRunsAdmin,readMyAgentHelpers,readMyAgentRuns,readTodayAgentRuns,startLeaveSkillRun,
 } from '../core/agent-run';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {ledgerYears,leaveYearWeekdays} from './helpers/leave-year-days';
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 import {buildScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {driveJob,enableAgentSkill,ensureAgentPrincipal,installAgentRunKind,seedAgent,seedAgentMandate} from './helpers/agent-run-fixture';
@@ -34,11 +35,6 @@ let b:Base,group:SessionContext,companyB:string;
 let emp:Login,bob:Login,hrGroup:Login,mandateId='';
 let days:string[],first:Waiting,second:Waiting;
 
-function weekdayAfter(after:string):string{
- const day=new Date(after+'T00:00:00Z');
- do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));
- return day.toISOString().slice(0,10);
-}
 async function login(name:string,role:'employee'|'hr_admin'):Promise<Login>{
  const hired=await hireEmployee(group,{person:{fullName:name,primaryEmail:randomUUID()+'@fixture.test'},companyId:b.companyId,departmentId:b.deptA,
   employmentType:'full_time',hiredOn:'2020-01-01'});
@@ -47,18 +43,16 @@ async function login(name:string,role:'employee'|'hr_admin'):Promise<Login>{
  await grantAssistant(group,{appUserId:userId});
  return Object.freeze({employmentId:hired.employmentId,personId:hired.personId,userId,ctx});
 }
-function planner(script:readonly PlannerDecision[]):AgentPlanner{
- let n=0;
- return {async next(){return script[n++]??{tool:'finish'};}};
-}
-/** A run of the grantor's, started with Run now and driven by the real runner to the "ask me" card it prepares. */
+/** A run of the grantor's, started with Run now (its goal written with planner `procedure`) and driven by the kind's real
+ * handler with the production factory to the "ask me" card the procedure prepares: the balance, the preview, the change. */
 async function waitingOnCard(day:string):Promise<Waiting>{
  const admitted=await startLeaveSkillRun(emp.ctx,{mandateId,companyId:b.companyId,intent:'apply',leaveTypeId:b.annualLeaveTypeId,startDate:day,
   endDate:day,operationKey:randomUUID()});
- const input={employmentId:emp.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day};
- const p=planner([{tool:'read',name:'leave.balance',input:{employmentId:emp.employmentId}},{tool:'preview',name:'leave.preview_application',input},
-  {tool:'run',name:'leave.apply',input}]);
- expect(await driveJob(admitted.jobId,[agentRunHandler(p)])).toBe('completed');
+ expect(await driveJob(admitted.jobId,[agentRunHandler(plannerRouter({}))])).toBe('completed');
+ const steps=await owner.client<{tool:string;contract:string;state:string}[]>`select tool,contract,state from app.ai_agent_run_step
+  where run_id=${admitted.runId}::uuid order by seq`;
+ expect(steps.map(step=>[step.tool,step.contract,step.state])).toEqual([['read','leave.balance','done'],['preview','leave.preview_application','done'],
+  ['run','leave.apply','done']]);
  const cards=await owner.client<{id:string}[]>`select id::text from app.ai_change_review where run_id=${admitted.runId}::uuid`;
  expect(cards).toHaveLength(1);
  const [run]=await owner.client<{state:string;waiting:string|null}[]>`select state,waiting_review_id::text as waiting from app.ai_agent_run
@@ -92,10 +86,10 @@ beforeAll(async()=>{
  emp=await login('Fictional Today Grantor','employee');
  bob=await login('Fictional Today Colleague','employee');
  hrGroup=await login('Fictional Today Group Administrator','hr_admin');
- days=[weekdayAfter(todayInKualaLumpur())];
- while(days.length<4)days.push(weekdayAfter(days[days.length-1]));
- for(const year of new Set(days.map(day=>day.slice(0,4))))await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:emp.employmentId,
-  leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'20',effectiveOn:year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01'});
+ // Weekdays of today's leave year through the HR date owner (./helpers/leave-year-days), with an opening balance there.
+ days=leaveYearWeekdays(4);
+ for(const {effectiveOn} of ledgerYears(days))await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:emp.employmentId,
+  leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'20',effectiveOn});
  await installAgentRunKind();
  await enableAgentSkill(b,{runsPerDay:24,stepsPerRun:8,changesPerDay:20});
  await ensureAgentPrincipal(b.tenantId);

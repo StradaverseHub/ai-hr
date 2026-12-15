@@ -20,7 +20,7 @@
  *
  * The runner adds `goal` to PlannerInput in this slice; until then this file types it locally (ModelPlannerInput). */
 import {AGENT_PLANNER_SPEC,agentPlannerRequest,type AgentPlannerOffer,type AgentPlannerRequest} from '../../lib/ai/agent-planner-policy';
-import type {ModelClient,ModelRequest,ModelResponse} from '../harness/model-client';
+import type {ModelClient,ModelRequest,ModelResponse} from '../teras-wiring/harness-bridge';
 import {agentSkill,skillUse} from './agents';
 import {PlannerInvalid,PlannerRefused,PlannerUnavailable,type PlannerGoalView} from './planner-contract';
 import type {AgentPlanner,PlannerDecision,PlannerInput} from './runner';

@@ -2,7 +2,7 @@
  *
  * The fixed tools answer with held values (core/tool-contract/output.ts): figures, personal facts and type names are
  * sealed. This is the disclosure step the S2 header (./fixed-tools.ts) leaves to S4, for the agent runner's planner (a
- * model in S7). It applies the chat's rules (core/harness/disclosure.ts) to the contract's own declared fields, with the
+ * model in S7). It applies the chat's rules (the harness's disclosure module) to the contract's own declared fields, with the
  * chat's ledger and S6b's policy, so there is one policy, one ledger and one set of rules:
  *  - S6b's policy: TurnDisclosure, read once per runner unit under the run's narrowed grantor by the harness's own
  *    readTurnDisclosure (one transaction, at most two statements, no Access lock). A field screened as a type name
@@ -29,11 +29,12 @@
  *
  * Why not discloseToolOutput itself: it walks a semantic-model entity (terasEntity), while a contract declares its own
  * fields and names no entity; and core/harness is in the provider-data closure, which S4 does not change. Everything
- * the walk decides with is the harness's own export. Pure apart from the ledger it writes and the one policy read. */
+ * the walk decides with is the harness's own export, reached through the wiring's harness bridge
+ * (core/teras-wiring/harness-bridge.ts, slice S7), which re-exports exactly these pieces and nothing else. Pure apart from
+ * the ledger it writes and the one policy read. */
 import type {SessionContext} from '../../db/client';
-import {DisclosureLedger,TURN_DISCLOSURE_CLOSED,bandOf,turnDisclosureOf,typeNameKey,type TurnDisclosure} from '../harness/disclosure';
-import {screenIdentifiers} from '../harness/reply-checks';
-import {readTurnDisclosure} from '../harness/turn-disclosure';
+import {DisclosureLedger,TURN_DISCLOSURE_CLOSED,bandOf,readTurnDisclosure,screenIdentifiers,turnDisclosureOf,typeNameKey,type TurnDisclosure}
+ from '../teras-wiring/harness-bridge';
 import {OTHER_PERSON_AUDIENCES} from '../semantic-model/types';
 import {HeldValue,heldKind,revealHeld,type ToolField,type ToolOutput} from '../tool-contract';
 import type {FixedRefusal,FixedToolReply} from './fixed-tools';
@@ -72,7 +73,7 @@ const withhold=(value:Scalar,path:string,walk:Walk):Scalar=>{
  if(typeof value==='boolean')return value;
  walk.withheld.push(path);return walk.ledger.text(String(value),walk.tool,path);
 };
-/** The chat's rule (core/harness/disclosure.ts `rest`) for a value the type-name screen let through, or a field with none. */
+/** The chat's rule (the harness's disclosure module, `rest`) for a value the type-name screen let through, or a field with none. */
 function rest(field:ToolField,value:Scalar,path:string,walk:Walk):Scalar{
  if(field.type==='name'&&walk.strict)return withhold(value,path,walk);
  if(field.disclosure==='minimum'&&(walk.others||field.type==='name'))return withhold(value,path,walk);

@@ -1,7 +1,8 @@
 /** AI-native rebuild, slice S4 — the `ai_agent_run` bulk-job kind (ADR 2026-12-14, S4 addendum, section 3; build
  * adjustment 2). Finalize-driven: prepare plans no steps, and each finalize call is one bounded unit of the run
- * (core/agent-run/runner.ts). Not registered here: S7 adds the kind's row, registers this handler in the `default`
- * lane and binds the model planner. Until then no installation can enqueue a run of this kind.
+ * (core/agent-run/runner.ts). Slice S7: 9540 adds the kind's row, and core/bulk-job-handlers.ts registers this handler,
+ * bound to plannerRouter with the gateway's model planner (./planner-gateway.ts), in the `default` lane
+ * (core/bulk-job-lanes.ts). No completion notice: Today shows the run (quietNotice).
  *
  * settle, for every job that ends (completed, failed or cancelled): a run the job left running ends with it
  * (app.ai_agent_run_settle, on the owner's connection attributed to the job, the job's tenant bound), and the definer
@@ -11,7 +12,7 @@
  *
  * Slice S7: the handler takes a planner (tests) or a factory. plannerRouter is the production factory: the goal's planner
  * kind picks the fixed procedure planner (no model, no spend) or the model planner its caller supplies; without one, a
- * `model` run is refused `planner_unreviewed`. Registering the handler in its lane is the integration's. */
+ * `model` run is refused `planner_unreviewed`. */
 import type {SessionContext} from '../../db/client';
 import type {BulkJobRow} from '../bulk-job';
 import type {BulkJobHandler,BulkJobSettleUnit,BulkJobUnit} from '../bulk-job-worker';
@@ -53,6 +54,8 @@ export function agentRunHandler(planner:AgentPlanner|AgentPlannerFactory):BulkJo
    return result==='more'?'more':{result};
   },
   onFailure:()=>'fail',
+  // S7 addendum (Handler): the kind has no completion notice; the run, its card and its outcome are on Today.
+  quietNotice:()=>true,
   async settle(ctx:SessionContext|null,job:BulkJobRow,unit:BulkJobSettleUnit){
    if(job.state!=='completed'&&job.state!=='failed'&&job.state!=='cancelled')return;
    const reason=job.state==='failed'?'job_failed':job.state==='cancelled'?'job_cancelled':null;
