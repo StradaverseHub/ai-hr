@@ -1,10 +1,11 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import { FamilyIdentityDates } from '../components/family-identity-dates';
 import { FamilyRelationshipFields } from '../components/family-relationship-fields';
 import messages from '../messages/en.json';
+import { isSearchableChoice, pickOption } from './helpers/choice-select';
 
 function renderFamily(relationship: string, initialDob = '', initialIc = '') {
   const choices = ['spouse', 'child', 'parent', 'sibling', 'other', 'guardian'];
@@ -12,7 +13,7 @@ function renderFamily(relationship: string, initialDob = '', initialIc = '') {
     <FamilyIdentityDates child={child} initialIc={initialIc} initialDob={initialDob}
       dobLabel="Date of birth" asOf={new Date('2026-05-15T00:00:00Z')} />
   );
-  const { container, getByRole } = render(
+  const { container } = render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <form>
         <FamilyRelationshipFields label="Relationship" placeholder="Choose a relationship"
@@ -25,7 +26,9 @@ function renderFamily(relationship: string, initialDob = '', initialIc = '') {
   return {
     form,
     async selectRelationship() {
-      await userEvent.selectOptions(getByRole('combobox'), relationship);
+      // 9d152a92 — six relationships: the searchable picker, picked by its visible label.
+      expect(isSearchableChoice('relationship', form)).toBe(true);
+      await act(async () => { pickOption('relationship', relationship, form); });
       const panel = form.querySelector('fieldset:not([disabled])')!;
       return {
         ic: panel.querySelector<HTMLInputElement>('[name="icOrPassport"]')!,

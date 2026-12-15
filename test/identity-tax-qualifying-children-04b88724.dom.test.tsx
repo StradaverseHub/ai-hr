@@ -33,7 +33,7 @@
  * save read whichever the browser serialised first.
  */
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 
@@ -47,6 +47,7 @@ import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { IdentityTaxCard, type ChildReliefPricing } from '../components/identity-tax-card';
+import { isSearchableChoice, pickOption } from './helpers/choice-select';
 // THE KERNEL'S OWN FIGURES. test/ is not scanned by the country-pack drift guard, so a test may name the
 // pack directly — and it must here: the whole point is to compare what the SCREEN prints against what the
 // payroll engine computes, not against an arithmetic this file works out for itself.
@@ -174,22 +175,25 @@ describe('the card shows TWO figures under two captions', () => {
 });
 
 it.each(['manual', 'auto_table'] as const)('live %s category changes agree with payroll eligibility', async mode => {
-  const { user } = renderCard({ mode, numChildren: 2, grid: { under_18: { full: 2, half: 0 } } });
-  const category = screen.getByRole('combobox', { name: D.taxCategoryLabel });
-  expect(category.getAttribute('name')).toBe('taxCircumstance');
+  renderCard({ mode, numChildren: 2, grid: { under_18: { full: 2, half: 0 } } });
+  // 9d152a92 — five tax circumstances: the searchable picker, posting under taxCircumstance and picked by label.
+  const category = screen.getByRole('button', { name: D.taxCategoryLabel });
+  expect(isSearchableChoice(category)).toBe(true);
+  expect(document.querySelectorAll('input[type="hidden"][name="taxCircumstance"]')).toHaveLength(1);
+  const pick = async (label: string) => { await act(async () => { pickOption('taxCircumstance', label); }); };
   const numericFields = document.querySelectorAll<HTMLInputElement>('input[name="taxCategory"]');
   expect(numericFields, 'exactly one field posts the stable numeric category').toHaveLength(1);
   const numeric = numericFields[0];
   expect(numeric.type).toBe('hidden');
   expect(numeric.value).toBe('3');
   expect(text('[data-child-relief-amount]')).toContain(rm(4000));
-  await user.selectOptions(category, 'single');
+  await pick(D.taxCategorySingle);
   expect(numeric.value).toBe('1');
   expect(qualifyingValue()!.textContent).toBe('0');
   expect(text('[data-child-relief-amount]')).toContain(rm(0));
   expect(physical().value).toBe('2');
-  for (const circumstance of ['spouse_working', 'widow_divorced']) {
-    await user.selectOptions(category, circumstance);
+  for (const circumstance of [D.taxCategoryMarriedSpouseWorking, D.taxCategoryDivorcedWithKids]) {
+    await pick(circumstance);
     expect(numeric.value).toBe('3');
     expect(mode === 'manual' ? qualifyingInput()!.value : qualifyingValue()!.textContent).toBe('2');
     expect(text('[data-child-relief-amount]')).toContain(rm(4000));
