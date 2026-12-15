@@ -21,4 +21,4 @@ export {MENU_AREA_RULES,TOOL_MENU_AREAS,TOOL_MENU_ENTRIES,TOOL_MODULES,menuOffer
 export {ToolSessionError,callerToolCandidates,openToolSession,packInMenu,type ToolSession,type ToolSessionRun,type ToolSessionScope} from './caller';
 export {FIND_LIMIT,FIXED_TOOLS,FIXED_TOOL_NAMES,callFixedTool,describeTool,findTool,previewTool,readTool,runTool,searchCatalogue,sessionTool,type FindMatch,type FixedIssue,
  type FixedRefusal,type FixedToolDefinition,type FixedToolName,type FixedToolReply} from './fixed-tools';
-export {discloseFixedReply,outputStringsAt,readReplyDisclosure,replyDiscloser,type DisclosedReply,type ReplyDiscloser,type ReplyDisclosure} from './disclose';
+export {discloseFixedReply,outputStringsAt,readReplyDisclosure,replyDiscloser,type DisclosedReply,type HandleIssuer,type ReplyDiscloser,type ReplyDisclosure} from './disclose';

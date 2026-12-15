@@ -38,8 +38,8 @@ import {z} from 'zod';
 import type {SessionContext} from '../../db/client';
 import {HomeAccessError,requireSelectedOwnHomeEmploymentId} from '../../core/employee-home';
 import {MyTeamAuthorizationError,assertMyTeamAccess,resolveMyTeamScope} from '../../core/my-team-scope';
-import {TOOL_ID_LIST_MAX,defineTool,registerPackTools,type ToolContract,type ToolInternalRule,type ToolRefusalRule} from '../../core/tool-contract';
-import type {DisclosureClass,FieldType,SemanticField} from '../../core/semantic-model/types';
+import {TOOL_ID_LIST_MAX,defineTool,registerPackTools,type ToolContract,type ToolField,type ToolInternalRule,type ToolRefusalRule} from '../../core/tool-contract';
+import type {DisclosureClass,FieldType} from '../../core/semantic-model/types';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {APPLY_STEPS,CANCEL_OWN_REQUEST_STEPS,DECIDE_REQUEST_STEPS,EDIT_OWN_REQUEST_STEPS,REQUEST_CANCELLATION_STEPS} from './changes';
 import {
@@ -54,7 +54,7 @@ import {
  myTeamLeaveProjection,previewLeaveDeduction,requestLeave,requestLeaveCancellation,setLeaveTeamMinimum,
 } from './service';
 
-const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<SemanticField,'values'|'of'|'screen'>>={}):SemanticField=>
+const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<ToolField,'values'|'of'|'screen'|'handle'>>={}):ToolField=>
  ({name,type,disclosure,meaning,...extra});
 /** A leave type's name can point at health, religion or family (the harness's sensitive-label screen decides). */
 const leaveTypeName=(name:string)=>f(name,'label','full','Leave type name.',{screen:'sensitive_label'});
@@ -131,7 +131,9 @@ const balance=defineTool({
  },
  // Classed as about another person, the stricter treatment: the employment may be a team member's.
  output:{shape:'list',audience:'manager',fields:[
-  f('leaveTypeId','id','never','Record id of the leave type.'),leaveTypeName('leaveType'),
+  // Still `never`: held as a record id (never sent as it is) so the agent runner can name the type by a per-run handle
+  // (slice S7; core/agent-run/handles.ts declares the same path and kind).
+  f('leaveTypeId','id','never','Record id of the leave type.',{handle:'leave_type'}),leaveTypeName('leaveType'),
   f('annualLeave','boolean','full','Whether the type is annual leave: an entitlement earned through the year.'),
   f('canApplyFor','number','bands','Days that can still be applied for.'),f('pending','number','bands','Days waiting for approval.')]},
  refusals:[notAuthorised('subject_not_authorised')],

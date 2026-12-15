@@ -314,7 +314,9 @@ describe('the fixed tools in a session',()=>{
   expect(reply).toMatchObject({ok:true,tool:'read',name:'leave.balance'});
   expect(revealInProduct(reply.output.value)).toEqual(revealInProduct(direct.result.output.value));
   expect(reply.output.held).toEqual(direct.result.output.held);
-  expect(reply.output.removed).toEqual([{path:'leaveTypeId',reason:'never'}]);
+  // Slice S7: the type's record id is held (marked for a handle), not removed; nothing else is removed.
+  expect(reply.output.removed).toEqual([]);
+  expect(reply.output.held).toContain('leaveTypeId');
   expect(reads(direct.statements).length).toBeGreaterThan(2);
   expect(reads(fixed.statements)).toEqual(reads(direct.statements));
   expect(direct.transactions).toBe(3);
@@ -322,7 +324,7 @@ describe('the fixed tools in a session',()=>{
   // The owner's rows, as the page shows them.
   const cards=await myCurrentLeaveCards(applicant.ctx,applicant.employmentId,{today:todayInKualaLumpur()});
   expect(cards.length).toBeGreaterThan(0);
-  expect(revealInProduct(reply.output.value)).toEqual(cards.map(({leaveType,annualLeave,canApplyFor,pending})=>({leaveType,annualLeave,canApplyFor,pending})));
+  expect(revealInProduct(reply.output.value)).toEqual(cards.map(({leaveTypeId,leaveType,annualLeave,canApplyFor,pending})=>({leaveTypeId,leaveType,annualLeave,canApplyFor,pending})));
 
   // A team member's balance: the own-employment proof answers no, then the My Team scope answers yes. The kernel
   // alone takes four transactions; the fixed tool takes two, and still sends every check.

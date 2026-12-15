@@ -16,6 +16,6 @@ export * from './types';
 export {ToolLoginNotConfirmedError,ToolChangeInputError,ToolChangeRefusedError,ToolCheckpointRequiredError,ToolContractError,ToolFailedError,ToolNotInvocableError,
  defineTool,invokePreview,invokeRead,isToolContract,toolOwnerIs,type ToolChangeInvocation,type ToolDefinition,type ToolFailureCategory,type ToolNotInvocableReason,
  type ToolOwner} from './contract';
-export {HeldValue,applyOutputClasses,revealHeld,revealInProduct,type HeldReason} from './output';
+export {HeldValue,applyOutputClasses,heldKind,revealHeld,revealInProduct,type HeldReason} from './output';
 export {ToolRegistryError,listTools,packTools,registerPackTools,toolByName,toolPacks,type PackTools} from './registry';
 export {facadeFunctions,toolCoverage,toolCoverageReport,type ToolCoverage} from './coverage';
