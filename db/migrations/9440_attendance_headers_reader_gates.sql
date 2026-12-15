@@ -125,15 +125,16 @@ BEGIN
  SELECT p.id,p.employment_id,p.created_at FROM pending p WHERE p.visible
  UNION ALL
  SELECT o.id,o.employment_id,o.created_at FROM outside o
- WHERE CASE WHEN o.routing_version IN (1,2) AND delegate_line AND o.employment_id=ANY((SELECT d.ids FROM delegated d))
+ -- Each ::uuid[] keeps "= ANY ((SELECT ...))" an array test of a once-evaluated InitPlan, not a row subquery.
+ WHERE CASE WHEN o.routing_version IN (1,2) AND delegate_line AND o.employment_id=ANY((SELECT d.ids FROM delegated d)::uuid[])
    THEN app.attendance_workflow_delegate_request(o.id) ELSE false END
-  OR CASE WHEN o.routing_version=2 AND caller_id IS NOT NULL AND (o.request_id=ANY((SELECT n.ids FROM named n))
-    OR (caller_hr AND o.company_id=ANY((SELECT a.ids FROM administered a))))
+  OR CASE WHEN o.routing_version=2 AND caller_id IS NOT NULL AND (o.request_id=ANY((SELECT n.ids FROM named n)::uuid[])
+    OR (caller_hr AND o.company_id=ANY((SELECT a.ids FROM administered a)::uuid[])))
    THEN app.attendance_workflow_v2_read(o.id) ELSE false END
-  OR CASE WHEN o.routing_version IN (3,4) AND (o.request_visible OR (caller_person IS NOT NULL AND (o.request_id=ANY((SELECT n.ids FROM named n))
-    OR (caller_hr AND o.company_id=ANY((SELECT a.ids FROM administered a))))))
+  OR CASE WHEN o.routing_version IN (3,4) AND (o.request_visible OR (caller_person IS NOT NULL AND (o.request_id=ANY((SELECT n.ids FROM named n)::uuid[])
+    OR (caller_hr AND o.company_id=ANY((SELECT a.ids FROM administered a)::uuid[])))))
    THEN app.attendance_workflow_v3_read(o.id) ELSE false END
-  OR CASE WHEN o.request_id IS NULL AND delegate_line AND o.employment_id=ANY((SELECT d.ids FROM delegated d))
+  OR CASE WHEN o.request_id IS NULL AND delegate_line AND o.employment_id=ANY((SELECT d.ids FROM delegated d)::uuid[])
    THEN app.unrouted_attendance_delegate(o.id) ELSE false END;
 END;
 $headers$;

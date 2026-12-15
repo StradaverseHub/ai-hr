@@ -2,7 +2,7 @@
 
 Provisional, pending the staging release coordinator's confirmation: reserve
 `9440_attendance_headers_reader_gates` (journal index `12840`, timestamp `1795495009440`, SQL SHA-256
-`52e635c170352e5b8e96484926d57bf64b4747c2e876b04e57c603b237051615`),
+`b626bf24275fa64da3259addd9363fa14a96d4e0bcac73a05dae4081248ba3a5`),
 `9450_my_team_role_check_per_company` (index `12850`, timestamp `1795495009450`, SHA-256
 `6978763ea5b12fec3a10cf409d68e308e17879f5bee4984d67eaa11a0fde54a7`) and
 `9460_spend_source_payroll_employer_once` (index `12860`, timestamp `1795495009460`, SHA-256
