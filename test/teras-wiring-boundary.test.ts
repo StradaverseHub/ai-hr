@@ -60,9 +60,13 @@ describe('import boundaries',()=>{
   // importers are exactly these; a new one is a decision, not a drive-by.
   const importers=PRODUCTION.filter(file=>importsOf(file).some(spec=>HARNESS_BRIDGE.test(spec)));
   expect(importers.sort()).toEqual(['core/agent-run/model-planner.ts','core/agent-run/planner-gateway.ts','core/tool-catalogue/disclose.ts']);
-  const lines=readFileSync(join(root,'core/teras-wiring/harness-bridge.ts'),'utf8').split('\n').filter(line=>line.trim()!=='');
-  expect(lines.length).toBeGreaterThan(0);
-  for(const line of lines)expect(line,'the bridge only re-exports from the harness').toMatch(/^export (type )?\{[^}]*\} from '\.\.\/harness\/[a-z-]+';$/);
+  // The bridge's whole text, pinned: exactly these re-exports and nothing else (a new export is a decision too).
+  expect(readFileSync(join(root,'core/teras-wiring/harness-bridge.ts'),'utf8'),'the bridge only re-exports these from the harness').toBe([
+   "export {DisclosureLedger,TURN_DISCLOSURE_CLOSED,bandOf,turnDisclosureOf,typeNameKey,type TurnDisclosure} from '../harness/disclosure';",
+   "export {screenIdentifiers} from '../harness/reply-checks';",
+   "export {readTurnDisclosure} from '../harness/turn-disclosure';",
+   "export type {ModelClient,ModelRequest,ModelResponse} from '../harness/model-client';",
+  ''].join('\n'));
   expect(importsOf('core/teras-wiring/harness-bridge.ts').sort()).toEqual(['../harness/disclosure','../harness/model-client','../harness/reply-checks','../harness/turn-disclosure']);
  });
  it('issues a harness permit only in the conversation switch',()=>{

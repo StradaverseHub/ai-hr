@@ -24,7 +24,8 @@ export const todayRunItem=(run:TodayAgentRun):TodayRunItem=>Object.freeze({runId
  waiting:run.state==='awaiting_human'&&!!run.waitingReviewId&&!!run.card,
  goal:run.goal?Object.freeze({intent:run.goal.intent,startDate:run.goal.startDate,endDate:run.goal.endDate,leaveTypeName:run.goal.leaveTypeName}):null});
 
-/** Open runs first, each group in the reader's own order (newest first). */
+/** Open runs first, each group in the reader's own order (open ones newest first, finished ones most recently finished
+ * first: core/agent-run/today.ts). */
 export function orderedTodayRuns(runs:readonly TodayAgentRun[]):readonly TodayRunItem[]{
  return [...runs.filter(run=>isOpenRun(run.state)),...runs.filter(run=>!isOpenRun(run.state))].map(todayRunItem);
 }

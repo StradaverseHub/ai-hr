@@ -11,7 +11,8 @@
  *  5. The helpers page: the grantor's helper with its companies and key 1, and keyset pages of their runs, in at most
  *     three statements; an administrator's page of a company's runs.
  *  6. At the group's shape (71 companies, 1,000 employments, 200 runs of 40 other grantors newer than the caller's): one
- *     statement, the newest ten of the caller's own runs open or finished in the last three days, newest first.
+ *     statement, ten of the caller's own runs open or finished in the last three days: open ones first, newest first,
+ *     then finished ones, most recently finished first.
  *  7. The screens over these services (the S7 UI): the AI helpers page draws the person's own helper, key 1, the
  *     companies they may name and keyset pages of their runs within its recorded ceiling; Today's actions open, confirm
  *     and decline a run's card and cancel a run, adding nothing to the owner's reads, for the grantor alone; the page's
@@ -333,9 +334,10 @@ describe('the screens over these services',()=>{
   expect(run).toEqual({state:'cancelled',reason:'cancelled'});
   // Again: it has ended, nothing more happens.
   expect(await cancelAgentRunAction(admitted.runId)).toEqual({kind:'cancelled',ended:true});
-  // Today draws open runs first, each group newest first: the cancelled run, the newest, comes last.
+  // Today draws open runs first, newest first, then finished ones, most recently finished first: the cancelled run, the
+  // only finished one, comes last.
   const expected=await owner.client<{id:string;state:string}[]>`select id::text,state from app.ai_agent_run where grantor_user_id=${emp.userId}::uuid
-   order by state in ('proposed','running','awaiting_human') desc,created_at desc,id desc`;
+   order by finished_at is null desc,coalesce(finished_at,created_at) desc,id desc`;
   expect(expected.at(-1)).toEqual({id:admitted.runId,state:'cancelled'});
   expect(orderedTodayRuns(await readTodayAgentRuns(emp.ctx)).map(run=>[run.runId,run.state])).toEqual(expected.map(row=>[row.id,row.state]));
  });
@@ -435,8 +437,11 @@ describe('Today at the group\'s shape',()=>{
     select count(*)::int as n from ins`;
    expect(theirs[0].n).toBe(200);
 
-   // Expected, from the seeds alone: open, or finished within three days; newest first; at most ten.
-   const expected=mine.filter(run=>run.finished===null||run.finished<3*1440).sort((x,y)=>x.created-y.created).slice(0,TODAY_AGENT_RUNS_MAX);
+   // Expected, from the seeds alone: open, or finished within three days; the open ones first, newest first, then the
+   // finished ones, most recently finished first; at most ten.
+   const shown=mine.filter(run=>run.finished===null||run.finished<3*1440);
+   const expected=[...shown.filter(run=>run.finished===null).sort((x,y)=>x.created-y.created),
+    ...shown.filter(run=>run.finished!==null).sort((x,y)=>(x.finished??0)-(y.finished??0))].slice(0,TODAY_AGENT_RUNS_MAX);
    expect(expected).toHaveLength(10);
    const ctx={...await entitledCtx(g,['employee']),userId:caller.userId,personId:caller.personId,roles:['employee'],
     grants:[{role:'employee',companyId:null}]} as SessionContext;

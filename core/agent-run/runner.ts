@@ -224,7 +224,29 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
  const record=(seq:number,state:'done'|'refused'|'failed',answer:string|null,reason:string|null,review:string|null,receipt:{kind:string;targetId:string}|null=null)=>
   fenced(async tx=>{await one(tx,sql`select app.ai_agent_step_record(${runId}::uuid,${seq}::integer,${state},${answer},${reason},${review}::uuid,
    ${receipt?.kind??null},${receipt?.targetId??null}::uuid) as v`);});
- if(claim.refusal)return finish('refused',claim.refusal);
+ /** How a woken run ends by the card it waited on, once that card has ended: committed, it completed; declined or
+  * expired, it completed with that code; refused, it was refused for the card's reason. */
+ const fromCard=(card:Readonly<{state:string;closedReason:string|null}>):Promise<AgentRunResult>=>
+  card.state==='declined'||card.state==='expired'?finish('completed',card.state)
+   :card.state==='refused'?finish('refused',card.closedReason&&CODE.test(card.closedReason)?card.closedReason:'refused')
+   :finish('completed',null);
+ /** The card the run's last step prepared ("ask me" or "send to approver"), as the claim read it, or null. */
+ const lastCard=():ResumedCard|null=>{
+  const card=claim.lastCard,tail=steps.at(-1);
+  return card&&typeof card.reviewId==='string'&&tail&&tail.reviewId===card.reviewId&&tail.state==='done'
+   &&(tail.answer==='ask_me'||tail.answer==='send_to_approver')?card:null;
+ };
+ if(claim.refusal){
+  // A woken run whose card ended before its mandate did (the grantor confirmed, then the helper was revoked or
+  // renewed, or it expired, agent skills went off or the stop switch went on before the tick resumed it) ends by that
+  // card, without the planner: the change was decided while the mandate held, so a committed card completes the run.
+  // With the card still prepared, or none, the run ends refused for the claim's reason; so does the grantor's own stop
+  // (cancelled), which wins over the card.
+  const ended=lastCard();
+  if(ended&&ended.state!=='prepared'&&claim.refusal!=='cancelled')
+   return fromCard({state:String(ended.state),closedReason:ended.closedReason??null});
+  return finish('refused',claim.refusal);
+ }
  // The skill must be the run's own agent's: an agent never runs another agent's skill.
  if(!skill||skill.key.split('.')[0]!==claim.agentKey)return finish('refused','outside_skill');
  // S7: the goal (none, or one this file cannot read: the run fails closed), its records the unit's first handles, and
@@ -342,8 +364,8 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
  // 2c. The last step's card: still open, the run waits on it (again: a worker lost between recording the step and
  // leaving the run waiting); ended, it is how the card the run waited on ended, which the planner reads.
  let resumed:PlannerResumed|null=null;
- const card=claim.lastCard,tail=steps.at(-1);
- if(card&&typeof card.reviewId==='string'&&tail&&tail.reviewId===card.reviewId&&tail.state==='done'&&(tail.answer==='ask_me'||tail.answer==='send_to_approver')){
+ const card=lastCard(),tail=steps.at(-1);
+ if(card&&tail){
   if(card.state==='prepared'){
    await writeRunOutcome(ctx,claim,{kind:'card',reviewId:card.reviewId,contract:tail.contract??'unknown.contract',startedAt,finishedAt:now()});
    return finish('awaiting_human',null,card.reviewId);
@@ -356,11 +378,7 @@ export async function runAgentUnit(ctx:SessionContext,job:Readonly<{id:string;in
  /** The planner finished: the run ends by what happened (S7 addendum section 1). */
  const finished=():Promise<AgentRunResult>=>{
   // After a wake, by how the card it waited on ended.
-  if(resumed){
-   if(resumed.state==='declined'||resumed.state==='expired')return finish('completed',resumed.state);
-   if(resumed.state==='refused')return finish('refused',resumed.closedReason&&CODE.test(resumed.closedReason)?resumed.closedReason:'refused');
-   return finish('completed',null);
-  }
+  if(resumed)return fromCard({state:resumed.state,closedReason:resumed.closedReason});
   // A run that prepared no change and whose last step was refused did nothing: it never ends "completed".
   const prepared=steps.some(step=>step.state==='done'&&(step.tool==='commit'||(step.tool==='run'&&step.answer!=='refuse')));
   const lastStep=steps.at(-1);

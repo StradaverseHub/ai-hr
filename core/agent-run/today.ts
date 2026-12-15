@@ -1,9 +1,10 @@
 /** AI-native rebuild, slice S7 — the person's AI helper runs on Today, and the card a run waits on (ADR 2026-12-14,
  * S7 addendum section 6; S7 brief item 4).
  *
- * readTodayAgentRuns: the caller's own runs that are open or finished in the last 3 days, newest first, at most 10, in
- * one statement (app.ai_agent_run_today, 9540): codes and ids, the waiting card's contract, expiry and state, and for an
- * open run the goal's dates, half-day code and leave type name.
+ * readTodayAgentRuns: the caller's own runs that are open or finished in the last 3 days, at most 10, the open ones
+ * first, newest first, then the finished ones, most recently finished first, in one statement (app.ai_agent_run_today,
+ * 9540): codes and ids, the waiting card's contract, expiry and state, and for an open run the goal's dates, half-day
+ * code and leave type name. The screen keeps that order (components/today/agent-runs-slot.tsx orderedTodayRuns).
  *
  * openAgentRunCard: the card a run of the caller's waits on, opened on demand. One statement finds the run on the
  * caller's Today; then the checkpoint's own starter open (core/checkpoint openContractChangeAsStarterTx) nominates its

@@ -132,6 +132,15 @@ async function waitingRun(x:World,who:Login,mandateId:string,createdAt?:Date):Pr
  await insertCard(x,who,runId,mandateId,cardId);
  return {runId,cardId};
 }
+/** The grantor's "Don't do it" on a waiting run's card, written by the owner: the card declined, which wakes its run
+ * (9520's wake trigger sets resume_after). The run then waits on no prepared card; the resume tick ends it by its card. */
+async function wokenRun(x:World,who:Login,mandateId:string,createdAt?:Date):Promise<{runId:string;cardId:string}>{
+ const waiting=await waitingRun(x,who,mandateId,createdAt);
+ await asOwner(x.base.tenantId,tx=>tx`update app.ai_change_review set state='declined',closed_at=clock_timestamp(),decided_at=clock_timestamp(),
+  decided_by_user_id=${who.userId}::uuid,decided_as='starter' where id=${waiting.cardId}::uuid`);
+ expect(await runs([waiting.runId])).toEqual([{state:'awaiting_human',reason:null,finished:false,waiting:waiting.cardId,resume:true}]);
+ return waiting;
+}
 async function runs(ids:readonly string[]){
  const rows=await owner.client<{id:string;state:string;reason:string|null;finished:boolean;waiting:string|null;resume:boolean}[]>`
   select id::text as id,state,outcome_reason as reason,finished_at is not null as finished,waiting_review_id::text as waiting,
@@ -263,7 +272,7 @@ describe('the goal',()=>{
 });
 
 describe('Today',()=>{
- it('lists the caller\'s own runs, open ones first, then those finished in the last 3 days, each newest first, with the card and the open goal',async()=>{
+ it('lists the caller\'s own runs, open ones first, newest first, then those finished in the last 3 days, most recently finished first, with the card and the open goal',async()=>{
   const cara=await login(w,'Fictional Today Grantor'),dan=await login(w,'Fictional Today Colleague'),eli=await login(w,'Fictional Busy Grantor');
   const [mCara,mDan,mEli]=[await grant(w,cara),await grant(w,dan),await grant(w,eli)];
   const now=Date.now(),ago=(minutes:number)=>new Date(now-minutes*60_000);
@@ -279,6 +288,9 @@ describe('Today',()=>{
   const oldDone=await insertRun(w,cara,mCara,{state:'refused',createdAt:ago(5*24*60),finishedAt:ago(4*24*60)});
   const recent:{id:string;at:Date}[]=[];
   for(let k=0;k<6;k++){const at=ago(120+k);recent.push({id:await insertRun(w,cara,mCara,{state:'completed',createdAt:at}),at});}
+  // Created two days ago, finished five minutes ago: the most recently finished, so first of the finished part (by
+  // created_at it would be last).
+  const lateFinish=await insertRun(w,cara,mCara,{state:'refused',createdAt:ago(2*24*60),finishedAt:ago(5)});
   const others=await insertRun(w,dan,mDan,{state:'completed',createdAt:ago(1)});
   const busy:{id:string;at:Date}[]=[];
   for(let k=0;k<12;k++){const at=ago(30+k);busy.push({id:await insertRun(w,eli,mEli,{state:'completed',createdAt:at}),at});}
@@ -288,10 +300,12 @@ describe('Today',()=>{
    goal:{intent:string;startDate:string;endDate:string;durationType:string;leaveTypeName:string|null}|null};
   const today=(who:Login,limit:number|null,acting=false)=>call<Row[]>(who.ctx,sql`select app.ai_agent_run_today(${limit}::integer) as v`,acting);
   const newestFirst=(rows:readonly {id:string;at:Date}[])=>[...rows].sort((a,b)=>b.at.getTime()-a.at.getTime()||(a.id<b.id?1:-1)).map(r=>r.id);
-  // Open runs first (the 10-day-old proposed one too), newest first; then the ones finished in the last 3 days, newest first.
+  // Open runs first (the 10-day-old proposed one too), newest first by created_at; then the ones finished in the last 3
+  // days, most recently finished first by finished_at (a run inserted without finishedAt finished when it was created).
   const expected=[...newestFirst([{id:waiting.runId,at:ago(60)},{id:oldOpen,at:ago(10*24*60)}]),
-   ...newestFirst([...recent,{id:recentDone,at:ago(26*60)}])];
-  expect(expected).toHaveLength(9);
+   ...newestFirst([...recent,{id:recentDone,at:ago(25*60)},{id:lateFinish,at:ago(5)}])];
+  expect(expected).toHaveLength(10);
+  expect(expected[2]).toBe(lateFinish);
   expect(expected).not.toContain(oldDone);
 
   const mine=await today(cara,10);
@@ -312,6 +326,7 @@ describe('Today',()=>{
 
   // 1 to 10: below 1 is 1, above 10 is 10, none is 10.
   expect((await today(cara,2)).map(r=>r.runId)).toEqual(expected.slice(0,2));
+  expect((await today(cara,3)).map(r=>r.runId)).toEqual([waiting.runId,oldOpen,lateFinish]);
   expect((await today(cara,0)).map(r=>r.runId)).toEqual(expected.slice(0,1));
   expect((await today(cara,-5)).map(r=>r.runId)).toEqual(expected.slice(0,1));
   expect((await today(cara,null)).map(r=>r.runId)).toEqual(expected);
@@ -389,7 +404,7 @@ describe('the tenant\'s agents',()=>{
 });
 
 describe('ended mandates end their open runs',()=>{
- it('a revocation ends the proposed and waiting runs and closes their cards with no decider; a running run is left',async()=>{
+ it('a revocation ends the proposed and waiting runs and closes their cards with no decider; a running run and a woken one are left',async()=>{
   const eve=await login(w,'Fictional Revoking Grantor');
   const mandateId=await grant(w,eve);
   const proposed=await admit(w,eve,mandateId);
@@ -397,10 +412,16 @@ describe('ended mandates end their open runs',()=>{
   const waiting=await waitingRun(w,eve,mandateId);
   const running=await insertRun(w,eve,mandateId,{state:'running'});
   const runningCard=await insertCard(w,eve,running,mandateId);
+  // A run whose card the grantor already answered is woken: the resume tick ends it by that card, never the revocation.
+  const woken=await wokenRun(w,eve,mandateId);
+  const answered=await card(woken.cardId);
+  expect(answered).toMatchObject({state:'declined',closed_reason:null,closed:true,decided_by_user_id:eve.userId,decided_as:'starter'});
   await revokeMandate(eve.ctx,mandateId);
-  expect(await runs([proposed,waiting.runId,running])).toEqual([ENDED,ENDED,{state:'running',reason:null,finished:false,waiting:null,resume:false}]);
+  expect(await runs([proposed,waiting.runId,running,woken.runId])).toEqual([ENDED,ENDED,{state:'running',reason:null,finished:false,waiting:null,resume:false},
+   {state:'awaiting_human',reason:null,finished:false,waiting:woken.cardId,resume:true}]);
   expect(await card(waiting.cardId)).toEqual(CLOSED);
   expect(await card(runningCard)).toEqual(OPEN_CARD);
+  expect(await card(woken.cardId)).toEqual(answered);
   expect(await goalCount(proposed)).toBe(0);
   // Runs end before their cards close: the card's wake trigger found no waiting run (no resume) and closed after.
   const [order]=await owner.client<{after:boolean}[]>`select c.closed_at>=r.finished_at as after from app.ai_change_review c
@@ -438,7 +459,7 @@ describe('ended mandates end their open runs',()=>{
   expect(m.revoked_by).toBe('administrator');
  });
 
- it('the resume tick\'s statement ends runs of an expired mandate, an agent job type off and a stopped tenant, oldest first',async()=>{
+ it('the resume tick\'s statement ends runs of an expired mandate, an agent job type off and a stopped tenant, oldest first, never a woken one',async()=>{
   const gus=await login(w,'Fictional Expired Mandate Grantor'),hal=await login(w,'Fictional Valid Mandate Grantor');
   const [expiredMandate]=await asOwner(w.base.tenantId,tx=>tx<{id:string}[]>`insert into public.teras_mandate(tenant_id,job_type,grantor_user_id,
     grantor_person_id,scope,limits,schedule,notify,valid_from,valid_until,agent_id,company_ids,contracts)
@@ -449,6 +470,8 @@ describe('ended mandates end their open runs',()=>{
   const expiredProposed=await insertRun(w,gus,expiredMandate.id,{state:'proposed',createdAt:ago(120)});
   const expiredWaiting=await waitingRun(w,gus,expiredMandate.id,ago(90));
   const expiredRunning=await insertRun(w,gus,expiredMandate.id,{state:'running',createdAt:ago(100)});
+  // Woken (its card answered), and older than every other: the resume tick's, never the close's.
+  const expiredWoken=await wokenRun(w,gus,expiredMandate.id,ago(300));
   const valid=await waitingRun(w,hal,await grant(w,hal),ago(150));
 
   const keyOff=await world(),kim=await login(keyOff,'Fictional Job Type Off Grantor');
@@ -501,8 +524,9 @@ describe('ended mandates end their open runs',()=>{
    {x:stopped,runId:samWaiting.runId,mandateId:samMandate}]));
   expect(new Set((rest as {tenantId:string}[]).map(e=>e.tenantId)).size).toBe(3);
   for(const id of [expiredWaiting.cardId,kimWaiting.cardId,samWaiting.cardId])expect(await card(id),id).toEqual(CLOSED);
-  expect(await runs([expiredRunning,valid.runId])).toEqual([{state:'running',reason:null,finished:false,waiting:null,resume:false},
-   open('awaiting_human',valid.cardId)]);
+  expect(await runs([expiredRunning,valid.runId,expiredWoken.runId])).toEqual([{state:'running',reason:null,finished:false,waiting:null,resume:false},
+   open('awaiting_human',valid.cardId),{state:'awaiting_human',reason:null,finished:false,waiting:expiredWoken.cardId,resume:true}]);
+  expect(await card(expiredWoken.cardId)).toMatchObject({state:'declined',closed_reason:null});
   expect(await card(valid.cardId)).toEqual(OPEN_CARD);
   expect(await closeEnded(500)).toEqual([]);
  });

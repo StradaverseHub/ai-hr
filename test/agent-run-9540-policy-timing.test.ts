@@ -11,13 +11,19 @@
  *    multi-company and single-company personas: within the ceilings, exactly the rows an independent owner query names;
  *  - as a restricted owner under forced row security, EXPLAIN ANALYZEs the definers' goal statements (Today's page, one
  *    run's goal, the retention delete): InitPlans, never a per-row SubPlan; one tenant only (independent counts);
- *  - in the restricted owner's own session with no tenant (the resume tick), EXPLAIN ANALYZEs the open-run scan of
- *    app.ai_agent_run_close_ended: it sees exactly the proposed and waiting runs of every tenant, through InitPlans.
+ *  - in the restricted owner's own session with no tenant (the resume tick), counts the proposed and waiting runs of
+ *    every tenant it sees, and EXPLAIN ANALYZEs app.ai_agent_run_close_ended's cause-driven page with one tenant stopped:
+ *    that tenant's runs only, through InitPlans;
+ *  - Today's finished part (PR 515 review item 2): with 4 runs of one grantor finished in the last 3 days, then with 600
+ *    more finished before that, the part reads ai_agent_run_grantor_finished, returns the same 4, and reads no more;
+ *  - the tick's close when no mandate has ended (review item 3): the same buffers with 4,200 open runs in three tenants
+ *    as with none, and one statement per idle tick to close plus one to find due runs.
  * Every measurement is printed as a POLICY_TIMING_9540 line. Fictional data only. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
+import {resetAgentTickThrottle,runAgentTick} from '../core/agent-run';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 
@@ -27,10 +33,13 @@ const CASE_TIMEOUT=300_000;
 const RUNS=6000,OTHER_TENANT_RUNS=2000;
 let b:Base,other:Base,fixture:ScaleFixture;
 
-type Plan={'Node Type':string;'Parent Relationship'?:string;Plans?:Plan[]};
+type Plan={'Node Type':string;'Parent Relationship'?:string;'Index Name'?:string;'Actual Rows'?:number;'Shared Hit Blocks'?:number;
+ 'Shared Read Blocks'?:number;Plans?:Plan[]};
 type Explained={plan:Plan;executionMs:number;planningMs:number};
 const nodes=(n:Plan):Plan[]=>[n,...(n.Plans??[]).flatMap(nodes)];
 const round=(n:number)=>Math.round(n*100)/100;
+/** Shared buffers the statement's execution touched (the top node counts its children's), planning excluded. */
+const blocks=(n:Plan)=>(n['Shared Hit Blocks']??0)+(n['Shared Read Blocks']??0);
 function parse(rows:readonly Record<string,unknown>[]):Explained{
  const [result]=rows[0]['QUERY PLAN'] as [{Plan:Plan;'Execution Time':number;'Planning Time':number}];
  return {plan:result.Plan,executionMs:result['Execution Time'],planningMs:result['Planning Time']};
@@ -93,11 +102,11 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
   expect(await counts(other.tenantId)).toEqual({runs:OTHER_TENANT_RUNS,open:OTHER_TENANT_RUNS/2,goals:OTHER_TENANT_RUNS/2});
   const [leaveType]=await owner.client<{name:string}[]>`select name from public.leave_type where id=${b.annualLeaveTypeId}::uuid`;
   const {group,multi,single}=fixture.personas;
-  // Today's order: the open runs first, newest first, then those finished in the last 3 days, newest first. Each persona
-  // has 60 open runs, so the page is ten open ones.
+  // Today's order: the open runs first, newest first, then those finished in the last 3 days, most recently finished
+  // first. Each persona has 60 open runs, so the page is ten open ones.
   const newest=async(grantor:string)=>(await owner.client<{id:string;state:string}[]>`select r.id::text as id,r.state from app.ai_agent_run r
    where r.tenant_id=${b.tenantId}::uuid and r.grantor_user_id=${grantor}::uuid and (r.finished_at is null or r.finished_at>=now()-interval '3 days')
-   order by r.finished_at is null desc,r.created_at desc,r.id desc limit 10`).map(r=>({id:r.id,state:r.state}));
+   order by r.finished_at is null desc,coalesce(r.finished_at,r.created_at) desc,r.id desc limit 10`).map(r=>({id:r.id,state:r.state}));
   const cases:[string,SessionContext][]=[['today group',group],['today multi',multi],['today single',single]];
   for(const [label,ctx] of cases){
    const expected=await newest(ctx.userId!);
@@ -128,6 +137,12 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
    order by created_at desc,id desc limit 1`;
   let measured=0;
   await expect(owner.db.transaction(async tx=>{
+   // The other tenant's stop switch on, for the close's page below (written with the guards off: the fixture has no
+   // administrator session there; rolled back with the rest).
+   await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+   await tx.execute(sql`insert into public.teras_mandate_control(tenant_id,stopped,changed_by_user_id) values(${other.tenantId}::uuid,true,
+    ${other.adminUserId}::uuid) on conflict (tenant_id) do update set stopped=true`);
+   await tx.execute(sql`SET LOCAL session_replication_role = origin`);
    await tx.execute(sql.raw(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`));
    await tx.execute(sql.raw(`GRANT USAGE ON SCHEMA public,app TO ${role}`));
    await tx.execute(sql.raw(`GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app TO ${role}`));
@@ -152,9 +167,9 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
         order by o.created_at desc,o.id desc limit 10)
        union all
        (select f.* from app.ai_agent_run f where f.tenant_id=${t} and f.grantor_user_id=${me}
-         and f.finished_at>=clock_timestamp()-interval '3 days' order by f.created_at desc,f.id desc limit 10)) r
+         and f.finished_at is not null and f.finished_at>=now()-interval '3 days' order by f.finished_at desc,f.id desc limit 10)) r
       left join app.ai_agent_run_goal g on g.tenant_id=r.tenant_id and g.run_id=r.id
-      order by r.finished_at is null desc,r.created_at desc,r.id desc limit 10`],
+      order by r.finished_at is null desc,coalesce(r.finished_at,r.created_at) desc,r.id desc limit 10`],
     ['owner one goal',`select g.goal,g.planner from app.ai_agent_run_goal g where g.tenant_id=${t} and g.run_id='${one.id}'::uuid`],
     ['owner retention delete',`delete from app.ai_agent_run_goal g where g.tenant_id=${t} and g.run_id='${one.id}'::uuid`],
    ] as const;
@@ -173,22 +188,30 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
    expect(session.sessionIsOwner).toBe(true);
    expect(await count('app.ai_agent_run')).toBe(mine.open+theirs.open);
    expect(await count('app.ai_agent_run_goal')).toBe(0);
-   // app.ai_agent_run_close_ended's page: every run here names a mandate that does not exist, so each open run is due.
+   // app.ai_agent_run_close_ended's page, driven from the causes: no agent-skill mandate has expired (the runs here name
+   // none), agent skills are off nowhere, and the other tenant is stopped, so its open runs that wait on no ended card
+   // (all of them here) are due, at most 500, and this tenant's are not read.
    const scan=`select d.tenant_id,array_agg(d.id order by d.id) as runs from (
-     select r.tenant_id,r.id from app.ai_agent_run r
-     left join public.teras_mandate m on m.tenant_id=r.tenant_id and m.id=r.mandate_id
-     left join public.teras_mandate_job_type_enablement k on k.tenant_id=r.tenant_id and k.job_type='agent_skill'
-     left join public.teras_mandate_control c on c.tenant_id=r.tenant_id
-     where r.state in ('proposed','awaiting_human')
-      and (m.id is null or m.revoked_at is not null or clock_timestamp()>=m.valid_until or k.tenant_id is null or not k.enabled
-       or coalesce(c.stopped,false))
-     order by r.created_at,r.tenant_id,r.id limit 500) d
+     select u.tenant_id,u.id from (
+      select o.tenant_id,o.id,o.created_at from public.teras_mandate m
+      cross join lateral (select r.tenant_id,r.id,r.created_at from app.ai_agent_run r
+       where r.tenant_id=m.tenant_id and r.mandate_id=m.id and r.state in ('proposed','awaiting_human') and r.resume_after is null
+       order by r.created_at,r.id limit 500) o
+      where m.job_type='agent_skill' and m.revoked_at is null and m.valid_until<=now()
+      union
+      select o.tenant_id,o.id,o.created_at from (
+       select k.tenant_id from public.teras_mandate_job_type_enablement k where k.job_type='agent_skill' and not k.enabled
+       union
+       select c.tenant_id from public.teras_mandate_control c where c.stopped) e
+      cross join lateral (select r.tenant_id,r.id,r.created_at from app.ai_agent_run r
+       where r.tenant_id=e.tenant_id and r.state in ('proposed','awaiting_human') and r.resume_after is null
+       order by r.tenant_id,r.mandate_id,r.created_at,r.id limit 500) o) u
+     order by u.created_at,u.tenant_id,u.id limit 500) d
     group by d.tenant_id order by d.tenant_id`;
-   perStatement('resume tick open-run page',parse(await tx.execute<Record<string,unknown>>(sql.raw(`explain (analyze, buffers, format json) ${scan}`))));
+   perStatement('resume tick ended-cause page',parse(await tx.execute<Record<string,unknown>>(sql.raw(`explain (analyze, buffers, format json) ${scan}`))));
    measured++;
-   const [page]=await tx.execute<{tenants:number;runs:number}>(sql.raw(`select count(*)::int as tenants,sum(cardinality(p.runs))::int as runs from (${scan}) p`));
-   expect(page.runs).toBe(500);
-   expect(page.tenants).toBeGreaterThanOrEqual(1);
+   const pages=await tx.execute<{tenant:string;runs:number}>(sql.raw(`select p.tenant_id::text as tenant,cardinality(p.runs)::int as runs from (${scan}) p`));
+   expect(pages.map(p=>({tenant:p.tenant,runs:Number(p.runs)}))).toEqual([{tenant:other.tenantId,runs:500}]);
    perStatement('resume tick open runs',parse(await tx.execute<Record<string,unknown>>(sql.raw(
     `explain (analyze, buffers, format json) select count(*) from app.ai_agent_run r where r.state in ('proposed','awaiting_human')`))));
    measured++;
@@ -196,5 +219,124 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
   })).rejects.toBe(rollback);
   expect(measured).toBe(6);
   expect(await counts(b.tenantId)).toEqual(mine);
+ },CASE_TIMEOUT);
+
+ it('Today\'s finished part reads a grantor\'s newest finished runs on its own index and stops at 3 days, however many older ones they have',async()=>{
+  const rollback=new Error('rollback-9540-timing-finished'),grantor=randomUUID();
+  const before=await counts(b.tenantId);
+  let measured=0;
+  await expect(owner.db.transaction(async tx=>{
+   /** Completed runs of the one grantor, each finished `h` hours ago (created an hour before), as the test owner. */
+   const finishedRuns=async(hours:readonly number[])=>(await tx.execute<{id:string;at:number}>(sql`insert into app.ai_agent_run(tenant_id,id,mandate_id,
+     mandate_version,agent_id,grantor_user_id,company_id,skill_key,input_digest,trigger,state,steps_done,ai_generation,operation_key,created_at,
+     updated_at,finished_at)
+    select ${b.tenantId}::uuid,gen_random_uuid(),gen_random_uuid(),1,gen_random_uuid(),${grantor}::uuid,${b.companyId}::uuid,'leave.apply_for_me',
+     encode(sha256(convert_to('finished '||h,'UTF8')),'hex'),'now','completed',2,0,gen_random_uuid(),now()-make_interval(hours=>h+1),
+     now()-make_interval(hours=>h),now()-make_interval(hours=>h)
+    from unnest(${`{${hours.join(',')}}`}::integer[]) h
+    returning id::text as id,extract(epoch from finished_at)::float8 as at`)).map(r=>({id:r.id,at:Number(r.at)}));
+   // The finished part of app.ai_agent_run_today for that grantor, as its definer runs it.
+   const part=`select f.id::text as id from app.ai_agent_run f where f.tenant_id='${b.tenantId}'::uuid and f.grantor_user_id='${grantor}'::uuid
+     and f.finished_at is not null and f.finished_at>=now()-interval '3 days' order by f.finished_at desc,f.id desc limit 10`;
+   const measure=async(label:string,older:number,shown:number)=>{
+    await tx.execute(sql.raw('analyze app.ai_agent_run'));
+    const explained=parse(await tx.execute<Record<string,unknown>>(sql.raw(`explain (analyze, buffers, format json) ${part}`)));
+    const scans=nodes(explained.plan).filter(n=>n['Index Name']==='ai_agent_run_grantor_finished');
+    expect(scans,`${label}: on ai_agent_run_grantor_finished`).toHaveLength(1);
+    // The scan returns the runs finished in the 3 days and stops at the bound: no older run is read.
+    expect(scans[0]['Actual Rows'],label).toBe(shown);
+    const buffers=blocks(explained.plan);
+    held(label,explained,{older,buffers,indexRows:scans[0]['Actual Rows']});
+    measured++;
+    return {buffers,ids:(await tx.execute<{id:string}>(sql.raw(part))).map(r=>r.id)};
+   };
+   const recent=await finishedRuns([1,5,30,60]);
+   // Independent expectation: the four, most recently finished first.
+   const expected=[...recent].sort((x,y)=>y.at-x.at).map(r=>r.id);
+   expect(expected).toHaveLength(4);
+   const few=await measure('today finished part, 4 in 3 days',0,4);
+   expect(few.ids).toEqual(expected);
+   // 600 more, finished from 73 hours to about 300 days ago: all before the 3 days.
+   const older=await finishedRuns(Array.from({length:600},(_,i)=>73+i*12));
+   expect(older).toHaveLength(600);
+   const [count]=await tx.execute<{n:number}>(sql`select count(*)::int as n from app.ai_agent_run where tenant_id=${b.tenantId}::uuid
+    and grantor_user_id=${grantor}::uuid and finished_at is not null`);
+   expect(Number(count.n)).toBe(604);
+   const many=await measure('today finished part, 4 in 3 days and 600 older',600,4);
+   expect(many.ids).toEqual(expected);
+   // The same pages either way (two of slack for where the bound falls in the index).
+   expect(many.buffers).toBeLessThanOrEqual(few.buffers+2);
+   throw rollback;
+  })).rejects.toBe(rollback);
+  expect(measured).toBe(2);
+  expect(await counts(b.tenantId)).toEqual(before);
+ },CASE_TIMEOUT);
+
+ it('the tick\'s close, when no mandate has ended, reads the same with no open runs as with 4,200 in three tenants',async()=>{
+  // A third tenant with 400 runs (200 open), committed like the others.
+  const third=await seedBase();
+  await writeRuns(third,[third.companyId],[randomUUID()],400);
+  await owner.client.unsafe('analyze app.ai_agent_run');
+  const openRuns=RUNS/2+OTHER_TENANT_RUNS/2+200;
+  // One real idle tick: one statement to close (nothing ended), one to find due runs (none woken).
+  let sent=0;
+  const counted=new Proxy(owner.client,{apply(target,self,args){sent++;return Reflect.apply(target,self,args);}});
+  resetAgentTickThrottle();
+  expect(await runAgentTick(counted,{now:()=>Date.now()})).toEqual({ran:true,closed:[],resume:{admitted:[],skipped:[],failed:[],ended:[]}});
+  expect(sent).toBe(2);
+  resetAgentTickThrottle();
+
+  const rollback=new Error('rollback-9540-timing-idle-close');
+  let measured=0;
+  await expect(owner.db.transaction(async tx=>{
+   const open=async()=>(await tx.execute<{runs:number;tenants:number}>(sql`select count(*)::int as runs,count(distinct tenant_id)::int as tenants
+    from app.ai_agent_run where state in ('proposed','awaiting_human')`)).map(r=>({runs:Number(r.runs),tenants:Number(r.tenants)}))[0];
+   // The function's own statement, in the owner's own session (no tenant, no login).
+   const page=`select d.tenant_id,array_agg(d.id order by d.id) as runs from (
+     select u.tenant_id,u.id from (
+      select o.tenant_id,o.id,o.created_at from public.teras_mandate m
+      cross join lateral (select r.tenant_id,r.id,r.created_at from app.ai_agent_run r
+       where r.tenant_id=m.tenant_id and r.mandate_id=m.id and r.state in ('proposed','awaiting_human') and r.resume_after is null
+       order by r.created_at,r.id limit 100) o
+      where m.job_type='agent_skill' and m.revoked_at is null and m.valid_until<=now()
+      union
+      select o.tenant_id,o.id,o.created_at from (
+       select k.tenant_id from public.teras_mandate_job_type_enablement k where k.job_type='agent_skill' and not k.enabled
+       union
+       select c.tenant_id from public.teras_mandate_control c where c.stopped) e
+      cross join lateral (select r.tenant_id,r.id,r.created_at from app.ai_agent_run r
+       where r.tenant_id=e.tenant_id and r.state in ('proposed','awaiting_human') and r.resume_after is null
+       order by r.tenant_id,r.mandate_id,r.created_at,r.id limit 100) o) u
+     order by u.created_at,u.tenant_id,u.id limit 100) d
+    group by d.tenant_id order by d.tenant_id`;
+   const idle=async(label:string,runs:number)=>{
+    await tx.execute(sql`select set_config('app.tenant_id','',true),set_config('app.user_id','',true)`);
+    const statement=parse(await tx.execute<Record<string,unknown>>(sql.raw(`explain (analyze, buffers, format json) ${page}`)));
+    held(label+' (page)',statement,{openRuns:runs,buffers:blocks(statement.plan)});
+    // The whole function: planned once in this session first, then measured; it ends nothing.
+    await tx.execute(sql`select app.ai_agent_run_close_ended(100)`);
+    const call=parse(await tx.execute<Record<string,unknown>>(sql.raw('explain (analyze, buffers, format json) select app.ai_agent_run_close_ended(100)')));
+    held(label+' (function)',call,{openRuns:runs,buffers:blocks(call.plan)});
+    const [answer]=await tx.execute<{v:unknown}>(sql`select app.ai_agent_run_close_ended(100) as v`);
+    expect(answer.v,label).toEqual([]);
+    measured++;
+    return {page:blocks(statement.plan),call:blocks(call.plan)};
+   };
+   expect(await open()).toEqual({runs:openRuns,tenants:3});
+   const many=await idle('close idle, 4,200 open runs in 3 tenants',openRuns);
+   // No open run at all (removed with the guards off, rolled back with the rest).
+   await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+   await tx.execute(sql`delete from app.ai_agent_run_goal`);
+   await tx.execute(sql`delete from app.ai_agent_run where state in ('proposed','awaiting_human')`);
+   await tx.execute(sql`SET LOCAL session_replication_role = origin`);
+   expect(await open()).toEqual({runs:0,tenants:0});
+   const none=await idle('close idle, no open runs',0);
+   // The same: the close reads its causes, never the open runs (a scan of them would read thousands of pages here).
+   expect(many.page).toBe(none.page);
+   expect(many.call).toBeLessThanOrEqual(none.call+2);
+   expect(many.call).toBeLessThanOrEqual(200);
+   throw rollback;
+  })).rejects.toBe(rollback);
+  expect(measured).toBe(2);
  },CASE_TIMEOUT);
 });

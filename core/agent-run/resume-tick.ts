@@ -2,13 +2,14 @@
  * brief item 6).
  *
  * runAgentTick, at most once every 10 seconds per process, where the default lane is served (core/worker-lane-loop.ts):
- *  1. app.ai_agent_run_close_ended (9540), in the owner's own session: the open runs whose mandate has ended without a
- *     change to its row (expired, agent skills turned off, the tenant's stop switch on) or with one (revoked, its agent
- *     retired: normally already ended by 9540's triggers) end refused `mandate_ended` and their cards close. Each ended
- *     run's outcome summary is then written as its tenant's agent principal, as the S4 follow-up writes one for a run
- *     whose grantor no longer resolves (./admit.ts writeEndedRunSummaries);
+ *  1. app.ai_agent_run_close_ended (9540), in the owner's own session: the open runs that wait on no ended card and
+ *     whose mandate has ended without a change to its row (expired, agent skills turned off, the tenant's stop switch
+ *     on; revocation and retirement end theirs in their own transaction, 9540's triggers) end refused `mandate_ended`
+ *     and their cards close, read from those causes, never from every open run. Each ended run's outcome summary is then
+ *     written as its tenant's agent principal, as the S4 follow-up writes one for a run whose grantor no longer resolves
+ *     (./admit.ts writeEndedRunSummaries). A failure here is logged and never stops step 2;
  *  2. runAgentResumeTick(owner, grantorSession, 50) (./admit.ts): each woken run is admitted again under its grantor's
- *     current session.
+ *     current session; a woken run whose mandate has since ended ends by the card it waited on (./runner.ts).
  *
  * grantorSession builds the grantor's session the way bulkJobContext builds a job creator's: the login's current
  * principal (app.principal: tenant, person, role grants), refused when the login is blocked or archived
@@ -89,7 +90,10 @@ export async function runAgentTick(owner:postgres.Sql,options:AgentTickOptions={
   return Object.freeze({ran:false,closed:Object.freeze([]),resume:null});
  // Taken before the work, so a tick that fails is not retried in a tight loop.
  lastTickAt=now;
- const closed=await closeEndedAgentRuns(owner);
+ // The close never holds up the resume: woken runs (a grantor's confirmed card among them) still go on.
+ let closed:readonly string[]=Object.freeze([]);
+ try{closed=await closeEndedAgentRuns(owner);}
+ catch(error){console.warn('[agent-run] ended runs not closed',{code:pgCode(error)});}
  const resume=await runAgentResumeTick(owner,options.sessionFor??grantorSession,AGENT_TICK_RESUME_LIMIT);
  return Object.freeze({ran:true,closed,resume});
 }

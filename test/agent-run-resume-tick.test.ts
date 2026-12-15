@@ -37,10 +37,34 @@ describe('the agent tick\'s throttle',()=>{
   expect(sent).toHaveLength(6);
  });
  it('counts a failed tick, so a fault is not retried in a tight loop',async()=>{
+  const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
   const {owner,sent}=fakeOwner(()=>{throw Object.assign(new Error('Fictional connection lost'),{code:'57P01'});});
   await expect(runAgentTick(owner,{now:()=>2_000_000})).rejects.toThrow(/Fictional connection lost/);
   expect(await runAgentTick(owner,{now:()=>2_000_001})).toEqual({ran:false,closed:[],resume:null});
-  expect(sent).toHaveLength(1);
+  // The close's fault is logged and the resume scan still runs (and fails the same way).
+  expect(sent).toHaveLength(2);
+  expect(warn).toHaveBeenCalledWith('[agent-run] ended runs not closed',{code:'57P01'});
+ });
+ it('resumes the woken runs when closing ended runs fails: the close is logged by its code and never stops the resume',async()=>{
+  const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+  const {owner,sent}=fakeOwner(text=>{
+   if(text.startsWith('select app.ai_agent_run_close_ended('))throw Object.assign(new Error('Fictional close fault'),{code:'40P01'});
+   return [];
+  });
+  expect(await runAgentTick(owner,{now:()=>3_000_000})).toEqual({ran:true,closed:[],resume:{admitted:[],skipped:[],failed:[],ended:[]}});
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toMatch(/^select app\.ai_agent_run_close_ended\(\$::integer\) as v$/);
+  expect(sent[1]).toMatch(/from app\.ai_agent_run_resume_due\(\$\)$/);
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(warn).toHaveBeenCalledWith('[agent-run] ended runs not closed',{code:'40P01'});
+  // The fault's message (which may carry data) is never logged.
+  expect(JSON.stringify(warn.mock.calls)).not.toContain('Fictional close fault');
+  // A thrown non-database value is logged as unknown.
+  resetAgentTickThrottle();
+  const odd=fakeOwner(text=>{if(text.startsWith('select app.ai_agent_run_close_ended('))throw 'Fictional odd fault';return [];});
+  expect((await runAgentTick(odd.owner,{now:()=>3_100_000})).ran).toBe(true);
+  expect(odd.sent).toHaveLength(2);
+  expect(warn).toHaveBeenLastCalledWith('[agent-run] ended runs not closed',{code:'unknown'});
  });
  it('tells the worker loop it worked only when it ended or admitted a run',async()=>{
   const {owner,sent}=fakeOwner();
