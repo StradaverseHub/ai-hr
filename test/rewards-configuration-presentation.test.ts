@@ -10,7 +10,7 @@ import * as s from '../db/schema';
 import {withModulePresentationRead} from '../core/module-presentation-read';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {cancelRewardReview,emptyRewardCalendar,listRewardReviewStatus,listRewardUnits,observeRewardPlanLandingAccess,rewardConfigurationListView,rewardCoverageForUnits,saveRewardCalendar,type RewardConfigurationFilters} from '../packs/rewards/service';
 import {rewardUnitCoverage} from '../packs/rewards/coverage';
 import {rewardWholeGroupSetupCompanies,saveRewardGroupRole} from '../packs/rewards/group-roles';
@@ -25,8 +25,11 @@ import {legacyRewardConfigurationListTx} from './helpers/rewards-configuration-l
 import {observeNativeRead} from './helpers/native-read-observer';
 import {grantRewardsToContext,keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
-beforeAll(migrateTestDb);beforeEach(resetDb);afterEach(()=>vi.restoreAllMocks());afterAll(closeAll);
-const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
+// One HR day per case, read once from the HR date owner (test/helpers/pinned-hr-day.ts): the list reads
+// todayInKualaLumpur() when called, so a day captured at module load is a day behind it after Kuala Lumpur midnight.
+const hrDay=createPinnedHrDay();
+let today:string,year:number;
+beforeAll(migrateTestDb);beforeEach(()=>{today=hrDay.pin();year=Number(today.slice(0,4));});beforeEach(resetDb);afterEach(()=>{vi.restoreAllMocks();hrDay.release();});afterAll(closeAll);
 async function fixture(){
  const b=await seedBase();await setModule(b.tenantId,'rewards','active');
  const [person]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:'Fictional snapshot operator',primaryEmail:randomUUID()+'@example.invalid'}).returning();

@@ -7,7 +7,7 @@ import {previewRewardAccessChange, saveRewardAccessChange, setRewardMember} from
  * Every service call runs through withTenant as the app role (ai_hr_app, NOBYPASSRLS); direct RLS probes too.
  */
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { createTranslator } from 'next-intl';
 import { withTenant, type SessionContext } from '../db/client';
@@ -19,13 +19,19 @@ import { createBatch, setPayrollInput } from '../packs/payroll/service';
 import { canPostRewardUnit, createRewardUnit, decideRewardUnit, getRewardCalendar, getRewardUnit, listRewardReviewStatus, postRewardUnit, rewardApprovalsBoard, rewardDueWording, saveRewardCalendar, saveRewardEntry, saveRewardPolicy, sendReadyRewardUnits, emptyRewardCalendar } from '../packs/rewards/service';
 import { defaultPolicy, emptyFacts, type RewardRole } from '../packs/rewards/model';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
-import { todayInKualaLumpur } from '../lib/hr-date';
+import { timeInKualaLumpur, todayInKualaLumpur } from '../lib/hr-date';
+import { addCalendarDays } from '../lib/hr-date-calendar';
 import en from '../messages/en.json';
 import { keepCarriedRewardsAdmin } from './helpers/rewards-owner';
+import { createPinnedHrDay } from './helpers/pinned-hr-day';
 
 beforeAll(migrateRewardMembershipFixture);
-const today = todayInKualaLumpur(), year = Number(today.slice(0, 4));
-const shift = (days: number) => new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+// One HR day per case, read once from the HR date owner (test/helpers/pinned-hr-day.ts). The board reads
+// todayInKualaLumpur() when it is called; a day captured at module load drifted a whole day from it when a
+// gate crossed Kuala Lumpur midnight (16:00 UTC) between load and assertion (gate 49325417118).
+const hrDay = createPinnedHrDay(), shift = hrDay.day;
+let today: string, year: number;
+afterEach(() => hrDay.release());
 type Seat = Exclude<RewardRole, 'gr'> | 'grOnly' | 'payrollOnly';
 const OK = 'Reviewed recommendations';
 
@@ -71,6 +77,7 @@ describe('Rewards approvals board, posting authority and reward calendar', () =>
   const decisions = async (id: string) => owner.db.select().from(schema.rewardDecision).where(eq(schema.rewardDecision.unitId, id)).orderBy(asc(schema.rewardDecision.createdAt), asc(schema.rewardDecision.id));
 
   beforeEach(async () => {
+    today = hrDay.pin(); year = Number(today.slice(0, 4));
     await resetDb(); b = await seedBase(); await setModule(b.tenantId, 'rewards', 'active'); admin = await entitledCtx(b);
     const ap = await person('admin');
     await owner.db.update(schema.appUser).set({ personId: ap.id }).where(eq(schema.appUser.id, admin.userId!));
@@ -403,6 +410,24 @@ describe('Rewards approvals board, posting authority and reward calendar', () =>
       const t = createTranslator({ locale: 'en', messages: { rewards: { board: en.rewards.board } }, namespace: 'rewards.board' });
       const say = (d: number) => { const w = rewardDueWording(d); return t(w.key, { days: w.days }); };
       expect([say(0), say(-1), say(-3), say(1), say(4)]).toEqual(['today', '1 day overdue', '3 days overdue', 'tomorrow', 'in 4 days']);
+    });
+    it('keeps one HR day for a case started a second before Kuala Lumpur midnight; Due itself moves at that midnight', async () => {
+      // Gate 49325417118 captured the day at load and read the board after 16:00 UTC, already the next Kuala
+      // Lumpur day. Started at 15:59:59 UTC, a case is pinned to its HR day's noon, twelve hours from midnight.
+      const day = hrDay.pin(new Date(`${today}T15:59:59Z`));
+      expect([day, timeInKualaLumpur()]).toEqual([today, '12:00']);
+      const id = await unit('MIDNIGHT', [{ salary: 5000 }]);
+      await submit(id);
+      await saveRewardCalendar(actors.grOnly!, id, 0, { ...emptyRewardCalendar(), due: { ...emptyRewardCalendar().due, bg: day } });
+      const row = async () => (await rewardApprovalsBoard(actors.bg!, [b.companyId])).find(r => r.id === id)!;
+      vi.setSystemTime(Date.now() + 2_000);
+      expect(todayInKualaLumpur()).toBe(day);
+      expect(await row()).toMatchObject({ due: day, daysUntilDue: 0 });
+      // The same two seconds on the unpinned wall clock reach 16:00:01 UTC: the board rightly answers for the
+      // next day, and an expectation built on the earlier day fails exactly as the gate did (0 expected, -1 read).
+      vi.setSystemTime(new Date(`${today}T16:00:01Z`));
+      expect(todayInKualaLumpur()).toBe(addCalendarDays(day, 1));
+      expect(await row()).toMatchObject({ due: day, daysUntilDue: -1 });
     });
     it('lets Group Rewards and an HR administrator write; refuses other seats, outsiders and stale forms', async () => {
       const id = await unit('CAL', [{ salary: 5000 }]);
