@@ -20,6 +20,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {verifyProposal,type Proposal} from '../core/proposals/proposal';
 import {leaveApplyCardHint,leaveApplyReviewPackets,prepareLeaveApplyProposal} from '../core/proposals/leave-apply';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {bookableWeekdays} from './helpers/leave-year-days';
 
 let base:Base,applicant:{uid:string;employmentId:string;personId:string},colleague:{uid:string;employmentId:string;personId:string},date:string;
 const humanText={reason:'Fictional proposal round-trip reason',employeeRemark:'Fictional proposal round-trip remark'};
@@ -36,8 +37,9 @@ beforeEach(async()=>{
  vi.stubEnv('TERAS_PROPOSAL_SECRET','fictional-proposal-signing-secret-0123456789abcdef');
  await resetDb();base=await seedBase();await setModule(base.tenantId,'assistant','active');
  applicant=await hire('Fictional Proposal Applicant');colleague=await hire('Fictional Proposal Colleague');
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));
- date=next.toISOString().slice(0,10);
+ // Not before today, which the own-leave candidate refuses: the next weekday, or today on the leave year's last weekday,
+ // when the next is next year's and an employee may not apply for it (LeaveYearNotOpenError).
+ date=bookableWeekdays(1,{fromToday:true})[0];
  browser.selected=applicant.uid;browser.locale='en';vi.stubEnv('DEV_USER_ID',base.adminUserId);
 });
 /** The review page's own POST, as the selected cookie login. */

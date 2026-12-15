@@ -104,6 +104,7 @@ import {readToilRequestModuleActionChoices} from '../../core/assistant-actions/m
 import {myEmployment,employeeDetail} from '../../core/read';
 import {resolveEntitlementsTx} from '../../core/entitlements';
 import {setToilPolicy,submitReplacementLeaveRequest,decideReplacementLeaveRequestTx,applyLeaveAdjustmentBatchTx,grantLeaveCreditRowsTx,requestLeave,cancelOwnLeaveTx,editLeaveRequestTx} from '../../packs/leave/service';
+import {bookableWeekdays} from './leave-year-days';
 import {claimDecisionReviews,attendanceDecisionReviews,toilDecisionReviews,readClaimDecisionChoices,readAttendanceDecisionChoices,readToilDecisionChoices} from '../../core/assistant-actions/assigned-decision-review-store';
 import {leaveCancellationReviews,leaveEditReviews,readLeaveChangeChoices} from '../../core/assistant-actions/leave-change-review-store';
 import {compensationMaintenanceReviews,readCompensationMaintenanceChoices} from '../../core/assistant-actions/compensation-maintenance-review-store';
@@ -279,8 +280,12 @@ async function pendingClaim(w:World,h:Home):Promise<Item>{
  const claim=await submitClaim(await h.session(),{employmentId:h.person.employmentId,claimTypeId:typeId,amount:42.5,incurredOn:todayInKualaLumpur(),description:'Fictional taxi fare'});
  return itemOf(h,claim.id);
 }
-/** The next n weekdays after today (HR date owner). */
-function weekdays(n:number){const out:string[]=[],next=new Date(todayInKualaLumpur()+'T00:00:00Z');while(out.length<n){next.setUTCDate(next.getUTCDate()+1);if(![0,6].includes(next.getUTCDay()))out.push(next.toISOString().slice(0,10));}return out;}
+/** n adjacent weekdays of today's leave year, in date order, which the home subject may apply for and edit to: the next
+ * n, or today and before in the leave year's last days, when the next are next year's (LeaveYearNotOpenError). */
+const weekdays=(n:number)=>bookableWeekdays(n).sort();
+/** The day the leave.apply probe applies for: not before today, which the own-leave candidate refuses; the next weekday,
+ * or today on the leave year's last weekday. */
+const ownLeaveDay=()=>bookableWeekdays(1,{fromToday:true})[0];
 /** One plain pending full-day leave request of the home subject's, applied on their own leave screen path. */
 async function pendingLeave(_w:World,h:Home):Promise<Item>{
  await owner.db.insert(schema.leaveLedger).values({tenantId:h.base.tenantId,employmentId:h.person.employmentId,leaveTypeId:h.base.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});
@@ -443,7 +448,7 @@ const ADAPTERS:Record<ProbedActionId,Adapter>={
   },human:item=>({action:'rewards.post',contractVersion:1,unitId:item.subjectId,revision:item.revision,batchId:item.batchId,confirmWholeApprovedUnit:true}),offered:async(who,item)=>listed(await readRewardsPostModuleActionChoices(who),'units','unitId',item.subjectId),screen:(_tx,who,item)=>rewards.postRewardUnit(who,item.subjectId,item.revision!,item.batchId)},
  'leave.apply':{family:'own',screenAdmits:ownEmploymentScreen,
   store:{prepare:async(who,input)=>{const h=input as ReturnType<typeof leaveNomination>;const r=await withTenant(who,tx=>prepareOwnLeaveReviewTx(tx,who,h,{employmentId:h.employmentId,leaveTypeId:h.leaveTypeId},{reason:'Fictional parity leave reason'},'en'));if(r.kind!=='prepared')throw Error('No native leave candidate');return r;},confirm:(who,p)=>confirmOwnLeaveReview(who,{contractVersion:1,...p},'en')},
-  async create(_w,h){await owner.db.insert(schema.leaveLedger).values({tenantId:h.base.tenantId,employmentId:h.person.employmentId,leaveTypeId:h.base.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});return itemOf(h,h.person.employmentId,{date:weekdays(1)[0]});},human:leaveNomination,
+  async create(_w,h){await owner.db.insert(schema.leaveLedger).values({tenantId:h.base.tenantId,employmentId:h.person.employmentId,leaveTypeId:h.base.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});return itemOf(h,h.person.employmentId,{date:ownLeaveDay()});},human:leaveNomination,
   offered:async(who,item)=>(await withTenant(who,tx=>readOwnLeaveCandidateTx(tx,who,leaveNomination(item),{employmentId:item.employmentId,leaveTypeId:item.leaveTypeId},{reason:'Fictional parity leave reason'},'en'))).kind==='candidate',
   screen:(tx,who,item)=>requestLeave(who,{employmentId:item.employmentId,leaveTypeId:item.leaveTypeId,startDate:item.date!,endDate:item.date!,durationType:'full_day',reason:'Fictional parity leave reason'},tx)},
  'ess.profile.request':{family:'own',screenAdmits:ownEmploymentScreen,store:packetStore('ess.profile.request',prepareProfileModuleActionReview,confirmProfileModuleActionReview),

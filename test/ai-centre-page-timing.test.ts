@@ -24,6 +24,7 @@ import type {SessionContext} from '../db/client';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {requestLeave} from '../packs/leave/service';
+import {bookableWeekdays} from './helpers/leave-year-days';
 import {viewerIdentity} from '../lib/viewer';
 import {canConfigureAccess} from '../core/access-configuration-editor';
 import {workforceViewScope} from '../core/workforce-access';
@@ -184,8 +185,9 @@ beforeEach(async()=>{
  for(const name of ['Fictional Page Applicant One','Fictional Page Applicant Two']){
   const applicant=await hire(b,name,'employee');
   await setReportingLine(adminCtx(b),{subordinateEmploymentId:applicant.employmentId,managerEmploymentId:admin.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
-  const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));
-  await requestLeave(applicant.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:next.toISOString().slice(0,10),endDate:next.toISOString().slice(0,10),durationType:'full_day',reason:'Fictional page timing'});
+  // The next weekday, or today on the leave year's last weekday: an employee may not apply for next year's (LeaveYearNotOpenError).
+  const [day]=bookableWeekdays(1);
+  await requestLeave(applicant.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day,durationType:'full_day',reason:'Fictional page timing'});
  }
 });
 

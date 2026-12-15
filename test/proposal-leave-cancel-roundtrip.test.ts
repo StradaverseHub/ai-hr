@@ -24,6 +24,7 @@ import {getSession} from '../lib/session';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee} from '../core/org';
 import {decideLeave,requestLeave} from '../packs/leave/service';
+import {giveBackWeekdays} from './helpers/leave-year-days';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {verifyProposal,type Proposal} from '../core/proposals/proposal';
 import {leaveCancelReviewPackets,prepareLeaveCancelProposal} from '../core/proposals/leave-cancel';
@@ -45,16 +46,19 @@ beforeEach(async()=>{
  vi.stubEnv('TERAS_PROPOSAL_SECRET','fictional-proposal-signing-secret-0123456789abcdef');
  await resetDb();base=await seedBase();await setModule(base.tenantId,'assistant','active');
  person=await hire('Fictional Cancel Proposal Person');colleague=await hire('Fictional Cancel Proposal Colleague');
- weekdays=[];const next=new Date(todayInKualaLumpur()+'T00:00:00Z');while(weekdays.length<6){next.setUTCDate(next.getUTCDate()+1);if(![0,6].includes(next.getUTCDay()))weekdays.push(next.toISOString().slice(0,10));}
+ // The next six weekdays: a give-back day must lie after today. In the leave year's last days some are next year's,
+ // which an employee may not apply for (LeaveYearNotOpenError), so the administrator books the person's requests on
+ // every date (./helpers/leave-year-days).
+ weekdays=giveBackWeekdays(6);
  browser.selected=person.uid;browser.redirects=[];vi.stubEnv('DEV_USER_ID',person.uid);
 });
 const caller=()=>getSession();
 /** The review command's own POST, as the selected cookie login. */
 async function post(packet:unknown){const response=await handleConfiguredModuleActionBrowserCommand(new Request('https://fixture.test/api/assistant/module-actions',
  {method:'POST',headers:{origin:'https://fixture.test','content-type':'application/json'},body:JSON.stringify(packet)}));return{status:response.status,body:await response.json() as Record<string,any>};}
-async function pendingRequest(date=weekdays[3]){return (await requestLeave(await caller(),{employmentId:person.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional pending reason'})).leaveRequestId;}
+async function pendingRequest(date=weekdays[3]){return (await requestLeave(adminCtx(base),{employmentId:person.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional pending reason'})).leaveRequestId;}
 async function approvedRequest(){
- const id=(await requestLeave(await caller(),{employmentId:person.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:weekdays[2],endDate:weekdays[4],durationType:'full_day',reason:'Fictional approved reason'})).leaveRequestId;
+ const id=(await requestLeave(adminCtx(base),{employmentId:person.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:weekdays[2],endDate:weekdays[4],durationType:'full_day',reason:'Fictional approved reason'})).leaveRequestId;
  await decideLeave(adminCtx(base),{leaveRequestId:id,decision:'approved'});return id;
 }
 async function status(id:string){const [row]=await owner.db.select({status:schema.leaveRequest.status}).from(schema.leaveRequest).where(eq(schema.leaveRequest.id,id));return row.status;}

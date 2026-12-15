@@ -20,6 +20,7 @@ import {getSession} from '../../lib/session';
 import {grantAssistant} from '../../core/assistant-grant';
 import {hireEmployee,setReportingLine} from '../../core/org';
 import {cancelOwnLeave,requestLeave} from '../../packs/leave/service';
+import {bookableWeekdays} from '../helpers/leave-year-days';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {asksToApprove,prepareSuggestedProposal} from '../../core/proposals/suggested';
 import {decisionNoMatch} from '../../core/proposals/assigned-decide';
@@ -38,7 +39,6 @@ async function hire(name:string):Promise<Hired>{
  return{uid,employmentId:hired.employmentId,personId:hired.personId};
 }
 const login=(who:Hired)=>{browser.selected=who.uid;vi.stubEnv('DEV_USER_ID',who.uid);return getSession();};
-const nextWorkday=(from:string)=>{const day=new Date(from+'T00:00:00Z');do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));return day.toISOString().slice(0,10);};
 beforeEach(async()=>{
  vi.stubEnv('NODE_ENV','development');vi.stubEnv('REAL_AUTH','false');
  vi.stubEnv('AI_CONFIG_SECRET','fictional-review-choice-key-123456789');
@@ -46,7 +46,9 @@ beforeEach(async()=>{
  await resetDb();base=await seedBase();await setModule(base.tenantId,'assistant','active');
  first=await hire('Fictional Choice Applicant One');second=await hire('Fictional Choice Applicant Two');manager=await hire('Fictional Choice Manager');
  for(const who of [first,second])await setReportingLine(adminCtx(base),{subordinateEmploymentId:who.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- const date=nextWorkday(todayInKualaLumpur());laterDate=nextWorkday(date);
+ // Two days of today's leave year, the earlier first ("number 2" is the later one): the next two weekdays, or today and
+ // before on the leave year's last days, when the next are next year's and an employee may not apply for them.
+ const days=bookableWeekdays(2).sort(),date=days[0];laterDate=days[1];
  firstId=(await requestLeave(await login(first),{employmentId:first.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional reason one'})).leaveRequestId;
  secondId=(await requestLeave(await login(second),{employmentId:second.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:laterDate,endDate:laterDate,durationType:'full_day',reason:'Fictional reason two'})).leaveRequestId;
 });

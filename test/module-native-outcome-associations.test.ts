@@ -16,6 +16,7 @@ import {readVerifiedNativeOutcomeAssociationTx,recordVerifiedNativeOutcomeAssoci
 import {boundNativeOutcomeTransactionTx} from '../core/module-native-outcome-bounds';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {bookableWeekdays} from './helpers/leave-year-days';
 let base:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllEnvs();});
@@ -30,8 +31,10 @@ async function fixture(asAdmin=false){
  return{admin,mine:await make(),peer:await make()};
 }
 function nominationFor(f:Awaited<ReturnType<typeof fixture>>){
- const date=new Date(todayInKualaLumpur()+'T00:00:00Z');do{date.setUTCDate(date.getUTCDate()+1);}while([0,6].includes(date.getUTCDay()));
- return{action:'leave.apply' as const,contractVersion:1 as const,employmentId:f.mine.subject.employmentId,leaveTypeId:base.annualLeaveTypeId,date:date.toISOString().slice(0,10),durationType:'full_day' as const};
+ // Not before today, which the own-leave candidate refuses: the next weekday, or today on the leave year's last weekday,
+ // when the next is next year's and an employee may not apply for it (LeaveYearNotOpenError).
+ const [date]=bookableWeekdays(1,{fromToday:true});
+ return{action:'leave.apply' as const,contractVersion:1 as const,employmentId:f.mine.subject.employmentId,leaveTypeId:base.annualLeaveTypeId,date,durationType:'full_day' as const};
 }
 async function preparation(f:Awaited<ReturnType<typeof fixture>>){
  const job=await runGovernedModuleReadPlan(f.mine.ctx,{version:1,modules:['leave']},{nonce:randomUUID()});
