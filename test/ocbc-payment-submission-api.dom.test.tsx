@@ -19,6 +19,9 @@ vi.mock('../app/payroll/payment-submission/registry', () => ({ submissionFormat:
   'my.ocbc.socso': { available: true, transport: 'bank-post', periodKind: 'month', testIndicator: true },
   'my.ocbc.lhdn': { available: true, transport: 'bank-post', periodKind: 'month', testIndicator: false },
   'my.ocbc.zakat': { available: true, transport: 'bank-post', periodKind: 'month', testIndicator: false },
+  // 6b7f4edf — two Alliance Excel formats, as the real registry lists them.
+  'my.alliance.kwsp_excel': { available: true, transport: 'bank-post', periodKind: 'month', testIndicator: false },
+  'my.alliance.salary_bp_excel': { available: true, transport: 'bank-post', periodKind: 'month-cycle', testIndicator: false },
 } as Record<string, unknown>)[id] }));
 import { GET, POST } from '../app/payroll/payment-submission/bank-file/route';
 import { GET as governmentDownload } from '../app/payroll/payment-submission/download/route';
