@@ -11,7 +11,7 @@ import {createAiDeliveryFixtureContext,aiDeliveryFixturePhase as phase} from '..
 import {populateAiDeliveryWorkforce} from '../scripts/fixtures/ai-delivery-workforce';
 import {populateAiDeliveryFinancial,finalizeAiDeliveryFinancial} from '../scripts/fixtures/ai-delivery-financial';
 import {populateAiDeliveryPlatform} from '../scripts/fixtures/ai-delivery-platform';
-import {aiDeliveryFixtureCalendar} from '../scripts/fixtures/ai-delivery-fixture-context';
+import {aiDeliveryFixtureCalendar,aiDeliveryLeaveDays} from '../scripts/fixtures/ai-delivery-fixture-context';
 import {migrateTestDb,resetDb,owner,closeAll} from './harness';
 beforeAll(migrateTestDb);beforeEach(resetDb);afterAll(closeAll);
 describe('actual complete AI browser native prerequisite composition',()=>{
@@ -25,6 +25,13 @@ describe('actual complete AI browser native prerequisite composition',()=>{
    ['2028-03-01','2028-02-28','2028-02-27','2028-01'],
    ['2026-11-09','2026-11-07','2026-11-08','2026-10'],
   ])expect(aiDeliveryFixtureCalendar(today)).toEqual({correctionDate,workedDate,releasedPeriod});
+  // Leave is tried only inside today's leave year: requestLeave refuses an employee next year's dates until it opens.
+  const june=aiDeliveryLeaveDays('2026-06-01',7);
+  expect([june.length,june[0],june[30]]).toEqual([31,'2026-06-09','2026-07-09']);
+  expect(aiDeliveryLeaveDays('2026-12-15',14)).toEqual(['2026-12-30','2026-12-31','2026-12-16','2026-12-17','2026-12-18','2026-12-19','2026-12-20',
+   '2026-12-21','2026-12-22','2026-12-23','2026-12-24','2026-12-25','2026-12-26','2026-12-27','2026-12-28','2026-12-29','2026-12-15']);
+  expect(aiDeliveryLeaveDays('2026-12-30',0)).toEqual(['2026-12-31','2026-12-30']);
+  expect(aiDeliveryLeaveDays('2026-12-31',7)).toEqual(['2026-12-31']);
   const c=await phase('factory normal provision and actors',()=>createAiDeliveryFixtureContext(owner));
   const workforce=await phase('canonical Workforce prerequisites',()=>populateAiDeliveryWorkforce(c));
   const financial=await phase('canonical Financial prerequisites',()=>populateAiDeliveryFinancial(c));

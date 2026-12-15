@@ -23,7 +23,8 @@ describe('System Labels Excel download controls',()=>{
   expect(fetchMock).toHaveBeenCalledWith('/admin/settings/system-labels/current-data?kind=religion&inactive=1',{cache:'no-store'});
   reject(new Error('private database credentials must not reach the screen'));
   await waitFor(()=>expect(screen.getByRole('alert').textContent).toBe(en.systemLabelExchange.failed));
-  expect(screen.getByRole('button',{name:'Export'}).hasAttribute('disabled')).toBe(false);
+  // The alert is set after the await, outside the transition, so it can commit a render before pending clears; wait for the reset.
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Export'}).hasAttribute('disabled')).toBe(false));
   expect(screen.queryByText(/credentials/)).toBeNull();
  });
  it('shows the server\'s stated refusal instead of a bare failure',async()=>{
@@ -32,7 +33,7 @@ describe('System Labels Excel download controls',()=>{
   render(<NextIntlClientProvider locale="en" messages={en}><SystemLabelExportButton kind="position"/></NextIntlClientProvider>);
   await userEvent.click(screen.getByRole('button',{name:'Export'}));
   await waitFor(()=>expect(screen.getByRole('alert').textContent).toBe('The selected lists exceed 7000 rows. Narrow the companies or lists.'));
-  expect(screen.getByRole('button',{name:'Export'}).hasAttribute('disabled')).toBe(false);
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Export'}).hasAttribute('disabled')).toBe(false));
  });
  it('refuses an HTML sign-in response instead of downloading it as an Excel file',async()=>{
   fetchMock.mockResolvedValue({ok:true,headers:new Headers({'Content-Type':'text/html'}),blob:vi.fn()});

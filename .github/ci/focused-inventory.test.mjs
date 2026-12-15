@@ -42,6 +42,26 @@ test('Gate 49342112531: the message-key sweeps join when a catalog, its loaders,
     for (const file of messageSweeps) assert.ok(!files.includes(file), file + ' ' + JSON.stringify(changed));
   }
 });
+const f9b437f4Sweeps = {
+  aiCentre: 'test/review/review-ui-ai-centre-i18n-completeness.dom.test.tsx',
+  profileDates: 'test/r422-profile-dates.test.ts',
+  salaryLoop: 'test/payroll-cycle-loops.test.ts',
+};
+test('Gate 49451375100: the AI Centre catalogue, r422 profile-date and Salary-loop sweeps join on their own paths', () => {
+  const withSweeps = [...tracked, ...Object.values(f9b437f4Sweeps), 'test/review/review-ui-other.dom.test.tsx'];
+  const joins = (changed, file) => inventorySelection(withSweeps, [], changed).files.includes(file);
+  for (const changed of [null, ['messages/ai-centre/en.json'], ['messages/ms.json'], ['i18n/catalogs.ts']]) assert.ok(joins(changed, f9b437f4Sweeps.aiCentre), JSON.stringify(changed));
+  for (const changed of [null, ['components/socso-eis-fields.tsx'], ['components/family-identity-dates.tsx'], ['components/ui/date-field.tsx'],
+    ['app/admin/personnel/[employmentId]/page.tsx'], ['lib/date-display.ts'], ['lib/personnel-field-registry.ts']]) assert.ok(joins(changed, f9b437f4Sweeps.profileDates), JSON.stringify(changed));
+  for (const changed of [null, ['core/payroll-anomaly-detectors.ts'], ['core/payroll-anomaly.ts'], ['core/loops/salary-payroll.ts']]) assert.ok(joins(changed, f9b437f4Sweeps.salaryLoop), JSON.stringify(changed));
+  for (const changed of [['app/admin/x/page.tsx'], ['components/assistant/checkin-scheduling-panel.tsx'], ['core/payroll.ts'], ['core/loops/leave.ts']]) {
+    for (const file of Object.values(f9b437f4Sweeps)) assert.ok(!joins(changed, file), file + ' ' + JSON.stringify(changed));
+  }
+  // A folder file joins only by its exact named stem: no other review file, and helpers stay out.
+  const {files} = inventorySelection(withSweeps, [], null);
+  assert.ok(!files.includes('test/review/review-ui-other.dom.test.tsx'));
+  assert.ok(!files.includes('test/helpers/pack-drift.test.ts'));
+});
 test('A file already selected runs once, in the selected batch', () => {
   const selection = inventorySelection(tracked, ['test/atelier-theme.test.ts']);
   assert.ok(!selection.files.includes('test/atelier-theme.test.ts'));

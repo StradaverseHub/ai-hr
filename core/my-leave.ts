@@ -55,7 +55,7 @@
  * today's cycle, two selections never show the same cycle and none is skipped. A calendar cycle is unaffected
  * (Y's cycle IS the calendar year Y). An anniversary cycle shows its own dates on its card.
  */
-import { and, asc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import {assertAiPresentationPrincipalTx} from './ai-principal';
 import { company, domainEvent, employment, leaveLedger, leaveRequest, leaveRequestDate, leaveType } from '../db/schema';
@@ -147,17 +147,26 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 const dayAfter = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
-/** The ledger rows of one type dated after `cycleEnd`, itemised against `difference` (see BalanceIncludesLater). */
-function ledgerAfterCycle(
+/** One balance type's ledger rows dated after its cycle end, summed: what `BalanceIncludesLater` is itemised from. */
+type LaterRows = { granted: string; other: string; debits: string; last: string | null };
+
+/**
+ * r397 follow-up — the ledger rows dated after the leave year, for EVERY card that needs them, in ONE transaction and
+ * one statement. It was one transaction per card, run concurrently: the per-type shape r397 removed from the two
+ * reads above. `asks` maps each balance type to its cycle end. Within one dashboard a balance type has exactly one
+ * cycle end (its cards resolve `storyId`'s cycle for the same today and selected year), so the type alone keys the
+ * answer, and a type that borrows another's balance (Balance Deduction Source) reuses its lender's entry instead of
+ * reading the same rows again. A type with no such rows is absent and reads as zero sums, as the per-card aggregate did.
+ */
+function ledgerAfterCycles(
   ctx: SessionContext,
   employmentId: string,
-  leaveTypeId: string,
-  cycleEnd: string,
-  difference: number,
-): Promise<BalanceIncludesLater> {
+  asks: ReadonlyMap<string, string>,
+): Promise<Map<string, LaterRows>> {
   return withTenant(ctx, async (tx) => {
-    const [r] = await tx
+    const rows = await tx
       .select({
+        leaveTypeId: leaveLedger.leaveTypeId,
         granted: sql<string>`coalesce(sum(${leaveLedger.days}) filter (where ${leaveLedger.entryType} <> 'debit' and ${leaveLedger.days} > 0), 0)`,
         other: sql<string>`coalesce(sum(${leaveLedger.days}) filter (where ${leaveLedger.entryType} <> 'debit' and ${leaveLedger.days} < 0), 0)`,
         debits: sql<string>`coalesce(sum(${leaveLedger.days}) filter (where ${leaveLedger.entryType} = 'debit'), 0)`,
@@ -167,22 +176,27 @@ function ledgerAfterCycle(
       .where(
         and(
           eq(leaveLedger.employmentId, employmentId),
-          eq(leaveLedger.leaveTypeId, leaveTypeId),
-          gt(leaveLedger.effectiveOn, cycleEnd),
+          or(...[...asks].map(([leaveTypeId, cycleEnd]) => and(eq(leaveLedger.leaveTypeId, leaveTypeId), gt(leaveLedger.effectiveOn, cycleEnd)))),
         ),
-      );
-    // `|| 0` turns a -0 (no debits, negated) into 0.
-    const granted = round2(Number(r?.granted ?? 0)) || 0;
-    const booked = round2(-Number(r?.debits ?? 0)) || 0;
-    const other = round2(Number(r?.other ?? 0)) || 0;
-    const nextCycleEnd = leaveCycleEnd(dayAfter(cycleEnd));
-    return {
-      span: r?.last && r.last > nextCycleEnd ? 'later' : 'next',
-      granted,
-      booked,
-      itemised: other === 0 && booked >= 0 && granted >= 0 && round2(granted - booked) === round2(difference),
-    };
+      )
+      .groupBy(leaveLedger.leaveTypeId);
+    return new Map(rows.map((r) => [r.leaveTypeId, r]));
   });
+}
+
+/** One card's later rows itemised against `difference`, its Balance less this leave year's own (see BalanceIncludesLater). */
+function itemiseLater(r: LaterRows | undefined, cycleEnd: string, difference: number): BalanceIncludesLater {
+  // `|| 0` turns a -0 (no debits, negated) into 0.
+  const granted = round2(Number(r?.granted ?? 0)) || 0;
+  const booked = round2(-Number(r?.debits ?? 0)) || 0;
+  const other = round2(Number(r?.other ?? 0)) || 0;
+  const nextCycleEnd = leaveCycleEnd(dayAfter(cycleEnd));
+  return {
+    span: r?.last && r.last > nextCycleEnd ? 'later' : 'next',
+    granted,
+    booked,
+    itemised: other === 0 && booked >= 0 && granted >= 0 && round2(granted - booked) === round2(difference),
+  };
 }
 
 export type MyLeaveDashboard = {
@@ -413,8 +427,10 @@ async function buildMyLeaveDashboard(
   ]);
   const breakdownByPlan = new Map(shownPlans.map((p, i) => [p, breakdowns[i]] as const));
 
-  const maybeCards = await Promise.all(
-    plans.map(async (plan): Promise<MyLeaveCard | null> => {
+  // Cards whose Balance includes rows dated after their leave year: itemised below, all in one read.
+  const needsLater: { card: MyLeaveCard; storyId: string; cycleEnd: string; difference: number }[] = [];
+  const maybeCards = (
+    plans.map((plan): MyLeaveCard | null => {
       const { b, storyId, cycleStart, cycleEnd, asOf, isCurrentCycle } = plan;
       if (!plan.shown) return null;
       const bd = breakdownByPlan.get(plan) ?? null;
@@ -427,11 +443,11 @@ async function buildMyLeaveDashboard(
       // Gated on Available AND Taken, as deriveBalanceRow gates the grid's Balance: the two together would
       // otherwise let a hidden figure be recovered by subtraction.
       const balanceShown = bd != null && !takenOnly && shows('available') && shows('taken');
-      const balanceIncludesLater =
+      const laterDifference =
         fullDashboard && balanceShown && apply && round2(apply.balance) !== round2(bd!.balance)
-          ? await ledgerAfterCycle(ctx, employmentId, storyId, cycleEnd, apply.balance - bd!.balance)
+          ? apply.balance - bd!.balance
           : null;
-      return {
+      const card: MyLeaveCard = {
         leaveTypeId: b.leaveTypeId,
         leaveType: b.leaveType,
         code: b.code,
@@ -454,7 +470,7 @@ async function buildMyLeaveDashboard(
         balance: balanceShown ? (apply ? apply.balance : bd!.balance) : null,
         canApplyFor: apply && !takenOnly && shows('available') ? apply.available : null,
         remaining: bd && !takenOnly && shows('available') ? (apply ? apply.available : bd.totalAvailable) : null,
-        balanceIncludesLater,
+        balanceIncludesLater: null,
         expiringSoon: apply && shows('available') ? apply.expiringSoon : null,
         hasEntitlement,
         takenOnly,
@@ -468,8 +484,14 @@ async function buildMyLeaveDashboard(
         // line under its column (MyLeaveDashboard passes it) rather than a figure its own lines cannot reach.
         breakdown: bd && apply ? { ...bd, pendingApproval: apply.pending, totalAvailable: round2(bd.balance - apply.pending) } : bd,
       };
-    }),
+      if (laterDifference != null) needsLater.push({ card, storyId, cycleEnd, difference: laterDifference });
+      return card;
+    })
   );
+  if (needsLater.length > 0) {
+    const later = await ledgerAfterCycles(ctx, employmentId, new Map(needsLater.map((n) => [n.storyId, n.cycleEnd])));
+    for (const n of needsLater) n.card.balanceIncludesLater = itemiseLater(later.get(n.storyId), n.cycleEnd, n.difference);
+  }
   const cards = maybeCards.filter((c): c is MyLeaveCard => c != null);
 
   const groupRank = (c: MyLeaveCard) => (SECONDARY_GROUPS as readonly string[]).indexOf(resolveSecondaryGroup(c.code));
