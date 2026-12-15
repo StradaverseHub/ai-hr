@@ -6,7 +6,7 @@
 import {describe,expect,it} from 'vitest';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {addCalendarDays,calendarDaysBetween,isoWeekdayOf} from '../lib/hr-date-calendar';
-import {giveBackWeekdays,leaveYearOf,leaveYearWeekdays,ledgerYears,weekdayFrom} from './helpers/leave-year-days';
+import {bookableWeekdays,giveBackWeekdays,leaveYearOf,leaveYearWeekdays,ledgerYears,weekdayFrom} from './helpers/leave-year-days';
 
 const first=`${leaveYearOf(todayInKualaLumpur())}-01-01`;
 const sweep=Array.from({length:calendarDaysBetween(first,`${Number(first.slice(0,4))+2}-01-01`)},(_,index)=>addCalendarDays(first,index));
@@ -30,6 +30,42 @@ describe('leave fixture days on every date',()=>{
    expect(ahead,today).toEqual([...ahead].sort());
    expect(behind,today).toEqual([...behind].sort().reverse());
   }
+ });
+
+ it('books a person\'s own days in today\'s leave year: ahead first, then today, then behind; today or later first',()=>{
+  for(const today of sweep){
+   const year=leaveYearOf(today),days=bookableWeekdays(36,{today});
+   expect(new Set(days).size,today).toBe(36);
+   expect(days.every(day=>isWeekday(day)&&leaveYearOf(day)===year),today).toBe(true);
+   const ahead=days.filter(day=>day>today),onToday=days.filter(day=>day===today),behind=days.filter(day=>day<today);
+   expect(days,today).toEqual([...ahead,...onToday,...behind]);
+   expect(ahead,today).toEqual([...ahead].sort());
+   expect(behind,today).toEqual([...behind].sort().reverse());
+   // Today is offered once the year's later weekdays run out, and only on a weekday.
+   expect(onToday.length,today).toBe(isWeekday(today)&&ahead.length<36?1:0);
+   // The first day is the next weekday whenever the year has one after today (as the old "next weekday" fixtures
+   // had), else today when it is a weekday.
+   const left=sweep.filter(day=>day>=today&&leaveYearOf(day)===year&&isWeekday(day));
+   if(left.length)expect(days[0],today).toBe(left.find(day=>day>today)??today);
+   expect(bookableWeekdays(3,{today,except:[days[0]]}),today).toEqual(days.slice(1,4));
+  }
+ });
+
+ it('books only days from today when asked, and refuses when the leave year has too few left',()=>{
+  for(const today of sweep){
+   const left=sweep.filter(day=>day>=today&&leaveYearOf(day)===leaveYearOf(today)&&isWeekday(day)).length;
+   for(const count of [1,2]){
+    if(left>=count)expect(bookableWeekdays(count,{today,fromToday:true}).every(day=>day>=today),today).toBe(true);
+    else expect(()=>bookableWeekdays(count,{today,fromToday:true}),today).toThrow('remain in its leave year');
+   }
+  }
+  // A year that ends on a weekend leaves no weekday from its last Saturday: the first such year from today's.
+  let year=Number(leaveYearOf(todayInKualaLumpur()));
+  while(isoWeekdayOf(`${year}-12-31`)!==7)year++;
+  const saturday=`${year}-12-30`;
+  expect(isoWeekdayOf(saturday)).toBe(6);
+  expect(()=>bookableWeekdays(1,{today:saturday,fromToday:true})).toThrow('remain in its leave year');
+  expect(bookableWeekdays(1,{today:saturday})).toEqual([weekdayFrom(saturday,-1)]);
  });
 
  it('gives back only weekdays strictly after today, consecutive, and books a later leave year only at the year\'s end',()=>{

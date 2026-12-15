@@ -7,7 +7,7 @@
  * no backdating limit, so every weekday of the leave year can be applied for, before today as well as after it. The
  * owner gives back only dates strictly after today (core/leave.ts cancelDateRefusal), and the chat offers to cancel
  * only leave that ends after today, so a give-back day is the one kind that must lie ahead; in the leave year's last
- * days it lies in the next leave year.
+ * days it lies in the next leave year, so an administrator books it.
  */
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {addCalendarDays,isoWeekdayOf} from '../../lib/hr-date-calendar';
@@ -33,6 +33,29 @@ export function leaveYearWeekdays(count:number,{today=todayInKualaLumpur(),excep
  for(let day=weekdayFrom(today,-1);days.length<count;day=weekdayFrom(day,-1)){
   if(leaveYearOf(day)!==year)throw new Error(`The leave year of ${today} has fewer than ${count} weekdays.`);
   if(!except.includes(day))days.push(day);
+ }
+ return days;
+}
+
+/**
+ * `count` distinct weekdays of today's leave year for a person's own applications, none in `except`: the weekdays
+ * after today first, nearest first, then today when it is a weekday, then those before today, nearest first. The first
+ * day is today or later whenever today's leave year has a weekday left, so a suite keeps the future day it had, and on
+ * the year's last weekday it gets that day itself rather than the next leave year's first.
+ *
+ * `fromToday` is for an application that must not start before today: the old own-leave candidate refuses one
+ * (core/assistant-actions/own-leave-candidate.ts), and the decision recommender calls one unusual. It never returns a
+ * day before today, and throws when today's leave year has fewer than `count` weekdays from today, as in the last days
+ * of a year that ends on a weekend, instead of returning a day the suite would be refused.
+ */
+export function bookableWeekdays(count:number,{today=todayInKualaLumpur(),except=[],fromToday=false}:{today?:string;except?:readonly string[];fromToday?:boolean}={}):string[]{
+ const year=leaveYearOf(today),days:string[]=[],take=(day:string)=>{if(!except.includes(day))days.push(day);};
+ for(let day=weekdayFrom(today,1);days.length<count&&leaveYearOf(day)===year;day=weekdayFrom(day,1))take(day);
+ if(days.length<count&&isoWeekdayOf(today)<=5)take(today);
+ if(days.length<count&&fromToday)throw new Error(`Only ${days.length} weekday(s) from ${today} remain in its leave year; the suite needs ${count}.`);
+ for(let day=weekdayFrom(today,-1);days.length<count;day=weekdayFrom(day,-1)){
+  if(leaveYearOf(day)!==year)throw new Error(`The leave year of ${today} has fewer than ${count} weekdays.`);
+  take(day);
  }
  return days;
 }
