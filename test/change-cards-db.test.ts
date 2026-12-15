@@ -57,6 +57,9 @@ let base:Base,manager:Person,applicant:Person,colleague:Person,days:string[];
 /** Ceilings on what one step through the chat sends, identity statements included. First values: the logged counts are
  * the figures to report, and a ceiling only stops them growing unnoticed. */
 const CHAT_PREPARE_STATEMENTS_MAX=100,CHAT_CONFIRM_STATEMENTS_MAX=80;
+/** A decision card also reads the approver's context and runs the recommender (its worker is on here), as the signed
+ * decision proposal did; first measured at 124 statements in 13 transactions (run 49425286242). */
+const CHAT_DECIDE_PREPARE_STATEMENTS_MAX=140;
 
 function weekdayAfter(after:string):string{
  const day=new Date(after+'T00:00:00Z');
@@ -312,7 +315,7 @@ describe('an approver\'s decision card',()=>{
   const me=await as(manager);
   const prepared=await observeStatements(()=>throughChat(me,'approvals.leave.decide',{startDate:days[7]},'Approve the one starting '+days[7]+'.'));
   logged('chat prepare approvals.leave.decide, checkpoint card',prepared);
-  expect(prepared.statements.length).toBeLessThanOrEqual(CHAT_PREPARE_STATEMENTS_MAX);
+  expect(prepared.statements.length).toBeLessThanOrEqual(CHAT_DECIDE_PREPARE_STATEMENTS_MAX);
   const card=askOf(prepared.result);
   expect(card).toMatchObject({action:'approvals.leave.decide',contract:'leave.decide_request',humanInputs:['decision','rejectReason'],href:'/approvals',
    view:{applicant:'Fictional Card Applicant',startDate:days[7],outcome:'decision_if_confirmed'}});
@@ -346,7 +349,11 @@ describe('an approver\'s decision card',()=>{
   // An approval carries no rejection reason.
   const approve=askOf(await throughChat(await as(manager),'approvals.leave.decide',{startDate:days[8]},'Approve the one starting '+days[8]+'.'));
   expect(await confirmChangeCardAction({token:sealChangeCard(approve),human:{decision:'approved',rejectReason:'Fictional ignored words'}})).toEqual({kind:'done',done:'decisionRecorded'});
-  expect(await leaveRow(approveId)).toMatchObject({status:'approved'});
+  // The manager's step is approved by the manager (a later step of the chain, if any, stays the owner's).
+  const managerSteps=await owner.db.select({status:schema.leaveApprovalStep.status}).from(schema.leaveApprovalStep)
+   .where(sql`${schema.leaveApprovalStep.leaveRequestId}=${approveId}::uuid and ${schema.leaveApprovalStep.decidedByEmploymentId}=${manager.employmentId}::uuid`);
+  expect(managerSteps).toEqual([{status:'approved'}]);
+  expect(['approved','pending']).toContain((await leaveRow(approveId)).status);
  },120_000);
 
  it('is refused at birth, with no card, for someone who does not decide the current step',async()=>{
@@ -388,6 +395,9 @@ describe('giving leave back',()=>{
  it('asks an approver for approved dates back with the person\'s reason; a type that gives them back at once points to /leave',async()=>{
   const approvedId=await own(applicant,days[12],'Fictional approved day');
   await decideLeave(await as(manager),{leaveRequestId:approvedId,decision:'approved'});
+  // Any later step of the default chain is the administrator's.
+  for(let step=0;step<3&&(await leaveRow(approvedId)).status==='pending';step++)
+   await decideLeave({...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]},{leaveRequestId:approvedId,decision:'approved'});
   expect(await leaveRow(approvedId)).toMatchObject({status:'approved'});
   // Phase 0: a type whose give-backs are approved automatically would take effect at confirm, so the card says to use /leave.
   await owner.db.update(schema.leaveType).set({cancelAutoApprove:true}).where(eq(schema.leaveType.id,base.annualLeaveTypeId));
