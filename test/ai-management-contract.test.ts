@@ -72,6 +72,12 @@ const governedCallers:Record<string,{features:readonly string[];seams:readonly R
  'core/teras-wiring/model-client.ts':{features:['hr_assistant'],issuedBy:'core/teras-wiring/turn.ts',issuerImport:"from './model-client'",
   seams:[/preparePrivateAiTask\(observed,TERAS_HARNESS_CONTRACT,/,/if\(prepared\.operation!=='conversation'\)throw/,/converse\(prepared\.configuration,prepared\.args\)/,/converseStream\(prepared\.configuration,prepared\.args,/],
   issuerSeams:[/const cfg=await resolveActiveAiConfig\(tx,ctx,'hr_assistant'\)/,/bindAiSpendTaskTx\(tx,ctx,cfg,\{kind:'assistant_question'\}\)/,/model:gatewayModelClient\(admitted\.configuration,totals\)/]},
+ // AI-native S7: the agent planner's gateway client resolves agent_skill_planning under the run's narrowed grantor
+ // session, binds the strict agent root at the run id, checks the run per admission and prepares every call under the
+ // agent_planner_step_v1 contract (declared only: refused as unreviewed until an approval exists).
+ 'core/agent-run/planner-gateway.ts':{features:['agent_skill_planning'],seams:[/const FEATURE:AiFeatureId='agent_skill_planning'/,/resolveActiveAiConfig\(tx,scope\.ctx,FEATURE\)/,
+  /bindStrictAiSpendRoot\(resolved,\{rootTaskId:scope\.runId,kind:'agent'\}\)/,/withAiAdmissionCheck\(rooted,FEATURE,/,/preparePrivateAiTask\(checked,AGENT_PLANNER_CONTRACT,async\(\)=>source\)/,
+  /prepared\.operation!=='conversation'/,/converse\(prepared\.configuration,prepared\.args\)/,/finally\{prepared\.dispose\(\);\}/]},
 };
 // Shared Performance provider seam: it resolves no configuration of its own and admits every call under the
 // calling Performance feature. Its call sites ARE provider call sites, so each is held to the same rule as a
@@ -391,8 +397,7 @@ describe('complete AI management inventory and boundary',()=>{
   expect(wrapper).toContain("p.oid IS DISTINCT FROM before_row.oid OR (to_jsonb(p)-'prosrc'-'proconfig') IS DISTINCT FROM before_row.attributes");
   expect(wrapper).toContain('FROM app._ai_control_context_before_centre(wanted_feature,forced_pause) c');
   expect(wrapper).toContain('c.feature_paused OR EXISTS(SELECT 1 FROM public.teras_mandate_control t WHERE t.tenant_id=app.current_tenant_id() AND t.stopped)');
-  // The admission's closed feature list is the live _ai_control_context_for_purpose (0812's list, carried by 4338, then
-  // 9540 with agent_skill_planning).
+  // The feature list lives in the live purpose context (3500, 4338, then 9540 for agent_skill_planning), not 0812's first copy.
   const context=live('FUNCTION app._ai_control_context_for_purpose(');
   expect(journal.filter(f=>read(f).includes('FUNCTION app.ai_admit(')).length).toBeGreaterThanOrEqual(2);
   // 0648 replaced ai_admit again; the live admission owns no feature list of its own and resolves the

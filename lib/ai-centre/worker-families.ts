@@ -22,6 +22,8 @@ export const FEATURE_PLACEMENT: Readonly<Record<AiFeatureId, WorkerPlacement>> =
   provider_evaluation: { family: 'platform', trigger: 'onRequest', effect: 'analyse' },
   module_agent_evaluation: { family: 'platform', trigger: 'onRequest', effect: 'analyse' },
   module_agent_planning: { family: 'platform', trigger: 'onRequest', effect: 'suggest' },
+  // AI-native S7: plans an agent skill run's next step; every change it asks for is a card the person confirms.
+  agent_skill_planning: { family: 'preparer', trigger: 'onRequest', effect: 'prepare' },
   feedback_planning: { family: 'platform', trigger: 'onRequest', effect: 'draft' },
   claims_triage: { family: 'watcher', trigger: 'onSubmit', effect: 'flag' },
   readiness_reminders: { family: 'chaser', trigger: 'scheduled', effect: 'remind' },

@@ -30239,6 +30239,7 @@
       "provider_evaluation": "Penilaian keupayaan penyedia",
       "personnel_import_mapping": "Cadangan tajuk import pekerja",
       "module_agent_planning": "Perancangan tugas Pembantu",
+      "agent_skill_planning": "Perancangan langkah pembantu AI",
       "hr_assistant": "Pembantu HR",
       "readiness_reminders": "Peringatan kesediaan",
       "claims_triage": "Triage tuntutan",
@@ -30441,6 +30442,7 @@
       "module_agent_evaluation": "Ayat anda dan nilai rekod kekal dalam aplikasi. AI hanya menerima rujukan terlindung atau fakta berkumpulan yang disokong. Input yang tidak disokong disekat.",
       "personnel_import_mapping": "Ayat anda dan nilai rekod kekal dalam aplikasi. AI hanya menerima rujukan terlindung atau fakta berkumpulan yang disokong. Input yang tidak disokong disekat.",
       "module_agent_planning": "Ayat anda dan nilai rekod kekal dalam aplikasi. AI hanya menerima rujukan terlindung atau fakta berkumpulan yang disokong. Input yang tidak disokong disekat.",
+      "agent_skill_planning": "Sebab cuti, catatan dan nilai rekod anda kekal dalam aplikasi. AI hanya menerima kod, tarikh anda sendiri, julat baki dan pemegang ringkas sebagai ganti rekod.",
       "readiness_reminders": "Ayat anda dan nilai rekod kekal dalam aplikasi. AI hanya menerima rujukan terlindung atau fakta berkumpulan yang disokong. Input yang tidak disokong disekat.",
       "claims_triage": "Ayat anda dan nilai rekod kekal dalam aplikasi. AI hanya menerima rujukan terlindung atau fakta berkumpulan yang disokong. Input yang tidak disokong disekat.",
       "payroll_hypotheses": "Ayat anda dan nilai rekod kekal dalam aplikasi. AI hanya menerima rujukan terlindung atau fakta berkumpulan yang disokong. Input yang tidak disokong disekat.",
@@ -30573,7 +30575,8 @@
           "authored_formula_request": "Keperluan formula yang ditulis pengguna",
           "authored_policy_text": "Teks polisi yang ditulis oleh pentadbir HR (ditolak jika ada pengecam peribadi)",
           "authored_job_architecture": "Butiran seni bina jawatan yang diberikan oleh kakitangan yang diberi kuasa",
-          "authored_candidate_profile": "Keperluan jawatan serta jawatan dan sejarah calon yang ditulis oleh HR (ditolak jika mengandungi pengecam)"
+          "authored_candidate_profile": "Keperluan jawatan serta jawatan dan sejarah calon yang ditulis oleh HR (ditolak jika mengandungi pengecam)",
+          "own_leave_plan": "Pelan cuti anda sendiri: kod, tarikh anda sendiri, julat baki dan pemegang ringkas sebagai ganti rekod (sebab dan catatan kekal setempat)"
         },
         "redaction": {
           "pii_masked": "Disembunyikan",

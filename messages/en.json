@@ -30239,6 +30239,7 @@
       "provider_evaluation": "Provider capability evaluation",
       "personnel_import_mapping": "Employee import heading suggestions",
       "module_agent_planning": "Assistant task planning",
+      "agent_skill_planning": "AI helper step planning",
       "hr_assistant": "HR assistant",
       "readiness_reminders": "Readiness reminders",
       "claims_triage": "Claims triage",
@@ -30441,6 +30442,7 @@
       "module_agent_evaluation": "Your wording and record values stay in the application. The AI receives only supported protected references or grouped facts. Unsupported input is blocked.",
       "personnel_import_mapping": "Your wording and record values stay in the application. The AI receives only supported protected references or grouped facts. Unsupported input is blocked.",
       "module_agent_planning": "Your wording and record values stay in the application. The AI receives only supported protected references or grouped facts. Unsupported input is blocked.",
+      "agent_skill_planning": "Your leave reasons, remarks and record values stay in the application. The AI receives only codes, your own dates, balance ranges and short handles in place of records.",
       "readiness_reminders": "Your wording and record values stay in the application. The AI receives only supported protected references or grouped facts. Unsupported input is blocked.",
       "claims_triage": "Your wording and record values stay in the application. The AI receives only supported protected references or grouped facts. Unsupported input is blocked.",
       "payroll_hypotheses": "Your wording and record values stay in the application. The AI receives only supported protected references or grouped facts. Unsupported input is blocked.",
@@ -30573,7 +30575,8 @@
           "authored_formula_request": "User-authored formula requirement",
           "authored_policy_text": "Policy text written by HR administrators (refused if it holds a personal identifier)",
           "authored_job_architecture": "Job architecture details provided by authorized staff",
-          "authored_candidate_profile": "Job requirements and candidate titles and history written by HR (refused if it holds an identifier)"
+          "authored_candidate_profile": "Job requirements and candidate titles and history written by HR (refused if it holds an identifier)",
+          "own_leave_plan": "Your own leave plan: codes, your own dates, balance ranges and short handles in place of records (reasons and remarks stay local)"
         },
         "redaction": {
           "pii_masked": "Masked",
