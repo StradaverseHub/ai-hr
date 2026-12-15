@@ -662,6 +662,14 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12570,when:1795495009170,tag:'9170_access_workforce_company_fast_path'},
  // 15 Dec 2026 (f9b437f4) — date first registered with PERKESO: one nullable date on employee_statutory_my.
  {idx:12610,when:1795495009210,tag:'9210_perkeso_first_registered'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — attendance task headers run each per-request reader only where the caller's facts can admit (one function body).
+ {idx:12840,when:1795495009440,tag:'9440_attendance_headers_reader_gates'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — My Team subject set checks roles once per company; the boolean reads one subject (two function bodies).
+ {idx:12850,when:1795495009450,tag:'9450_my_team_role_check_per_company'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — AI spend payroll admission checks each employer company once (one function body).
+ {idx:12860,when:1795495009460,tag:'9460_spend_source_payroll_employer_once'},
+ // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (function body only; no data change).
+ {idx:12870,when:1795495009470,tag:'9470_contract_list_candidate_rows'},
  // 15 Dec 2026 (6b7f4edf rev 2) — Alliance Excel bank files: nullable bytes and media type on bank_payment_export.
  {idx:12960,when:1795495009560,tag:'9560_bank_payment_export_bytes'},
 ] as const;
@@ -756,6 +764,10 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9110_reward_budget_sharing':'bd9835075153e3ebf39900cc2b76f51efbb090d9a0d1edd9678c7f165c4e0b83',
  '9150_error_record':'169618f8aa6d87a2fa5343d94b7a4774f404ad870d820e049b3405ff0e4ab4f7',
  '9210_perkeso_first_registered':'6677aeb60ef4958d94f97f4aaf0b8c03bfafb43fe7af412ae9f7e0639c7c27f1',
+ '9440_attendance_headers_reader_gates':'b626bf24275fa64da3259addd9363fa14a96d4e0bcac73a05dae4081248ba3a5',
+ '9450_my_team_role_check_per_company':'6978763ea5b12fec3a10cf409d68e308e17879f5bee4984d67eaa11a0fde54a7',
+ '9460_spend_source_payroll_employer_once':'96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666',
+ '9470_contract_list_candidate_rows':'51ff468cb28342bad48cbce75e96b143f58f79ae118088746f330efb69dc12bc',
  '9560_bank_payment_export_bytes':'69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',

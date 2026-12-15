@@ -191,6 +191,34 @@ over five runs), so the bound sat inside a shared runner's noise and failed once
 application's prepared reads force generic plans, so "forced generic meets the same bound as auto against the previous
 body" is the guarantee that matters in production. The generic/auto ratio is still logged.
 
+### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
+
+The `label_selection_guard` trigger (3400) on `person`, `person_emergency_contact`, `employee_dependent` and
+`employee_qualification` calls `app.system_label_person_company` on every insert and update. That function calls
+`app.can_see_employment` once for each current employment of the Person. `can_see_employment` tries the administrator
+branch first, then the self branch, and stops at the first one that is true. Its manager and department-head branches
+call `app.is_admin_report_of` and `app.heads_department_of` once per employment the plan scans.
+
+- **Measured, fixture only.** The 1,000-posting Contract scale test's owner insert set a tenant and no user, and its
+  one-statement fixture wrote the employments before the Persons. The two branches ran for every Person:
+  - 43,129 nested calls (about 43 per Person) in focused run 49512162242, a 12.7 s insert;
+  - 424,269 nested calls (about 424 per Person) in focused run 49512178237, a 31.5 s insert.
+
+  The counts differ tenfold on the same SHA, so the cost depends on the plan, and it grows with the tenant's employment
+  count. The test now writes Persons first, as real hires do, and pins zero calls. That gate case timed out at 135 s
+  (gate 49489510574).
+- **Not affected, by code reading.** Real import hires write the Person before its employment
+  (`core/employee-import-set.ts`, `core/org.ts`), so the check is not called. Import release and revert update Persons
+  under the creating administrator's session, so the administrator branch answers. Payroll reprocess writes no Person
+  rows.
+- **Not measured: include in step 1.4.** A single-company administrator writes a Person (any field) who also has an
+  employment in a company that administrator does not administer. For that employment the administrator and self
+  branches fail, so the manager and department-head branches run, once per Person written. A tenant session with no
+  user is the same shape.
+
+  Step 1.4's equivalence corpus and its per-call cost bound should cover both, for `can_see_employment` reached through
+  `system_label_person_company`.
+
 ## Order
 
 1. Phase 0 spike: done 14 December 2026 (findings above). Part 3.1 (ratchet) can start now.
