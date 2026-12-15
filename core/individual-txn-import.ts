@@ -9,7 +9,7 @@ import {domainEvent,payComponent,payrollBatch,payrollIndividualTxn,payrollTxnImp
 import {adminCompaniesTx} from './read';
 import {isAdmin} from '../lib/authz-model';
 import {analyzeTxnImport,txnImportReason} from './payroll-txn-import';
-import {BatchNotDraftError,WRITABLE_BATCH_STATUSES,createIndividualTxnsBulkTx,deleteImportedIndividualTxnsTx,lockNativePayrollPeriodsTx,deriveIndividualTxnAmountTx,priceIndividualTxnInputTx,resolveDailyImportInput,type PayRule,type WritableBatchStatus} from '../packs/payroll/service';
+import {BatchNotDraftError,WRITABLE_BATCH_STATUSES,createIndividualTxnsBulkTx,deleteImportedIndividualTxnsTx,lockNativePayrollPeriodsTx,deriveIndividualTxnAmountTx,employeeDailyRateFactsTx,isEmployeeDailyRateRule,priceIndividualTxnInputTx,resolveDailyImportInput,type PayRule,type WritableBatchStatus} from '../packs/payroll/service';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
 import {detectIndividualImportMethod,parseIndividualImport} from '../lib/individual-txn-import-contract';
 import type {IndividualImportMethod,TxnImportPreview,TxnImportRow} from '../lib/payroll-txn-import-schema';
@@ -158,6 +158,9 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
   if(runs.length)await tx.select({id:payrollBatch.id}).from(payrollBatch).where(inArray(payrollBatch.id,runs)).orderBy(asc(payrollBatch.id)).for('update');
   const items=new Map((await tx.select({id:payComponent.id,rule:payComponent.rule}).from(payComponent)
    .where(inArray(payComponent.id,[...new Set(candidates.map(c=>c.resolved.componentId))])).orderBy(asc(payComponent.id)).for('share')).map(item=>[item.id,item.rule as PayRule|null]));
+  // 7fbcc1e0 — the employee daily rates the employee-daily-rate rows re-price from: one read for this step's rows.
+  const dailyRates=await employeeDailyRateFactsTx(tx,ctx,candidates.filter(c=>c.resolved.calculationMethod==null&&isEmployeeDailyRateRule(items.get(c.resolved.componentId)))
+   .map(c=>({employmentId:c.resolved.employmentId,date:c.resolved.txnDate})));
   const ready:typeof candidates=[];
   for(const c of candidates){
    const {resolved,row}=c;
@@ -180,7 +183,7 @@ async function writeRows(tx:Tx,ctx:SessionContext,method:IndividualImportMethod,
     }
     // A typed-amount item has nothing to re-price; a calculating item must still price to the previewed amount.
     else if(rule!=null){
-     const priced=await tx.transaction(savepoint=>deriveIndividualTxnAmountTx(savepoint,ctx,{componentId:resolved.componentId,employmentId:resolved.employmentId,companyId:resolved.companyId,payPeriod:resolved.payPeriod,quantity:resolved.quantity,unit:resolved.unit,effectiveDate:resolved.txnDate}));
+     const priced=await tx.transaction(savepoint=>deriveIndividualTxnAmountTx(savepoint,ctx,{componentId:resolved.componentId,employmentId:resolved.employmentId,companyId:resolved.companyId,payPeriod:resolved.payPeriod,quantity:resolved.quantity,unit:resolved.unit,effectiveDate:resolved.txnDate,dailyRates}));
      if(priced.derived&&priced.amount.toFixed(2)!==row.amount)throw new IndividualImportError('previewChanged');
     }
     ready.push(c);
