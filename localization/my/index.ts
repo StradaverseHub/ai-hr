@@ -33,6 +33,7 @@ import {
 } from './payroll';
 // 04b88724 — the child-relief derivation's own leaf (db-free, so the client slice can serve it too).
 import { childReliefFor, childReliefPrices } from './child-relief';
+import { autoSocsoCategoryMY } from './socso-category';
 import {
   DEFAULT_MY_STATUTORY,
   MY_EPF_THIRD_SCHEDULE_PART_A,
@@ -186,6 +187,8 @@ export const myPack: CountryPack = {
     openingAccumulatorsFromTp3,
     epf,
     socso,
+    // Board f9b437f4 — which SOCSO category "Auto" means for one employee-month (entry age for a non-citizen).
+    autoSocsoCategory: autoSocsoCategoryMY,
     eis,
     pcbMonth,
     // 84c6bd0d — the Table 1 row (M, R, B) and annual tax for a chargeable income, by the engine's own

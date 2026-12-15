@@ -2096,7 +2096,8 @@
           "openRun": "Mở kỳ lương",
           "fixTab": {
             "payroll": "Đặt cách trả lương",
-            "bankStatutory": "Bổ sung thông tin còn thiếu"
+            "bankStatutory": "Bổ sung thông tin còn thiếu",
+            "profile": "Hoàn thiện hồ sơ"
           },
           "back": "Quay lại tất cả các dạng"
         },
@@ -2211,6 +2212,21 @@
             "why": "AI Centre nhận thấy điều gì đó trong các phiếu lương này không khớp với thông lệ. Đây chỉ là gợi ý và không bao giờ chặn kỳ lương.",
             "todo": "Mở kỳ lương và quyết định đây có phải là vấn đề thật không."
           },
+          "socsoEntryDateEstimated": {
+            "title": "Loại SOCSO của lao động nước ngoài dựa trên Ngày gia nhập tập đoàn",
+            "why": "Lao động nước ngoài đăng ký PERKESO lần đầu trước 55 tuổi đóng góp cho cả hai chương trình SOCSO. Do hồ sơ không có ngày đăng ký, bảng lương đã dùng Ngày gia nhập tập đoàn của họ, có thể không chính xác.",
+            "todo": "Thêm ngày từng người đăng ký PERKESO lần đầu vào thông tin SOCSO và EIS, sau đó xử lý lại bảng lương. Nếu Ngày gia nhập tập đoàn là đúng, hãy đánh dấu là dự kiến."
+          },
+          "socsoEntryAgeUnknown": {
+            "title": "Lao động nước ngoài không có ngày sinh",
+            "why": "Không có ngày sinh, bảng lương không thể biết những lao động nước ngoài này tham gia PERKESO trước 55 tuổi hay không, nên chỉ áp dụng chương trình tai nạn lao động. Người tham gia khi trẻ hơn cũng phải đóng góp cho chương trình thương tật.",
+            "todo": "Thêm ngày sinh vào hồ sơ của từng người, sau đó xử lý lại bảng lương."
+          },
+          "citizenshipNationalityMismatch": {
+            "title": "Quốc tịch không khớp với tình trạng công dân",
+            "why": "Hồ sơ ghi quốc tịch nước ngoài, nhưng người này được thiết lập là công dân, nên EPF, SOCSO và EIS được tính như cho công dân.",
+            "todo": "Kiểm tra cả hai thông tin trong hồ sơ của từng người và sửa thông tin sai, sau đó xử lý lại bảng lương. Nếu cả hai đều đúng, hãy đánh dấu là dự kiến."
+          },
           "unknown": {
             "title": "Một bước kiểm tra lương cần bạn quyết định",
             "why": "Một trong các bước kiểm tra lương đã đánh dấu những phiếu lương này.",
@@ -2238,7 +2254,13 @@
           "componentAppeared": "{component} {amount} trong tháng này, tháng trước không có.",
           "componentVanished": "{component} {priorAmount} trong tháng trước, tháng này không có.",
           "hypothesis": "Mở kỳ lương để đọc điều đã được nhận thấy.",
-          "netSwingExplained": "Được giải thích một phần bởi {causes}; khoảng {pct}% thay đổi chưa được giải thích."
+          "netSwingExplained": "Được giải thích một phần bởi {causes}; khoảng {pct}% thay đổi chưa được giải thích.",
+          "socsoEntryDateEstimated": {
+            "category1": "Không có ngày đăng ký PERKESO. Theo Ngày gia nhập tập đoàn, họ tham gia khi {age} tuổi, nên áp dụng cả hai chương trình SOCSO.",
+            "category2": "Không có ngày đăng ký PERKESO. Theo Ngày gia nhập tập đoàn, họ tham gia khi {age} tuổi, nên chỉ áp dụng chương trình tai nạn lao động."
+          },
+          "socsoEntryAgeUnknown": "Hồ sơ không có ngày sinh, nên chỉ áp dụng chương trình tai nạn lao động.",
+          "citizenshipNationalityMismatch": "Hồ sơ ghi quốc tịch nước ngoài, nhưng được thiết lập là công dân."
         },
         "component": {
           "allowance": "Phụ cấp",

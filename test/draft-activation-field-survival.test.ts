@@ -176,6 +176,8 @@ const LANDS: Record<string, Record<string, string | null>> = {
     numChildren: 'employee_statutory_my.num_children',
     socsoCategory: 'employee_statutory_my.socso_category',
     eisCategory: 'employee_statutory_my.eis_category',
+    // Board f9b437f4 — the PERKESO entry date that decides a foreign worker's Auto SOCSO category.
+    perkesoFirstRegisteredOn: 'employee_statutory_my.perkeso_first_registered_on',
     // LEGACY, and it lands INDIRECTLY — a draft written before 35b7af0a group 7 carries the old
     // yes/no and `completeEmployeeDraft` maps 'no' forward onto eis_category 'none'. §2 has its own
     // case for it, because a legacy draft is exactly the row that cannot be re-typed.
@@ -354,6 +356,7 @@ function everyField(): EmployeeDraftData {
       numChildren: '2',
       socsoCategory: 'second',
       eisCategory: 'none',
+      perkesoFirstRegisteredOn: '2019-04-23',
       isResident: 'no',
       epfCitizenship: 'pr',
       // item a72610af. The EPF category is not 'auto', because 'auto' is also what a draft that carries NO
@@ -598,6 +601,7 @@ describe('§2 activate a draft with every field set, and read every landing back
     expect(stat.numChildren, 'employee_statutory_my.num_children').toBe(2);
     expect(stat.socsoCategory, 'employee_statutory_my.socso_category').toBe('second');
     expect(stat.eisCategory, 'employee_statutory_my.eis_category').toBe('none');
+    expect(stat.perkesoFirstRegisteredOn, 'employee_statutory_my.perkeso_first_registered_on').toBe('2019-04-23');
     // r393 (685d2380 step 3b) — the explicit Knowledge Worker beats the legacy isResident 'no': resident.
     expect(stat.isResident, 'employee_statutory_my.is_resident — explicit taxResidency wins').toBe(true);
     expect(stat.epfCitizenship, 'employee_statutory_my.epf_citizenship').toBe('pr');

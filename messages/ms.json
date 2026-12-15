@@ -982,6 +982,8 @@
       "icNumber": "No. Identiti (NRIC)",
       "epfNumber": "Nombor EPF",
       "socsoNumber": "Nombor SOCSO",
+      "perkesoFirstRegisteredOnLabel": "Tarikh pertama berdaftar dengan PERKESO",
+      "perkesoFirstRegisteredOnHint": "Bagi pekerja asing dengan pilihan Auto: tarikh mereka mula-mula menyertai PERKESO. Umur pada tarikh ini menentukan kategori (bawah 55 tahun: Kategori Pertama). Biarkan kosong untuk menganggarkannya daripada Tarikh Menyertai Kumpulan mereka.",
       "taxNumber": "Nombor cukai",
       "taxNumberSharedTitle": "{count, plural, other {Nombor rujukan cukai pendapatan ini sudah didaftarkan kepada pekerja lain: {names}. Betulkan rekod yang salah sebelum anda memfailkan — CP39 mencetak apa yang tersimpan bagi setiap pekerja.}}",
       "pcbCategory": "Kategori PCB",
@@ -20394,7 +20396,10 @@
       "netSwing": "Gaji berubah mendadak berbanding kitaran lalu",
       "componentAppeared": "Item gaji baharu muncul",
       "componentVanished": "Item gaji hilang",
-      "batchSwing": "Seluruh pusingan berubah mendadak"
+      "batchSwing": "Seluruh pusingan berubah mendadak",
+      "socsoEntryDateEstimated": "Kategori PERKESO daripada tarikh PERKESO anggaran",
+      "socsoEntryAgeUnknown": "Umur pekerja asing semasa menyertai PERKESO tidak diketahui",
+      "citizenshipNationalityMismatch": "Kewarganegaraan dan status warganegara tidak sepadan"
     },
     "action": {
       "negativeNet": "Semak potongan — gaji bersih tidak boleh negatif.",
@@ -20413,7 +20418,10 @@
       "hypothesisOutOfStepWithPeers": "Gaji orang ini berubah dengan cara yang tidak berlaku pada baki larian. Semak apa yang berubah untuk mereka.",
       "hypothesisComponentDrift": "Kerja lebih masa atau elaun merupakan bahagian gaji orang ini yang sangat berbeza berbanding rakan sekerja. Semak catatan asasnya.",
       "hypothesisDeductionOutlier": "Potongan mengambil bahagian gaji orang ini yang sangat berbeza berbanding rakan sekerja. Semak potongan berulang pada rekod.",
-      "hypothesisStatutoryCategoryDoubt": "Caruman berkanun merupakan bahagian gaji orang ini yang sangat berbeza berbanding rakan sekerja. Semak kategori caruman pada rekod."
+      "hypothesisStatutoryCategoryDoubt": "Caruman berkanun merupakan bahagian gaji orang ini yang sangat berbeza berbanding rakan sekerja. Semak kategori caruman pada rekod.",
+      "socsoEntryDateEstimated": "Tambah tarikh mereka mula didaftarkan dengan PERKESO pada butiran SOCSO & EIS mereka, atau tandakan ini sebagai dijangka.",
+      "socsoEntryAgeUnknown": "Tambah tarikh lahir mereka supaya kategori PERKESO dapat ditentukan, kemudian proses semula gaji.",
+      "citizenshipNationalityMismatch": "Semak kewarganegaraan dan status warganegara KWSP mereka, betulkan yang salah, kemudian proses semula gaji."
     },
     "closeBlockedByAnomalies": "Pusingan ini tidak boleh ditutup selagi {count} pekerja disekat. Buka Pengecualian gaji untuk menyelesaikannya.",
     "closeBlockedBySwing": "Jumlah gaji pusingan ini berubah {movement}% berbanding kitaran lalu, melebihi had {threshold}%. Sahkan pusingan ini, atau naikkan had bagi [[legalEntity.oneLower]] ini.",

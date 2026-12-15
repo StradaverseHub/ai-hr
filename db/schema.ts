@@ -3550,6 +3550,10 @@ export const employeeStatutoryMy = pgTable(
     // / eis_eligible booleans from it (= category !== 'none') so every downstream reader stays unchanged.
     socsoCategory: text('socso_category').notNull().default('auto'),
     eisCategory: text('eis_category').notNull().default('auto'),
+    // Board f9b437f4 (migration 9210) — the day the worker first entered the PERKESO scheme. Read only by Auto for a
+    // non-citizen: entered before age 55 (and under 60 today) ⇒ First Category, else Second. NULL = not recorded; the
+    // payroll load then estimates it from the employment's Group Join Date (hired_on) and a payroll check lists it.
+    perkesoFirstRegisteredOn: date('perkeso_first_registered_on'),
     // SOCSO & EIS statutory controls (item 5a461b99). subject_to_* gate whether a scheme is contributed at
     // all; employer_bears_* keep the scheme computed + reported in full but fund the EMPLOYEE share from
     // employer cost instead of deducting it from net pay. subject_to_skbbk defaults false for NEW rows

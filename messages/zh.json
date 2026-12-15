@@ -982,6 +982,8 @@
       "icNumber": "身份识别号码 (NRIC)",
       "epfNumber": "EPF 号码",
       "socsoNumber": "SOCSO 号码",
+      "perkesoFirstRegisteredOnLabel": "首次在 PERKESO 注册日期",
+      "perkesoFirstRegisteredOnHint": "适用于选择自动模式的外籍员工：其首次加入社险的日期。员工在该日期的年龄决定类别（未满 55 岁：第一类别）。留空则按其集团入职日期估算。",
       "taxNumber": "税号",
       "taxNumberSharedTitle": "{count, plural, other {该所得税参考号已登记在其他员工名下：{names}。请在申报前更正登记错误的一方 —— CP39 会打印每位员工名下所存的号码。}}",
       "pcbCategory": "PCB 类别",
@@ -20394,7 +20396,10 @@
       "netSwing": "工资较上期大幅变动",
       "componentAppeared": "出现了新的薪资项目",
       "componentVanished": "薪资项目消失了",
-      "batchSwing": "整体运行大幅变动"
+      "batchSwing": "整体运行大幅变动",
+      "socsoEntryDateEstimated": "社险类别依据估算的 PERKESO 日期",
+      "socsoEntryAgeUnknown": "外籍员工加入 PERKESO 的年龄未知",
+      "citizenshipNationalityMismatch": "国籍与公民身份不一致"
     },
     "action": {
       "negativeNet": "请检查各项扣款——实发工资不可能为负数。",
@@ -20413,7 +20418,10 @@
       "hypothesisOutOfStepWithPeers": "此人的薪酬变动方式与本次发薪的其他人不同。请检查他们那边有什么变化。",
       "hypothesisComponentDrift": "加班或津贴在此人薪酬中所占比例与同事相差很大。请检查相关录入。",
       "hypothesisDeductionOutlier": "扣款在此人薪酬中所占比例与同事相差很大。请检查记录上的经常性扣款。",
-      "hypothesisStatutoryCategoryDoubt": "法定缴款在此人薪酬中所占比例与同事相差很大。请检查记录上的缴款类别。"
+      "hypothesisStatutoryCategoryDoubt": "法定缴款在此人薪酬中所占比例与同事相差很大。请检查记录上的缴款类别。",
+      "socsoEntryDateEstimated": "在其 SOCSO 与 EIS 资料中填写首次在 PERKESO 注册的日期，或标记为预期情况。",
+      "socsoEntryAgeUnknown": "填写其出生日期以确定社险类别，然后重新处理薪资。",
+      "citizenshipNationalityMismatch": "核对其国籍与 EPF 公民身份，更正错误的一项，然后重新处理薪资。"
     },
     "closeBlockedByAnomalies": "仍有 {count} 名员工处于阻断状态，无法关账。请打开「薪资异常」处理。",
     "closeBlockedBySwing": "本次运行的薪资总额相较上期变动 {movement}%，超过 {threshold}% 的上限。请确认本次运行，或提高该[[legalEntity.oneLower]]的上限。",

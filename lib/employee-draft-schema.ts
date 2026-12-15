@@ -245,6 +245,9 @@ export type EmployeeDraftStatutory = {
    *  scheme off, and SOCSO additionally offers 'first' / 'second'. */
   socsoCategory?: string;
   eisCategory?: string;
+  /** Board f9b437f4 — "Date first registered with PERKESO", YYYY-MM-DD or blank. Decides a foreign worker's Auto SOCSO
+   *  category; blank (or absent, a draft saved before this field) lands as no date, and the payroll estimates it. */
+  perkesoFirstRegisteredOn?: string;
   /** LEGACY, kept so a draft saved before group 7 still opens and still creates the same employee.
    *  The wizard no longer writes it; completeEmployeeDraft maps 'no' forward to eisCategory 'none'. */
   eisEligible?: string;

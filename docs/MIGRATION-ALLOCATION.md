@@ -7,7 +7,7 @@ Provisional, pending the staging release coordinator's confirmation: reserve
 `6978763ea5b12fec3a10cf409d68e308e17879f5bee4984d67eaa11a0fde54a7`) and
 `9460_spend_source_payroll_employer_once` (index `12860`, timestamp `1795495009460`, SHA-256
 `96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666`). Free on 15 December 2026 in history, every
-`origin` branch and this file; 9500-9540 belong to the AI-native phase 0 branches and 9700 and above were not to be
+`origin` branch and this file; 9210 landed on main the same day (below these); 9500-9540 belong to the AI-native phase 0 branches and 9700 and above were not to be
 taken. Ordering hazard: if any of 9500-9540 is applied to an installation first, these three must be renumbered above
 it before they ship, or they would be silently skipped. Admission must recheck both installations' watermarks, ordered
 applied hashes and every competing reservation. Applies as the restricted owner.
@@ -22,6 +22,24 @@ to check roles once per company, and `app.my_team_subject_authorized(uuid)` back
 employer company once. Answers are unchanged (equivalence tests over every grant shape against the predecessor
 bodies). No table, column, policy, grant or data change; no lock beyond the catalogue lock of CREATE OR REPLACE. This
 entry carries no deployment authority.
+
+# Board f9b437f4: date first registered with PERKESO for foreign workers' SOCSO category, 15 December 2026
+
+Reserve `9210_perkeso_first_registered`, journal index `12610`, timestamp `1795495009210`, SQL SHA-256
+`6677aeb60ef4958d94f97f4aaf0b8c03bfafb43fe7af412ae9f7e0639c7c27f1`. Built on main `78cd1ec7da`, whose journal ends at
+`9110_reward_budget_sharing` (index `12510`); stacked on 15 December 2026 on the 0364a272 release candidate `aaec364c01`,
+whose journal ends at `9170_access_workforce_company_fast_path` (index `12570`; `9190` was released). Competing numbers
+open when allocated: `9500`–`9520`; 9210 sits below that range, so admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after a
+higher one is applied would be silently skipped. Applies as the restricted owner.
+
+One nullable column, `public.employee_statutory_my.perkeso_first_registered_on date` (person-owned, no default, no
+backfill: every existing row reads NULL, so every existing payroll result is unchanged until HR records a date; while
+it is blank, Auto estimates the entry from the employment's own Group Join Date, `employment.hired_on`). Covered
+by the table-level grant of 0004 and the column-blind person policies of 0492 and 0683; the generic row guards
+(`app.profile_direct_statutory_guard`, `app._bank_retained_hash`) read the whole row and need no restatement. ADD COLUMN
+without a default under `lock_timeout = 5s`: no rewrite, a brief exclusive lock only for the catalogue change, no lock
+on later reads. No function, view, policy, grant or data change. This entry carries no deployment authority.
 
 # ADR access-primitive sweep Part 1.1: precomputed fast path inside `app.access_workforce_company`, 14 December 2026
 

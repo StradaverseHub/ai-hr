@@ -65,7 +65,16 @@ const scheduleShape = {
   employee: nonneg,
   employer: nonneg,
 };
-const socsoTrace = z.object({ ...scheduleShape, category: z.union([z.literal(1), z.literal(2)]), notApplicable: z.enum(['not_subject', 'category_none']).optional() });
+// Board f9b437f4 — a non-citizen on Auto carries how the category was chosen (the PERKESO entry age and where the entry
+// date came from). Optional: every other trace, and every trace written before, has none.
+const socsoCategoryBasis = z.object({
+  rule: z.literal('non_citizen_entry_age'),
+  entrySource: z.enum(['recorded', 'estimated_from_hire', 'unknown']),
+  entryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  entryAge: z.number().int().nonnegative().nullable(),
+});
+const socsoTrace = z.object({ ...scheduleShape, category: z.union([z.literal(1), z.literal(2)]), notApplicable: z.enum(['not_subject', 'category_none']).optional(),
+  categoryBasis: socsoCategoryBasis.optional() });
 const skbbkTrace = z.object({ ...scheduleShape, notApplicable: z.enum(['not_subject', 'not_in_ruleset']).optional() });
 const eisTrace = z.object({ ...scheduleShape, notApplicable: z.enum(['age_60_plus', 'non_citizen', 'category_none', 'not_eligible']).optional() });
 const amounts = z.object({

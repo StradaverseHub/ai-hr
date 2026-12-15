@@ -8718,6 +8718,13 @@
       "breakpoints": true
     },
     {
+      "idx": 12610,
+      "version": "7",
+      "when": 1795495009210,
+      "tag": "9210_perkeso_first_registered",
+      "breakpoints": true
+    },
+    {
       "idx": 12840,
       "version": "7",
       "when": 1795495009440,

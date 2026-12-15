@@ -752,6 +752,13 @@ export async function setPersonComplianceFields(
       subjectEmploymentId: p.employmentId,
       payload: adminComplianceEventPayload(writeSet, before),
     });
+    // Board f9b437f4 — the date of birth sets the age the payroll engine reads (EPF rule, EIS, the SOCSO category, and
+    // a non-citizen's PERKESO entry age), so a changed one marks every processed run of the person that is not closed
+    // Reprocess Required, exactly as a statutory-profile change does. Closed runs are never marked.
+    if ('dateOfBirth' in writeSet && (writeSet.dateOfBirth ?? '') !== (before.dateOfBirth ?? '')) {
+      const { markRunsAffectedByEmploymentChangeTx } = await import('../packs/payroll/service');
+      await markRunsAffectedByEmploymentChangeTx(tx, ctx, { personId, category: 'statutory', from: null });
+    }
     return { id: personId };
   };
   return outerTx ? run(outerTx) : withTenant(ctx,run);

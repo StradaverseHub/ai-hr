@@ -2096,7 +2096,8 @@
           "openRun": "Buka larian gaji",
           "fixTab": {
             "payroll": "Tetapkan cara mereka dibayar",
-            "bankStatutory": "Tambah butiran yang tiada"
+            "bankStatutory": "Tambah butiran yang tiada",
+            "profile": "Lengkapkan profil mereka"
           },
           "back": "Kembali ke semua corak"
         },
@@ -2211,6 +2212,21 @@
             "why": "AI Centre mendapati sesuatu dalam slip gaji ini yang tidak sepadan dengan corak biasa. Ia hanya cadangan, dan ia tidak pernah menyekat larian.",
             "todo": "Buka larian gaji dan putuskan sama ada ia masalah sebenar."
           },
+          "socsoEntryDateEstimated": {
+            "title": "Kategori PERKESO pekerja asing berdasarkan Tarikh Menyertai Kumpulan",
+            "why": "Pekerja asing yang mula didaftarkan dengan PERKESO sebelum berumur 55 tahun mencarum kepada kedua-dua skim PERKESO. Tanpa tarikh pendaftaran dalam rekod, gaji menggunakan Tarikh Menyertai Kumpulan mereka, yang mungkin tidak tepat.",
+            "todo": "Tambah tarikh setiap orang mula didaftarkan dengan PERKESO pada butiran SOCSO dan EIS mereka, kemudian proses semula gaji. Jika Tarikh Menyertai Kumpulan itu betul, tandakan sebagai dijangka."
+          },
+          "socsoEntryAgeUnknown": {
+            "title": "Pekerja asing tanpa tarikh lahir",
+            "why": "Tanpa tarikh lahir, gaji tidak dapat menentukan sama ada pekerja asing ini menyertai PERKESO sebelum berumur 55 tahun, jadi hanya skim bencana pekerjaan digunakan. Mereka yang menyertai lebih muda juga perlu mencarum kepada skim keilatan.",
+            "todo": "Tambah tarikh lahir setiap orang pada profil mereka, kemudian proses semula gaji."
+          },
+          "citizenshipNationalityMismatch": {
+            "title": "Kewarganegaraan tidak sepadan dengan status warganegara",
+            "why": "Rekod menunjukkan kewarganegaraan asing, tetapi orang ini ditetapkan sebagai warganegara, jadi KWSP, PERKESO dan SIP dikira seperti untuk warganegara.",
+            "todo": "Semak kedua-duanya pada rekod setiap orang dan betulkan yang salah, kemudian proses semula gaji. Jika kedua-duanya betul, tandakan sebagai dijangka."
+          },
           "unknown": {
             "title": "Satu semakan gaji memerlukan keputusan anda",
             "why": "Salah satu semakan gaji telah menanda slip gaji ini.",
@@ -2238,7 +2254,13 @@
           "componentAppeared": "{component} sebanyak {amount} bulan ini, dan tiada bulan lepas.",
           "componentVanished": "{component} sebanyak {priorAmount} bulan lepas, dan tiada bulan ini.",
           "hypothesis": "Buka larian gaji untuk membaca apa yang didapati.",
-          "netSwingExplained": "Sebahagiannya dijelaskan oleh {causes}; kira-kira {pct}% daripada perubahan tidak dijelaskan."
+          "netSwingExplained": "Sebahagiannya dijelaskan oleh {causes}; kira-kira {pct}% daripada perubahan tidak dijelaskan.",
+          "socsoEntryDateEstimated": {
+            "category1": "Tiada tarikh pendaftaran PERKESO. Mengikut Tarikh Menyertai Kumpulan, mereka menyertai pada umur {age}, jadi kedua-dua skim PERKESO terpakai.",
+            "category2": "Tiada tarikh pendaftaran PERKESO. Mengikut Tarikh Menyertai Kumpulan, mereka menyertai pada umur {age}, jadi hanya skim bencana pekerjaan terpakai."
+          },
+          "socsoEntryAgeUnknown": "Tiada tarikh lahir dalam rekod mereka, jadi hanya skim bencana pekerjaan digunakan.",
+          "citizenshipNationalityMismatch": "Kewarganegaraan asing dalam rekod mereka, tetapi ditetapkan sebagai warganegara."
         },
         "component": {
           "allowance": "Elaun",

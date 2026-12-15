@@ -30,6 +30,19 @@ export function addCalendarMonths(day: string, months: number): string {
   return value;
 }
 
+/**
+ * Board f9b437f4 — whole years from one calendar day to a later one (an age on a day): the year difference, less one
+ * when the later day falls before the anniversary in its own year. Same reckoning as the payroll kernel's age at the
+ * period end, so a 29 February anniversary counts from 1 March in a common year. Null when either day is not a real
+ * calendar day or `to` is before `from` (an age that cannot be stated is never guessed).
+ */
+export function fullYearsBetween(from: string, to: string): number | null {
+  if (!isCalendarDate(from) || !isCalendarDate(to) || to < from) return null;
+  const [fy, fm, fd] = from.split('-').map(Number);
+  const [ty, tm, td] = to.split('-').map(Number);
+  return ty - fy - (tm < fm || (tm === fm && td < fd) ? 1 : 0);
+}
+
 /** "Today" in the tenant's local (Asia/Kuala_Lumpur) calendar as ISO yyyy-mm-dd. */
 export function todayInKualaLumpur(now: Date = new Date()): string {
   // en-CA yields yyyy-mm-dd; the timeZone shifts the wall-clock date to MYT before formatting.

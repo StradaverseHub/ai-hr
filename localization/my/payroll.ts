@@ -1,5 +1,6 @@
 import { manualEpfPercentageRates } from './epf-election';
 import type { EpfRateRounding } from './epf-rounding';
+import type { SocsoCategoryBasisV1 } from './socso-category';
 import {type SavedTaxCircumstance,readSavedTaxCircumstance} from './tax-circumstance';
 import { readPcbNonCash, type NonCashAmounts } from '../noncash-benefits';
 /**
@@ -468,7 +469,9 @@ export type StatutoryTraceV1 = {
   version: 1;
   rulesetVersion: string;
   epf: EpfTraceV1;
-  socso: ScheduleTraceV1<SocsoNotApplicableReason> & { category: 1 | 2 };
+  /** `categoryBasis` (board f9b437f4): present for a non-citizen on Auto only — the entry age that chose the category
+   *  and where the entry date came from. Read by the payroll checks and the explanation, never by arithmetic. */
+  socso: ScheduleTraceV1<SocsoNotApplicableReason> & { category: 1 | 2; categoryBasis?: SocsoCategoryBasisV1 };
   skbbk: ScheduleTraceV1<SkbbkNotApplicableReason>;
   eis: ScheduleTraceV1<EisNotApplicableReason>;
 };
@@ -477,6 +480,8 @@ export type StatutoryTraceV1 = {
 export type StatutoryTraceRequest = {
   socsoNotApplicable?: SocsoNotApplicableReason;
   eisNotApplicable?: EisNotApplicableReason;
+  /** Board f9b437f4 — how Auto chose a non-citizen's SOCSO category (`autoSocsoCategoryMY`'s basis); absent otherwise. */
+  socsoCategoryBasis?: SocsoCategoryBasisV1;
 };
 
 type EpfSelection = { age?: number | null; citizenship?: EpfCitizenship; wageMonth?: string };
@@ -2087,9 +2092,13 @@ export function statutory(
       employer: e.employer,
       employeeOnBonus: epfOnBonus,
     },
-    socso: socsoOn
-      ? { category: socsoCategory, wage: socsoWage, band: sRaw.range, scheduleEmployee: sRaw.employee, scheduleEmployer: sRaw.employer, employee: s.employee, employer: s.employer }
-      : { category: socsoCategory, wage: socsoWage, employee: 0, employer: 0, notApplicable: opts.trace.socsoNotApplicable ?? 'not_subject' },
+    socso: {
+      ...(socsoOn
+        ? { category: socsoCategory, wage: socsoWage, band: sRaw.range, scheduleEmployee: sRaw.employee, scheduleEmployer: sRaw.employer, employee: s.employee, employer: s.employer }
+        : { category: socsoCategory, wage: socsoWage, employee: 0, employer: 0, notApplicable: opts.trace.socsoNotApplicable ?? 'not_subject' }),
+      // Board f9b437f4 — only a non-citizen on Auto carries it, so every other trace is unchanged.
+      ...(opts.trace.socsoCategoryBasis ? { categoryBasis: { ...opts.trace.socsoCategoryBasis } } : {}),
+    },
     skbbk: skbbkOn && sRaw.skbbkInRuleset
       ? { wage: socsoWage, band: sRaw.range, scheduleEmployee: sRaw.skbbk, scheduleEmployer: 0, employee: s.skbbk, employer: 0 }
       : { wage: socsoWage, employee: 0, employer: 0, notApplicable: !skbbkOn ? 'not_subject' : 'not_in_ruleset' },

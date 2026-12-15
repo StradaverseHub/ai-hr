@@ -982,6 +982,8 @@
       "icNumber": "Identity No (NRIC)",
       "epfNumber": "EPF number",
       "socsoNumber": "SOCSO number",
+      "perkesoFirstRegisteredOnLabel": "Date first registered with PERKESO",
+      "perkesoFirstRegisteredOnHint": "For a foreign worker on Auto: the date they first joined SOCSO. Their age on this date sets the category (under 55: First Category). Leave blank to estimate it from their Group Join Date.",
       "taxNumber": "Tax number",
       "taxNumberSharedTitle": "{count, plural, one {This income tax reference number is already filed against another employee: {names}. Correct whichever record is wrong before you file — the CP39 prints what is stored under each employee.} other {This income tax reference number is already filed against other employees: {names}. Correct whichever record is wrong before you file — the CP39 prints what is stored under each employee.}}",
       "pcbCategory": "PCB category",
@@ -20394,7 +20396,10 @@
       "netSwing": "Pay moved sharply against last cycle",
       "componentAppeared": "A new pay item appeared",
       "componentVanished": "A pay item disappeared",
-      "batchSwing": "Whole run moved sharply"
+      "batchSwing": "Whole run moved sharply",
+      "socsoEntryDateEstimated": "SOCSO category from an estimated PERKESO date",
+      "socsoEntryAgeUnknown": "Foreign worker’s PERKESO entry age unknown",
+      "citizenshipNationalityMismatch": "Nationality and citizenship status disagree"
     },
     "action": {
       "negativeNet": "Review the deductions — take-home pay cannot be negative.",
@@ -20413,7 +20418,10 @@
       "hypothesisOutOfStepWithPeers": "This person’s pay moved in a way the rest of the run did not. Check what changed for them.",
       "hypothesisComponentDrift": "Overtime or allowance is a very different share of this person’s pay than their colleagues’. Check the underlying entries.",
       "hypothesisDeductionOutlier": "Deductions take a very different share of this person’s pay than their colleagues’. Check the recurring deductions on the record.",
-      "hypothesisStatutoryCategoryDoubt": "Statutory contributions are a very different share of this person’s pay than their colleagues’. Check the contribution category on the record."
+      "hypothesisStatutoryCategoryDoubt": "Statutory contributions are a very different share of this person’s pay than their colleagues’. Check the contribution category on the record.",
+      "socsoEntryDateEstimated": "Add the date they were first registered with PERKESO on their SOCSO & EIS details, or mark this as expected.",
+      "socsoEntryAgeUnknown": "Add their date of birth so the SOCSO category can be worked out, then reprocess the payroll.",
+      "citizenshipNationalityMismatch": "Check their nationality and EPF citizenship status, correct whichever is wrong, then reprocess the payroll."
     },
     "closeBlockedByAnomalies": "This run cannot be closed while {count} employee(s) are blocked. Open Payroll exceptions to resolve them.",
     "closeBlockedBySwing": "This run's total pay moved {movement}% against last cycle, beyond the {threshold}% limit. Confirm the run, or raise the limit for this [[legalEntity.oneLower]].",

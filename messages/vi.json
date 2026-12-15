@@ -982,6 +982,8 @@
       "icNumber": "Số định danh (NRIC)",
       "epfNumber": "Số EPF",
       "socsoNumber": "Số SOCSO",
+      "perkesoFirstRegisteredOnLabel": "Ngày đăng ký PERKESO lần đầu",
+      "perkesoFirstRegisteredOnHint": "Với lao động nước ngoài ở chế độ Tự động: ngày họ tham gia SOCSO lần đầu. Tuổi của họ vào ngày này quyết định loại (dưới 55 tuổi: Loại Thứ nhất). Để trống để ước tính từ Ngày gia nhập tập đoàn của họ.",
       "taxNumber": "Mã số thuế",
       "taxNumberSharedTitle": "{count, plural, other {Mã số thuế thu nhập này đã được ghi cho nhân viên khác: {names}. Hãy sửa hồ sơ sai trước khi nộp — CP39 in đúng những gì lưu cho từng nhân viên.}}",
       "pcbCategory": "Loại PCB",
@@ -20394,7 +20396,10 @@
       "netSwing": "Lương biến động mạnh so với kỳ trước",
       "componentAppeared": "Xuất hiện một khoản lương mới",
       "componentVanished": "Một khoản lương đã biến mất",
-      "batchSwing": "Toàn kỳ biến động mạnh"
+      "batchSwing": "Toàn kỳ biến động mạnh",
+      "socsoEntryDateEstimated": "Loại SOCSO theo ngày PERKESO ước tính",
+      "socsoEntryAgeUnknown": "Không rõ tuổi tham gia PERKESO của lao động nước ngoài",
+      "citizenshipNationalityMismatch": "Quốc tịch và tình trạng công dân không khớp"
     },
     "action": {
       "negativeNet": "Hãy rà soát các khoản khấu trừ — lương thực nhận không thể âm.",
@@ -20413,7 +20418,10 @@
       "hypothesisOutOfStepWithPeers": "Lương của người này biến động theo cách mà những người còn lại trong kỳ thì không. Kiểm tra xem điều gì đã thay đổi với họ.",
       "hypothesisComponentDrift": "Tăng ca hoặc phụ cấp chiếm tỷ trọng rất khác so với đồng nghiệp trong lương của người này. Kiểm tra các bản ghi gốc.",
       "hypothesisDeductionOutlier": "Các khoản khấu trừ chiếm tỷ trọng rất khác so với đồng nghiệp trong lương của người này. Kiểm tra các khoản khấu trừ định kỳ trên hồ sơ.",
-      "hypothesisStatutoryCategoryDoubt": "Các khoản đóng góp theo luật chiếm tỷ trọng rất khác so với đồng nghiệp trong lương của người này. Kiểm tra nhóm đóng góp trên hồ sơ."
+      "hypothesisStatutoryCategoryDoubt": "Các khoản đóng góp theo luật chiếm tỷ trọng rất khác so với đồng nghiệp trong lương của người này. Kiểm tra nhóm đóng góp trên hồ sơ.",
+      "socsoEntryDateEstimated": "Thêm ngày họ đăng ký PERKESO lần đầu vào thông tin SOCSO & EIS, hoặc đánh dấu là dự kiến.",
+      "socsoEntryAgeUnknown": "Thêm ngày sinh để xác định loại SOCSO, sau đó xử lý lại bảng lương.",
+      "citizenshipNationalityMismatch": "Kiểm tra quốc tịch và tình trạng công dân EPF của họ, sửa thông tin sai, sau đó xử lý lại bảng lương."
     },
     "closeBlockedByAnomalies": "Không thể chốt kỳ lương này khi còn {count} nhân viên bị chặn. Hãy mở Ngoại lệ bảng lương để xử lý.",
     "closeBlockedBySwing": "Tổng lương kỳ này biến động {movement}% so với kỳ trước, vượt giới hạn {threshold}%. Hãy xác nhận kỳ lương, hoặc nâng giới hạn cho [[legalEntity.oneLower]] này.",
