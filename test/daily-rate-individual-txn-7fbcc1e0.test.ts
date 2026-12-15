@@ -31,8 +31,8 @@ import type { SessionContext } from '../db/client';
 import { hireEmployee } from '../core/org';
 import { setCompensation, updateCompensation } from '../core/comp';
 import { setStatutoryProfileMY } from '../localization/my/statutory';
-import { seedPayComponentCatalog, setEmploymentPayComponent, upsertPayComponent, type PayComponentInput } from '../core/pay-components';
-import { PayRuleOneOffOnlyError, type PayRule } from '../core/pay-rule';
+import { seedPayComponentCatalog, upsertPayComponent, type PayComponentInput } from '../core/pay-components';
+import type { PayRule } from '../core/pay-rule';
 import { createPolicy } from '../core/payroll-policy';
 import { createBatch, generatePayslips } from '../core/payroll';
 import { confirmIndividualImport, validateIndividualImport } from '../core/individual-txn-import';
@@ -260,15 +260,8 @@ describe('7fbcc1e0 — the payroll run', () => {
     expect([slip.basicSalary, slip.grossPay]).toEqual(['2640.00', '6240.00']);
   });
 
-  it('refuses the item as a recurring pay item, naming it, so the automatic daily basic cannot be paid twice', async () => {
-    const worker = await daily();
-    await setEmploymentPayComponent(ctx, { employmentId: worker.id, componentId: dailyWages, amount: 0, effectiveFrom: '2026-01-01', allowZeroAmount: true });
-    const { batchId } = await createBatch(ctx, { companyId: base.companyId, payPeriod: PERIOD });
-    const run = generatePayslips(ctx, { batchId });
-    await expect(run).rejects.toBeInstanceOf(PayRuleOneOffOnlyError);
-    await expect(run).rejects.toThrow(/DAILY_WAGES/);
-  });
-
+  // The recurring refusals (every assignment writer, and the kernel's last line of defence) are pinned in
+  // test/daily-rate-recurring-guard-7fbcc1e0.test.ts.
   it('refuses the employee rate on a daily payroll policy, which keeps its own rate', async () => {
     await expect(createPolicy(ctx, { companyId: base.companyId, name: 'Fictional Daily Policy', policyType: 'daily', payRule: EMPLOYEE_RATE }))
       .rejects.toThrow(/Individual Transactions only/);
