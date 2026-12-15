@@ -833,6 +833,7 @@
       "exportEmpty": "Tiada maklumat pekerja untuk dieksport",
       "exportAria": "Eksport senarai pekerja yang ditapis ke Excel",
       "exportTitle": "Pekerja",
+      "exportLabelColumn": "Label {field}",
       "rejectReasonPlaceholder": "Sebab penolakan (wajib)",
       "childReliefReview": "Semakan pelepasan anak",
       "controls": {

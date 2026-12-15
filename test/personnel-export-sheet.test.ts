@@ -7,7 +7,9 @@ import {
 } from '../lib/personnel-export-sheet';
 import type { EmployeeListRow } from '../core/read';
 
-const text: PersonnelSheetText = { list: (key) => `list.${key}`, status: (status) => `status.${status}` };
+const text: PersonnelSheetText = {
+  list: (key) => `list.${key}`, status: (status) => `status.${status}`, labelColumn: (field) => `${field} Label`,
+};
 const field = (id: string, type: string, label = id) => ({ id, type, label, labelKey: '' }) as unknown as PersonnelFieldDescriptor;
 
 describe('personnel export sheet', () => {

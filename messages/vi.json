@@ -833,6 +833,7 @@
       "exportEmpty": "Không có thông tin nhân viên để xuất",
       "exportAria": "Xuất danh sách nhân viên đã lọc ra Excel",
       "exportTitle": "Nhân viên",
+      "exportLabelColumn": "Nhãn {field}",
       "rejectReasonPlaceholder": "Lý do từ chối (bắt buộc)",
       "childReliefReview": "Rà soát giảm trừ cho con",
       "controls": {

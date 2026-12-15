@@ -833,6 +833,7 @@
       "exportEmpty": "No employee information to export",
       "exportAria": "Export the filtered employee list to Excel",
       "exportTitle": "Employees",
+      "exportLabelColumn": "{field} Label",
       "rejectReasonPlaceholder": "Reason for rejecting (required)",
       "childReliefReview": "Child relief review",
       "controls": {

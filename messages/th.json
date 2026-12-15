@@ -833,6 +833,7 @@
       "exportEmpty": "ไม่มีข้อมูลพนักงานให้ส่งออก",
       "exportAria": "ส่งออกรายชื่อพนักงานที่กรองแล้วเป็น Excel",
       "exportTitle": "พนักงาน",
+      "exportLabelColumn": "ป้ายกำกับ{field}",
       "rejectReasonPlaceholder": "เหตุผลที่ปฏิเสธ (จำเป็น)",
       "childReliefReview": "ตรวจสอบค่าลดหย่อนบุตร",
       "controls": {

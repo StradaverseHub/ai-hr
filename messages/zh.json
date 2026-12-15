@@ -833,6 +833,7 @@
       "exportEmpty": "没有可导出的员工信息",
       "exportAria": "将筛选后的员工列表导出为 Excel",
       "exportTitle": "员工",
+      "exportLabelColumn": "{field}标签",
       "rejectReasonPlaceholder": "拒绝理由（必填）",
       "childReliefReview": "子女税务减免检视",
       "controls": {

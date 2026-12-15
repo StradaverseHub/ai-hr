@@ -833,6 +833,7 @@
       "exportEmpty": "ஏற்றுமதி செய்யப் பணியாளர் தகவல் இல்லை",
       "exportAria": "வடிகட்டிய பணியாளர் பட்டியலை Excel ஆக ஏற்றுமதி செய்",
       "exportTitle": "பணியாளர்கள்",
+      "exportLabelColumn": "{field} லேபிள்",
       "rejectReasonPlaceholder": "நிராகரிப்பதற்கான காரணம் (கட்டாயம்)",
       "childReliefReview": "குழந்தை வரிவிலக்கு மதிப்பாய்வு",
       "controls": {
