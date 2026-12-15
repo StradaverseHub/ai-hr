@@ -82,8 +82,6 @@ export async function confirmChatChange(supplied:SessionContext,token:unknown,hu
  const page=PAGE[card.contract];
  try{
   const result=await withAgentActionPauseScope(action,()=>confirmContractChange(ctx,contract,card.reviewId,card.confirmKey,typed.human,{shownDigest:card.shownDigest}));
-  // Read as a string: a later checkpoint may add outcomes (slice S4: `reopen`, `try_later`), each answered plainly.
-  const outcome:string=result.outcome;
   if(result.outcome==='committed')return Object.freeze({kind:'done' as const,done:doneFor(card.contract,typed.human)});
   if(result.outcome==='closed'){
    return refused(result.record.state==='expired'?'expired':'retired',page);
@@ -99,8 +97,12 @@ export async function confirmChatChange(supplied:SessionContext,token:unknown,hu
    }
   }
   if(result.outcome==='busy')return refused('busy',page);
-  // slice S4: a card the same person already decided in another tab (`reopen`), or a limit to wait out (`try_later`).
-  return outcome==='reopen'?refused('retired',page):refused('unavailable');
+  // Slice S4: the card shows another preview than the one recorded while the change itself still matches the record (a
+  // card the person was never given: prepare shows exactly the recorded preview). Nothing is recorded; ask again.
+  if(result.outcome==='reopen')return refused('changed');
+  // Slice S4: a daily, monthly or concurrent AI limit. Nothing is recorded and the record stays open; the page works.
+  if(result.outcome==='try_later')return refused('aiStopped',page);
+  return refused('unavailable');
  }catch(error){
   if(error instanceof ChangeReviewError){
    if(error.code==='not_yours')return refused('access');

@@ -24,6 +24,7 @@ import {contractChangeSteps,personRunServer} from '../checkpoint/contract-path';
 import {ChangeGuardRefusal,prepareChange,type ChangeOwnerSteps,type ChangePreview} from '../checkpoint/path';
 import {ChangeReviewError} from '../checkpoint/record';
 import {leaveDecisionContext} from '../proposals/leave-decide';
+import {withAgentActionPauseScope} from '../agent-action-pause-scope';
 import {
  CHANGE_CARD_HUMAN_INPUTS,emptyChangeCardView,isRecommendationCheck,
  type ChangeCardHumanInput,type ChangeCardView,type ChatChangeAsk,type ChatChangeContract,type ChatChangeRefusal,type ChatChangeRequest,
@@ -89,11 +90,13 @@ export async function prepareChatChange(supplied:SessionContext,request:ChatChan
  }catch(error){if(error instanceof ChangeReviewError)return Object.freeze({kind:'unavailable' as const,code:error.code});throw error;}
  let prepared:Awaited<ReturnType<typeof prepareChange>>;
  try{
-  prepared=await prepareChange(ctx,personRunServer(contract.pack),steps,
-   {kind:'person',runId:run.runId,step:run.step,dial:PERSON_DIAL,outsideText:run.outsideText},request.input);
+  // In the action's own pause scope (WP12), as its confirm is: a paused action draws no card.
+  prepared=await withAgentActionPauseScope(request.action,()=>prepareChange(ctx,personRunServer(contract.pack),steps,
+   {kind:'person',runId:run.runId,step:run.step,dial:PERSON_DIAL,outsideText:run.outsideText},request.input));
  }catch(error){
   if(error instanceof ChangeGuardRefusal||error instanceof ChangeReviewError)return Object.freeze({kind:'unavailable' as const,code:error.code});
-  if(error instanceof AiAllowanceError)return Object.freeze({kind:'unavailable' as const,code:'ai_stopped'});
+  // As the checkpoint answers (slice S4): a pause is the AI stopped; a daily, monthly or concurrent limit is temporary.
+  if(error instanceof AiAllowanceError)return Object.freeze({kind:'unavailable' as const,code:error.reason==='paused'?'ai_stopped':'try_later'});
   throw error;
  }
  const record=prepared.record,preview=seen as ChangePreview|null;

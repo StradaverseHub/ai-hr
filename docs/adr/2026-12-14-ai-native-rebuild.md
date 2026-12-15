@@ -1693,11 +1693,12 @@ What was built for S3b, and where it differs from the S3 addendum above (section
   data, expiring with the record. The record id, digest and key are never in the page in the clear.
 - **The person's confirm.** `app/assistant/change-card-actions.ts` opens the token for the session's own login and
   tenant (another person's, another tenant's, a changed or an expired token is refused before any read), takes only
-  the card's human inputs, and calls `confirmContractChange` with the `shownDigest` the card showed. It runs in the
-  action's review-route pause scope (`withAgentActionPauseScope`), so the per-action pause (WP12) stops it, as it
-  stopped the signed-proposal confirm. Prepare checks the module pause only, as the old chat prepare did. The replies
-  are fixed codes the card turns into its own words: done, refused (with the owner's page), changed (stale), AI
-  stopped, retired (already closed), busy and unavailable. Discard calls `declineChange`.
+  the card's human inputs, and calls `confirmContractChange` with the `shownDigest` the card showed. Prepare and
+  confirm both run in the action's pause scope (`withAgentActionPauseScope`), so the per-action pause (WP12) draws no
+  card and stops a card drawn before it, as it stopped the signed-proposal confirm. The replies are fixed codes the
+  card turns into its own words: done, refused (with the owner's page), changed (stale, or S4's unrecorded `reopen`
+  for a card showing a digest it was never given), AI stopped (a pause, or S4's unrecorded `try_later` for a limit),
+  retired (already closed), busy and unavailable. Discard calls `declineChange`.
 - **The card in the chat.** `components/ai-centre/change-card-actions.tsx`, inside the existing reply. A decision card
   shows the recommender's "approve" or "needs review" only, preselects nothing and keeps Confirm off until the person
   chooses; a rejection is sent only with the reason they typed. An application card prefills the person's own words
@@ -1706,12 +1707,16 @@ What was built for S3b, and where it differs from the S3 addendum above (section
   refused at birth with reason `no_authority` and the owner's code (`request_not_found`, `not_your_decision`): in a
   person run the rule records an owner refusal for lack of authority that way. A give-back on a leave type that approves
   give-backs itself is refused with a link to `/leave` (`use_leave_page`).
-- **Re-review items.** (a) The approver open's AI check is in S4 (`openChangeAsApprover` runs
+- **Re-review items.** (a) The approver open's AI check came with S4 (`openChangeAsApprover` runs
   `assertAiCentreRunningSharedTx` and the server's `aiGateTx` before keeping the approver's preview), and the other S3
   re-review items are folded into 9510 and `core/checkpoint` there. S3b edits neither and has no approver card in phase
-  0. A test that an approver cannot open a card while the AI is stopped is still missing from S4's suite.
+  0; it adds the missing test (`test/checkpoint-path.test.ts`): with the server's AI gate refusing, or the AI Centre
+  stopped, the approver's preview is not kept.
 - **Not done here.** The learning signals the old proposal card posted (`recordCardSignalAction`) are not posted for
-  change cards. The new copy in `messages/ai-centre` needs translation review for ms, ta, th, vi and zh.
+  change cards. The new copy in `messages/ai-centre` needs translation review for ms, ta, th, vi and zh. A chat
+  application for next year's leave gets an "ask me" card that the Leave owner refuses at confirm
+  (`leave_year_not_open`), because S3a's `leave.apply` preview does not read the year gate; refusing it at birth with
+  the form's link is a small change to that preview, left to its owner.
 - **Re-binds for the release coordinator.** The agent source manifest and the provider-data manifest digests move
   (`core/harness/tools.ts`, `core/proposals/*` and `core/teras-wiring/*` are in their closures); all 31 approvals in
   `lib/ai/provider-data-approvals.ts` need re-binding. `test/provider-data-review-gate.test.ts` fails until then.

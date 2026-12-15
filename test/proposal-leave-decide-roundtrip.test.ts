@@ -163,7 +163,8 @@ describe('harness prepares the decision card for the matching suggestion',()=>{
   if(card.answer!=='ask_me')throw Error('Expected an ask-me card: '+JSON.stringify(card));
   expect(card).toMatchObject({action:'approvals.leave.decide',contract:'leave.decide_request',humanInputs:['decision','rejectReason'],
    view:{applicant:'Fictional Decide Applicant',outcome:'decision_if_confirmed',startDate:date,endDate:date}});
-  expect(['recommend_approve','needs_review']).toContain(card.view.recommendation?.verdict);
+  // The recommender's worker is off in this fixture, so the card carries none; when on, only its two verdicts (test/change-cards-db.test.ts).
+  expect(card.view.recommendation).toBeNull();
   // The card never preselects an answer: no decision is carried anywhere on it.
   expect(JSON.stringify(card)).not.toMatch(/"(approved|rejected)"/);
   const [record]=await owner.client<{state:string;subject_id:string}[]>`select state,subject_id::text from app.ai_change_review where id=${card.reviewId}::uuid`;

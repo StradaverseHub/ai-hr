@@ -8,9 +8,10 @@
  *     Statement counts of prepare and confirm through the chat are logged beside today's signed-proposal path, and an
  *     old signed proposal prepared before S3b still confirms.
  *  2. Unauthorised confirms: another person's card, a forged card (sealed to someone else, naming this record), a
- *     changed token and an expired one are refused; the first three before any read. A card drawn on other facts (a
- *     stale digest) is refused and recorded. The AI stopped, or this action paused, at confirm: refused, recorded,
- *     nothing written.
+ *     changed token and an expired one are refused; the first three before any read. A card drawn on facts that have
+ *     since moved (a stale digest) is refused and recorded; a card showing a digest it was never given is refused
+ *     unrecorded (slice S4's `reopen`). The AI stopped, or this action paused, at confirm: refused, recorded, nothing
+ *     written.
  *  3. Discard closes the record; the card cannot be confirmed later.
  *  4. approvals.leave.decide: an approver's card never preselects an answer; a confirm without one, or a rejection
  *     without the person's own reason, is refused before any read; the typed reason is the one recorded. Someone who
@@ -36,6 +37,7 @@ import {cancelOwnLeave,decideLeave,requestLeave} from '../packs/leave/service';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {setMandateStopSwitch} from '../core/mandates/mandates';
 import {setAgentActionPause} from '../core/ai-inventory';
+import {setWorkerSwitch} from '../core/agent-registry/controls';
 import {prepareChatLeaveApplyProposal,prepareSuggestedProposal} from '../core/proposals/suggested';
 import {prepareLeaveDecideProposal} from '../core/proposals/leave-decide';
 import {confirmLeaveApplyProposalAction} from '../app/assistant/leave-apply-proposal-actions';
@@ -61,6 +63,26 @@ function weekdayAfter(after:string):string{
  do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));
  return day.toISOString().slice(0,10);
 }
+function weekdayBefore(before:string):string{
+ const day=new Date(before+'T00:00:00Z');
+ do{day.setUTCDate(day.getUTCDate()-1);}while([0,6].includes(day.getUTCDay()));
+ return day.toISOString().slice(0,10);
+}
+/** Sixteen distinct weekdays, robust to the date the suite runs on. An ordinary employee cannot apply for next year's
+ * leave (core/leave.ts LeaveYearNotOpenError), so every day the applicant applies for is in the current year: the
+ * weekdays after today, then those before it (no backdating limit is set). The three days the give-back tests cancel
+ * (GIVE_BACK) must still be ahead, so they are the first weekdays after today, crossing into next year only in the
+ * year's last days, where the fixture books them as the administrator (`own`). */
+const GIVE_BACK=[10,11,12] as const;
+function fixtureDays(today:string):string[]{
+ const year=today.slice(0,4),ahead:string[]=[weekdayAfter(today)];
+ while(ahead.length<16)ahead.push(weekdayAfter(ahead[ahead.length-1]));
+ const giveBack=ahead.slice(0,GIVE_BACK.length),pool=[...ahead.slice(GIVE_BACK.length).filter(day=>day.slice(0,4)===year)];
+ for(let day=weekdayBefore(today);pool.length<16-GIVE_BACK.length;day=weekdayBefore(day))pool.push(day);
+ const days:string[]=[];
+ for(let index=0,next=0;index<16;index++){const slot=(GIVE_BACK as readonly number[]).indexOf(index);days.push(slot>=0?giveBack[slot]:pool[next++]);}
+ return days;
+}
 async function hire(name:string,role:'employee'|'manager'|'hr_admin'):Promise<Person>{
  const hired=await hireEmployee(adminCtx(base),{person:{fullName:name,primaryEmail:randomUUID()+'@fixture.test'},companyId:base.companyId,departmentId:base.deptA,
   employmentType:'full_time',hiredOn:'2020-01-01'});
@@ -81,7 +103,10 @@ const askOf=(prepared:ChatChangePrepared):ChatChangeAsk=>{
  if(prepared.kind!=='card')throw Error('Expected an "ask me" card: '+JSON.stringify(prepared));
  return prepared.card;
 };
-const own=async(who:Person,day:string,reason:string)=>(await requestLeave(await as(who),{employmentId:who.employmentId,leaveTypeId:base.annualLeaveTypeId,
+/** A request of the person's own, as they make it; a day in next year (only at the year's end) is booked for them by
+ * the administrator, as only an administrator may. */
+const own=async(who:Person,day:string,reason:string)=>(await requestLeave(day.slice(0,4)>todayInKualaLumpur().slice(0,4)
+ ?{...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]}:await as(who),{employmentId:who.employmentId,leaveTypeId:base.annualLeaveTypeId,
  startDate:day,endDate:day,durationType:'full_day',reason})).leaveRequestId;
 async function record(id:string){
  const [row]=await owner.client<{state:string;closed_reason:string|null;receipt_kind:string|null;receipt_target_id:string|null;subject_employment_id:string|null}[]>`
@@ -111,14 +136,15 @@ beforeAll(async()=>{
  vi.stubEnv('AI_CONFIG_SECRET','fictional-change-card-storage-master-passphrase-1234');
  vi.stubEnv('TERAS_PROPOSAL_SECRET','fictional-change-card-signing-secret-0123456789abcdef');
  await migrateTestDb();await resetDb();base=await seedBase();await setModule(base.tenantId,'assistant','active');
+ // The approver recommendation's worker, so the decision card shows its verdict (it never decides).
+ await setWorkerSwitch({...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]},{workerId:'approver_recommendation',enabled:true});
  vi.stubEnv('DEV_USER_ID',base.adminUserId);
  // The employee may ask for approved dates back, and a person approves that (phase 0 refuses an automatic approval).
  await owner.db.update(schema.leaveType).set({employeeCancelApproved:true,cancelAutoApprove:false,cancelNoticeDays:0}).where(eq(schema.leaveType.id,base.annualLeaveTypeId));
  manager=await hire('Fictional Card Manager','manager');
  applicant=await hire('Fictional Card Applicant','employee');colleague=await hire('Fictional Card Colleague','employee');
  await setReportingLine(adminCtx(base),{subordinateEmploymentId:applicant.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- days=[weekdayAfter(todayInKualaLumpur())];
- while(days.length<16)days.push(weekdayAfter(days[days.length-1]));
+ days=fixtureDays(todayInKualaLumpur());
  // Enough days in every leave year the fixture's dates touch.
  for(const year of new Set(days.map(day=>day.slice(0,4)))){
   const effectiveOn=year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01';
@@ -131,7 +157,18 @@ afterAll(async()=>{vi.unstubAllEnvs();await closeAll();});
 
 describe('a leave application prepared in chat through the checkpoint',()=>{
  it('records "ask me" and writes nothing; confirms once with the person\'s reason; costs are logged beside the signed-proposal path',async()=>{
-  const ctx=await as(applicant),before=await counts();
+  const ctx=await as(applicant);
+  // Today's signed-proposal path for the same kind of request, on another day: prepared, then confirmed. An old pending
+  // proposal still confirms after S3b. First, because a submitted request moves the balance a later card shows.
+  const old=await observeStatements(()=>prepareChatLeaveApplyProposal(ctx,{leaveType:'Annual Leave',startDate:days[1]},'Apply annual leave for me on '+days[1]+'.','en'));
+  logged('chat prepare leave.apply, signed proposal (before S3b)',old);
+  if(old.result?.kind!=='proposal')throw Error('The signed-proposal path did not prepare: '+JSON.stringify(old.result));
+  const oldProposal=old.result.proposal;
+  const oldConfirm=await observeStatements(()=>confirmLeaveApplyProposalAction({proposal:oldProposal,confirm:true}));
+  logged('chat confirm leave.apply, signed proposal (before S3b)',oldConfirm);
+  expect(oldConfirm.result).toMatchObject({kind:'submitted'});
+
+  const before=await counts();
   const prepared=await observeStatements(()=>throughChat(ctx,'leave.apply',{leaveType:'Annual Leave',startDate:days[0]},'Apply annual leave for me on '+days[0]+'.'));
   logged('chat prepare leave.apply, checkpoint card',prepared);
   expect(prepared.statements.length).toBeLessThanOrEqual(CHAT_PREPARE_STATEMENTS_MAX);
@@ -142,15 +179,6 @@ describe('a leave application prepared in chat through the checkpoint',()=>{
   expect(await record(card.reviewId)).toMatchObject({state:'prepared',subject_employment_id:applicant.employmentId});
   expect(await counts()).toEqual({...before,reviews:String(Number(before.reviews)+1)});
 
-  // Today's signed-proposal path for the same kind of request, on another day: prepared, then confirmed. An old pending
-  // proposal still confirms after S3b.
-  const old=await observeStatements(()=>prepareChatLeaveApplyProposal(ctx,{leaveType:'Annual Leave',startDate:days[1]},'Apply annual leave for me on '+days[1]+'.','en'));
-  logged('chat prepare leave.apply, signed proposal (before S3b)',old);
-  if(old.result?.kind!=='proposal')throw Error('The signed-proposal path did not prepare: '+JSON.stringify(old.result));
-  const oldProposal=old.result.proposal;
-  const oldConfirm=await observeStatements(()=>confirmLeaveApplyProposalAction({proposal:oldProposal,confirm:true}));
-  logged('chat confirm leave.apply, signed proposal (before S3b)',oldConfirm);
-  expect(oldConfirm.result).toMatchObject({kind:'submitted'});
 
   const token=sealChangeCard(card);
   const confirmed=await observeStatements(()=>confirmChangeCardAction({token,human:{reason:'  Fictional family day  ',decision:'approved',leaveRequestId:randomUUID()}}));
@@ -204,13 +232,29 @@ describe('who may confirm a card',()=>{
  it('refuses a card drawn on other facts (a stale digest), recorded, and nothing is written',async()=>{
   const ctx=await as(applicant);
   const card=askOf(await throughChat(ctx,'leave.apply',{leaveType:'Annual Leave',startDate:days[3]},'Annual leave on '+days[3]+'.'));
+  // The facts move after the card was drawn: one more day of balance, which the card shows.
+  const year=days[3].slice(0,4),effectiveOn=year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01';
+  await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,
+   entryType:'accrual',days:'1',effectiveOn});
   const before=await counts();
-  expect(await confirmChangeCardAction({token:sealChangeCard({...card,shownDigest:'0'.repeat(64)}),human:{}})).toEqual({kind:'refused',reason:'changed'});
+  expect(await confirmChangeCardAction({token:sealChangeCard(card),human:{}})).toEqual({kind:'refused',reason:'changed'});
   expect(await record(card.reviewId)).toMatchObject({state:'refused',closed_reason:'stale',receipt_kind:null});
   expect(await counts()).toEqual(before);
   expect(await requestOn(applicant,days[3])).toEqual([]);
-  // The real card is now closed too.
+  // The card is closed for good.
   expect(await confirmChangeCardAction({token:sealChangeCard(card),human:{}})).toMatchObject({kind:'refused',reason:'retired'});
+ },120_000);
+
+ it('refuses a card showing a digest it was never given, records nothing, and the real card still confirms',async()=>{
+  const ctx=await as(applicant);
+  const card=askOf(await throughChat(ctx,'leave.apply',{leaveType:'Annual Leave',startDate:days[14]},'Annual leave on '+days[14]+'.'));
+  const before=await counts();
+  // Slice S4: the change still matches its record, so the checkpoint answers an unrecorded `reopen`; the card asks again.
+  expect(await confirmChangeCardAction({token:sealChangeCard({...card,shownDigest:'0'.repeat(64)}),human:{}})).toEqual({kind:'refused',reason:'changed'});
+  expect(await record(card.reviewId)).toMatchObject({state:'prepared',receipt_kind:null});
+  expect(await counts()).toEqual(before);
+  expect(await requestOn(applicant,days[14])).toEqual([]);
+  expect(await confirmChangeCardAction({token:sealChangeCard(card),human:{}})).toEqual({kind:'done',done:'leaveSubmitted'});
  },120_000);
 
  it('refuses at confirm while the AI is stopped or this action is paused, recorded, and nothing is written',async()=>{
@@ -224,17 +268,20 @@ describe('who may confirm a card',()=>{
    expect(await record(stopped.reviewId)).toMatchObject({state:'refused',closed_reason:'ai_stopped',receipt_kind:null});
   }finally{await setMandateStopSwitch(group,false);}
   expect(await requestOn(applicant,days[4])).toEqual([]);
-  // This action's own pause (WP12, migration 0696) stops its card at confirm, as it stops a signed proposal's confirm. The
-  // card is drawn while the pause is on (the chat's prepare reads the module pause only, as before S3b), so nothing but
-  // the pause can refuse it.
-  let paused:ChatChangeAsk|null=null;
+  // This action's own pause (WP12, migration 0696). While it is on, the chat draws no card: the preparer's menu read
+  // and the checkpoint's prepare both run in the action's scope. A card drawn before it is refused at confirm; the pause
+  // moves no AI generation, so only the confirm's pause scope can refuse it.
+  const drawn=askOf(await throughChat(await as(applicant),'leave.apply',{leaveType:'Annual Leave',startDate:days[5]},'Annual leave on '+days[5]+'.'));
   try{
    await setAgentActionPause(group,'leave.apply',true);
-   paused=askOf(await throughChat(await as(applicant),'leave.apply',{leaveType:'Annual Leave',startDate:days[5]},'Annual leave on '+days[5]+'.'));
-   expect(await confirmChangeCardAction({token:sealChangeCard(paused),human:{}})).toEqual({kind:'refused',reason:'aiStopped',href:'/leave'});
-   expect(await record(paused.reviewId)).toMatchObject({state:'refused',closed_reason:'ai_stopped',receipt_kind:null});
+   expect(await prepareSuggestedProposal(await as(applicant),'leave.apply',{leaveType:'Annual Leave',startDate:days[15]},'Annual leave on '+days[15]+'.',new Date(),'en')).toBeNull();
+   expect(await prepareChatChange(await as(applicant),{action:'leave.apply',contract:'leave.apply',input:{employmentId:applicant.employmentId,
+    leaveTypeId:base.annualLeaveTypeId,startDate:days[15],endDate:days[15],durationType:'full_day'}},run())).toEqual({kind:'unavailable',code:'ai_stopped'});
+   browser.selected=applicant.uid;
+   expect(await confirmChangeCardAction({token:sealChangeCard(drawn),human:{}})).toEqual({kind:'refused',reason:'aiStopped',href:'/leave'});
+   expect(await record(drawn.reviewId)).toMatchObject({state:'refused',closed_reason:'ai_stopped',receipt_kind:null});
   }finally{await setAgentActionPause(group,'leave.apply',false);}
-  expect(paused).not.toBeNull();expect(await requestOn(applicant,days[5])).toEqual([]);
+  expect(await requestOn(applicant,days[5])).toEqual([]);expect(await requestOn(applicant,days[15])).toEqual([]);
   // A sibling action's pause does not stop this card.
   try{
    await setAgentActionPause(group,'leave.cancel',true);
@@ -269,6 +316,7 @@ describe('an approver\'s decision card',()=>{
   const card=askOf(prepared.result);
   expect(card).toMatchObject({action:'approvals.leave.decide',contract:'leave.decide_request',humanInputs:['decision','rejectReason'],href:'/approvals',
    view:{applicant:'Fictional Card Applicant',startDate:days[7],outcome:'decision_if_confirmed'}});
+  // The recommender shows only its two verdicts, and the card preselects no answer.
   expect(['recommend_approve','needs_review']).toContain(card.view.recommendation?.verdict);
   expect(JSON.stringify(card)).not.toMatch(/"(approved|rejected)"/);
   // Today's signed-proposal path for the same decision, for comparison (prepare only; its confirm is the module route).
