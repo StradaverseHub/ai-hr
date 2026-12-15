@@ -189,8 +189,8 @@ async function endedBeforeWait(x:World,day:string,end:()=>Promise<unknown>):Prom
     await end();
     // The ending's trigger found the run running: it is still running and its card still prepared.
     expect(await run(admitted.runId)).toEqual({state:'running',reason:null,woken:false,finished:false});
-    const [card]=await owner.client<{state:string}[]>`select state::text from app.ai_change_review where run_id=${admitted.runId}::uuid`;
-    expect(card.state).toBe('prepared');
+    const [prepared]=await owner.client<{state:string}[]>`select state::text from app.ai_change_review where run_id=${admitted.runId}::uuid`;
+    expect(prepared.state).toBe('prepared');
    }
    await unit.fenceTx(tx);
   }})});
@@ -269,7 +269,7 @@ describe('a run whose card was confirmed before its mandate ended',()=>{
   expect(await summaries(confirmed.runId)).toEqual(['done']);
   expect(await today(x)).toEqual([[confirmed.runId,'completed',null],[prepared.runId,'refused','mandate_ended']]);
  },240_000);
- it('agent skills switched off (key 1): the same, the tenant's agent skills turned off by its group administrator',async()=>{
+ it("agent skills switched off (key 1): the same, the tenant's agent skills turned off by its group administrator",async()=>{
   const x=await world('Skills Off After Confirm');
   const confirmed=await waitingOnCard(x,x.days[0]),prepared=await waitingOnCard(x,x.days[1]);
   await confirm(x,confirmed);

@@ -18,8 +18,8 @@
  *    more finished before that, the part reads ai_agent_run_grantor_finished, returns the same 4, and reads no more;
  *  - the tick's close when no mandate has ended (review item 3): the same buffers with 4,200 open runs in three tenants
  *    as with none, and one statement per idle tick to close plus one to find due runs;
- *  - the tick's close with 3,000 agent-skill mandates expired before its watermark (2,700 of them 4 to 30 days ago, 300
- *    between 2 hours and 4 days ago) and a tenant with agent skills off (PR 515 review round 2, item 2): the expired
+ *  - the tick's close with 3,000 agent-skill mandates expired before its watermark (2,700 of them 97 hours to 29 days ago, 300
+ *    between 2 and 92 hours ago) and a tenant with agent skills off (PR 515 review round 2, item 2): the expired
  *    cause reads no mandate, and the page and the function read within a small constant of the same tick with none
  *    (the old unbounded form reads all 3,000).
  * The page mirrors below are the function's statement with its watermark (app.ai_agent_run_expiry_sweep) read as the
@@ -366,8 +366,8 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
    expect(mark.recent).toBe(true);
    const none=await idleClose(tx,'close idle, no expired mandate, agent skills off in one tenant',{expiredMandates:0});
    measured++;
-   // 3,000 agent-skill mandates of this tenant, unrevoked and expired before the watermark: 2,700 from 4 to 30 days ago,
-   // 300 from about 2 hours to 4 days ago. Each its own grantor and agent (one active helper per person per agent).
+   // 3,000 agent-skill mandates of this tenant, unrevoked and expired before the watermark: 2,700 from 97 hours to 29 days
+   // ago (strictly before the 4 days), 300 from about 2 hours to 92 hours ago. Each its own grantor and agent (one active helper per person per agent).
    // Written with the guards off; rolled back with the rest.
    await tx.execute(sql`SET LOCAL session_replication_role = replica`);
    const written=await tx.execute<{id:string}>(sql`insert into public.teras_mandate(tenant_id,job_type,grantor_user_id,grantor_person_id,scope,limits,
@@ -376,15 +376,17 @@ describe('9540 agent run goal and Today access rules at group scale (71 companie
      '{"changesPerDay":20,"changesPerRun":3,"runsPerDay":10,"stepsPerRun":8}'::jsonb,'{}'::jsonb,'each_action',x.e-interval '7 days',x.e,
      gen_random_uuid(),array[${b.companyId}::uuid],'{leave.apply@1}'::text[]
     from generate_series(1,3000) n
-    cross join lateral (select case when n<=2700 then now()-make_interval(hours=>96+(n%624)) else now()-make_interval(mins=>120+(n-2700)*18) end as e) x
+    cross join lateral (select case when n<=2700 then now()-make_interval(hours=>97+(n%600)) else now()-make_interval(mins=>120+(n-2700)*18) end as e) x
     returning id::text as id`);
    await tx.execute(sql`SET LOCAL session_replication_role = origin`);
    expect(written).toHaveLength(3000);
+   // Every tenant's (the close reads them all): these 3,000 are the only expired unrevoked agent-skill mandates, none
+   // exactly 4 days old (a boundary row counts as newer) and none after the watermark.
    const [ages]=await tx.execute<{older:number;newer:number;after:number}>(sql`select
      count(*) filter (where m.valid_until<now()-interval '4 days')::int as older,
      count(*) filter (where m.valid_until>=now()-interval '4 days')::int as newer,
      count(*) filter (where m.valid_until>(select s.swept_until from app.ai_agent_run_expiry_sweep s where s.id))::int as after
-    from public.teras_mandate m where m.tenant_id=${b.tenantId}::uuid and m.job_type='agent_skill' and m.revoked_at is null and m.valid_until<=now()`);
+    from public.teras_mandate m where m.job_type='agent_skill' and m.revoked_at is null and m.valid_until<=now()`);
    expect({older:Number(ages.older),newer:Number(ages.newer),after:Number(ages.after)}).toEqual({older:2700,newer:300,after:0});
    await tx.execute(sql.raw('analyze public.teras_mandate'));
    const many=await idleClose(tx,'close idle, 3,000 expired mandates before the watermark, agent skills off in one tenant',{expiredMandates:3000});
