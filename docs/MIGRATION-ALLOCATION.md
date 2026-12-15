@@ -2,7 +2,7 @@
 
 Provisional `9540_ai_agent_skill_runs`, journal index `12940`, timestamp `1795495009540`, renumbered from 9530 because PR
 510's `9530_control_context_visible_check_once` took 9530. SQL written in the S7 build (SHA-256
-`9be52faad1139a7326b628393021757fc2111facd5099d801c38aca03d0178e0`; changes until it is applied anywhere, and again if renumbered).
+`6f2b1374efd09d6fe0a99b02ce7ba1243e2039b24816b3f0f573eb10c4636d90`; changes until it is applied anywhere, and again if renumbered).
 Reserved provisionally for branch `claude/ai-native-s7-db` (built from `claude/ai-native-s7` at `168b58b5e1` and merged
 with it at `dcc5b11514`, whose journal ends at `9530_control_context_visible_check_once`, index `12930`). It must stay
 above 9530; never at 9700 or above. Renumber it above whatever has landed at integration, under the owner's decision of
@@ -17,12 +17,12 @@ Content (the S7 addendum of `docs/adr/2026-12-14-ai-native-rebuild.md`, section 
 on `app.ai_agent_run`; the Today reader `app.ai_agent_run_today`; AFTER UPDATE triggers on `public.teras_mandate`
 (revoked agent mandates) and `app.ai_agent` (retired agents) that end open runs refused `mandate_ended` and close their
 prepared cards with no decider, and the owner-only resume-tick statement `app.ai_agent_run_close_ended` for expiry, the
-agent job type switched off and the stop switch, with a partial index and an owner-session read policy on
-`app.ai_agent_run`; older duplicate agent mandates revoked, a partial unique index for one active mandate per grantor
-and agent, and `app.ai_agent_mandate_grant` restated to revoke the previous one; and the AI feature
-`agent_skill_planning`, restating `_ai_control_context_for_purpose`, `ai_control_policy_guard`,
-`_ai_spend_policy_context`, `_ai_optional_root_allowed` and `ai_spend_budget_save` from their latest bodies with that one
-addition. The name has the word `ai`, so the release coordinator regenerates the agent source manifest. This entry
+agent job type switched off and the stop switch (it returns what each ended run's outcome summary needs), with a partial
+index and an owner-session read policy on `app.ai_agent_run`; older duplicate agent mandates revoked, a partial unique
+index for one active mandate per grantor and agent, and `app.ai_agent_mandate_grant` restated to revoke the previous
+one; and the AI feature `agent_skill_planning`, restating `_ai_control_context_for_purpose`, `ai_control_policy_guard`,
+`_ai_spend_policy_context`, `_ai_optional_root_allowed` and `ai_spend_budget_save` from their latest bodies with that
+one addition. The name has the word `ai`, so the release coordinator regenerates the agent source manifest. This entry
 carries no deployment authority.
 
 # AI-native follow-up: the AI control context checks each visible employment once (provisional), 15 December 2026

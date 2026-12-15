@@ -14,7 +14,8 @@
  *     their prepared cards refused mandate_ended with no decider (sealed input deleted, approvers stale); a running run
  *     is left to its next step.
  *  6. The resume tick's statement ends the waiting and proposed runs of an expired mandate, of a tenant whose agent job
- *     type is off and of a stopped tenant, oldest first within its limit, in the owner's own session only.
+ *     type is off and of a stopped tenant, oldest first within its limit, in the owner's own session only, and returns
+ *     what each ended run's outcome summary needs, by tenant then run id.
  *  7. One active helper per person per agent: a second unrevoked mandate is refused by the index, and a grant revokes
  *     the grantor's previous one, whose open runs end.
  *  8. agent_skill_planning: the spend root is a running run of the caller's tenant whose grantor is the caller; the
@@ -406,22 +407,47 @@ describe('ended mandates end their open runs',()=>{
   // The owner's own session, no tenant and no login; a session with a tenant is refused.
   const closeEnded=(limit:number,tenant='')=>owner.client.begin(async tx=>{
    await tx`select set_config('app.tenant_id',${tenant},true),set_config('app.user_id','',true)`;
-   return (await tx<{n:number}[]>`select app.ai_agent_run_close_ended(${limit}::integer) as n`)[0].n;
+   return (await tx<{v:unknown}[]>`select app.ai_agent_run_close_ended(${limit}::integer) as v`)[0].v;
   });
   expect(await outcome(closeEnded(10,w.base.tenantId))).toBe('42501');
   const all=[expiredProposed,expiredWaiting.runId,kimProposed,kimWaiting.runId,samProposed,samWaiting.runId];
   const open=(state:'proposed'|'awaiting_human',waiting:string|null=null)=>({state,reason:null,finished:false,waiting,resume:false});
+  // What each ended run's outcome summary needs (the keys of 9520's app.ai_agent_run_resume_unresolved, with the
+  // tenant), by tenant then run id. The tenant, run, mandate, company and skill are this test's own; the agent identity
+  // is the mandate's, the principal the tenant's, and the times the run row's, read after the tick.
+  const summaries=async(ended:readonly Readonly<{x:World;runId:string;mandateId:string}>[])=>{
+   const out:Record<string,unknown>[]=[];
+   for(const {x,runId,mandateId} of ended){
+    const [row]=await owner.client<{identity:string;principal:string;created:string;finished:string|null}[]>`
+     select (select m.agent_identity_id::text from public.teras_mandate m where m.tenant_id=${x.base.tenantId}::uuid and m.id=${mandateId}::uuid) as identity,
+      (select p.id::text from app.ai_agent_principal p where p.tenant_id=${x.base.tenantId}::uuid) as principal,
+      to_jsonb(r.created_at)#>>'{}' as created,to_jsonb(r.finished_at)#>>'{}' as finished
+     from app.ai_agent_run r where r.tenant_id=${x.base.tenantId}::uuid and r.id=${runId}::uuid`;
+    expect(row?.identity,runId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(row?.principal,runId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(row?.finished,runId).toEqual(expect.any(String));
+    out.push({tenantId:x.base.tenantId,runId,state:'refused',reason:'mandate_ended',mandateId,companyId:x.base.companyId,skillKey:SKILL,
+     stepsDone:0,createdAt:row.created,finishedAt:row.finished,agentIdentityId:row.identity,principalId:row.principal});
+   }
+   const key=(e:Record<string,unknown>)=>`${String(e.tenantId)} ${String(e.runId)}`;
+   return out.sort((a,b)=>key(a)<key(b)?-1:key(a)>key(b)?1:0);
+  };
   // At most p_limit, at least 1: the oldest first, across tenants.
-  expect(await closeEnded(0)).toBe(1);
+  const first=await closeEnded(0);
   expect(await runs(all)).toEqual([ENDED,open('awaiting_human',expiredWaiting.cardId),open('proposed'),open('awaiting_human',kimWaiting.cardId),
    open('proposed'),open('awaiting_human',samWaiting.cardId)]);
-  expect(await closeEnded(500)).toBe(5);
+  expect(first).toEqual(await summaries([{x:w,runId:expiredProposed,mandateId:expiredMandate.id}]));
+  const rest=await closeEnded(500);
   expect(await runs(all)).toEqual(all.map(()=>ENDED));
+  expect(rest).toEqual(await summaries([{x:w,runId:expiredWaiting.runId,mandateId:expiredMandate.id},{x:keyOff,runId:kimProposed,mandateId:kimMandate},
+   {x:keyOff,runId:kimWaiting.runId,mandateId:kimMandate},{x:stopped,runId:samProposed,mandateId:samMandate},
+   {x:stopped,runId:samWaiting.runId,mandateId:samMandate}]));
+  expect(new Set((rest as {tenantId:string}[]).map(e=>e.tenantId)).size).toBe(3);
   for(const id of [expiredWaiting.cardId,kimWaiting.cardId,samWaiting.cardId])expect(await card(id),id).toEqual(CLOSED);
   expect(await runs([expiredRunning,valid.runId])).toEqual([{state:'running',reason:null,finished:false,waiting:null,resume:false},
    open('awaiting_human',valid.cardId)]);
   expect(await card(valid.cardId)).toEqual(OPEN_CARD);
-  expect(await closeEnded(500)).toBe(0);
+  expect(await closeEnded(500)).toEqual([]);
  });
 });
 

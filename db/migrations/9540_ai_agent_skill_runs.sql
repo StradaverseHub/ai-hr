@@ -18,7 +18,8 @@
 --                            their prepared cards refused mandate_ended with no decider, in the revoking transaction. A
 --                            running run ends at its next step (9520's refusal check). app.ai_agent_run_close_ended, the
 --                            resume tick's owner statement, does the same for an expired mandate, the agent job type
---                            switched off and the stop switch, which change no mandate row.
+--                            switched off and the stop switch, which change no mandate row, and returns what each ended
+--                            run's outcome summary needs. Runs ended by the triggers get no summary (a known gap).
 --   One active helper        per person per agent: older duplicates are revoked (the newest is kept), a partial unique
 --                            index holds it, and app.ai_agent_mandate_grant (restated from 9520) revokes the grantor's
 --                            previous mandate for the agent before it writes the new one.
@@ -194,22 +195,30 @@ CREATE POLICY ai_agent_run_proposed_owner_read ON app.ai_agent_run FOR SELECT TO
 -- Ends the given runs of the session's tenant that are still open and hold no live unit (proposed, awaiting_human) as
 -- refused mandate_ended, and closes their prepared cards refused mandate_ended: closed with no decider (nobody decided;
 -- app.ai_change_review_close would record the caller), the sealed input deleted and the open approvers stale. Cards are
--- locked first, then the runs end, then the cards close (the header's order). Returns how many runs ended.
-CREATE FUNCTION app._ai_agent_run_end_mandate_ended(p_runs uuid[]) RETURNS integer
+-- locked first, then the runs end, then the cards close (the header's order). Returns, for each run it ended (by run id),
+-- what its outcome summary needs, as app.ai_agent_run_resume_unresolved returns it (9520), with the tenant: tenantId,
+-- runId, state, reason, mandateId, companyId, skillKey, stepsDone, createdAt, finishedAt, agentIdentityId, principalId.
+CREATE FUNCTION app._ai_agent_run_end_mandate_ended(p_runs uuid[]) RETURNS jsonb
  LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE t uuid:=app.current_tenant_id();ended uuid[];n integer;
+DECLARE t uuid:=app.current_tenant_id();ended uuid[];answer jsonb;principal uuid;n integer;
 BEGIN
  IF t IS NULL THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
- IF coalesce(cardinality(p_runs),0)=0 THEN RETURN 0;END IF;
+ IF coalesce(cardinality(p_runs),0)=0 THEN RETURN '[]'::jsonb;END IF;
  PERFORM 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.run_kind='mandate' AND c.run_id=ANY(p_runs) AND c.state='prepared'
   ORDER BY c.id FOR UPDATE;
+ SELECT p.id INTO principal FROM app.ai_agent_principal p WHERE p.tenant_id=t;
  WITH e AS (
   UPDATE app.ai_agent_run r SET state='refused',outcome_reason='mandate_ended',finished_at=clock_timestamp(),
    waiting_review_id=NULL,resume_after=NULL
   WHERE r.tenant_id=t AND r.id=ANY(p_runs) AND r.state IN ('proposed','awaiting_human')
-  RETURNING r.id)
- SELECT coalesce(array_agg(e.id),'{}'::uuid[]) INTO ended FROM e;
- IF cardinality(ended)=0 THEN RETURN 0;END IF;
+  RETURNING r.id,r.state,r.outcome_reason,r.mandate_id,r.company_id,r.skill_key,r.steps_done,r.created_at,r.finished_at)
+ SELECT coalesce(array_agg(e.id ORDER BY e.id),'{}'::uuid[]),
+  coalesce(jsonb_agg(jsonb_build_object('tenantId',t,'runId',e.id,'state',e.state,'reason',e.outcome_reason,'mandateId',e.mandate_id,
+   'companyId',e.company_id,'skillKey',e.skill_key,'stepsDone',e.steps_done,'createdAt',e.created_at,'finishedAt',e.finished_at,
+   'agentIdentityId',m.agent_identity_id,'principalId',principal) ORDER BY e.id),'[]'::jsonb)
+ INTO ended,answer
+ FROM e LEFT JOIN public.teras_mandate m ON m.tenant_id=t AND m.id=e.mandate_id;
+ IF cardinality(ended)=0 THEN RETURN '[]'::jsonb;END IF;
  WITH closed AS (
   UPDATE app.ai_change_review c SET state='refused',closed_reason='mandate_ended',closed_at=clock_timestamp()
   WHERE c.tenant_id=t AND c.run_kind='mandate' AND c.run_id=ANY(ended) AND c.state='prepared'
@@ -220,7 +229,7 @@ BEGIN
   UPDATE app.ai_change_review_approver v SET state='stale' FROM closed WHERE v.tenant_id=t AND v.review_id=closed.id AND v.state='open'
   RETURNING v.review_id)
  SELECT count(*) INTO n FROM closed;
- RETURN cardinality(ended);
+ RETURN answer;
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app._ai_agent_run_end_mandate_ended(uuid[]) FROM PUBLIC,ai_hr_app;
@@ -269,11 +278,14 @@ CREATE TRIGGER ai_agent_run_end_on_agent_retired AFTER UPDATE OF retired_at ON a
 -- tenants, whose mandate has ended without a change to its row (expired, the agent job type off, the tenant's stop
 -- switch on) or with one (revoked, its agent retired: normally already ended by the triggers above), at most p_limit
 -- (1 to 500). One statement finds them; each tenant's are then ended with that tenant bound, as 9520's run guard
--- requires, re-checking the cause, and their cards close the same way. Returns how many runs ended.
-CREATE FUNCTION app.ai_agent_run_close_ended(p_limit integer) RETURNS integer
+-- requires, re-checking the cause, and their cards close the same way. Returns a JSON array, one object per run it
+-- ended, by tenant then run id: tenantId, runId, state ('refused'), reason ('mandate_ended'), mandateId, companyId,
+-- skillKey, stepsDone, createdAt, finishedAt, agentIdentityId and principalId, what the tick needs to write each run's
+-- outcome summary as its tenant's agent principal (the keys of app.ai_agent_run_resume_unresolved, plus the tenant).
+CREATE FUNCTION app.ai_agent_run_close_ended(p_limit integer) RETURNS jsonb
  LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE bound text:=current_setting('app.tenant_id',true);lim integer:=least(greatest(coalesce(p_limit,100),1),500);
- page record;total integer:=0;
+ page record;answer jsonb:='[]'::jsonb;
 BEGIN
  IF app.current_tenant_id() IS NOT NULL OR app.current_user_id() IS NOT NULL OR app.current_agent_principal() IS NOT NULL
   OR app.ai_agent_acting_present() THEN RAISE EXCEPTION 'AI agent run unavailable' USING ERRCODE='42501';END IF;
@@ -290,7 +302,7 @@ BEGIN
   GROUP BY d.tenant_id ORDER BY d.tenant_id
  LOOP
   PERFORM set_config('app.tenant_id',page.tenant_id::text,true);
-  total:=total+app._ai_agent_run_end_mandate_ended(ARRAY(SELECT r.id FROM app.ai_agent_run r
+  answer:=answer||app._ai_agent_run_end_mandate_ended(ARRAY(SELECT r.id FROM app.ai_agent_run r
    LEFT JOIN public.teras_mandate m ON m.tenant_id=r.tenant_id AND m.id=r.mandate_id
    LEFT JOIN app.ai_agent a ON a.tenant_id=r.tenant_id AND a.id=r.agent_id
    LEFT JOIN public.teras_mandate_job_type_enablement k ON k.tenant_id=r.tenant_id AND k.job_type='agent_skill'
@@ -301,7 +313,7 @@ BEGIN
    ORDER BY r.id));
  END LOOP;
  PERFORM set_config('app.tenant_id',coalesce(bound,''),true);
- RETURN total;
+ RETURN answer;
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.ai_agent_run_close_ended(integer) FROM PUBLIC,ai_hr_app;
