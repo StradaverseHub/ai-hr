@@ -9,8 +9,10 @@
  *  - a Profile Options / Organisation Labels value (profile_option): the ACTIVE option for that value whose company scope
  *    includes the employee's company (app/admin/personnel/[employmentId]/page.tsx reads
  *    listAllProfileOptions(activeOnly, companyId) and shows the stored value when no option matches);
- *  - a Department, Position or Business Unit: the referenced row, with the fields the profile's pickers pass
- *    (core/read.ts listDepartments, core/admin.ts listPositions / listBusinessUnits).
+ *  - a Department, Position, Business Unit, Cost Centre or Job Grade: the referenced row, with the fields the profile's
+ *    pickers pass (core/read.ts listDepartments / listJobGrades, core/admin.ts listPositions / listBusinessUnits /
+ *    listCostCenters). A Job Grade's configured label IS its name (db/schema.ts job_grade.name), so its Label column
+ *    repeats the grade the listing prints; it is there for the same rule as the others, not for different text.
  * A stored value with no matching label keeps the stored value (for an organisation row, the exported text), so nothing
  * is lost; a blank value stays blank. Display only: no identifier or stored value changes.
  */
@@ -21,25 +23,31 @@ import type { EmployeeColumnKey } from './employee-columns';
 import type { PersonnelFieldDescriptor } from './personnel-field-registry';
 
 export type PersonnelLabelCategory = (typeof PROFILE_LABEL_CATEGORIES)[number];
-/** The Organisation Labels rows an employee's assignment references by id. */
-export type PersonnelOrgLabelOwner = 'department' | 'position' | 'business_unit';
+/** The Organisation Labels and Job Grade rows an employee references by id. */
+export type PersonnelOrgLabelOwner = 'department' | 'position' | 'business_unit' | 'cost_center' | 'job_grade';
 export type PersonnelLabelSource =
   | { kind: 'option'; category: PersonnelLabelCategory }
   | { kind: 'org'; owner: PersonnelOrgLabelOwner };
 
-/** The listing columns backed by System Labels. Cost Centre, Job Grade and Work Location are not part of 07593f98. */
+/** The listing columns backed by System Labels (Settings › System Labels owns department, position, business_unit,
+ * cost_center and job_grade). Work Location is not a System Labels kind. */
 export const PERSONNEL_LISTING_LABEL_SOURCES: Readonly<Partial<Record<EmployeeColumnKey, PersonnelLabelSource>>> = {
   department: { kind: 'org', owner: 'department' },
   position: { kind: 'org', owner: 'position' },
   businessUnit: { kind: 'org', owner: 'business_unit' },
+  costCenter: { kind: 'org', owner: 'cost_center' },
+  jobGrade: { kind: 'org', owner: 'job_grade' },
 };
 
-/** The detail fields that reference an Organisation Labels row. (In every catalogue their heading equals the listing
- * column's, so personnelDetailColumns drops them from All Employee Details; they are named here for completeness.) */
+/** The detail fields that reference an Organisation Labels or Job Grade row by id (the cell's referenceId). In every
+ * catalogue their heading equals the listing column's, so personnelDetailColumns drops them from All Employee Details;
+ * they are named here for completeness. No exported detail field references a Cost Centre: the export's detail tabs
+ * (core/personnel-list-export-details.ts) leave out Employment History, and the allocation field is not reportable. */
 const DETAIL_ORG_LABEL_SOURCES: Readonly<Record<string, PersonnelOrgLabelOwner>> = {
   'employment.organisation_assignment.departmentname': 'department',
   'employment.organisation_assignment.positionname': 'position',
   'employment.organisation_assignment.businessunitname': 'business_unit',
+  'employment.organisation_assignment.gradename': 'job_grade',
 };
 
 const CATEGORIES: ReadonlySet<string> = new Set(PROFILE_LABEL_CATEGORIES);
@@ -64,27 +72,33 @@ export function personnelLabelSources(
 }
 
 /** What a label needs from an exported employee: the company the file shows and the organisation identities of the
- * listing row. `departmentId` is declared on core/read.ts EmployeeListRow; the Personnel row projection
- * (app.personnel_filter_rows / app.personnel_overview_page_rows, migration 7770) also carries `positionId` and
- * `businessUnitId`. A missing identity keeps the exported text. `companyId` null (a draft) matches unscoped options only. */
+ * listing row. `employmentId` and `departmentId` are declared on core/read.ts EmployeeListRow; the Personnel row
+ * projection (app.personnel_filter_rows / app.personnel_overview_page_rows, migration 7770) also carries `positionId`,
+ * `businessUnitId` and `jobGradeId` (employment.grade_id). It carries the Cost Centre by name only, so a Cost Centre is
+ * looked up by the EMPLOYMENT (core/personnel-export-labels.ts reads its dated assignment once for the whole file).
+ * A missing identity keeps the exported text. `companyId` null (a draft) matches unscoped options only. */
 export type PersonnelLabelRow = {
-  companyId: string | null; departmentId?: string | null; positionId?: string | null; businessUnitId?: string | null;
+  companyId: string | null; employmentId?: string | null; departmentId?: string | null; positionId?: string | null;
+  businessUnitId?: string | null; jobGradeId?: string | null;
 };
-const ROW_IDENTITY: Record<PersonnelOrgLabelOwner, 'departmentId' | 'positionId' | 'businessUnitId'> = {
-  department: 'departmentId', position: 'positionId', business_unit: 'businessUnitId',
+const ROW_IDENTITY: Record<PersonnelOrgLabelOwner, 'departmentId' | 'positionId' | 'businessUnitId' | 'employmentId' | 'jobGradeId'> = {
+  department: 'departmentId', position: 'positionId', business_unit: 'businessUnitId', cost_center: 'employmentId',
+  job_grade: 'jobGradeId',
 };
 export const personnelOrgLabelId = (row: PersonnelLabelRow, owner: PersonnelOrgLabelOwner): string | null =>
   row[ROW_IDENTITY[owner]] ?? null;
 
 /** The one set-wise read an export needs: the categories it prints, for the companies it exports, and the referenced
- * organisation rows. Null when nothing is to be labelled (no Label column, or no employee). */
+ * organisation rows by id (for `cost_center`, the exported employments' ids), on the listing's day `asOf` (the day the
+ * Cost Centre's dated assignment is read on). Null when nothing is to be labelled (no Label column, or no employee). */
 export type PersonnelLabelRequest = {
-  companyIds: string[]; categories: PersonnelLabelCategory[]; orgIds: Record<PersonnelOrgLabelOwner, string[]> | null;
+  asOf: string; companyIds: string[]; categories: PersonnelLabelCategory[];
+  orgIds: Record<PersonnelOrgLabelOwner, string[]> | null;
 };
 const sortedUnique = <T extends string>(values: Iterable<T>): T[] => [...new Set(values)].sort();
 
 export function personnelLabelRequest(
-  sources: readonly PersonnelLabelSource[], rows: readonly PersonnelLabelRow[],
+  sources: readonly PersonnelLabelSource[], rows: readonly PersonnelLabelRow[], asOf: string,
 ): PersonnelLabelRequest | null {
   if (!sources.length || !rows.length) return null;
   const categories = sortedUnique(sources.flatMap((source) => (source.kind === 'option' ? [source.category] : [])));
@@ -92,9 +106,13 @@ export function personnelLabelRequest(
   const idsOf = (owner: PersonnelOrgLabelOwner) =>
     owners.has(owner) ? sortedUnique(rows.flatMap((row) => personnelOrgLabelId(row, owner) ?? [])) : [];
   return {
+    asOf,
     companyIds: sortedUnique(rows.flatMap((row) => row.companyId ?? [])),
     categories,
-    orgIds: owners.size ? { department: idsOf('department'), position: idsOf('position'), business_unit: idsOf('business_unit') } : null,
+    orgIds: owners.size ? {
+      department: idsOf('department'), position: idsOf('position'), business_unit: idsOf('business_unit'),
+      cost_center: idsOf('cost_center'), job_grade: idsOf('job_grade'),
+    } : null,
   };
 }
 
@@ -102,12 +120,15 @@ export function personnelLabelRequest(
 export type PersonnelOptionLabelRow = {
   category: string; value: string; label: string | null; description: string | null; scopeCompanyIds: readonly string[] | null;
 };
-/** One referenced organisation row, with the fields the profile's picker passes to organisationChoiceLabel. */
-export type PersonnelOrgLabelRow = { owner: PersonnelOrgLabelOwner; id: string } & Omit<OrganisationChoice, 'id' | 'value'>;
+/** One referenced organisation row, with the fields the profile's picker passes to organisationChoiceLabel. A Cost
+ * Centre row is keyed by the employment (`id`) and carries `listed`, the name of the Cost Centre found for it: the text
+ * the listing prints for the same assignment. */
+export type PersonnelOrgLabelRow = { owner: PersonnelOrgLabelOwner; id: string; listed?: string | null } & Omit<OrganisationChoice, 'id' | 'value'>;
+export type PersonnelOrgChoice = OrganisationChoice & { listed?: string | null };
 
 export type PersonnelExportLabels = {
   readonly options: ReadonlyMap<string, PersonnelOptionLabelRow>;
-  readonly orgs: ReadonlyMap<string, OrganisationChoice>;
+  readonly orgs: ReadonlyMap<string, PersonnelOrgChoice>;
 };
 const entry = (scope: string, key: string) => `${scope}\u0000${key}`;
 
@@ -134,11 +155,13 @@ export function personnelOptionLabel(
   return organisationChoiceLabel({ value: option.value, label: option.label, description: option.description }) || value;
 }
 
-/** The label of a referenced Department, Position or Business Unit; `shown` (the exported text) when the row is not
- * known; null when there is neither. */
+/** The label of a referenced Department, Position, Business Unit, Cost Centre or Job Grade; `shown` (the exported text)
+ * when the row is not known; null when there is neither. A Cost Centre found under another name than the one the row
+ * shows (its assignment changed between the two reads) keeps the shown text: a Label never describes another row. */
 export function personnelOrgLabel(
   labels: PersonnelExportLabels, owner: PersonnelOrgLabelOwner, id: string | null | undefined, shown: string | null,
 ): string | null {
   const row = id ? labels.orgs.get(entry(owner, id)) : undefined;
-  return (row && organisationChoiceLabel(row)) || shown;
+  if (!row || (row.listed != null && row.listed !== shown)) return shown;
+  return organisationChoiceLabel(row) || shown;
 }

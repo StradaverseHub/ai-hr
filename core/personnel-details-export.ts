@@ -205,7 +205,7 @@ export async function writePersonnelDetailsWorkbook(
   const headers = personnelBaseHeaders(columns, text);
   const detailColumns = personnelDetailColumns(headers, plan?.fields ?? [], (field) => personnelFieldLabel(field, label));
   const layout = personnelSheetColumns(columns, headers, detailColumns, text.labelColumn);
-  const labelRequest = personnelLabelRequest(personnelLabelSources(columns, plan?.fields ?? []), rows);
+  const labelRequest = personnelLabelRequest(personnelLabelSources(columns, plan?.fields ?? []), rows, today);
   const labels = labelRequest ? await readOnly(ctx, (tx) => readPersonnelExportLabelsTx(ctx, tx, labelRequest)) : NO_PERSONNEL_EXPORT_LABELS;
 
   async function* cells(): AsyncGenerator<TransactionCell[]> {

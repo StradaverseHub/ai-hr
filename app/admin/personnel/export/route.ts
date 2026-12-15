@@ -118,7 +118,7 @@ async function exportPersonnel(req: Request) {
     // 07593f98 — the System Labels the file prints, read once for the whole file in this same snapshot (two statements
     // at most, whatever the number of employees: core/personnel-export-labels.ts).
     const labelRequest = mode === 'page' || (mode === 'all' && listed.total <= ROW_CAP)
-      ? personnelLabelRequest(personnelLabelSources(columns, listed.details?.fields ?? []), listed.rows) : null;
+      ? personnelLabelRequest(personnelLabelSources(columns, listed.details?.fields ?? []), listed.rows, today) : null;
     const labels = labelRequest ? await readPersonnelExportLabelsTx(session, tx, labelRequest) : NO_PERSONNEL_EXPORT_LABELS;
     return { columns, ...listed, drafts, labels };
   }, { extra });
