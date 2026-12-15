@@ -37,7 +37,7 @@ import {
   dependentPanelOf,
 } from '@/lib/dependent-vocabulary';
 import { PersonnelField } from '@/components/personnel-field';
-import { ChoiceSelect, legacyChoice } from '@/components/ui/choice-select';
+import { ChoiceSelect, legacyChoice, type ChoiceSelectOption } from '@/components/ui/choice-select';
 import { personnelInput, personnelControl, personnelDisplay, personnelFormLabel, personnelFormChoices } from '@/lib/personnel-form-contract';
 import type { EmployeeDraftFamilyMember } from '@/lib/employee-draft-schema';
 
@@ -114,11 +114,12 @@ export function DraftFamilyStep({
       ? relationshipOptions.map((o) => ({ value: o.value, label: relLabel(o.value) }))
       : DEPENDENT_RELATIONSHIPS.map((r) => ({ value: r, label: relLabel(r) }));
   // An EDITED member whose stored relationship is no longer an active catalog option must still render and
-  // still re-save — the same legacy tolerance `relationshipOptionsFor` gives the Personnel dialog.
-  const optionsFor = (m: EmployeeDraftFamilyMember | null) => {
+  // still re-save — the same legacy tolerance `relationshipOptionsFor` gives the Personnel dialog. 9d152a92 —
+  // it stays LAST, as before, and is not one of the counted choices.
+  const optionsFor = (m: EmployeeDraftFamilyMember | null): ChoiceSelectOption[] => {
     const cur = (m?.relationship ?? '').trim();
     return cur !== '' && !activeOptions.some((o) => o.value === cur)
-      ? [...activeOptions, { value: cur, label: relLabel(cur) }]
+      ? [...activeOptions, { value: cur, label: relLabel(cur), uncounted: true }]
       : activeOptions;
   };
 
@@ -307,7 +308,7 @@ function MemberFields({
 }: {
   value: EmployeeDraftFamilyMember;
   readOnly: boolean;
-  relationshipOptions: Opt[];
+  relationshipOptions: ChoiceSelectOption[];
   countryOptions: Opt[];
   onChange: (patch: Partial<EmployeeDraftFamilyMember>) => void;
 }) {
@@ -408,7 +409,7 @@ function MemberFields({
             onChange={(next) => onChange({ relationship: next })}
             {...ro}
             blank={t('relationshipPlaceholder')}
-            options={relationshipOptions.map((o) => ({ value: o.value, label: o.label }))}
+            options={relationshipOptions}
           />
         </PersonnelField>
       </div>
