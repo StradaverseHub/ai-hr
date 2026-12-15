@@ -11,7 +11,9 @@
  *  - each call is prepared under the contract `agent_planner_step_v1` (lib/ai/agent-planner-policy.ts) with the step's
  *    planner source, conversed and disposed. The prepared conversation must be exactly the request the planner built.
  * The contract has no approval record, so the gateway refuses every send before admission (AiPrivacyGateError
- * 'unreviewed'). This file is a root of the provider-data closure (scripts/ai-provider-data-source-manifest.mjs).
+ * 'unreviewed'). Phase 0 shipped with main's provider-data generator, so this file is not yet a root of the
+ * provider-data closure (scripts/ai-provider-data-source-manifest.mjs); the controller change that adds it lands on main
+ * after phase 0, and before any record for agent_planner_step_v1 may be created.
  *
  * Errors, as the runner maps them (S7 addendum section 3): 'unreviewed' -> PlannerRefused('planner_unreviewed'); an AI
  * Centre stop or a paused feature -> PlannerRefused('ai_stopped'); a daily, monthly or concurrency limit ->

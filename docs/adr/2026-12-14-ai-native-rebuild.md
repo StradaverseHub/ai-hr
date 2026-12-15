@@ -2146,6 +2146,16 @@ A rendered staging journey closes the slice: grant, Run now, answer the card on 
 7. Do 2 to 6 once, after S3b, the S4 follow-up and S7 have all landed.
 8. On staging, turning on agent skills, creating the Leave agent and a QA grant are data-creating configuration, so
    they go through the shared staging queue. The worker restarts with the release, so its default lane serves the kind.
+
+**Release note, 15 December 2026: phase 0 ships with main's two manifest scripts.** The release gate admits only the
+manifest generator and scope scripts that are byte-identical to the controller's, so phase 0 restores main's
+`scripts/ai-provider-data-source-manifest.mjs` (no `core/agent-run/planner-gateway.ts` root) and
+`scripts/ai-agent-source-scope.mjs` (no `core/agent-run/` prefix). Measured on the frozen tree: the provider-data closure
+is 1,943 files, the owner-approved 1,957 less 14 files reached only from the planner gateway, and the agent source
+manifest is 505 files. Nothing changes at run time: the gateway still refuses every planner send because
+`agent_planner_step_v1` has no record, and the agent source digest gates only module-agent candidates, not helper runs.
+A separate controller change on main, after phase 0 is installed and merged, restores both additions and the approved
+1,957-file coverage. It must land before any record for `agent_planner_step_v1` is created.
 9. After decision 10, if approved: record the approval with its evidence. The spend root for agent runs is built in
    S7 (revision 2), but the model planner still needs its own staging proof before the start form offers it.
 
