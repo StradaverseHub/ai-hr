@@ -1,0 +1,71 @@
+<!doctype html><meta charset="utf-8"><title>SOCSO and EIS Auto follow Nationality</title><style>
+:root{--bg:#f5f6fa;--fg:#1a1a22;--card:#fff;--primary:#4f46e5;--muted:#f0f1f7;--mf:#63636f;--border:#e7e8f1;--warn:#b45309;--bad:#b91c1c;--ok:#15803d}
+*{box-sizing:border-box}body{margin:0;padding:24px;background:var(--bg);color:var(--fg);font:13px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;width:1280px}
+.banner{font-size:12px;color:var(--mf);margin:0 0 12px}.banner b{color:var(--fg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px}
+h2{font-size:15px;margin:0 0 4px}.sub{font-size:12.5px;color:var(--mf);margin:0 0 12px}
+h3{font-size:13px;margin:14px 0 8px;color:#3b3b45}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;margin-left:6px}
+.now{background:#fee2e2;color:#991b1b}.new{background:#e0e7ff;color:var(--primary)}
+.okc{background:#dcfce7;color:var(--ok)}.badc{background:#fee2e2;color:var(--bad)}.grey{background:var(--muted);color:var(--mf)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.f label{display:block;font-size:11.5px;font-weight:600;margin-bottom:3px}
+.in{border:1px solid #d4d6e2;border-radius:8px;padding:6px 9px;background:#fff;display:block}
+.in.ro{background:var(--muted);color:var(--mf)}
+.why{font-size:12px;margin-top:5px;padding:5px 8px;border-radius:7px;background:#eef0fb;color:#3730a3}
+.why.ok{background:#ecfdf5;color:#166534}
+.tick{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--border);border-radius:10px;padding:9px 10px;grid-column:1/3}
+.box{width:16px;height:16px;border:1.5px solid #9ca3af;border-radius:4px;flex:none;margin-top:1px;background:#fff}
+.box.on{background:var(--primary);border-color:var(--primary);color:#fff;font-size:12px;line-height:13px;text-align:center}
+.tick small{display:block;color:var(--mf);font-size:11.5px}
+.add{outline:2px dashed var(--primary);outline-offset:3px;border-radius:8px}
+.hl{outline:2px dashed #f59e0b;outline-offset:3px;border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}th{background:var(--muted);text-align:left;font-weight:600;padding:6px 8px;color:#3b3b45}td{padding:7px 8px;border-top:1px solid var(--border)}
+td.r{text-align:right}
+.note{font-size:12px;color:var(--mf);margin-top:10px}
+.strip{margin-top:16px}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:8px}
+.mini .card{padding:12px}
+.mini h4{margin:0 0 6px;font-size:12.5px}
+</style>
+<p class="banner"><b>Sketch only</b> &middot; board item f9b437f4, revision 3 &middot; SOCSO and EIS on Auto decide Malaysian or Non-Malaysian from Nationality only &middot; fictional employee, not the final design.</p>
+<div class="two">
+<div class="card"><h2>SOCSO &amp; EIS information <span class="chip now">today</span></h2>
+<p class="sub">Employee S00003 &middot; Nationality (Profile): <b>Singaporean</b> &middot; EPF citizenship: Malaysian citizen</p>
+<div class="grid">
+<div class="f"><label>SOCSO &amp; EIS number</label><span class="in">K1234567A</span></div>
+<div class="f"><label>Date first registered with PERKESO</label><span class="in ro">not shown</span></div>
+<div class="f"><label>SOCSO category</label><span class="in">Auto (follow PERKESO regulations) &#9662;</span></div>
+<div class="f hl"><label>EIS category</label><span class="in">Auto (follow PERKESO regulations) &#9662;</span></div>
+</div>
+<h3>Next payroll</h3>
+<table><tr><th>Contribution</th><th>Employee</th><th>Employer</th></tr>
+<tr><td>EIS</td><td><span class="chip badc">deducted</span></td><td><span class="chip badc">charged</span></td></tr>
+<tr><td>SOCSO</td><td colspan="2">as for a Malaysian citizen</td></tr></table>
+<p class="note">Auto reads EPF citizenship ("Malaysian citizen"), not Nationality, so EIS is still calculated. Nothing on this card says why.</p>
+</div>
+<div class="card"><h2>SOCSO &amp; EIS information <span class="chip new">proposed</span></h2>
+<p class="sub">Same employee &middot; Nationality (Profile): <b>Singaporean</b> &middot; EPF citizenship is not read here</p>
+<div class="grid">
+<div class="f"><label>SOCSO &amp; EIS number</label><span class="in">K1234567A</span></div>
+<div class="f"><label>Date first registered with PERKESO</label><span class="in">03-Mar-2021</span></div>
+<div class="tick add"><span class="box"></span><div><b>Malaysian Permanent Resident</b><small>Shown only when Nationality is not Malaysian. Tick it for a Permanent Resident: SOCSO and EIS are then calculated as for a Malaysian.</small></div></div>
+<div class="f"><label>SOCSO category</label><span class="in">Auto (follow PERKESO regulations) &#9662;</span><div class="why add">Auto: Non-Malaysian (Nationality: Singaporean). First Category: registered with PERKESO at 29.</div></div>
+<div class="f"><label>EIS category</label><span class="in">Auto (follow PERKESO regulations) &#9662;</span><div class="why add">Auto: Non-Malaysian (Nationality: Singaporean). EIS not applicable.</div></div>
+</div>
+<h3>Next payroll</h3>
+<table><tr><th>Contribution</th><th>Employee</th><th>Employer</th></tr>
+<tr><td>EIS</td><td>RM0.00</td><td>RM0.00</td></tr>
+<tr><td>SOCSO Employment Injury</td><td>none</td><td><span class="chip okc">charged</span></td></tr>
+<tr><td>SOCSO Invalidity</td><td colspan="2"><span class="chip okc">both, registered before 55</span></td></tr>
+<tr><td>SKBBK / NEI</td><td><span class="chip okc">deducted</span></td><td>none</td></tr>
+<tr><td>EPF</td><td colspan="2">unchanged: still follows EPF citizenship</td></tr></table>
+</div>
+</div>
+<div class="strip"><b>What the Auto line says in other cases</b>
+<div class="mini">
+<div class="card"><h4>Nationality Malaysian</h4><div class="why ok">Auto: Malaysian. EIS applies.</div><p class="note">Exactly today's calculation. The Permanent Resident tick is not shown.</p></div>
+<div class="card"><h4>Nationality Indonesian, Permanent Resident ticked</h4><div class="tick" style="margin-bottom:6px"><span class="box on">&#10003;</span><div><b>Malaysian Permanent Resident</b></div></div><div class="why ok">Auto: Permanent Resident. EIS applies.</div></div>
+<div class="card"><h4>Nationality left blank</h4><div class="why">Auto: Nationality not recorded, calculated as Malaysian. Add the Nationality in Profile.</div><p class="note">This is what these employees get today.</p></div>
+</div></div>

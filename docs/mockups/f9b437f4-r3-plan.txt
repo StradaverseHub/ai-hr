@@ -1,0 +1,76 @@
+VERDICT: Not built yet - Auto still decides from EPF citizenship   ·   SIZE: Moderate
+
+THE SITUATION TODAY
+
+When SOCSO category and EIS category are on Auto, AIHR decides whether someone is Malaysian or Non-Malaysian from EPF citizenship, not from Nationality. Your sample employee (S00003) has Nationality "Singaporean" but EPF citizenship "Malaysian citizen", so payroll still deducts EIS.
+
+You asked for SOCSO and EIS to follow Nationality only, with EPF citizenship kept for EPF. This plan does exactly that, and the change stays inside SOCSO & EIS information.
+
+WHAT WE'LL CHANGE
+
+- SOCSO and EIS on Auto will look at Nationality (Profile > Personal details) only. EPF citizenship will no longer be used for SOCSO or EIS.
+
+- Nationality "Malaysian": calculated exactly as today.
+
+- Any other Nationality (for example Singaporean, Indonesian or Other): the foreign-worker rules you described. EIS is RM0.00 for both employee and employer, and no EIS line is created. SOCSO Employment Injury is paid by the employer only. SOCSO Invalidity is paid by both only if the employee first registered with PERKESO before age 55. The non-employment injury contribution (NEI / SKBBK) is taken from the employee only, at PERKESO's current rate, as today.
+
+- Permanent Residents: SOCSO & EIS information gets one new tick, "Malaysian Permanent Resident". It appears only when Nationality is not Malaysian. When it is ticked, SOCSO and EIS are calculated as for a Malaysian, because PERKESO covers Permanent Residents for EIS. It does not touch EPF.
+
+- Under SOCSO category and EIS category, one short line shows what Auto is doing and why. For example: "Auto: Non-Malaysian (Nationality: Singaporean). EIS not applicable." or "Auto: Malaysian. EIS applies."
+
+- When Nationality is blank, Auto calculates as for a Malaysian, which is what these employees get today. The line then says "Nationality not recorded, calculated as Malaysian. Add the Nationality in Profile."
+
+- Changing an employee's Nationality or the Permanent Resident tick marks their processed but not yet closed payroll as Reprocess Required. Closed payroll is never changed.
+
+- Payroll processing, reprocessing and recalculation all use this same rule, so they always agree.
+
+WHAT YOU'LL GET
+
+For your sample employee, the next payroll, or a reprocess of an open one, shows EIS of RM0.00 for both employee and employer and SOCSO under the foreign-worker rules, while EIS category stays on Auto. HR can see on the employee's page which rule Auto used, and EPF is not touched.
+
+GOOD TO KNOW
+
+- EPF stays as it is. EPF citizenship still decides EPF only, so S00003's EPF stays at the Malaysian citizen rate unless HR changes EPF citizenship themselves.
+
+- When this goes live, any employee already recorded with EPF citizenship "Permanent resident" and a non-Malaysian Nationality gets the new Permanent Resident tick set once, so their SOCSO and EIS do not change. After that only the tick counts. The test installation has no such employees today.
+
+- Before it goes live, we also check each installation for employees with a blank Nationality whose EPF citizenship says Non-citizen or Permanent resident, because their result would change. HR gets that list so Nationality can be filled in first; the test installation has none. Payroll also shows a check for anyone like this.
+
+- Manual choices (SOCSO First Category, Second Category or No contribution; EIS No contribution) keep working exactly as today and still take priority over Auto.
+
+- No contribution rates or tables change, and Malaysian employees keep exactly today's calculation.
+
+- EIS already deducted in closed months is not refunded by this change. Any correction with PERKESO is a separate step.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Facts (origin/main 7b6ccef5a7; staging read-only 2026-12-15):
+- Revision 2 contested 2026-12-15 16:15 (+08). Reporter ruling: Malaysian / Non-Malaysian for SOCSO and EIS = person.nationality only; EPF citizenship stays EPF-only; scope limited to SOCSO & EIS. Record this split in an amendment to docs/adr/2026-12-15-socso-category-by-perkeso-entry-age.md: EPF category (epf_citizenship) and SOCSO/EIS residency are separate facts by reporter ruling, each with one owner.
+- Auto today: core/payroll.ts ~8044 pack.payroll.autoSocsoCategory({citizenship: e.epfCitizenship}) and ~8058 eisEligible (... epfCitizenship !== 'non_citizen'); trace eisNotApplicable 'non_citizen' ~8076. Same derivation in localization/my/multicycle-worksheet.ts statutoryOptsOf ~777. Leaf: localization/my/socso-category.ts autoSocsoCategoryMY (input citizenship). The payroll employee row does not select person.nationality today.
+- Nationality: person.nationality from the tenant catalog profile_option category nationality (197 active values on the demo tenant, includes "Other"); isMalaysianNationality in localization/my/ic-dob.ts ('malaysian','malaysia','my','mys').
+- Permanent Resident exists only as employee_statutory_my.epf_citizenship = 'pr'. EIS category is only auto or none, so no manual setting can force EIS on: a PR must be recognised inside Auto.
+- Card: components/socso-eis-fields.tsx (perkesoFirstRegistered gating), field registry lib/personnel-field-registry.ts:237-245; hints people.detail.socsoCategoryHint / perkesoFirstRegisteredOnHint mention citizenship (reword).
+- Reprocess: localization/my/statutory.ts STATUTORY_RECALC_FIELDS_MY (230957bed8) covers epf_citizenship and the PERKESO date; a person.nationality change marks nothing today.
+- Existing check core/payroll-anomaly-detectors.ts:589 citizenshipNationalityMismatch stays unchanged (it now also tells HR that EPF and SOCSO/EIS differ).
+- Staging aggregates (all tenants): blank nationality + citizen 2,058; Malaysian + citizen 46; other + citizen 2 (both Singaporean, incl. the sample); other + non_citizen 1; no 'pr'; no blank + non_citizen.
+
+Change:
+- Pack leaf (localization/my/socso-category.ts, exported through the pack registry): socsoEisResidencyMY({nationality, permanentResident}) -> {residency: 'malaysian' or 'permanent_resident' or 'foreign', basis: 'nationality' or 'nationality_blank' or 'pr_tick'}; blank -> malaysian. autoSocsoCategoryMY takes residency (foreign == today's non_citizen branch). One exported eisAutoEligibleMY(residency, age, eisEligible) used by payroll, worksheet and the card line so they cannot drift. No money in the leaf.
+- Data: employee_statutory_my.socso_eis_permanent_resident boolean NOT NULL DEFAULT false (append a migration per docs/MIGRATION-ALLOCATION.md; existing table grants/RLS cover it). In the same migration, one-time: set true where epf_citizenship = 'pr' and nationality is non-blank and not Malaysian, so today's result is preserved; no later coupling to epf_citizenship.
+- Kernel and worksheet: select person.nationality and the new flag (set-based, in the existing employee read, no per-row queries); replace epfCitizenship in SOCSO/EIS Auto, the trace reason and core/statutory-trace-explain.ts (show residency + basis). EPF keeps epfCitizenship untouched.
+- UI: SOCSO & EIS card shows the PR tick when nationality is non-blank and not Malaysian, the Auto line from the leaf, and the PERKESO date when residency is foreign. New registry field + 6 catalogues; setStatutoryProfileMY accepts the flag with before/after audit; Create New Employee Bank & Statutory step, Draft Employee and the Bank & Statutory import (optional column, default No).
+- Reprocess: add the flag to STATUTORY_RECALC_FIELDS_MY; a nationality change (profile, ESS approval, import) marks unclosed processed runs Reprocess Required (category statutory) via markRunsAffectedByEmploymentChangeTx; closed runs never.
+- New payroll check "Nationality not recorded": nationality blank, epf_citizenship in (non_citizen, pr), SOCSO or EIS on Auto. Warning only; never changes figures.
+- Pre-release: read-only aggregate on each target for (blank nationality, epf_citizenship non_citizen/pr) and (pr, non-Malaysian nationality); record the counts in the release record.
+
+Tests:
+- Singaporean + EPF citizen + Auto: EIS 0/0 and no EIS lines; SOCSO foreign by entry age (<55 First, >=55 Second, 60+ Second); NEI employee only; EPF still the citizen rate.
+- Malaysian + EPF non_citizen + Auto: SOCSO/EIS Malaysian (EIS charged); EPF non-citizen rate unchanged.
+- Non-Malaysian + PR tick: Malaysian SOCSO/EIS; untick returns to foreign.
+- Blank nationality: Malaysian; the new check is raised only when EPF says non_citizen or pr.
+- Manual categories override as today; SKBBK (Phase 1 table, statutory-tables.ts) unchanged.
+- Migration: pr + foreign-nationality rows get the tick, nothing else changes; payroll results for every staging employee identical before and after except the 2 Singaporean + citizen rows.
+- Worksheet equals kernel; reprocess marking on nationality and tick changes; closed runs untouched; tenant isolation on the new field.
+- Rendered: SOCSO & EIS card for foreign, PR, Malaysian and blank, in English and one other language; import preview with the new column.
