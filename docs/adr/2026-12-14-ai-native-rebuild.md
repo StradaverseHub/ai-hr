@@ -1726,7 +1726,8 @@ closed. S7 adds no path that sets either.
 ### 2. Per-run opaque handles (adjustment 22)
 
 **Format.** `H<n>-<tag>`, for example `H2-K7QD`. `n` counts from 1 within one runner unit (at most 64). `tag` is four
-Crockford base32 characters of `sha256(runId + ':' + resumeSeq)`. A handle is not a uuid, not a placeholder (`{{T#}}`,
+Crockford base32 characters of `sha256(runId + ':' + stepsDone)`, `stepsDone` as the unit's claim returned it (revision
+9 in section 14). A handle is not a uuid, not a placeholder (`{{T#}}`,
 `{{F#}}`) and carries no record fact. The tag is not a secret: it only lets the runner tell a stale handle from a
 foreign one. Safety comes from the table: a handle resolves only to a record this unit issued.
 
@@ -1740,9 +1741,10 @@ foreign one. Safety comes from the table: a handle resolves only to a record thi
   (`too_many_records`, the step refused).
 
 **Why the leave contract changes.** Record ids are `never` in leave outputs today, so they are dropped before
-disclosure and no handle can be issued. S7 adds one rule to `core/tool-contract/output.ts`: an `id` field classed
-`minimum` is held as `record_id` (never readable, never a placeholder). Only `leave.balance`'s `leaveTypeId` moves from
-`never` to `minimum`. A test allows `id`+`minimum` only at paths `AGENT_HANDLES` declares. `core/tool-catalogue/disclose.ts`
+disclosure and no handle can be issued. S7 keeps the class `never` (`defineTool` refuses an `id` of any other
+class, `core/tool-contract/contract.ts`) and adds an explicit field marker, `handle:'leave_type'`, on `leave.balance`'s
+`leaveTypeId` only. `core/tool-contract/output.ts` holds a marked `never` id as `record_id` instead of dropping it. A
+test checks every marker against `AGENT_HANDLES` (revision 1 in section 14). `core/tool-catalogue/disclose.ts`
 gains an optional issuer: with one, a declared held `record_id` serialises as its handle; without one (every other
 caller) it stays the `{held:'record_id'}` marker, as today. Neither file is in the provider-data closure.
 
@@ -1793,7 +1795,7 @@ runs the chat's turn and shares none of its text. So S3b may take HARNESS_SPEC v
 |---|---|
 | Contract id | `agent_planner_step_v1` |
 | Purpose | Choose the next step of one Leave skill run for the person who granted it: which offered read, preview or change to call, with handles and dates, or finish. Every change still becomes a card the person confirms. |
-| Feature key | `module_agent_planning` (existing; question 2) |
+| Feature key | `agent_skill_planning`, a new key (revision 2 in section 14; question 2) |
 | Operation | `conversation` (one `next_step` tool, `toolChoice:'required'`) |
 | Sent, by class | `full`: skill and contract codes, step states and answer codes, booleans such as `annualLeave`, refusal codes. `bands`: `canApplyFor` and `pending` as a figure placeholder and its band. `minimum`: the grantor's own goal dates (their own record). Type names: only names S6b's policy releases, otherwise `{{T#}}`; none while any company of the tenant is strict. Handles. |
 | Never sent | record ids, run or company ids, any person's name, any free text (reasons, remarks, notes), other people's records, exact balances |
@@ -1865,7 +1867,7 @@ role reaches it; the data and every action are decided by the database). Added t
 | Turn on agent skills and set their caps (key 1) | a group administrator | new `setAgentSkillEnablement` in `core/agent-run/enablement.ts`: the same checks and audit event as `setJobTypeEnablement`, for job type `agent_skill`. `core/mandates/*` is not edited (adjustment 3), and today nothing outside tests can write this row. |
 | Create or retire the Leave agent | a group administrator | `createAgent`, `retireAgent` (9520 definers); retirement then calls `ai_agent_end_runs` |
 | Grant (key 2) | a person, for companies where they hold one of the skill's grant roles (`employee`, `manager`, `hr_admin`) through a company-scoped or group-wide grant; `super_admin` never counts. The page offers it only to people who may use AI Centre, because confirming the card requires it (`mayUseAssistant`). | `app.ai_agent_mandate_grant` (9520) |
-| Stop a helper (revoke) | the grantor; an administrator over its companies | existing `revokeMandate`, then `ai_agent_end_runs` |
+| Stop a helper (revoke) | the grantor, a group administrator, or the grantor's manager where the revocation policy allows (`revokeMandate`). A company administrator cannot; S7 adds no path, because `core/mandates` is in the closure. | existing `revokeMandate`; the 9530 trigger ends its runs in the same transaction |
 | Renew | the grantor, by a new grant (adjustment 3) | as grant |
 | See runs | the grantor (this page and Today); an administrator over the run's company (AI Centre runs page) | `ai_agent_run_mine`, `ai_agent_run_admin` |
 
@@ -2019,25 +2021,26 @@ A rendered staging journey closes the slice: grant, Run now, answer the card on 
    included) to the new digest. S7 changes no existing transform, field or purpose. Keep the pending records pending.
 4. **Add no record for `agent_planner_step_v1`.** Absent means refused, as for `recruitment_match_summary_v1`.
 5. Add a note to `docs/reviews/ai-functions-board-source-binding-2026-11.md`: S7 adds `agent_planner_step_v1`
-   (feature `module_agent_planning`, class `own_leave_plan`), unapproved while decision 10 is open; the re-bind covers
+   (feature `agent_skill_planning`, class `own_leave_plan`), unapproved while decision 10 is open; the re-bind covers
    unchanged transforms only.
 6. Regenerate the agent source manifest (`scripts/ai-agent-source-manifest.mjs`): `core/agent-run/*`, `lib/ai/*` and a
    migration named `ai` change.
 7. Do 2 to 6 once, after S3b, the S4 follow-up and S7 have all landed.
 8. On staging, turning on agent skills, creating the Leave agent and a QA grant are data-creating configuration, so
    they go through the shared staging queue. The worker restarts with the release, so its default lane serves the kind.
-9. After decision 10, if approved: record the approval with its evidence; the start form then offers the model planner
-   where the feature switch allows. No code change.
+9. After decision 10, if approved: record the approval with its evidence. The spend root for agent runs is built in
+   S7 (revision 2), but the model planner still needs its own staging proof before the start form offers it.
 
 ### 12. Questions for the owner
 
 | # | Question | Recommendation |
 |---|---|---|
 | 1 | While decision 10 is open, may phase 0 runs use the fixed procedure planner (no model, no spend), so staging proves the whole path now? | Yes. The model planner ships declared and refused; recording its approval later switches nothing on by itself. |
-| 2 | Feature key: reuse `module_agent_planning`, or a new `agent_skill_planning`? | Reuse for phase 0. A new key means replacing five protected AI control functions that list features in SQL; do it with S8's consolidation. |
+| 2 | Feature key: a separate `agent_skill_planning`, or reuse `module_agent_planning`? | Separate key (built). SQL changes are needed for the spend root anyway, and reuse would tie the planner's switch, pause, budget and AI Centre reporting to job-architecture advice. Section 14 lists the protected functions it touches. |
 | 3 | Phase 0 intents: apply, and cancel a pending request. Editing and giving back days wait for a "my own requests" read contract. | Yes. |
 | 4 | The review class for what the model planner would send: a new `own_leave_plan` (the person's own dates, banded balance, released type names, under handles)? | Yes; it describes the data more exactly than `closed_references` for the lawyer's review in decision 10. |
-| 5 | When a helper is stopped or its agent retired, end its open runs and withdraw their cards at once? | Yes (`ai_agent_end_runs`). Otherwise a card would sit on Today until it expires and then refuse. |
+| 5 | When a helper is stopped, expires, its agent is retired, agent skills are turned off or the mandate stop switch is on, end its open runs and withdraw their cards? | Yes: in the same transaction for a stop or a retirement; at the next resume tick for expiry, key 1 off and the stop switch, whose cards confirm already refuses (revision 5). |
+| 6 | One active helper per person per agent, a new grant replacing the old one? | Yes (revision 6). |
 
 ### 13. What in S4 blocks S7
 
@@ -2061,3 +2064,88 @@ uuid scan plus the runtime check fail closed if an id ever leaks.
 ### Order of landing
 
 S4 follow-up, then S3b, then S7 on `claude/ai-native-phase0`; then the coordinator's single re-bind (section 11).
+
+### 14. Review revisions (15 December 2026, the build basis)
+
+An independent review of `67ae74d4e1` confirmed four points: the live chat never reaches `output.ts`; the unapproved
+planner is refused before admission; approvals are keyed by contract id; handles resolve only from their unit's table,
+and the subject check then runs on real ids. It found the points below, each checked against the cited source. Where
+this section and sections 1 to 13 differ, this section holds.
+
+1. **Handle marker, not a class change.** `core/tool-contract/contract.ts` (`defineTool`'s field check) refuses an `id`
+   or `text` field whose class is not `never`, so moving `leaveTypeId` to `minimum` would break `packs/leave/tools.ts`
+   at load, and S3b's chat leave cards with it. Instead `SemanticField`-compatible contract fields gain an optional
+   `handle` marker (a handle kind) that `contract.ts` accepts only on an `id` field classed `never`. `output.ts` holds a
+   marked field as `record_id` (with its kind) instead of dropping it; unmarked `never` fields are dropped as today. The
+   marker lives in the tool contract's field declaration, not in `core/semantic-model/types.ts`. A test checks every
+   marker against `AGENT_HANDLES` both ways. `contract.ts` joins the file list.
+
+2. **A new feature key, `agent_skill_planning`, with its spend root.** No spend root accepts an agent run today:
+   `_ai_spend_policy_context` (0678) raises "Actual AI task root unavailable" unless `_ai_optional_root_allowed` (latest
+   0814) accepts the root, and that accepts only provider candidates, baseline runs, module-agent candidates and
+   `ai_spend_task` rows (`_ai_spend_task_root_current`, 0651; `_ai_spend_task_source_allowed`, latest 0667). Every model
+   step would fail once approved. Since SQL changes are needed anyway, the planner gets its own key rather than tying its
+   switch, pause, budget and reporting to job-architecture advice. Migration 9530 restates, each with its latest body
+   plus the one addition:
+
+   | Function (latest) | Addition |
+   |---|---|
+   | `app._ai_control_context_for_purpose` (4338) | `agent_skill_planning` in the closed feature list |
+   | `app.ai_control_policy_guard` (0812) | `agent_skill_planning` allowed as a `feature` policy row (its AI Centre switch) |
+   | `app._ai_spend_policy_context` (0678) | `agent_skill_planning` in the features that need a task root |
+   | `app._ai_optional_root_allowed` (0814) | root kind `agent`, feature `agent_skill_planning`: the root is an `app.ai_agent_run` of the tenant, in state `running`, whose grantor is the caller |
+   | `app.ai_spend_budget_save` (0654) | `agent_skill_planning` accepted for a feature budget |
+   | `app._ai_spend_task_source_allowed` (0667) | unchanged (the run is the root itself, not an `ai_spend_task`) |
+
+   In code: `lib/ai/features.ts` (`{id:'agent_skill_planning',module:'assistant',kind:'feature',setting:null}`),
+   `STRICT_AI_SPEND_FEATURES`, `lib/ai-centre/worker-families.ts`, the AI data register entry, the AI Centre feature
+   strings, and every test that lists the features. The descriptor's features are `['agent_skill_planning']`.
+
+3. **The planner gateway is a closure root.** What the model receives is built outside the closure (`disclose.ts`,
+   `handles.ts`, `output.ts`, the leave output classes), and the gateway's source is the planner input. So
+   `core/agent-run/planner-gateway.ts` becomes a root in `scripts/ai-provider-data-source-manifest.mjs`: a later change
+   to anything it imports makes the approval stale. The coordinator's re-bind (section 11) covers the larger closure.
+
+4. **A tight goal fence.** Each intent allows exactly one change contract and its preview: `apply` allows
+   `leave.preview_application` and `leave.apply`; `cancel` allows `leave.cancel_own_request` only. Every read must name
+   the goal's employment. The input's keys must equal the goal's projection for that contract exactly: no missing key
+   (an omitted `durationType` would default a half-day goal to `full_day`, `packs/leave/changes.ts`) and no extra key.
+   Tests: a cancel run calling `leave.apply` with any dates; a half-day goal whose step omits `durationType`.
+
+5. **Ending runs of an ended mandate, attributed correctly.** A callable `ai_agent_end_runs` would either record the
+   caller as the decider (`ai_change_review_close` records the caller, 9510) or forge the grantor, would run as a second
+   call after `revokeMandate`, and would miss expiry, key 1 off and the stop switch. Instead:
+   - AFTER UPDATE triggers on `public.teras_mandate.revoked_at` (agent skill mandates) and `app.ai_agent.retired_at`, in
+     the revoking transaction, set-based: open runs that hold no live unit (`proposed`, `awaiting_human`) end `refused`
+     `mandate_ended`; their prepared cards close `refused` `mandate_ended` with no decider. A `running` run ends at its
+     next step (S4's covers check).
+   - Expiry, key 1 off and the mandate stop switch: confirm already refuses (`personRunServer`'s `mandateTx` calls
+     `app.ai_agent_mandate_covers`, which checks `valid_until`, the enablement and `teras_mandate_control.stopped`). The
+     resume tick first runs one owner statement, `app.ai_agent_run_close_ended(limit)`, that ends such waiting runs and
+     closes their cards the same way.
+   - Tests for each of the five causes. `ai_agent_end_runs` is dropped.
+
+6. **One active helper per person per agent.** 9520's grant allows any number. 9530 adds a partial unique index on
+   `teras_mandate(tenant_id, grantor_user_id, agent_id)` for `job_type='agent_skill' AND revoked_at IS NULL`, and
+   restates `app.ai_agent_mandate_grant` (from the S4 follow-up's 9520) so a grant first revokes the grantor's previous
+   unrevoked mandate for the agent in the same transaction (the trigger in 5 ends its runs). Question 6.
+
+7. **Today shows how the card ended.** A run whose card was declined, expired or refused at confirm must not end
+   "completed, nothing needed changing". When the planner finishes after a resume, the runner ends the run from the card:
+   confirmed: `completed`; declined: `completed` `declined`; expired: `completed` `expired`; refused at confirm:
+   `refused` with the card's closed reason (`mandate_ended`, `access_changed`, `stale`, `ai_stopped`,
+   `version_changed`, and the rest of S3's list). Each reason has its own words on Today.
+
+8. **Per-company checks kept at grant.** The grant still applies `openToolSession`'s steps 1 and 2 (the pack active and
+   in the menu, the menu area) per company, in memory from the session's entitlements and roles, and step 3 (the login
+   current, the companies in the tenant) as one statement over a `uuid[]`.
+
+9. **Handle tags from the claim.** The tag uses the `stepsDone` the unit's claim returns, not `resume_seq`, so a
+   handle from an earlier unit of the same wake is `stale_handle`.
+
+10. **Who can stop a helper** is corrected in section 5. No new path.
+
+**Order and numbers.** The S4 follow-up (`claude/ai-native-s4-followup`, `4e0a578c8d`) edits 9520 in place and adds no
+migration, so S7 keeps 9530 unless that changes before it lands; the build confirms. S7 merges
+`claude/ai-native-phase0` when it moves (merge, not rebase). Rendered-screen proof of the AI helpers page and the Today
+card is pending: it is taken on staging under a lease after the release.
