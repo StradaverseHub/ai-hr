@@ -45,6 +45,8 @@ it('pages 1,000 source-bound postings across 70 companies with the same current 
  select ${f.b.tenantId}::uuid,x.posting_id,x.case_id,r.decision_revision,r.letter_id,x.person_id,'scale-read-fixture' from fixture x cross join contract_shared_posting r where r.posting_id=${original.id}::uuid`);
  }));
  const fnReads=await probe.funcTotals();
+ const tables=['employment','person','company','contract_case','contract_term','contract_shared_case','personnel_posting','contract_shared_posting','reporting_line','app_user'];
+ const statsAfterInsert=await probe.tableStats(tables);
  const[expected]=await probe.step('oracle',()=>withTenant(f.approver,tx=>tx.execute<{ids:string[];companies:number}>(sql`select array_agg(p.id order by p.created_at desc,p.number desc) ids,count(distinct p.company_id)::int companies from personnel_posting p where p.tenant_id=app.current_tenant_id() and p.source='contract_staff' and app.contract_shared_posting_approver(p.company_id)`)));
  expect(expected.ids).toHaveLength(1001);expect(expected.companies).toBe(71);
  const first=await probe.step('list-first',()=>listContractSharedPostings(f.approver,{limit:50})),next=await probe.step('list-next',()=>listContractSharedPostings(f.approver,{limit:50,offset:50})),last=await probe.step('list-last',()=>listContractSharedPostings(f.approver,{limit:50,offset:1000}));
@@ -60,7 +62,10 @@ it('pages 1,000 source-bound postings across 70 companies with the same current 
  const shape=JSON.stringify(first);expect(shape).not.toMatch(/salaryCents|basicSalary|signingPolicy|5200\.12|4976\.21/);
  await owner.db.execute(sql`update lc_v9_config set data=jsonb_set(data,'{groups}',(select jsonb_agg(case when g->>'id'=${f.groupId} then jsonb_set(g,'{members}','[]'::jsonb) else g end) from jsonb_array_elements(data->'groups') g)) where tenant_id=${f.b.tenantId}::uuid`);
  expect((await probe.step('list-empty',()=>listContractSharedPostings(f.approver))).rows).toEqual([]);expect(await probe.step('work-empty',()=>contractSharedPostingWorkPage(f.approver))).toEqual({items:[],total:0});
+ const statsAfterReads=await probe.tableStats(tables);
  await new Promise(r=>setTimeout(r,11_000));const fnEnd=await probe.funcTotals();
- await probe.finish({fnSetup:probe.funcDelta(fn0,fnInsert),fnInsert:probe.funcDelta(fnInsert,fnReads),fnReads:probe.funcDelta(fnReads,fnEnd)});
+ const pageProfile=await probe.profileSql(f.b.tenantId,f.approver.userId!,`select app.contract_shared_postings_page(null::text,null::uuid,0,50,null::uuid)`).catch(error=>String(error).slice(0,200));
+ const workProfile=await probe.profileSql(f.b.tenantId,f.approver.userId!,`select app.contract_shared_posting_work_page(null::uuid[],0,20)`).catch(error=>String(error).slice(0,200));
+ await probe.finish({statsAfterInsert,statsAfterReads,pageProfile,workProfile,fnSetup:probe.funcDelta(fn0,fnInsert),fnInsert:probe.funcDelta(fnInsert,fnReads),fnReads:probe.funcDelta(fnReads,fnEnd)});
  }catch(error){await probe.finish({error:String(error).slice(0,300)});throw error;}
 },400_000);

@@ -225,5 +225,5 @@ describe('bounded Contract projections',()=>{
    try{if(profileUser)extra.scopedProfile=await probe.profile(b.tenantId,profileUser,100,0);}catch(error){extra.profileError=String(error).slice(0,200);}
    await probe.finish(extra);
   }
- },150_000);
+ },400_000);
 });

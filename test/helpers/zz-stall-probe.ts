@@ -26,7 +26,7 @@ function cgroupSample(){
 export async function startProbe(label:string){
  const monitor=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{}});
  const [{db}]=await monitor<{db:string}[]>`select current_database() as db`;
- await monitor.unsafe(`alter system set track_functions='all'`);await monitor`select pg_reload_conf()`;
+ let trackAll=false;try{await monitor.unsafe(`alter system set track_functions='all'`);await monitor`select pg_reload_conf()`;trackAll=true;}catch(error){log('track-functions-refused',{error:String(error).slice(0,160)});}
  let phase='start';
  const phases:{name:string;ms:number;loopMaxMs:number;psi:Record<string,number>;cg:Record<string,number>|null}[]=[];
  const counts=new Map<string,number>();const raw:{t:number;phase:string;rows:unknown[];procs:string[]}[]=[];
@@ -67,12 +67,29 @@ export async function startProbe(label:string){
    running=false;await sampler;loop.disable();
    const total=Math.round(performance.now()-started);
    const slow=phases.filter(p=>p.ms>3000).map(p=>p.name);
-   log('case',{label,db,total,phases});
+   if(trackAll){try{await monitor.unsafe(`alter system reset track_functions`);await monitor`select pg_reload_conf()`;}catch{/* diagnostic only */}}
+   log('case',{label,db,total,trackAll,phases});
    log('samples',{label,counts:Object.fromEntries([...counts].sort((a,b)=>b[1]-a[1]).slice(0,80))});
    if(slow.length)log('slow-raw',{label,slow,raw:raw.filter(r=>slow.includes(r.phase)).slice(0,120)});
    for(const [key,value] of Object.entries(extra))log(key,{label,value});
    await monitor.end({timeout:5});
    return {total,phases,slow};
+  },
+  /** Statistics state of the tables a scale case reads (plan inputs), at one moment. */
+  async tableStats(names:string[]){
+   const rows=await monitor<{t:string;live:number;mod:number;analyzed:string|null;autoanalyzed:string|null;reltuples:number;relpages:number}[]>`select s.relname as t,s.n_live_tup::int as live,s.n_mod_since_analyze::int as mod,
+    to_char(s.last_analyze,'HH24:MI:SS.MS') as analyzed,to_char(s.last_autoanalyze,'HH24:MI:SS.MS') as autoanalyzed,c.reltuples::float8 as reltuples,c.relpages::int as relpages
+    from pg_stat_user_tables s join pg_class c on c.oid=s.relid where s.schemaname='public' and s.relname=any(${names}) order by 1`;
+   return {at:new Date().toISOString().slice(11,23),rows:rows.map(r=>`${r.t} live=${r.live} mod=${r.mod} reltuples=${r.reltuples} pages=${r.relpages} an=${r.analyzed??'-'} auto=${r.autoanalyzed??'-'}`)};
+  },
+  /** One statement as a tenant user, timed, with the functions it called (track_functions in this transaction). */
+  async profileSql(tenantId:string,userId:string,statement:string){
+   return monitor.begin(async tx=>{
+    await tx`select set_config('app.tenant_id',${tenantId},true),set_config('app.user_id',${userId},true),set_config('jit','off',true),set_config('track_functions','all',true),set_config('search_path','pg_catalog,public,pg_temp',true)`;
+    const s=performance.now();await tx.unsafe(statement);const ms=Math.round(performance.now()-s);
+    const fns=await tx`select funcname as f,calls as n,round(total_time::numeric) as total,round(self_time::numeric) as self from pg_stat_xact_user_functions order by self_time desc limit 15`;
+    return {ms,fns:fns.map(r=>`${r.f} n=${r.n} total=${r.total} self=${r.self}`)};
+   });
   },
   /** pg_stat_user_functions of this database (track_functions=all is set server-wide at probe start). */
   async funcTotals(){
