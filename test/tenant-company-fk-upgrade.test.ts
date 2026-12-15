@@ -434,6 +434,14 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12570,version:'7',when:1795495009170,tag:'9170_access_workforce_company_fast_path',breakpoints:true},
  // 15 Dec 2026 (f9b437f4) — date first registered with PERKESO (one nullable date on employee_statutory_my).
  {idx:12610,version:'7',when:1795495009210,tag:'9210_perkeso_first_registered',breakpoints:true},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — attendance task headers run each per-request reader only where the caller's facts can admit (one function body). No company or tenant key.
+ {idx:12840,version:'7',when:1795495009440,tag:'9440_attendance_headers_reader_gates',breakpoints:true},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — My Team subject set checks roles once per company; the boolean reads one subject (two function bodies). No company or tenant key.
+ {idx:12850,version:'7',when:1795495009450,tag:'9450_my_team_role_check_per_company',breakpoints:true},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — AI spend payroll admission checks each employer company once (one function body). No company or tenant key.
+ {idx:12860,version:'7',when:1795495009460,tag:'9460_spend_source_payroll_employer_once',breakpoints:true},
+ // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (one function body).
+ {idx:12870,version:'7',when:1795495009470,tag:'9470_contract_list_candidate_rows',breakpoints:true},
  // 14 Dec 2026 (AI-native S6b, PROVISIONAL number) — the AI sensitivity mark on four type tables and each company's
  // strict-disclosure setting (keyed (tenant_id, company_id); no foreign key to company, on purpose).
  {idx:12900,version:'7',when:1795495009500,tag:'9500_ai_sensitive_type_mark',breakpoints:true},
@@ -2037,6 +2045,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.access_workforce_company_legacy(uuid,text)',app:false},
    {fn:'app.access_workforce_company_fast(uuid,text)',app:false},
    {fn:'app.workforce_company_access_compare(uuid)',app:false},
+   // 9470: the 7150 Contract list body, kept owner-only for rollback when the list's body is replaced.
+   {fn:'app.contract_shared_page_7150(text,integer,integer)',app:false},
    // 9070 (5932fc04 rev 2): the Data Centre's year-scoped Data sets read, asked in the page's one statement.
    {fn:'app.reward_data_sets(integer)',app:true},
    // 9150 (a8305c22, renumbered from 9090): error records; the request's own transaction captures, the person reads back their own page error's
