@@ -17,6 +17,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NextIntlClientProvider } from 'next-intl';
 import { useState, type ReactNode } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import messages from '../messages/en.json';
 import ms from '../messages/ms.json';
 import { ChoiceSelect, SEARCH_MIN_CHOICES, countChoices, choiceSearchable, legacyChoice, type ChoiceSelectOption } from '../components/ui/choice-select';
@@ -303,5 +304,38 @@ describe('9d152a92 — required, labels, attributes', () => {
     fireEvent.change(box, { target: { value: 'zzz' } });
     expect(within(screen.getByRole('listbox')).queryAllByRole('option')).toHaveLength(0);
     expect(screen.getByRole('listbox')).toHaveTextContent(ms.common.choiceSelect.noResults);
+  });
+});
+
+describe('9d152a92 — Escape inside a dialog closes the list, not the dialog', () => {
+  // A native select's popup keeps Escape to itself. The search box must too: a Radix dialog listens for Escape on
+  // the document before the field does, and closing it would throw away everything typed in the dialog.
+  function DialogHost() {
+    const [open, setOpen] = useState(true);
+    return (
+      <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Portal>
+          <Dialog.Content aria-describedby={undefined}>
+            <Dialog.Title>Fictional dialog</Dialog.Title>
+            <input aria-label="Fictional note" defaultValue="typed before the pick" />
+            <ChoiceSelect name="region" aria-label="Region" options={five} />
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    );
+  }
+
+  it('the first Escape closes the open list and keeps the dialog; the next Escape closes the dialog', () => {
+    wrap(<DialogHost />);
+    const dialog = screen.getByRole('dialog');
+    expect(isSearchableChoice('region', dialog)).toBe(true);
+    fireEvent.click(choiceControl('region', dialog));
+    fireEvent.keyDown(screen.getByRole('combobox', { expanded: true }), { key: 'Escape' });
+    expect(screen.queryByRole('listbox'), 'the list closes').toBeNull();
+    expect(screen.getByRole('dialog'), 'the dialog stays, with what was typed in it').toBe(dialog);
+    expect(screen.getByLabelText('Fictional note')).toHaveValue('typed before the pick');
+    expect(document.activeElement, 'focus returns to the field').toBe(choiceControl('region', dialog));
+    fireEvent.keyDown(choiceControl('region', dialog), { key: 'Escape' });
+    expect(screen.queryByRole('dialog'), 'with the list closed, Escape is the dialog’s again').toBeNull();
   });
 });
