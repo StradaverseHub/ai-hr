@@ -32,13 +32,15 @@ import * as schema from '../db/schema';
 import type {SessionContext} from '../db/client';
 import {getBrowserCommandSession} from '../lib/session';
 import {grantAssistant} from '../core/assistant-grant';
-import {hireEmployee,setReportingLine} from '../core/org';
+import {endReportingLine,hireEmployee,setReportingLine} from '../core/org';
 import {cancelOwnLeave,decideLeave,requestLeave} from '../packs/leave/service';
-import {giveBackWeekdays,leaveYearWeekdays,ledgerYears} from './helpers/leave-year-days';
+import {giveBackWeekdays,leaveYearOf,leaveYearWeekdays,ledgerYears,weekdayFrom} from './helpers/leave-year-days';
+import {todayInKualaLumpur} from '../lib/hr-date';
+import {listLeaveApprovers,listLeaveRequestsPage} from '../core/read';
 import {setMandateStopSwitch} from '../core/mandates/mandates';
 import {setAgentActionPause} from '../core/ai-inventory';
 import {setWorkerSwitch} from '../core/agent-registry/controls';
-import {prepareChatLeaveApplyProposal,prepareSuggestedProposal} from '../core/proposals/suggested';
+import {leaveApplyFormHref,prepareChatLeaveApplyProposal,prepareSuggestedProposal} from '../core/proposals/suggested';
 import {prepareLeaveDecideProposal} from '../core/proposals/leave-decide';
 import {confirmLeaveApplyProposalAction} from '../app/assistant/leave-apply-proposal-actions';
 import {prepareChatChange,type ChatChangePrepared} from '../core/change-cards/prepare';
@@ -65,16 +67,16 @@ const CHAT_DECIDE_PREPARE_STATEMENTS_MAX=140;
  * transactions (run 49432078503). */
 const CHAT_DECIDE_CONFIRM_STATEMENTS_MAX=110;
 
-/** Sixteen distinct weekdays through the HR date owner (./helpers/leave-year-days), so the suite cannot break on the
+/** Nineteen distinct weekdays through the HR date owner (./helpers/leave-year-days), so the suite cannot break on the
  * date it runs on. The applicant applies only in today's leave year, so the days they apply for are its weekdays, after
  * today and then before it. The three days the cancel tests use (GIVE_BACK) must still be ahead (the chat cancels only
  * leave that ends after today), so they are the first weekdays after today; in the leave year's last days they are next
  * year's, so the administrator books them for the applicant on every date (`bookedFor`). */
-const GIVE_BACK=[10,11,12] as const;
+const GIVE_BACK=[10,11,12] as const,DAYS=19;
 function fixtureDays():string[]{
- const giveBack=giveBackWeekdays(GIVE_BACK.length),pool=leaveYearWeekdays(16-GIVE_BACK.length,{except:giveBack});
+ const giveBack=giveBackWeekdays(GIVE_BACK.length),pool=leaveYearWeekdays(DAYS-GIVE_BACK.length,{except:giveBack});
  const days:string[]=[];
- for(let index=0,next=0;index<16;index++){const slot=(GIVE_BACK as readonly number[]).indexOf(index);days.push(slot>=0?giveBack[slot]:pool[next++]);}
+ for(let index=0,next=0;index<DAYS;index++){const slot=(GIVE_BACK as readonly number[]).indexOf(index);days.push(slot>=0?giveBack[slot]:pool[next++]);}
  return days;
 }
 async function hire(name:string,role:'employee'|'manager'|'hr_admin'):Promise<Person>{
@@ -122,6 +124,14 @@ async function leaveRow(id:string){
  const [row]=await owner.db.select({status:schema.leaveRequest.status,reason:schema.leaveRequest.reason,startDate:schema.leaveRequest.startDate,
   employmentId:schema.leaveRequest.employmentId}).from(schema.leaveRequest).where(eq(schema.leaveRequest.id,id));
  return row;
+}
+/** Who is recorded as deciding a request: the request's final decider, and each decided step's in step order. */
+async function deciders(id:string){
+ const [request]=await owner.db.select({decider:schema.leaveRequest.decidedByEmploymentId}).from(schema.leaveRequest).where(eq(schema.leaveRequest.id,id));
+ const steps=await owner.db.select({decider:schema.leaveApprovalStep.decidedByEmploymentId}).from(schema.leaveApprovalStep)
+  .where(sql`${schema.leaveApprovalStep.leaveRequestId}=${id}::uuid and ${schema.leaveApprovalStep.status} in ('approved','rejected')`)
+  .orderBy(schema.leaveApprovalStep.stepIndex);
+ return {request:request?.decider??null,steps:steps.map(step=>step.decider)};
 }
 const requestOn=async(who:Person,day:string)=>(await owner.db.select({id:schema.leaveRequest.id,reason:schema.leaveRequest.reason,status:schema.leaveRequest.status})
  .from(schema.leaveRequest).where(sql`${schema.leaveRequest.employmentId}=${who.employmentId}::uuid and ${schema.leaveRequest.startDate}=${day}::date`));
@@ -172,6 +182,8 @@ describe('a leave application prepared in chat through the checkpoint',()=>{
   expect(card).toMatchObject({action:'leave.apply',contract:'leave.apply',tenantId:base.tenantId,userId:applicant.uid,humanInputs:['reason','employeeRemark'],
    view:{leaveType:'Annual Leave',startDate:days[0],endDate:days[0],outcome:'submitted_not_approved',reason:null}});
   expect(card.href.startsWith('/leave')).toBe(true);
+  // The leave type's employee view shows the available balance, so the card does too.
+  expect(typeof card.view.balanceAfter).toBe('number');
   expect(await record(card.reviewId)).toMatchObject({state:'prepared',subject_employment_id:applicant.employmentId});
   expect(await counts()).toEqual({...before,reviews:String(Number(before.reviews)+1)});
 
@@ -338,17 +350,47 @@ describe('an approver\'s decision card',()=>{
   const [event]=await owner.client<{payload:Record<string,unknown>}[]>`select payload from public.domain_event
    where aggregate_id=${rejectId}::uuid and event_type='leave-request.rejected' order by occurred_at desc limit 1`;
   expect(event?.payload).toMatchObject({decision:'rejected',rejectReason:'Fictional team offsite that day'});
+  // The person who confirmed is the recorded decider, on the step and the request, as /approvals records them; so the
+  // admin history's "Approved by", its approver filter and the approvers picker name them.
+  expect(await deciders(rejectId)).toEqual({request:manager.employmentId,steps:[manager.employmentId]});
+  const group={...adminCtx(base),grants:[{role:'hr_admin' as const,companyId:null}]};
+  const history=await listLeaveRequestsPage(group,{ids:[rejectId],approvedBy:manager.employmentId,limit:5,offset:0});
+  expect(history.rows.map(row=>[row.id,row.decidedByEmploymentId,row.decidedByName])).toEqual([[rejectId,manager.employmentId,'Fictional Card Manager']]);
+  expect(await listLeaveApprovers(group)).toContainEqual({id:manager.employmentId,name:'Fictional Card Manager'});
 
   // An approval carries no rejection reason.
   const approve=askOf(await throughChat(await as(manager),'approvals.leave.decide',{startDate:days[8]},'Approve the one starting '+days[8]+'.'));
   expect(await confirmChangeCardAction({token:sealChangeCard(approve),human:{decision:'approved',rejectReason:'Fictional ignored words'}})).toEqual({kind:'done',done:'decisionRecorded'});
-  // The chain's first step, the manager's, is approved; a later step, if any, stays the administrator's. (The reviewed
-  // decision source does not stamp decided_by_employment_id, as on main, so the step is found by its order.)
-  const [first]=await owner.db.select({status:schema.leaveApprovalStep.status,decidedAt:schema.leaveApprovalStep.decidedAt})
-   .from(schema.leaveApprovalStep).where(eq(schema.leaveApprovalStep.leaveRequestId,approveId)).orderBy(schema.leaveApprovalStep.stepIndex).limit(1);
-  expect(first?.status).toBe('approved');
-  expect(first?.decidedAt).not.toBeNull();
+  // The chain's first step, the manager's, is approved by the manager; a later step, if any, stays the administrator's.
+  const managerSteps=await owner.db.select({status:schema.leaveApprovalStep.status}).from(schema.leaveApprovalStep)
+   .where(sql`${schema.leaveApprovalStep.leaveRequestId}=${approveId}::uuid and ${schema.leaveApprovalStep.decidedByEmploymentId}=${manager.employmentId}::uuid`);
+  expect(managerSteps).toEqual([{status:'approved'}]);
   expect(['approved','pending']).toContain((await leaveRow(approveId)).status);
+ },120_000);
+
+ it('gives a covering delegate a card as themselves, and records them as the decider',async()=>{
+  const stand=await hire('Fictional Card Stand-in','manager'),standReport=await hire('Fictional Card Stand-in Report','employee');
+  // A stand-in must hold the delegator's approval level (core/org.ts same-level guard): a manager of their own report.
+  await setReportingLine(adminCtx(base),{subordinateEmploymentId:standReport.employmentId,managerEmploymentId:stand.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
+  const delegation=await setReportingLine(adminCtx(base),{subordinateEmploymentId:manager.employmentId,managerEmploymentId:stand.employmentId,lineType:'delegate',
+   validFrom:todayInKualaLumpur(),scopes:[{module:'leave',taskType:'leave.application'}]});
+  try{
+   const requestId=await own(applicant,days[16],'Fictional day a stand-in decides');
+   const card=askOf(await throughChat(await as(stand),'approvals.leave.decide',{startDate:days[16]},'Approve the one starting '+days[16]+'.'));
+   // The card is the delegate's own, never the manager's they cover.
+   expect(card).toMatchObject({userId:stand.uid,contract:'leave.decide_request',view:{applicant:'Fictional Card Applicant',startDate:days[16]}});
+   // The manager they cover cannot confirm the delegate's card.
+   await as(manager);
+   expect(await confirmChangeCardAction({token:sealChangeCard(card),human:{decision:'approved'}})).toMatchObject({kind:'refused'});
+   expect(await deciders(requestId)).toEqual({request:null,steps:[]});
+   await as(stand);
+   expect(await confirmChangeCardAction({token:sealChangeCard(card),human:{decision:'approved'}})).toEqual({kind:'done',done:'decisionRecorded'});
+   // The delegate is the recorded decider of the step they decided, and the actor of its event.
+   expect((await deciders(requestId)).steps).toEqual([stand.employmentId]);
+   const [event]=await owner.client<{actor_id:string}[]>`select actor_id::text from public.domain_event where aggregate_id=${requestId}::uuid
+    and event_type in ('leave-request.step.approved','leave-request.approved') order by occurred_at desc limit 1`;
+   expect(event?.actor_id).toBe(stand.uid);
+  }finally{await endReportingLine(adminCtx(base),{reportingLineId:delegation.reportingLineId,endDate:todayInKualaLumpur()});}
  },120_000);
 
  it('is refused at birth, with no card, for someone who does not decide the current step',async()=>{
@@ -436,5 +478,38 @@ describe('the harness turn',()=>{
   const [made]=await requestOn(applicant,days[13]);
   expect(made).toMatchObject({status:'pending',reason:null});
   expect(await requestOn(colleague,days[13])).toEqual([]);
+ },120_000);
+});
+
+describe('an apply card the Leave owner would only refuse, and a balance the type hides',()=>{
+ it('sends a later leave year and days the balance does not cover to the Leave page, and shows no figure the type hides',async()=>{
+  const ctx=await as(applicant),before=await counts();
+  // A later leave year (the last weekday of its January, clear of the give-back days, which in the leave year's last
+  // days are next year's first): requestLeave refuses it to an ordinary employee, so no card is drawn.
+  const nextYear=weekdayFrom(`${Number(leaveYearOf(todayInKualaLumpur()))+1}-02-01`,-1);
+  // The card points to the Request Leave form, filled in with the type and dates.
+  const form=(day:string)=>leaveApplyFormHref({leaveTypeId:base.annualLeaveTypeId,startDate:day,endDate:day,durationType:'full_day'});
+  expect(await throughChat(ctx,'leave.apply',{leaveType:'Annual Leave',startDate:nextYear},'Apply annual leave for me on '+nextYear+'.')).toMatchObject({kind:'refused',
+   reason:'no_authority',code:'use_leave_page',card:{answer:'refuse',action:'leave.apply',contract:'leave.apply',code:'use_leave_page',href:form(nextYear)}});
+  // Days the available balance does not cover: the same.
+  const [short]=await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,
+   entryType:'adjustment',days:'-1000',effectiveOn:todayInKualaLumpur()}).returning({id:schema.leaveLedger.id});
+  try{
+   expect(await throughChat(ctx,'leave.apply',{leaveType:'Annual Leave',startDate:days[17]},'Apply annual leave for me on '+days[17]+'.')).toMatchObject({kind:'refused',
+    reason:'no_authority',code:'use_leave_page',card:{answer:'refuse',contract:'leave.apply',href:form(days[17])}});
+  }finally{await owner.db.delete(schema.leaveLedger).where(eq(schema.leaveLedger.id,short.id));}
+  expect(await requestOn(applicant,nextYear)).toEqual([]);
+  expect(await requestOn(applicant,days[17])).toEqual([]);
+  expect((await counts()).requests).toBe(before.requests);
+
+  // A leave type whose employee view hides the available balance (ess_view_config "available"): no figure on the card.
+  const shown=askOf(await throughChat(ctx,'leave.apply',{leaveType:'Annual Leave',startDate:days[18]},'Apply annual leave for me on '+days[18]+'.'));
+  expect(typeof shown.view.balanceAfter).toBe('number');
+  const [{essViewConfig:was}]=await owner.db.select({essViewConfig:schema.leaveType.essViewConfig}).from(schema.leaveType).where(eq(schema.leaveType.id,base.annualLeaveTypeId));
+  await owner.db.update(schema.leaveType).set({essViewConfig:{...was,available:false}}).where(eq(schema.leaveType.id,base.annualLeaveTypeId));
+  try{
+   const hidden=askOf(await throughChat(ctx,'leave.apply',{leaveType:'Annual Leave',startDate:days[18]},'Apply annual leave for me on '+days[18]+'.'));
+   expect(hidden.view).toMatchObject({leaveType:'Annual Leave',startDate:days[18],days:1,balanceAfter:null});
+  }finally{await owner.db.update(schema.leaveType).set({essViewConfig:was}).where(eq(schema.leaveType.id,base.annualLeaveTypeId));}
  },120_000);
 });

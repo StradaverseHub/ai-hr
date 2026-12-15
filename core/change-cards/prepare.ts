@@ -68,7 +68,8 @@ function viewOf(request:ChatChangeRequest,review:unknown):ChangeCardView{
   ?[...new Set((extra?.otherDates??[]).flatMap(value=>day(value)??[]))].filter(value=>value!==startDate).slice(0,2):[];
  return Object.freeze({...base,leaveType:str(r.leaveTypeName)??str(extra?.leaveType),startDate,endDate,days:num(r.days),
   durationType:str(r.durationType,20)??str(input.durationType,20)??(contract==='leave.apply'?'full_day':null),
-  balanceAfter:contract==='leave.apply'?num(r.availableAfter)??num(r.balanceAfter):null,
+  // The available balance after, as the Leave form shows it; the preview leaves it null where the type's employee view hides it.
+  balanceAfter:contract==='leave.apply'?num(r.availableAfter):null,
   cancelDates:Object.freeze((Array.isArray(r.cancelDates)?r.cancelDates:review?[]:Array.isArray(input.cancelDates)?input.cancelDates:[]).flatMap(value=>day(value)??[]).slice(0,31)),
   remarkRequired:contract==='leave.apply'&&r.remarkRequired===true,
   reason:own?str(extra?.reason,2000):null,

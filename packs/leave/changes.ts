@@ -45,6 +45,9 @@ import {
 import type {GenericOwnSubject} from '../../core/assistant-actions/generic-own-review-store';
 import {ToolChangeInputError,ToolChangeRefusedError,type ToolChangePreview,type ToolChangeReceipt,type ToolChangeSteps,type ToolChangeSubject} from '../../core/tool-contract';
 import {todayInKualaLumpur} from '../../lib/hr-date';
+import {isAdmin} from '../../lib/authz-model';
+import {resolveEssView} from '../../core/ess-view';
+import {myDecidingEmploymentIdTx} from '../../core/read';
 import {
  LeaveTeamMinimumError,cancelApprovedSettingOf,cancelDateRefusal,decideReviewedLeaveTx,leaveStepDecisionSql,leaveSubjectFactsSql,lockLeaveDependenciesWaitTx,
  lockLeaveRequestDependenciesTx,prepareReviewedLeaveDecisionTx,previewLeaveDeduction,previewLeaveTeamMinimumTx,requestLeave,requestLeaveCancellation,
@@ -215,7 +218,9 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
   if(!current)throw changed();
   const selection={leaveRequestId:input.leaveRequestId,currentStepId:current.stepId,decision,rejectReason:decision==='rejected'?input.rejectReason?.trim()??null:null};
   const prepared=await prepareReviewedLeaveDecisionTx(tx,ctx,selection);
-  const reference=await decideReviewedLeaveTx(tx,ctx,selection,prepared.reviewedDigest);
+  // The confirming approver or delegate is the recorded decider, resolved as /approvals resolves it.
+  const decider=await myDecidingEmploymentIdTx(tx,ctx);
+  const reference=await decideReviewedLeaveTx(tx,ctx,selection,prepared.reviewedDigest,decider);
   return {kind:'leave_request_decided',targetId:input.leaveRequestId,eventId:reference.decisionEventId,
    subject:requestSubject(input.leaveRequestId,reference.employmentId)};
  },
@@ -232,7 +237,8 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
 
 type ApplyInput={employmentId:string;leaveTypeId:string;startDate:string;endDate:string;durationType?:'full_day'|'half_day_am'|'half_day_pm';
  reason?:string;employeeRemark?:string};
-type ApplyRow={companyId:string;self:boolean;typeFound:boolean;paid:boolean;requiresDocument:boolean;remarkRequired:boolean;leaveTypeName:string|null;archived:boolean};
+type ApplyRow={companyId:string;self:boolean;typeFound:boolean;paid:boolean;requiresDocument:boolean;remarkRequired:boolean;leaveTypeName:string|null;archived:boolean;
+ essViewConfig:Record<string,boolean>|null};
 /** Apply for leave on the caller's own employment (requestLeave in the checkpoint's transaction). */
 export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
  // requestLeave's own locks, in its order: Access shared, then the leave dependencies of the employment.
@@ -243,7 +249,8 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
  async preview(tx:Tx,ctx:SessionContext,input:ApplyInput):Promise<ToolChangePreview>{
   const [row]=rowsOf<ApplyRow>(await tx.execute(sql`select employment.company_id::text as "companyId",app.is_self_person(employment.person_id) as self,
     leave_type.id is not null as "typeFound",coalesce(leave_type.paid,false) as paid,coalesce(leave_type.requires_document,false) as "requiresDocument",
-    coalesce(leave_type.employee_remark_required,false) as "remarkRequired",leave_type.name as "leaveTypeName",leave_type.archived_at is not null as archived
+    coalesce(leave_type.employee_remark_required,false) as "remarkRequired",leave_type.name as "leaveTypeName",leave_type.archived_at is not null as archived,
+    leave_type.ess_view_config as "essViewConfig"
    from public.employment employment
    left join public.leave_type leave_type on leave_type.id=${input.leaveTypeId}::uuid and leave_type.tenant_id=employment.tenant_id
    where employment.id=${input.employmentId}::uuid and employment.tenant_id=${ctx.tenantId}::uuid`));
@@ -253,17 +260,28 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
   if(!row.typeFound||row.archived)return refused('leave_type_unavailable',row.companyId,subject);
   if(row.requiresDocument)return refused('use_leave_page',row.companyId,subject);
   const durationType=input.durationType??'full_day',today=todayInKualaLumpur();
+  // requestLeave refuses an ordinary employee a later leave year than today's (LeaveYearNotOpenError, core/leave.ts), so
+  // a card would only be refused at confirm: the person goes to the Leave page instead.
+  if(Number(input.startDate.slice(0,4))>Number(today.slice(0,4))&&!isAdmin(ctx))return refused('use_leave_page',row.companyId,subject);
   const preview=await previewLeaveDeduction(ctx,{employmentId:input.employmentId,leaveTypeId:input.leaveTypeId,startDate:input.startDate,endDate:input.endDate,
    durationType,today,includeAvailableBalance:true,includeHolidayWarnings:true},tx);
   if(!Number.isFinite(preview.days)||preview.days<=0)return refused('no_days_in_range',row.companyId,subject);
   // Splits, unpaid portions and application rules are the Leave form's to explain; a card cannot show them faithfully.
   if(preview.isEmergencySplit||(preview.unpaidDays??0)>0||(preview.overrides?.length??0)>0)return refused('use_leave_page',row.companyId,subject);
+  // Days the available balance does not cover are the Leave form's to explain, as the old candidate sent them there.
+  if(!(typeof preview.availableBalance==='number'&&preview.availableBalance>=preview.days))return refused('use_leave_page',row.companyId,subject);
+  // The figures the leave type's employee view hides (ess_view_config "available") are not kept for the card, as the
+  // old cards hid them (own-leave-candidate.ts, own-leave-apply-form.ts). The digest still covers them, so a balance
+  // that moves after the card is drawn makes it stale whether or not the card shows it.
+  const figures={balanceAvailable:preview.balanceAvailable,balanceAfter:preview.balanceAfter,availableBalance:preview.availableBalance,
+   availableAfter:preview.availableAfter};
+  const shown=resolveEssView(row.essViewConfig).available;
   const review={leaveTypeName:row.leaveTypeName,startDate:input.startDate,endDate:input.endDate,durationType,days:preview.days,
-   balanceAvailable:preview.balanceAvailable,balanceAfter:preview.balanceAfter,availableBalance:preview.availableBalance,availableAfter:preview.availableAfter,
+   ...(shown?figures:{balanceAvailable:null,balanceAfter:null,availableBalance:null,availableAfter:null}),
    hasHalfScheduleDate:preview.hasHalfScheduleDate,holidayWarnings:preview.holidayWarnings??[],paid:row.paid,remarkRequired:row.remarkRequired};
   return {allowed:true,review,companyId:row.companyId,subject,subjectIsCaller:true,
    reviewedDigest:digest('leave.apply:v1',callerOf(ctx),{employmentId:input.employmentId.toLowerCase(),leaveTypeId:input.leaveTypeId.toLowerCase(),
-    startDate:input.startDate,endDate:input.endDate,durationType},review,today),
+    startDate:input.startDate,endDate:input.endDate,durationType},{...review,...figures},today),
    // Leave of an unpaid type lowers the person's pay.
    ...(row.paid?{}:{live:{movesMoney:true as const}})};
  },
