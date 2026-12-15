@@ -52832,8 +52832,8 @@
       "title": "Bật trợ lý nghỉ phép",
       "renewTitle": "Thay đổi hoặc gia hạn trợ lý nghỉ phép",
       "replaces": "Khi lưu, cài đặt hiện tại của trợ lý sẽ được thay thế.",
-      "companies": "Các công ty trợ lý được làm việc",
-      "noCompanies": "Không có công ty nào bạn có thể bật trợ lý này.",
+      "companies": "Các [[legalEntity.otherLower]] trợ lý được làm việc",
+      "noCompanies": "Không có [[legalEntity.oneLower]] nào bạn có thể bật trợ lý này.",
       "validUntil": "Được phép đến",
       "validHelp": "Tối đa {days} ngày, đến {date}.",
       "runsPerDay": "Số lần chạy mỗi ngày, tối đa",
@@ -52849,8 +52849,8 @@
       "saved": "Trợ lý nghỉ phép của bạn đã bật.",
       "noAgent": "Trợ lý nghỉ phép chưa được thiết lập cho tập đoàn của bạn. Quản trị viên nhân sự có thể thiết lập trong Trung tâm AI.",
       "refused": {
-        "invalid": "Hãy kiểm tra công ty, ngày và giới hạn rồi thử lại.",
-        "notAllowed": "Hiện bạn không thể bật trợ lý này cho các công ty này.",
+        "invalid": "Hãy kiểm tra [[legalEntity.otherLower]], ngày và giới hạn rồi thử lại.",
+        "notAllowed": "Hiện bạn không thể bật trợ lý này cho các [[legalEntity.otherLower]] này.",
         "off": "Trợ lý AI chưa được bật cho tập đoàn của bạn.",
         "noAgent": "Trợ lý nghỉ phép chưa được thiết lập cho tập đoàn của bạn. Quản trị viên nhân sự có thể thiết lập trong Trung tâm AI.",
         "unavailable": "Không thể lưu trợ lý của bạn. Vui lòng thử lại."
@@ -52858,7 +52858,7 @@
     },
     "run": {
       "title": "Chạy ngay",
-      "company": "Công ty",
+      "company": "[[legalEntity.one]]",
       "intent": "Việc cần làm",
       "apply": "Xin nghỉ phép",
       "cancel": "Hủy một đơn đang chờ",
@@ -52870,7 +52870,7 @@
       "request": "Đơn đang chờ",
       "requestOption": "{type}, {start} đến {end}",
       "noRequests": "Bạn không có đơn nghỉ phép đang chờ nào để hủy.",
-      "noTypes": "Không có loại nghỉ phép nào dành cho bạn tại công ty này.",
+      "noTypes": "Không có loại nghỉ phép nào dành cho bạn tại [[legalEntity.oneLower]] này.",
       "start": "Bắt đầu",
       "starting": "Đang bắt đầu...",
       "started": "Trợ lý của bạn đã bắt đầu. Khi sẵn sàng, thẻ của trợ lý sẽ xuất hiện trên Hôm nay để bạn xác nhận.",
@@ -53008,12 +53008,12 @@
       },
       "runs": {
         "title": "Các lần chạy của trợ lý",
-        "company": "Công ty",
-        "all": "Tất cả công ty",
+        "company": "[[legalEntity.one]]",
+        "all": "Tất cả [[legalEntity.otherLower]]",
         "show": "Hiển thị",
         "none": "Chưa có trợ lý nào chạy.",
-        "otherCompany": "Công ty khác",
-        "help": "Mỗi lần chạy trợ lý AI của nhân viên tại các công ty bạn phụ trách, mới nhất trước. Chỉ chính nhân viên đó mới có thể xác nhận những gì trợ lý chuẩn bị."
+        "otherCompany": "[[legalEntity.one]] khác",
+        "help": "Mỗi lần chạy trợ lý AI của nhân viên tại các [[legalEntity.otherLower]] bạn phụ trách, mới nhất trước. Chỉ chính nhân viên đó mới có thể xác nhận những gì trợ lý chuẩn bị."
       },
       "refused": {
         "notAllowed": "Chỉ quản trị viên tập đoàn mới có thể làm việc này.",

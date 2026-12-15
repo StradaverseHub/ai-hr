@@ -52832,8 +52832,8 @@
       "title": "Hidupkan pembantu cuti",
       "renewTitle": "Ubah atau baharui pembantu cuti",
       "replaces": "Menyimpan akan menggantikan tetapan semasa pembantu anda.",
-      "companies": "Syarikat yang boleh ia bantu",
-      "noCompanies": "Tiada syarikat yang membolehkan anda menghidupkan pembantu ini.",
+      "companies": "[[legalEntity.other]] yang boleh ia bantu",
+      "noCompanies": "Tiada [[legalEntity.oneLower]] yang membolehkan anda menghidupkan pembantu ini.",
       "validUntil": "Dibenarkan sehingga",
       "validHelp": "Paling lama {days} hari, sehingga {date}.",
       "runsPerDay": "Larian sehari, paling banyak",
@@ -52849,7 +52849,7 @@
       "saved": "Pembantu cuti anda telah dihidupkan.",
       "noAgent": "Pembantu cuti belum disediakan untuk kumpulan anda. Pentadbir HR anda boleh menyediakannya di Pusat AI.",
       "refused": {
-        "invalid": "Semak syarikat, tarikh dan had, kemudian cuba lagi.",
+        "invalid": "Semak [[legalEntity.otherLower]], tarikh dan had, kemudian cuba lagi.",
         "notAllowed": "Anda tidak boleh menghidupkan pembantu ini untuk syarikat-syarikat ini sekarang.",
         "off": "Pembantu AI belum dihidupkan untuk kumpulan anda.",
         "noAgent": "Pembantu cuti belum disediakan untuk kumpulan anda. Pentadbir HR anda boleh menyediakannya di Pusat AI.",
@@ -52858,7 +52858,7 @@
     },
     "run": {
       "title": "Jalankan sekarang",
-      "company": "Syarikat",
+      "company": "[[legalEntity.one]]",
       "intent": "Apa yang perlu dibuat",
       "apply": "Memohon cuti",
       "cancel": "Membatalkan permohonan yang menunggu",
@@ -52870,7 +52870,7 @@
       "request": "Permohonan yang menunggu",
       "requestOption": "{type}, {start} hingga {end}",
       "noRequests": "Anda tiada permohonan cuti yang menunggu untuk dibatalkan.",
-      "noTypes": "Tiada jenis cuti yang tersedia untuk anda di syarikat ini.",
+      "noTypes": "Tiada jenis cuti yang tersedia untuk anda di [[legalEntity.oneLower]] ini.",
       "start": "Mula",
       "starting": "Memulakan...",
       "started": "Pembantu anda telah bermula. Apabila sedia, kadnya akan muncul di Hari ini untuk anda sahkan.",
@@ -53008,12 +53008,12 @@
       },
       "runs": {
         "title": "Larian pembantu",
-        "company": "Syarikat",
-        "all": "Semua syarikat",
+        "company": "[[legalEntity.one]]",
+        "all": "Semua [[legalEntity.otherLower]]",
         "show": "Tunjukkan",
         "none": "Belum ada pembantu yang berjalan.",
-        "otherCompany": "Syarikat lain",
-        "help": "Setiap larian pembantu AI pekerja di syarikat yang anda uruskan, yang terbaharu dahulu. Hanya pekerja itu sendiri boleh mengesahkan apa yang disediakan oleh pembantunya."
+        "otherCompany": "[[legalEntity.one]] lain",
+        "help": "Setiap larian pembantu AI pekerja di [[legalEntity.otherLower]] yang anda uruskan, yang terbaharu dahulu. Hanya pekerja itu sendiri boleh mengesahkan apa yang disediakan oleh pembantunya."
       },
       "refused": {
         "notAllowed": "Hanya pentadbir kumpulan boleh melakukan ini.",

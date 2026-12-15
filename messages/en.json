@@ -52832,8 +52832,8 @@
       "title": "Turn on the Leave helper",
       "renewTitle": "Change or renew the Leave helper",
       "replaces": "Saving replaces your helper's current settings.",
-      "companies": "Companies it may work in",
-      "noCompanies": "There is no company where you can turn on this helper.",
+      "companies": "[[legalEntity.other]] it may work in",
+      "noCompanies": "There is no [[legalEntity.oneLower]] where you can turn on this helper.",
       "validUntil": "Allowed until",
       "validHelp": "At most {days} days, up to {date}.",
       "runsPerDay": "Runs a day, at most",
@@ -52849,8 +52849,8 @@
       "saved": "Your Leave helper is on.",
       "noAgent": "The Leave helper is not set up for your group yet. Your HR administrator can set it up in AI Centre.",
       "refused": {
-        "invalid": "Check the companies, the date and the limits, then try again.",
-        "notAllowed": "You cannot turn on this helper for these companies now.",
+        "invalid": "Check the [[legalEntity.otherLower]], the date and the limits, then try again.",
+        "notAllowed": "You cannot turn on this helper for these [[legalEntity.otherLower]] now.",
         "off": "AI helpers are not turned on for your group.",
         "noAgent": "The Leave helper is not set up for your group yet. Your HR administrator can set it up in AI Centre.",
         "unavailable": "Your helper could not be saved. Please try again."
@@ -52858,7 +52858,7 @@
     },
     "run": {
       "title": "Run now",
-      "company": "Company",
+      "company": "[[legalEntity.one]]",
       "intent": "What to do",
       "apply": "Apply for leave",
       "cancel": "Cancel a pending request",
@@ -52870,7 +52870,7 @@
       "request": "Pending request",
       "requestOption": "{type}, {start} to {end}",
       "noRequests": "You have no pending leave request to cancel.",
-      "noTypes": "No leave type is available to you in this company.",
+      "noTypes": "No leave type is available to you in this [[legalEntity.oneLower]].",
       "start": "Start",
       "starting": "Starting...",
       "started": "Your helper has started. When it is ready, its card appears on Today for you to confirm.",
@@ -53008,12 +53008,12 @@
       },
       "runs": {
         "title": "Helper runs",
-        "company": "Company",
-        "all": "All companies",
+        "company": "[[legalEntity.one]]",
+        "all": "All [[legalEntity.otherLower]]",
         "show": "Show",
         "none": "No helper has run yet.",
-        "otherCompany": "Another company",
-        "help": "Each run of a person's AI helper in the companies you look after, newest first. Only the person can confirm what their helper prepares."
+        "otherCompany": "Another [[legalEntity.oneLower]]",
+        "help": "Each run of a person's AI helper in the [[legalEntity.otherLower]] you look after, newest first. Only the person can confirm what their helper prepares."
       },
       "refused": {
         "notAllowed": "Only a group administrator can do this.",

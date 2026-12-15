@@ -52832,8 +52832,8 @@
       "title": "开启休假助手",
       "renewTitle": "更改或续期休假助手",
       "replaces": "保存后将替换助手当前的设置。",
-      "companies": "它可以处理的公司",
-      "noCompanies": "没有您可以为其开启此助手的公司。",
+      "companies": "它可以处理的[[legalEntity.other]]",
+      "noCompanies": "没有您可以为其开启此助手的[[legalEntity.oneLower]]。",
       "validUntil": "有效期至",
       "validHelp": "最长 {days} 天，至 {date}。",
       "runsPerDay": "每天最多运行次数",
@@ -52849,8 +52849,8 @@
       "saved": "您的休假助手已开启。",
       "noAgent": "您的集团尚未设置休假助手。您的 HR 管理员可以在 AI 中心设置。",
       "refused": {
-        "invalid": "请检查公司、日期和限制后再试。",
-        "notAllowed": "您现在无法为这些公司开启此助手。",
+        "invalid": "请检查[[legalEntity.otherLower]]、日期和限制后再试。",
+        "notAllowed": "您现在无法为这些[[legalEntity.otherLower]]开启此助手。",
         "off": "您的集团尚未开启 AI 助手。",
         "noAgent": "您的集团尚未设置休假助手。您的 HR 管理员可以在 AI 中心设置。",
         "unavailable": "无法保存您的助手。请再试一次。"
@@ -52858,7 +52858,7 @@
     },
     "run": {
       "title": "立即运行",
-      "company": "公司",
+      "company": "[[legalEntity.one]]",
       "intent": "要做什么",
       "apply": "申请休假",
       "cancel": "取消等待中的申请",
@@ -52870,7 +52870,7 @@
       "request": "等待中的申请",
       "requestOption": "{type}，{start} 至 {end}",
       "noRequests": "您没有可取消的等待中休假申请。",
-      "noTypes": "您在此公司没有可用的休假类型。",
+      "noTypes": "您在此[[legalEntity.oneLower]]没有可用的休假类型。",
       "start": "开始",
       "starting": "正在开始...",
       "started": "您的助手已开始。准备好后，卡片会出现在“今日”上供您确认。",
@@ -53008,12 +53008,12 @@
       },
       "runs": {
         "title": "助手运行记录",
-        "company": "公司",
-        "all": "所有公司",
+        "company": "[[legalEntity.one]]",
+        "all": "所有[[legalEntity.otherLower]]",
         "show": "显示",
         "none": "尚无助手运行。",
-        "otherCompany": "其他公司",
-        "help": "您负责的公司中员工 AI 助手的每次运行，最新的在前。只有员工本人可以确认其助手准备的内容。"
+        "otherCompany": "其他[[legalEntity.oneLower]]",
+        "help": "您负责的[[legalEntity.otherLower]]中员工 AI 助手的每次运行，最新的在前。只有员工本人可以确认其助手准备的内容。"
       },
       "refused": {
         "notAllowed": "只有集团管理员可以执行此操作。",
