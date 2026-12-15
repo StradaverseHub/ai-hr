@@ -290,7 +290,8 @@ export function ProfileOptionsGrid({
   );
   const applyView = useCallback((source: RowState[]) => {
     const drafts = source.filter((r) => r.isNew);
-    return [...drafts, ...applyProfileOptionView(source.filter((r) => !r.isNew), labelView)];
+    const v = applyProfileOptionView(source.filter((r) => !r.isNew), labelView);
+    return [...drafts, ...v];
   }, [labelView]);
 
   const view = useMemo(() => applyView(rows), [applyView, rows]);

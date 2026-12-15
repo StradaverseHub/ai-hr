@@ -303,7 +303,8 @@ export function GradeLabelsGrid({ data, actions }: { data: GradeGridRecord[]; ac
   );
   const applyView = useCallback((source: RowState[]) => {
     const drafts = source.filter((r) => r.isNew);
-    return [...drafts, ...applyGradeLabelView(source.filter((r) => !r.isNew), labelView)];
+    const v = applyGradeLabelView(source.filter((r) => !r.isNew), labelView);
+    return [...drafts, ...v];
   }, [labelView]);
 
   const view = useMemo(() => applyView(rows), [applyView, rows]);

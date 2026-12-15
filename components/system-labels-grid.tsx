@@ -595,7 +595,8 @@ export function SystemLabelsGrid({
   );
   const applyView = useCallback((source: RowState[]) => {
     const drafts = source.filter(row => row.isNew);
-    return [...drafts, ...applyOrganisationLabelView(source.filter(row => !row.isNew), labelView)];
+    const v = applyOrganisationLabelView(source.filter(row => !row.isNew), labelView);
+    return [...drafts, ...v];
   }, [labelView]);
 
   const view = useMemo(() => applyView(rows), [applyView, rows]);
