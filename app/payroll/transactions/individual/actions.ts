@@ -8,8 +8,16 @@ import { BatchNotDraftError, PayrollPermissionDeniedError, batchEditImpact } fro
 import { listIndividualTxnsAcross, listUnattachedTxnSummary } from '@/core/payroll-view';
 import { buildTxnPanel, type TxnPanel } from './existing-context';
 import {previewIndividualTxnInput,PayComponentCompanyError} from '@/packs/payroll/service';
-import { deriveIndividualTxnAmount, TxnEffectiveDateInvalidError, TxnQuantityRequiredError } from '@/core/pay-components';
-import { PayRuleEvalError } from '@/core/pay-rule';
+import {
+  deriveIndividualTxnAmount,
+  employeeDailyRateBasis,
+  EmployeeDailyRateUnavailableError,
+  preloadEmployeeDailyRates,
+  TxnEffectiveDateInvalidError,
+  TxnQuantityRequiredError,
+  type EmployeeDailyRateFact,
+} from '@/core/pay-components';
+import { PayRuleEvalError, PayRuleOneOffOnlyError } from '@/core/pay-rule';
 import {PayFormulaError,PayFormulaAfterLeavingDateError} from '@/lib/pay-formula-model';
 import {
   createIndividualTxnsBulk,
@@ -36,6 +44,11 @@ import {
   type IndividualTxnDetail,
 } from '@/core/payroll-individual-txn';
 import { PayrollExclusionCoversPeriodError } from '@/core/payroll-exclusion';
+import { monthRange } from '@/lib/roster-month';
+
+/** 7fbcc1e0 — the last day of a validated 'YYYY-MM' pay month: the date a line with no Effective Date yet reads the
+ *  employee's daily rate on (the pricing owner's own default), and the date the day-by-day strip names the rate on. */
+const periodEndOf = (period: string): string => monthRange(period).to;
 
 /**
  * 44129979 — the server half of the redesigned Individual Transaction screen.
@@ -62,6 +75,8 @@ const txnErrorValues = (e: unknown): { errorValues?: Record<string, string> } =>
   const leftOn = leftOnOf(e);
   // Board 6c833a14 — the month the employee is excluded from payroll in.
   if (e instanceof PayrollExclusionCoversPeriodError) return { errorValues: { period: e.period } };
+  // 7fbcc1e0 — whose entry it is and the date the daily rate was read on (the screen formats the date).
+  if (e instanceof EmployeeDailyRateUnavailableError) return { errorValues: { employee: e.employeeName, date: e.date } };
   return leftOn ? { errorValues: { leftOn } } : {};
 };
 
@@ -85,6 +100,12 @@ const txnErrorKey = (e: unknown): string =>
       // runtime. Before the generic PayFormulaError branch below, which would blame the Pay Item's set-up.
       leftOnOf(e) != null
       ? 'txnAfterLeavingDate'
+    : // 7fbcc1e0 — a Pay Item priced at the employee's own daily rate, for someone not paid by the day or with no
+      // daily rate saved for the date. Refused by name, before anything is saved.
+      e instanceof EmployeeDailyRateUnavailableError
+      ? e.reason === 'not_daily'
+        ? 'dailyRateNotDaily'
+        : 'dailyRateMissing'
     : // 2da9937a — a pay item that works its amount out from a keyed quantity, saved without one. Two keys
       // rather than one interpolated sentence: the screen resolves an error key with no values, and the
       // operator needs to be told WHICH box, not that a box is missing.
@@ -94,7 +115,7 @@ const txnErrorKey = (e: unknown): string =>
         : 'quantityRequiredDays'
       : // A corrupted stored rule resolved to a non-finite figure. Fail closed and say so — writing the
         // typed amount instead would pay a number the configured item did not produce.
-        e instanceof PayRuleEvalError || e instanceof PayFormulaError
+        e instanceof PayRuleEvalError || e instanceof PayFormulaError || e instanceof PayRuleOneOffOnlyError
         ? 'derivedAmountUnavailable'
         : e instanceof AmountNotPositiveError
           ? 'amountNotPositive'
@@ -411,6 +432,8 @@ async function amountForWrite(
     /** aac17dd0 — the operator chose Amount: the typed figure is the amount and no Pay Item formula runs. The
      *  service re-validates it (formula kinds only, no quantity, positive) in priceIndividualTxnInputTx. */
     calculationMethod?: 'amount' | 'formula' | null;
+    /** 7fbcc1e0 — employee daily rates a grid save read once for all its lines (preloadEmployeeDailyRates). */
+    dailyRates?: ReadonlyMap<string, EmployeeDailyRateFact>;
   },
 ): Promise<number> {
   if (!p.componentId || p.calculationMethod === 'amount') return p.typed;
@@ -427,9 +450,18 @@ async function amountForWrite(
     quantity: p.quantity,
     unit: p.unit,
     effectiveDate: p.txnDate,
+    dailyRates: p.dailyRates,
   });
   return d.derived ? d.amount : p.typed;
 }
+
+/**
+ * 7fbcc1e0 — what the screen shows beside a Pay Item priced at the employee's own daily rate: the rate the amount
+ * used (money, two decimals) and the working days the monthly payroll already pays this employee automatically that
+ * month (null when that could not be read), so the operator sees the keyed days are paid IN ADDITION. Server figures
+ * only; the screen does no arithmetic with them.
+ */
+export type TxnDailyRateBasis = { rate: string | null; automaticWorkingDays: number | null };
 
 /** What the entry form is told about the picked pay item: whether the Amount box is its to fill, and — when
  *  it is not — the figure the item produces for the quantity keyed so far. */
@@ -447,6 +479,8 @@ export type TxnAmountPreview =
        *  operand token (`hours`, `fixed_allowances`, …) and the operator must read the same words the
        *  pay-item screen shows, not the token. Null when nothing divided by zero. */
       zeroDivisor: string | null;
+      /** 7fbcc1e0 — set only for a Pay Item priced at the employee's own daily rate. */
+      dailyRate?: TxnDailyRateBasis;
     }
   | { ok: false; error: string; errorValues?: Record<string, string> };
 
@@ -495,6 +529,10 @@ export async function previewTxnAmountAction(input: {
     });
     if (!d.derived) return { ok: true, derived: false };
     const tr = await getTranslations('payRule');
+    // 7fbcc1e0 — the automatic working days for the strip; the rate is the one this amount multiplied.
+    const basis = d.dailyRate != null
+      ? await employeeDailyRateBasis(s, { employmentId: input.employmentId, companyId: input.companyId, payPeriod: input.payPeriod, date: input.txnDate || periodEndOf(input.payPeriod) })
+      : null;
     return {
       ok: true,
       derived: true,
@@ -504,6 +542,7 @@ export async function previewTxnAmountAction(input: {
       zeroDivisor: d.zeroDivisor
         ? tr('previewZeroDivisor', { divisor: tr(`operand_${d.zeroDivisor.divisor}` as never), step: d.zeroDivisor.step })
         : null,
+      ...(d.dailyRate != null ? { dailyRate: { rate: d.dailyRate.toFixed(2), automaticWorkingDays: basis?.automaticWorkingDays ?? null } } : {}),
     };
   } catch (e) {
     return { ok: false, error: txnErrorKey(e), ...txnErrorValues(e) };
@@ -550,6 +589,9 @@ export type TxnAmountsPreview =
       inputUnit: 'hours' | 'days' | null;
       /** Localised, exactly as the single-value preview does it. Null when nothing divided by zero. */
       zeroDivisor: string | null;
+      /** 7fbcc1e0 — set only for a Pay Item priced at the employee's own daily rate; the rate is the one in force on
+       *  the month's last day (each line's own amount uses the rate in force on its own date). */
+      dailyRate?: TxnDailyRateBasis;
     };
 
 /** The most distinct (date, quantity) pairs one preview request prices. A month's grid is at most 31
@@ -585,6 +627,14 @@ export async function previewTxnAmountsAction(input: {
   }
   if (entries.length === 0) return { ok: true, derived: false };
   try {
+    // 7fbcc1e0 — one read of the employee's daily rate on every line's date (an undated line reads the month's last
+    // day, as the pricing owner does), when the item is priced at it.
+    const dailyRates = await preloadEmployeeDailyRates(s, entries.map((e) => ({
+      componentId: input.componentId,
+      employmentId: input.employmentId,
+      date: e.txnDate === '' ? periodEndOf(input.payPeriod) : e.txnDate,
+    })));
+    let priceDaily = false;
     const results: { txnDate: string; quantity: string; amount: string }[] = [];
     let code = '';
     let inputUnit: 'hours' | 'days' | null = null;
@@ -603,9 +653,11 @@ export async function previewTxnAmountsAction(input: {
         quantity: n,
         unit: input.unit,
         effectiveDate: txnDate === '' ? null : txnDate,
+        dailyRates,
       });
       if (!d.derived) continue;
       anyDerived = true;
+      if (d.dailyRate != null) priceDaily = true;
       code = d.code;
       inputUnit = d.inputUnit;
       // The FIRST zero divisor wins: it is one explanation about this employee and this month, not a
@@ -618,6 +670,9 @@ export async function previewTxnAmountsAction(input: {
     }
     if (!anyDerived) return { ok: true, derived: false };
     const tr = await getTranslations('payRule');
+    const basis = priceDaily
+      ? await employeeDailyRateBasis(s, { employmentId: input.employmentId, companyId: input.companyId, payPeriod: input.payPeriod, date: periodEndOf(input.payPeriod) })
+      : null;
     return {
       ok: true,
       derived: true,
@@ -627,6 +682,7 @@ export async function previewTxnAmountsAction(input: {
       zeroDivisor: zeroDivisor
         ? tr('previewZeroDivisor', { divisor: tr(`operand_${zeroDivisor.divisor}` as never), step: zeroDivisor.step })
         : null,
+      ...(priceDaily ? { dailyRate: { rate: basis?.rate != null ? basis.rate.toFixed(2) : null, automaticWorkingDays: basis?.automaticWorkingDays ?? null } } : {}),
     };
   } catch (e) {
     return { ok: false, error: txnErrorKey(e), ...txnErrorValues(e) };
@@ -692,6 +748,8 @@ export async function createIndividualTxnDayGridAction(input: {
   // form field and the run can never price against different months.
   const payPeriod = input.batchId ? (targetImpact?.payPeriod ?? input.payPeriod) : input.payPeriod;
   try {
+    // 7fbcc1e0 — one read of the employee's daily rate on every line's date, when the item is priced at it.
+    const dailyRates = await preloadEmployeeDailyRates(s, input.lines.map((l) => ({ componentId: input.componentId, employmentId: input.employmentId, date: l.txnDate })));
     const rows = [];
     for (const l of input.lines) {
       const amount = await amountForWrite(s, {
@@ -705,6 +763,7 @@ export async function createIndividualTxnDayGridAction(input: {
         // 34062f81 — EACH LINE'S OWN DATE: a line dated in February is divided by February's days even
         // when its neighbour, with the same quantity, is dated in October.
         txnDate: l.txnDate,
+        dailyRates,
       });
       rows.push({
         kind: input.kind,

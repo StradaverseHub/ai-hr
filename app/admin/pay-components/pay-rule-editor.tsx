@@ -46,6 +46,7 @@ import {
   PAY_RULE_KINDS,
   formatPayRule,
   formatPayRuleOperand,
+  perDayRateSource,
   validatePayRule,
   type FormulaOperand,
   type FormulaOp,
@@ -54,6 +55,7 @@ import {
   type PayRuleFormatLabels,
   type PayRuleKind,
   type PayRuleTraceStep,
+  type PerDayRateSource,
 } from '@/core/pay-rule';
 import { draftPayRuleAction, previewPayRuleAction, searchPreviewEmployeesAction } from './actions';
 
@@ -242,8 +244,15 @@ export function PayRuleEditor({
   );
   const [rate, setRate] = useState(
     initialRule?.kind === 'per_day' || initialRule?.kind === 'per_hour' || initialRule?.kind === 'qty_rate'
-      ? String(initialRule.rate)
+      ? String(initialRule.rate ?? '')
       : '',
+  );
+  // 7fbcc1e0 — where a per-day item's day rate comes from. A FIXED rate stays what it was: an existing calculation,
+  // kept for the items that already use it (or an imported item waiting for one). Anything else offered "per day" is
+  // priced at the employee's own daily rate, which is the per-day choice the Pay Items screen now offers.
+  const fixedPerDayAllowed = perDayRateSource(initialRule) === 'fixed' || pendingInputKind === 'per_day';
+  const [rateSource, setRateSource] = useState<PerDayRateSource>(
+    perDayRateSource(initialRule) ?? (pendingInputKind === 'per_day' ? 'fixed' : 'employee_daily_rate'),
   );
   const [qty, setQty] = useState(initialRule?.kind === 'qty_rate' ? String(initialRule.qty) : '');
   const [value, setValue] = useState(initialRule?.kind === 'flat_capped' ? String(initialRule.value) : '');
@@ -286,7 +295,8 @@ export function PayRuleEditor({
           ? { kind: 'percent_of', base: 'component', componentCode: pctCode, pct: num(pct) }
           : { kind: 'percent_of', base: 'basic', pct: num(pct) };
       case 'per_day':
-        return { kind: 'per_day', rate: num(rate) };
+        // A fixed rate is saved exactly as before (no rateSource key), so an existing item's rule is unchanged.
+        return rateSource === 'employee_daily_rate' ? { kind: 'per_day', rateSource: 'employee_daily_rate' } : { kind: 'per_day', rate: num(rate) };
       case 'per_hour':
         return { kind: 'per_hour', rate: num(rate) };
       case 'flat_capped':
@@ -300,7 +310,7 @@ export function PayRuleEditor({
       default:
         return null;
     }
-  }, [kind, pct, pctBase, pctCode, rate, qty, value, cap, start, terms, formulaId, builderContext, activeFormulas, initialRule]);
+  }, [kind, pct, pctBase, pctCode, rate, rateSource, qty, value, cap, start, terms, formulaId, builderContext, activeFormulas, initialRule]);
 
   const previewIdentity=JSON.stringify([formIdentity.code,formIdentity.kind,prorates,rule,previewEmp?.employmentId??null]);
   const validation = validatePayRule(rule, prorates);
@@ -354,7 +364,11 @@ export function PayRuleEditor({
       setPctBase(r.base === 'component' ? 'component' : 'basic');
       setPctCode(r.base === 'component' ? (r.componentCode ?? '') : '');
     }
-    if (r.kind === 'per_day' || r.kind === 'per_hour') setRate(String(r.rate));
+    if (r.kind === 'per_day') {
+      setRateSource(perDayRateSource(r) ?? 'fixed');
+      if (r.rate != null) setRate(String(r.rate));
+    }
+    if (r.kind === 'per_hour') setRate(String(r.rate));
     if (r.kind === 'qty_rate') {
       setQty(String(r.qty));
       setRate(String(r.rate));
@@ -425,9 +439,11 @@ export function PayRuleEditor({
       <div className={`grid grid-cols-1 gap-3 ${kind === 'formula_builder' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
         <Field label={t('kindLabel')}>
           <select value={kind} onChange={(e) => setKind(e.target.value as PayRuleKind)} className={inputCls}>
-            {PAY_RULE_KINDS.filter(k=>(['fixed','formula','formula_builder'].includes(k)||k===initialRule?.kind||k===pendingInputKind)&&(k!=='formula_builder'||builderEnabled||initialRule?.kind==='formula_builder')).map((k) => (
+            {/* 7fbcc1e0 — "per day" is offered again on the Pay Items screen, for the employee's own daily rate (its
+                rate source below). The assistant's catalogue-only panel keeps its three input types. */}
+            {PAY_RULE_KINDS.filter(k=>(['fixed','formula','formula_builder'].includes(k)||(k==='per_day'&&!catalogueOnly)||k===initialRule?.kind||k===pendingInputKind)&&(k!=='formula_builder'||builderEnabled||initialRule?.kind==='formula_builder')).map((k) => (
               <option key={k} value={k}>
-                {t(`kind_${k}`)}{!['fixed','formula','formula_builder'].includes(k)?' · '+t('legacyInputType'):''}
+                {t(`kind_${k}`)}{!['fixed','formula','formula_builder'].includes(k)&&!(k==='per_day'&&!catalogueOnly)?' · '+t('legacyInputType'):''}
               </option>
             ))}
           </select>
@@ -488,9 +504,38 @@ export function PayRuleEditor({
           </>
         )}
         {kind === 'per_day' && (
-          <Field label={t('rateDayLabel')}>
-            <input type="number" min="0" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} className={inputCls} />
-          </Field>
+          <div className="min-w-0 space-y-2 sm:col-span-2">
+            {/* 7fbcc1e0 — HOW THE DAY RATE IS SET. The fixed card is shown only where it is the item's existing setting. */}
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-medium text-foreground">{t('rateSourceLabel')}</legend>
+              {(fixedPerDayAllowed ? (['fixed', 'employee_daily_rate'] as const) : (['employee_daily_rate'] as const)).map((source) => (
+                <label
+                  key={source}
+                  className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${rateSource === source ? 'border-primary bg-primary/5' : 'border-border bg-background'}`}
+                >
+                  <input
+                    type="radio"
+                    name="perDayRateSource"
+                    className="mt-0.5"
+                    value={source}
+                    checked={rateSource === source}
+                    onChange={() => setRateSource(source)}
+                  />
+                  <span>
+                    <span className="block font-medium">{t(`rateSource_${source}`)}</span>
+                    <span className="block text-xs text-muted-foreground">{t(`rateSourceHint_${source}`)}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            {rateSource === 'fixed' ? (
+              <Field label={t('rateDayLabel')}>
+                <input type="number" min="0" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} className={inputCls} />
+              </Field>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t('rateSourceEmployeeNote')}</p>
+            )}
+          </div>
         )}
         {kind === 'per_hour' && (
           <Field label={t('rateHourLabel')}>

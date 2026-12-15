@@ -8372,7 +8372,19 @@
         "unsavedBodyClose": "Do you want to save before closing?",
         "invalidEffectiveDate": "Enter a valid Effective Date. It can be outside the Payroll Month.",
         "effectiveDateHint": "The Effective Date records when this transaction applies. The Payroll Month determines when it is processed.",
-        "excludedFromPayroll": "This employee is excluded from payroll for {period}, so no one-off entry can be paid that month. Change the Payroll Exclusion or choose another month."
+        "excludedFromPayroll": "This employee is excluded from payroll for {period}, so no one-off entry can be paid that month. Change the Payroll Exclusion or choose another month.",
+        "employeeDailyRateItemOption": "Employee's daily rate × days",
+        "dailyRateNotDaily": "{employee} is not paid by the day on {date}. This pay item uses the employee's own daily rate, so it can only be used for daily-rate employees.",
+        "dailyRateMissing": "{employee} has no daily rate saved for {date}. Save the daily rate in their pay details, then try again.",
+        "dailyRatePayBasis": "Pay basis",
+        "dailyRatePayBasisDaily": "Daily",
+        "dailyRateFromProfile": "Daily rate (from profile)",
+        "dailyRateAutomaticDays": "Paid automatically this month",
+        "dailyRateWorkingDays": "{count, plural, one {# working day} other {# working days}}",
+        "dailyRateWorking": "{days, plural, one {{rate} daily rate × # day} other {{rate} daily rate × # days}}",
+        "dailyRateInAddition": "{days, plural, one {This # day is} other {These # days are}} paid <strong>in addition to</strong> the {automatic, plural, one {# working day} other {# working days}} the payroll already pays {employee} automatically at their daily rate.",
+        "dailyRateInAdditionNoCount": "{days, plural, one {This # day is} other {These # days are}} paid <strong>in addition to</strong> the working days the payroll already pays {employee} automatically at their daily rate.",
+        "dailyRatePerLineHint": "Each line uses the daily rate in force on that date."
       },
       "tp1": {
         "title": "TP1 Relief",
@@ -10070,7 +10082,9 @@
         "runAmbiguous": "More than one writable run matches this cycle and month. Resolve the run ambiguity before importing.",
         "previewChanged": "The pay item or calculated amount changed after preview. Validate a new import before confirming.",
         "duplicateInRunDated": "The pay run already has {code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}} {value} for this employee on {date}: every field matches a saved transaction",
-        "duplicateInFileDated": "Exact duplicate of row {row} of this file: every field matches, including the Effective Date"
+        "duplicateInFileDated": "Exact duplicate of row {row} of this file: every field matches, including the Effective Date",
+        "dailyRateNotDaily": "{employee} is not paid by the day on {date} — this pay item uses the employee's own daily rate",
+        "dailyRateMissing": "{employee} has no daily rate saved for {date}"
       },
       "warning": {
         "runAlreadyProcessed": "The {period} pay run has already produced payslips. This row will be added and the run marked for reprocessing — it is not paid until you reprocess it.",
@@ -18383,7 +18397,8 @@
       "CYCLE": "These pay items depend on each other in a loop. Change one of them so the chain has an end.",
       "UNKNOWN_COMPONENT": "Choose a pay item that exists and is still active.",
       "STATUTORY_FORBIDDEN": "EPF, SOCSO, EIS and PCB are set by law and cannot be calculated by a formula.",
-      "UNSAFE_DIVISION": "You cannot divide by zero. Choose a different value to divide by."
+      "UNSAFE_DIVISION": "You cannot divide by zero. Choose a different value to divide by.",
+      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "This employee is not paid by the day, or has no daily rate saved, so this pay item cannot be worked out for them."
     },
     "assistButton": "Assist with AI",
     "assistTitle": "Choose a pay-rule template",
@@ -18452,7 +18467,13 @@
     "builderNoneEligible": "No saved formulas are available. Create and save a formula in Pay Formula Builder.",
     "builderSavedUnavailable": "{formulaId} (saved selection, currently unavailable)",
     "builderFormula": "Formula ID",
-    "kind_formula_builder": "Pay Formula Builder"
+    "kind_formula_builder": "Pay Formula Builder",
+    "rateSourceLabel": "How the day rate is set",
+    "rateSource_fixed": "Per day, at a fixed rate",
+    "rateSourceHint_fixed": "Same rate for everyone (works as today).",
+    "rateSource_employee_daily_rate": "Per day, at the employee's own daily rate",
+    "rateSourceHint_employee_daily_rate": "For daily-rate employees only. Amount = the daily rate in the employee's profile × days entered.",
+    "rateSourceEmployeeNote": "Use this item on Individual Transactions only, not as a recurring pay item. If it is picked for an employee who is not paid by the day, or who has no daily rate saved, the entry is refused with that employee's name before anything is saved."
   },
   "review": {
     "title": "Reviews",
