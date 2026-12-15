@@ -71,9 +71,10 @@ beforeEach(async () => {
   siteDays = (await upsertPayComponent(ctx, payItem('SITE_DAYS', 'Site Days', FIXED_50))).id;
 });
 
+/** Days worked are ordinary wages: EPF, SOCSO/EIS and PCB all apply (a PCB-only earning is refused by payroll, ADR-0025 §5). */
 function payItem(code: string, name: string, rule: PayRule): PayComponentInput {
   return {
-    code, name, label: name, kind: 'allowance', includedInEpf: false, includedInSocsoEis: false, includedInPcb: true,
+    code, name, label: name, kind: 'allowance', includedInEpf: true, includedInSocsoEis: true, includedInPcb: true,
     includedInHrdfBase: false, isNonPayable: false, prorates: false, roundingMethod: 'none', rule,
   };
 }
