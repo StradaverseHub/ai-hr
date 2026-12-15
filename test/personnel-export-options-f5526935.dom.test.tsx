@@ -258,8 +258,8 @@ describe('f5526935 Export employees dialog', () => {
   });
 
   // Browser evidence is a CI-only operation (a no-op elsewhere): it cold-compiles the application CSS, loads the shipped
-  // script fonts and captures desktop (1440 px) and phone (390 px) viewports. 120 s is the bounded browser budget the
-  // existing Personnel capture cases use (test/personnel-list-table.dom.test.tsx).
+  // script fonts and captures desktop (1440 px) and phone (390 px) viewports. It took 21.8 s on GitHub Actions
+  // (alpha-focused-checks run 49503450590); the budget is about 3x that.
   it('captures the dialog in desktop and phone viewports, in English and Malay', async () => {
     open(listing());
     fireEvent.change(scope(), { target: { value: 'all' } });
@@ -269,5 +269,5 @@ describe('f5526935 Export employees dialog', () => {
     open(listing(), ms as unknown as Messages, 'ms');
     await captureAiReviewScreenshots(aiReviewDomHtml(document.body), 'ms', 'feedback-personnel-export-choices-ms',
       'Actual Personnel Export employees dialog (f5526935) in Malay with fictional counts; real component; no installed acceptance', 'atelier');
-  }, 120_000);
+  }, 65_000);
 });
