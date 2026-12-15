@@ -84,7 +84,8 @@ const mount = (preparation: ReturnType<typeof preparationOf>) =>
   );
 
 describe('9d152a92 · worst-case preparation page with searchable destinations', () => {
-  // Explicit timeout: this renders 1,280 fieldsets and pickers in jsdom, then re-renders the page twice.
+  // Explicit timeout: this renders 1,280 fieldsets and pickers in jsdom, then re-renders the page twice. Measured 20.9 s on a
+  // GitHub-hosted runner (alpha-focused-checks run 49528617175); the limit is about 3x that.
   it('renders 10 records x 128 fields with no option rows while closed, one shared options array, and per-field re-renders only', () => {
     const preparation = preparationOf(10, WIDTH);
     if (preparation.state !== 'needs_review') throw new Error('The worst-case fixture must need review');
@@ -142,8 +143,9 @@ describe('9d152a92 · worst-case preparation page with searchable destinations',
     expect(decisions.fields).toEqual({ [item.id]: { field: 'email', value: item.suggestedValue, reviewed: true } });
     expect(decisions.records).toEqual({});
     expect(decisions.structureAccepted).toBe(false);
-  }, 180_000);
+  }, 65_000);
 
+  // Explicit timeout: measured 3.8 s on the same runner, close to the 5 s default; the limit is about 3x that.
   it('focuses a newly added field picker by its record and field id, in whichever record it was added', () => {
     const preparation = preparationOf(10, 20);
     if (preparation.state !== 'needs_review') throw new Error('The focus fixture must need review');
@@ -160,5 +162,5 @@ describe('9d152a92 · worst-case preparation page with searchable destinations',
     expect(document.activeElement).toBe(within(first).getByLabelText(t.destination));
     expect((document.activeElement as HTMLElement).id).toContain(`:${preparation.records[0].id}:human:`);
     expect(picker.id).not.toBe((document.activeElement as HTMLElement).id);
-  });
+  }, 12_000);
 });
