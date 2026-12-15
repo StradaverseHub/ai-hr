@@ -47,7 +47,7 @@ import {
  * literal back out of THIS FILE and asserts it still equals `EARNED_METHODS`. Keep the name and the
  * single-line array shape.
  */
-const ENGINE_EARNED_METHODS_COPY = ['earned_monthly', 'earned_quarterly', 'earned_daily'];
+const ENGINE_EARNED_METHODS_COPY = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly'];
 
 const LOCALES = [
   ['en', en],
@@ -222,6 +222,8 @@ describe('§D a STRANDED earned method is shown, noted, and re-posted VERBATIM �
         ['none', false],
         ['monthly', true],
         ['daily', true],
+        // 2e1666ba Part 2 — Yearly Accrual, Annual Leave only like the other two.
+        ['yearly', true],
       ]);
       // THE FIX THE NOTE NAMES, APPLIED.
       await user.selectOptions(methodSelect(), 'none');
@@ -244,6 +246,7 @@ describe('§D a STRANDED earned method is shown, noted, and re-posted VERBATIM �
       ['none', false],
       ['monthly', true],
       ['daily', true],
+      ['yearly', true],
     ]);
     // Exactly what the known branch posts on its placeholder: the method field empty, the marker untouched.
     expect(posted(view.container)).toContain('method=');
@@ -284,7 +287,7 @@ describe('§E the switch is HELD where the save would be refused', () => {
     const view = mount(EARNED_MONTHLY, facts({ annualSwitch: 'on' }));
     expect(theSwitch()).toBeDisabled();
     expect(screen.getByTestId('annual-leave-switch-held').textContent).toBe(
-      'To switch this off, first change the earning method to Full Entitlement (Upfront) — only Annual Leave can use Monthly Accrual or Daily Accrual.',
+      'To switch this off, first change the earning method to Full Entitlement (Upfront) — only Annual Leave can use Monthly Accrual, Daily Accrual or Yearly Accrual.',
     );
     // Still POSTED as on — a disabled control must not read as OFF.
     expect(posted(view.container)).toContain('isAnnualLeave=1');

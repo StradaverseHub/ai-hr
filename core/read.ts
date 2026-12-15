@@ -87,6 +87,7 @@ import {
   recalcAdjustmentReasonCond,
   earnedCycleStart,
   isEarnedMethod,
+  YEARLY_ACCRUAL_METHOD,
   // r299 (3de1453a) — Earned Accrual covers Annual Leave only, so an earned method on any other type is
   // STRANDED; the breakdown's status says so, decided here with the engine's own predicate.
   isEarnedAccrualType,
@@ -5576,6 +5577,8 @@ export async function leaveEntitlementBreakdownTx(
         threshold: type.entitlementRoundingThreshold,
         bands: type.entitlementRoundingBands,
       },
+      // 2e1666ba Part 2 — Yearly Accrual's year is credited whole on the anniversary: never prorated.
+      method: policy?.method ?? null,
     });
 
     /**
@@ -5670,6 +5673,9 @@ export async function leaveEntitlementBreakdownTx(
             policy != null &&
             !(
               isEarnedMethod(policy.method) &&
+              // 2e1666ba: Yearly Accrual declines the a2c first-year grant in both engines, so its join-year
+              // rule is single and is named below.
+              policy.method !== YEARLY_ACCRUAL_METHOD &&
               hireYearGrantShape({ typeCode: type.code, yearCycleOverride: override, hiredOn: emp.hiredOn }) === 'a2c_up_front'
             )
               ? isEarnedMethod(policy.method)

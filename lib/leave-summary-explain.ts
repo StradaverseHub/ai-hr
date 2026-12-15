@@ -77,7 +77,7 @@ export type LeaveSummaryDerivation = {
   /** Earned to Date — the method, the year, the rounding, the join-year rule and every credit. */
   earned: {
     /** The resolved earning method; null ⇒ nothing resolved to read one from. */
-    method: 'up_front' | 'earned_monthly' | 'earned_quarterly' | 'earned_daily' | null;
+    method: 'up_front' | 'earned_monthly' | 'earned_quarterly' | 'earned_daily' | 'earned_yearly' | null;
     leaveYear: 'calendar' | 'anniversary';
     /** The leave type's own Leave Year Type override, when set. */
     leaveYearOverride: 'a2a' | 'c2c' | 'a2c' | null;

@@ -125,7 +125,7 @@ function EarningMount({ rules }: { rules: LeaveTypeRules }) {
         leaveTypeName: 'Annual Leave',
         annualSwitch: 'on',
         otherAnnualLeaveTypeNames: [],
-        earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily'],
+        earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly'],
       }}
     />
   );
@@ -216,6 +216,8 @@ describe('Part 1 · Earning Method — None is Full Entitlement (Upfront), each 
       ['none', 'Full Entitlement (Upfront)'],
       ['monthly', 'Monthly Accrual'],
       ['daily', 'Daily Accrual'],
+      // Part 2.
+      ['yearly', 'Yearly Accrual'],
     ]);
     const guide = screen.getByTestId('earning-method-options');
     expect(guideEntries(guide)).toEqual([
@@ -226,6 +228,11 @@ describe('Part 1 · Earning Method — None is Full Entitlement (Upfront), each 
         'Daily Accrual',
         'Earned day by day: entitlement × days completed ÷ days in the leave year. 16 days after 180 days = 7.89 days.',
       ],
+      [
+        'yearly',
+        'Yearly Accrual',
+        "The year's entitlement is credited after each full year of service, on the joining anniversary.",
+      ],
     ]);
     // The option the form holds is the one marked.
     expect(within(guide).getByText('Full Entitlement (Upfront)').closest('[data-option]')).toHaveAttribute('data-selected', 'true');
@@ -235,6 +242,9 @@ describe('Part 1 · Earning Method — None is Full Entitlement (Upfront), each 
     await user.selectOptions(select, 'daily');
     expect(posted(form)).toContain('method=earned_daily');
     expect(within(guide).getByText('Daily Accrual').closest('[data-option]')).toHaveAttribute('data-selected', 'true');
+    // Part 2 — Yearly Accrual stores 'earned_yearly'.
+    await user.selectOptions(select, 'yearly');
+    expect(posted(form)).toContain('method=earned_yearly');
     expect(errors).toEqual([]);
   });
 
@@ -245,6 +255,7 @@ describe('Part 1 · Earning Method — None is Full Entitlement (Upfront), each 
       ['none', 'Kelayakan Penuh (Diberi Awal)'],
       ['monthly', 'Akruan Bulanan'],
       ['daily', 'Akruan Harian'],
+      ['yearly', 'Akruan Tahunan'],
     ]);
     expect(guideEntries(screen.getByTestId('earning-method-options')).map(([k, , help]) => [k, help])).toEqual([
       ['none', 'Kelayakan penuh diberikan pada permulaan kitaran cuti.'],
@@ -253,6 +264,7 @@ describe('Part 1 · Earning Method — None is Full Entitlement (Upfront), each 
         'daily',
         'Diperoleh hari demi hari: kelayakan × hari yang telah dilalui ÷ bilangan hari dalam tahun cuti. 16 hari selepas 180 hari = 7.89 hari.',
       ],
+      ['yearly', 'Kelayakan setahun dikreditkan selepas setiap tahun perkhidmatan penuh, pada ulang tahun penyertaan.'],
     ]);
     expect(errors).toEqual([]);
   });

@@ -4834,7 +4834,7 @@ export async function setLeaveTypeRules(
       !isEarnedAccrualType({ role: annualSwitch.roleAfter, code: identity.code })
     ) {
       throw new LeaveTypeRuleError(
-        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly or Daily Accrual) applies only to Annual Leave; every other leave type is entitlement-based. Choose Full Entitlement (Upfront), or switch on “This is our Annual Leave” if this is your Annual Leave.`,
+        `${identity.name} is not your Annual Leave. Earned Accrual (Monthly, Daily or Yearly Accrual) applies only to Annual Leave; every other leave type is entitlement-based. Choose Full Entitlement (Upfront), or switch on “This is our Annual Leave” if this is your Annual Leave.`,
       );
     }
     if (annualSwitch.roleAfter !== annualSwitch.roleBefore) {

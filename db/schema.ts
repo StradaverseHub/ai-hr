@@ -1810,8 +1810,9 @@ export const leaveType = pgTable('leave_type', {
   // roundingMethod means no rounding; an absent maxBalanceDays means no cap.
   //
   //   accrualMethod — `accrual.method`. Open value set BY CONTRACT (no DB CHECK): isEarnedMethod()
-  //     recognises 'earned_monthly' / 'earned_quarterly' / 'earned_daily' (bc36c768) and reads everything
-  //     else, absent included, as the lump-sum 'grant_on_hire_prorated' path.
+  //     recognises 'earned_monthly' / 'earned_quarterly' / 'earned_daily' (bc36c768) / 'earned_yearly'
+  //     (2e1666ba, Yearly Accrual — added without a migration, which is what the open contract is for) and
+  //     reads everything else, absent included, as the lump-sum 'grant_on_hire_prorated' path.
   //
   //     bc36c768 narrowed the CHOICES to three — None, Monthly Accrual, Daily Accrual — without narrowing
   //     the stored set. 'earned_quarterly' stays RECOGNISED by the engine and keeps its arithmetic branch:

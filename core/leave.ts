@@ -9641,9 +9641,62 @@ function logRow(
  *  different changes and only the first was asked for. Deleting the recognition here would collapse a
  *  stored 'earned_quarterly' onto the LUMP path, i.e. hand its holders a full year up front — the exact
  *  silent-downgrade class eee43966 already cost this codebase once. */
-export const EARNED_METHODS = ['earned_monthly', 'earned_quarterly', 'earned_daily'] as const;
+export const EARNED_METHODS = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly'] as const;
 export function isEarnedMethod(m: unknown): m is (typeof EARNED_METHODS)[number] {
-  return m === 'earned_monthly' || m === 'earned_quarterly' || m === 'earned_daily';
+  return m === 'earned_monthly' || m === 'earned_quarterly' || m === 'earned_daily' || m === 'earned_yearly';
+}
+
+/**
+ * 2e1666ba Part 2 — YEARLY ACCRUAL: "the year's entitlement is credited once the employee completes each full
+ * year of service, on their joining anniversary. Nothing is credited before the first anniversary."
+ *
+ * It is an earned method like Monthly and Daily Accrual in every respect but its arithmetic: Annual Leave only
+ * (`isEarnedAccrualType`), skipped by the year-open and the hire grant, credited by Run Earned Accrual, projected
+ * by the recalc kernel, and shaped by the same rounding, carry-forward and Maximum Balance rules — because all of
+ * those ask `isEarnedMethod`, and the arithmetic lives in the one shared kernel, `earnedToDateFor`.
+ *
+ * ⚠️ IT IS NOT SUBJECT TO THE ANNIVERSARY-TO-CALENDAR FIRST-YEAR GRANT. For Monthly and Daily Accrual an a2c
+ * hire year is granted its part-year share up front (d58bfa3f). That grant is exactly what Yearly Accrual says
+ * must not happen ("nothing before the first anniversary"), so both granting paths ask `a2cFirstYearGrantApplies`,
+ * which declines it for this method only; every other method keeps the a2c first year unchanged.
+ */
+export const YEARLY_ACCRUAL_METHOD = 'earned_yearly';
+
+/** Anniversary to Calendar's up-front first-year grant, for a resolved method: every method except Yearly Accrual
+ *  (see `YEARLY_ACCRUAL_METHOD`). The two kernels that decide between the a2c grant and the earned arithmetic —
+ *  `accrueEarnedLeave` and `projectExpectedEntitlement` — both ask this, so they cannot disagree. */
+export function a2cFirstYearGrantApplies(
+  override: string | null | undefined,
+  typeCode: string,
+  hiredOn: string,
+  asOf: string,
+  method: string | null | undefined,
+): boolean {
+  return method !== YEARLY_ACCRUAL_METHOD && isA2cFirstYear(override, typeCode, hiredOn, asOf);
+}
+
+/**
+ * 2e1666ba — THE DATE SERVICE YEAR `year − hire year` IS COMPLETED: the joining anniversary in `year`. A 29 February
+ * joiner's anniversary in an ordinary year is 28 February, so a year is never skipped (the same clamp
+ * `effectiveAccrualDay` applies to a credit day). Pure date-only arithmetic, no instant, no timezone.
+ */
+export function joiningAnniversary(hiredOn: string, year: number): string {
+  const mm = hiredOn.slice(5, 7);
+  const lastDay = new Date(Date.UTC(year, Number(mm), 0)).getUTCDate();
+  const day = Math.min(Number(hiredOn.slice(8, 10)), lastDay);
+  return `${String(year).padStart(4, '0')}-${mm}-${String(day).padStart(2, '0')}`;
+}
+
+/** 2e1666ba — how many full years of service were completed on a day inside [from, asOf], both ends included.
+ *  The hire date itself completes nothing; the first anniversary completes year one. */
+export function completedServiceYearsBetween(hiredOn: string, from: string, asOf: string): number {
+  if (asOf < from) return 0;
+  let n = 0;
+  for (let y = Math.max(Number(hiredOn.slice(0, 4)) + 1, Number(from.slice(0, 4))); y <= Number(asOf.slice(0, 4)); y += 1) {
+    const anniversary = joiningAnniversary(hiredOn, y);
+    if (anniversary >= from && anniversary <= asOf) n += 1;
+  }
+  return n;
 }
 
 /**
@@ -9803,7 +9856,8 @@ export function earnedAccrualStart(p: {
   leaveCycle: string | null | undefined;
 }): string {
   if (p.leaveCycle === 'anniversary' || p.hiredOn <= p.cycleStart) return p.cycleStart;
-  return p.method === 'earned_daily' ? p.hiredOn : `${p.hiredOn.slice(0, 7)}-01`;
+  // 2e1666ba — Yearly Accrual counts service from the hire date itself, as Daily Accrual does.
+  return p.method === 'earned_daily' || p.method === YEARLY_ACCRUAL_METHOD ? p.hiredOn : `${p.hiredOn.slice(0, 7)}-01`;
 }
 
 /**
@@ -9870,6 +9924,15 @@ export function earnedToDateFor(p: {
     const leaveYearDays = leaveYearLength(cycleStart);
     const elapsed = Math.max(0, daysInclusive(accrualStart, asOf));
     return round2(Math.min((annualDays / leaveYearDays) * elapsed, annualDays));
+  }
+
+  // 2e1666ba Part 2 — earned_yearly: the year's entitlement for every full year of service completed inside
+  // this cycle, i.e. whose joining anniversary falls between the cycle start and `asOf`. A leave cycle is one
+  // year long, so that is at most one anniversary, and the cap keeps it to one year's entitlement whatever the
+  // window. Nothing before the first anniversary: the hire date completes no year.
+  if (method === YEARLY_ACCRUAL_METHOD) {
+    const completed = completedServiceYearsBetween(hiredOn, cycleStart, asOf);
+    return round2(Math.min(annualDays * completed, annualDays));
   }
 
   const totalPeriods = method === 'earned_quarterly' ? 4 : 12;
@@ -10026,6 +10089,10 @@ export function displayEntitlementFor(p: {
   asOf: string;
   serviceEnd?: string | null;
   rounding?: { method?: string | null; threshold?: string | number | null; bands?: unknown } | null;
+  /** 2e1666ba Part 2 — the type's RESOLVED earning method. Yearly Accrual credits a whole year's entitlement
+   *  on each joining anniversary and never a part-year share, so its column is never prorated. Absent ⇒
+   *  every other method, unchanged. */
+  method?: string | null;
 }): DisplayEntitlement {
   const annual = round2(p.annualEntitlementDays);
   const flat: DisplayEntitlement = {
@@ -10042,6 +10109,7 @@ export function displayEntitlementFor(p: {
   // statutory floor, which is the same reason isA2cFirstYear carries an annual-only guard of its own.
   if (!isEarnedAccrualType(p.type)) return flat;
   if (annual <= 0) return flat;
+  if (p.method === YEARLY_ACCRUAL_METHOD) return flat;
   // Joined before this leave year opened ⇒ the whole year's allowance, untouched and unrounded.
   if (!(p.hiredOn > p.cycleStart)) return flat;
 
@@ -10959,7 +11027,9 @@ export async function accrueEarnedLeave(
         // Year two onward is untouched: `isA2cFirstYear` is false once the hire year ends, and an a2c type
         // is an ordinary calendar type from then on.
         const a2cType = earnedTypes.find((t) => t.id === typeId);
-        let earnedToDate = isA2cFirstYear(a2cType?.yearCycleOverride, a2cType?.code ?? '', e.hiredOn, p.asOf)
+        // 2e1666ba: Yearly Accrual declines the a2c up-front first year (`a2cFirstYearGrantApplies`) — the same
+        // predicate the projection kernel asks, so the engine and the kernel still agree to the day.
+        let earnedToDate = a2cFirstYearGrantApplies(a2cType?.yearCycleOverride, a2cType?.code ?? '', e.hiredOn, p.asOf, pol!.method)
           ? a2cFirstYearEntitledToDate(e.hiredOn, p.asOf, entitlement, e.terminatedOn ?? null)
           : earnedToDateFor({
               method: pol!.method,
@@ -11225,7 +11295,8 @@ export function projectExpectedEntitlement(
   // Anniversary to Calendar (f3a64d90): the first-year window is the CALENDAR year, whatever the resolved
   // policy method says — a2c resolves to 'calendar' so cycleStartEarned already equals yearStart, but
   // stating it here keeps the invariant explicit rather than incidental.
-  const a2cFirstYear = isA2cFirstYear(yearCycleOverride, typeCode, emp.hiredOn, asOf);
+  // 2e1666ba: Yearly Accrual declines the a2c up-front first year — the same predicate accrueEarnedLeave asks.
+  const a2cFirstYear = a2cFirstYearGrantApplies(yearCycleOverride, typeCode, emp.hiredOn, asOf, resolved.pol?.method);
   const windowStart = !a2cFirstYear && earnedMethod ? cycleStartEarned : yearStart;
 
   // ⚠️ ONE-COMPOSITION INVARIANT — identical to openLeaveYear / the hire grant / accrueEarnedLeave: the

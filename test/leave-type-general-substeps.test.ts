@@ -333,7 +333,8 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     expect(panelSrc).not.toMatch(/value="by_year"/);
   });
 
-  it('the earning method list is exactly three choices', () => {
+  // 2e1666ba Part 2 — Yearly Accrual is the fourth choice, Annual Leave only like Monthly and Daily.
+  it('the earning method list is exactly four choices', () => {
     const earningForm = panelSrc.slice(
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
@@ -345,13 +346,15 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
       /<option value="monthly" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningByMonth'\)\}\s*<\/option>/,
     );
     expect(earningForm).toMatch(/<option value="daily" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningDaily'\)\}\s*<\/option>/);
+    expect(earningForm).toMatch(/<option value="yearly" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningYearly'\)\}\s*<\/option>/);
     // Exactly three real choices (the Not configured placeholder is value ""), counted in the earning select
     // only — the Rounding select below it has its own "none".
     const earningSelect = earningForm.slice(0, earningForm.indexOf('name="roundingMethodRendered"'));
-    expect([...earningSelect.matchAll(/<option value="(none|monthly|daily)"/g)].map((m) => m[1])).toEqual([
+    expect([...earningSelect.matchAll(/<option value="(none|monthly|daily|yearly)"/g)].map((m) => m[1])).toEqual([
       'none',
       'monthly',
       'daily',
+      'yearly',
     ]);
     // The quarterly round-trip option is gone from the dropdown. It survives as a READ-ONLY re-post for a
     // type that still stores it (see the unknown-method branch), which is what lets the option go without
@@ -512,6 +515,12 @@ describe('e1a51aea · i18n — all six locales', () => {
         'yearTypeA2c',
         'yearTypeC2c',
         'yearTypeHelp',
+        // 2e1666ba Part 1 — each Leave Cycle option's one-line description, listed under the dropdown.
+        'yearTypeCompanyDefaultHelp',
+        'yearTypeC2cHelp',
+        'yearTypeA2aHelp',
+        'yearTypeA2cHelp',
+        'yearTypeOptionsLabel',
         // bc36c768 retired 'resignationPendingNote', 'earningByYear' and 'earningResignation' with the two
         // options and the amber note they named. 'methodEarnedQuarterly' (admin.leave, not subStep) is
         // deliberately KEPT — the entitlement-timeline badge can still meet a legacy stored value.
@@ -530,6 +539,13 @@ describe('e1a51aea · i18n — all six locales', () => {
         'dailyRoundingWarning',
         'earningMappingHelp',
         'earningHelp',
+        // 2e1666ba Part 1 — each earning method's one-line description; Part 2 — Yearly Accrual and its own.
+        'earningNoneHelp',
+        'earningByMonthHelp',
+        'earningDailyHelp',
+        'earningOptionsLabel',
+        'earningYearly',
+        'earningYearlyHelp',
         // Feedback b81d3c52 — Rounding Method, configured directly under Earning Method. This array is
         // HARDCODED (the loop only asserts the keys literally listed here), so every new sub-step key MUST
         // be appended or a locale that drops it still passes green.
