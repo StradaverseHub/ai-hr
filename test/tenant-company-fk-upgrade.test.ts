@@ -440,6 +440,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:12850,version:'7',when:1795495009450,tag:'9450_my_team_role_check_per_company',breakpoints:true},
  // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — AI spend payroll admission checks each employer company once (one function body). No company or tenant key.
  {idx:12860,version:'7',when:1795495009460,tag:'9460_spend_source_payroll_employer_once',breakpoints:true},
+ // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (one function body).
+ {idx:12870,version:'7',when:1795495009470,tag:'9470_contract_list_candidate_rows',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2028,6 +2030,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.access_workforce_company_legacy(uuid,text)',app:false},
    {fn:'app.access_workforce_company_fast(uuid,text)',app:false},
    {fn:'app.workforce_company_access_compare(uuid)',app:false},
+   // 9470: the 7150 Contract list body, kept owner-only for rollback when the list's body is replaced.
+   {fn:'app.contract_shared_page_7150(text,integer,integer)',app:false},
    // 9070 (5932fc04 rev 2): the Data Centre's year-scoped Data sets read, asked in the page's one statement.
    {fn:'app.reward_data_sets(integer)',app:true},
    // 9150 (a8305c22, renumbered from 9090): error records; the request's own transaction captures, the person reads back their own page error's

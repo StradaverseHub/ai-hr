@@ -8744,6 +8744,13 @@
       "when": 1795495009460,
       "tag": "9460_spend_source_payroll_employer_once",
       "breakpoints": true
+    },
+    {
+      "idx": 12870,
+      "version": "7",
+      "when": 1795495009470,
+      "tag": "9470_contract_list_candidate_rows",
+      "breakpoints": true
     }
   ]
 }
