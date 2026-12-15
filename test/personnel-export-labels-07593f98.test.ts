@@ -107,9 +107,10 @@ beforeAll(async()=>{
   values(${tenant}::uuid,'Fictional Leaver Person','fictional.leaver@example.invalid') returning id`;
  [{id:leaver}]=await owner.client<{id:string}[]>`insert into employment(tenant_id,person_id,company_id,employee_code,hired_on,terminated_on)
   values(${tenant}::uuid,${leaverPerson}::uuid,${f.companies.a}::uuid,${LEAVER_CODE},date '2021-01-04',${leftOn}::date) returning id`;
- await owner.client`insert into assignment(tenant_id,employment_id,company_id,cost_center_id,employment_type,valid_from,valid_to) values
-  (${tenant}::uuid,${leaver}::uuid,${f.companies.a}::uuid,${centres.get('CCA1')!}::uuid,'full_time',date '2021-01-04',${leftOn}::date),
-  (${tenant}::uuid,${leaver}::uuid,${f.companies.a}::uuid,${centres.get('CCA2')!}::uuid,'full_time',${leftOn}::date,${yesterday}::date)`;
+ const leaverDepartment=f.departments.a[0];
+ await owner.client`insert into assignment(tenant_id,employment_id,company_id,department_id,cost_center_id,employment_type,valid_from,valid_to) values
+  (${tenant}::uuid,${leaver}::uuid,${f.companies.a}::uuid,${leaverDepartment}::uuid,${centres.get('CCA1')!}::uuid,'full_time',date '2021-01-04',${leftOn}::date),
+  (${tenant}::uuid,${leaver}::uuid,${f.companies.a}::uuid,${leaverDepartment}::uuid,${centres.get('CCA2')!}::uuid,'full_time',${leftOn}::date,${yesterday}::date)`;
  [{id:ownGrade}]=await owner.client<{id:string}[]>`select id from job_grade where tenant_id=${tenant}::uuid and code='12'`;
  // Another tenant with the same codes and different labels, and an organisation row of its own.
  otherTenant=randomUUID();
@@ -129,8 +130,8 @@ beforeAll(async()=>{
   values(${otherTenant}::uuid,'Fictional Other Person','fictional.other@example.invalid') returning id`;
  [{id:otherEmployment}]=await owner.client<{id:string}[]>`insert into employment(tenant_id,person_id,company_id,employee_code,hired_on)
   values(${otherTenant}::uuid,${otherPerson}::uuid,${otherCompany}::uuid,'OT000001',date '2022-03-01') returning id`;
- await owner.client`insert into assignment(tenant_id,employment_id,company_id,cost_center_id,employment_type,valid_from)
-  values(${otherTenant}::uuid,${otherEmployment}::uuid,${otherCompany}::uuid,${otherCentre}::uuid,'full_time',date '2022-03-01')`;
+ await owner.client`insert into assignment(tenant_id,employment_id,company_id,department_id,cost_center_id,employment_type,valid_from)
+  values(${otherTenant}::uuid,${otherEmployment}::uuid,${otherCompany}::uuid,${otherDepartment}::uuid,${otherCentre}::uuid,'full_time',date '2022-03-01')`;
  await owner.client.unsafe('analyze public.company, public.person, public.employment, public.assignment, public.profile_option');
 },HOOK_MS);
 afterAll(async()=>{try{await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},HOOK_MS);
@@ -149,9 +150,10 @@ async function setUpSystemLabels(){
  await owner.client`update business_unit set label='Unit label '||code where tenant_id=${tenant}::uuid and code like '%1'`;
  await owner.client`update position set description=title||' (described)' where tenant_id=${tenant}::uuid and title='Fictional role 3' and label is null`;
  await owner.client`update department set description='Described '||name where tenant_id=${tenant}::uuid and label is null and name like '% department 1'`;
- // Cost Centres: a label on half of them (the profile shows the label, else the name the listing prints). Job Grades:
- // a description on two; a grade's label is its name, so the description never shows.
- await owner.client`update cost_center set label='Centre label '||code where tenant_id=${tenant}::uuid and code like '%1'`;
+ // Cost Centres: a label on every Cost Centre 1 and on A2 (the one the first Current Page lists), none on B2, C2 and D2
+ // (the profile shows the label, else the name the listing prints). Job Grades: a description on two; a grade's label
+ // is its name, so the description never shows.
+ await owner.client`update cost_center set label='Centre label '||code where tenant_id=${tenant}::uuid and (code like '%1' or code='CCA2')`;
  await owner.client`update job_grade set description='Grade band '||code where tenant_id=${tenant}::uuid and code in ('12','13')`;
 }
 
@@ -360,7 +362,7 @@ describe('07593f98 Personnel export Label columns',()=>{
   // Cost Centre: the label where one is set up, the name (what the column prints) where none is.
   const centre=column(after,'Cost Centre'),centreLabel=column(after,'Cost Centre Label');
   expect(new Set(centreLabel)).toContain('Centre label CCA1');
-  expect(new Set(centreLabel)).toContain('Fictional cost A2');
+  expect(new Set(centreLabel)).toContain('Fictional cost B2');
   expect(new Set(centre)).not.toContain('Centre label CCA1');
   expect(centreLabel.filter((text,index)=>text!==centre[index]).length).toBeGreaterThan(100);
   // The leaver: the Cost Centre of their last employed day, not the assignment that started on the leaving day.
