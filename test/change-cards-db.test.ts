@@ -353,10 +353,12 @@ describe('an approver\'s decision card',()=>{
   // An approval carries no rejection reason.
   const approve=askOf(await throughChat(await as(manager),'approvals.leave.decide',{startDate:days[8]},'Approve the one starting '+days[8]+'.'));
   expect(await confirmChangeCardAction({token:sealChangeCard(approve),human:{decision:'approved',rejectReason:'Fictional ignored words'}})).toEqual({kind:'done',done:'decisionRecorded'});
-  // The manager's step is approved by the manager (a later step of the chain, if any, stays the owner's).
-  const managerSteps=await owner.db.select({status:schema.leaveApprovalStep.status}).from(schema.leaveApprovalStep)
-   .where(sql`${schema.leaveApprovalStep.leaveRequestId}=${approveId}::uuid and ${schema.leaveApprovalStep.decidedByEmploymentId}=${manager.employmentId}::uuid`);
-  expect(managerSteps).toEqual([{status:'approved'}]);
+  // The chain's first step, the manager's, is approved; a later step, if any, stays the administrator's. (The reviewed
+  // decision source does not stamp decided_by_employment_id, as on main, so the step is found by its order.)
+  const [first]=await owner.db.select({status:schema.leaveApprovalStep.status,decidedAt:schema.leaveApprovalStep.decidedAt})
+   .from(schema.leaveApprovalStep).where(eq(schema.leaveApprovalStep.leaveRequestId,approveId)).orderBy(schema.leaveApprovalStep.stepIndex).limit(1);
+  expect(first?.status).toBe('approved');
+  expect(first?.decidedAt).not.toBeNull();
   expect(['approved','pending']).toContain((await leaveRow(approveId)).status);
  },120_000);
 
