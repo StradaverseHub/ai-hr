@@ -91,8 +91,8 @@ describe('one switch owner per AI feature (0692)', () => {
     expect(applicable.file).toBe(MIGRATION);
     expect(applicable.body).toContain("p.kind='feature' AND p.feature_id=wanted_feature AND NOT EXISTS(SELECT 1 FROM app.ai_feature_setting s WHERE s.feature_id=p.feature_id)");
     const guard = live('FUNCTION app.ai_control_policy_guard()');
-    // 9530 (AI-native S7) restates the guard from this body with one more settingless feature, agent_skill_planning.
-    expect(guard.file).toBe('db/migrations/9530_ai_agent_skill_runs.sql');
+    // 9540 (AI-native S7) restates the guard from this body with one more settingless feature, agent_skill_planning.
+    expect(guard.file).toBe('db/migrations/9540_ai_agent_skill_runs.sql');
     expect(guard.body).toContain("THEN RAISE EXCEPTION 'Setting-controlled AI feature'");
   });
 

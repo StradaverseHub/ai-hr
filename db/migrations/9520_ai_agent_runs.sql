@@ -1596,6 +1596,101 @@ CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON publi
 CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.contract_record_intent
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
 --> statement-breakpoint
+-- The wider scan (S4 follow-up item 3: a reviewer, an approval status, an approved/decided/acknowledged/rejected/enacted
+-- time, or a status that spells one) found these too: a performance review's acknowledgement and enactment, a probation
+-- letter's Personnel proposal, a requisition's approval, a letter's approval and its recipient's acknowledgement or
+-- signature, a recruitment outcome and the e-mail and survey it sends, an IT or lifecycle request's approval, a module
+-- change's decision, a reviewed handover or intake, an approved policy or permission version, a reviewed sample, an
+-- attendance result's review and approval, an overtime approval, an organisation run, a feedback decision and an Entra
+-- provisioning state. No agent skill writes any of them, so an acting session writes none; outside one the trigger only
+-- reads the setting and returns.
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.attendance_formula_result_event
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.attendance_overtime_calculation
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.company_organisation_run
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.document_form_action_intent
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.entra_workforce
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.feedback_plan_revision
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.feedback_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.it_asset_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.it_requisition
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.job_architecture_proposal
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.lc_case
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.lc_v9_payroll_handover
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.letter_recipient_event
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.letter_record
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.module_change_request
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.performance_onehr_plan
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.performance_review
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.probation_date_adjustment
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.probation_intake_entry
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.probation_legacy_reconciliation
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.probation_letter_personnel_proposal
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.recruitment_application_event
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.recruitment_candidate_email
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.recruitment_candidate_survey_response
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.recruitment_requisition
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_role_permission_version
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_unit
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.teras_loop_sample_review
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.teras_policy_version
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
 -- Control writes: mandates, agents, enablement and control, AI Centre controls, spend budgets, roles and grants, and
 -- delegates. An agent's step never changes what governs it.
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.teras_mandate

@@ -1,7 +1,7 @@
-/** Migration 9530 (AI-native S7, one Leave skill end to end) access-rule timing at group scale (ADR 0181 rule 2,
+/** Migration 9540 (AI-native S7, one Leave skill end to end) access-rule timing at group scale (ADR 0181 rule 2,
  * FUTURE-BUILD-CONTRACT; ratchet test/read-cost-ratchets.test.ts, policy-rewrite-evidence.json).
  *
- * 9530 adds one table with forced row security, app.ai_agent_run_goal, with its definer rule (the physical owner, for the
+ * 9540 adds one table with forced row security, app.ai_agent_run_goal, with its definer rule (the physical owner, for the
  * session's tenant), and one rule on app.ai_agent_run: the owner's own session (the resume tick) reads proposed runs, as
  * 9520's rule lets it read waiting ones. No old rule text changes. Every condition is a per-statement InitPlan and none
  * calls a function with a column of the row. This case builds the 71-company / 1,000-employment scale fixture, writes
@@ -13,7 +13,7 @@
  *    run's goal, the retention delete): InitPlans, never a per-row SubPlan; one tenant only (independent counts);
  *  - in the restricted owner's own session with no tenant (the resume tick), EXPLAIN ANALYZEs the open-run scan of
  *    app.ai_agent_run_close_ended: it sees exactly the proposed and waiting runs of every tenant, through InitPlans.
- * Every measurement is printed as a POLICY_TIMING_9530 line. Fictional data only. */
+ * Every measurement is printed as a POLICY_TIMING_9540 line. Fictional data only. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {sql} from 'drizzle-orm';
@@ -21,7 +21,7 @@ import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
 
-/** First ceilings (rule 15): generous until the CI runner's values are recorded from POLICY_TIMING_9530 lines. */
+/** First ceilings (rule 15): generous until the CI runner's values are recorded from POLICY_TIMING_9540 lines. */
 const LIMITS={executionMs:500,planningMs:200};
 const CASE_TIMEOUT=300_000;
 const RUNS=6000,OTHER_TENANT_RUNS=2000;
@@ -36,7 +36,7 @@ function parse(rows:readonly Record<string,unknown>[]):Explained{
  return {plan:result.Plan,executionMs:result['Execution Time'],planningMs:result['Planning Time']};
 }
 function held(label:string,explained:Explained,extra:Record<string,unknown>={}){
- console.log('POLICY_TIMING_9530 '+JSON.stringify({label,executionMs:round(explained.executionMs),planningMs:round(explained.planningMs),...extra}));
+ console.log('POLICY_TIMING_9540 '+JSON.stringify({label,executionMs:round(explained.executionMs),planningMs:round(explained.planningMs),...extra}));
  expect(explained.executionMs,`${label}: execution ms`).toBeLessThanOrEqual(LIMITS.executionMs);
  expect(explained.planningMs,`${label}: planning ms`).toBeLessThanOrEqual(LIMITS.planningMs);
 }
@@ -86,7 +86,7 @@ async function counts(tenantId:string){
  return row;
 }
 
-describe('9530 agent run goal and Today access rules at group scale (71 companies, 1,000 employments, 6,000 runs)',()=>{
+describe('9540 agent run goal and Today access rules at group scale (71 companies, 1,000 employments, 6,000 runs)',()=>{
  it('Today, as the application role, stays bounded and returns exactly the caller\'s newest runs with their goals',async()=>{
   expect(fixture.companyIds).toHaveLength(71);
   expect(await counts(b.tenantId)).toEqual({runs:RUNS,open:RUNS/2,goals:RUNS/2});
@@ -119,7 +119,7 @@ describe('9530 agent run goal and Today access rules at group scale (71 companie
  },CASE_TIMEOUT);
 
  it('as a restricted owner the goal and resume-tick rules are per-statement InitPlans, see what they should and stay bounded',async()=>{
-  const role='ai_agent_goal_timing_'+randomUUID().replaceAll('-',''),rollback=new Error('rollback-9530-timing-owner');
+  const role='ai_agent_goal_timing_'+randomUUID().replaceAll('-',''),rollback=new Error('rollback-9540-timing-owner');
   const {group}=fixture.personas;
   const mine=await counts(b.tenantId),theirs=await counts(other.tenantId);
   const [one]=await owner.client<{id:string}[]>`select id::text as id from app.ai_agent_run where tenant_id=${b.tenantId}::uuid and state='proposed'

@@ -1,14 +1,15 @@
 # AI-native S7: one Leave skill end to end (provisional), 15 December 2026
 
-Provisional `9530_ai_agent_skill_runs`, journal index `12930`, timestamp `1795495009530`. SQL written in the S7 build (SHA-256
-`1d1b9ee90900e049568deb8baa08717211de27e1852f0fb9724966bfc7c55e67`; changes until it is applied anywhere, and again if renumbered).
-Reserved provisionally for branch `claude/ai-native-s7-db` (built from `claude/ai-native-s7` at `168b58b5e1`, whose
-journal ends at `9520_ai_agent_runs`, index `12920`). It must stay above 9520; never at 9700 or above. If the S4
-follow-up appends a migration first, it takes 9530 and this one moves to 9540 (`12940`, `1795495009540`), as the S7
-addendum records. Renumber it above whatever has landed at integration, under the owner's decision of 8 December 2026
-recorded in the 8690 entry. Competing reservations: `9500_ai_sensitive_type_mark` (S6b), `9510_ai_change_review` (S3) and
-`9520_ai_agent_runs` (S4), all already in this branch's journal and ordered before 9530. Admission must recheck both
-installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+Provisional `9540_ai_agent_skill_runs`, journal index `12940`, timestamp `1795495009540`, renumbered from 9530 because PR
+510's `9530_control_context_visible_check_once` took 9530. SQL written in the S7 build (SHA-256
+`9be52faad1139a7326b628393021757fc2111facd5099d801c38aca03d0178e0`; changes until it is applied anywhere, and again if renumbered).
+Reserved provisionally for branch `claude/ai-native-s7-db` (built from `claude/ai-native-s7` at `168b58b5e1` and merged
+with it at `dcc5b11514`, whose journal ends at `9530_control_context_visible_check_once`, index `12930`). It must stay
+above 9530; never at 9700 or above. Renumber it above whatever has landed at integration, under the owner's decision of
+8 December 2026 recorded in the 8690 entry. Competing reservations: `9500_ai_sensitive_type_mark` (S6b),
+`9510_ai_change_review` (S3), `9520_ai_agent_runs` (S4) and `9530_control_context_visible_check_once` (PR 510), all
+already in this branch's journal and ordered before 9540. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
 
 Content (the S7 addendum of `docs/adr/2026-12-14-ai-native-rebuild.md`, section 4 with section 14's review revisions 2,
 5 and 6): the `bulk_job_kind` row `ai_agent_run`; new table `app.ai_agent_run_goal` (row security enabled and forced,
@@ -24,10 +25,33 @@ and agent, and `app.ai_agent_mandate_grant` restated to revoke the previous one;
 addition. The name has the word `ai`, so the release coordinator regenerates the agent source manifest. This entry
 carries no deployment authority.
 
+# AI-native follow-up: the AI control context checks each visible employment once (provisional), 15 December 2026
+
+Provisional `9530_control_context_visible_check_once`, journal index `12930`, timestamp `1795495009530`, SQL SHA-256
+`8b896b22458d8376e3fb86ac612a249d82fba7298372d44081d6c16d2d12c8bf` (changes until it is applied anywhere, and again if renumbered). Reserved provisionally,
+pending the release coordinator's confirmation, for branch `claude/ai-native-admission-fix` (cut from
+`claude/ai-native-phase0` at `00f38ed4b9` and fast-forwarded to `cd7c9a3495`, whose journal ends at `9520_ai_agent_runs`,
+index `12920`). It must stay above 9520; never at 9700 or above. Renumber it above whatever has landed at integration,
+under the owner's decision of 8 December 2026 recorded in the 8690 entry. Competing reservations: 9500, 9510 and 9520,
+all merged into `claude/ai-native-phase0` and ordered before 9530. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Content: `app._ai_control_context_policy_facts(text,boolean,boolean)` (4338) replaced in place, refused unless its owner,
+invoker security, volatility, private execute grant and body (md5 `45d741e359e91bceb65be88e8b2ad18e`) are 4338's. The one
+change moves `app.can_see_employment` into the materialized set of navigation-visible employments, on that set's own id,
+so the check runs once per visible employment in every plan; a connection's cached generic plan built for an
+administrator had applied it to every employment of the tenant on each later call (about 1.4 s per employee call on the
+71-company scale fixture, three or four calls per model admission under the tenant's ai-control lock). Same companies,
+signature, volatility, search_path, owner and privileges; no table, policy, grant, index or data change; no Access
+configuration lock. The name has no `ai`, `agent`, `assistant` or `specialist` word, so the file is outside the agent
+source scope (`scripts/ai-agent-source-scope.mjs`) and the agent source manifest is not regenerated; if the coordinator
+wants it inside that scope, renaming it with such a word requires the manifest to be regenerated. This entry carries no
+deployment authority.
+
 # AI-native S4: multi-step runner and agent identity (provisional), 15 December 2026
 
 Provisional `9520_ai_agent_runs`, journal index `12920`, timestamp `1795495009520`. SQL written in the S4 build (SHA-256
-`60e8a1ba682a6be200625576325e598e82f32a2c39964c43ed76bd61568808fc`; changes until it is applied anywhere, and again if renumbered).
+`7c1efff998357efd7065b7aaaeba625e03229e3e268a0321c0c0bb7fdee3ac6a`; changes until it is applied anywhere, and again if renumbered).
 Reserved provisionally for branch `claude/ai-native-s4-runner` (built from `claude/ai-native-phase0` at `d862e06f62`,
 whose journal ends at `9510_ai_change_review`, index `12910`). It must stay above 9510; never at 9700 or above.
 Renumber it above whatever has landed at integration, under the owner's decision of 8 December 2026 recorded in the 8690

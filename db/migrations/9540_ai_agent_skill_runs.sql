@@ -1,8 +1,8 @@
 -- AI-native rebuild, slice S7: one Leave skill end to end, its database part (ADR 2026-12-14 AI-native rebuild,
 -- "Addendum: S7 one Leave skill end to end", section 4 "Kernel wiring", with section 14 "Review revisions" items 2, 5
--- and 6, which hold where they differ). Provisional 9530, journal index 12930 (docs/MIGRATION-ALLOCATION.md);
--- renumbered above whatever has landed at integration, never at 9700 or above. Applies as the restricted owner.
--- Carries no deployment authority.
+-- and 6, which hold where they differ). Provisional 9540, journal index 12940 (docs/MIGRATION-ALLOCATION.md), renumbered
+-- from 9530 when PR 510 took 9530; renumbered above whatever has landed at integration, never at 9700 or above. Applies
+-- as the restricted owner. Carries no deployment authority.
 --
 -- Shape:
 --   public.bulk_job_kind     + 'ai_agent_run', the shape S4's test fixture installed (no exclusivity: the claim definer
@@ -355,7 +355,7 @@ BEGIN
     WHERE g->>'role'=ANY(p_roles) AND g->>'role'<>'super_admin'
      AND (nullif(g->>'companyId','') IS NULL OR nullif(g->>'companyId','')::uuid=c OR app.is_company_descendant(c,nullif(g->>'companyId','')::uuid)))) THEN
   RAISE EXCEPTION 'AI agent mandate unavailable' USING ERRCODE='42501';END IF;
- -- 9530: one active helper per person per agent. Grants by the same person for the same agent take turns; the grantor's
+ -- 9540: one active helper per person per agent. Grants by the same person for the same agent take turns; the grantor's
  -- previous unrevoked mandate for the agent is revoked, as revokeMandate records a grantor's own revocation, before the
  -- new one is written (teras_mandate_agent_skill_one_active); its open runs end in this transaction (its trigger).
  PERFORM pg_advisory_xact_lock(hashtextextended('ai-agent-grant:'||t::text||':'||u::text||':'||p_agent::text,0));

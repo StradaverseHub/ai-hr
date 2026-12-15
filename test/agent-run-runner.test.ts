@@ -509,7 +509,7 @@ describe('revoked mid-run',()=>{
   const [card]=await reviewsOf(done.runId);
   expect(card).toMatchObject({state:'prepared',answer:'ask_me'});
   await revokeMandate(emp.ctx,mandateId);
-  // 9530: the revoking transaction ends the waiting run and closes its card refused mandate_ended, with no decider.
+  // 9540: the revoking transaction ends the waiting run and closes its card refused mandate_ended, with no decider.
   expect(await runRow(done.runId)).toMatchObject({state:'refused',outcome_reason:'mandate_ended',waiting_review_id:null});
   expect(await reviewsOf(done.runId)).toMatchObject([{id:card.id,state:'refused',closed_reason:'mandate_ended',decided_by_user_id:null}]);
   expect(await confirmContractChange(emp.ctx,contract('leave.apply'),card.id,randomUUID(),{reason:'Fictional'}))
@@ -624,7 +624,8 @@ const BY_INPUT:Readonly<Record<string,Readonly<{decision:(who:Login)=>PlannerDec
  }},
  'leave.preview_application':{decision:who=>({tool:'preview',name:'leave.preview_application',input:applyFor(who,days[0])}),check(output){
   const value=output as ReplyRow;
-  for(const field of ['balanceAvailable','availableBalance'])expect(bandTop(value[field]),field).toBeLessThanOrEqual(A_BALANCE_TOP);
+  // The preview's recorded balance before and after (availableBalance is the owner's opt-in, which the contract does not ask for).
+  for(const field of ['balanceAvailable','balanceAfter'])expect(bandTop(value[field]),field).toBeLessThanOrEqual(A_BALANCE_TOP);
  }},
 };
 
@@ -892,7 +893,7 @@ describe('the grantor stops a run (runner review item 5)',()=>{
 describe('resume admission (runner review item 6)',()=>{
  /** A run waiting on a card the retention runner has expired: due to wake now. A new mandate by default; runs that must
   * be due together share one, because a grant revokes the grantor's previous mandate for the agent and ends its open runs
-  * (9530, one active helper per person per agent). */
+  * (9540, one active helper per person per agent). */
  async function dueRun(mandate?:string):Promise<string>{
   const mandateId=mandate??await mandateFor(emp);
   const waiting=await runOnce(emp,mandateId,planner([runIt('leave.apply',applyFor(emp,nextDay()))]));

@@ -1,4 +1,4 @@
-/** Migration 9530 (AI-native S7, one Leave skill end to end): its database part, against the real definers, triggers
+/** Migration 9540 (AI-native S7, one Leave skill end to end): its database part, against the real definers, triggers
  * and indexes (ADR 2026-12-14 AI-native rebuild, S7 addendum section 4 with section 14's revisions 2, 5 and 6).
  * Fictional people only. Every scenario has its own grantor; the ones that switch something for a whole tenant (the
  * agent job type, the stop switch, retirement) have their own tenant, because the resume tick's statement reads every
@@ -73,7 +73,7 @@ async function call<T>(ctx:SessionContext,query:SQL,acting=false):Promise<T>{
  });
 }
 const outcome=(promise:Promise<unknown>)=>promise.then(()=>'ok',(error:unknown)=>pgCode(error)??pgMessage(error));
-/** The real grant (9520, restated by 9530), as the grantor. */
+/** The real grant (9520, restated by 9540), as the grantor. */
 function grant(x:World,who:Login,validUntil=new Date(Date.now()+7*86_400_000)):Promise<string>{
  return call<string>(who.ctx,sql`select app.ai_agent_mandate_grant(${x.agentId}::uuid,'{leave.apply_for_me}'::text[],'{leave.apply@1}'::text[],
   ${uuids([x.base.companyId])}::uuid[],'{employee}'::text[],${JSON.stringify(LIMITS)}::jsonb,${validUntil.toISOString()}::timestamptz,'each_action')::text as v`);
