@@ -973,7 +973,8 @@
         "hr_approval_required": "Dihantar kepada HR; berubah hanya selepas HR meluluskan",
         "hr_verification_required": "HR mengesahkan butiran bank baharu sebelum digunakan",
         "attendance_decision_if_checks_pass": "Direkodkan di peringkat kelulusan anda jika semakan masih lulus",
-        "letter_requested_hr_prepares": "Dihantar kepada HR, yang menyediakan dan mengeluarkan surat"
+        "letter_requested_hr_prepares": "Dihantar kepada HR, yang menyediakan dan mengeluarkan surat",
+        "decision_if_confirmed": "Direkodkan apabila anda sahkan"
       },
       "reads": {
         "my_leave_balances": "baki cuti anda",
@@ -1027,6 +1028,60 @@
         },
         "retracted": "Menyemak jawapan sekali lagi…",
         "interrupted": "Sambungan terputus. Sila tanya sekali lagi."
+      },
+      "change": {
+        "titles": {
+          "leave": "Cuti",
+          "apply": "{leaveType}, {dates}",
+          "withdraw": "Tarik balik {leaveType}, {dates}",
+          "giveBack": "Pulangkan {leaveType}, {dates}",
+          "decide": "Putuskan: {leaveType}, {dates}"
+        },
+        "balanceAfter": "Baki selepas: {count, plural, other {# hari}}",
+        "balanceNow": "Baki sekarang: {count, plural, other {# hari}}",
+        "othersAway": "{count, plural, =0 {Tiada orang lain bercuti ketika itu} other {# orang lain bercuti ketika itu}}",
+        "giveBackDays": "{count, plural, other {# hari dipulangkan}}",
+        "confirm": {
+          "apply": "Sahkan dan hantar",
+          "withdraw": "Sahkan dan tarik balik",
+          "giveBack": "Sahkan dan hantar",
+          "decide": "Sahkan keputusan"
+        },
+        "confirming": "Menyemak dan menyimpan…",
+        "openPage": "Buka halamannya",
+        "reasonLabel": "Sebab (pilihan)",
+        "remarkLabel": "Catatan untuk pelulus anda (wajib)",
+        "decisionLegend": "Keputusan anda",
+        "approve": "Luluskan",
+        "reject": "Tolak",
+        "rejectReasonLabel": "Sebab anda menolak (wajib)",
+        "confirmOnValue": "Di sini, apabila anda menekan Sahkan. Semuanya disemak semula dahulu, dan tiada yang berubah jika ada yang beralih.",
+        "pageOnly": {
+          "apply": "Borang Mohon Cuti telah diisi untuk anda. Semak dan hantar di sana.",
+          "giveBack": "Jenis cuti ini memulangkan tarikh serta-merta, jadi lakukannya di halaman Cuti.",
+          "decide": "Putuskan permohonan ini di halaman Kelulusan.",
+          "other": "Lakukannya di halamannya."
+        },
+        "done": {
+          "leaveSubmitted": "Dihantar untuk kelulusan, belum diluluskan.",
+          "leaveWithdrawn": "Ditarik balik. Permohonan telah dibatalkan.",
+          "cancellationRequested": "Dihantar untuk kelulusan. Tarikh kekal ditempah sehingga diluluskan.",
+          "decisionRecorded": "Kelulusan anda direkodkan.",
+          "decisionRejected": "Ditolak, dengan sebab anda. Keputusan anda direkodkan."
+        },
+        "refused": {
+          "expired": "Kad ini telah tamat tempoh. Tanya lagi untuk kad baharu.",
+          "invalid": "Kad ini tidak boleh digunakan lagi. Tanya lagi untuk kad baharu.",
+          "access": "Kad ini tidak lagi sepadan dengan akses anda. Tanya lagi untuk kad baharu.",
+          "retired": "Kad ini telah digunakan atau ditutup. Semak permohonan di halamannya.",
+          "changed": "Sesuatu telah berubah sejak kad ini disediakan, jadi tiada apa yang disimpan. Tanya lagi untuk kad baharu.",
+          "aiStopped": "Pusat AI dijeda atau dihadkan sekarang, jadi tiada apa yang disimpan. Gunakan halamannya.",
+          "ownerRefused": "Peraturan cuti menolak ini sekarang, jadi tiada apa yang disimpan. Semak di halamannya.",
+          "busy": "Perubahan berkaitan sedang disimpan sekarang. Cuba lagi sebentar lagi.",
+          "reasonRequired": "Taip sebab anda menolak.",
+          "decisionRequired": "Pilih Luluskan atau Tolak.",
+          "unavailable": "Ini tidak dapat disemak sekarang. Cuba lagi sebentar lagi."
+        }
       }
     },
     "autonomy": {

@@ -19,7 +19,8 @@
  *    values unchanged;
  *  - leave.decide_request: the reviewed decision source (prepareReviewedLeaveDecisionTx, decideReviewedLeaveTx);
  *  - leave.apply: requestLeave in the given transaction;
- *  - leave.request_cancellation: requestLeaveCancellation in the given transaction.
+ *  - leave.request_cancellation: requestLeaveCancellation in the given transaction;
+ *  - leave.set_team_minimum (slice S3b): setLeaveTeamMinimumTx, the company setting's owner, in the given transaction.
  *
  * Phase 0 keeps each change to what a card can show faithfully; everything else answers `use_leave_page`:
  *  - apply is for the caller's own employment only (an administrator applying for someone else uses the Leave page),
@@ -44,9 +45,13 @@ import {
 import type {GenericOwnSubject} from '../../core/assistant-actions/generic-own-review-store';
 import {ToolChangeInputError,ToolChangeRefusedError,type ToolChangePreview,type ToolChangeReceipt,type ToolChangeSteps,type ToolChangeSubject} from '../../core/tool-contract';
 import {todayInKualaLumpur} from '../../lib/hr-date';
+import {isAdmin} from '../../lib/authz-model';
+import {resolveEssView} from '../../core/ess-view';
+import {myDecidingEmploymentIdTx} from '../../core/read';
 import {
- cancelApprovedSettingOf,cancelDateRefusal,decideReviewedLeaveTx,leaveStepDecisionSql,leaveSubjectFactsSql,lockLeaveDependenciesWaitTx,lockLeaveRequestDependenciesTx,
- prepareReviewedLeaveDecisionTx,previewLeaveDeduction,requestLeave,requestLeaveCancellation,
+ LeaveTeamMinimumError,cancelApprovedSettingOf,cancelDateRefusal,decideReviewedLeaveTx,leaveStepDecisionSql,leaveSubjectFactsSql,lockLeaveDependenciesWaitTx,
+ lockLeaveRequestDependenciesTx,prepareReviewedLeaveDecisionTx,previewLeaveDeduction,previewLeaveTeamMinimumTx,requestLeave,requestLeaveCancellation,
+ setLeaveTeamMinimumTx,
 } from './service';
 
 // ── Shared ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -213,7 +218,9 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
   if(!current)throw changed();
   const selection={leaveRequestId:input.leaveRequestId,currentStepId:current.stepId,decision,rejectReason:decision==='rejected'?input.rejectReason?.trim()??null:null};
   const prepared=await prepareReviewedLeaveDecisionTx(tx,ctx,selection);
-  const reference=await decideReviewedLeaveTx(tx,ctx,selection,prepared.reviewedDigest);
+  // The confirming approver or delegate is the recorded decider, resolved as /approvals resolves it.
+  const decider=await myDecidingEmploymentIdTx(tx,ctx);
+  const reference=await decideReviewedLeaveTx(tx,ctx,selection,prepared.reviewedDigest,decider);
   return {kind:'leave_request_decided',targetId:input.leaveRequestId,eventId:reference.decisionEventId,
    subject:requestSubject(input.leaveRequestId,reference.employmentId)};
  },
@@ -230,7 +237,8 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
 
 type ApplyInput={employmentId:string;leaveTypeId:string;startDate:string;endDate:string;durationType?:'full_day'|'half_day_am'|'half_day_pm';
  reason?:string;employeeRemark?:string};
-type ApplyRow={companyId:string;self:boolean;typeFound:boolean;paid:boolean;requiresDocument:boolean;remarkRequired:boolean;leaveTypeName:string|null;archived:boolean};
+type ApplyRow={companyId:string;self:boolean;typeFound:boolean;paid:boolean;requiresDocument:boolean;remarkRequired:boolean;leaveTypeName:string|null;archived:boolean;
+ essViewConfig:Record<string,boolean>|null};
 /** Apply for leave on the caller's own employment (requestLeave in the checkpoint's transaction). */
 export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
  // requestLeave's own locks, in its order: Access shared, then the leave dependencies of the employment.
@@ -241,7 +249,8 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
  async preview(tx:Tx,ctx:SessionContext,input:ApplyInput):Promise<ToolChangePreview>{
   const [row]=rowsOf<ApplyRow>(await tx.execute(sql`select employment.company_id::text as "companyId",app.is_self_person(employment.person_id) as self,
     leave_type.id is not null as "typeFound",coalesce(leave_type.paid,false) as paid,coalesce(leave_type.requires_document,false) as "requiresDocument",
-    coalesce(leave_type.employee_remark_required,false) as "remarkRequired",leave_type.name as "leaveTypeName",leave_type.archived_at is not null as archived
+    coalesce(leave_type.employee_remark_required,false) as "remarkRequired",leave_type.name as "leaveTypeName",leave_type.archived_at is not null as archived,
+    leave_type.ess_view_config as "essViewConfig"
    from public.employment employment
    left join public.leave_type leave_type on leave_type.id=${input.leaveTypeId}::uuid and leave_type.tenant_id=employment.tenant_id
    where employment.id=${input.employmentId}::uuid and employment.tenant_id=${ctx.tenantId}::uuid`));
@@ -251,17 +260,28 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
   if(!row.typeFound||row.archived)return refused('leave_type_unavailable',row.companyId,subject);
   if(row.requiresDocument)return refused('use_leave_page',row.companyId,subject);
   const durationType=input.durationType??'full_day',today=todayInKualaLumpur();
+  // requestLeave refuses an ordinary employee a later leave year than today's (LeaveYearNotOpenError, core/leave.ts), so
+  // a card would only be refused at confirm: the person goes to the Leave page instead.
+  if(Number(input.startDate.slice(0,4))>Number(today.slice(0,4))&&!isAdmin(ctx))return refused('use_leave_page',row.companyId,subject);
   const preview=await previewLeaveDeduction(ctx,{employmentId:input.employmentId,leaveTypeId:input.leaveTypeId,startDate:input.startDate,endDate:input.endDate,
    durationType,today,includeAvailableBalance:true,includeHolidayWarnings:true},tx);
   if(!Number.isFinite(preview.days)||preview.days<=0)return refused('no_days_in_range',row.companyId,subject);
   // Splits, unpaid portions and application rules are the Leave form's to explain; a card cannot show them faithfully.
   if(preview.isEmergencySplit||(preview.unpaidDays??0)>0||(preview.overrides?.length??0)>0)return refused('use_leave_page',row.companyId,subject);
+  // Days the available balance does not cover are the Leave form's to explain, as the old candidate sent them there.
+  if(!(typeof preview.availableBalance==='number'&&preview.availableBalance>=preview.days))return refused('use_leave_page',row.companyId,subject);
+  // The figures the leave type's employee view hides (ess_view_config "available") are not kept for the card, as the
+  // old cards hid them (own-leave-candidate.ts, own-leave-apply-form.ts). The digest still covers them, so a balance
+  // that moves after the card is drawn makes it stale whether or not the card shows it.
+  const figures={balanceAvailable:preview.balanceAvailable,balanceAfter:preview.balanceAfter,availableBalance:preview.availableBalance,
+   availableAfter:preview.availableAfter};
+  const shown=resolveEssView(row.essViewConfig).available;
   const review={leaveTypeName:row.leaveTypeName,startDate:input.startDate,endDate:input.endDate,durationType,days:preview.days,
-   balanceAvailable:preview.balanceAvailable,balanceAfter:preview.balanceAfter,availableBalance:preview.availableBalance,availableAfter:preview.availableAfter,
+   ...(shown?figures:{balanceAvailable:null,balanceAfter:null,availableBalance:null,availableAfter:null}),
    hasHalfScheduleDate:preview.hasHalfScheduleDate,holidayWarnings:preview.holidayWarnings??[],paid:row.paid,remarkRequired:row.remarkRequired};
   return {allowed:true,review,companyId:row.companyId,subject,subjectIsCaller:true,
    reviewedDigest:digest('leave.apply:v1',callerOf(ctx),{employmentId:input.employmentId.toLowerCase(),leaveTypeId:input.leaveTypeId.toLowerCase(),
-    startDate:input.startDate,endDate:input.endDate,durationType},review,today),
+    startDate:input.startDate,endDate:input.endDate,durationType},{...review,...figures},today),
    // Leave of an unpaid type lowers the person's pay.
    ...(row.paid?{}:{live:{movesMoney:true as const}})};
  },
@@ -340,5 +360,41 @@ export const REQUEST_CANCELLATION_STEPS:ToolChangeSteps<CancellationInput>=Objec
   const [row]=rowsOf<{status:string}>(await tx.execute(sql`select cancellation.status as status from public.leave_cancellation_request cancellation
    where cancellation.id=${receipt.targetId}::uuid and cancellation.tenant_id=${ctx.tenantId}::uuid`));
   return row?{status:row.status}:null;
+ },
+});
+
+// ── leave.set_team_minimum ───────────────────────────────────────────────────────────────────────────────────────
+
+type TeamMinimumInput={companyId:string;minimum:number|null};
+const companySubject=(companyId:string):ToolChangeSubject=>({kind:'company',id:companyId.toLowerCase(),employmentId:null});
+const teamMinimumDigest=(ctx:SessionContext,review:Readonly<{companyId:string;before:number|null;after:number|null}>)=>
+ digest('leave.set_team_minimum:v1',callerOf(ctx),{companyId:review.companyId.toLowerCase(),before:review.before,after:review.after});
+/** Set or clear one company's "minimum people present" (setLeaveTeamMinimumTx, slice S3b). An administrator of that company
+ * only, as on the Company rules screen; the same number again is not a change, so it gets no card. */
+export const SET_TEAM_MINIMUM_STEPS:ToolChangeSteps<TeamMinimumInput>=Object.freeze({
+ // The owner takes no tenant-wide lock of its own (its company row lock is in its write). Access shared, as every
+ // reader of the company setting holds it, so the AI control check that follows joins it.
+ lock:(tx:Tx,ctx:SessionContext)=>lockAccessConfigurationTx(tx,ctx.tenantId),
+ async preview(tx:Tx,ctx:SessionContext,input:TeamMinimumInput):Promise<ToolChangePreview>{
+  let now:Awaited<ReturnType<typeof previewLeaveTeamMinimumTx>>;
+  try{now=await previewLeaveTeamMinimumTx(tx,ctx,input);}
+  catch(error){if(error instanceof LeaveTeamMinimumError)return refused(error.code);throw error;}
+  const subject=companySubject(now.companyId);
+  if(!now.changed)return refused('unchanged',now.companyId,subject);
+  const review={companyId:now.companyId,companyName:now.companyName,before:now.before,after:now.after};
+  return {allowed:true,review,companyId:now.companyId,subject,subjectIsCaller:false,reviewedDigest:teamMinimumDigest(ctx,review)};
+ },
+ async commit(tx:Tx,ctx:SessionContext,input:TeamMinimumInput,reviewed:Readonly<{reviewedDigest:string}>){
+  let done:Awaited<ReturnType<typeof setLeaveTeamMinimumTx>>;
+  try{done=await setLeaveTeamMinimumTx(tx,ctx,input);}
+  catch(error){if(error instanceof LeaveTeamMinimumError)throw new ToolChangeRefusedError(error.code);throw error;}
+  // The owner locked the company row before it read the value it replaced: that value must be the one the card showed.
+  if(!done.changed||teamMinimumDigest(ctx,done)!==reviewed.reviewedDigest)throw changed();
+  return {kind:'leave_team_minimum_set',targetId:done.companyId,eventId:done.eventId,subject:companySubject(done.companyId)};
+ },
+ async reconcile(tx:Tx,ctx:SessionContext,receipt:ToolChangeReceipt){
+  const [row]=rowsOf<{minimum:number|null}>(await tx.execute(sql`select company.leave_team_minimum_present as minimum from public.company company
+   where company.id=${receipt.targetId}::uuid and company.tenant_id=${ctx.tenantId}::uuid`));
+  return row?{minimum:row.minimum===null?null:Number(row.minimum)}:null;
  },
 });

@@ -4,6 +4,7 @@ import {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
 import {withAgentActionGuard} from './agent-action-guard';
 import {assertModuleEnabled} from '../entitlements';
+import {myDecidingEmploymentIdTx} from '../read';
 import {lockReviewedLeaveDecisionSourceTx,prepareReviewedLeaveDecisionTx,decideReviewedLeaveTx,readReviewedLeaveDecisionReferenceTx} from '../../packs/leave/service';
 import {ReviewedLeaveDecisionHumanContent as Human,ReviewedLeaveDecisionConfirmation as Confirmation,ReviewedLeaveDecisionPreparedSource as Prepared,ReviewedLeaveDecisionSourceReceipt as Receipt} from '../../lib/assistant-actions/reviewed-leave-decision-contract';
 export class ReviewedLeaveDecisionUnavailable extends Error{constructor(){super('That leave decision needs another look. Please reopen your assigned task.');this.name='ReviewedLeaveDecisionUnavailable';}}
@@ -15,7 +16,7 @@ export async function prepareReviewedLeaveDecisionSourceTx(tx:Tx,supplied:Sessio
 }
 /** Any error requires rollback of the WHOLE caller Tx: step, ledger, request, Payroll and event. */
 export async function confirmReviewedLeaveDecisionSourceTx(tx:Tx,supplied:SessionContext,storedHumanValue:unknown,confirmationValue:unknown):Promise<z.infer<typeof Receipt>>{
- const ctx=capture(supplied);try{const content=Human.parse(structuredClone(storedHumanValue)),expected=Confirmation.parse(structuredClone(confirmationValue)),fresh=await assertReviewedLeaveDecisionActorTx(tx,ctx),native=await decideReviewedLeaveTx(tx,fresh,selection(content),expected.reviewedDigest);return Receipt.parse({kind:'decision_recorded',...native,semantics:'recorded_decision_current_request_status',replayed:false});}catch{throw new ReviewedLeaveDecisionUnavailable();}
+ const ctx=capture(supplied);try{const content=Human.parse(structuredClone(storedHumanValue)),expected=Confirmation.parse(structuredClone(confirmationValue)),fresh=await assertReviewedLeaveDecisionActorTx(tx,ctx),decider=await myDecidingEmploymentIdTx(tx,fresh),native=await decideReviewedLeaveTx(tx,fresh,selection(content),expected.reviewedDigest,decider);return Receipt.parse({kind:'decision_recorded',...native,semantics:'recorded_decision_current_request_status',replayed:false});}catch{throw new ReviewedLeaveDecisionUnavailable();}
 }
 export async function reconcileReviewedLeaveDecisionSourceTx(tx:Tx,supplied:SessionContext,value:unknown):Promise<z.infer<typeof Receipt>>{
  const ctx=capture(supplied);try{const reference=z.union([Receipt.pick({leaveRequestId:true,decisionEventId:true,decisionStepId:true}).strict(),Receipt]).parse(structuredClone(value)),fresh=await assertReviewedLeaveDecisionActorTx(tx,ctx),native=await readReviewedLeaveDecisionReferenceTx(tx,fresh,reference);if(!native)throw new ReviewedLeaveDecisionUnavailable();return Receipt.parse({kind:'decision_recorded',...native,semantics:'recorded_decision_current_request_status',replayed:true});}catch{throw new ReviewedLeaveDecisionUnavailable();}

@@ -233,11 +233,20 @@ describe('the harness turn',()=>{
   const ctx=await caller();
   const result=await runTurn({enabled:HARNESS_TEST_ONLY,ctx,conversationId:randomUUID(),question:'Apply annual leave for me on '+date+'.',
    scope:{companyId:base.companyId,locale:'en'},model,memory:new InMemoryTaskMemoryStore()});
-  expect(result.proposals).toHaveLength(1);expect(verifyProposal(result.proposals[0],ctx,new Date()).ok).toBe(true);
+  // AI-native S3b: the application is prepared through the checkpoint, as a change card for this person, not as a
+  // signed proposal; nothing is written to the old store.
+  expect(result.proposals).toEqual([]);expect(result.changes).toHaveLength(1);
+  const card=result.changes[0];
+  expect(card).toMatchObject({answer:'ask_me',action:'leave.apply',contract:'leave.apply',tenantId:base.tenantId,userId:applicant.uid,
+   humanInputs:['reason','employeeRemark'],view:{leaveType:'Annual Leave',startDate:date,endDate:date,outcome:'submitted_not_approved'}});
   expect(result.suggestion).toMatchObject({action:'leave.apply'});
+  // The record id, the digest and the confirm key never reach the model; nor does the leave type's id.
   const sentText=JSON.stringify(model.requests.map(request=>request.messages));
-  expect(sentText).not.toContain(result.proposals[0].signature.value);expect(sentText).not.toContain(base.annualLeaveTypeId);
-  expect(await counts()).toEqual({requests:0,pending:1});
+  if(card.answer!=='ask_me')throw Error('Expected an ask-me card.');
+  for(const held of [card.reviewId,card.shownDigest,card.confirmKey,base.annualLeaveTypeId])expect(sentText).not.toContain(held);
+  expect(await counts()).toEqual({requests:0,pending:0});
+  const [record]=await owner.db.execute<{state:string;contract:string}>(sql`select state,contract from app.ai_change_review where id=${card.reviewId}::uuid`);
+  expect(record).toEqual({state:'prepared',contract:'leave.apply'});
   // The turn's preparer and the suggestion dispatcher agree.
   expect((await prepareSuggestedProposal(ctx,'leave.apply',{leaveType:'annual'},'annual leave',new Date(),'en'))?.kind).toBe('ask');
  });

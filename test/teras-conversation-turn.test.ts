@@ -11,7 +11,7 @@
  * Proves: the harness runs when the switch is on; history sent back is the model side only; cross-person and
  * cross-tenant reads are refused; a tenant with no compliant provider is refused before any read or model call (a
  * direct provider needs AI HR's server attestation; a company key or attestation stored before S8 changes nothing); a
- * prepared card leaves the request untouched and points only to its review page. */
+ * prepared card (a checkpoint change card since AI-native S3b) leaves the request untouched. */
 import {randomUUID} from 'node:crypto';
 import {and,eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
@@ -225,18 +225,22 @@ describe('the explainers worker switch',()=>{
  },60000);
 });
 
-describe('a prepared card confirms only on its review page',()=>{
- it('returns a signed decide card pointing to the approvals review page and leaves the request pending',async()=>{
+describe('a prepared card confirms only on the card, through the checkpoint',()=>{
+ it('returns a decide change card for the approver and leaves the request pending (AI-native S3b)',async()=>{
   openRouter();
   script([()=>call('suggest_action',{action:'approvals.leave.decide',details:null}),()=>final('It is ready for you to review on the approvals review page.','propose')]);
   const result=await turn(manager,'Please approve the leave request waiting for me.');
-  expect(result.proposals.map(row=>row.body.what.action)).toEqual(['approvals.leave.decide']);
-  const card=result.proposals[0].body;
-  expect(card.review.route).toBe('/assistant/approvals');expect(card.review.href.startsWith('/assistant/approvals')).toBe(true);
-  expect(card.forWhom.subjectId).toBe(applicantRequest);
+  expect(result.proposals).toEqual([]);
+  expect(result.changes.map(card=>[card.action,card.contract,card.answer])).toEqual([['approvals.leave.decide','leave.decide_request','ask_me']]);
+  const card=result.changes[0];
+  if(card.answer!=='ask_me')throw Error('Expected an ask-me card.');
+  expect(card.userId).toBe(manager.userId);expect(card.tenantId).toBe(b.tenantId);expect(card.href).toBe('/approvals');
+  const [record]=await owner.client<{subject_id:string;state:string}[]>`select subject_id::text,state from app.ai_change_review where id=${card.reviewId}::uuid`;
+  expect(record).toEqual({subject_id:applicantRequest,state:'prepared'});
   const [row]=await owner.db.select({status:schema.leaveRequest.status}).from(schema.leaveRequest).where(eq(schema.leaveRequest.id,applicantRequest));
   expect(row.status).toBe('pending');
-  // The proposal's reviewed digest never left the application.
-  expect(JSON.stringify(sent)).not.toContain(card.what.reviewedDigest);
+  // The record id, the digest and the confirm key never left the application.
+  const wire=JSON.stringify(sent);
+  for(const held of [card.reviewId,card.shownDigest,card.confirmKey,applicantRequest])expect(wire).not.toContain(held);
  },60000);
 });

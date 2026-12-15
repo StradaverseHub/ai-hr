@@ -77,6 +77,7 @@
  "prepareReplacementLeaveRequestTx",
  "prepareReviewedLeaveDecisionTx",
  "prepareReviewedReplacementLeaveRequestTx",
+ "previewLeaveTeamMinimumTx",
  "readEarnedAccrualRunInputsTx",
  "readLeaveInquiryPickerTx",
  "readOwnReplacementSubmissionTx",
@@ -89,6 +90,7 @@
  "restoreReplacementLeaveTx",
  "runToilExpiryBatchTx",
  "serviceYearsAt",
+ "setLeaveTeamMinimumTx",
  "submitReviewedReplacementLeaveRequestTx",
  "todayInKualaLumpur",
  "updateEntitlementTemplateTx"

@@ -33,6 +33,10 @@
  *   browserOwner          key of ModuleActionBrowserOwners ('root' = notifications, 'ownLeave' = own-leave handler)
  *   pauseKey              module AI pause; agentActionPauseKey() also checks `hr_assistant:<id>`
  *   automatic             template-only scheduled specialist source, thresholds, cooldown and caps
+ *   checkpoint            AI-native S3b: the tool contracts (core/tool-contract, packs/<pack>/tools.ts) the chat now
+ *                         prepares this action through, at the checkpoint (core/change-cards). The chat issues no new
+ *                         review for it; the prepare/confirm adapters above stay so reviews issued before the
+ *                         conversion can still be confirmed until they expire. Absent: not converted.
  */
 import type {AgentModuleCode} from './module-agents';
 import {NEVER_AUTOMATIC_CATEGORIES,AUTOMATIC_CATEGORIES,type AgentTier,type AgentActionPolicy} from './agent-action-tiers';
@@ -82,6 +86,7 @@ export type AgentActionDefinition=Readonly<{
  policy:AgentActionPolicy;reversal:AgentActionReversal;evaluationCases:readonly AgentActionEvaluationCase[];
  screen:Readonly<{native:string;entryPoints:readonly Anchor[]}>;review:Readonly<{route:string;handoff:AgentActionHandoff}>;
  store:AgentActionStoreFamily;browserOwner:string|null;pauseKey:AgentActionPauseKey;automatic?:AgentAutomaticPolicy;
+ checkpoint?:Readonly<{contracts:readonly string[]}>;
 }>;
 
 function freezeDeep<T>(value:T):T{if(value&&typeof value==='object'&&!Object.isFrozen(value)){for(const inner of Object.values(value))freezeDeep(inner);Object.freeze(value);}return value;}
@@ -104,6 +109,12 @@ export function defineAgentAction<const T extends AgentActionDefinition>(definit
   if((a.eligibility??'working_wait')!==eligibility)fail('automatic eligibility');
   if(![a.overdueAfterDays,a.cooldownDays,a.maxPerItem,a.maxPerRun].every(n=>Number.isSafeInteger(n)&&n>=1&&n<=1000))fail('automatic bounds');}
  else if(d.pauseKey!=='hr_assistant'||d.permission.actor==='agent_principal'||d.outcome==='notification_only')fail('automatic shape');
+ // AI-native S3b: a converted action names one or more tool contracts of its own module's owner, each once; only a
+ // person-confirmed action (never Automatic) is converted.
+ if(d.checkpoint){const contracts=d.checkpoint.contracts;
+  if(!Array.isArray(contracts)||!contracts.length||new Set(contracts).size!==contracts.length
+   ||!contracts.every(name=>typeof name==='string'&&/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(name)&&name.startsWith(d.owner+'.')))fail('checkpoint contracts');
+  if(d.automatic||d.prepare.status!=='implemented')fail('checkpoint shape');}
  return freezeDeep(definition);
 }
 
@@ -173,7 +184,7 @@ export const AGENT_ACTIONS=Object.freeze([
   permission:{actor:'self',guard:'core/assistant-actions/own-leave-actor.ts#readOwnLeaveActorTx'},subject:'own_employment',blastRadius:{max:1,unit:'leave_request_one_full_day'},
   idempotencyKey:'review_action_id',policy:{tier:'confirm',category:'own_work'},reversal:{kind:'action',by:'leave.cancel'},evaluationCases:[],
   screen:{native:'app/leave/page.tsx',entryPoints:['app/leave/actions.ts#requestLeaveAction','app/me/actions.ts#myRequestLeave']},review:{route:'/assistant/leave',handoff:'review_page'},
-  store:'own_leave',browserOwner:'ownLeave',pauseKey:'hr_assistant'}),
+  store:'own_leave',browserOwner:'ownLeave',pauseKey:'hr_assistant',checkpoint:{contracts:['leave.apply']}}),
  defineAgentAction({id:'leave.cancel',module:'leave',owner:'leave',service:'packs/leave/service.ts#cancelOwnLeaveTx',contractVersion:1,
   prepare:{status:'implemented',adapter:'module_leave_cancellation_review_v1',inputSchema:'OwnLeaveCancellationHumanContent',outputSchema:'LeaveCancellationPreparedReview'},
   confirm:{status:'implemented',adapter:'module_leave_cancellation_review_v1',inputSchema:'LeaveCancellationReviewConfirmation',outputSchema:'LeaveCancellationCompletedReview'},
@@ -181,7 +192,7 @@ export const AGENT_ACTIONS=Object.freeze([
   permission:{actor:'self',guard:'core/assistant-actions/own-leave-change-source.ts#withOwnLeaveChangeSubjectTx'},subject:'own_employment',blastRadius:{max:1,unit:'pending_leave_request'},
   idempotencyKey:'review_action_id',policy:{tier:'confirm',category:'own_work'},reversal:{kind:'final'},evaluationCases:[conversation('propose:valid')],
   screen:{native:'app/leave/page.tsx',entryPoints:['app/leave/actions.ts#cancelOwnLeaveAction','app/me/actions.ts#myCancelLeave']},review:{route:'/assistant/leave',handoff:'review_page'},
-  store:'generic_own',browserOwner:'leaveCancellation',pauseKey:'hr_assistant'}),
+  store:'generic_own',browserOwner:'leaveCancellation',pauseKey:'hr_assistant',checkpoint:{contracts:['leave.cancel_own_request','leave.request_cancellation']}}),
  defineAgentAction({id:'leave.edit',module:'leave',owner:'leave',service:'packs/leave/service.ts#editLeaveRequestTx',contractVersion:1,
   prepare:{status:'implemented',adapter:'module_leave_edit_review_v1',inputSchema:'OwnLeaveEditHumanContent',outputSchema:'LeaveEditPreparedReview'},
   confirm:{status:'implemented',adapter:'module_leave_edit_review_v1',inputSchema:'LeaveEditReviewConfirmation',outputSchema:'LeaveEditCompletedReview'},
@@ -205,7 +216,7 @@ export const AGENT_ACTIONS=Object.freeze([
   permission:{actor:'assigned_approver',guard:'core/assistant-actions/reviewed-leave-decision-source.ts#assertReviewedLeaveDecisionActorTx'},subject:'assigned_request',blastRadius:{max:1,unit:'leave_approval_step_decision'},
   idempotencyKey:'review_action_id',policy:{tier:'approve',category:'approvals'},reversal:{kind:'final'},evaluationCases:[],
   screen:{native:'app/approvals/page.tsx',entryPoints:['app/approvals/actions.ts#approveLeaveAction']},review:{route:'/assistant/approvals',handoff:'review_page'},
-  store:'generic_assigned',browserOwner:'assignedDecision',pauseKey:'hr_assistant'}),
+  store:'generic_assigned',browserOwner:'assignedDecision',pauseKey:'hr_assistant',checkpoint:{contracts:['leave.decide_request']}}),
  defineAgentAction({id:'approvals.claim.decide',module:'approvals',owner:'claims',service:'packs/claims/service.ts#decideClaimTx',contractVersion:1,
   prepare:{status:'implemented',adapter:'module_claim_decision_review_v1',inputSchema:'AssignedClaimDecision.Human',outputSchema:'AssignedClaimDecision.Prepared'},
   confirm:{status:'implemented',adapter:'module_claim_decision_review_v1',inputSchema:'AssignedClaimDecision.Confirmation',outputSchema:'AssignedClaimDecision.Completed'},
