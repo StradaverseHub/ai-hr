@@ -9,17 +9,31 @@
  *  3. Key 1: group administrators only (an employee, a company administrator and an administrator whose claimed grants
  *     are not their current ones are refused), each value within its column's bounds, versioned and audited; any signed-in
  *     person reads it, with the column defaults before anyone has written it.
- *  4. A second grant by the same person for the same agent replaces the first: the first is revoked by its grantor. */
+ *  4. A second grant by the same person for the same agent replaces the first: the first is revoked by its grantor.
+ *  5. AI Centre's AI helpers controls (the S7 UI): key 1 and the Leave agent drawn on Workers for a group administrator
+ *     only, helper runs on Runs with each administrator's company choices; the actions refuse anyone but a group
+ *     administrator, and a value outside its bounds, before any statement; saving key 1 adds nothing to its owner; the
+ *     Leave agent is set up once, retired (every helper naming it revoked) and set up again. */
 import {randomUUID} from 'node:crypto';
 import {eq} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
+
+// The actions read the browser's session through lib/session, and the sections their words through next-intl: the test
+// names the session, and the words are their keys.
+const browser=vi.hoisted(()=>({ctx:undefined as unknown}));
+vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
+ getSession:async()=>browser.ctx,getBrowserCommandSession:async()=>browser.ctx}));
+vi.mock('next-intl/server',()=>({getLocale:async()=>'en',getTranslations:async()=>((key:string)=>key)}));
 import * as schema from '../db/schema';
 import type {SessionContext} from '../db/client';
 import {hireEmployee} from '../core/org';
 import {grantAssistant} from '../core/assistant-grant';
 import {MandateRefused} from '../core/mandates/job-types';
-import {AGENT_SKILL_DEFAULTS,AgentGrantError,createAgent,grantAgentMandate,readAgentSkillEnablement,setAgentSkillEnablement,
+import {AGENT_SKILL_CEILINGS,AGENT_SKILL_DEFAULTS,AgentGrantError,createAgent,grantAgentMandate,listAgents,readAgentSkillEnablement,setAgentSkillEnablement,
  type AgentMandateGrant} from '../core/agent-run';
+import {createLeaveAgentAction,retireLeaveAgentAction,setAgentSkillsAction} from '../app/control-tower/agents/helper-actions';
+import {AiHelperRunsSection,AiHelpersAdminCards} from '../app/control-tower/agents/helpers-section';
+import {AdminRunsList,AgentSkillsCard,LeaveAgentCard} from '../components/agent-helpers/admin-panel';
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 import {installAgentRunKind} from './helpers/agent-run-fixture';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
@@ -165,5 +179,92 @@ describe('the grant',()=>{
   const rows=await mandatesOf(emp.userId);
   expect(rows.map(row=>[row.id,row.revoked,row.revoked_by])).toEqual([[first,true,'grantor'],[second,false,null]]);
   expect([...rows[1].company_ids].sort()).toEqual([b.companyId,companyB].sort());
+ });
+});
+
+/** Every element of a server-rendered tree (the client components are not rendered further). */
+function elements(node:unknown,out:{type:unknown;props:Record<string,unknown>}[]=[]):{type:unknown;props:Record<string,unknown>}[]{
+ if(Array.isArray(node)){for(const child of node)elements(child,out);return out;}
+ if(!node||typeof node!=='object')return out;
+ const element=node as {type?:unknown;props?:Record<string,unknown>};
+ if(element.props){out.push({type:element.type,props:element.props});elements(element.props.children,out);}
+ return out;
+}
+const propsOf=(tree:unknown,type:unknown)=>elements(tree).find(element=>element.type===type)?.props;
+
+describe('AI Centre\'s AI helpers controls',()=>{
+ it('draws key 1 and the Leave agent for a group administrator only, and helper runs with each administrator\'s companies',async()=>{
+  const cards=await observeStatements(()=>AiHelpersAdminCards({session:hrGroup.ctx}));
+  console.info('[read budget] AI helpers controls (Workers): '+cards.statements.filter(s=>!isIdentityStatement(s.sql)).length+' statements, '
+   +cards.transactions+' transaction(s)');
+  expect(cards.transactions).toBe(2);
+  expect(propsOf(cards.result,AgentSkillsCard)).toEqual({mayChange:true,bounds:AGENT_SKILL_CEILINGS,skills:{enabled:true,maxValidityDays:30,maxRunsPerDay:12,
+   maxStepsPerRun:8,maxChangesPerDay:20}});
+  expect(propsOf(cards.result,LeaveAgentCard)).toEqual({mayChange:true,agent:{state:'active'}});
+  for(const who of [hrScoped,emp])expect(await observeStatements(()=>AiHelpersAdminCards({session:who.ctx})),who.userId)
+   .toMatchObject({result:null,statements:[]});
+
+  const runs=await observeStatements(()=>AiHelperRunsSection({session:hrGroup.ctx,searchParams:Promise.resolve({})}));
+  console.info('[read budget] AI helper runs (Runs): '+runs.statements.filter(s=>!isIdentityStatement(s.sql)).length+' statements, '
+   +runs.transactions+' transaction(s)');
+  expect(runs.transactions).toBe(2);
+  const options=(tree:unknown)=>elements(tree).filter(element=>element.type==='option').map(element=>element.props.value);
+  expect(options(runs.result)[0]).toBe('');
+  expect(options(runs.result).slice(1).sort()).toEqual([...companies].sort());
+  expect(propsOf(runs.result,AdminRunsList)).toEqual({runs:[]});
+  // A company administrator chooses among their own company only; a filter naming it is kept.
+  const scoped=await AiHelperRunsSection({session:hrScoped.ctx,searchParams:Promise.resolve({helperCompany:b.companyId})});
+  expect(options(scoped)).toEqual(['',b.companyId]);
+  expect(propsOf(scoped,'select')?.defaultValue).toBe(b.companyId);
+ });
+
+ it('saves key 1 and sets up and retires the Leave agent for a group administrator only, within the bounds',async()=>{
+  const actions=[['setAgentSkillsAction',()=>setAgentSkillsAction(KEY_ON)],['createLeaveAgentAction',createLeaveAgentAction],
+   ['retireLeaveAgentAction',retireLeaveAgentAction]] as const;
+  // Signed out, an employee, a company administrator, and a group administrator's login acting as an agent.
+  for(const who of [undefined,emp.ctx,hrScoped.ctx,{...hrGroup.ctx,agent:{principalId:randomUUID(),enablements:[]}}]){
+   browser.ctx=who;
+   for(const [name,action] of actions)expect(await observeStatements(action),name).toMatchObject({result:{kind:'refused',reason:'notAllowed'},statements:[]});
+  }
+  browser.ctx=hrGroup.ctx;
+  for(const bad of [{maxRunsPerDay:25},{maxRunsPerDay:0},{maxStepsPerRun:13},{maxChangesPerDay:51},{maxValidityDays:366},{maxValidityDays:1.5},{enabled:'yes'}])
+   expect(await observeStatements(()=>setAgentSkillsAction({...KEY_ON,...bad} as never)),JSON.stringify(bad))
+    .toMatchObject({result:{kind:'refused',reason:'invalid'},statements:[]});
+
+  const service=await observeStatements(()=>setAgentSkillEnablement(hrGroup.ctx,{...KEY_ON,maxRunsPerDay:11}));
+  const saved=await observeStatements(()=>setAgentSkillsAction({...KEY_ON,maxRunsPerDay:6,maxChangesPerDay:9}));
+  console.info('[read budget] key 1 save (action): '+saved.statements.length+' statements, '+saved.transactions+' transaction(s); owner '
+   +service.statements.length);
+  expect(saved.result).toEqual({kind:'saved'});
+  expect(saved.transactions).toBe(service.transactions);
+  expect(saved.statements.length).toBeLessThanOrEqual(service.statements.length);
+  expect(await readAgentSkillEnablement(emp.ctx)).toMatchObject({...KEY_ON,maxRunsPerDay:6,maxChangesPerDay:9,version:5});
+
+  // Already set up: nothing more is created.
+  const again=await observeStatements(createLeaveAgentAction);
+  expect(again.result).toEqual({kind:'saved'});
+  expect(again.transactions).toBe(1);
+  expect((await listAgents(hrGroup.ctx)).find(agent=>agent.key==='leave')).toMatchObject({agentId,retired:false});
+
+  const live=await mandatesOf(emp.userId);
+  expect(live.filter(row=>!row.revoked)).toHaveLength(1);
+  const retired=await observeStatements(retireLeaveAgentAction);
+  console.info('[read budget] Leave agent retire (action): '+retired.statements.length+' statements, '+retired.transactions+' transaction(s)');
+  expect(retired.result).toEqual({kind:'saved'});
+  expect(retired.transactions).toBe(2);
+  expect((await listAgents(hrGroup.ctx)).find(agent=>agent.key==='leave')).toMatchObject({agentId,retired:true});
+  // Every helper naming it stopped at once, by the administrator.
+  const after=await mandatesOf(emp.userId);
+  expect(after.map(row=>[row.id,row.revoked])).toEqual(live.map(row=>[row.id,true]));
+  expect(after.find(row=>row.id===live.find(r=>!r.revoked)!.id)?.revoked_by).toBe('administrator');
+  expect(await retireLeaveAgentAction()).toEqual({kind:'refused',reason:'none'});
+
+  const created=await observeStatements(createLeaveAgentAction);
+  console.info('[read budget] Leave agent set up (action): '+created.statements.length+' statements, '+created.transactions+' transaction(s)');
+  expect(created.result).toEqual({kind:'saved'});
+  expect(created.transactions).toBe(2);
+  const fresh=(await listAgents(hrGroup.ctx)).find(agent=>agent.key==='leave');
+  expect(fresh).toMatchObject({retired:false});
+  expect(fresh?.agentId).not.toBe(agentId);
  });
 });

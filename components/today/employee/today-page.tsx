@@ -15,6 +15,7 @@ import {PanelBoundary} from './panel-boundary';
 import {CalendarPanel,ComingUpPanel,HoursPanel,LeavePanel,NextStepPanel,NoticesPanel,PaydayPanel,RequestsPanel,WaitingPanel,type PanelContext} from './panels';
 import {TodayPerformance} from '../performance-slot';
 import {TodayContracts} from '../contract-slot';
+import {TodayAgentRunsSlot} from '../agent-runs-slot';
 import {readTodayContractWork,type TodayContractWork} from '../contract-read';
 import {WorkspaceLinks} from '../workspace-links';
 import {moduleState,readAskAllowed,readOwnContext,readOwnPassportCards,readOwnReadiness} from './reads';
@@ -90,6 +91,7 @@ export async function EmployeeTodayPage({session,scopeIds,employmentId,notice,no
   {notice}{header}{options}
   <TodayPerformance session={session} scopeIds={scopeIds}/>
   <TodayContracts session={session} work={contractWork}/>
+  <TodayAgentRunsSlot session={session}/>
   <PanelBoundary fallback={failed}><Suspense fallback={null}><WaitingPanel session={session} locale={locale}/></Suspense></PanelBoundary>
   <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
    {slot('next',te('nextStep'),'lg:col-span-5 lg:row-span-2',<NextStepPanel {...p}/>)}

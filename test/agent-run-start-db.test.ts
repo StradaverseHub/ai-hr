@@ -8,10 +8,19 @@
  *     company A; a colleague's request; a request that is not pending; another person using the grantor's mandate.
  *  3. Run now admits the run and writes its goal in one transaction: the goal names the company's own employment and
  *     the planner is 'procedure'. The read budget is counted.
- *  4. A double submit (the same operation key, at once and again later) gives one run, one job and one goal. */
+ *  4. A double submit (the same operation key, at once and again later) gives one run, one job and one goal.
+ *  5. The AI helpers page's Run now (the S7 UI): the form action draws the owner's options with a fresh operation key per
+ *     drawing and adds no statement to the owner's read; Run now adds only its AI Centre access check to the owner's
+ *     admission, starts one run per drawing with the form's goal, and refuses before admitting anything that is not the
+ *     person's. A malformed ask sends no statement. */
 import {randomUUID} from 'node:crypto';
 import {eq} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
+
+// The actions read the browser's session through lib/session: the test names it.
+const browser=vi.hoisted(()=>({ctx:undefined as unknown}));
+vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
+ getSession:async()=>browser.ctx,getBrowserCommandSession:async()=>browser.ctx}));
 import * as schema from '../db/schema';
 import type {SessionContext} from '../db/client';
 import {hireEmployee} from '../core/org';
@@ -21,6 +30,7 @@ import {ledgerYears,leaveYearWeekdays} from './helpers/leave-year-days';
 import {isIdentityStatement,observeStatements} from './helpers/statement-observer';
 import {enableAgentSkill,installAgentRunKind} from './helpers/agent-run-fixture';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {agentHelperRunFormAction,startAgentHelperRunAction,type HelperRunInput} from '../app/assistant/helpers/actions';
 
 type Login=Readonly<{employmentId:string;personId:string;userId:string;ctx:SessionContext}>;
 const LIMITS={changesPerDay:10,changesPerRun:3,runsPerDay:20,stepsPerRun:8};
@@ -185,5 +195,95 @@ describe('Run now',()=>{
   expect(await goalOf(first.runId)).toHaveLength(1);
   const [jobs]=await owner.client<{n:number}[]>`select count(*)::int as n from public.bulk_job where kind='ai_agent_run' and input->>'runId'=${first.runId}`;
   expect(jobs.n).toBe(1);
+ });
+});
+
+describe('the AI helpers page\'s Run now',()=>{
+ const GUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+ const reads=(statements:readonly {sql:string}[])=>statements.filter(s=>!isIdentityStatement(s.sql)).length;
+ async function drawn(companyId:string){
+  const form=await agentHelperRunFormAction({helperId:mandateId,companyId});
+  if(form.kind!=='form')throw new Error('no form: '+form.reason);
+  return form;
+ }
+ it('draws the owner\'s options with a fresh operation key each time, adding nothing to the owner\'s read',async()=>{
+  browser.ctx=dual.ctx;
+  const service=await observeStatements(()=>leaveSkillFormOptions(dual.ctx,{mandateId,companyId:b.companyId}));
+  const observed=await observeStatements(()=>agentHelperRunFormAction({helperId:mandateId,companyId:b.companyId}));
+  console.info('[read budget] Leave helper form (action): '+reads(observed.statements)+' statements, '+observed.transactions+' transaction(s); owner '
+   +reads(service.statements));
+  expect(observed.transactions).toBe(1);
+  expect(reads(observed.statements)).toBeLessThanOrEqual(reads(service.statements));
+  const form=observed.result;
+  if(form.kind!=='form')throw new Error('no form: '+form.reason);
+  expect(form.operationKey).toMatch(GUID);
+  expect(form.leaveTypes).toEqual(service.result.leaveTypes.map(type=>({leaveTypeId:type.leaveTypeId,name:type.name,canApplyFor:type.canApplyFor})));
+  expect(form.leaveTypes.map(type=>type.name)).toContain('Annual Leave');
+  expect(form.leaveTypes.map(type=>type.name)).not.toContain(B_ONLY);
+  expect(form.pendingRequests).toEqual(service.result.pendingRequests.map(request=>({leaveRequestId:request.leaveRequestId,
+   leaveTypeName:request.leaveTypeName,startDate:request.startDate,endDate:request.endDate,durationType:request.durationType,days:request.days})));
+  expect(form.pendingRequests.map(request=>request.leaveRequestId)).not.toContain(pendingInB);
+  expect(form.pendingRequests.map(request=>request.leaveRequestId)).not.toContain(colleaguePending);
+  // Each drawing has its own key; company B offers B's own type.
+  expect((await drawn(b.companyId)).operationKey).not.toBe(form.operationKey);
+  expect((await drawn(companyB)).leaveTypes.map(type=>type.leaveTypeId)).toContain(bOnlyType);
+  // Refused: a colleague through the grantor's helper; a company outside it; a malformed ask, before any statement.
+  browser.ctx=colleague.ctx;
+  expect(await agentHelperRunFormAction({helperId:mandateId,companyId:b.companyId})).toEqual({kind:'refused',reason:'notAllowed'});
+  browser.ctx=dual.ctx;
+  expect(await agentHelperRunFormAction({helperId:mandateId,companyId:companyC})).toEqual({kind:'refused',reason:'notAllowed'});
+  expect(await observeStatements(()=>agentHelperRunFormAction({helperId:'nope',companyId:b.companyId})))
+   .toMatchObject({result:{kind:'refused',reason:'invalid'},statements:[]});
+  browser.ctx=undefined;
+  expect(await observeStatements(()=>agentHelperRunFormAction({helperId:mandateId,companyId:b.companyId})))
+   .toMatchObject({result:{kind:'refused',reason:'notAllowed'},statements:[]});
+ });
+ it('starts one run per drawing with the form\'s goal, and refuses before admitting anything that is not the person\'s',async()=>{
+  browser.ctx=dual.ctx;
+  const form=await drawn(b.companyId);
+  const ask:HelperRunInput={helperId:mandateId,companyId:b.companyId,operationKey:form.operationKey,intent:'apply',leaveTypeId:b.annualLeaveTypeId,
+   startDate:days[7],endDate:days[7],durationType:'half_day_pm'};
+  const service=await observeStatements(()=>startLeaveSkillRun(dual.ctx,apply({startDate:days[1],endDate:days[1]})));
+  const started=await observeStatements(()=>startAgentHelperRunAction(ask));
+  console.info('[read budget] Run now (action): '+reads(started.statements)+' statements, '+started.transactions+' transaction(s); owner '
+   +reads(service.statements)+' in '+service.transactions);
+  expect(started.result).toEqual({kind:'started',existing:false});
+  // The page's own check that the person may use AI Centre, then the owner's admission.
+  expect(started.transactions).toBe(service.transactions+1);
+  expect(reads(started.statements)).toBeLessThanOrEqual(reads(service.statements)+1);
+  const runs=(await runsOf(mandateId)).filter(run=>run.operation_key===form.operationKey);
+  expect(runs.map(run=>[run.state,run.company_id,run.subject])).toEqual([['proposed',b.companyId,dual.employmentId]]);
+  expect(await goalOf(runs[0].id)).toEqual([{skill_key:'leave.apply_for_me',planner:'procedure',goal:{intent:'apply',employmentId:dual.employmentId,
+   leaveTypeId:b.annualLeaveTypeId,startDate:days[7],endDate:days[7],durationType:'half_day_pm'}}]);
+  // The same drawing submitted again is the same run.
+  expect(await startAgentHelperRunAction(ask)).toEqual({kind:'started',existing:true});
+  expect((await runsOf(mandateId)).filter(run=>run.operation_key===form.operationKey)).toHaveLength(1);
+
+  // Cancelling one of the person's own pending requests: a new pending request, through a fresh drawing.
+  const own=await pendingRow(dual.employmentId,days[1]);
+  const withdraw=await drawn(b.companyId);
+  expect(withdraw.pendingRequests.map(request=>request.leaveRequestId)).toContain(own);
+  expect(await startAgentHelperRunAction({helperId:mandateId,companyId:b.companyId,operationKey:withdraw.operationKey,intent:'cancel',leaveRequestId:own}))
+   .toEqual({kind:'started',existing:false});
+  const [cancelRun]=(await runsOf(mandateId)).filter(run=>run.operation_key===withdraw.operationKey);
+  expect(await goalOf(cancelRun.id)).toEqual([{skill_key:'leave.apply_for_me',planner:'procedure',goal:{intent:'cancel',employmentId:dual.employmentId,
+   leaveRequestId:own}}]);
+
+  // Refused, and nothing admitted.
+  const before=(await runsOf(mandateId)).length;
+  const fresh=async()=>(await drawn(b.companyId)).operationKey;
+  expect(await startAgentHelperRunAction({...ask,operationKey:await fresh(),leaveTypeId:bOnlyType})).toEqual({kind:'refused',reason:'notAllowed'});
+  expect(await startAgentHelperRunAction({helperId:mandateId,companyId:b.companyId,operationKey:await fresh(),intent:'cancel',leaveRequestId:pendingInB}))
+   .toEqual({kind:'refused',reason:'notAllowed'});
+  expect(await startAgentHelperRunAction({...ask,operationKey:await fresh(),startDate:days[2],endDate:days[1]})).toEqual({kind:'refused',reason:'invalid'});
+  for(const bad of [{operationKey:'again'},{intent:'edit'},{startDate:undefined},{leaveTypeId:'nope'},{helperId:'nope'}]){
+   const observed=await observeStatements(()=>startAgentHelperRunAction({...ask,...bad} as never));
+   expect(observed,JSON.stringify(bad)).toMatchObject({result:{kind:'refused',reason:'invalid'},statements:[]});
+  }
+  expect(await observeStatements(()=>startAgentHelperRunAction({...ask,intent:'cancel',leaveRequestId:undefined})))
+   .toMatchObject({result:{kind:'refused',reason:'invalid'},statements:[]});
+  browser.ctx=colleague.ctx;
+  expect(await startAgentHelperRunAction({...ask,operationKey:randomUUID()})).toEqual({kind:'refused',reason:'notAllowed'});
+  expect((await runsOf(mandateId)).length).toBe(before);
  });
 });

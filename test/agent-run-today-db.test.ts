@@ -11,9 +11,20 @@
  *  5. The helpers page: the grantor's helper with its companies and key 1, and keyset pages of their runs, in at most
  *     three statements; an administrator's page of a company's runs.
  *  6. At the group's shape (71 companies, 1,000 employments, 200 runs of 40 other grantors newer than the caller's): one
- *     statement, the newest ten of the caller's own runs open or finished in the last three days, newest first. */
+ *     statement, the newest ten of the caller's own runs open or finished in the last three days, newest first.
+ *  7. The screens over these services (the S7 UI): the AI helpers page draws the person's own helper, key 1, the
+ *     companies they may name and keyset pages of their runs within its recorded ceiling; Today's actions open, confirm
+ *     and decline a run's card and cancel a run, adding nothing to the owner's reads, for the grantor alone; the page's
+ *     actions turn the helper on again (replacing it) and stop it. Each action checks the caller before any statement. */
 import {randomUUID} from 'node:crypto';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
+
+// The screens read the browser's session through lib/session and their words through next-intl: the test names the
+// session, and the words are their keys.
+const browser=vi.hoisted(()=>({ctx:undefined as unknown}));
+vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
+ getSession:async()=>browser.ctx,getBrowserCommandSession:async()=>browser.ctx}));
+vi.mock('next-intl/server',()=>({getLocale:async()=>'en',getTranslations:async()=>((key:string)=>key)}));
 import * as schema from '../db/schema';
 import type {SessionContext} from '../db/client';
 import {hireEmployee} from '../core/org';
@@ -27,6 +38,14 @@ import {isIdentityStatement,observeStatements} from './helpers/statement-observe
 import {buildScaleFixture} from './helpers/ai-centre-scale-fixture';
 import {driveJob,enableAgentSkill,ensureAgentPrincipal,installAgentRunKind,seedAgent,seedAgentMandate} from './helpers/agent-run-fixture';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import AgentHelpersPage from '../app/assistant/helpers/page';
+import {AgentHelpersScreen} from '../components/agent-helpers/helpers-screen';
+import type {AgentHelpersPageData} from '../components/agent-helpers/reads';
+import {cancelAgentRunAction,confirmAgentRunCardAction,discardAgentRunCardAction,openAgentRunCardAction} from '../app/today-agent-run-actions';
+import {grantAgentHelperAction,stopAgentHelperAction} from '../app/assistant/helpers/actions';
+import {orderedTodayRuns} from '../components/today/agent-runs-slot';
+import {todayInKualaLumpur} from '../lib/hr-date';
+import {addCalendarDays} from '../lib/hr-date-calendar';
 
 type Login=Readonly<{employmentId:string;personId:string;userId:string;ctx:SessionContext}>;
 type Waiting=Readonly<{runId:string;cardId:string;day:string}>;
@@ -188,6 +207,177 @@ describe('the AI helpers page',()=>{
   const admin=await readAgentRunsAdmin(hrGroup.ctx,{companyId:b.companyId});
   expect(admin.rows.map(row=>row.runId)).toEqual([second.runId,first.runId]);
   expect((await readAgentRunsAdmin(hrGroup.ctx,{companyId:companyB})).rows).toEqual([]);
+ });
+});
+
+/** The props a component was given somewhere in a server-rendered tree (the page is not rendered further). */
+function propsOf(node:unknown,type:unknown):Record<string,unknown>|null{
+ if(Array.isArray(node)){for(const child of node){const found=propsOf(child,type);if(found)return found;}return null;}
+ if(!node||typeof node!=='object')return null;
+ const element=node as {type?:unknown;props?:Record<string,unknown>};
+ if(element.type===type)return element.props??null;
+ return element.props?propsOf(element.props.children,type):null;
+}
+async function helpersPage(query:Record<string,string>={}):Promise<AgentHelpersPageData>{
+ const props=propsOf(await AgentHelpersPage({searchParams:Promise.resolve(query)}),AgentHelpersScreen);
+ if(!props)throw new Error('the page drew no AI helpers screen');
+ return props.data as AgentHelpersPageData;
+}
+/** Ceilings, first values: the logged counts are the figures to report, and a ceiling only stops them growing unnoticed.
+ * The page sends, side by side: whether the person may use AI Centre, the stop switch, their helpers with key 1, a page
+ * of runs; then the companies they may name and the agents (ADR 2026-12-14 S7 section 6 counts the first three services'
+ * reads; the page's own access and stop checks, and the grant form's two reads, are the rest). */
+const HELPERS_PAGE_STATEMENTS_MAX=8,HELPERS_PAGE_TRANSACTIONS_MAX=7;
+/** Confirming or declining a card (identity statements included): the owner's card check, then the checkpoint's confirm
+ * with the Leave owner's preview and write, as the chat's change cards (test/change-cards-db.test.ts, 80) plus the run's. */
+const CARD_ANSWER_STATEMENTS_MAX=100;
+/** Cancel (identity statements included): the definer, then the stopped run's summary. */
+const CANCEL_STATEMENTS_MAX=30;
+/** Turning the helper on: the person's access, key 1 and the agents side by side, then the grant's two statements. */
+const GRANT_STATEMENTS_MAX=6;
+
+describe('the screens over these services',()=>{
+ it('draws the AI helpers page from the person\'s own helper, key 1, the companies they may name and keyset pages of runs',async()=>{
+  const [company]=await owner.client<{name:string}[]>`select legal_name as name from public.company where id=${b.companyId}::uuid`;
+  browser.ctx=emp.ctx;
+  const observed=await observeStatements(()=>helpersPage());
+  console.info('[read budget] AI helpers page (screen): '+work(observed.statements).length+' statements, '+observed.transactions+' transaction(s), '
+   +Math.round(observed.ms)+' ms');
+  expect(work(observed.statements).length).toBeLessThanOrEqual(HELPERS_PAGE_STATEMENTS_MAX);
+  expect(observed.transactions).toBeLessThanOrEqual(HELPERS_PAGE_TRANSACTIONS_MAX);
+  const data=observed.result;
+  expect(data).toMatchObject({mayUse:true,enabled:true,aiStopped:false,paged:false,next:null,
+   caps:{maxValidityDays:90,maxRunsPerDay:24,maxStepsPerRun:8,maxChangesPerDay:20}});
+  expect(data.helpers.map(helper=>[helper.mandateId,helper.companies.map(c=>c.companyId).sort(),helper.limits,helper.notify]))
+   .toEqual([[mandateId,[b.companyId,companyB].sort(),LIMITS,'each_action']]);
+  expect(data.runs.map(run=>run.runId)).toEqual([second.runId,first.runId]);
+  // Only the company where the grantor is employed is theirs to name; the Leave agent is set up.
+  expect(data.grant).toEqual({companies:[{companyId:b.companyId,name:company.name}],agentReady:true});
+  expect(data.today).toBe(todayInKualaLumpur());
+  expect(data.maxDay).toBe(addCalendarDays(data.today,90));
+  expect(data.defaultDay).toBe(addCalendarDays(data.today,30));
+  // The next page from the newest run's cursor, as the "Older runs" link carries it.
+  const later=await helpersPage({before:data.runs[0].createdAt,beforeId:data.runs[0].runId});
+  expect(later.runs.map(run=>run.runId)).toEqual([first.runId]);
+  expect(later.paged).toBe(true);
+  // A colleague: no helper, no runs, and the form for their own company.
+  browser.ctx=bob.ctx;
+  const theirs=await helpersPage();
+  expect([theirs.helpers,theirs.runs]).toEqual([[],[]]);
+  expect(theirs.grant?.companies.map(c=>c.companyId)).toEqual([b.companyId]);
+ });
+
+ it('opens, confirms and declines a run\'s card through Today\'s actions, for the grantor alone',async()=>{
+  const third=await waitingOnCard(days[2]),fourth=await waitingOnCard(days[3]);
+  // Signed out, a colleague, a group administrator: refused, the first before any statement.
+  browser.ctx=undefined;
+  expect(await observeStatements(()=>openAgentRunCardAction(third.runId))).toMatchObject({result:{kind:'refused',reason:'access'},statements:[]});
+  for(const who of [bob,hrGroup]){
+   browser.ctx=who.ctx;
+   expect(await openAgentRunCardAction(third.runId),who.userId).toEqual({kind:'refused',reason:'access'});
+   expect(await confirmAgentRunCardAction({runId:third.runId,reviewId:third.cardId,shownDigest:'a'.repeat(64)}),who.userId)
+    .toEqual({kind:'refused',reason:'access'});
+   expect(await discardAgentRunCardAction({runId:fourth.runId,reviewId:fourth.cardId}),who.userId).toEqual({kind:'refused',reason:'access'});
+  }
+  for(const card of [third,fourth])expect(await cardState(card.cardId)).toEqual({state:'prepared',decided_by:null});
+
+  browser.ctx=emp.ctx;
+  const service=await observeStatements(()=>openAgentRunCard(emp.ctx,third.runId));
+  const opened=await observeStatements(()=>openAgentRunCardAction(third.runId));
+  console.info('[read budget] Today card open (action): '+work(opened.statements).length+' statements, '+opened.transactions+' transaction(s); owner '
+   +work(service.statements).length);
+  expect(opened.transactions).toBe(1);
+  expect(work(opened.statements).length).toBeLessThanOrEqual(work(service.statements).length);
+  const card=opened.result;
+  if(card.kind!=='card'||service.result.kind!=='card')throw new Error('no card: '+card.kind);
+  expect(card).toMatchObject({reviewId:third.cardId,change:'apply',reasonField:true,remarkField:false,
+   view:{leaveType:'Annual Leave',startDate:third.day,endDate:third.day,days:1,durationType:'full_day'}});
+  expect(card.shownDigest).toBe(service.result.reviewedDigest);
+  expect(Date.parse(card.expiresAt)).toBeGreaterThan(Date.now());
+  // A digest that is not one is refused by the owner; nothing is decided.
+  expect(await confirmAgentRunCardAction({runId:third.runId,reviewId:third.cardId,shownDigest:'not-a-digest'})).toEqual({kind:'refused',reason:'invalid'});
+  expect(await cardState(third.cardId)).toEqual({state:'prepared',decided_by:null});
+
+  const confirmed=await observeStatements(()=>confirmAgentRunCardAction({runId:third.runId,reviewId:third.cardId,shownDigest:card.shownDigest,
+   reason:'Fictional confirmed on the Today card'}));
+  console.info('[read budget] Today card confirm (action): '+confirmed.statements.length+' statements, '+confirmed.transactions+' transaction(s)');
+  expect(confirmed.result).toEqual({kind:'done'});
+  expect(confirmed.statements.length).toBeLessThanOrEqual(CARD_ANSWER_STATEMENTS_MAX);
+  expect(await cardState(third.cardId)).toEqual({state:'committed',decided_by:emp.userId});
+  expect(await requestsOn(emp.employmentId,third.day)).toBe(1);
+  expect(await openAgentRunCardAction(third.runId)).toEqual({kind:'noCard'});
+
+  const discarded=await observeStatements(()=>discardAgentRunCardAction({runId:fourth.runId,reviewId:fourth.cardId}));
+  console.info('[read budget] Today card discard (action): '+discarded.statements.length+' statements, '+discarded.transactions+' transaction(s)');
+  expect(discarded.result).toEqual({kind:'discarded'});
+  expect(discarded.statements.length).toBeLessThanOrEqual(CARD_ANSWER_STATEMENTS_MAX);
+  expect(await cardState(fourth.cardId)).toMatchObject({state:'declined'});
+  expect(await requestsOn(emp.employmentId,fourth.day)).toBe(0);
+  expect(await confirmAgentRunCardAction({runId:fourth.runId,reviewId:fourth.cardId,shownDigest:card.shownDigest})).toMatchObject({kind:'refused'});
+  expect(await requestsOn(emp.employmentId,fourth.day)).toBe(0);
+ });
+
+ it('cancels the grantor\'s own open run through Today\'s action, ending it at once',async()=>{
+  const admitted=await startLeaveSkillRun(emp.ctx,{mandateId,companyId:b.companyId,intent:'apply',leaveTypeId:b.annualLeaveTypeId,startDate:days[3],
+   endDate:days[3],operationKey:randomUUID()});
+  browser.ctx=bob.ctx;
+  expect(await cancelAgentRunAction(admitted.runId)).toEqual({kind:'refused',reason:'access'});
+  browser.ctx=emp.ctx;
+  expect(await observeStatements(()=>cancelAgentRunAction('not-a-run'))).toMatchObject({result:{kind:'refused',reason:'invalid'},statements:[]});
+  const cancelled=await observeStatements(()=>cancelAgentRunAction(admitted.runId));
+  console.info('[read budget] Today run cancel (action): '+cancelled.statements.length+' statements, '+cancelled.transactions+' transaction(s)');
+  expect(cancelled.result).toEqual({kind:'cancelled',ended:true});
+  expect(cancelled.statements.length).toBeLessThanOrEqual(CANCEL_STATEMENTS_MAX);
+  const [run]=await owner.client<{state:string;reason:string|null}[]>`select state,outcome_reason as reason from app.ai_agent_run
+   where id=${admitted.runId}::uuid`;
+  expect(run).toEqual({state:'cancelled',reason:'cancelled'});
+  // Again: it has ended, nothing more happens.
+  expect(await cancelAgentRunAction(admitted.runId)).toEqual({kind:'cancelled',ended:true});
+  // Today draws open runs first, each group newest first: the cancelled run, the newest, comes last.
+  const expected=await owner.client<{id:string;state:string}[]>`select id::text,state from app.ai_agent_run where grantor_user_id=${emp.userId}::uuid
+   order by state in ('proposed','running','awaiting_human') desc,created_at desc,id desc`;
+  expect(expected.at(-1)).toEqual({id:admitted.runId,state:'cancelled'});
+  expect(orderedTodayRuns(await readTodayAgentRuns(emp.ctx)).map(run=>[run.runId,run.state])).toEqual(expected.map(row=>[row.id,row.state]));
+ });
+
+ it('turns the helper on again, replacing it, and stops it through the AI helpers page\'s actions',async()=>{
+  const validUntil=addCalendarDays(todayInKualaLumpur(),5);
+  const ask={companyIds:[b.companyId],validUntil,runsPerDay:3,changesPerDay:4,stepsPerRun:6,notify:'daily_summary' as const};
+  browser.ctx=undefined;
+  expect(await observeStatements(()=>grantAgentHelperAction(ask))).toMatchObject({result:{kind:'refused',reason:'notAllowed'},statements:[]});
+  browser.ctx=emp.ctx;
+  for(const bad of [{companyIds:[]},{companyIds:['not-a-company']},{validUntil:'2020-01-01'},{validUntil:'tomorrow'},{runsPerDay:25},{changesPerDay:0},
+   {stepsPerRun:9},{notify:'hourly'}])
+   expect(await grantAgentHelperAction({...ask,...bad} as never),JSON.stringify(bad)).toEqual({kind:'refused',reason:'invalid'});
+  expect((await readMyAgentHelpers(emp.ctx)).helpers.map(helper=>helper.mandateId)).toEqual([mandateId]);
+
+  const granted=await observeStatements(()=>grantAgentHelperAction(ask));
+  console.info('[read budget] AI helper grant (action): '+work(granted.statements).length+' statements, '+granted.transactions+' transaction(s)');
+  expect(granted.result).toEqual({kind:'granted'});
+  expect(work(granted.statements).length).toBeLessThanOrEqual(GRANT_STATEMENTS_MAX);
+  const helpers=(await readMyAgentHelpers(emp.ctx)).helpers;
+  expect(helpers).toHaveLength(1);
+  const helper=helpers[0];
+  expect(helper.mandateId).not.toBe(mandateId);
+  expect(helper).toMatchObject({notify:'daily_summary',limits:{changesPerDay:4,changesPerRun:4,runsPerDay:3,stepsPerRun:6}});
+  expect(helper.companies.map(c=>c.companyId)).toEqual([b.companyId]);
+  // Until the end of the chosen day in Kuala Lumpur.
+  expect(helper.validUntil).toBe(new Date(`${validUntil}T23:59:59.999+08:00`).toISOString());
+  const [replaced]=await owner.client<{revoked_by:string|null}[]>`select revoked_by from public.teras_mandate where id=${mandateId}::uuid`;
+  expect(replaced).toEqual({revoked_by:'grantor'});
+
+  // Stopping: not a colleague's to stop; the grantor stops it at once; then it is gone.
+  browser.ctx=bob.ctx;
+  expect(await stopAgentHelperAction(helper.mandateId)).toMatchObject({kind:'refused'});
+  browser.ctx=emp.ctx;
+  expect(await observeStatements(()=>stopAgentHelperAction('not-a-helper'))).toMatchObject({result:{kind:'refused',reason:'invalid'},statements:[]});
+  const stopped=await observeStatements(()=>stopAgentHelperAction(helper.mandateId));
+  console.info('[read budget] AI helper stop (action): '+work(stopped.statements).length+' statements, '+stopped.transactions+' transaction(s)');
+  expect(stopped.result).toEqual({kind:'stopped'});
+  expect(stopped.transactions).toBe(1);
+  const [ended]=await owner.client<{revoked_by:string|null}[]>`select revoked_by from public.teras_mandate where id=${helper.mandateId}::uuid`;
+  expect(ended).toEqual({revoked_by:'grantor'});
+  expect(await stopAgentHelperAction(helper.mandateId)).toEqual({kind:'refused',reason:'gone'});
  });
 });
 

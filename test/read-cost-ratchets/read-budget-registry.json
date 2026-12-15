@@ -158,5 +158,17 @@
  "app/admin/rewards/matrices/branch-rating-actions.ts#saveBranchRatingRowsAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/branch-rating-actions.ts#saveBranchRatingUploadAction": "test/reward-data-centre-read-budget.test.ts",
  "app/admin/rewards/matrices/branch-ratings/page.tsx": "test/reward-data-centre-read-budget.test.ts",
- "app/admin/rewards/matrices/page.tsx": "test/reward-data-centre-read-budget.test.ts"
+ "app/admin/rewards/matrices/page.tsx": "test/reward-data-centre-read-budget.test.ts",
+ "app/assistant/helpers/page.tsx": "test/agent-run-today-db.test.ts",
+ "app/assistant/helpers/actions.ts#grantAgentHelperAction": "test/agent-run-today-db.test.ts",
+ "app/assistant/helpers/actions.ts#stopAgentHelperAction": "test/agent-run-today-db.test.ts",
+ "app/assistant/helpers/actions.ts#agentHelperRunFormAction": "test/agent-run-start-db.test.ts",
+ "app/assistant/helpers/actions.ts#startAgentHelperRunAction": "test/agent-run-start-db.test.ts",
+ "app/today-agent-run-actions.ts#openAgentRunCardAction": "test/agent-run-today-db.test.ts",
+ "app/today-agent-run-actions.ts#confirmAgentRunCardAction": "test/agent-run-today-db.test.ts",
+ "app/today-agent-run-actions.ts#discardAgentRunCardAction": "test/agent-run-today-db.test.ts",
+ "app/today-agent-run-actions.ts#cancelAgentRunAction": "test/agent-run-today-db.test.ts",
+ "app/control-tower/agents/helper-actions.ts#setAgentSkillsAction": "test/agent-run-grant-db.test.ts",
+ "app/control-tower/agents/helper-actions.ts#createLeaveAgentAction": "test/agent-run-grant-db.test.ts",
+ "app/control-tower/agents/helper-actions.ts#retireLeaveAgentAction": "test/agent-run-grant-db.test.ts"
 }
