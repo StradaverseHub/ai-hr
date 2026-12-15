@@ -68,9 +68,9 @@ let f:PersonnelScaleFixture;
 let tenant='';
 let otherTenant='',otherCompany='',otherDepartment='';
 
-// Seeding 1,000 employments plus 70 companies, and each background file through the kernel tick: the same bounded
-// budgets as test/personnel-details-export-5b6320fd.test.ts, which runs this fixture and job at a larger size.
-const SEED_MS=900_000,CASE_MS=900_000;
+// About 3x the worst time measured on GitHub Actions (alpha-focused-checks run 49503450590): the slowest case took
+// 10.3 s (the golden compare, two full downloads of 1,280 employees) and the seed plus clean-up hooks about 11 s together.
+const HOOK_MS=35_000,CASE_MS=31_000;
 
 beforeAll(async()=>{
  await migrateTestDb();
@@ -105,8 +105,8 @@ beforeAll(async()=>{
   (${otherTenant}::uuid,'branch','KLHQ','Other Tenant HQ'),(${otherTenant}::uuid,'branch','JB-OLD','Other Tenant Johor'),
   (${otherTenant}::uuid,'nationality','SG-X','Other Tenant Nationality')`;
  await owner.client.unsafe('analyze public.company, public.person, public.employment, public.profile_option');
-},SEED_MS);
-afterAll(async()=>{try{await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},120_000);
+},HOOK_MS);
+afterAll(async()=>{try{await restoreWorkforceCapabilityCatalogue();}finally{await closeAll();}},HOOK_MS);
 
 /** Settings › System Labels as an HR administrator would set them up (written by the owner, read under row security). */
 async function setUpSystemLabels(){
@@ -374,8 +374,11 @@ describe('07593f98 Personnel export Label columns',()=>{
   const company=await observeStatements(()=>synchronous({companies:f.companies.d}));
   const all=await observeStatements(()=>synchronous());
   const rows=[one,company,all].map(run=>sheet(run.result).rows.length-1);
+  // Company D holds a tenth of the fixture's employments: counted from the table, not from the export.
+  const [{inCompany}]=await owner.client<{inCompany:number}[]>`select count(*)::int as "inCompany" from employment where company_id=${f.companies.d}::uuid`;
+  expect(inCompany).toBeGreaterThanOrEqual(100);
   expect(rows[0]).toBeLessThan(10);
-  expect(rows[1]).toBeGreaterThan(100);
+  expect(rows[1]).toBe(inCompany);
   expect(rows[2]).toBeGreaterThan(rows[1]);
   const shapes=[one,company,all].map(run=>labelStatements(run.statements));
   expect(shapes[0]).toHaveLength(2);
@@ -400,5 +403,5 @@ describe('07593f98 Personnel export Label columns',()=>{
   expect([...labels.orgs.values()]).toEqual([]);
   // Its own tenant's unscoped labels are the only ones a foreign company id can reach.
   expect(shown.sort()).toEqual(['Kuala Lumpur Headquarters','Malaysian']);
- },120_000);
+ });
 });
