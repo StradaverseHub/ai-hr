@@ -650,6 +650,9 @@ export const APPROVED_UPGRADE_TAIL=[
  // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — named agents, agent mandates, the runner's run and step records,
  // the acting session, its event attribution and the person-only refusals (dormant: the release gate is off).
  {idx:12920,when:1795495009520,tag:'9520_ai_agent_runs'},
+ // 15 Dec 2026 (AI-native follow-up, provisional 9530) — the AI control context's company scope checks each
+ // navigation-visible employment once: one owner-only function body replaced in place (no table, policy or grant change).
+ {idx:12930,when:1795495009530,tag:'9530_control_context_visible_check_once'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -740,6 +743,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9500_ai_sensitive_type_mark':'4031e259b9dea37261492bb5f3f76dceb2a01bed776798a46695b0c3e588e872',
  '9510_ai_change_review':'43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884',
  '9520_ai_agent_runs':'062c2c7acc8c75761ecd2c241248f625d2673975f7015df0d7450bf3847e1d63',
+ '9530_control_context_visible_check_once':'8b896b22458d8376e3fb86ac612a249d82fba7298372d44081d6c16d2d12c8bf',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

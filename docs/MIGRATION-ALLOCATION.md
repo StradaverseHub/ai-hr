@@ -1,3 +1,26 @@
+# AI-native follow-up: the AI control context checks each visible employment once (provisional), 15 December 2026
+
+Provisional `9530_control_context_visible_check_once`, journal index `12930`, timestamp `1795495009530`, SQL SHA-256
+`8b896b22458d8376e3fb86ac612a249d82fba7298372d44081d6c16d2d12c8bf` (changes until it is applied anywhere, and again if renumbered). Reserved provisionally,
+pending the release coordinator's confirmation, for branch `claude/ai-native-admission-fix` (cut from
+`claude/ai-native-phase0` at `00f38ed4b9` and fast-forwarded to `cd7c9a3495`, whose journal ends at `9520_ai_agent_runs`,
+index `12920`). It must stay above 9520; never at 9700 or above. Renumber it above whatever has landed at integration,
+under the owner's decision of 8 December 2026 recorded in the 8690 entry. Competing reservations: 9500, 9510 and 9520,
+all merged into `claude/ai-native-phase0` and ordered before 9530. Admission must recheck both installations'
+watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+Content: `app._ai_control_context_policy_facts(text,boolean,boolean)` (4338) replaced in place, refused unless its owner,
+invoker security, volatility, private execute grant and body (md5 `45d741e359e91bceb65be88e8b2ad18e`) are 4338's. The one
+change moves `app.can_see_employment` into the materialized set of navigation-visible employments, on that set's own id,
+so the check runs once per visible employment in every plan; a connection's cached generic plan built for an
+administrator had applied it to every employment of the tenant on each later call (about 1.4 s per employee call on the
+71-company scale fixture, three or four calls per model admission under the tenant's ai-control lock). Same companies,
+signature, volatility, search_path, owner and privileges; no table, policy, grant, index or data change; no Access
+configuration lock. The name has no `ai`, `agent`, `assistant` or `specialist` word, so the file is outside the agent
+source scope (`scripts/ai-agent-source-scope.mjs`) and the agent source manifest is not regenerated; if the coordinator
+wants it inside that scope, renaming it with such a word requires the manifest to be regenerated. This entry carries no
+deployment authority.
+
 # AI-native S4: multi-step runner and agent identity (provisional), 15 December 2026
 
 Provisional `9520_ai_agent_runs`, journal index `12920`, timestamp `1795495009520`. SQL written in the S4 build (SHA-256
