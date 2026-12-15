@@ -8723,6 +8723,13 @@
       "when": 1795495009210,
       "tag": "9210_perkeso_first_registered",
       "breakpoints": true
+    },
+    {
+      "idx": 12870,
+      "version": "7",
+      "when": 1795495009470,
+      "tag": "9470_contract_list_candidate_rows",
+      "breakpoints": true
     }
   ]
 }
