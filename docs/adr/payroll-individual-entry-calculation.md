@@ -127,3 +127,41 @@ the method for formula Pay Items, as Add new transaction does (aac17dd0); other 
   method-NULL Formula Builder lines with unit `amount` or blank, showing what each pays now and as an Amount, for HR to
   correct with Edit. Covered by individual-txn-import-input-type-7b5b1665.test.ts and
   individual-import-log-input-type-7b5b1665.dom.test.tsx.
+
+## Amendment 7fbcc1e0 — a per-day Pay Item priced at the employee's own daily rate (15 December 2026)
+
+Board 7fbcc1e0 (approved plan, revision 1): HR keys only the days for a daily-rate employee on Individual Transaction,
+and the amount is that employee's own daily rate × the days. Before this, a `per_day` rule carried one fixed `rate` for
+everyone, and no rule read `compensation.rate_amount`. No migration: the rule is jsonb and no CHECK constraint or JSON
+schema constrains its keys.
+
+- **Rate source.** A `per_day` rule gains an optional `rateSource`: `fixed` (the default, and how every existing rule
+  reads, since an absent key is `fixed`) or `employee_daily_rate`, which carries no `rate` (a stray one is `BAD_KIND`).
+  A fixed rule is saved exactly as before, without the key. `PRORATION_CONFLICT` is unchanged. `payRuleDerivesAmount`,
+  `payRuleInputUnit` (`days`) and `payRuleAllowsDayByDay` answer the same for both sources.
+- **Who owns the rate.** `employeeDailyRateFactsTx` (core/pay-components.ts) reads `pay_mode` and `rate_amount` from the
+  compensation row in force on a date (not superseded, `valid_from <= d < valid_to`, the ADR-0078 selection), for any
+  number of (employment, date) pairs in one statement. `deriveIndividualTxnAmountTx` prices the rule as rate × days
+  through `resolvePayRule`, rounded by `payrollRoundAmount`. Preview, save, the day-by-day grid, both import passes and
+  open-run re-pricing all go through it, and callers pricing many rows pass one preloaded map rather than reading per
+  row. The screen does no arithmetic.
+- **Which date's rate.** The rate in force on the row's Effective Date, in both entry styles. A row with no Effective
+  Date yet uses the last day of the Payroll Month. The ledger stores no entry style, and re-pricing (792053e5) sees only
+  `txn_date`, so a single date rule keeps preview, save and re-price in agreement. This differs from the plan's "period
+  end for One total" only when One total is keyed with an Effective Date before a mid-month rate change.
+- **Refusals.** `EmployeeDailyRateUnavailableError` names the employee and the date: `not_daily` when the compensation in
+  force is not `daily` (monthly or hourly), `no_rate` when there is no compensation row, or its rate is missing or 0.
+  The entry is refused before anything is saved (`dailyRateNotDaily` / `dailyRateMissing` on screen and in the import).
+  A correction of the rate before the payroll is closed re-prices open-run rows on the next process, as for other
+  `pay_item_rule` rows; a re-price that is refused fails that row with `formula_failed`.
+- **One-off only.** The automatic daily basic (`payrollRateBasic(rate, eligibleWorkingDays(...))`) is unchanged, and the
+  keyed days are paid in addition to it. So that it cannot be paid twice through a recurring item, the kernel's
+  recurring resolution (`resolvePayComponentSet`) refuses an `employee_daily_rate` rule with `PayRuleOneOffOnlyError`,
+  naming the Pay Item, and the payroll policy validator refuses it on a daily policy, which must keep its own rate.
+- **Screens.** The Pay Item editor offers "Per day" with the rate source. The fixed-rate card appears only on an item
+  already set that way (or an imported item waiting for a per-day rule); the assistant's catalogue-only panel keeps its
+  three input types. Individual Transaction shows, from the server preview, the pay basis, the daily rate used, the
+  working days the monthly payroll already pays automatically that month (`eligibleWorkingDays` over the period, the
+  employee's tenure and holidays, as the engine counts them), "rate × days", and the in-addition note. Day by day says
+  each line uses the rate in force on its own date. The working-day count is an explanation; it does not narrow for a
+  company move or a Payroll Exclusion within the month.
