@@ -170,6 +170,10 @@ export type LeaveTypeTabsData = {
   eventDaysPerEvent?: number | null;
   eventMaxEvents?: number | null;
   eventMaxTotalDays?: number | null;
+  /** 2e1666ba Part 3 — the server's answer to core/leave.ts eventCycleRefusedFor(type): the statutory types whose
+   *  days the law decides (Annual, Maternity, Paternity) may not use the Event / Lifetime Quota. Decided on the server,
+   *  never re-spelt here. Optional for older callers and fixtures: absent reads as not refused. */
+  eventCycleRefused?: boolean;
   probationEligibility: string | null;
   visibleToEmployee: boolean | null;
   employeeCanApply: boolean | null;
@@ -305,6 +309,7 @@ export function LeaveTypeTabs({
     eventDaysPerEvent = null,
     eventMaxEvents = null,
     eventMaxTotalDays = null,
+    eventCycleRefused = false,
     probationEligibility,
     visibleToEmployee,
     employeeCanApply,
@@ -339,11 +344,6 @@ export function LeaveTypeTabs({
   // 2e1666ba Part 3 — the Leave Cycle choice decides whether the Event / Lifetime Quota numbers are asked for. The
   // select itself stays uncontrolled (its defaultValue round-trips the stored value); this mirrors its onChange.
   const [cycleChoice, setCycleChoice] = useState<string>(yearCycleOverride === 'event' ? 'event' : '');
-  // The statutory types whose days the law decides may not use the event cycle (core/leave.ts eventCycleRefusedFor,
-  // role first, the seeded code when unclassified). Shown disabled, not hidden, so the choice is visible.
-  const eventCycleRefused = role
-    ? role === 'annual' || role === 'maternity' || role === 'paternity'
-    : ['ANNUAL', 'MATERNITY', 'PATERNITY'].includes((code ?? '').toUpperCase());
   const [applyNoticeEnabled, setApplyNoticeEnabled] = useState<boolean>(!!customMessages?.applyNotice);
   // r301 (83511d3b) — the Cancel Approved Leave switch: its three settings are shown only while it is ticked.
   const [cancelApprovedOn, setCancelApprovedOn] = useState<boolean>(employeeCancelApproved);
@@ -606,6 +606,7 @@ export function LeaveTypeTabs({
                       <option value="c2c">{t('subStep.yearTypeC2c')}</option>
                       {/* 2e1666ba Part 3 — Event / Lifetime Quota (migration 9600). Disabled for the annual,
                           maternity and paternity roles, which the service and the DB CHECK refuse too. */}
+                      {/* Refused for the statutory types (eventCycleRefused, decided on the server): shown disabled, not hidden. */}
                       <option value="event" disabled={eventCycleRefused && cycleChoice !== 'event'}>
                         {t('subStep.yearTypeEvent')}
                       </option>

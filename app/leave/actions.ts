@@ -111,7 +111,8 @@ export async function leaveApplySummaryAction(p: { employmentId: string; leaveTy
     const s = await leaveTypeApplySummary(session, { employmentId, leaveTypeId: p.leaveTypeId, eventDate: p.eventDate || null });
     const ownSelected=employmentId===me?.employmentId||(await myOwnEmploymentSubjects(session,{profileEdit:true})).some(row=>row.employmentId===employmentId);
     if (!ownSelected) {
-      return { pending: s.pending, taken: s.taken, balance: s.balance, available: s.available, expiringSoon: s.expiringSoon, eventQuota: s.eventQuota ?? null };
+      // 2e1666ba Part 3 — `eventQuota` only for an Event / Lifetime Quota type; every other type keeps the exact shape.
+      return { pending: s.pending, taken: s.taken, balance: s.balance, available: s.available, expiringSoon: s.expiringSoon, ...(s.eventQuota ? { eventQuota: s.eventQuota } : {}) };
     }
     const view = resolveEssView(s.essViewConfig);
     return {
@@ -123,8 +124,9 @@ export async function leaveApplySummaryAction(p: { employmentId: string; leaveTy
       // part OF the available figure (the unused credit that runs out soonest), so hiding one and showing the
       // other would leak what HR chose to hide.
       expiringSoon: view.available ? s.expiringSoon : null,
-      // 2e1666ba Part 3 — the event quota IS this type's Available figure, so it is gated with it.
-      eventQuota: view.available ? s.eventQuota ?? null : null,
+      // 2e1666ba Part 3 — the event quota IS this type's Available figure, so it is gated with it; absent for
+      // every other type.
+      ...(view.available && s.eventQuota ? { eventQuota: s.eventQuota } : {}),
     };
   } catch {
     return null;

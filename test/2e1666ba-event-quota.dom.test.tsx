@@ -153,15 +153,20 @@ describe('Part 3 · Leave Cycle settings — Event / Lifetime Quota', () => {
     expect((screen.getByRole('spinbutton', { name: 'Maximum days over service' }) as HTMLInputElement).value).toBe('10');
   });
 
-  it.each([
-    ['annual', 'ANNUAL'],
-    ['maternity', 'ML'],
-    ['paternity', 'PL'],
-    [null, 'MATERNITY'],
-  ] as const)('role %s (code %s): the value is shown disabled', (role, code) => {
-    mountTabs('en', typeData({ role, code, name: 'Statutory' }));
+  // The refusal itself is the server's (core/leave.ts eventCycleRefusedFor, passed by page.tsx); its role/code cases
+  // are pinned in test/2e1666ba-event-cycle-refusal.test.ts. The screen only draws the answer.
+  it('refused by the server: the value is shown disabled, not hidden', () => {
+    mountTabs('en', typeData({ role: 'maternity', code: 'ML', name: 'Statutory', eventCycleRefused: true }));
     expect(eventOption('en').textContent).toBe('Event / Lifetime Quota');
     expect(eventOption('en').disabled).toBe(true);
+  });
+
+  it('not refused (or not told): the value is selectable', () => {
+    mountTabs('en', typeData({ role: 'marriage', code: 'MARRIAGE', name: 'Marriage', eventCycleRefused: false }));
+    expect(eventOption('en').disabled).toBe(false);
+    cleanup();
+    mountTabs('en', typeData({ code: 'COMPASSIONATE', name: 'Compassionate' }));
+    expect(eventOption('en').disabled).toBe(false);
   });
 
   it('Malay: the option, the three fields and the help, none missing', async () => {
