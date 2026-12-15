@@ -12344,16 +12344,24 @@
         "details": "Butiran",
         "earning": "Kaedah Perolehan",
         "carry": "Polisi Bawa ke Hadapan",
-        "yearTypeLabel": "Jenis tahun cuti",
-        "yearTypeCompanyDefault": "Lalai [[legalEntity.oneLower]] (ikut kitaran cuti [[legalEntity.oneLower]])",
-        "yearTypeA2a": "Ulang Tahun ke Ulang Tahun",
+        "yearTypeLabel": "Kitaran cuti",
+        "yearTypeCompanyDefault": "Lalai [[legalEntity.oneLower]]",
+        "yearTypeCompanyDefaultHelp": "Ikut kitaran cuti [[legalEntity.oneLower]].",
+        "yearTypeA2a": "Tahun Ulang Tahun",
+        "yearTypeA2aHelp": "Dari tarikh pekerja menyertai hingga sehari sebelum ulang tahun penyertaan yang berikutnya.",
         "yearTypeA2c": "Ulang Tahun ke Kalendar",
-        "yearTypeC2c": "Kalendar ke Kalendar",
+        "yearTypeA2cHelp": "Dari tarikh pekerja menyertai hingga 31 Disember tahun yang sama.",
+        "yearTypeC2c": "Tahun Kalendar",
+        "yearTypeC2cHelp": "1 Januari hingga 31 Disember.",
         "yearTypeHelp": "Jenis tanpa pilihan mengikut kitaran cuti [[legalEntity.oneLower]] yang disimpan; memilih nilai mengatasi kitaran itu untuk jenis ini sahaja.",
+        "yearTypeOptionsLabel": "Maksud setiap kitaran cuti",
         "earningMethodLabel": "Kaedah perolehan",
-        "earningNone": "None",
-        "earningByMonth": "Monthly Accrual",
-        "earningMappingHelp": "Three methods, each doing something different. None hands the entitlement over up front — for Annual Leave a mid-year joiner is still credited only the months remaining in their hire year, and Sick and Hospitalisation leave are credited in full whatever month someone joins. Monthly Accrual earns one twelfth each month, credited on the day you choose. Daily Accrual earns the annual entitlement in daily slices across the leave year, then applies the leave type's rounding rule.",
+        "earningNone": "Kelayakan Penuh (Diberi Awal)",
+        "earningNoneHelp": "Kelayakan penuh diberikan pada permulaan kitaran cuti.",
+        "earningByMonth": "Akruan Bulanan",
+        "earningByMonthHelp": "Satu perdua belas daripada kelayakan diperoleh setiap bulan, pada hari kredit yang anda pilih.",
+        "earningMappingHelp": "Kelayakan Penuh (Diberi Awal) memberikan kelayakan pada permulaan kitaran cuti — untuk Cuti Tahunan, pekerja yang menyertai pada pertengahan tahun masih dikreditkan hanya untuk bulan yang berbaki dalam tahun mereka menyertai, manakala Cuti Sakit dan Cuti Hospital dikreditkan sepenuhnya walau dalam bulan apa pun seseorang menyertai. Akruan Bulanan memperoleh satu perdua belas setiap bulan, dikreditkan pada hari yang anda pilih. Akruan Harian memperoleh kelayakan tahunan dalam bahagian harian sepanjang tahun cuti, kemudian menggunakan peraturan pembundaran jenis cuti tersebut.",
+        "earningOptionsLabel": "Maksud setiap kaedah perolehan",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the company or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
         "roundingMethodLabel": "Kaedah pembundaran",
         "roundingNone": "Tiada pembundaran (kekalkan nilai yang dikira)",
@@ -12366,7 +12374,7 @@
         "carryStepHelp": "Pintu hadapan kepada tetapan bawa-ke-hadapan polisi kelayakan aktif — kawalan per-polisi di bawah Kelayakan kekal sebagai sumber sebenar.",
         "carryAnnualOnly": "Bawa ke hadapan terpakai untuk Cuti Tahunan — baki jenis ini tidak dibawa ke tahun berikutnya.",
         "frontDoorScopeLabel": "Terpakai kepada polisi",
-        "yearType": "Jenis Tahun Cuti",
+        "yearType": "Kitaran Cuti",
         "yearTypeStepHelp": "Pilih kitaran cuti dahulu. Langkah Kaedah Perolehan dan Pembundaran selepas ini menentukan cara cuti dikreditkan dalam kitaran tersebut.",
         "roundingWorkedExample": "Dengan peraturan ini, {raw} hari yang dikira dikreditkan sebagai {rounded} hari.",
         "carryPercent": "Peratusan daripada baki tinggal",
@@ -12385,7 +12393,8 @@
         "roundingBandOverlap": "{from} hingga {to} bertindih dengan {otherFrom} hingga {otherTo}. Dua julat tidak boleh meliputi angka yang sama, dan setiap julat termasuk kedua-dua nilai Dari dan Hingga.",
         "roundingBandDuplicate": "{from} hingga {to} dimasukkan dua kali. Buang baris pendua itu.",
         "roundingBandGap": "Tiada baris yang meliputi {from} hingga {to}. Nilai dikira yang perpuluhannya jatuh dalam julat itu mengekalkan nilai tepatnya.",
-        "earningDaily": "Daily Accrual",
+        "earningDaily": "Akruan Harian",
+        "earningDailyHelp": "Diperoleh hari demi hari: kelayakan × hari yang telah dilalui ÷ bilangan hari dalam tahun cuti. 16 hari selepas 180 hari = 7.89 hari.",
         "earningNotConfigured": "Not configured",
         "earningNotConfiguredNote": "This leave type is not configured. It grants nothing and earns nothing — for existing employees, for new joiners, and when anything else triggers a recalculation — until you choose an earning method and save. Saving one then credits everyone on this type the full amount owed, in one upward correction.",
         "earningLegacyMethodNote": "This leave type stores an earning method that is no longer offered. It is shown here read-only and is kept exactly as it is when you save; the calculation still honours it. Choose one of the three current methods to replace it.",
@@ -12400,7 +12409,7 @@
         "annualLeaveSwitchOtherRoleHelp": "Jenis cuti ini sudah direkodkan sebagai jenis cuti yang lain, jadi ia tidak boleh menjadi Cuti Tahunan anda.",
         "annualLeaveSwitchHeldHelp": "Untuk mematikan ini, tukar dahulu kaedah perolehan kepada {none} — hanya Cuti Tahunan boleh menggunakan {monthly} atau {daily}.",
         "earningEntitlementBasedNote": "{type} adalah berasaskan kelayakan. Hanya Cuti Tahunan boleh diperoleh melalui Akruan Terperoleh.",
-        "earningStrandedNote": "{type} masih ditetapkan untuk memperoleh harinya melalui Akruan Terperoleh, tetapi Akruan Terperoleh hanya terpakai untuk Cuti Tahunan, jadi tiada larian yang menambah hari kepadanya. Tetapan ini dikekalkan seperti sedia ada apabila anda menyimpan. Untuk membetulkannya, tukar kaedah perolehan kepada {none} (diberikan sekali gus).",
+        "earningStrandedNote": "{type} masih ditetapkan untuk memperoleh harinya melalui Akruan Terperoleh, tetapi Akruan Terperoleh hanya terpakai untuk Cuti Tahunan, jadi tiada larian yang menambah hari kepadanya. Tetapan ini dikekalkan seperti sedia ada apabila anda menyimpan. Untuk membetulkannya, tukar kaedah perolehan kepada {none}.",
         "entitlementRoundingMethodLabel": "Pembundaran kelayakan",
         "entitlementRoundingHelp": "Digunakan pada lajur Kelayakan selepas pembahagian pro rata, bagi pekerja yang menyertai pertengahan tahun cuti. Ia tidak menjejaskan Diperoleh Sehingga Kini, yang mengekalkan pembundarannya sendiri di atas."
       },
@@ -13130,7 +13139,7 @@
           "leave_generation": "Menjana kelayakan",
           "leave_accrual": "Menjalankan akruan cuti yang diperoleh",
           "leave_recalc": "Mengira semula baki cuti",
-          "leave_a2c": "Menggunakan jenis tahun cuti pada baki"
+          "leave_a2c": "Menggunakan kitaran cuti pada baki"
         },
         "progressCount": "{done} daripada {total} pekerja diproses",
         "backgroundHelp": "Ini berjalan di latar belakang. Anda boleh meninggalkan halaman ini dan kembali kemudian.",
@@ -43703,15 +43712,15 @@
       },
       "leaveYearType": {
         "completed": {
-          "title": "Jenis tahun cuti telah digunakan",
-          "body": "Angka cuti pekerja tahun pertama kini mengikut jenis tahun cuti yang disimpan."
+          "title": "Kitaran cuti telah digunakan",
+          "body": "Angka cuti pekerja tahun pertama kini mengikut kitaran cuti yang disimpan."
         },
         "failed": {
-          "title": "Jenis tahun cuti tidak digunakan pada baki",
-          "body": "Tiada angka cuti yang diubah. Simpan jenis tahun cuti sekali lagi untuk mencuba semula."
+          "title": "Kitaran cuti tidak digunakan pada baki",
+          "body": "Tiada angka cuti yang diubah. Simpan kitaran cuti sekali lagi untuk mencuba semula."
         },
         "cancelled": {
-          "title": "Pembetulan jenis tahun cuti dibatalkan",
+          "title": "Pembetulan kitaran cuti dibatalkan",
           "body": "Tiada angka cuti yang diubah."
         }
       },

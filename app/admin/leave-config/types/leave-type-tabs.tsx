@@ -23,6 +23,7 @@ import {
   LeaveIconPicker,
   MaxConsecutiveForm,
   NegativeBalanceForm,
+  OptionGuide,
   ViewConfigSection,
   asEligList,
   type Action,
@@ -587,6 +588,19 @@ export function LeaveTypeTabs({
                       <option value="c2c">{t('subStep.yearTypeC2c')}</option>
                     </select>
                   </Field>
+                  {/* 2e1666ba — every Leave Cycle option, named and described on screen. A <select> cannot carry a
+                      description per option, so they are listed under it in the same order; the stored values
+                      and the control are exactly as before. */}
+                  <OptionGuide
+                    label={t('subStep.yearTypeOptionsLabel')}
+                    testId="leave-cycle-options"
+                    options={[
+                      { key: '', name: t('subStep.yearTypeCompanyDefault'), help: t('subStep.yearTypeCompanyDefaultHelp') },
+                      { key: 'c2c', name: t('subStep.yearTypeC2c'), help: t('subStep.yearTypeC2cHelp') },
+                      { key: 'a2a', name: t('subStep.yearTypeA2a'), help: t('subStep.yearTypeA2aHelp') },
+                      { key: 'a2c', name: t('subStep.yearTypeA2c'), help: t('subStep.yearTypeA2cHelp') },
+                    ]}
+                  />
                   <Button type="submit" size="sm">
                     {t('save')}
                   </Button>

@@ -12344,16 +12344,24 @@
         "details": "Details",
         "earning": "Earning Method",
         "carry": "Carry Forward Policy",
-        "yearTypeLabel": "Leave year type",
-        "yearTypeCompanyDefault": "[[legalEntity.one]] default (follow the [[legalEntity.oneLower]] leave cycle)",
-        "yearTypeA2a": "Anniversary to Anniversary",
+        "yearTypeLabel": "Leave cycle",
+        "yearTypeCompanyDefault": "[[legalEntity.one]] default",
+        "yearTypeCompanyDefaultHelp": "Follow the [[legalEntity.oneLower]]'s leave cycle.",
+        "yearTypeA2a": "Anniversary Year",
+        "yearTypeA2aHelp": "From the employee's joining date to the day before the next joining anniversary.",
         "yearTypeA2c": "Anniversary to Calendar",
-        "yearTypeC2c": "Calendar to Calendar",
+        "yearTypeA2cHelp": "From the employee's joining date to 31 December of the same year.",
+        "yearTypeC2c": "Calendar Year",
+        "yearTypeC2cHelp": "1 January to 31 December.",
         "yearTypeHelp": "Types without a choice follow their [[legalEntity.oneLower]]'s saved leave cycle; picking a value overrides that cycle for this type only.",
+        "yearTypeOptionsLabel": "What each leave cycle means",
         "earningMethodLabel": "Earning method",
-        "earningNone": "None",
+        "earningNone": "Full Entitlement (Upfront)",
+        "earningNoneHelp": "The full entitlement is given at the start of the leave cycle.",
         "earningByMonth": "Monthly Accrual",
-        "earningMappingHelp": "Three methods, each doing something different. None hands the entitlement over up front — for Annual Leave a mid-year joiner is still credited only the months remaining in their hire year, and Sick and Hospitalisation leave are credited in full whatever month someone joins. Monthly Accrual earns one twelfth each month, credited on the day you choose. Daily Accrual earns the annual entitlement in daily slices across the leave year, then applies the leave type's rounding rule.",
+        "earningByMonthHelp": "One twelfth of the entitlement is earned each month, on the credit day you choose.",
+        "earningMappingHelp": "Full Entitlement (Upfront) hands the entitlement over at the start of the leave cycle — for Annual Leave a mid-year joiner is still credited only the months remaining in their hire year, and Sick and Hospitalisation leave are credited in full whatever month someone joins. Monthly Accrual earns one twelfth each month, credited on the day you choose. Daily Accrual earns the annual entitlement in daily slices across the leave year, then applies the leave type's rounding rule.",
+        "earningOptionsLabel": "What each earning method means",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the [[legalEntity.oneLower]] or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
         "roundingMethodLabel": "Rounding method",
         "roundingNone": "No rounding (keep the calculated value)",
@@ -12366,7 +12374,7 @@
         "carryStepHelp": "A front door to the active entitlement policy's carry-forward settings — the per-policy controls under Eligibility remain the underlying truth.",
         "carryAnnualOnly": "Carry-forward applies to Annual Leave — this type's balance does not roll over.",
         "frontDoorScopeLabel": "Applies to policy",
-        "yearType": "Leave Year Type",
+        "yearType": "Leave Cycle",
         "yearTypeStepHelp": "Choose the leave cycle first. The Earning Method and Rounding steps that follow decide how leave is credited within that cycle.",
         "roundingWorkedExample": "With this rule, a calculated {raw} days is credited as {rounded} days.",
         "carryPercent": "Percentage from remaining balance",
@@ -12386,6 +12394,7 @@
         "roundingBandDuplicate": "{from} to {to} is entered twice. Remove the duplicate row.",
         "roundingBandGap": "No row covers {from} to {to}. A calculated value whose decimal lands there keeps its exact value.",
         "earningDaily": "Daily Accrual",
+        "earningDailyHelp": "Earned day by day: entitlement × days completed ÷ days in the leave year. 16 days after 180 days = 7.89 days.",
         "earningNotConfigured": "Not configured",
         "earningNotConfiguredNote": "This leave type is not configured. It grants nothing and earns nothing — for existing employees, for new joiners, and when anything else triggers a recalculation — until you choose an earning method and save. Saving one then credits everyone on this type the full amount owed, in one upward correction.",
         "earningLegacyMethodNote": "This leave type stores an earning method that is no longer offered. It is shown here read-only and is kept exactly as it is when you save; the calculation still honours it. Choose one of the three current methods to replace it.",
@@ -12400,7 +12409,7 @@
         "annualLeaveSwitchOtherRoleHelp": "This leave type is already recorded as a different kind of leave, so it cannot be your Annual Leave.",
         "annualLeaveSwitchHeldHelp": "To switch this off, first change the earning method to {none} — only Annual Leave can use {monthly} or {daily}.",
         "earningEntitlementBasedNote": "{type} is entitlement-based. Only Annual Leave can be earned through Earned Accrual.",
-        "earningStrandedNote": "{type} is still set to earn its days through Earned Accrual, but Earned Accrual applies only to Annual Leave, so no run adds days to it. The setting is kept exactly as it is when you save. To fix it, change the earning method to {none} (granted up front).",
+        "earningStrandedNote": "{type} is still set to earn its days through Earned Accrual, but Earned Accrual applies only to Annual Leave, so no run adds days to it. The setting is kept exactly as it is when you save. To fix it, change the earning method to {none}.",
         "entitlementRoundingMethodLabel": "Entitlement rounding",
         "entitlementRoundingHelp": "Applied to the Entitlement column after proration, for an employee who joined part way through the leave year. It never affects Earned to Date, which keeps its own rounding above."
       },
@@ -13130,7 +13139,7 @@
           "leave_generation": "Generating entitlement",
           "leave_accrual": "Running earned accrual",
           "leave_recalc": "Recalculating leave balances",
-          "leave_a2c": "Applying the leave year type to balances"
+          "leave_a2c": "Applying the leave cycle to balances"
         },
         "progressCount": "{done} of {total} employees processed",
         "backgroundHelp": "This runs in the background. You can leave this page and come back.",
@@ -43703,15 +43712,15 @@
       },
       "leaveYearType": {
         "completed": {
-          "title": "Leave year type applied",
-          "body": "First-year employees' leave figures now follow the saved leave year type."
+          "title": "Leave cycle applied",
+          "body": "First-year employees' leave figures now follow the saved leave cycle."
         },
         "failed": {
-          "title": "Leave year type not applied to balances",
-          "body": "No leave figures were changed. Save the leave year type again to retry."
+          "title": "Leave cycle not applied to balances",
+          "body": "No leave figures were changed. Save the leave cycle again to retry."
         },
         "cancelled": {
-          "title": "Leave year type correction cancelled",
+          "title": "Leave cycle correction cancelled",
           "body": "No leave figures were changed."
         }
       },

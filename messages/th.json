@@ -12344,16 +12344,24 @@
         "details": "รายละเอียด",
         "earning": "วิธีการได้รับสิทธิ์",
         "carry": "นโยบายยกยอดวันลา",
-        "yearTypeLabel": "ประเภทปีการลา",
-        "yearTypeCompanyDefault": "ค่าเริ่มต้นของ[[legalEntity.one]] (ตามรอบการลาของ[[legalEntity.oneLower]])",
-        "yearTypeA2a": "วันครบรอบถึงวันครบรอบ",
+        "yearTypeLabel": "รอบการลา",
+        "yearTypeCompanyDefault": "ค่าเริ่มต้นของ[[legalEntity.one]]",
+        "yearTypeCompanyDefaultHelp": "ใช้รอบการลาของ[[legalEntity.oneLower]]",
+        "yearTypeA2a": "ปีครบรอบ",
+        "yearTypeA2aHelp": "ตั้งแต่วันที่พนักงานเริ่มงาน ถึงวันก่อนวันครบรอบการเริ่มงานครั้งถัดไป",
         "yearTypeA2c": "วันครบรอบถึงปีปฏิทิน",
-        "yearTypeC2c": "ปีปฏิทินถึงปีปฏิทิน",
+        "yearTypeA2cHelp": "ตั้งแต่วันที่พนักงานเริ่มงาน ถึง 31 ธันวาคมของปีเดียวกัน",
+        "yearTypeC2c": "ปีปฏิทิน",
+        "yearTypeC2cHelp": "1 มกราคม ถึง 31 ธันวาคม",
         "yearTypeHelp": "ประเภทที่ไม่ได้เลือกจะตามรอบการลาที่บันทึกไว้ของ[[legalEntity.oneLower]] การเลือกค่าจะแทนที่รอบนั้นเฉพาะประเภทนี้เท่านั้น",
+        "yearTypeOptionsLabel": "ความหมายของแต่ละรอบการลา",
         "earningMethodLabel": "วิธีการได้รับสิทธิ์",
-        "earningNone": "None",
-        "earningByMonth": "Monthly Accrual",
-        "earningMappingHelp": "Three methods, each doing something different. None hands the entitlement over up front — for Annual Leave a mid-year joiner is still credited only the months remaining in their hire year, and Sick and Hospitalisation leave are credited in full whatever month someone joins. Monthly Accrual earns one twelfth each month, credited on the day you choose. Daily Accrual earns the annual entitlement in daily slices across the leave year, then applies the leave type's rounding rule.",
+        "earningNone": "สิทธิ์เต็มจำนวน (ให้ล่วงหน้า)",
+        "earningNoneHelp": "ให้สิทธิ์เต็มจำนวนเมื่อเริ่มรอบการลา",
+        "earningByMonth": "สะสมรายเดือน",
+        "earningByMonthHelp": "ได้รับหนึ่งในสิบสองของสิทธิ์ทุกเดือน ในวันที่ให้เครดิตที่คุณเลือก",
+        "earningMappingHelp": "สิทธิ์เต็มจำนวน (ให้ล่วงหน้า) ให้สิทธิ์ทั้งหมดเมื่อเริ่มรอบการลา — สำหรับลาพักร้อน พนักงานที่เริ่มงานกลางปียังคงได้รับเฉพาะเดือนที่เหลือในปีที่เริ่มงาน ส่วนลาป่วยและลาเข้าโรงพยาบาลจะได้รับเต็มจำนวนไม่ว่าจะเริ่มงานเดือนใด สะสมรายเดือนได้รับหนึ่งในสิบสองทุกเดือน โดยให้เครดิตในวันที่คุณเลือก สะสมรายวันแบ่งสิทธิ์รายปีเป็นส่วนรายวันตลอดปีการลา แล้วใช้กฎการปัดเศษของประเภทการลานั้น",
+        "earningOptionsLabel": "ความหมายของแต่ละวิธีการได้รับสิทธิ์",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the company or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
         "roundingMethodLabel": "วิธีปัดเศษ",
         "roundingNone": "ไม่ปัดเศษ (คงค่าที่คำนวณได้ไว้ตามเดิม)",
@@ -12366,7 +12374,7 @@
         "carryStepHelp": "ประตูหน้าสู่การตั้งค่ายกยอดของนโยบายสิทธิ์ที่ใช้งานอยู่ — การควบคุมต่อนโยบายภายใต้คุณสมบัติยังคงเป็นแหล่งความจริง",
         "carryAnnualOnly": "การยกยอดใช้กับการลาพักร้อนเท่านั้น — ยอดคงเหลือของประเภทนี้จะไม่ถูกยกไปปีถัดไป",
         "frontDoorScopeLabel": "ใช้กับนโยบาย",
-        "yearType": "ประเภทปีการลา",
+        "yearType": "รอบการลา",
         "yearTypeStepHelp": "เลือกรอบปีการลาก่อน ขั้นตอนวิธีการสะสมและการปัดเศษถัดไปจะกำหนดว่าจะให้วันลาภายในรอบนั้นอย่างไร",
         "roundingWorkedExample": "ด้วยกฎนี้ ค่าที่คำนวณได้ {raw} วัน จะถูกให้เป็น {rounded} วัน",
         "carryPercent": "เปอร์เซ็นต์จากยอดคงเหลือ",
@@ -12385,7 +12393,8 @@
         "roundingBandOverlap": "{from} ถึง {to} ทับซ้อนกับ {otherFrom} ถึง {otherTo} สองช่วงไม่สามารถครอบคลุมตัวเลขเดียวกันได้ และช่วงหนึ่งรวมทั้งค่า “ตั้งแต่” และค่า “ถึง” ของตัวเอง",
         "roundingBandDuplicate": "มีการกรอกช่วง {from} ถึง {to} ซ้ำสองครั้ง โปรดลบแถวที่ซ้ำ",
         "roundingBandGap": "ไม่มีแถวใดครอบคลุม {from} ถึง {to} ค่าที่คำนวณได้ซึ่งมีทศนิยมอยู่ในช่วงนั้นจะคงค่าเดิมไว้",
-        "earningDaily": "Daily Accrual",
+        "earningDaily": "สะสมรายวัน",
+        "earningDailyHelp": "ได้รับทีละวัน: สิทธิ์ × จำนวนวันที่ผ่านไป ÷ จำนวนวันในปีการลา สิทธิ์ 16 วัน หลังผ่านไป 180 วัน = 7.89 วัน",
         "earningNotConfigured": "Not configured",
         "earningNotConfiguredNote": "This leave type is not configured. It grants nothing and earns nothing — for existing employees, for new joiners, and when anything else triggers a recalculation — until you choose an earning method and save. Saving one then credits everyone on this type the full amount owed, in one upward correction.",
         "earningLegacyMethodNote": "This leave type stores an earning method that is no longer offered. It is shown here read-only and is kept exactly as it is when you save; the calculation still honours it. Choose one of the three current methods to replace it.",
@@ -12400,7 +12409,7 @@
         "annualLeaveSwitchOtherRoleHelp": "ประเภทการลานี้ถูกบันทึกเป็นการลาประเภทอื่นอยู่แล้ว จึงไม่สามารถเป็นลาพักร้อนของคุณได้",
         "annualLeaveSwitchHeldHelp": "หากต้องการปิดสวิตช์นี้ ให้เปลี่ยนวิธีการได้รับสิทธิเป็น {none} ก่อน — มีเพียงลาพักร้อนเท่านั้นที่ใช้ {monthly} หรือ {daily} ได้",
         "earningEntitlementBasedNote": "{type} ให้ตามสิทธิ์ มีเพียงลาพักร้อนเท่านั้นที่ได้รับผ่านการสะสมวันลาได้",
-        "earningStrandedNote": "{type} ยังตั้งค่าให้ได้รับวันลาผ่านการสะสมวันลา แต่การสะสมวันลาใช้กับลาพักร้อนเท่านั้น จึงไม่มีการรันใดเพิ่มวันลาให้ประเภทนี้ การตั้งค่านี้จะคงไว้ตามเดิมเมื่อคุณบันทึก หากต้องการแก้ไข ให้เปลี่ยนวิธีการได้รับสิทธิเป็น {none} (ให้ครั้งเดียวล่วงหน้า)",
+        "earningStrandedNote": "{type} ยังตั้งค่าให้ได้รับวันลาผ่านการสะสมวันลา แต่การสะสมวันลาใช้กับลาพักร้อนเท่านั้น จึงไม่มีการรันใดเพิ่มวันลาให้ประเภทนี้ การตั้งค่านี้จะคงไว้ตามเดิมเมื่อคุณบันทึก หากต้องการแก้ไข ให้เปลี่ยนวิธีการได้รับสิทธิเป็น {none}",
         "entitlementRoundingMethodLabel": "การปัดเศษสิทธิ์",
         "entitlementRoundingHelp": "ใช้กับคอลัมน์สิทธิ์หลังการคำนวณตามสัดส่วน สำหรับพนักงานที่เข้าทำงานระหว่างปีวันลา ไม่มีผลต่อยอดสะสมถึงปัจจุบัน ซึ่งใช้การปัดเศษของตัวเองด้านบน"
       },
@@ -13130,7 +13139,7 @@
           "leave_generation": "กำลังสร้างสิทธิ์การลา",
           "leave_accrual": "กำลังคำนวณวันลาสะสม",
           "leave_recalc": "กำลังคำนวณยอดวันลาใหม่",
-          "leave_a2c": "กำลังใช้ประเภทปีการลากับยอดวันลา"
+          "leave_a2c": "กำลังใช้รอบการลากับยอดวันลา"
         },
         "progressCount": "ประมวลผลแล้ว {done} จาก {total} คน",
         "backgroundHelp": "งานนี้ทำงานอยู่เบื้องหลัง คุณสามารถออกจากหน้านี้แล้วกลับมาภายหลังได้",
@@ -43703,15 +43712,15 @@
       },
       "leaveYearType": {
         "completed": {
-          "title": "ใช้ประเภทปีการลาแล้ว",
-          "body": "ตัวเลขวันลาของพนักงานปีแรกเป็นไปตามประเภทปีการลาที่บันทึกไว้แล้ว"
+          "title": "ใช้รอบการลาแล้ว",
+          "body": "ตัวเลขวันลาของพนักงานปีแรกเป็นไปตามรอบการลาที่บันทึกไว้แล้ว"
         },
         "failed": {
-          "title": "ไม่ได้ใช้ประเภทปีการลากับยอดวันลา",
-          "body": "ไม่มีการเปลี่ยนแปลงตัวเลขวันลา บันทึกประเภทปีการลาอีกครั้งเพื่อลองใหม่"
+          "title": "ไม่ได้ใช้รอบการลากับยอดวันลา",
+          "body": "ไม่มีการเปลี่ยนแปลงตัวเลขวันลา บันทึกรอบการลาอีกครั้งเพื่อลองใหม่"
         },
         "cancelled": {
-          "title": "ยกเลิกการปรับประเภทปีการลาแล้ว",
+          "title": "ยกเลิกการปรับรอบการลาแล้ว",
           "body": "ไม่มีการเปลี่ยนแปลงตัวเลขวันลา"
         }
       },

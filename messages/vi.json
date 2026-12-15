@@ -12344,16 +12344,24 @@
         "details": "Chi tiết",
         "earning": "Phương thức tích lũy",
         "carry": "Chính sách chuyển tiếp",
-        "yearTypeLabel": "Loại năm nghỉ phép",
-        "yearTypeCompanyDefault": "Mặc định [[legalEntity.oneLower]] (theo chu kỳ nghỉ phép của [[legalEntity.oneLower]])",
-        "yearTypeA2a": "Ngày vào làm đến ngày vào làm",
+        "yearTypeLabel": "Chu kỳ nghỉ phép",
+        "yearTypeCompanyDefault": "Mặc định [[legalEntity.oneLower]]",
+        "yearTypeCompanyDefaultHelp": "Theo chu kỳ nghỉ phép của [[legalEntity.oneLower]].",
+        "yearTypeA2a": "Năm theo ngày vào làm",
+        "yearTypeA2aHelp": "Từ ngày nhân viên vào làm đến ngày trước ngày kỷ niệm vào làm tiếp theo.",
         "yearTypeA2c": "Ngày vào làm đến năm dương lịch",
-        "yearTypeC2c": "Năm dương lịch đến năm dương lịch",
+        "yearTypeA2cHelp": "Từ ngày nhân viên vào làm đến 31 tháng 12 cùng năm.",
+        "yearTypeC2c": "Năm dương lịch",
+        "yearTypeC2cHelp": "Từ 1 tháng 1 đến 31 tháng 12.",
         "yearTypeHelp": "Các loại chưa chọn sẽ theo chu kỳ nghỉ phép đã lưu của [[legalEntity.oneLower]]; chọn một giá trị chỉ ghi đè chu kỳ đó cho loại này.",
+        "yearTypeOptionsLabel": "Ý nghĩa của từng chu kỳ nghỉ phép",
         "earningMethodLabel": "Phương thức tích lũy",
-        "earningNone": "None",
-        "earningByMonth": "Monthly Accrual",
-        "earningMappingHelp": "Three methods, each doing something different. None hands the entitlement over up front — for Annual Leave a mid-year joiner is still credited only the months remaining in their hire year, and Sick and Hospitalisation leave are credited in full whatever month someone joins. Monthly Accrual earns one twelfth each month, credited on the day you choose. Daily Accrual earns the annual entitlement in daily slices across the leave year, then applies the leave type's rounding rule.",
+        "earningNone": "Toàn bộ quyền lợi (cấp trước)",
+        "earningNoneHelp": "Toàn bộ số ngày được hưởng được cấp vào đầu chu kỳ nghỉ phép.",
+        "earningByMonth": "Tích lũy theo tháng",
+        "earningByMonthHelp": "Mỗi tháng tích lũy một phần mười hai số ngày được hưởng, vào ngày ghi có bạn chọn.",
+        "earningMappingHelp": "Toàn bộ quyền lợi (cấp trước) cấp số ngày được hưởng vào đầu chu kỳ nghỉ phép — với Nghỉ phép năm, nhân viên vào làm giữa năm vẫn chỉ được ghi có số tháng còn lại trong năm vào làm, còn Nghỉ ốm và Nghỉ nằm viện được ghi có đầy đủ dù vào làm tháng nào. Tích lũy theo tháng tích lũy một phần mười hai mỗi tháng, ghi có vào ngày bạn chọn. Tích lũy theo ngày chia số ngày được hưởng hằng năm thành từng phần theo ngày trong suốt năm nghỉ phép, sau đó áp dụng quy tắc làm tròn của loại nghỉ phép.",
+        "earningOptionsLabel": "Ý nghĩa của từng phương thức tích lũy",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the company or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
         "roundingMethodLabel": "Phương thức làm tròn",
         "roundingNone": "Không làm tròn (giữ nguyên giá trị đã tính)",
@@ -12366,7 +12374,7 @@
         "carryStepHelp": "Cửa trước dẫn tới thiết lập chuyển tiếp của chính sách quyền lợi đang hiệu lực — điều khiển theo từng chính sách trong mục Điều kiện vẫn là nguồn dữ liệu gốc.",
         "carryAnnualOnly": "Chuyển tiếp chỉ áp dụng cho Nghỉ phép năm — số dư của loại này không được chuyển sang năm sau.",
         "frontDoorScopeLabel": "Áp dụng cho chính sách",
-        "yearType": "Loại năm nghỉ phép",
+        "yearType": "Chu kỳ nghỉ phép",
         "yearTypeStepHelp": "Hãy chọn chu kỳ nghỉ phép trước. Các bước Phương thức tích lũy và Làm tròn tiếp theo quyết định cách ghi có phép trong chu kỳ đó.",
         "roundingWorkedExample": "Với quy tắc này, {raw} ngày tính được sẽ được ghi có là {rounded} ngày.",
         "carryPercent": "Phần trăm từ số dư còn lại",
@@ -12385,7 +12393,8 @@
         "roundingBandOverlap": "{from} đến {to} chồng lấn với {otherFrom} đến {otherTo}. Hai khoảng không được cùng áp dụng cho một số, và mỗi khoảng bao gồm cả giá trị Từ và giá trị Đến.",
         "roundingBandDuplicate": "Khoảng {from} đến {to} được nhập hai lần. Hãy xóa dòng trùng lặp.",
         "roundingBandGap": "Không có dòng nào áp dụng cho {from} đến {to}. Giá trị đã tính có phần thập phân rơi vào khoảng đó sẽ giữ nguyên giá trị chính xác.",
-        "earningDaily": "Daily Accrual",
+        "earningDaily": "Tích lũy theo ngày",
+        "earningDailyHelp": "Tích lũy từng ngày: số ngày được hưởng × số ngày đã làm ÷ số ngày trong năm nghỉ phép. 16 ngày sau 180 ngày = 7,89 ngày.",
         "earningNotConfigured": "Not configured",
         "earningNotConfiguredNote": "This leave type is not configured. It grants nothing and earns nothing — for existing employees, for new joiners, and when anything else triggers a recalculation — until you choose an earning method and save. Saving one then credits everyone on this type the full amount owed, in one upward correction.",
         "earningLegacyMethodNote": "This leave type stores an earning method that is no longer offered. It is shown here read-only and is kept exactly as it is when you save; the calculation still honours it. Choose one of the three current methods to replace it.",
@@ -12400,7 +12409,7 @@
         "annualLeaveSwitchOtherRoleHelp": "Loại nghỉ phép này đã được ghi nhận là một loại nghỉ khác, nên không thể là Nghỉ phép năm của bạn.",
         "annualLeaveSwitchHeldHelp": "Để tắt mục này, trước tiên hãy đổi phương thức tích lũy thành {none} — chỉ Nghỉ phép năm mới dùng được {monthly} hoặc {daily}.",
         "earningEntitlementBasedNote": "{type} được cấp theo quyền lợi. Chỉ Nghỉ phép năm mới có thể được hưởng qua Tích lũy.",
-        "earningStrandedNote": "{type} vẫn được đặt để hưởng ngày nghỉ qua Tích lũy, nhưng Tích lũy chỉ áp dụng cho Nghỉ phép năm, nên không lần chạy nào cộng thêm ngày cho loại này. Thiết lập được giữ nguyên khi bạn lưu. Để khắc phục, hãy đổi phương thức tích lũy thành {none} (cấp trước một lần).",
+        "earningStrandedNote": "{type} vẫn được đặt để hưởng ngày nghỉ qua Tích lũy, nhưng Tích lũy chỉ áp dụng cho Nghỉ phép năm, nên không lần chạy nào cộng thêm ngày cho loại này. Thiết lập được giữ nguyên khi bạn lưu. Để khắc phục, hãy đổi phương thức tích lũy thành {none}.",
         "entitlementRoundingMethodLabel": "Làm tròn quyền lợi",
         "entitlementRoundingHelp": "Áp dụng cho cột Quyền lợi sau khi chia theo tỷ lệ, với nhân viên vào làm giữa năm nghỉ phép. Không ảnh hưởng đến Đã tích lũy đến nay, vốn giữ cách làm tròn riêng ở trên."
       },
@@ -13130,7 +13139,7 @@
           "leave_generation": "Đang tạo quyền lợi nghỉ phép",
           "leave_accrual": "Đang chạy tích lũy ngày nghỉ",
           "leave_recalc": "Đang tính lại số dư nghỉ phép",
-          "leave_a2c": "Đang áp dụng loại năm nghỉ phép cho số dư"
+          "leave_a2c": "Đang áp dụng chu kỳ nghỉ phép cho số dư"
         },
         "progressCount": "Đã xử lý {done} trên {total} nhân viên",
         "backgroundHelp": "Quá trình này chạy trong nền. Bạn có thể rời trang này và quay lại sau.",
@@ -43703,15 +43712,15 @@
       },
       "leaveYearType": {
         "completed": {
-          "title": "Đã áp dụng loại năm nghỉ phép",
-          "body": "Số liệu nghỉ phép của nhân viên năm đầu giờ đã theo loại năm nghỉ phép đã lưu."
+          "title": "Đã áp dụng chu kỳ nghỉ phép",
+          "body": "Số liệu nghỉ phép của nhân viên năm đầu giờ đã theo chu kỳ nghỉ phép đã lưu."
         },
         "failed": {
-          "title": "Chưa áp dụng loại năm nghỉ phép cho số dư",
-          "body": "Không có số liệu nghỉ phép nào bị thay đổi. Hãy lưu lại loại năm nghỉ phép để thử lại."
+          "title": "Chưa áp dụng chu kỳ nghỉ phép cho số dư",
+          "body": "Không có số liệu nghỉ phép nào bị thay đổi. Hãy lưu lại chu kỳ nghỉ phép để thử lại."
         },
         "cancelled": {
-          "title": "Đã hủy việc điều chỉnh loại năm nghỉ phép",
+          "title": "Đã hủy việc điều chỉnh chu kỳ nghỉ phép",
           "body": "Không có số liệu nghỉ phép nào bị thay đổi."
         }
       },

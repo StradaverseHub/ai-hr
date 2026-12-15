@@ -12344,16 +12344,24 @@
         "details": "详细信息",
         "earning": "获取方式",
         "carry": "结转政策",
-        "yearTypeLabel": "休假年度类型",
-        "yearTypeCompanyDefault": "[[legalEntity.one]]默认（跟随[[legalEntity.oneLower]]休假周期）",
-        "yearTypeA2a": "入职周年至入职周年",
+        "yearTypeLabel": "休假周期",
+        "yearTypeCompanyDefault": "[[legalEntity.one]]默认",
+        "yearTypeCompanyDefaultHelp": "跟随[[legalEntity.oneLower]]的休假周期。",
+        "yearTypeA2a": "入职周年年度",
+        "yearTypeA2aHelp": "从员工入职日期起，至下一个入职周年日的前一天止。",
         "yearTypeA2c": "入职周年至日历年",
-        "yearTypeC2c": "日历年至日历年",
+        "yearTypeA2cHelp": "从员工入职日期起，至同年12月31日止。",
+        "yearTypeC2c": "日历年",
+        "yearTypeC2cHelp": "1月1日至12月31日。",
         "yearTypeHelp": "未作选择的类型将跟随其[[legalEntity.oneLower]]已保存的休假周期；选择一个值仅覆盖此类型的该周期。",
+        "yearTypeOptionsLabel": "各休假周期的含义",
         "earningMethodLabel": "获取方式",
-        "earningNone": "None",
-        "earningByMonth": "Monthly Accrual",
-        "earningMappingHelp": "Three methods, each doing something different. None hands the entitlement over up front — for Annual Leave a mid-year joiner is still credited only the months remaining in their hire year, and Sick and Hospitalisation leave are credited in full whatever month someone joins. Monthly Accrual earns one twelfth each month, credited on the day you choose. Daily Accrual earns the annual entitlement in daily slices across the leave year, then applies the leave type's rounding rule.",
+        "earningNone": "全额享有（预先发放）",
+        "earningNoneHelp": "在休假周期开始时发放全部应享假期。",
+        "earningByMonth": "按月累积",
+        "earningByMonthHelp": "每月累积应享假期的十二分之一，于您选择的入账日入账。",
+        "earningMappingHelp": "全额享有（预先发放）在休假周期开始时发放应享假期——对于年假，年中入职的员工仍只获得入职当年剩余月份的部分；病假和住院假无论在哪个月入职都全额发放。按月累积每月累积十二分之一，于您选择的日期入账。按日累积将年度应享假期按日分摊到整个休假年度，然后应用该假期类型的取整规则。",
+        "earningOptionsLabel": "各获取方式的含义",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the company or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
         "roundingMethodLabel": "取整方式",
         "roundingNone": "不取整（保留计算所得的数值）",
@@ -12366,7 +12374,7 @@
         "carryStepHelp": "这是当前生效的额度政策结转设置的快捷入口——“资格”下的按政策控制仍是数据的唯一来源。",
         "carryAnnualOnly": "结转仅适用于年假——此类型的余额不会滚存。",
         "frontDoorScopeLabel": "适用的政策",
-        "yearType": "假期年度类型",
+        "yearType": "休假周期",
         "yearTypeStepHelp": "请先选择假期周期。随后的赚取方式与取整步骤决定该周期内假期如何入账。",
         "roundingWorkedExample": "按此规则，计算得出的 {raw} 天将按 {rounded} 天入账。",
         "carryPercent": "剩余余额的百分比",
@@ -12385,7 +12393,8 @@
         "roundingBandOverlap": "{from} 至 {to} 与 {otherFrom} 至 {otherTo} 重叠。两个区间不能覆盖同一个数值，且区间同时包含其“从”和“至”。",
         "roundingBandDuplicate": "区间 {from} 至 {to} 输入了两次。请删除重复的行。",
         "roundingBandGap": "没有任何一行覆盖 {from} 至 {to}。小数落在该区间内的计算值保留其原值。",
-        "earningDaily": "Daily Accrual",
+        "earningDaily": "按日累积",
+        "earningDailyHelp": "逐日累积：应享天数 × 已完成天数 ÷ 休假年度天数。每年16天、完成180天时 = 7.89天。",
         "earningNotConfigured": "Not configured",
         "earningNotConfiguredNote": "This leave type is not configured. It grants nothing and earns nothing — for existing employees, for new joiners, and when anything else triggers a recalculation — until you choose an earning method and save. Saving one then credits everyone on this type the full amount owed, in one upward correction.",
         "earningLegacyMethodNote": "This leave type stores an earning method that is no longer offered. It is shown here read-only and is kept exactly as it is when you save; the calculation still honours it. Choose one of the three current methods to replace it.",
@@ -12400,7 +12409,7 @@
         "annualLeaveSwitchOtherRoleHelp": "此假期类型已被记录为其他类别的假期，因此不能作为您的年假。",
         "annualLeaveSwitchHeldHelp": "如需关闭此项，请先将累积方式改为{none}——只有年假可以使用{monthly}或{daily}。",
         "earningEntitlementBasedNote": "{type}按额度发放。只有年假可以通过累积计提获得。",
-        "earningStrandedNote": "{type}仍设置为通过累积计提获得天数，但累积计提仅适用于年假，因此任何运行都不会为其增加天数。保存时该设置将保持原样。如需修正，请将累积方式改为{none}（一次性发放）。",
+        "earningStrandedNote": "{type}仍设置为通过累积计提获得天数，但累积计提仅适用于年假，因此任何运行都不会为其增加天数。保存时该设置将保持原样。如需修正，请将累积方式改为{none}。",
         "entitlementRoundingMethodLabel": "额度取整",
         "entitlementRoundingHelp": "在按比例折算后应用于“额度”列，适用于在休假年度中途入职的员工。不影响“至今累计”，后者保留上方自己的取整规则。"
       },
@@ -13130,7 +13139,7 @@
           "leave_generation": "正在生成休假权益",
           "leave_accrual": "正在运行累计休假",
           "leave_recalc": "正在重新计算假期余额",
-          "leave_a2c": "正在将假期年度类型应用于余额"
+          "leave_a2c": "正在将休假周期应用于余额"
         },
         "progressCount": "已处理 {done} / {total} 名员工",
         "backgroundHelp": "此操作在后台运行。您可以离开此页面，稍后再回来。",
@@ -43703,15 +43712,15 @@
       },
       "leaveYearType": {
         "completed": {
-          "title": "假期年度类型已应用",
-          "body": "首年员工的假期数据现已按已保存的假期年度类型计算。"
+          "title": "休假周期已应用",
+          "body": "首年员工的假期数据现已按已保存的休假周期计算。"
         },
         "failed": {
-          "title": "假期年度类型未应用于余额",
-          "body": "未更改任何假期数据。请再次保存假期年度类型以重试。"
+          "title": "休假周期未应用于余额",
+          "body": "未更改任何假期数据。请再次保存休假周期以重试。"
         },
         "cancelled": {
-          "title": "假期年度类型调整已取消",
+          "title": "休假周期调整已取消",
           "body": "未更改任何假期数据。"
         }
       },

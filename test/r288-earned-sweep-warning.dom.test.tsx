@@ -192,7 +192,8 @@ describe('§D a STRANDED earned method is shown, noted, and re-posted VERBATIM �
     expect(screen.getByTestId('earning-stranded').textContent).toBe(
       'MC is still set to earn its days through Earned Accrual, but Earned Accrual applies only to Annual Leave, ' +
         'so no run adds days to it. The setting is kept exactly as it is when you save. To fix it, change the ' +
-        'earning method to None (granted up front).',
+        // 2e1666ba Part 1: the option is named through its own label, renamed from None.
+        'earning method to Full Entitlement (Upfront).',
     );
     expect(screen.queryByTestId('earning-entitlement-based')).toBeNull();
     expect(posted(view.container)).toContain('method=earned_monthly');
@@ -283,7 +284,7 @@ describe('§E the switch is HELD where the save would be refused', () => {
     const view = mount(EARNED_MONTHLY, facts({ annualSwitch: 'on' }));
     expect(theSwitch()).toBeDisabled();
     expect(screen.getByTestId('annual-leave-switch-held').textContent).toBe(
-      'To switch this off, first change the earning method to None — only Annual Leave can use Monthly Accrual or Daily Accrual.',
+      'To switch this off, first change the earning method to Full Entitlement (Upfront) — only Annual Leave can use Monthly Accrual or Daily Accrual.',
     );
     // Still POSTED as on — a disabled control must not read as OFF.
     expect(posted(view.container)).toContain('isAnnualLeave=1');
