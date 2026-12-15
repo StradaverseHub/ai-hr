@@ -70,7 +70,8 @@ describe('EPF Info Card (127dffba)', () => {
   it('EPF Category dropdown no longer offers the manual_fixed option, and does offer the three named ones', () => {
     const src = read('components/epf-election.tsx');
     expect(src).toContain("personnelFormChoices('bank_statutory.epf_contribution.epfuimode').map");
-    expect(src).toContain('<option key={choice.value} value={choice.value}>');
+    // 9d152a92 — the categories are ChoiceSelect rows (8 of them, so the field opens with a search box).
+    expect(src).toContain('.map(choice=>({value:choice.value,label:t(choice.labelKey.slice(14))}))');
     expect(personnelFormChoices('bank_statutory.epf_contribution.epfuimode').map(choice => choice.value)).not.toContain('manual_fixed');
     // The other four categories remain, plus 70b14723's three.
     for (const v of [

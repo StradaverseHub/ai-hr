@@ -482,12 +482,13 @@ describe('§3e group 5 — Bank + Bank Account Number is one component, and the 
     const src = read(BANK_FIELDS);
     expect(src).toContain("from '@/localization/registry.client'");
     expect(src).toContain('const BANK_NAMES = clientCountryPacks().flatMap((p) => p.bankNames);');
-    expect(src).toContain('<select');
+    // 9d152a92 — the catalog pick is a ChoiceSelect (30 banks, so it opens with a search box).
+    expect(src).toContain('<ChoiceSelect');
     // A value already typed into a draft (or stored from before the catalog existed) is preserved as its own
-    // option rather than silently rewritten — a screen that merely renders a value must never drop it.
-    expect(src).toContain(
-      "const options = current && !BANK_NAMES.includes(current) ? [current, ...BANK_NAMES] : BANK_NAMES;",
-    );
+    // option rather than silently rewritten — a screen that merely renders a value must never drop it. It is
+    // the legacy row, right under the placeholder.
+    expect(src).toContain('const legacy = legacyChoice(current, BANK_CHOICES, (name) => name);');
+    expect(src).toContain('legacy={legacy}');
   });
 
   it('the shared component is client-safe for a SERVER caller and stays single-namespace', () => {
