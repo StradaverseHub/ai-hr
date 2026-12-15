@@ -332,6 +332,10 @@
     },
     "moreActions": "Tindakan lain",
     "noSearchResults": "Tiada hasil sepadan dengan carian anda.",
+    "choiceSelect": {
+      "searchPlaceholder": "Cari…",
+      "noResults": "Tiada hasil ditemui"
+    },
     "sectionFilter": "Bahagian",
     "allSections": "Semua bahagian",
     "actionFeedback": {

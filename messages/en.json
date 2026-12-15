@@ -332,6 +332,10 @@
     },
     "moreActions": "More actions",
     "noSearchResults": "No results match your search.",
+    "choiceSelect": {
+      "searchPlaceholder": "Search…",
+      "noResults": "No results found"
+    },
     "sectionFilter": "Section",
     "allSections": "All sections",
     "actionFeedback": {

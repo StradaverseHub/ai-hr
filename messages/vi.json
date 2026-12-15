@@ -332,6 +332,10 @@
     },
     "moreActions": "Thao tác khác",
     "noSearchResults": "Không có kết quả phù hợp với tìm kiếm.",
+    "choiceSelect": {
+      "searchPlaceholder": "Tìm kiếm…",
+      "noResults": "Không tìm thấy kết quả"
+    },
     "sectionFilter": "Mục",
     "allSections": "Tất cả các mục",
     "actionFeedback": {

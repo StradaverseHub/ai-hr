@@ -332,6 +332,10 @@
     },
     "moreActions": "การดำเนินการอื่น",
     "noSearchResults": "ไม่พบผลลัพธ์ที่ตรงกับการค้นหา",
+    "choiceSelect": {
+      "searchPlaceholder": "ค้นหา…",
+      "noResults": "ไม่พบผลลัพธ์"
+    },
     "sectionFilter": "ส่วน",
     "allSections": "ทุกส่วน",
     "actionFeedback": {

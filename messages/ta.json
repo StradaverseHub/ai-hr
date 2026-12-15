@@ -332,6 +332,10 @@
     },
     "moreActions": "மேலும் செயல்கள்",
     "noSearchResults": "உங்கள் தேடலுக்குப் பொருத்தமான முடிவுகள் இல்லை.",
+    "choiceSelect": {
+      "searchPlaceholder": "தேடு…",
+      "noResults": "முடிவுகள் எதுவும் கிடைக்கவில்லை"
+    },
     "sectionFilter": "பிரிவு",
     "allSections": "அனைத்துப் பிரிவுகளும்",
     "actionFeedback": {

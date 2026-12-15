@@ -332,6 +332,10 @@
     },
     "moreActions": "更多操作",
     "noSearchResults": "没有与搜索匹配的结果。",
+    "choiceSelect": {
+      "searchPlaceholder": "搜索…",
+      "noResults": "未找到结果"
+    },
     "sectionFilter": "分区",
     "allSections": "所有分区",
     "actionFeedback": {

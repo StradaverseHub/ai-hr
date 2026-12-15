@@ -53,7 +53,7 @@ const hidden=(container:HTMLElement,name:string)=>container.querySelector(`input
 const listbox=()=>within(screen.getByRole('listbox'));
 const rows=()=>listbox().queryAllByRole('option').map(option=>option.textContent);
 function open(scope:HTMLElement){fireEvent.click(within(scope).getByRole('button',{expanded:false}));return screen.getByRole('listbox');}
-const search=(text:string)=>fireEvent.change(screen.getByRole('searchbox'),{target:{value:text}});
+const search=(text:string)=>fireEvent.change(screen.getByRole('combobox',{expanded:true}),{target:{value:text}});
 const choose=(name:string)=>fireEvent.mouseDown(listbox().getByRole('option',{name}));
 
 describe('de4294b2 — New Event: searchable, A to Z pickers',()=>{
@@ -90,7 +90,7 @@ describe('de4294b2 — New Event: searchable, A to Z pickers',()=>{
     for(const [field,names] of Object.entries(expected)){
       open(row(container,field));
       expect(rows(),field).toEqual([form.none,...names]);
-      fireEvent.keyDown(screen.getByRole('searchbox'),{key:'Escape'});
+      fireEvent.keyDown(screen.getByRole('combobox',{expanded:true}),{key:'Escape'});
     }
   });
 
