@@ -325,9 +325,9 @@ describe('07593f98 Personnel export Label columns',()=>{
 
  it('Current Page Information adds Label columns only beside the chosen System Labels columns',async()=>{
   as(f.admin);
-  const chosen=sheet(await synchronous({cols:'code,name,department,company,businessUnit',page:'1',size:'50'},'page'));
+  const chosen=sheet(await synchronous({cols:'code,name,department,company,businessUnit',page:'0',size:'50'},'page'));
   expect(chosen.headers).toEqual(['Emp ID','Full Name','Department','Department Label','Company','Business Unit','Business Unit Label']);
-  // Drafts come first on the first page; every listed row has its labels.
+  // The first page (page 0) lists the drafts first, then 50 employees; every row has its labels (a draft's are blank).
   const org=await expectedOrganisationLabels();
   const department=column(chosen,'Department'),departmentLabel=column(chosen,'Department Label');
   const unit=column(chosen,'Business Unit'),unitLabel=column(chosen,'Business Unit Label');
@@ -339,11 +339,11 @@ describe('07593f98 Personnel export Label columns',()=>{
    expect(departmentLabel[index]??'',String(index)).toBe(wantDepartment);
    expect(unitLabel[index]??'',String(index)).toBe(wantUnit);
   }
-  expect(sheet(await synchronous({cols:'code,name,joinDate',page:'1',size:'50'},'page')).headers).toEqual(['Emp ID','Full Name','Join Date']);
+  expect(sheet(await synchronous({cols:'code,name,joinDate',page:'0',size:'50'},'page')).headers).toEqual(['Emp ID','Full Name','Join Date']);
   // The page file's own cells are unchanged by the Label columns.
   state.labelsOff=true;
   let composed:Sheet;
-  try{composed=sheet(await synchronous({cols:'code,name,department,company,businessUnit',page:'1',size:'50'},'page'));}finally{state.labelsOff=false;}
+  try{composed=sheet(await synchronous({cols:'code,name,department,company,businessUnit',page:'0',size:'50'},'page'));}finally{state.labelsOff=false;}
   expectSameRows('current page',withoutLabels(chosen),composed.rows);
  },CASE_MS);
 
