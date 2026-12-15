@@ -236,6 +236,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12860,version:'7',when:1795495009460,tag:'9460_spend_source_payroll_employer_once',breakpoints:true},
  // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (one function body).
  {idx:12870,version:'7',when:1795495009470,tag:'9470_contract_list_candidate_rows',breakpoints:true},
+ // 15 Dec 2026 (f9b437f4 revision 3) — "Malaysian Permanent Resident" for SOCSO and EIS (one defaulted boolean, its backfill, the ESS insert baseline).
+ {idx:12980,version:'7',when:1795495009580,tag:'9580_socso_eis_permanent_resident',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

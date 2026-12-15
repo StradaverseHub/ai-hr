@@ -2937,9 +2937,13 @@ export default async function EmployeePage({
                 socsoCategory: statutory?.socsoCategory,
                 eisCategory: statutory?.eisCategory,
                 perkesoFirstRegisteredOn: statutory?.perkesoFirstRegisteredOn,
+                socsoEisPermanentResident: statutory?.socsoEisPermanentResident,
               }}
               // Board f9b437f4 — the PERKESO entry date that decides a foreign worker's Auto SOCSO category.
               perkesoFirstRegistered
+              // Board f9b437f4 revision 3 — the Permanent Resident tick and the "Auto: ..." lines, from the facts the
+              // payroll reads: this employment's Group Join Date and the date of birth (age as of today).
+              autoExplain={{ dateOfBirth: emp.dateOfBirth, groupJoinDate: emp.hiredOn, asOf: today }}
               icNumber={statutory?.icNumber}
               nationality={emp.nationality}
               // This page already resolves its pack as packFor('MY') at the top; passing the same

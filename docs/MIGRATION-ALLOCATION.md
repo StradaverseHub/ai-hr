@@ -1,3 +1,44 @@
+# SOCSO and EIS follow Nationality: "Malaysian Permanent Resident" (board f9b437f4 revision 3), 15 December 2026
+
+Reserve `9580_socso_eis_permanent_resident`, journal index `12980`, timestamp `1795495009580`, SQL SHA-256
+`76d85ef96fee317f2b61b492b329ed3b1b7b65200c8a8bec4b00bf2d1d52205f`. Number, index and timestamp confirmed by the staging release coordinator (ORCHESTRATOR) on 15 December 2026,
+following the number + 3400 index precedent (9210 = 12610, 9470 = 12870). Built on main `11eeb2d50f` (main = alpha),
+whose journal ends at `9470_contract_list_candidate_rows` (index `12870`). Journal indexes `12900`-`12960` are held for
+the AI-native phase 0 branches (`9500`-`9540`) and the board combined ticket (`9560`), so on main this entry sits above a
+gap until they land; that is expected. Competing numbers: live `9210` and `9440`-`9470` (staging watermark 9470);
+phase 0's `9500`-`9540` and the board ticket's `9560` below this one; nothing reserved above. Admission must recheck
+both installations' watermarks, ordered applied hashes and every competing reservation: 9580 must be applied after any
+of 9500-9560 that ship before it, never before them (a lower timestamp arriving after a higher one is silently skipped).
+Applies as the restricted owner.
+
+What it does, in one transaction:
+1. `ALTER TABLE public.employee_statutory_my ADD COLUMN socso_eis_permanent_resident boolean NOT NULL DEFAULT false`
+   under `SET LOCAL lock_timeout='5s'` (constant default: catalogue-only, no rewrite). The table-level grant of 0004
+   covers the column for `ai_hr_app`; the person-scoped RLS policies (0492, 0683) are column-blind. No grant or policy
+   change.
+2. One idempotent set-based backfill (no loop): the tick is set where `epf_citizenship = 'pr'` and `person.nationality`
+   is filled in and not Malaysian (the pack's `isMalaysianNationality`: Malaysian / Malaysia / MY / MYS, trimmed, any
+   case), matched on person id and tenant, so nobody's SOCSO or EIS changes on release. Staging read-only on 15
+   December 2026 had no `pr` rows. The UPDATE names only the new column, so the `ic_number` triggers do not fire; the
+   storage owner takes the early return of `profile_direct_statutory_guard` and the bank fence is inert outside an
+   assistant bank review.
+3. `app.profile_direct_statutory_guard()` (0683) restated with one key added to its INSERT baseline
+   (`"socso_eis_permanent_resident":false`): that baseline names every NOT NULL default so an employee's direct
+   identity or passport edit may create their statutory row with only declared fields; without the key that insert
+   would be refused. The predecessor is pinned (owner = current user, SECURITY DEFINER, VOLATILE, plpgsql, trigger
+   return, `search_path=pg_catalog, public, pg_temp`, body md5 `7e000471d2e04167bd765a524753bf2d`, the deferred
+   constraint trigger present); afterwards OID, owner, ACL, configuration, security, volatility and language are
+   asserted unchanged. No other function, table, policy, grant or data change.
+
+Writers of `employee_statutory_my` reviewed before the NOT NULL default (main `11eeb2d50f`): the MY statutory owner
+`localization/my/statutory.ts` (the full-row setter, which now carries the tick and keeps the stored value when a caller
+does not send it; the ESS identity/passport inserts, which name only identity columns; and the partial column updates);
+`core/employee-import-set.ts` (insert from the setter's own prepared values); `core/tp3.ts` and `core/pdpa.ts` (named
+column updates); SQL `app.employment_void` (0676 and its 5010/5062/5064 restatements; `ic_number` only),
+`app.import_discard_batch` (5012; `ic_number` only), `app.my_sync_family_child_relief` (0579/5002; `num_children` and
+`child_relief_table` only) and `app.my_tp3_projection` (0591/0632/5004; TP3 columns only). None inserts through SQL;
+every insert names its columns, so each takes the default.
+
 # Contract list: per-case permission check only for superior and PBP candidate cases, 15 December 2026
 
 Reserve `9470_contract_list_candidate_rows`, journal index `12870`, timestamp `1795495009470`, SQL SHA-256

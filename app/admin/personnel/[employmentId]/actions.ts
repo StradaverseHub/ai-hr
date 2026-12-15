@@ -1834,6 +1834,10 @@ async function applyStatutorySection(
     // Board f9b437f4 — "Date first registered with PERKESO" (beside the number). Blank clears it; a form without the
     // input sends nothing, so the stored date is kept. The setter refuses a date that is not real or after today.
     perkesoFirstRegisteredOn: formData.has('perkesoFirstRegisteredOn') ? (String(formData.get('perkesoFirstRegisteredOn') ?? '').trim() || null) : undefined,
+    // Board f9b437f4 revision 3 — "Malaysian Permanent Resident". The card renders it (with a `__present` marker) only
+    // while the Nationality is filled in and not Malaysian: then an unticked box clears it; without it, the stored tick
+    // is kept.
+    socsoEisPermanentResident: formData.has('socsoEisPermanentResident__present') ? formData.get('socsoEisPermanentResident') === 'on' : undefined,
     // Item 5a461b99 — "Subject to SKBBK" stays its own switch (SKBBK is not part of the SOCSO category).
     subjectToSkbbk: formData.get('subjectToSkbbk') === 'on',
     employerBearsSocso: formData.get('employerBearsSocso') === 'on',

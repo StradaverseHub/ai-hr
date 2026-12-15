@@ -409,6 +409,9 @@ async function gatherContext(tx: Tx, tenantId: string, batchId: string, entitlem
           bankAccountNo: schema.employeeStatutoryMy.bankAccountNo,
           // Board f9b437f4 — compared with the person's Nationality (citizenship-nationality-mismatch).
           epfCitizenship: schema.employeeStatutoryMy.epfCitizenship,
+          // Board f9b437f4 revision 3 — nationality-not-recorded fires only when SOCSO or EIS is on Auto.
+          socsoCategory: schema.employeeStatutoryMy.socsoCategory,
+          eisCategory: schema.employeeStatutoryMy.eisCategory,
         })
         .from(schema.employeeStatutoryMy)
         .where(inArray(schema.employeeStatutoryMy.personId, personIds))
@@ -626,6 +629,11 @@ async function gatherContext(tx: Tx, tenantId: string, batchId: string, entitlem
       statutoryFacts: {
         ...socsoCategoryFactsOf(slip.statutory),
         nationalityConflict: !!isLocalNationality && nationality !== '' && !isLocalNationality(nationality) && profile?.epfCitizenship === 'citizen',
+        // Revision 3 — a blank Nationality is calculated as local for SOCSO and EIS; the EPF status says otherwise.
+        nationalityNotRecorded: !!isLocalNationality && nationality === '' && !!profile
+          && (profile.epfCitizenship === 'non_citizen' || profile.epfCitizenship === 'pr')
+          && (profile.socsoCategory === 'auto' || profile.eisCategory === 'auto')
+          ? { epfCitizenship: profile.epfCitizenship } : null,
       },
       // Provenance is populated in a later slice; the column and the plumbing exist now so findings
       // written today are shaped the same as findings written then.

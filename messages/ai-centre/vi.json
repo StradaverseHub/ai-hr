@@ -2224,8 +2224,13 @@
           },
           "citizenshipNationalityMismatch": {
             "title": "Quốc tịch không khớp với tình trạng công dân",
-            "why": "Hồ sơ ghi quốc tịch nước ngoài, nhưng người này được thiết lập là công dân, nên EPF, SOCSO và EIS được tính như cho công dân.",
+            "why": "Hồ sơ ghi quốc tịch nước ngoài, nhưng người này được thiết lập là công dân cho EPF. EPF được tính như cho công dân, còn SOCSO và EIS theo quốc tịch.",
             "todo": "Kiểm tra cả hai thông tin trong hồ sơ của từng người và sửa thông tin sai, sau đó xử lý lại bảng lương. Nếu cả hai đều đúng, hãy đánh dấu là dự kiến."
+          },
+          "nationalityNotRecorded": {
+            "title": "Chưa ghi Quốc tịch",
+            "why": "SOCSO và EIS theo Quốc tịch trong hồ sơ. Khi chưa ghi quốc tịch, bảng lương tính như cho người Malaysia, nhưng tình trạng công dân EPF ghi là không phải công dân hoặc thường trú nhân, nên số liệu có thể sai.",
+            "todo": "Thêm Quốc tịch vào hồ sơ của từng người, sau đó xử lý lại bảng lương. Nếu họ là người Malaysia, hãy đánh dấu là dự kiến."
           },
           "unknown": {
             "title": "Một bước kiểm tra lương cần bạn quyết định",
@@ -2260,7 +2265,11 @@
             "category2": "Không có ngày đăng ký PERKESO. Theo Ngày gia nhập tập đoàn, họ tham gia khi {age} tuổi, nên chỉ áp dụng chương trình tai nạn lao động."
           },
           "socsoEntryAgeUnknown": "Hồ sơ không có ngày sinh, nên chỉ áp dụng chương trình tai nạn lao động.",
-          "citizenshipNationalityMismatch": "Hồ sơ ghi quốc tịch nước ngoài, nhưng được thiết lập là công dân."
+          "citizenshipNationalityMismatch": "Hồ sơ ghi quốc tịch nước ngoài, nhưng được thiết lập là công dân cho EPF.",
+          "nationalityNotRecorded": {
+            "pr": "Hồ sơ không có Quốc tịch, nên SOCSO và EIS được tính như cho người Malaysia. EPF ghi là thường trú nhân.",
+            "nonCitizen": "Hồ sơ không có Quốc tịch, nên SOCSO và EIS được tính như cho người Malaysia. EPF ghi là không phải công dân."
+          }
         },
         "component": {
           "allowance": "Phụ cấp",

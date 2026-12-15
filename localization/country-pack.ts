@@ -320,6 +320,13 @@ export interface CountryPackClient {
       nationality?: string | null;
     }) => string | undefined;
     /**
+     * Board f9b437f4 revision 3 — the SOCSO & EIS card's "Auto: ..." lines and its Permanent Resident tick, from the SAME
+     * leaf the payroll kernel reads (MY: localization/my/socso-category.ts), so the card cannot say something the payroll
+     * does not do. Optional: a jurisdiction with no such scheme shows neither.
+     */
+    socsoEisAuto?: typeof import('./my/socso-category').socsoEisAutoExplainMY;
+    socsoEisPermanentResidentApplicable?: typeof import('./my/socso-category').socsoEisPermanentResidentApplicableMY;
+    /**
      * r393 (685d2380 step 3b) — would the statutory writer REFUSE this EPF election? Takes the raw screen
      * values exactly as the record's statutory form posts them (UI category; rates in percent; amounts in
      * the currency; blank = that side keeps the rule) and returns the draft field to name, or null. The
@@ -571,6 +578,14 @@ export interface CountryPack {
      * kernel supplies the facts it loads set-based; the rule is the pack's.
      */
     autoSocsoCategory: typeof import('./my/socso-category').autoSocsoCategoryMY;
+    /**
+     * Board f9b437f4 revision 3 — who SOCSO and EIS treat as Malaysian: from the Nationality only (EPF citizenship is EPF's
+     * own fact), a non-local Nationality with the Permanent Resident tick as a local, a blank Nationality as a local. The
+     * kernel and the multicycle worksheet both ask here, then pass the residency to `autoSocsoCategory` and `eisAutoReason`.
+     */
+    socsoEisResidency: typeof import('./my/socso-category').socsoEisResidencyMY;
+    /** Board f9b437f4 revision 3 — why EIS on Auto does not apply (null when it does), for the residency above. */
+    eisAutoReason: typeof import('./my/socso-category').eisAutoReasonMY;
     eis: (wage: number, cfg?: StatutoryRuleset['eis']) => { employer: number; employee: number };
     pcbMonth: (p: {
       monthlyWage: number;

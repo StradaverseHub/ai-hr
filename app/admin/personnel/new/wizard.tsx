@@ -1258,9 +1258,13 @@ export function EmployeeWizard({
                     socsoCategory: data.statutory?.socsoCategory,
                     eisCategory: data.statutory?.eisCategory,
                     perkesoFirstRegisteredOn: data.statutory?.perkesoFirstRegisteredOn,
+                    socsoEisPermanentResident: data.statutory?.socsoEisPermanentResident,
                   }}
                   // Board f9b437f4 — the PERKESO entry date that decides a foreign worker's Auto SOCSO category.
                   perkesoFirstRegistered
+                  // Board f9b437f4 revision 3 — the Permanent Resident tick and the "Auto: ..." lines, from the Profile
+                  // step's date of birth and Nationality and the Group Join Date this hire will have.
+                  autoExplain={{ dateOfBirth: data.profile?.dateOfBirth, groupJoinDate: data.employment?.hiredOn ?? today, asOf: today }}
                   icNumber={data.profile?.icNumber}
                   // 35b7af0a group 8 — the wizard now ASKS for the nationality (Profile step), so the
                   // IC-derived number default fires here exactly as it does on the Personnel card. It had to

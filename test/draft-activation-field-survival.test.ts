@@ -178,6 +178,8 @@ const LANDS: Record<string, Record<string, string | null>> = {
     eisCategory: 'employee_statutory_my.eis_category',
     // Board f9b437f4 — the PERKESO entry date that decides a foreign worker's Auto SOCSO category.
     perkesoFirstRegisteredOn: 'employee_statutory_my.perkeso_first_registered_on',
+    // Board f9b437f4 revision 3 — "Malaysian Permanent Resident" (SOCSO and EIS calculated as for a Malaysian).
+    socsoEisPermanentResident: 'employee_statutory_my.socso_eis_permanent_resident',
     // LEGACY, and it lands INDIRECTLY — a draft written before 35b7af0a group 7 carries the old
     // yes/no and `completeEmployeeDraft` maps 'no' forward onto eis_category 'none'. §2 has its own
     // case for it, because a legacy draft is exactly the row that cannot be re-typed.
@@ -357,6 +359,8 @@ function everyField(): EmployeeDraftData {
       socsoCategory: 'second',
       eisCategory: 'none',
       perkesoFirstRegisteredOn: '2019-04-23',
+      // Not the column default (false), so a value that never arrives cannot pass for one that did.
+      socsoEisPermanentResident: 'yes',
       isResident: 'no',
       epfCitizenship: 'pr',
       // item a72610af. The EPF category is not 'auto', because 'auto' is also what a draft that carries NO
@@ -602,6 +606,7 @@ describe('§2 activate a draft with every field set, and read every landing back
     expect(stat.socsoCategory, 'employee_statutory_my.socso_category').toBe('second');
     expect(stat.eisCategory, 'employee_statutory_my.eis_category').toBe('none');
     expect(stat.perkesoFirstRegisteredOn, 'employee_statutory_my.perkeso_first_registered_on').toBe('2019-04-23');
+    expect(stat.socsoEisPermanentResident, 'employee_statutory_my.socso_eis_permanent_resident').toBe(true);
     // r393 (685d2380 step 3b) — the explicit Knowledge Worker beats the legacy isResident 'no': resident.
     expect(stat.isResident, 'employee_statutory_my.is_resident — explicit taxResidency wins').toBe(true);
     expect(stat.epfCitizenship, 'employee_statutory_my.epf_citizenship').toBe('pr');

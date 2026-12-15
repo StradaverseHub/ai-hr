@@ -33,7 +33,7 @@ import {
 } from './payroll';
 // 04b88724 — the child-relief derivation's own leaf (db-free, so the client slice can serve it too).
 import { childReliefFor, childReliefPrices } from './child-relief';
-import { autoSocsoCategoryMY } from './socso-category';
+import { autoSocsoCategoryMY, eisAutoReasonMY, socsoEisResidencyMY } from './socso-category';
 import {
   DEFAULT_MY_STATUTORY,
   MY_EPF_THIRD_SCHEDULE_PART_A,
@@ -189,6 +189,10 @@ export const myPack: CountryPack = {
     socso,
     // Board f9b437f4 — which SOCSO category "Auto" means for one employee-month (entry age for a non-citizen).
     autoSocsoCategory: autoSocsoCategoryMY,
+    // Board f9b437f4 revision 3 — SOCSO and EIS residency from the Nationality (and the Permanent Resident tick), and the
+    // EIS Auto reason for it: the same leaf the multicycle worksheet and the SOCSO & EIS card read.
+    socsoEisResidency: socsoEisResidencyMY,
+    eisAutoReason: eisAutoReasonMY,
     eis,
     pcbMonth,
     // 84c6bd0d — the Table 1 row (M, R, B) and annual tax for a chargeable income, by the engine's own

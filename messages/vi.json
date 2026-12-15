@@ -983,7 +983,7 @@
       "epfNumber": "Số EPF",
       "socsoNumber": "Số SOCSO",
       "perkesoFirstRegisteredOnLabel": "Ngày đăng ký PERKESO lần đầu",
-      "perkesoFirstRegisteredOnHint": "Với lao động nước ngoài ở chế độ Tự động: ngày họ tham gia SOCSO lần đầu. Tuổi của họ vào ngày này quyết định loại (dưới 55 tuổi: Loại Thứ nhất). Để trống để ước tính từ Ngày gia nhập tập đoàn của họ.",
+      "perkesoFirstRegisteredOnHint": "Với nhân viên không phải người Malaysia ở chế độ Tự động: ngày họ tham gia SOCSO lần đầu. Tuổi của họ vào ngày này quyết định loại (dưới 55 tuổi: Loại Thứ nhất). Để trống để ước tính từ Ngày gia nhập tập đoàn của họ.",
       "taxNumber": "Mã số thuế",
       "taxNumberSharedTitle": "{count, plural, other {Mã số thuế thu nhập này đã được ghi cho nhân viên khác: {names}. Hãy sửa hồ sơ sai trước khi nộp — CP39 in đúng những gì lưu cho từng nhân viên.}}",
       "pcbCategory": "Loại PCB",
@@ -1000,13 +1000,13 @@
       "subjectToSocso": "Thuộc diện SOCSO",
       "subjectToEis": "Thuộc diện EIS",
       "socsoCategoryLabel": "Loại SOCSO",
-      "socsoCategoryHint": "Chế độ Tự động tuân theo quy định PERKESO dựa trên độ tuổi và quốc tịch của nhân viên. Chọn một loại cụ thể để ghi đè, hoặc Không đóng góp để miễn SOCSO.",
+      "socsoCategoryHint": "Chế độ Tự động tuân theo quy định PERKESO dựa trên độ tuổi và Quốc tịch (Hồ sơ) của nhân viên. Chọn một loại cụ thể để ghi đè, hoặc Không đóng góp để miễn SOCSO.",
       "socsoCategoryAuto": "Tự động (theo quy định PERKESO)",
       "socsoCategoryFirst": "Loại Thứ nhất (Thương tật + Mất sức lao động)",
       "socsoCategorySecond": "Loại Thứ hai (Chỉ thương tật)",
       "socsoCategoryNone": "Không đóng góp",
       "eisCategoryLabel": "Loại EIS",
-      "eisCategoryHint": "Chế độ Tự động tuân theo quy định PERKESO. Chọn Không đóng góp để miễn EIS.",
+      "eisCategoryHint": "Chế độ Tự động tuân theo quy định PERKESO dựa trên độ tuổi và Quốc tịch (Hồ sơ) của nhân viên. Chọn Không đóng góp để miễn EIS.",
       "eisCategoryAuto": "Tự động (theo quy định PERKESO)",
       "eisCategoryNone": "Không đóng góp",
       "subjectToSkbbk": "Thuộc diện SKBBK",
@@ -2414,7 +2414,24 @@
       "correctionCompanyConflict": {
         "named": "{event} này vào ngày {date} xung đột với sự kiện Thông tin đã được sửa{fields} ngày {recordDate}, sự kiện này ghi nhận {company} là [[legalEntity.oneLower]] trước ngày đó. Hãy sửa hoặc xóa sự kiện đó trước, hoặc dùng ngày {recordDate} hoặc sau đó.",
         "unnamed": "{event} này vào ngày {date} xung đột với sự kiện Thông tin đã được sửa{fields} ngày {recordDate}, sự kiện này ghi nhận một [[legalEntity.oneLower]] khác trước ngày đó. Hãy sửa hoặc xóa sự kiện đó trước, hoặc dùng ngày {recordDate} hoặc sau đó."
-      }
+      },
+      "socsoEisPermanentResidentLabel": "Thường trú nhân Malaysia",
+      "socsoEisPermanentResidentHint": "Chỉ hiển thị khi Quốc tịch không phải Malaysia. Đánh dấu cho Thường trú nhân: khi đó SOCSO và EIS được tính như cho người Malaysia.",
+      "socsoEisAutoLine": "{lead} {outcome}",
+      "socsoEisAutoMalaysian": "Tự động: Người Malaysia.",
+      "socsoEisAutoPermanentResident": "Tự động: Thường trú nhân.",
+      "socsoEisAutoForeign": "Tự động: Không phải người Malaysia (Quốc tịch: {nationality}).",
+      "socsoEisAutoBlank": "Tự động: Chưa ghi Quốc tịch, tính như người Malaysia. Hãy thêm Quốc tịch trong Hồ sơ.",
+      "socsoAutoFirst": "Loại Thứ nhất.",
+      "socsoAutoSecondAge60": "Loại Thứ hai: từ 60 tuổi trở lên.",
+      "socsoAutoFirstRegistered": "Loại Thứ nhất: đăng ký PERKESO lúc {age} tuổi.",
+      "socsoAutoSecondRegistered": "Loại Thứ hai: đăng ký PERKESO lúc {age} tuổi.",
+      "socsoAutoFirstEstimated": "Loại Thứ nhất: {age} tuổi vào Ngày gia nhập tập đoàn (chưa ghi ngày PERKESO).",
+      "socsoAutoSecondEstimated": "Loại Thứ hai: {age} tuổi vào Ngày gia nhập tập đoàn (chưa ghi ngày PERKESO).",
+      "socsoAutoSecondUnknown": "Loại Thứ hai: không rõ tuổi khi tham gia PERKESO (hãy thêm ngày sinh).",
+      "eisAutoApplies": "Áp dụng EIS.",
+      "eisAutoNotApplicable": "Không áp dụng EIS.",
+      "eisAutoAge60": "Không áp dụng EIS: từ 60 tuổi trở lên."
     },
     "import": {
       "title": "Nhập nhân viên",
@@ -9775,7 +9792,7 @@
       "traceSkbbkNotSubject": "Không thuộc diện SKBBK",
       "traceSkbbkNotInRuleset": "SKBBK chưa có hiệu lực cho tháng lương này",
       "traceEisAge60": "EIS dừng ở tuổi 60",
-      "traceEisNonCitizen": "EIS không áp dụng cho người không phải công dân",
+      "traceEisNonCitizen": "EIS không áp dụng cho người lao động không phải người Malaysia",
       "traceEisCategoryNone": "Loại EIS được đặt là Không",
       "traceEisNotEligible": "Không đủ điều kiện EIS",
       "traceRunKind": "Kỳ chạy lương",
@@ -9789,7 +9806,13 @@
       "traceEarlierUnstamped": "Một kỳ trước trong tháng đã được xử lý trước khi phép tính chi tiết được lưu, nên toàn bộ khoản trả bổ sung của kỳ đó được tính. Hãy xử lý lại kỳ đó để áp dụng thiết lập khoản lương của nó.",
       "traceThisRunEmployee": "Số tiền của nhân viên trên phiếu lương này",
       "traceThisRunEmployer": "Số tiền của chủ lao động trên phiếu lương này",
-      "traceEarlierFromItemLines": "Một kỳ trước trong tháng đã được xử lý trước khi phép tính chi tiết được lưu. Lương EPF của kỳ đó được đọc từ thiết lập khoản lương đã lưu trên phiếu lương đó."
+      "traceEarlierFromItemLines": "Một kỳ trước trong tháng đã được xử lý trước khi phép tính chi tiết được lưu. Lương EPF của kỳ đó được đọc từ thiết lập khoản lương đã lưu trên phiếu lương đó.",
+      "traceResidencyMalaysian": "Người Malaysia",
+      "traceResidencyForeign": "Không phải người Malaysia",
+      "traceResidencyBasis": "Tình trạng SOCSO và EIS theo",
+      "traceResidencyBasisNationality": "Quốc tịch",
+      "traceResidencyBasisBlank": "Chưa ghi Quốc tịch, tính như người Malaysia",
+      "traceResidencyBasisPrTick": "Đã đánh dấu Thường trú nhân Malaysia"
     },
     "tp3Import": {
       "downloadTemplate": "Tải mẫu",
@@ -20399,7 +20422,8 @@
       "batchSwing": "Toàn kỳ biến động mạnh",
       "socsoEntryDateEstimated": "Loại SOCSO theo ngày PERKESO ước tính",
       "socsoEntryAgeUnknown": "Không rõ tuổi tham gia PERKESO của lao động nước ngoài",
-      "citizenshipNationalityMismatch": "Quốc tịch và tình trạng công dân không khớp"
+      "citizenshipNationalityMismatch": "Quốc tịch và tình trạng công dân không khớp",
+      "nationalityNotRecorded": "Chưa ghi Quốc tịch"
     },
     "action": {
       "negativeNet": "Hãy rà soát các khoản khấu trừ — lương thực nhận không thể âm.",
@@ -20421,7 +20445,8 @@
       "hypothesisStatutoryCategoryDoubt": "Các khoản đóng góp theo luật chiếm tỷ trọng rất khác so với đồng nghiệp trong lương của người này. Kiểm tra nhóm đóng góp trên hồ sơ.",
       "socsoEntryDateEstimated": "Thêm ngày họ đăng ký PERKESO lần đầu vào thông tin SOCSO & EIS, hoặc đánh dấu là dự kiến.",
       "socsoEntryAgeUnknown": "Thêm ngày sinh để xác định loại SOCSO, sau đó xử lý lại bảng lương.",
-      "citizenshipNationalityMismatch": "Kiểm tra quốc tịch và tình trạng công dân EPF của họ, sửa thông tin sai, sau đó xử lý lại bảng lương."
+      "citizenshipNationalityMismatch": "Kiểm tra quốc tịch và tình trạng công dân EPF của họ: EPF theo tình trạng công dân, còn SOCSO và EIS theo quốc tịch. Sửa thông tin sai, sau đó xử lý lại bảng lương.",
+      "nationalityNotRecorded": "Thêm Quốc tịch của họ trong Hồ sơ: SOCSO và EIS đã được tính như cho người Malaysia, nhưng tình trạng công dân EPF của họ cho thấy khác. Sau đó xử lý lại bảng lương."
     },
     "closeBlockedByAnomalies": "Không thể chốt kỳ lương này khi còn {count} nhân viên bị chặn. Hãy mở Ngoại lệ bảng lương để xử lý.",
     "closeBlockedBySwing": "Tổng lương kỳ này biến động {movement}% so với kỳ trước, vượt giới hạn {threshold}%. Hãy xác nhận kỳ lương, hoặc nâng giới hạn cho [[legalEntity.oneLower]] này.",
