@@ -86,6 +86,7 @@ import {
 } from '../lib/leave-credit-history';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { leaveBookingFrame } from './helpers/leave-booking-frame';
+import { eventHrDay } from './helpers/database-hr-day';
 import { cancelLeaveCreditRequestAction, submitLeaveCreditRequestAction } from '../app/leave/credit/actions';
 import { GET as exportGET } from '../app/leave/credit/export/route';
 import { leavePack } from '../packs/leave';
@@ -374,10 +375,11 @@ describe('r389 · Cancel withdraws the employee’s own PENDING request, once, a
     await expect(cancelOwnReplacementLeaveRequest(empCtx, { requestId: rB })).rejects.toThrow(ReplacementRequestNotPendingError);
     expect((await owner.db.select().from(schema.replacementLeaveRequest).where(eq(schema.replacementLeaveRequest.id, rB)))[0].status).toBe('approved');
 
-    // The history shows the withdrawal with its day, from the event.
+    // The history shows the withdrawal with its day, from the event: the Kuala Lumpur day of the occurred_at
+    // PostgreSQL stamped on it, converted by PostgreSQL (the module's TODAY is a day behind it past midnight).
     const hist = await listOwnLeaveCreditHistory(empCtx);
     const cancelled = hist.find((l) => l.requestId === rA)!;
-    expect(cancelled).toMatchObject({ approvalStatus: 'cancelled', decidedOn: TODAY, credit: null, decisionNote: null });
+    expect(cancelled).toMatchObject({ approvalStatus: 'cancelled', decidedOn: await eventHrDay(rA, 'replacement-leave-request.cancelled'), credit: null, decisionNote: null });
 
     // A cancelled request no longer holds its date: the same date can be claimed again.
     await expect(claim(empCtx, emp.employmentId, [d(-3)])).resolves.toMatch(/^[0-9a-f-]{36}$/);
@@ -518,7 +520,8 @@ describe('r389 · every credit status, read as the system stored it', () => {
     // PENDING / REJECTED / CANCELLED: no credit, so expiry and credit status are "—".
     expect(by(w.rPend)).toMatchObject({ approvalStatus: 'pending', credit: null, decidedOn: null });
     expect(by(w.rRej)).toMatchObject({ approvalStatus: 'rejected', credit: null, decidedOn: TODAY, decisionNote: 'You were rostered to work that day.' });
-    expect(by(w.rCan)).toMatchObject({ approvalStatus: 'cancelled', credit: null, decidedOn: TODAY });
+    // A withdrawal is dated by its cancellation event's occurred_at (PostgreSQL's now()), read back from PostgreSQL.
+    expect(by(w.rCan)).toMatchObject({ approvalStatus: 'cancelled', credit: null, decidedOn: await eventHrDay(w.rCan, 'replacement-leave-request.cancelled') });
 
     // The attendance snapshot is the stored one: a rest-day claim has no shift end or clock-out to store.
     expect(by(w.rPend)).toMatchObject({ shiftEnd: null, actualClockOut: null });

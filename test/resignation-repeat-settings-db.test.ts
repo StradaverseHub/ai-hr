@@ -4,11 +4,14 @@ import {sql} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,expect,it,vi} from 'vitest';
 import {owner,migrateTestDb,resetDb,closeAll} from './harness';
 import {resignationJourneyFixture} from './helpers/resignation-journey-fixture';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 import {commandResignationJourney,resignationCase,resignationEmployeeView,submitResignationJourney,v9Configuration,v9SaveConfig} from '../packs/lifecycle/service';
 import {listPersonnelPostings,personnelPosting} from '../packs/personnel-postings/service';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import type {Template} from '../lib/lifecycle-v9-model';
-beforeAll(migrateTestDb);beforeEach(resetDb);afterEach(()=>vi.unstubAllEnvs());afterAll(closeAll);
+// closed_on is PostgreSQL's own Kuala Lumpur day (app.resignation_journey_save): keep the case on one database day.
+const hrDay=createDatabaseHrDay({pinNode:false,longestCaseMs:120_000});let today:string;
+beforeAll(migrateTestDb);beforeEach(async context=>{today=await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
+beforeEach(resetDb);afterEach(()=>vi.unstubAllEnvs());afterAll(closeAll);
 
 // The existing real journey fixture family uses 90 s; two full submissions/signing/configuration chains get 120 s.
 it('records a second resignation after retention, preserves its pending posting and enforces default versus blank re-offer limits',async()=>{
@@ -27,7 +30,7 @@ it('records a second resignation after retention, preserves its pending posting 
  expect(await personnelPosting(f.admin,posting.id)).toMatchObject({sourceRef:first.id,status:'pending',eventType:'increment',proposed:{effectiveDate:f.lastWorkingDay,basicSalary:'5500.00'}});
  const snapshot=async()=>{const[row]=await owner.db.execute<{posting:string;journey:string}>(sql`select to_jsonb(p)::text as posting,to_jsonb(j)::text as journey from personnel_posting p join resignation_journey j on j.tenant_id=p.tenant_id and j.id=p.source_ref where p.tenant_id=${f.base.tenantId}::uuid and p.id=${posting.id}::uuid`);return row;},before=await snapshot();
  const form=await resignationEmployeeView(f.staff,f.employee.employmentId);expect(form.canSubmit).toBe(true);expect(form.cases[0].id).toBe(first.id);
- let second=await submitResignationJourney(f.staff,{employmentId:f.employee.employmentId,lastWorkingDay:f.lastWorkingDay,reason:'A second independent resignation after signed retention.'});expect(second.id).not.toBe(first.id);expect(second.stage).toBe('decision');expect(second.priorCases).toEqual([expect.objectContaining({id:first.id,stage:'retained',closedOn:todayInKualaLumpur(),offer})]);
+ let second=await submitResignationJourney(f.staff,{employmentId:f.employee.employmentId,lastWorkingDay:f.lastWorkingDay,reason:'A second independent resignation after signed retention.'});expect(second.id).not.toBe(first.id);expect(second.stage).toBe('decision');expect(second.priorCases).toEqual([expect.objectContaining({id:first.id,stage:'retained',closedOn:today,offer})]);
  second=await resignationCase(f.admin,second.id);expect(second.decisionChoices).toBe('both');expect(second.capabilities.offer).toBe(false);expect(second.offerBlock).toMatch(/accepted recently/);
  const revision=second.revision;await expect(commandResignationJourney(f.admin,{caseId:second.id,revision,command:{type:'offer',offer:{...offer,basicSalary:'5700.00'}}})).rejects.toMatchObject({code:'forbidden',message:expect.stringContaining('accepted recently')});
  expect((await resignationCase(f.admin,second.id)).revision).toBe(revision);expect(await snapshot()).toEqual(before);

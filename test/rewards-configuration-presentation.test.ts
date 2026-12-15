@@ -10,7 +10,7 @@ import * as s from '../db/schema';
 import {withModulePresentationRead} from '../core/module-presentation-read';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
-import {createPinnedHrDay} from './helpers/pinned-hr-day';
+import {createDatabaseHrDay,eventHrDay} from './helpers/database-hr-day';
 import {cancelRewardReview,emptyRewardCalendar,listRewardReviewStatus,listRewardUnits,observeRewardPlanLandingAccess,rewardConfigurationListView,rewardCoverageForUnits,saveRewardCalendar,type RewardConfigurationFilters} from '../packs/rewards/service';
 import {rewardUnitCoverage} from '../packs/rewards/coverage';
 import {rewardWholeGroupSetupCompanies,saveRewardGroupRole} from '../packs/rewards/group-roles';
@@ -25,11 +25,12 @@ import {legacyRewardConfigurationListTx} from './helpers/rewards-configuration-l
 import {observeNativeRead} from './helpers/native-read-observer';
 import {grantRewardsToContext,keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
-// One HR day per case, read once from the HR date owner (test/helpers/pinned-hr-day.ts): the list reads
-// todayInKualaLumpur() when called, so a day captured at module load is a day behind it after Kuala Lumpur midnight.
-const hrDay=createPinnedHrDay();
+// One HR day per case: the list reads todayInKualaLumpur() when called, so a day captured at module load is a day behind
+// it after Kuala Lumpur midnight. The day is the database's and no case runs over its midnight
+// (test/helpers/database-hr-day.ts): SQL dates the cancellation (domain_event.occurred_at) and checks seats by its own day.
+const hrDay=createDatabaseHrDay({longestCaseMs:90_000});
 let today:string,year:number;
-beforeAll(migrateTestDb);beforeEach(()=>{today=hrDay.pin();year=Number(today.slice(0,4));});beforeEach(resetDb);afterEach(()=>{vi.restoreAllMocks();hrDay.release();});afterAll(closeAll);
+beforeAll(migrateTestDb);beforeEach(async context=>{today=await hrDay.pin(context);year=Number(today.slice(0,4));},hrDay.hookTimeoutMs);beforeEach(resetDb);afterEach(()=>{vi.restoreAllMocks();hrDay.release();});afterAll(closeAll);
 async function fixture(){
  const b=await seedBase();await setModule(b.tenantId,'rewards','active');
  const [person]=await owner.db.insert(s.person).values({tenantId:b.tenantId,fullName:'Fictional snapshot operator',primaryEmail:randomUUID()+'@example.invalid'}).returning();
@@ -113,7 +114,9 @@ it('preserves retained cancellation metadata and omits coverage for terminal rev
  expect((await rewardConfigurationListView(f.ctx,[f.b.companyId])).coverage.has(f.unitId)).toBe(true);
  await cancelRewardReview(f.ctx,f.unitId,1,reason);
  const value=await rewardConfigurationListView(f.ctx,[f.b.companyId]);expect(value).toEqual(await oracle(f.ctx,[f.b.companyId]));
- expect(value.all[0]).toMatchObject({status:'withdrawn',seat:null,holders:[],cancellation:{on:today,reason,by:'Fictional snapshot operator'}});
+ // The day PostgreSQL stamped on the cancellation event, converted by PostgreSQL; on the case's day by the fence.
+ const cancelledOn=await eventHrDay(f.unitId,'reward-unit.cancelled');expect(cancelledOn).toBe(today);
+ expect(value.all[0]).toMatchObject({status:'withdrawn',seat:null,holders:[],cancellation:{on:cancelledOn,reason,by:'Fictional snapshot operator'}});
  expect(value.coverage.size).toBe(0);expect((await rewardConfigurationListView(f.ctx,[f.b.companyId],{stage:'draft'})).units).toEqual([]);
 },60000);
 

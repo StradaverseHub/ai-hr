@@ -39,6 +39,7 @@ import {
 import { sweepDueMovements } from '../core/movement-apply';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import * as schema from '../db/schema';
+import { eventHrDay } from './helpers/database-hr-day';
 
 let b: Base;
 beforeAll(async () => {
@@ -151,7 +152,9 @@ describe('recording a movement', () => {
     const mv = hist.find((r) => r.kind === 'transfer')!;
     expect(mv.status).toBe('pending');
     expect(mv.effectiveDate).toBe(FUTURE);
-    expect(mv.entryDate).toBe(TODAY); // captured automatically, not chosen
+    // Captured automatically, not chosen: the Kuala Lumpur day of the scheduled event's occurred_at (PostgreSQL's
+    // now()), converted by PostgreSQL — not the module's TODAY, which is a day behind it past Kuala Lumpur midnight.
+    expect(mv.entryDate).toBe(await eventHrDay(employmentId, 'employment.movement.scheduled'));
     expect(mv.remarks).toBe('Moves next month');
   });
 

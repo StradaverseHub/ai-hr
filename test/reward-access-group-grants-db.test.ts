@@ -18,7 +18,7 @@
  *    platform group-wide HR Admins are not listed;
  *  - tenant isolation: another tenant's people and grants are never read or written. */
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {and,eq,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
@@ -26,13 +26,17 @@ import {hireEmployee} from '../core/org';
 import {RewardAccessUserError,saveRewardAccessUser} from '../packs/rewards/access-users';
 import {rewardGroupGrantEntry} from '../packs/rewards/group-roles';
 import {rewardNavigation} from '../packs/rewards/access-policy';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 
-const today=todayInKualaLumpur();
-const shift=(days:number)=>{const d=new Date(`${today}T00:00:00Z`);d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
+// One database HR day per case (test/helpers/database-hr-day.ts): the group-grant writers default valid_from to
+// PostgreSQL's own day and judge start and end dates against it, so the case's day is the database's.
+const hrDay=createDatabaseHrDay({pinNode:false,longestCaseMs:120_000});
+let today:string;
+const shift=(days:number)=>hrDay.day(days);
 let b:Base;
 beforeAll(migrateTestDb,600_000);afterAll(closeAll);
+beforeEach(async context=>{today=await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 beforeEach(async()=>{await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');});
 
 type Actor=SessionContext&{userId:string;personId:string};

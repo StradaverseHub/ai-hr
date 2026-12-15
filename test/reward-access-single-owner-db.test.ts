@@ -13,18 +13,22 @@
  *  - the quarterly review: only Group Rewards marks the list reviewed; the last review is read back with one Activity row;
  *  - tenant isolation: another tenant's Group Rewards neither sees nor decides this tenant's rows. */
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import {hireEmployee} from '../core/org';
 import {RewardAccessUserError,markRewardAccessReviewed,rewardAccessOwnerState,saveRewardAccessUser} from '../packs/rewards/access-users';
 import {rewardGroupGrantEntry} from '../packs/rewards/group-roles';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 
-const today=todayInKualaLumpur();
+// One database HR day per case (test/helpers/database-hr-day.ts): app.reward_access_review_mark stamps reviewedOn with
+// PostgreSQL's own day, so a Node day read at module load, or a case over Kuala Lumpur midnight, named another day.
+const hrDay=createDatabaseHrDay({pinNode:false});
+let today:string;
 let b:Base,other:string;
 beforeAll(migrateTestDb,600_000);afterAll(closeAll);
+beforeEach(async context=>{today=await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 beforeEach(async()=>{
  await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');
  const [c]=await owner.db.execute<{id:string}>(sql`insert into company(tenant_id,legal_name) values(${b.tenantId}::uuid,'Fictional second company') returning id::text as id`);other=c.id;

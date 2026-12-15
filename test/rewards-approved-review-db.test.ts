@@ -4,7 +4,7 @@ import {hireEmployee,setEmploymentGrade} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {createBatch,rewardPayrollProvenance} from '../packs/payroll/service';
 import {createApprovedRewardUnit as createRewardUnit,setupCompanyStructureFixture} from './rewards-setup-fixture';
-import {beforeAll,beforeEach,afterAll,describe,it,expect} from 'vitest';
+import {beforeAll,beforeEach,afterAll,afterEach,describe,it,expect} from 'vitest';
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
@@ -18,9 +18,13 @@ import {emptyFacts,emptyRecommendation} from '../packs/rewards/model';
 import {generateRewardAdvisor,saveRewardAdvisorSettings} from '../packs/rewards/advisor';
 import {defaultAdvisorSettings} from '../packs/rewards/advisor-model';
 import {rewardRulesForReview} from '../packs/rewards/applied-rules';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
-const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
+import {createDatabaseHrDay} from './helpers/database-hr-day';
+// One database HR day per case (test/helpers/database-hr-day.ts): SQL judges a one-day personal page grant and dated
+// seats against its own Kuala Lumpur day, so the case's day is the database's and no case runs over its midnight.
+const hrDay=createDatabaseHrDay({pinNode:false,longestCaseMs:120_000});
+let today:string,year:number;
+beforeEach(async context=>{today=await hrDay.pin(context);year=Number(today.slice(0,4));},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 /** Same installed-ownership projector as restricted-owner-release-upgrade, always rolled back here.
  * Only migrator-owned objects move; purpose-owned definers and their exact ACLs stay intact. */
 const HISTORY_INSTALLED_OWNERSHIP=`DO $project$

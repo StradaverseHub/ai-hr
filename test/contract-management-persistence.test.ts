@@ -13,6 +13,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import type {LetterDocument} from '../lib/letter-model';
 import {withTenant,type SessionContext} from '../db/client';
 import {closeAll,migrateTestDb,resetDb,seedBase,setModule,entitledCtx,createAppUser,owner,type Base} from './harness';
+import {stampedHrDay} from './helpers/database-hr-day';
 import * as S from '../db/schema';
 import {contractConfigurationDirectory,contractConfigurationWorkflows,contractDirectory,contractNavigationAccess,contractInbox,reconcileContractSource,contractCompanies,canConfigureContractWorkflows,setupContractManagement,contractWorkflowWorkspace,assignContractRole,captureContractRetirementEvidence,saveContractTemplate,publishContractTemplate,saveContractWorkflow,saveContractConfiguration,contractSettings,intakeContract,previewContractIntake,contractCase,contractCases,submitContractDecision,confirmContractDecision,decideContractApproval,acceptContract,retryContractRecords,amendContractEnd,contractLetterEditor,releaseContractLetter,handoffContract,sweepContractManagement} from '../packs/contracts/service';
 let b:Base,admin:SessionContext;
@@ -139,7 +140,9 @@ describe('isolated Contract Staff native custody',()=>{
   expect(file.id).toBeTruthy();
   const exits=await owner.db.execute<{data:{contractSourceLetter:unknown;facts:{lastDay:string;noticeDate:string}}}>(sql`select data from lc_v9_case where tenant_id=${b.tenantId}::uuid and data->>'contractSourceCaseId'=${f.caseId}`);
   expect(exits).toHaveLength(1);expect(exits[0].data.contractSourceLetter).toEqual({documentId:letter.id,employeeDocumentId:file.id,hash:letter.hash});
-  expect(exits[0].data.facts).toMatchObject({lastDay:ending.record.term.endOn,noticeDate:today});
+  // Notice date is the Kuala Lumpur day of the letter's database release stamp (contract_document.released_at=now()).
+  const releasedOn=await stampedHrDay(sql`select released_at from contract_document where id=${letter.id}::uuid`);
+  expect(exits[0].data.facts).toMatchObject({lastDay:ending.record.term.endOn,noticeDate:releasedOn});
   const messages=await owner.db.execute<{source_event_id:string}>(sql`select source_event_id from contract_message where case_id=${f.caseId}::uuid and recipient_user_id=${f.subject.ctx.userId}::uuid and occurrence_key like 'letter-released:%' and source_event_id is not null`);
   expect(messages).toHaveLength(1);
   await setModule(b.tenantId,'notifications','active');

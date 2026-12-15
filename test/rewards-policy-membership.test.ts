@@ -1,6 +1,6 @@
 /** Actual effective People assignments, never catalogue ownership/availability, decide future Rewards pairs. */
 import {randomUUID} from 'node:crypto';
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {and,eq,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
@@ -8,9 +8,13 @@ import {hireEmployee} from '../core/org';
 import {defaultPolicy,rewardPolicyMemberships,saveRewardPolicyGroup} from '../packs/rewards/service';
 import {REWARD_POLICY_GRADES} from '../packs/rewards/policy-grid-validation';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
-const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
+import {createDatabaseHrDay} from './helpers/database-hr-day';
+// One database HR day per case (test/helpers/database-hr-day.ts): membership is judged by PostgreSQL's own Kuala Lumpur day,
+// so an assignment ending "tomorrow" must still be current when it is read; no case runs over that midnight.
+const hrDay=createDatabaseHrDay({pinNode:false});
+let today:string,year:number;
+beforeEach(async context=>{today=await hrDay.pin(context);year=Number(today.slice(0,4));},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 let base:Base,admin:SessionContext,otherCompany:string,globalUnit:string,localUnit:string;
 beforeAll(async()=>{
  await migrateTestDb();
