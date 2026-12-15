@@ -22,7 +22,10 @@
  *  6b. Its expired cause reads from a durable watermark (PR 515 review round 2, item 2): a mandate expired six days ago
  *     after a ten-day outage is still swept; the watermark moves (to an hour before the pass) only after a page with
  *     room, never after a full one; a mandate that expired since is read, one before it never again; the application
- *     role cannot read it.
+ *     role cannot read it. The timeouts the hour's slack would need are printed (WATERMARK_SLACK_TIMEOUTS) and no role
+ *     sets one (PR 515 review, round 3, item 5).
+ *  6c. The grantor's stop of a run woken by its committed last card completes it, and still declines any other prepared
+ *     card of the run (PR 515 review, round 3, item 4).
  *  7. One active helper per person per agent: a second unrevoked mandate is refused by the index, and a grant revokes
  *     the grantor's previous one, whose open runs end.
  *  8. agent_skill_planning: the spend root is a running run of the caller's tenant whose grantor is the caller; the
@@ -33,6 +36,7 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import {hireEmployee} from '../core/org';
 import {revokeMandate,setMandateStopSwitch} from '../core/mandates/mandates';
+import {cancelAgentRun} from '../core/agent-run';
 import {AGENT_RUN_KIND,enableAgentSkill,ensureAgentPrincipal,installAgentRunKind,seedAgent} from './helpers/agent-run-fixture';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 
@@ -585,6 +589,40 @@ describe('ended mandates end their open runs',()=>{
    where id=${swept}::uuid`);
   expect(await runs([sweptRun])).toEqual([ENDED]);
   expect(await closeEnded(500)).toEqual([]);
+  // The hour assumes a transaction that found a mandate valid (an admission, a finish about to wait) commits within it.
+  // No migration bounds that (no role sets a statement, idle-in-transaction or transaction timeout): the values here,
+  // for the ADR's record (PR 515 review, round 3, item 5).
+  const TIMEOUTS=`select jsonb_build_object('role',current_user,'statement',current_setting('statement_timeout'),
+   'idleInTransaction',current_setting('idle_in_transaction_session_timeout'),'transaction',current_setting('transaction_timeout',true),
+   'server',current_setting('server_version')) as v`;
+  const asApp=await call<Record<string,unknown>>(ivy.ctx,sql.raw(TIMEOUTS));
+  const [asOwnerSession]=await owner.client.unsafe<{v:Record<string,unknown>}[]>(TIMEOUTS);
+  const roles=await owner.client<{role:string;config:string[]}[]>`select rolname::text as role,coalesce(rolconfig,'{}'::text[]) as config
+   from pg_roles where rolname in ('ai_hr_app','ai_hr_owner') order by 1`;
+  console.log('WATERMARK_SLACK_TIMEOUTS '+JSON.stringify({app:asApp,owner:asOwnerSession.v,roles}));
+  expect(asApp.statement).toEqual(expect.any(String));
+  expect(roles.flatMap(r=>r.config).filter(c=>/^(statement|idle_in_transaction_session|transaction)_timeout=/.test(c))).toEqual([]);
+ });
+});
+
+describe('the grantor\'s stop (9540\'s restated cancel)',()=>{
+ it('completes a run woken by its committed last card, and still declines any other prepared card of the run: no open card is left (PR 515 round 3, item 4)',async()=>{
+  const who=await login(w,'Fictional Stop Two Cards Grantor');
+  const mandateId=await grant(w,who);
+  const {runId,cardId}=await waitingRun(w,who,mandateId);
+  // Another prepared card of the run, written by the owner. Phase 0's fixed planner prepares one card per run, so only a
+  // planner that prepares more could leave one; the stop must still leave no card open.
+  const other=await insertCard(w,who,runId,mandateId);
+  // The card the run waits on committed by its grantor, written by the owner as a confirm writes it: the run wakes.
+  await asOwner(w.base.tenantId,tx=>tx`update app.ai_change_review set state='committed',closed_at=clock_timestamp(),decided_at=clock_timestamp(),
+   decided_by_user_id=${who.userId}::uuid,decided_as='starter',receipt_kind='leave_request_submitted',receipt_target_id=gen_random_uuid(),
+   confirm_key=gen_random_uuid() where id=${cardId}::uuid`);
+  expect(await runs([runId])).toEqual([{state:'awaiting_human',reason:null,finished:false,waiting:cardId,resume:true}]);
+  expect(await cancelAgentRun(who.ctx,runId)).toEqual({state:'completed',changed:true,cancelRequested:true});
+  expect(await runs([runId])).toEqual([{state:'completed',reason:null,finished:true,waiting:null,resume:false}]);
+  expect(await card(cardId)).toMatchObject({state:'committed',closed:true});
+  expect(await card(other)).toMatchObject({state:'declined',closed_reason:null,closed:true,decided_by_user_id:who.userId,decided_as:'starter',
+   pending:0,approvers:['stale']});
  });
 });
 

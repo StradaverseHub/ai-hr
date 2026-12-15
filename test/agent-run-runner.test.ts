@@ -38,7 +38,9 @@
  * 16. Resume back-off: a failing row is put back (1, 2, 4 ... minutes, at most an hour), a run whose grantor has no
  *     session ends refused (grantor_unavailable) with its summary, and sixty such runs never starve a good one.
  * 17. A stop the next claim sees first, or a finish retried after a busy close: every prepared card of the run is
- *     declined at its finish; a card of a stopped run is refused at confirm even before that.
+ *     declined at its finish; a card of a stopped run is refused at confirm even before that. PR 515 review, round 3:
+ *     a helper stopped during its step whose finish was busy ends at the retry with its card, both mandate_ended; a
+ *     card that ends while the finish is about to wait on it makes the finish answer busy, so its wake is never lost.
  * 18. Each read and preview tied by its input answers for the company A employment it names: A's pending figure
  *     leaves out company B's pending request, and no balance carries B's days (a fixture per such contract).
  * Slice S7 (ADR 2026-12-14, S7 addendum, sections 1 and 2): every run is admitted with its goal (written as the start
@@ -61,6 +63,7 @@ import type {BulkJobHandler,BulkJobUnit} from '../core/bulk-job-worker';
 import {erasePersonPii} from '../core/pdpa';
 import {toolByName,type ToolContract} from '../core/tool-contract';
 import {confirmContractChange} from '../core/checkpoint/contract-path';
+import {closeChangeReviewTx} from '../core/checkpoint/record';
 import {
  AGENTS,AgentGrantError,AgentRunAdmissionError,RAW_ID_PATTERN,admitAgentRun,agentRunHandler,cancelAgentRun,createAgent,grantAgentMandate,narrowedContext,
  retireAgent,runAgentResumeTick,subjectDeclaration,type AgentPlanner,type AgentResumeDue,type PlannerDecision,type PlannerInput,type StoredGoal,
@@ -901,6 +904,99 @@ describe('the grantor stops a run (runner review item 5)',()=>{
   expect(cards).toHaveLength(1);
   expect(cards[0]).toMatchObject({state:'declined',decided_by_user_id:emp.userId});
   expect(await outcomeKinds(admitted.runId)).toEqual(['stopped']);
+ });
+ it('a helper stopped during its step, whose finish found its card busy (55P03) and was retried: the retry ends the run and its card mandate_ended (PR 515 round 3, item 1)',async()=>{
+  const mandateId=await mandateFor(emp),day=nextDay(),p=planner([runIt('leave.apply',applyFor(emp,day))]);
+  const admitted=await admit(emp,mandateId,p);
+  let phase=0,release:()=>void=()=>undefined,holder:Promise<unknown>=Promise.resolve();
+  const inner=agentRunHandler(p);
+  const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit)=>inner.finalize!(ctx,job,{...unit,
+   async fenceTx(tx:Tx){
+    const at=await changeStep(admitted.runId);
+    if(at.run==='running'&&at.step==='done'&&at.answer==='ask_me'){
+     if(phase===0){
+      // The step has recorded its card and the run's finish is next: the stop switch goes on (it changes no row the
+      // step holds), and the card is held as a confirm holds it, so the finish answers busy and rolls back.
+      phase=1;
+      await setMandateStopSwitch(group,true,{reason:'Fictional stop while a step ran'});
+      const [card]=await reviewsOf(admitted.runId);
+      const released=new Promise<void>(resolve=>{release=resolve;});
+      let held:()=>void=()=>undefined;
+      const locked=new Promise<void>(resolve=>{held=resolve;});
+      holder=owner.client.begin(async lock=>{
+       await lock`select id from app.ai_change_review where id=${card.id}::uuid for update`;
+       held();
+       await released;
+      });
+      await locked;
+     }else if(phase===1){
+      // The unit runs again: the card is free (the holder ends without a change), and the claim reads the stop.
+      phase=2;release();await holder;
+     }
+    }
+    await unit.fenceTx(tx);
+   }})});
+  try{
+   expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
+  }finally{
+   release();await holder;
+   await setMandateStopSwitch(group,false,{reason:'Fictional resume after the test'});
+  }
+  expect(phase).toBe(2);
+  // The retry's claim is refused (ai_stopped) with the card still prepared: the run goes to wait on it, and the finish
+  // ends both as a waiting run ends, never the run alone for the raw reason with its card left open.
+  expect(await runRow(admitted.runId)).toMatchObject({state:'refused',outcome_reason:'mandate_ended',waiting_review_id:null,resume_after:null});
+  const cards=await reviewsOf(admitted.runId);
+  expect(cards).toHaveLength(1);
+  expect(cards[0]).toMatchObject({state:'refused',closed_reason:'mandate_ended',decided_by_user_id:null});
+  expect(await outcomeKinds(admitted.runId)).toEqual(['refused']);
+  expect(await outcomeKinds(cards[0].id)).toEqual(['prepared']);
+ });
+ it('a card that ends while its run\'s finish is about to wait on it: the finish answers busy and the retry reads how it ended, so the wake is never lost (PR 515 round 3, item 2)',async()=>{
+  const mandateId=await mandateFor(emp),day=nextDay(),p=planner([runIt('leave.apply',applyFor(emp,day))]);
+  const admitted=await admit(emp,mandateId,p);
+  let phase=0,release:()=>void=()=>undefined,holder:Promise<unknown>=Promise.resolve(),declined:unknown=null;
+  const inner=agentRunHandler(p);
+  const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit)=>inner.finalize!(ctx,job,{...unit,
+   async fenceTx(tx:Tx){
+    const at=await changeStep(admitted.runId);
+    if(at.run==='running'&&at.step==='done'&&at.answer==='ask_me'){
+     if(phase===0){
+      // The run's finish is next: the grantor's "Don't do it" on the card, through the checkpoint's own close, is still
+      // in flight (its transaction open, the card held and already declined in it) when the finish runs. Its wake
+      // trigger found the run running and woke nothing, so only the finish can see that the card ended.
+      phase=1;
+      const [card]=await reviewsOf(admitted.runId);
+      const released=new Promise<void>(resolve=>{release=resolve;});
+      let held:()=>void=()=>undefined;
+      const closed=new Promise<void>(resolve=>{held=resolve;});
+      holder=withTenant(emp.ctx,async decide=>{
+       declined=await closeChangeReviewTx(decide,card.id,'declined',null);
+       held();
+       await released;
+      });
+      // A decline that fails fails the unit here, never a wait that does not end.
+      await Promise.race([closed,holder]);
+     }else if(phase===1){
+      // The unit runs again after the busy finish: the decline commits first.
+      phase=2;release();await holder;
+     }
+    }
+    await unit.fenceTx(tx);
+   }})});
+  try{
+   expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
+  }finally{release();await holder;}
+  expect(declined).toMatchObject({changed:true});
+  expect(phase).toBe(2);
+  // The retry read the declined card and ended the run by it at once (the planner, asked again, finished): never a run
+  // left waiting on an ended card with no wake.
+  expect(await runRow(admitted.runId)).toMatchObject({state:'completed',outcome_reason:'declined',waiting_review_id:null,resume_after:null});
+  expect(p.inputs.at(-1)?.resumed).toMatchObject({state:'declined'});
+  const cards=await reviewsOf(admitted.runId);
+  expect(cards).toHaveLength(1);
+  expect(cards[0]).toMatchObject({state:'declined',decided_by_user_id:emp.userId});
+  expect(await outcomeKinds(admitted.runId)).toEqual(['done']);
  });
  it('a card of a stopped run is refused at confirm, even before the run\'s finish declines it (follow-up item 2)',async()=>{
   const mandateId=await mandateFor(emp),day=nextDay(),before=await leaveRequests(),p=planner([runIt('leave.apply',applyFor(emp,day))]);

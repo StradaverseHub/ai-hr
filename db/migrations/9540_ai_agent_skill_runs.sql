@@ -32,8 +32,11 @@
 --   Waiting and stopping     app.ai_agent_run_finish and app.ai_agent_run_cancel, restated from 9520 (PR 515 review, round
 --                            2). A run about to wait on its card re-checks its mandate and agent under their rows: when the
 --                            mandate or the agent ended while its step ran (the triggers above saw it running and left it),
---                            it ends refused mandate_ended at once and its prepared card closes the same way. The grantor's
---                            stop of a run whose card has already committed completes the run instead of cancelling it.
+--                            it ends refused mandate_ended at once and its prepared card closes the same way. The card it
+--                            would wait on is held while the finish reads it (round 3), so a decision on the card in flight
+--                            answers busy rather than lose the run's wake. The grantor's stop of a run whose last card has
+--                            already committed completes the run instead of cancelling it; either way no prepared card of
+--                            the run is left open.
 --   One active helper        per person per agent: older duplicates are revoked (the newest is kept), a partial unique
 --                            index holds it, and app.ai_agent_mandate_grant (restated from 9520) revokes the grantor's
 --                            previous mandate for the agent before it writes the new one.
@@ -41,13 +44,14 @@
 --                            tenant, in state running, whose grantor is the caller. Five functions are restated, each from
 --                            its latest body with that one addition, keeping its owner, security, search path and grants.
 --
--- Locks. Ending a mandate's runs locks their prepared cards first (a confirm holds its card, NOWAIT, then wakes its run),
--- then ends the runs (so the cards' wake trigger finds no waiting run), then closes the cards. Revocation and retirement
--- already hold the mandate or the agent row, so a step in flight (which holds both FOR SHARE) finishes first. The finish
--- holds the run row, then takes the agent row then the mandate row FOR SHARE (9520's order), then the run's prepared cards
--- NOWAIT. A grant takes the agent FOR SHARE (9520), then a lock per grantor and agent, then revokes the previous mandate.
--- The resume tick's statement moves the expiry watermark last. The readers take no row lock and nothing here takes the
--- Access configuration lock.
+-- Locks. Ending a mandate's runs locks their prepared cards first (a confirm holds its card, NOWAIT, then wakes its
+-- run), then ends the runs (so the cards' wake trigger finds no waiting run), then closes the cards. Revocation and
+-- retirement already hold the mandate or the agent row, so a step in flight (which holds both FOR SHARE) finishes
+-- first. The finish holds the run row, then takes the agent row then the mandate row FOR SHARE (9520's order), then the
+-- card it would wait on FOR SHARE NOWAIT and, to end the run, the run's prepared cards FOR UPDATE NOWAIT. A grant takes
+-- the agent FOR SHARE (9520), then a lock per grantor and agent, then revokes the previous mandate. The resume tick's
+-- statement moves the expiry watermark last. The readers take no row lock and nothing here takes the Access
+-- configuration lock.
 --
 -- Errors: 42501 not yours, not admitted or not in that state; 22023 malformed.
 
@@ -255,16 +259,18 @@ CREATE INDEX ai_agent_run_open ON app.ai_agent_run(tenant_id,mandate_id,created_
 CREATE INDEX teras_mandate_agent_skill_expiry ON public.teras_mandate(valid_until) WHERE revoked_at IS NULL AND job_type='agent_skill';
 --> statement-breakpoint
 -- How far app.ai_agent_run_close_ended has swept the expired agent-skill mandates (PR 515 review, round 2, item 2): no
--- unrevoked agent-skill mandate that expired at or before swept_until has an open run that waits on no ended card, and none
--- can get one, because a run is admitted, and starts to wait (app.ai_agent_run_finish below), only in a transaction that
--- has just found its mandate valid. The statement moves it only after a pass whose page held every due run, and only to an
--- hour before that pass, so a transaction that found a mandate valid just before it expired has committed long before the
--- mandate leaves the range. A fixed window (expired in the last few days) would not do: a proposed run whose job ended
--- without its settle (the kernel stops retrying a settle) and a waiting run whose card no retention pass has expired have no
--- other way to end, so a tick that had not run for that long would leave them open for good. The watermark is durable: after
--- any pause the next pass resumes from the last complete one. One row, from the start of time ('-infinity': the first pass
--- reads every expired mandate once). Forced row security and no grant: only the owner's own session (the resume tick)
--- reads it and moves it.
+-- unrevoked agent-skill mandate that expired at or before swept_until has an open run that waits on no ended card, and
+-- none can get one, because a run is admitted, and starts to wait (app.ai_agent_run_finish below), only in a
+-- transaction that has just found its mandate valid. The statement moves it only after a pass whose page held every due
+-- run, and only to an hour before that pass, so a transaction that found a mandate valid just before it expired has
+-- committed long before the mandate leaves the range. That assumes such a transaction commits within the hour, and
+-- nothing enforces it: no role here sets a statement, idle-in-transaction or transaction timeout, so PostgreSQL's
+-- default (none) applies (PR 515 review, round 3, item 5; the ADR records the values). A fixed window (expired in the
+-- last few days) would not do: a proposed run whose job ended without its settle (the kernel stops retrying a settle)
+-- and a waiting run whose card no retention pass has expired have no other way to end, so a tick that had not run for
+-- that long would leave them open for good. The watermark is durable: after any pause the next pass resumes from the
+-- last complete one. One row, from the start of time ('-infinity': the first pass reads every expired mandate once).
+-- Forced row security and no grant: only the owner's own session (the resume tick) reads it and moves it.
 CREATE TABLE app.ai_agent_run_expiry_sweep (
  id boolean PRIMARY KEY DEFAULT true CHECK(id),
  swept_until timestamptz NOT NULL
@@ -461,7 +467,13 @@ REVOKE ALL ON FUNCTION app.ai_agent_run_close_ended(integer) FROM PUBLIC,ai_hr_a
 -- (app._ai_agent_run_end_mandate_ended, the same code), and the answer is {state 'refused', reason 'mandate_ended',
 -- changed true}, so the runner writes that summary. The run's prepared cards are taken NOWAIT first: a card being
 -- confirmed answers busy (55P03) and the unit retries the finish. A card that has already ended wakes the run at once, as
--- before, and the resume tick ends it by that card.
+-- before, and the resume tick ends it by that card. A retried unit whose claim is refused with the card still prepared
+-- comes back here to wait on it (core/agent-run/runner.ts), so it ends the same way (PR 515 review, round 3, item 1).
+-- The card it would wait on is taken FOR SHARE NOWAIT before anything reads it (round 3, item 2; 9520 read it unlocked):
+-- a confirm, a decline or an approver's decision in flight holds the card, and the card's wake trigger finds this run
+-- still running and wakes nothing, so a finish that read the card as still prepared would leave the run waiting with no
+-- wake. Held, the finish answers busy (55P03) and the unit's retry reads the card as that decision left it; taken first,
+-- the decision answers busy instead, and its wake then finds the run waiting.
 CREATE OR REPLACE FUNCTION app.ai_agent_run_finish(p_run uuid,p_state text,p_reason text,p_review uuid) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();r app.ai_agent_run%ROWTYPE;
@@ -491,6 +503,7 @@ BEGIN
  IF p_state='awaiting_human' THEN
   PERFORM 1 FROM app.ai_agent WHERE tenant_id=t AND id=r.agent_id FOR SHARE;
   PERFORM 1 FROM public.teras_mandate WHERE tenant_id=t AND id=r.mandate_id FOR SHARE;
+  PERFORM 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.id=p_review FOR SHARE NOWAIT;
   IF app._ai_agent_run_refusal(r)<>'' THEN
    PERFORM 1 FROM app.ai_change_review c WHERE c.tenant_id=t AND c.run_id=r.id AND c.run_kind='mandate' AND c.state='prepared'
     ORDER BY c.id FOR UPDATE NOWAIT;
@@ -520,8 +533,12 @@ GRANT EXECUTE ON FUNCTION app.ai_agent_run_finish(uuid,text,text,uuid) TO ai_hr_
 -- made, for example the leave request sent) is not cancelled. The stop only ends any further step: the run completes at
 -- once, as the resume tick would have ended it by that card, the card and its receipt kept, and Today shows it done. To
 -- take the change back the person undoes it the normal way (for leave, by cancelling the request). The stop still wins
--- over a card still prepared, or when there is none: the run ends cancelled and the card is declined. A confirm in flight
--- holds its card and then wakes the run, which this holds: the decline below then answers busy (55P03), as before.
+-- over a card still prepared, or when there is none: the run ends cancelled and the card is declined. The committed card
+-- wins only while it is the run's last card: once a later step has prepared another card, the run waits on that one, and
+-- a stop cancels the run and declines it (the coordinator's ruling as applied, PR 515 review, round 3, item 5; phase 0's
+-- fixed planner prepares one card, so it never reaches that case). Either way every prepared card of the run is declined
+-- as the grantor, so no open card is left (9520's rule; round 3, item 4). A confirm in flight holds its card and then
+-- wakes the run, which this holds: the decline below then answers busy (55P03), as before.
 CREATE OR REPLACE FUNCTION app.ai_agent_run_cancel(p_run uuid) RETURNS jsonb
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE t uuid:=app.current_tenant_id();u uuid:=app.current_user_id();r app.ai_agent_run%ROWTYPE;
@@ -543,9 +560,9 @@ BEGIN
  ELSE
   UPDATE app.ai_agent_run SET state='cancelled',outcome_reason='cancelled',cancel_requested_at=clock_timestamp(),waiting_review_id=NULL,
    resume_after=NULL,finished_at=clock_timestamp() WHERE tenant_id=t AND id=r.id RETURNING * INTO r;
-  PERFORM app.ai_change_review_close(c.id,'declined',NULL) FROM app.ai_change_review c
-  WHERE c.tenant_id=t AND c.run_id=r.id AND c.run_kind='mandate' AND c.state='prepared' ORDER BY c.id;
  END IF;
+ PERFORM app.ai_change_review_close(c.id,'declined',NULL) FROM app.ai_change_review c
+ WHERE c.tenant_id=t AND c.run_id=r.id AND c.run_kind='mandate' AND c.state='prepared' ORDER BY c.id;
  RETURN jsonb_build_object('state',r.state,'changed',true,'cancelRequested',true,'ended',true,'runId',r.id,'reason',r.outcome_reason,
   'mandateId',r.mandate_id,'companyId',r.company_id,'skillKey',r.skill_key,'stepsDone',r.steps_done,'createdAt',r.created_at,
   'finishedAt',r.finished_at,'agentIdentityId',(SELECT m.agent_identity_id FROM public.teras_mandate m WHERE m.tenant_id=t AND m.id=r.mandate_id),

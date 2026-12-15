@@ -2344,9 +2344,39 @@ What was built for S7, and where it differs from the S7 addendum above (sections
   before it expired. Forced row security and no grant: only the owner's own session reads and moves it. With 3,000
   mandates expired before the watermark and a tenant with agent skills off, the close reads within 8 buffers of the
   same close with none (`test/agent-run-9540-policy-timing.test.ts`).
+  The watermark is safe only if every transaction that found a mandate valid (an admission, a step's begin, a finish
+  about to wait) commits within that hour. Nothing enforces it (PR 515 review, round 3, item 5). No migration, deploy
+  script or bootstrap sets `statement_timeout`, `idle_in_transaction_session_timeout` or `transaction_timeout` for
+  `ai_hr_app` or `ai_hr_owner` (no `ALTER ROLE` or `ALTER DATABASE ... SET`), so PostgreSQL's default of 0 (no
+  limit) applies to all three. The web process connects with the driver's defaults. The worker connection
+  (`db/worker-connection.ts`) sets only TCP keepalives, `tcp_user_timeout` (180 s) and
+  `client_connection_check_interval` (10 s): a worker whose host is lost is closed in about 190 s, but a live worker
+  that holds a transaction open is not. PgBouncer's `query_wait_timeout` (30 s) bounds waiting for a server
+  connection, not a transaction, and its `idle_transaction_timeout` is not set (0). The only idle-in-transaction
+  bound in source is one `SET LOCAL` in `deploy/upgrade/index-expansion.mjs`. The CI database prints its values as a
+  `WATERMARK_SLACK_TIMEOUTS` line (`test/agent-run-9540-db.test.ts`, which fails if either role is given one of these
+  timeouts, so this note is revisited). The installations' values were not queried. A transaction left open past the
+  hour could leave a run the close never reads; it is then left to its job's claim, its mandate's revocation (the
+  trigger) or, for a waiting run, its card's expiry.
 - **A stop after the card committed (the phase 0 coordinator's ruling, 15 December 2026).** The committed card wins:
   the change was really made, so the run is never `cancelled`. `app.ai_agent_run_cancel` (restated in 9540) completes
   a run waiting on a committed card at once, and the runner completes a woken run whose card committed whatever stop
   it then reads (at its claim, its next planning or its finish), with the card's receipt and a `done` summary. To take
   the change back, the person undoes it the normal way (for leave, by cancelling the request). The stop still wins
-  over a card still prepared, or none: the run ends `cancelled` and the card is declined.
+  over a card still prepared, or none: the run ends `cancelled` and the card is declined. As applied (round 3,
+  item 5, the coordinator's ruling): the committed card wins only while it is the run's last card. Once a later step
+  has prepared another card, the run waits on that card, and a stop cancels the run and declines it, though the
+  earlier change was made and stays. The outcome therefore depends on whether that later step has prepared its card
+  yet, and this is intended. Phase 0's fixed planner prepares one card per run, so phase 0 cannot reach the case.
+- **PR 515 review, round 3.**
+  - *A busy finish whose retry is refused.* A run whose finish answered busy (its card held by a decision in flight)
+    is run again; if its claim is then refused (the helper revoked or retired, agent skills off, the stop switch on)
+    with its card still prepared, the runner sends it to wait on that card, and 9540's finish ends both as a waiting
+    run ends: run and card `refused` `mandate_ended`. Before, the run ended for the claim's own reason and its card
+    stayed prepared until it expired (up to 72 hours). The grantor's stop is unchanged: the finish declines the card.
+  - *No lost wake.* The finish takes the card it would wait on `FOR SHARE NOWAIT` before it reads it. A confirm, a
+    decline or an approver's decision in flight holds that card, and its wake trigger finds the run still `running`
+    and wakes nothing; reading the card unlocked (9520), the finish saw it prepared and left the run waiting with no
+    wake. Now the finish answers busy and its retry reads the card as the decision left it.
+  - *No open card after a stop.* `app.ai_agent_run_cancel` declines every prepared card of the run in both of its
+    branches, so a run completed by its committed card leaves no other card open (9520's rule).
