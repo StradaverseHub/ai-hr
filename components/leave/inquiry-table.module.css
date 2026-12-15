@@ -3,7 +3,10 @@
 .table {width:100%; min-width:1850px; table-layout:fixed; font-size:12px;}
 .table th {font-size:12px; text-transform:none; white-space:normal; overflow-wrap:normal; word-break:normal; line-height:1.35; padding:8px 6px; vertical-align:bottom;}
 .table td {padding:6px 6px; vertical-align:top;}
-.table th:first-child,.table td:first-child {width:100px; white-space:nowrap; overflow-wrap:normal; word-break:normal;}
+.table th:first-child,.table td:first-child {width:100px; overflow-wrap:normal; word-break:normal;}
+/* Employee codes never break across lines. The Employee ID heading still wraps like every other heading,
+   so a longer translation wraps inside its 100px column rather than spilling over Employee Name. */
+.table td:first-child {white-space:nowrap;}
 .table th:nth-child(2) {width:160px;}
 .table th:nth-child(3) {width:140px;}
 .table th:nth-child(4) {width:120px;}
