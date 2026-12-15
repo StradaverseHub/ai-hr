@@ -19,7 +19,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl/server', async () => {
@@ -149,6 +149,8 @@ async function hire(name: string, hiredOn: string, personId?: string) {
 }
 
 const types: Record<string, string> = {};
+/** Days of the rich employee's approved Annual request (today+14 to +15), as booked. */
+let approvedDays = 0;
 
 beforeAll(async () => {
   await migrateTestDb();
@@ -230,6 +232,7 @@ beforeAll(async () => {
   // An approved full day (admin files it — no backdating gate), a pending HALF DAY, a pending shared-group day.
   const appr = await requestLeave(adminCtx(b), { employmentId: r, leaveTypeId: types.annual, startDate: addDays(TODAY, 14), endDate: addDays(TODAY, 15), today: TODAY });
   await decideLeave(adminCtx(b), { leaveRequestId: appr.leaveRequestId, decision: 'approved' });
+  approvedDays = Number(appr.days);
   await requestLeave(adminCtx(b), { employmentId: r, leaveTypeId: types.annual, startDate: addDays(TODAY, 30), endDate: addDays(TODAY, 30), durationType: 'half_day_am', today: TODAY });
   await requestLeave(adminCtx(b), { employmentId: r, leaveTypeId: types.sg1, startDate: addDays(TODAY, 40), endDate: addDays(TODAY, 40), today: TODAY });
   // A pending request on the BORROWER: it reserves Annual Leave's balance.
@@ -349,14 +352,38 @@ describe('r397 · the batched per-type reads answer what the single reads answer
 });
 
 describe('r397 · statement budget for one My Leave load', () => {
+  // The base counts below hold while the fixture's dated rows sit inside this leave year. Two dated facts add reads,
+  // and each is added here explicitly, derived from the fixture's own dates:
+  //  · ROWS AFTER THE LEAVE YEAR. A card whose Balance includes ledger rows dated after its leave year itemises them
+  //    (balanceIncludesLater). The product reads them for every such card in ONE transaction (core/my-leave.ts
+  //    ledgerAfterCycles); the pre-r397 reference reads them once per card. The approved Annual day is such a row once
+  //    it starts after this leave year (from 18 December), for Annual and for Emergency Leave, which borrows Annual's
+  //    balance. The `laterRows` variants add a grant to Annual next year and an adjustment to Sick Leave the year
+  //    after, so this path is measured on every day: three cards, one read.
+  //  · CALENDAR YEARS. Working-day counting resolves the approved request's dates against the holiday calendar, read
+  //    per calendar year the dates span (core/calendar-window-inputs.ts: a company/holiday-group row and the holiday
+  //    rows per year, three statements for this fixture's one company and calendar period). A request across
+  //    31 December (on 17 December) spans one extra year, once per calendar pass: one pass after, two before.
+  const approved = { start: addDays(TODAY, 14), end: addDays(TODAY, 15) };
+  const extraYears = Number(approved.end.slice(0, 4)) - Number(approved.start.slice(0, 4));
+  const approvedAfterYear = approved.start > `${YEAR}-12-31`;
+  const STATEMENTS_PER_TX = 2, STATEMENTS_PER_EXTRA_YEAR = 3;
   it.each([
     // The reference path uses the current readers. Hosted parity measured 40 fewer
     // statements in both reference variants with identical data and transactions.
-    {counting:'calendar_days',beforeStatements:223,afterStatements:130,calendarReads:0},
-    {counting:'working_days',beforeStatements:241,afterStatements:139,calendarReads:2},
-  ] as const)('$counting: exact statement and transaction budgets retain batched calendar context', async budget => {
+    {counting:'calendar_days',laterRows:false,beforeStatements:223,afterStatements:130,calendarReads:0},
+    {counting:'working_days',laterRows:false,beforeStatements:241,afterStatements:139,calendarReads:2},
+    {counting:'calendar_days',laterRows:true,beforeStatements:223,afterStatements:130,calendarReads:0},
+    {counting:'working_days',laterRows:true,beforeStatements:241,afterStatements:139,calendarReads:2},
+  ] as const)('$counting, rows after the leave year added: $laterRows — exact statement and transaction budgets retain batched calendar context', async budget => {
     const [original]=await owner.db.select({counting:schema.leaveType.counting}).from(schema.leaveType).where(eq(schema.leaveType.id,types.annual));
     await owner.db.update(schema.leaveType).set({counting:budget.counting}).where(eq(schema.leaveType.id,types.annual));
+    const added: { id: string }[] = budget.laterRows
+      ? await owner.db.insert(schema.leaveLedger).values([
+          { tenantId: b.tenantId, employmentId: emps.rich.employmentId, leaveTypeId: types.annual, entryType: 'accrual', days: '1.00', effectiveOn: `${YEAR + 1}-01-01` },
+          { tenantId: b.tenantId, employmentId: emps.rich.employmentId, leaveTypeId: types.sick, entryType: 'adjustment', days: '-1.00', effectiveOn: `${YEAR + 2}-02-01` },
+        ]).returning({ id: schema.leaveLedger.id })
+      : [];
     try {
     const p = await inputs(CASES[0]);
     const before = await captureQueries(() => loadMyLeaveBefore(p));
@@ -386,10 +413,30 @@ describe('r397 · statement budget for one My Leave load', () => {
     const datedReads=(xs:string[])=>xs.filter(statement=>/from \"employment_holiday_calendar\"(?:\s|$)/.test(statement)).length;
     expect(datedReads(before.statements)).toBe(budget.calendarReads);
     expect(datedReads(after.statements)).toBe(budget.calendarReads/2);
-    expect(txCount(before.statements)).toBe(46);
-    expect(before.statements.length).toBe(budget.beforeStatements);
-    expect(txCount(after.statements), 'transactions').toBe(18);
-    expect(after.statements.length, 'statements').toBe(budget.afterStatements);
-    } finally { await owner.db.update(schema.leaveType).set({counting:original.counting}).where(eq(schema.leaveType.id,types.annual)); }
+    // Which cards itemise rows after the leave year, and what, from the fixture's own rows.
+    const annualLater = budget.laterRows || approvedAfterYear
+      ? { span: 'next', granted: budget.laterRows ? 1 : 0, booked: approvedAfterYear ? approvedDays : 0, itemised: true }
+      : null;
+    const expectedLater: Record<string, unknown> = {
+      ANNUAL: annualLater,
+      EMERG: annualLater, // borrows Annual's balance, so itemises Annual's rows
+      SICK: budget.laterRows ? { span: 'later', granted: 0, booked: 0, itemised: false } : null,
+    };
+    const laterCards = Object.values(expectedLater).filter((v) => v != null).length;
+    const cards = (after.result.dashboard?.cards ?? []) as { code: string | null; balanceIncludesLater: unknown }[];
+    for (const card of cards) expect(card.balanceIncludesLater, `${card.code}: rows after the leave year`).toEqual(expectedLater[card.code ?? ''] ?? null);
+    expect(cards.filter((card) => card.balanceIncludesLater != null)).toHaveLength(laterCards);
+    const calendarYears = budget.counting === 'working_days' ? extraYears * STATEMENTS_PER_EXTRA_YEAR : 0;
+    // Reference: one transaction per itemising card, and each calendar pass (two) pays for the extra years.
+    expect(txCount(before.statements)).toBe(46 + laterCards);
+    expect(before.statements.length).toBe(budget.beforeStatements + STATEMENTS_PER_TX * laterCards + 2 * calendarYears);
+    // Product: ONE transaction for every itemising card, however many; one calendar pass.
+    const laterRead = laterCards > 0 ? 1 : 0;
+    expect(txCount(after.statements), 'transactions').toBe(18 + laterRead);
+    expect(after.statements.length, 'statements').toBe(budget.afterStatements + STATEMENTS_PER_TX * laterRead + calendarYears);
+    } finally {
+      await owner.db.update(schema.leaveType).set({counting:original.counting}).where(eq(schema.leaveType.id,types.annual));
+      if (added.length > 0) await owner.db.delete(schema.leaveLedger).where(inArray(schema.leaveLedger.id, added.map((row) => row.id)));
+    }
   }, 60_000);
 });
