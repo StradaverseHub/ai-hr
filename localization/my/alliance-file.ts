@@ -52,10 +52,10 @@ export type AllianceKwspRow = {
   key: string; name: string; employeeCode: string; memberNumber: string; identity: string; oldIdentity: string;
   employerCents: number; employeeCents: number; wageCents: number;
 };
-/** The employee's join or leave in the contribution month, from the employment record: B with the join date, H with
- *  the leave date, or nothing. The approved plan writes B or H only; the guides' M (died), S and T are not written,
- *  so a death in the month is written H (an owner question, ADR alliance-bank-files stage 2). */
-export type AllianceEmploymentChange = {status: '' | 'B' | 'H'; date: string};
+/** The employee's join or leave in the contribution month, from the employment record, as Borang 8A reads it: B with
+ *  the join date, M with the leave date when the leaving is a death, H with the leave date for every other leaving, or
+ *  nothing. The guides' M follows the written guide (owner decision 15 December 2026); their S and T are not written. */
+export type AllianceEmploymentChange = {status: '' | 'B' | 'H' | 'M'; date: string};
 /** One employee's month for SOCSO (November 2026 layout): employer plus employee SOCSO, the SKBBK leg and the month's
  *  SOCSO wage, in sen. `wageCents` null means no run of the month recorded one (refused, never a zero). */
 export type AllianceSocsoRow = {

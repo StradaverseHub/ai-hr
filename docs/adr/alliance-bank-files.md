@@ -132,6 +132,11 @@ Guide over sample (each sample disagrees with its own guide; the guide is follow
 - EIS: a detail record is the guide's full 245 characters (the sample has 243).
 - EIS: the header is H followed by `EIS12A` in the guide's 8-character field, 9 characters in all (the sample has 7).
 
-Open for the owner: the SOCSO and EIS status is B or H only, as the plan says, so a death in the month is written H
-although both guides list M (Borang 8A already derives M); the KWSP name stays at 34 characters; bank acceptance of every
-layout is unproven until a BizSmart test upload passes.
+- SOCSO and EIS text status (owner decision, 15 December 2026, following the written guides as the plan's own rule and the
+  reporter's "latest bank specification" ask): B for a join in the month, M when the leaving in the month is a death,
+  and H for every other leaving, with that day's date. The status comes from `borang8AStatusFor` in
+  `localization/my/borang-8a.ts`, the one rule Borang 8A uses, reading the employment's termination date and type; the
+  guides' S and T are not written. The SOCSO and EIS Excel templates have no status or date column, so they carry none.
+
+Open: the KWSP name stays at 34 characters; bank acceptance of every layout is unproven until a BizSmart test upload
+passes.

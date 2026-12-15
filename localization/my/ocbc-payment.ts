@@ -185,6 +185,8 @@ async function source(tx:Tx,ctx:SessionContext,p:BankPaymentRequest){
   joinDate:allianceChanges?employmentInformationAt('joinDate',sql`${payrollBatch.payPeriod} || '-01'`,sql`${employment.joinDate}`):sql<string|null>`null`,
   hiredOn:allianceChanges?employmentInformationAt('hiredOn',sql`${payrollBatch.payPeriod} || '-01'`,sql`${employment.hiredOn}`):sql<string|null>`null`,
   terminatedOn:allianceChanges?employment.terminatedOn:sql<string|null>`null`,
+  // A death in the month is M, as Borang 8A reads it (borang8AStatusFor, the one owner of B, H and M).
+  terminationType:allianceChanges?employment.terminationType:sql<string|null>`null`,
   zakatState:allianceZakat?employeeStatutoryMy.zakatState:sql<string|null>`null`,
   homeAddress1:allianceZakat?person.permanentAddressLine1:sql<string|null>`null`,homeAddress2:allianceZakat?person.permanentAddressLine2:sql<string|null>`null`,
   homeAddress3:allianceZakat?person.permanentAddressLine3:sql<string|null>`null`,homeCity:allianceZakat?person.permanentCity:sql<string|null>`null`,
@@ -207,9 +209,10 @@ async function source(tx:Tx,ctx:SessionContext,p:BankPaymentRequest){
     kwspRows.set(r.employmentId,{key,name:r.name,employeeCode:r.code??'',memberNumber:r.epfNumber??'',identity:ic,oldIdentity:r.oldIc??'',
      employerCents:(prior?.employerCents??0)+er,employeeCents:(prior?.employeeCents??0)+ee,wageCents:cents(wage.epf,key+' EPFable wage')});
    }else if(format==='socso'||format==='eis'){
-    // The plan writes B or H only: a leave of any kind, death included, is H (Borang 8A's M is not written here).
-    const status=borang8AStatusFor({startIso:r.joinDate??r.hiredOn,stopIso:r.terminatedOn,terminationType:null},p.periodKey);
-    const change:AllianceEmploymentChange=status==='B'?{status,date:(r.joinDate??r.hiredOn)!}:status?{status:'H',date:r.terminatedOn!}:{status:'',date:''};
+    // B for a join, M for a death, H for every other leaving: Borang 8A's own rule, written as the bank's guides list it
+    // (owner decision 15 December 2026, ADR alliance-bank-files).
+    const status=borang8AStatusFor({startIso:r.joinDate??r.hiredOn,stopIso:r.terminatedOn,terminationType:r.terminationType??null},p.periodKey);
+    const change:AllianceEmploymentChange=status==='B'?{status,date:(r.joinDate??r.hiredOn)!}:status?{status,date:r.terminatedOn!}:{status:'',date:''};
     if(format==='socso'){
      const ee=cents(st?.socsoEmployee,key+' employee SOCSO'),er=cents(st?.socsoEmployer,key+' employer SOCSO'),skbbk=cents(st?.socsoSkbbk??0,key+' SKBBK');if(!ee&&!er&&!skbbk)continue;
      const wage=monthWageFor(wages,r.employmentId),prior=socsoRows.get(r.employmentId);

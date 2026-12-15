@@ -44,10 +44,11 @@ describe('Alliance statutory and Excel files through the payment owner (6b7f4edf
       permanentPostcode: '40000', phone: '012-345 6789'}).where(eq(person.id, employee.personId));
     return employee;
   }
-  async function fixture(formats: Partial<Formats>, other?: {name: string; zakatState: string | null}) {
+  async function fixture(formats: Partial<Formats>, ...others: {name: string; zakatState: string | null}[]) {
     const ctx = adminCtx(b);
     const employee = await payee(ctx, b.companyId, 'FICTIONAL ALLIANCE PAYEE', '900101011234', 'Selangor');
-    if (other) await payee(ctx, b.companyId, other.name, '900202021234', other.zakatState);
+    const more: Awaited<ReturnType<typeof payee>>[] = [];
+    for (const [i, other] of others.entries()) more.push(await payee(ctx, b.companyId, other.name, ['900202021234', '900303031234'][i], other.zakatState));
     // Joined on the 5th of this month, as the employment record (read as of the month) says.
     await owner.db.update(employment).set({joinDate: period + '-05'}).where(eq(employment.id, employee.employmentId));
     const {batchId} = await createBatch(ctx, {companyId: b.companyId, payPeriod: period}); await generatePayslips(ctx, {batchId});
@@ -62,7 +63,7 @@ describe('Alliance statutory and Excel files through the payment owner (6b7f4edf
       return {preview, requestKey, file: await ocbcBankPaymentFiles.download(ctx, {...request(formatId), expectedDigest: preview.digest, requestKey})};
     };
     const [code] = await owner.db.select({code: employment.employeeCode}).from(employment).where(eq(employment.id, employee.employmentId));
-    return {ctx, profile, request, generate, staff: (code.code ?? '').padEnd(10, ' ')};
+    return {ctx, profile, request, generate, more, staff: (code.code ?? '').padEnd(10, ' ')};
   }
   const offered = async (ctx: ReturnType<typeof adminCtx>, companyId: string, category: 'kwsp' | 'socso' | 'eis' | 'lhdn' | 'zakat') =>
     (await ocbcBankPaymentFiles.submissionOptions(ctx, {companyId, category})).accounts.map(account => account.formatId);
@@ -107,6 +108,35 @@ describe('Alliance statutory and Excel files through the payment owner (6b7f4edf
       .from(bankPaymentExport).orderBy(bankPaymentExport.createdAt, bankPaymentExport.id);
     expect(stored.map(row => [row.format, row.content !== null, row.bytes, row.type])).toEqual([
       ['my.alliance.kwsp', true, null, null], ['my.alliance.socso', true, null, null], ['my.alliance.eis', true, null, null], ['my.alliance.zakat', true, null, null]]);
+  });
+
+  // Owner decision 15 December 2026: the bank's guides list M (died); it is written when the employment's leaving in the
+  // month is a death, by Borang 8A's own rule (borang8AStatusFor). Every other leaving stays H; a join stays B.
+  it('writes M for a death in the month and H for a resignation in the SOCSO and EIS text files; the Excel templates carry no status', async () => {
+    const {ctx, profile, generate, more: [deceased, resigned]} = await fixture({socso: 'text', eis: 'text'},
+      {name: 'FICTIONAL DECEASED PAYEE', zakatState: null}, {name: 'FICTIONAL RESIGNED PAYEE', zakatState: null});
+    // Recorded as the termination movement records them, after the month's payroll was processed.
+    await owner.db.update(employment).set({terminatedOn: period + '-20', terminationType: 'death'}).where(eq(employment.id, deceased.employmentId));
+    await owner.db.update(employment).set({terminatedOn: period + '-25', terminationType: 'voluntary'}).where(eq(employment.id, resigned.employmentId));
+    const at = (line: string, start: number, end: number) => line.slice(start - 1, end - 1);
+    const details = (content: string) => content.split('\r\n').filter(line => line.startsWith('D'));
+    const socso = details(textOf((await generate('my.alliance.socso')).file)), eis = details(textOf((await generate('my.alliance.eis')).file));
+    const nameOf = (line: string) => at(line, 41, 191).trim();
+    for (const [lines, length] of [[socso, 273], [eis, 245]] as const)
+      // Sorted by name: the file's own order is by employee code, which this fixture does not fix.
+      expect(lines.map(line => [nameOf(line), at(line, 14, 26), at(line, 225, 233), at(line, 233, 234), line.length]).sort((x, y) => String(x[0]).localeCompare(String(y[0])))).toEqual([
+        ['FICTIONAL ALLIANCE PAYEE', '900101011234', '05' + mmyyyy, 'B', length],
+        ['FICTIONAL DECEASED PAYEE', '900202021234', '20' + mmyyyy, 'M', length],
+        ['FICTIONAL RESIGNED PAYEE', '900303031234', '25' + mmyyyy, 'H', length],
+      ]);
+    // The bank's SOCSO and EIS Excel templates have no status or date column: their headings end at SKBBK Amount and Amount.
+    await upsertCompanyBankProfile(ctx, {id: profile.id, companyId: b.companyId, bank: 'alliance_bank', corporateId: 'ALLIANCECORP', debitAccountNo: '142081213456789', isPrimary: true,
+      fileContactName: 'FICTIONAL OFFICER', fileContactPhone: '0326043333', alliancePaymentSettings: settings({socso: 'excel', eis: 'excel'})});
+    for (const [formatId, last] of [['my.alliance.socso_excel', 'G'], ['my.alliance.eis_excel', 'E']] as const) {
+      const sheet = XLSX.read((await generate(formatId)).file.content as Uint8Array, {type: 'array'}).Sheets.SOCSO;
+      expect([sheet[last + '8']?.v, sheet[String.fromCharCode(last.charCodeAt(0) + 1) + '8'], [9, 10, 11].map(row => String(sheet['D' + row]?.v)).sort()])
+        .toEqual([last === 'G' ? 'SKBBK Amount' : 'Amount', undefined, ['FICTIONAL ALLIANCE PAYEE', 'FICTIONAL DECEASED PAYEE', 'FICTIONAL RESIGNED PAYEE']]);
+    }
   });
 
   it('stores an Excel file as its bytes and type, replays the same bytes, and hashes the bytes as the payroll audit does', async () => {
