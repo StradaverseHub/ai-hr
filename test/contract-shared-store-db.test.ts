@@ -10,6 +10,7 @@ import {DEFAULT_CONTRACT_FLOW_SETTINGS} from '../lib/contract-case-flow';
 import type {AutomationDocumentTemplate} from '../lib/automation/document-template';
 import {hireEmployee,setEmploymentInfo} from '../core/org';
 import {listAutomationEmailTemplates,saveAutomationEmailTemplate} from '../packs/automation/service';
+import {startProbe} from './helpers/zz-stall-probe';
 import {automationEmailBodyDoc} from '../lib/automation/email';
 
 let b:Base,admin:SessionContext;
@@ -168,7 +169,9 @@ describe('bounded Contract projections',()=>{
   expect(await withTenant(viewer,tx=>tx.execute(sql`select id from contract_case where id=${caseId}::uuid`))).toEqual([]);
  });
  it('pages 1,000 employments across 70 companies with native numbers and isolates a scoped viewer',async()=>{
-  await owner.db.execute(sql`
+  const probe=await startProbe(new URL(import.meta.url).pathname.split('/').pop()!);const extra:Record<string,unknown>={};let profileUser:string|undefined;const fn0=await probe.funcTotals();let fnReads:Awaited<ReturnType<typeof probe.funcTotals>>|undefined;
+  try{
+  await probe.step('insert',()=>owner.db.execute(sql`
    with companies as (
     insert into company(tenant_id,legal_name) select ${b.tenantId}::uuid,'Contract scale company '||lpad(n::text,2,'0') from generate_series(1,70) n returning id,legal_name
    ), numbered as materialized(select id,row_number() over(order by legal_name) as n from companies), fixture as materialized(
@@ -185,23 +188,24 @@ describe('bounded Contract projections',()=>{
    )
    insert into contract_case(id,tenant_id,company_id,employment_id,term_id,number,revision,data)
    select case_id,${b.tenantId}::uuid,company_id,employment_id,term_id,'CT-2026-'||lpad(n::text,4,'0'),1,
-    jsonb_build_object('revision',1,'state','upcoming','term',jsonb_build_object('startOn','2026-01-01','endOn','2027-12-31'),'decision',NULL,'decisionDraft',NULL) from fixture`);
-  admin={...await entitledCtx(b),personId:admin.personId};
-  const first=await contractSharedPage(admin,{limit:50}),second=await contractSharedPage(admin,{limit:50,offset:50}),last=await contractSharedPage(admin,{limit:50,offset:950});
+    jsonb_build_object('revision',1,'state','upcoming','term',jsonb_build_object('startOn','2026-01-01','endOn','2027-12-31'),'decision',NULL,'decisionDraft',NULL) from fixture`));
+  fnReads=await probe.funcTotals();
+  admin=await probe.step('entitled',async()=>({...await entitledCtx(b),personId:admin.personId}));
+  const first=await probe.step('admin-page-1',()=>contractSharedPage(admin,{limit:50})),second=await probe.step('admin-page-2',()=>contractSharedPage(admin,{limit:50,offset:50})),last=await probe.step('admin-page-last',()=>contractSharedPage(admin,{limit:50,offset:950}));
   expect(first.rows).toHaveLength(50);expect(second.rows).toHaveLength(50);expect(last.rows).toHaveLength(50);
   expect(first.hasMore).toBe(true);expect(last.hasMore).toBe(false);
   expect(first.rows.map(row=>row.employeeName)).toEqual(Array.from({length:50},(_,i)=>'Contract scale employee '+String(i+1).padStart(4,'0')));
   expect(new Set([...first.rows,...second.rows].map(row=>row.employmentId)).size).toBe(100);
   expect(first.rows.every(row=>row.contractNumber===4&&!('salaryCents' in row))).toBe(true);
-  const plain=await ordinary(),roleId=randomUUID(),companyId=first.rows[0].companyId;
-  await saveContractSharedRole(admin,{id:roleId,name:'One company viewer',permissions:['view'],expectedRevision:0});
-  await saveContractSharedMember(admin,{id:randomUUID(),roleId,userId:plain.userId,companyId,businessGroupId:null,validFrom:'2020-01-01',validTo:null,revoked:false});
-  const scoped=await contractSharedPage(plain,{limit:100});
+  const plain=await probe.step('ordinary',ordinary),roleId=randomUUID(),companyId=first.rows[0].companyId;profileUser=plain.userId;
+  await probe.step('save-role',()=>saveContractSharedRole(admin,{id:roleId,name:'One company viewer',permissions:['view'],expectedRevision:0}));
+  await probe.step('save-member',()=>saveContractSharedMember(admin,{id:randomUUID(),roleId,userId:plain.userId,companyId,businessGroupId:null,validFrom:'2020-01-01',validTo:null,revoked:false}));
+  const scoped=await probe.step('scoped-page',()=>contractSharedPage(plain,{limit:100}));
   expect(scoped.rows).toHaveLength(15);expect(scoped.rows.every(row=>row.companyId===companyId)).toBe(true);
-  const detail=await contractSharedContext(plain,scoped.rows[0].id);
+  const detail=await probe.step('scoped-context',()=>contractSharedContext(plain,scoped.rows[0].id));
   expect(detail.source).not.toHaveProperty('salaryCents');expect(detail.source).not.toHaveProperty('allowanceCents');
-  await expect(contractSharedContext(plain,first.rows[1].id)).rejects.toMatchObject({code:'forbidden'});
-  await expect(withTenant(plain,tx=>tx.execute(sql`select data from contract_shared_case limit 1`))).rejects.toThrow();
+  await probe.step('forbidden-context',()=>expect(contractSharedContext(plain,first.rows[1].id)).rejects.toMatchObject({code:'forbidden'}));
+  await probe.step('direct-read',()=>expect(withTenant(plain,tx=>tx.execute(sql`select data from contract_shared_case limit 1`))).rejects.toThrow());
   const snapshot=async()=>[...await owner.db.execute<{counts:unknown}>(sql`select jsonb_build_array(
    (select count(*) from domain_event where tenant_id=${b.tenantId}::uuid),
    (select count(*) from automation_run where tenant_id=${b.tenantId}::uuid),
@@ -209,11 +213,17 @@ describe('bounded Contract projections',()=>{
    (select count(*) from personnel_posting where tenant_id=${b.tenantId}::uuid),
    (select count(*) from contract_shared_case where tenant_id=${b.tenantId}::uuid),
    (select count(*) from contract_shared_letter where tenant_id=${b.tenantId}::uuid)) as counts`)][0].counts;
-  const before=await snapshot();
+  const before=await probe.step('snapshot-1',snapshot);
   const workflow:AutomationWorkflow={id:randomUUID(),module:'contract_staff',name:'Test Contract preview',description:'',status:'live',required:false,trigger:{event:'decisionSubmitted',days:0,workdays:false,repeat:false},skipWhen:'never',conditions:[{field:'decision',op:'is',values:['Renew']}],steps:[{id:randomUUID(),type:'requestApproval',conditions:[],to:[],cc:[],params:{layers:[{id:randomUUID(),name:'CEO',pick:'any',approver:{kind:'person',userId:admin.userId}}]}}]};
-  const preview=await dryRunContractWorkflow(admin,{caseId:first.rows[0].id,workflow,event:{decision:'Renew',payChanges:'No',termMonths:'6'}});
+  const preview=await probe.step('dry-run',()=>dryRunContractWorkflow(admin,{caseId:first.rows[0].id,workflow,event:{decision:'Renew',payChanges:'No',termMonths:'6'}}));
   expect(preview.run.wouldRun).toBe(true);expect(preview.run.steps[0].to).toEqual(['CEO: Fictional Contract administrator']);
-  expect(preview.run.sends).toBe(false);expect(await snapshot()).toEqual(before);
-  await expect(dryRunContractWorkflow(plain,{caseId:scoped.rows[0].id,workflow,event:{decision:'Renew'}})).rejects.toThrow();
- });
+  expect(preview.run.sends).toBe(false);expect(await probe.step('snapshot-2',snapshot)).toEqual(before);
+  await probe.step('dry-run-refused',()=>expect(dryRunContractWorkflow(plain,{caseId:scoped.rows[0].id,workflow,event:{decision:'Renew'}})).rejects.toThrow());
+  }catch(error){extra.error=String(error).slice(0,400);throw error;}
+  finally{
+   try{await new Promise(r=>setTimeout(r,11_000));const fnEnd=await probe.funcTotals();extra.fnInsert=probe.funcDelta(fn0,fnReads??fnEnd);if(fnReads)extra.fnReads=probe.funcDelta(fnReads,fnEnd);}catch(error){extra.fnError=String(error).slice(0,200);}
+   try{if(profileUser)extra.scopedProfile=await probe.profile(b.tenantId,profileUser,100,0);}catch(error){extra.profileError=String(error).slice(0,200);}
+   await probe.finish(extra);
+  }
+ },150_000);
 });
