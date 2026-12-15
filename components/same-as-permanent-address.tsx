@@ -39,7 +39,6 @@ export function SameAsPermanentAddress({
   const t = useTranslations();
   const [checked, setChecked] = useState(false);
   const checkedRef = useRef(false);
-  const viaRef = useRef<HTMLInputElement | null>(null);
 
   const permEl = (s: string) => document.getElementById(`perm-${s}`) as (HTMLInputElement | HTMLSelectElement) | null;
   const corrEl = (s: string) => document.getElementById(`corr-${s}`) as (HTMLInputElement | HTMLSelectElement) | null;
@@ -52,14 +51,9 @@ export function SameAsPermanentAddress({
     }
   };
 
-  const setVia = (on: boolean) => {
-    if (viaRef.current) viaRef.current.value = on ? 'copy-permanent' : '';
-  };
-
   const onToggle = (next: boolean) => {
     setChecked(next);
     checkedRef.current = next;
-    setVia(next);
     if (next) copyAll();
   };
 
@@ -88,7 +82,6 @@ export function SameAsPermanentAddress({
           if (checkedRef.current) {
             checkedRef.current = false;
             setChecked(false);
-            setVia(false);
           }
         };
         c.addEventListener('input', fn);
@@ -111,7 +104,11 @@ export function SameAsPermanentAddress({
 
   return (
     <label className={className ?? 'flex items-center gap-2 text-sm text-foreground'}>
-      <input type="hidden" name={viaInputName} ref={viaRef} defaultValue="" />
+      {/* The marker is RENDERED FROM STATE, never written through a ref. For a hidden input `.value =`
+          writes the value attribute, and the re-render `setChecked` schedules resets that attribute to the
+          `defaultValue` prop — so the imperative write was wiped before submit and every save posted ''.
+          Hidden inputs are exempt from React's value-without-onChange warning; readOnly states intent. */}
+      <input type="hidden" name={viaInputName} value={checked ? 'copy-permanent' : ''} readOnly />
       <input
         {...personnelInput('profile.correspondence_address.copypermanentaddress','draft')}
         checked={checked}
