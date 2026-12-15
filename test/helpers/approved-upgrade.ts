@@ -662,6 +662,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12570,when:1795495009170,tag:'9170_access_workforce_company_fast_path'},
  // 15 Dec 2026 (f9b437f4) — date first registered with PERKESO: one nullable date on employee_statutory_my.
  {idx:12610,when:1795495009210,tag:'9210_perkeso_first_registered'},
+ // 15 Dec 2026 (6b7f4edf rev 2) — Alliance Excel bank files: nullable bytes and media type on bank_payment_export.
+ {idx:12880,when:1795495009480,tag:'9480_bank_payment_export_bytes'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -754,6 +756,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9110_reward_budget_sharing':'bd9835075153e3ebf39900cc2b76f51efbb090d9a0d1edd9678c7f165c4e0b83',
  '9150_error_record':'169618f8aa6d87a2fa5343d94b7a4774f404ad870d820e049b3405ff0e4ab4f7',
  '9210_perkeso_first_registered':'6677aeb60ef4958d94f97f4aaf0b8c03bfafb43fe7af412ae9f7e0639c7c27f1',
+ '9480_bank_payment_export_bytes':'69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1221,6 +1224,8 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 6b7f4edf rev 2: an Excel bank file's bytes and media type; NULL on every generated file that predates 9480 (text content).
+ {tag:'9480_bank_payment_export_bytes',table:'bank_payment_export',columns:['content_bytes','content_type']},
  // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
  // that predates 8310 unless its person had a Data check ER mark, which the one-off backfill brings onto the list.
  // fc1ce5ce: the source a sync wrote for each changed person, and who asked for a requested run; NULL on every row that

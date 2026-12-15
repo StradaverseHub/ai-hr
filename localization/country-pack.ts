@@ -228,8 +228,12 @@ export type ConfigSectionDescriptor = {
  */
 export class BankPaymentFileError extends Error { constructor(message:string,public readonly status:404|409|422=422){super(message);this.name='BankPaymentFileError';} }
 export type BankPaymentRequest = {companyId:string;bankProfileId:string;formatId:string;periodKey:string;paymentDate:string;runSeq?:number;testFile:boolean;reference:string;closedPayrollOnly?:true};
-export type BankPaymentPreview = {digest:string;recordCount:number;totalCents:number;companyName:string;paymentDate:string;periodKey:string};
-export const BANK_PAYMENT_CATEGORIES = ['salary', 'kwsp', 'socso', 'lhdn', 'zakat'] as const;
+/** 6b7f4edf — an employee left out of a file for a reason the operator must see; the file is still right without them.
+ *  `zakat-state`: their zakat goes to another state's zakat body than the one this file pays. */
+export type BankPaymentNotice = {kind:'zakat-state';key:string;name:string;state:string|null};
+export type BankPaymentPreview = {digest:string;recordCount:number;totalCents:number;companyName:string;paymentDate:string;periodKey:string;notices?:BankPaymentNotice[]};
+/** 6b7f4edf — `eis` (SOCSO EIS / SIP) is its own payment category; only a pack with an EIS bank file offers it. */
+export const BANK_PAYMENT_CATEGORIES = ['salary', 'kwsp', 'socso', 'eis', 'lhdn', 'zakat'] as const;
 export type BankPaymentCategory = (typeof BANK_PAYMENT_CATEGORIES)[number];
 export type BankPaymentOptions = {
   accounts: { id: string; bankName: string; label: string; accountNumber: string; formatId: string }[];
@@ -238,11 +242,16 @@ export type BankPaymentOptions = {
   accountIssue: 'missing' | 'incompatible' | 'multiple-primary' | 'statutory-account' | null;
   periods: { periodKey: string; runs: { runSeq: number; cycleName: string | null; runType: string }[] }[];
 };
+/** The generated file: a text file's exact characters, or (6b7f4edf) an Excel workbook's exact bytes and its media type. */
+export const BANK_PAYMENT_BINARY_TYPES = ['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] as const;
+export type BankPaymentDownload =
+  | {content:string;filename:string;contentType?:undefined}
+  | {content:Uint8Array;filename:string;contentType:(typeof BANK_PAYMENT_BINARY_TYPES)[number]};
 export type BankPaymentFiles = {
  /** Operator-only selection data. Account numbers stay inside the authorised download dialog. */
  submissionOptions:(ctx:SessionContext,p:{companyId:string;category:BankPaymentCategory})=>Promise<BankPaymentOptions>;
  preview:(ctx:SessionContext,p:BankPaymentRequest)=>Promise<BankPaymentPreview>;
- download:(ctx:SessionContext,p:BankPaymentRequest & {expectedDigest:string;requestKey:string})=>Promise<{content:string;filename:string}>;
+ download:(ctx:SessionContext,p:BankPaymentRequest & {expectedDigest:string;requestKey:string})=>Promise<BankPaymentDownload>;
  /** AI v2 P2-2a — one payroll run's salary bank file as the Salary payroll loop checks it: the pack picks the company's
   *  bank account and salary format it supports and previews that file (no Tape ID, nothing written). Null when the
   *  company has no account this pack can produce a salary file for. Which bank, currency and format is the pack's to

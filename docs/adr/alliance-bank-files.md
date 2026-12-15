@@ -1,8 +1,9 @@
-# Alliance Bank BizSmart payment files, stage 1 (board 6b7f4edf)
+# Alliance Bank BizSmart payment files (board 6b7f4edf)
 
 Date: 9 December 2026. Status: built on branch `claude/alliance-bank-files-6b7f4edf`, migration 9030 (renumbered from 8790 on 14 December 2026), not installed. The
-approved plan on item 6b7f4edf is the requirement; this records stage 1 only. It grants no deployment authority and
-changes no data.
+approved plan on item 6b7f4edf is the requirement. It grants no deployment authority and
+changes no data. Stages 2 and 3 (plan revision 2) are recorded in the amendment at the end: 15 December 2026, branch
+`claude/alliance-bank-stage2-6b7f4edf`, migration 9480, not installed.
 
 ## Context
 
@@ -73,3 +74,64 @@ stages 2 and 3 stay blocked on these facts, not on effort:
 - EIS: the guide's fields add up to 245 characters; the sample has 243. The sample header is `HEIS12A` (7 characters),
   not H plus an 8-character name.
 - Zakat: only a 17-field pipe-delimited sample with unnamed fields; the format guide was never attached.
+
+## Amendment, 15 December 2026: stages 2 and 3 (plan revision 2)
+
+Plan revision 2 asks for all seven Alliance files in Excel and in Text: Salary BP, Salary SBP, KWSP / EPF, SOCSO /
+PERKESO with SKBBK (November 2026 layout), SOCSO EIS / SIP, LHDN / PCB and Zakat (Lembaga Zakat Selangor). It resolves the
+open points above by following each written guide where its own sample disagrees.
+
+Sources, read on 15 December 2026 and not stored in this repository: the item's attachments (the guides and text samples
+listed above), and, with the owner's approval, the public files of Alliance Bank's Download Payment Template page: the
+Excel templates for Payroll / Bulk Payment, Bulk Single Payment, KWSP, SOCSO (November 2026 onwards), EIS, LHDN (the LHDN
+CP39 template) and Zakat, the Zakat Payment via Payroll file format and its text and Excel samples, and the SOCSO text
+samples (SCEF and SCNF).
+
+8. **Every category in Text and Excel.** `ALLIANCE_LAYOUTS` lists both outputs for every category, so the settings form has
+   no waiting state and the settings shape (9030) is unchanged. A first-time form still preselects every built text
+   layout, which is now every category; nothing is produced until the account's settings are saved.
+9. **Eleven more formats, one owner.** `my.alliance.kwsp`, `socso`, `eis` and `zakat`, and an `_excel` variant of all seven,
+   join `localization/my/ocbc-payment.ts`. Each statutory file uses the account chosen for that authority in
+   `company_statutory_authority` (`epf`, `socso`, `eis`, `lhdn`, `zakat`), or else the primary account, as stage 1 does for
+   LHDN. Payment Submission gains the `eis` payment category; only an Alliance account offers a file for it, so an OCBC or
+   Maybank account shows it as not matching, and their own files are unchanged.
+10. **Excel files are stored as bytes (9480).** `bank_payment_export` gains `content_bytes` and `content_type`, and
+    `bank_payment_export_content_one` keeps exactly one of text `content` or non-empty bytes with an Excel media type. The
+    owner's download insert is the only writer. A repeated request key returns the stored bytes; the route serves the
+    stored type as an attachment with `nosniff` and records the hand-over as `xls` or `xlsx`; the payroll audit hashes a
+    text file's characters or an Excel file's bytes.
+11. **Excel copies the bank's template.** `localization/my/alliance-workbook.ts` writes each template's sheet names,
+    headings, fixed labels, cell positions, merged cells, number formats and column widths, from the same validated
+    records as the text file, so both outputs carry the same data and refuse the same problems. Statutory and Zakat
+    workbooks are Excel 97-2003 (`.xls`), as the bank gives them; salary workbooks are `.xlsx`. Identity, account and
+    reference numbers are text cells; amounts are numbers in the template's unit (sen for KWSP, SOCSO and EIS; ringgit for
+    salary, LHDN and Zakat). The templates' row-inserting macros, their "Add New Record (Ctrl + Shift + A)" hint, the LHDN
+    template's very hidden "2D BarCode" sheet and its "Unknown" country row are not written. LHDN's totals are written as
+    the template's SUM and COUNT formulas over rows 17 to 1921, with their values; the hidden Kod Negara sheet lists
+    `lib/countries`. The LHDN workbook therefore holds at most 1,905 employees and refuses more, pointing to the Text file.
+12. **Where the data comes from.** KWSP: officer and contact phone from the account's contact name and phone, employer
+    reference from the EPF employer no., amounts and the month's EPF wage from saved payroll, membership number or else
+    the IC. SOCSO and EIS: the SOCSO employer code (EIS files under the same PERKESO code), the SSM registration no. as
+    Myco / SSM, the month's SOCSO wage from `statutory-month-wage.ts`, the saved SKBBK leg, and a join or leave in the
+    month as Borang 8A reads it (corrections in force for the month). Zakat: employees whose zakat state is Selangor, with
+    their permanent address and mobile phone number; emails are left blank. LHDN Excel: the employer block from the
+    company record and statutory settings; the email, the officer's IC and the payment details (cheque, date, bank) are
+    not held and are left blank.
+13. **Refusals and notices.** Each file names every problem by employee and field, as stage 1 does. SOCSO needs a 12-digit
+    new IC and EIS a new or old IC, because neither layout has a passport field. Zakat for another state, or with no state
+    recorded, is not a problem: the employee is listed by name in the preview as not in this file, and a month with no
+    Selangor zakat is refused with that list.
+
+Guide over sample (each sample disagrees with its own guide; the guide is followed):
+
+- KWSP: the employee name is 34 characters (the guide's remark and the sample; its table says 80), and the trailer hash
+  is the sum of the membership numbers, as the guide says (the sample's value cannot be derived). Amounts are in sen, as
+  the KWSP template says.
+- SOCSO: the trailer total is every contribution plus every SKBBK amount (guide field 3.3). Only the November 2026 layout
+  (SCEF) is offered; SCNF is not.
+- EIS: a detail record is the guide's full 245 characters (the sample has 243).
+- EIS: the header is H followed by `EIS12A` in the guide's 8-character field, 9 characters in all (the sample has 7).
+
+Open for the owner: the SOCSO and EIS status is B or H only, as the plan says, so a death in the month is written H
+although both guides list M (Borang 8A already derives M); the KWSP name stays at 34 characters; bank acceptance of every
+layout is unproven until a BizSmart test upload passes.

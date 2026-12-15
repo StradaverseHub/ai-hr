@@ -17,6 +17,8 @@ import {bankPaymentExport, companyBankProfile, companyStatutoryMy, domainEvent, 
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {AlliancePaymentSettings} from '../lib/alliance-payment-settings';
 import type {BankPaymentRequest} from '../localization/country-pack';
+/** A bank download is text or Excel bytes; these files are text. */
+const textOf = (file: {content: string | Uint8Array}) => { if (typeof file.content !== 'string') throw new Error('expected a text bank file'); return file.content; };
 
 const settings = (over: Partial<AlliancePaymentSettings> = {}): AlliancePaymentSettings =>
   ({version: 1, salaryFileType: 'bp', description: null, formats: {salary: 'text', kwsp: null, socso: null, eis: null, lhdn: 'text', zakat: null}, ...over});
@@ -56,7 +58,7 @@ describe('Alliance Bank files through the payment owner (6b7f4edf)', () => {
     expect(preview).toMatchObject({recordCount: 1, totalCents: Math.round(Number(slip.net) * 100)});
     expect(await owner.db.select().from(bankPaymentExport)).toHaveLength(0);
     const file = await ocbcBankPaymentFiles.download(ctx, {...request, expectedDigest: preview.digest, requestKey: randomUUID()});
-    const [code] = file.content.split('|').slice(6, 7);
+    const [code] = textOf(file).split('|').slice(6, 7);
     expect(code).not.toBe(' ');
     expect(file.content).toBe(`LGP|FICTIONAL ALLIANCE PAYEE|512345678901|MBBEMYKL|${net}|SALARY ${month} ${period.slice(0, 4)}|${code}| | | | |N|`);
     expect(file.filename).toMatch(new RegExp(`^BP_${day.replace(/-/g, '')}\\d{3}\\.txt$`));
@@ -74,7 +76,7 @@ describe('Alliance Bank files through the payment owner (6b7f4edf)', () => {
     const preview = await ocbcBankPaymentFiles.preview(ctx, p);
     expect(preview).toMatchObject({recordCount: 1, totalCents: 14345});
     const file = await ocbcBankPaymentFiles.download(ctx, {...p, expectedDigest: preview.digest, requestKey: randomUUID()});
-    const [header, detail, extra] = file.content.split('\r\n');
+    const [header, detail, extra] = textOf(file).split('\r\n');
     expect(extra).toBeUndefined();
     expect(header).toBe('H' + '0090891510' + '0090891510' + period.slice(0, 4) + period.slice(5, 7) + '0000012345' + '00001' + '0000002000' + '00001');
     const staff = detail.slice(126, 136);
@@ -86,7 +88,7 @@ describe('Alliance Bank files through the payment owner (6b7f4edf)', () => {
     expect(stored).toEqual({format: 'my.alliance.lhdn', content: file.content, totalCents: 14345});
   });
 
-  it('offers exactly the file each category is set to, and nothing for a category without a built layout', async () => {
+  it('offers exactly the file each category is set to, and nothing for a category that is off', async () => {
     const {ctx, profile} = await fixture();
     const offered = async (category: 'salary' | 'lhdn' | 'kwsp') => (await ocbcBankPaymentFiles.submissionOptions(ctx, {companyId: b.companyId, category})).accounts.map(account => account.formatId);
     expect(await offered('salary')).toEqual(['my.alliance.salary_bp']);
@@ -110,8 +112,11 @@ describe('Alliance Bank files through the payment owner (6b7f4edf)', () => {
     expect(await read(second.id)).toEqual(settings({salaryFileType: 'sbp', description: 'WAGES'}));
     // The shape check (9030) refuses Alliance settings on any other bank, whoever writes them.
     await expect(owner.db.update(companyBankProfile).set({alliancePaymentSettings: settings()}).where(eq(companyBankProfile.id, profile.id))).rejects.toMatchObject({cause: {code: '23514', constraint_name: 'alliance_payment_settings_shape'}});
-    await expect(upsertCompanyBankProfile(ctx, {id: second.id, companyId: other, bank: 'alliance_bank', corporateId: 'SECOND', debitAccountNo: '142081299999999', isPrimary: true,
-      alliancePaymentSettings: settings({formats: {salary: 'excel', kwsp: null, socso: null, eis: null, lhdn: null, zakat: null}})})).rejects.toThrow(/not available in that output/);
+    // Since stage 3 every category can be Excel; the choice stays with its own account.
+    await upsertCompanyBankProfile(ctx, {id: second.id, companyId: other, bank: 'alliance_bank', corporateId: 'SECOND', debitAccountNo: '142081299999999', isPrimary: true,
+      alliancePaymentSettings: settings({formats: {salary: 'excel', kwsp: null, socso: null, eis: null, lhdn: null, zakat: null}})});
+    expect((await read(second.id) as AlliancePaymentSettings).formats.salary).toBe('excel');
+    expect(await read(profile.id)).toBeNull();
   });
 
   it('refuses with every problem named, stores no file, and records the refusal with its count only', async () => {
