@@ -24,7 +24,8 @@ deployment authority.
 # AI-native S4: multi-step runner and agent identity (provisional), 15 December 2026
 
 Provisional `9520_ai_agent_runs`, journal index `12920`, timestamp `1795495009520`. SQL written in the S4 build (SHA-256
-`7c1efff998357efd7065b7aaaeba625e03229e3e268a0321c0c0bb7fdee3ac6a`; changes until it is applied anywhere, and again if renumbered).
+`ce20b74900f36b6a1e44af41b6b40e56e08c8c9a07520e7485dfaa0ee29dfae9` since the main sync of 15 December 2026, before 9520 was applied anywhere; `7c1efff9…3ac6a` before; changes until it
+is applied anywhere, and again if renumbered).
 Reserved provisionally for branch `claude/ai-native-s4-runner` (built from `claude/ai-native-phase0` at `d862e06f62`,
 whose journal ends at `9510_ai_change_review`, index `12910`). It must stay above 9510; never at 9700 or above.
 Renumber it above whatever has landed at integration, under the owner's decision of 8 December 2026 recorded in the 8690
@@ -44,6 +45,13 @@ record definers on `app.ai_change_review`, with two partial indexes there); trig
 tables, and the resume trigger on `app.ai_change_review` with a retention-session policy on `app.ai_agent_run`; three
 additive RESTRICTIVE policies. No `bulk_job_kind` row (S7 adds the kind with its handler and lane). The name has the
 word `ai`, so the release coordinator regenerates the agent source manifest. This entry carries no deployment authority.
+Main sync, 15 December 2026 (branch `claude/ai-native-phase0-main-sync`, merging main `b5100c5f57`, whose journal ends at
+`9210_perkeso_first_registered`, index `12610`): 9520 now also guards the tables main added that look like a decision,
+edited in place because 9520 is applied nowhere: `reward_access_carryover` (9010), `reward_budget_sharing`,
+`reward_budget_transfer` and `reward_budget_transfer_event` (9110) refuse any write while acting; the leave type priority
+rules `leave_approval_rule` and `leave_approval_rule_cutover` (8990) and `reward_access_review` (9010) are person-only.
+8970's `leave_approval_cc_delivery` is listed as not a decision in `test/agent-run-acting.test.ts`. No main migration
+below 9500 changes an object that 9500 to 9530 guard or replace.
 
 # AI-native S6b: the sensitive type mark and the strict disclosure setting (PROVISIONAL), 14 December 2026
 

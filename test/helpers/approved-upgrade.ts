@@ -769,7 +769,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9210_perkeso_first_registered':'6677aeb60ef4958d94f97f4aaf0b8c03bfafb43fe7af412ae9f7e0639c7c27f1',
  '9500_ai_sensitive_type_mark':'4031e259b9dea37261492bb5f3f76dceb2a01bed776798a46695b0c3e588e872',
  '9510_ai_change_review':'43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884',
- '9520_ai_agent_runs':'7c1efff998357efd7065b7aaaeba625e03229e3e268a0321c0c0bb7fdee3ac6a',
+ '9520_ai_agent_runs':'ce20b74900f36b6a1e44af41b6b40e56e08c8c9a07520e7485dfaa0ee29dfae9',
  '9530_control_context_visible_check_once':'8b896b22458d8376e3fb86ac612a249d82fba7298372d44081d6c16d2d12c8bf',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',

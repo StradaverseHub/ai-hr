@@ -31,8 +31,8 @@
 -- (RESTRICTIVE policies), and, by guard triggers: every decision table (any write, or, where the agent's own leave
 -- changes write undecided rows, any write that decides, deletes a decided row or changes a decision: the leave request,
 -- its per-date rows, its cancellation request, their steps and the personnel posting), the control tables, the
--- reporting line (delegate edges hand approval duty on), the leave approval policy and templates (the routing itself),
--- and the notice and payroll check acknowledgements.
+-- reporting line (delegate edges hand approval duty on), the leave approval policy, templates and priority rules with
+-- their cutover (the routing itself), the notice and payroll check acknowledgements and the Rewards access list review.
 -- test/agent-run-acting.test.ts scans the schema: a table that looks like a decision fails the build until it is
 -- guarded here or listed there as not a decision, with the reason.
 --
@@ -1691,6 +1691,22 @@ CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON publi
 CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.teras_policy_version
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
 --> statement-breakpoint
+-- Decisions main added while this file was provisional (main sync, 15 December 2026): whether a person keeps Rewards
+-- access after the single-owner change (9010), and a Business Unit's budget sharing approval, its transfers and their
+-- history (9110). Each moves access or pay budget; each is written only through its owner's definers, which an acting
+-- session could still call, so the trigger refuses it there.
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_access_carryover
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_budget_sharing
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_budget_transfer
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_no_decision BEFORE INSERT OR UPDATE OR DELETE ON public.reward_budget_transfer_event
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_no_decision('any');
+--> statement-breakpoint
 -- Control writes: mandates, agents, enablement and control, AI Centre controls, spend budgets, roles and grants, and
 -- delegates. An agent's step never changes what governs it.
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.teras_mandate
@@ -1721,7 +1737,9 @@ CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON publi
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
 --> statement-breakpoint
 -- Who approves and who is told: the reporting line (its delegate edges hand an approver's duty to someone else), the
--- leave approval policies and templates, and a person's own acknowledgements of a notice or a payroll check.
+-- leave approval policies and templates, the leave type priority rules and the tenant's cutover to them (8990: after
+-- the cutover they route instead of the policies), a person's own acknowledgements of a notice or a payroll check, and
+-- an administrator's review of the Rewards access list (9010).
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.reporting_line
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
 --> statement-breakpoint
@@ -1731,8 +1749,17 @@ CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON publi
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.leave_approval_template
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
 --> statement-breakpoint
+CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.leave_approval_rule
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.leave_approval_rule_cutover
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
+--> statement-breakpoint
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.notice_acknowledgement
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
 --> statement-breakpoint
 CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.payroll_check_acknowledgement
+ FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
+--> statement-breakpoint
+CREATE TRIGGER a_ai_agent_person_only BEFORE INSERT OR UPDATE OR DELETE ON public.reward_access_review
  FOR EACH ROW EXECUTE FUNCTION app.ai_agent_person_only();
