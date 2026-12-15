@@ -19,7 +19,8 @@
  * given the real catalog and would throw on a missing key rather than paint one.
  */
 import { describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import { choiceControl, choiceLabels, choiceValue, isSearchableChoice, pickOption } from './helpers/choice-select';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -52,6 +53,10 @@ const optionsOf = (el: HTMLElement) =>
 const surfaceOf = (container: HTMLElement) =>
   [...container.querySelectorAll('label')].map((l) => {
     const caption = l.querySelector('span')?.textContent ?? '';
+    // 9d152a92 — a list of 5 or more choices is the searchable ChoiceSelect: its rows are drawn when the list
+    // opens, so they are read by visible name (in order), with the row the closed field shows.
+    const searchable = l.querySelector<HTMLElement>('[data-enter-owner="combobox"]');
+    if (searchable) return `${caption}: searchable «${choiceControl(searchable).textContent}» [${choiceLabels(searchable).join(' | ')}]`;
     const select = l.querySelector('select');
     if (select) return `${caption}: [${optionsOf(select).join(' | ')}]`;
     const input = l.querySelector('input');
@@ -81,23 +86,29 @@ describe('group 1 — the two screens offer the SAME genders and marital statuse
   it('offers all three genders and all six marital statuses — the values the wizard used to be missing', () => {
     // The live defect group 1 fixed: the wizard offered single/married only, so divorced, widowed,
     // separated and undisclosed were unrecordable at hire and recordable one screen later.
+    const reported: string[] = [];
     wrap(
       <PersonDetailsFields
         mode="controlled"
         gender=""
         maritalStatus=""
         onGenderChange={() => {}}
-        onMaritalStatusChange={() => {}}
+        onMaritalStatusChange={(v) => reported.push(v)}
       />,
     );
     const gender = screen.getByLabelText('Gender');
     const marital = screen.getByLabelText('Marital status');
+    // 9d152a92 — the 5-choice rule: three genders stay the plain select; six statuses open with a search box.
+    expect(isSearchableChoice(gender), 'three genders: the plain select').toBe(false);
+    expect(isSearchableChoice(marital), 'six statuses: the searchable picker').toBe(true);
     expect(optionsOf(gender)).toEqual([
       '=— Not set', 'male=Male', 'female=Female', 'undisclosed=Undisclosed',
     ]);
-    expect(optionsOf(marital).map((o) => o.split('=')[0])).toEqual([
-      '', 'single', 'married', 'divorced', 'widowed', 'separated', 'other',
-    ]);
+    const statuses = choiceLabels(marital);
+    expect(statuses).toEqual(['— Not set', 'Single', 'Married', 'Divorced', 'Widowed', 'Separated', 'Other']);
+    // The value behind each name is what a pick reports to the draft.
+    for (const label of statuses.slice(1)) pickOption(marital, label);
+    expect(reported).toEqual(['single', 'married', 'divorced', 'widowed', 'separated', 'other']);
   });
 
   it('form mode posts named values and passes NO handler; controlled mode reports every change', async () => {
@@ -107,8 +118,10 @@ describe('group 1 — the two screens offer the SAME genders and marital statuse
     const { container, unmount } = wrap(
       <PersonDetailsFields mode="form" gender="male" maritalStatus="single" />,
     );
-    const named = [...container.querySelectorAll('select')].map((s) => s.getAttribute('name'));
+    // Gender posts from its <select>; Marital status (searchable) from the picker's hidden input, same name.
+    const named = [...container.querySelectorAll('select[name], input[type="hidden"][name]')].map((s) => s.getAttribute('name'));
     expect(named).toEqual(['gender', 'maritalStatus']);
+    expect(choiceValue('maritalStatus', container)).toBe('single');
     unmount();
 
     const seen: string[] = [];
@@ -122,7 +135,7 @@ describe('group 1 — the two screens offer the SAME genders and marital statuse
       />,
     );
     await userEvent.selectOptions(screen.getByLabelText('Gender'), 'undisclosed');
-    await userEvent.selectOptions(screen.getByLabelText('Marital status'), 'divorced');
+    pickOption(screen.getByLabelText('Marital status'), 'Divorced'); await act(async () => {});
     expect(seen).toEqual(['gender=undisclosed', 'marital=divorced']);
   });
 });
@@ -394,16 +407,20 @@ describe('group 5 — the two screens offer the SAME bank catalog', () => {
     const { container } = wrap(
       <BankAccountFields mode="controlled" bankName="" bankAccountNo="" onChange={() => {}} />,
     );
-    const select = container.querySelector('select')!;
-    const names = [...select.querySelectorAll('option')].map((o) => o.getAttribute('value'));
-    expect(names[0]).toBe(''); // the placeholder
+    // 9d152a92 — 29 banks, so the catalog opens with a search box; each row's name IS the canonical value.
+    const bank = screen.getByLabelText('Bank');
+    expect(isSearchableChoice(bank), 'the bank catalog: the searchable picker').toBe(true);
+    const names = choiceLabels(bank);
+    expect(names[0]).toBe(messages.people.detail.bankSelectPlaceholder); // the placeholder
     expect(names).toContain('Maybank');
     expect(names).toContain('CIMB Bank');
     expect(names).toContain('Public Bank');
     expect(names.length).toBe(30); // placeholder + the 29 BNM canonical names
-    // Only ONE free-text box remains, and it is the account number.
-    const inputs = [...container.querySelectorAll('input')];
+    // Only ONE free-text box remains, and it is the account number (the picker's own search box exists only
+    // while its list is open, and searches the catalog rather than accepting a name).
+    const inputs = [...container.querySelectorAll('input')].filter((input) => !input.closest('[data-enter-owner="combobox"]'));
     expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toBe(screen.getByLabelText('Bank account'));
   });
 
   it('a hand-typed bank name from an older draft is preserved as its own option, not rewritten', () => {
@@ -412,19 +429,21 @@ describe('group 5 — the two screens offer the SAME bank catalog', () => {
     const { container } = wrap(
       <BankAccountFields mode="controlled" bankName="may bank" bankAccountNo="" onChange={() => {}} />,
     );
-    const select = container.querySelector('select')!;
-    expect(select).toHaveValue('may bank');
-    expect([...select.querySelectorAll('option')][1].getAttribute('value')).toBe('may bank');
+    // The draft's picker is unnamed (it posts nothing itself): the kept value is the row it shows, right under
+    // the placeholder, and it is not counted among the catalog's choices.
+    const bank = screen.getByLabelText('Bank');
+    expect(choiceControl(bank).textContent).toBe('may bank');
+    expect(choiceLabels(bank).slice(0, 2)).toEqual([messages.people.detail.bankSelectPlaceholder, 'may bank']);
+    expect(choiceLabels(bank)).toHaveLength(31);
   });
 
   it('form mode posts the named values setBankAction reads; controlled mode reports patches', async () => {
     const { container, unmount } = wrap(
       <BankAccountFields mode="form" bankName="Maybank" bankAccountNo="55667788" />,
     );
-    expect(container.querySelector('select')!.getAttribute('name')).toBe('bankName');
-    expect(container.querySelector('select')!).toHaveValue('Maybank');
-    expect(container.querySelector('input')!.getAttribute('name')).toBe('bankAccountNo');
-    expect(container.querySelector('input')!).toHaveValue('55667788');
+    expect([...container.querySelectorAll('input[name]')].map((input) => input.getAttribute('name'))).toEqual(['bankName', 'bankAccountNo']);
+    expect(choiceValue('bankName', container)).toBe('Maybank');
+    expect(container.querySelector('input[name="bankAccountNo"]')!).toHaveValue('55667788');
     unmount();
 
     const patches: unknown[] = [];
@@ -436,7 +455,7 @@ describe('group 5 — the two screens offer the SAME bank catalog', () => {
         onChange={(p) => patches.push(p)}
       />,
     );
-    await userEvent.selectOptions(screen.getByLabelText('Bank'), 'Public Bank');
+    pickOption(screen.getByLabelText('Bank'), 'Public Bank'); await act(async () => {});
     await userEvent.type(screen.getByLabelText('Bank account'), '7');
     expect(patches).toEqual([{ bankName: 'Public Bank' }, { bankAccountNo: '7' }]);
   });
@@ -444,10 +463,16 @@ describe('group 5 — the two screens offer the SAME bank catalog', () => {
 
 // ── group 8 — Identity (Nationality + Identity No) ────────────────────────────────────────────────
 describe('group 8 — the two screens ask the SAME identity questions, gated the same way', () => {
+  // 9d152a92 — the real catalog is the full demonym set, so these fixtures use 5 or more nationalities and the
+  // picker is the searchable one; FEW (under 5) is the plain select, checked in its own case below.
   const NATIONALITIES = [
     { value: 'Malaysian', label: 'Malaysian' },
     { value: 'Singaporean', label: 'Singaporean' },
+    { value: 'Indonesian', label: 'Indonesian' },
+    { value: 'Thai', label: 'Thai' },
+    { value: 'Bruneian', label: 'Bruneian' },
   ];
+  const FEW = NATIONALITIES.slice(0, 2);
   /** The visible captions + the visible current selection — what an HR administrator actually reads. A
    *  plain surfaceOf() comparison cannot serve here: form mode ALSO renders the hidden input that posts,
    *  and controlled mode deliberately renders none, which is the one difference that must exist. */
@@ -564,5 +589,22 @@ describe('group 8 — the two screens ask the SAME identity questions, gated the
     expect(picked).toEqual(['Singaporean']);
     await userEvent.type(screen.getByLabelText('Identity No (NRIC)'), '9');
     expect(typed).toEqual(['9']);
+  });
+
+  it('9d152a92: under five nationalities both screens show the same plain select, posted only by Personnel', async () => {
+    const personnel = wrap(<NationalityPicker mode="form" name="nationality" value="Malaysian" options={FEW} />);
+    const posted = personnel.container.querySelector('select[name="nationality"]') as HTMLSelectElement;
+    expect(isSearchableChoice(posted)).toBe(false);
+    expect(posted).toHaveValue('Malaysian');
+    const asPersonnel = surfaceOf(personnel.container);
+    expect(asPersonnel).toEqual(['Nationality: [=Not set | Malaysian=Malaysian | Singaporean=Singaporean]']);
+    personnel.unmount();
+
+    const picked: string[] = [];
+    const wizard = wrap(<NationalityPicker mode="controlled" value="Malaysian" options={FEW} onChange={(v) => picked.push(v)} />);
+    expect(surfaceOf(wizard.container)).toEqual(asPersonnel);
+    expect(wizard.container.querySelectorAll('[name]')).toHaveLength(0);
+    await userEvent.selectOptions(screen.getByLabelText('Nationality'), 'Singaporean');
+    expect(picked).toEqual(['Singaporean']);
   });
 });

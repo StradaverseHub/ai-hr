@@ -2,6 +2,7 @@ import type {WorkforceEditor,WorkforceEditorRow} from '@/core/workforce-maintena
 import {workforceMaintenanceFields,workforceMaintenanceControl,workforceMaintenanceInput,type WorkforceMaintenanceKind,type WorkforceValue} from '@/lib/workforce-maintenance-fields';
 import {personnelFieldChoices} from '@/lib/personnel-import-contract';
 import {inputCls} from '@/components/ui';
+import {ChoiceSelect} from '@/components/ui/choice-select';
 import {saveWorkforceRecordAction} from './workforce-record-actions';
 import {WorkforceSubmit} from './workforce-submit';
 import {createHash} from 'node:crypto';
@@ -35,16 +36,16 @@ export function WorkforceValueForm(props:Props){
       fixed;
      if(kind==='dependent'&&key==='relationship')for(const option of fixed)if(!options.some(item=>item.value===option.value))options.push(option);
      if(field.type==='boolean'&&!options.length)options.push({value:'true',label:root('people.detail.family.yes')},{value:'false',label:root('people.detail.family.no')});
-     // An inactive stored choice must remain editable without forcing an unrelated replacement.
+     // An inactive stored choice must remain editable without forcing an unrelated replacement. It is the row
+     // right under the blank row, and (9d152a92) it is not counted toward the 5-choice rule.
      const current=String(value);
-     if(options.length&&current&&!options.some(option=>option.value===current))options.unshift({value:current,label:current});
+     const legacy=options.length&&current&&!options.some(option=>option.value===current)?{value:current,label:current}:null;
      const required=workforceMaintenanceControl(field.id,kind,key,Boolean(row),current).required;
      return {name:key,fieldId:field.id,emptyValue:field.type==='boolean'&&!nullableBoolean?'false':'',content:<div key={key} className="space-y-1">
       <label className="block text-sm" htmlFor={id}>{label}{required?' *':''}</label>
-      {options.length?<select {...workforceMaintenanceControl(field.id,kind,key,Boolean(row),current)} id={id} className={inputCls} defaultValue={current}>
-       {(field.type!=='boolean'||nullableBoolean)&&<option value="">{nullableBoolean?access(key==='childTaxRelief'?'workforceEdit.undecidedClaim':'workforceEdit.unspecified'):'—'}</option>}
-       {options.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>:<input {...workforceMaintenanceInput(field.id,kind,key,Boolean(row),current)} id={id} className={inputCls} defaultValue={current} maxLength={4000}/>}
+      {options.length?<ChoiceSelect {...workforceMaintenanceControl(field.id,kind,key,Boolean(row),current)} id={id} className={inputCls} defaultValue={current}
+       blank={field.type!=='boolean'||nullableBoolean?(nullableBoolean?access(key==='childTaxRelief'?'workforceEdit.undecidedClaim':'workforceEdit.unspecified'):'—'):null}
+       legacy={legacy} options={options}/>:<input {...workforceMaintenanceInput(field.id,kind,key,Boolean(row),current)} id={id} className={inputCls} defaultValue={current} maxLength={4000}/>}
      </div>};
     });
  return <div className="space-y-4 p-4">

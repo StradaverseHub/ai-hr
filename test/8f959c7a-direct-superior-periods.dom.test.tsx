@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../messages/en.json';
 import { DirectSuperiorPeriods, type DirectSuperiorPeriodView } from '../app/admin/personnel/[employmentId]/direct-superior-periods';
 import type { DirectSuperiorSaveOutcome } from '../app/admin/personnel/[employmentId]/actions';
+import { choiceValue, isSearchableChoice, pickOption } from './helpers/choice-select';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
@@ -116,5 +117,29 @@ describe('Direct Superior periods on the card (8f959c7a r2)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+/** 9d152a92 — the period editor's Direct Superior picker: a plain select below 5 colleagues, a search box from
+ *  5. Either way the period opens on its stored superior and a pick is what the correction posts. */
+describe('9d152a92 — the period superior picker follows the 5-choice rule', () => {
+  it.each([[4, false], [5, true]] as const)('%i colleagues: searchable %s; the picked superior is posted', async (count, searchable) => {
+    const options = ['a', 'b', 'c', 'd', 'e'].slice(0, count).map((x) => ({ value: `boss-${x}`, label: `${x.toUpperCase()}0001 – Fictional Superior ${x.toUpperCase()}` }));
+    const action = vi.fn<Action>(async (_p, data) => ({ status: 'refused', submissionId: String(data.get('submissionId')), message: 'Fictional refusal.' }));
+    render(
+      <DirectSuperiorPeriods action={action} employmentId="emp-fictional" revision="rev-1" periods={PERIODS}
+        joinable={['line-1']} options={options} canEdit canRemove
+        historyHref="/admin/personnel/emp-fictional?tab=careerMovement" labels={labels} />,
+    );
+    fireEvent.click(within(row('line-1')).getByRole('button', { name: labels.edit }));
+    const scope = row('line-1');
+    expect(isSearchableChoice('superiorEmploymentId', scope)).toBe(searchable);
+    expect(choiceValue('superiorEmploymentId', scope)).toBe('boss-a');
+    pickOption('superiorEmploymentId', options[2].label, scope);
+    expect(choiceValue('superiorEmploymentId', scope)).toBe('boss-c');
+    fireEvent.change(scope.querySelector<HTMLInputElement>('input[name="reason"]')!, { target: { value: 'Fictional correction' } });
+    await act(async () => { fireEvent.click(within(scope).getByRole('button', { name: labels.saveCorrection })); });
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(action.mock.calls[0][1].getAll('superiorEmploymentId')).toEqual(['boss-c']);
   });
 });

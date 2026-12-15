@@ -15,20 +15,22 @@
  *                      untouched draft has always activated as) rather than a disabled placeholder.
  *
  * One literal t() per option — a template key is invisible to test/i18n-coverage.test.ts check C.
+ *
+ * 9d152a92 — the 5-choice rule: five residencies (seven with the custom PCB choices on the Active card), so
+ * both branches are a ChoiceSelect that opens with a search box. The "Not subject to income tax" row, the
+ * "Choose…" placeholder and the draft's "— Not set —" are shown in the same places and are not counted.
  */
 import { useTranslations } from 'next-intl';
 import {personnelControl,personnelFormLabel,personnelFormChoices} from '@/lib/personnel-form-contract';
+import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
 
 const inputCls =
   'flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20';
 
-export function TaxResidencyOptions() {
+/** The five residency choices, in order, as ChoiceSelect rows. */
+export function useTaxResidencyChoices(): ChoiceSelectOption[] {
   const t = useTranslations('people.detail');
-  return (
-    <>
-      {personnelFormChoices('bank_statutory.income_tax_pcb.taxresidency').map(({value,labelKey})=><option key={value} value={value}>{t(labelKey.slice(14))}</option>)}
-    </>
-  );
+  return personnelFormChoices('bank_statutory.income_tax_pcb.taxresidency').map(({value,labelKey})=>({value,label:t(labelKey.slice(14))}));
 }
 
 /**
@@ -39,14 +41,29 @@ export function TaxResidencyOptions() {
 export const CUSTOM_PCB_CHOICES = ['custom_fixed', 'custom_rate'] as const;
 export const isCustomPcbChoice = (value: string | null | undefined) =>
   value === 'custom_fixed' || value === 'custom_rate';
-export function CustomPcbOptions() {
+export function useCustomPcbChoices(): ChoiceSelectOption[] {
   const t = useTranslations('people.detail');
-  return (
-    <>
-      <option value="custom_fixed">{t('taxResidencyCustomFixed')}</option>
-      <option value="custom_rate">{t('taxResidencyCustomRate')}</option>
-    </>
-  );
+  return [
+    { value: 'custom_fixed', label: t('taxResidencyCustomFixed') },
+    { value: 'custom_rate', label: t('taxResidencyCustomRate') },
+  ];
+}
+
+/**
+ * The Active card's and the payroll tax set-up page's full row list: "Not subject to income tax" (only while the
+ * employee is not subject, when the field is disabled), the disabled "Choose…" placeholder, the five residencies
+ * and the two custom PCB choices — the order the native select always had. The first two are not choices.
+ */
+export function useActiveTaxResidencyRows(none: boolean): ChoiceSelectOption[] {
+  const t = useTranslations('people.detail');
+  const residencies = useTaxResidencyChoices();
+  const custom = useCustomPcbChoices();
+  return [
+    ...(none ? [{ value: 'none', label: t('taxCategoryNone'), uncounted: true }] : []),
+    { value: '', label: t('taxSelectionChoose'), disabled: true, uncounted: true },
+    ...residencies,
+    ...custom,
+  ];
 }
 
 /**
@@ -98,22 +115,21 @@ export function TaxResidencySelect(
   const { none } = props;
   const fieldId='bank_statutory.income_tax_pcb.taxresidency';
   const label=personnelFormLabel(fieldId,(key,fallback)=>key.startsWith('people.detail.')?t(key.slice(14)):fallback);
+  const activeRows = useActiveTaxResidencyRows(none);
+  const residencies = useTaxResidencyChoices();
   if (props.mode === 'form') {
     return (
-      <select id="income-tax-resident" aria-label={label} {...personnelControl(fieldId,'edit',{activeTaxSelection:!none})} value={none?'none':props.value} onChange={e=>props.onChange(e.target.value)} disabled={none} className={inputCls}>
-        {none&&<option value="none">{t('taxCategoryNone')}</option>}
-        <option value="" disabled>{t('taxSelectionChoose')}</option>
-        <TaxResidencyOptions />
-        <CustomPcbOptions />
-      </select>
+      <ChoiceSelect id="income-tax-resident" aria-label={label} {...personnelControl(fieldId,'edit',{activeTaxSelection:!none})} value={none?'none':props.value} onChange={props.onChange} disabled={none} className={inputCls} options={activeRows} />
     );
   }
   return (
-    <select {...personnelControl(fieldId,'draft')} aria-label={label} value={none ? 'none' : (props.value ?? '')} onChange={(e) => props.onChange(e.target.value)} disabled={none} className={inputCls}>
-      {none && <option value="none">{t('taxCategoryNone')}</option>}
-      <option value="">{props.notSetLabel}</option>
-      <TaxResidencyOptions />
-    </select>
+    <ChoiceSelect {...personnelControl(fieldId,'draft')} aria-label={label} value={none ? 'none' : (props.value ?? '')} onChange={props.onChange} disabled={none} className={inputCls}
+      options={[
+        ...(none ? [{ value: 'none', label: t('taxCategoryNone'), uncounted: true }] : []),
+        { value: '', label: props.notSetLabel, uncounted: true },
+        ...residencies,
+      ]}
+    />
   );
 }
 

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { ActionButton } from '@/components/ui/action-button';
-import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import { ChoiceSelect, legacyChoice, type ChoiceSelectOption } from '@/components/ui/choice-select';
 import { DatabaseErrorText } from '@/components/database-error-text';
 import { parseDatabaseErrorRef } from '@/lib/database-error-token';
 import { isActionRedirect } from '@/lib/action-feedback-result';
@@ -48,7 +48,7 @@ export function DirectSuperiorPeriods({ action, employmentId, revision, periods,
   /** Newest first. */
   periods: DirectSuperiorPeriodView[];
   joinable: readonly string[];
-  options: ComboboxOption[];
+  options: ChoiceSelectOption[];
   canEdit: boolean;
   canRemove: boolean;
   historyHref: string;
@@ -156,9 +156,11 @@ export function DirectSuperiorPeriods({ action, employmentId, revision, periods,
                   {editing === 'edit' && <>
                     <label className="block text-sm sm:col-span-2">
                       {labels.superior}
-                      <Combobox {...personnelControl('employment.direct_superior_and_history.superioremploymentid', 'record')}
-                        value={p.managerEmploymentId} options={options} placeholder={labels.none}
-                        searchPlaceholder={labels.searchPlaceholder} noResultsLabel={labels.noResults} legacySuffix="" />
+                      {/* 9d152a92 — the 5-choice rule: a search box from 5 colleagues, the plain select below that. */}
+                      <ChoiceSelect {...personnelControl('employment.direct_superior_and_history.superioremploymentid', 'record')}
+                        defaultValue={p.managerEmploymentId} blank={labels.none}
+                        legacy={legacyChoice(p.managerEmploymentId, options, (id) => `${id} `)} options={options}
+                        searchPlaceholder={labels.searchPlaceholder} noResultsLabel={labels.noResults} />
                     </label>
                     <label className="block text-sm">
                       {labels.start}
