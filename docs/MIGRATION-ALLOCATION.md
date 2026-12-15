@@ -8,9 +8,15 @@ Provisional, pending the staging release coordinator's confirmation: reserve
 `9460_spend_source_payroll_employer_once` (index `12860`, timestamp `1795495009460`, SHA-256
 `96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666`). Free on 15 December 2026 in history, every
 `origin` branch and this file; 9210 landed on main the same day (below these); 9500-9540 belong to the AI-native phase 0 branches and 9700 and above were not to be
-taken. Ordering hazard: if any of 9500-9540 is applied to an installation first, these three must be renumbered above
-it before they ship, or they would be silently skipped. Admission must recheck both installations' watermarks, ordered
-applied hashes and every competing reservation. Applies as the restricted owner.
+taken. **Release dependency (recorded at the AI-native phase 0 coordinator's request, 15 December 2026):** 9440, 9450
+and 9460 must reach each installation before phase 0's provisional `9500`, `9510`, `9520`, `9530` and `9540`
+(`claude/ai-native-phase0`; none applied anywhere on that date). If any of those reaches staging or production first,
+the timestamp watermark would make the installer silently skip 9440-9460: renumber these three above the highest
+applied phase 0 migration before admission. The two sets share no function (9540 restates
+`_ai_control_context_for_purpose`, `_ai_optional_root_allowed`, `_ai_spend_policy_context`, `ai_agent_mandate_grant`,
+`ai_control_policy_guard` and `ai_spend_budget_save`; 9460 changes only `_ai_spend_task_source_allowed`). Admission
+must recheck both installations' watermarks, ordered applied hashes and every competing reservation. Applies as the
+restricted owner.
 
 Function bodies only. Each migration pins its predecessor (owner, SECURITY DEFINER or not, volatility, language,
 search path and the body's md5) and asserts afterwards that signature, volatility, security, search path, owner and
