@@ -51,8 +51,11 @@ describe('type names',()=>{
   expect(rows[3].leaveType).toMatch(TEXT);expect(rows[3].leaveType).not.toBe(rows[1].leaveType);
   expect(text).not.toMatch(/wellbeing|never marked/i);
   expect(ledger.texts.get(rows[1].leaveType as string)?.value).toBe('Fictional Wellbeing Leave');
-  // Record ids were `never`: removed before disclosure. The boolean is open.
-  expect(rows.every(row=>!('leaveTypeId' in row))).toBe(true);
+  // Record ids are `never`: the type's id is held (its field carries a handle marker), and with no handle issuer it
+  // stays held, a marker with no value (slice S7). The boolean is open.
+  expect(rows.every(row=>row.leaveTypeId instanceof HeldValue&&(row.leaveTypeId as HeldValue).reason==='record_id')).toBe(true);
+  expect(text).not.toMatch(/11111111|22222222|33333333|44444444/);
+  expect(text.match(/\{"held":"record_id"\}/g)).toHaveLength(4);
   expect(rows.map(row=>row.annualLeave)).toEqual([true,false,false,false]);
   expect(applied).toMatchObject({strict:false,failed:false});
   expect(applied.withheld).toEqual(['[1].leaveType','[2].leaveType','[3].leaveType']);

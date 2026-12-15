@@ -10,7 +10,8 @@ import {sql} from 'drizzle-orm';
 import {withTenant,type Grant,type SessionContext,type Tx} from '../../db/client';
 import type {BulkJobRow} from '../../core/bulk-job';
 import {runBulkJobTick,type BulkJobHandler,type BulkJobUnit} from '../../core/bulk-job-worker';
-import {admitAgentRun} from '../../core/agent-run/admit';
+import {admitAgentRun,type AgentRunAdmission,type AgentRunAdmitted} from '../../core/agent-run/admit';
+import type {PlannerKind,StoredGoal} from '../../core/agent-run/planner-contract';
 import {AgentStepRefused,narrowedContext} from '../../core/agent-run/runner';
 import {CHANGE_REVIEW_ACTING_WRITERS} from '../../core/checkpoint/record';
 import {ChangeGuardRefusal,type ChangePathServer,type ChangeRun} from '../../core/checkpoint/path';
@@ -162,4 +163,17 @@ export async function inActingStep<T>(grantor:SessionContext,o:Readonly<{mandate
  const done=outcome as {value:T}|{error:unknown};
  if('error' in done)throw done.error;
  return Object.freeze({result:done.value,runId:admitted.runId,jobId:admitted.jobId,jobState});
+}
+
+/** Slice S7: a run's goal, written by its grantor as the start service does at admission (app.ai_agent_run_goal_put,
+ * 9540), in a transaction of its own while the run is still proposed. */
+export async function putAgentRunGoal(grantor:SessionContext,runId:string,goal:StoredGoal,planner:PlannerKind='procedure'):Promise<void>{
+ await withTenant(grantor,tx=>tx.execute(sql`select app.ai_agent_run_goal_put(${runId}::uuid,${JSON.stringify(goal)}::jsonb,${planner})`));
+}
+/** Admits a run and writes its goal. An admission that found its run already admitted writes none (it has one). */
+export async function admitAgentRunWithGoal(grantor:SessionContext,admission:AgentRunAdmission,goal:StoredGoal,
+ planner:PlannerKind='procedure'):Promise<AgentRunAdmitted>{
+ const admitted=await admitAgentRun(grantor,admission);
+ if(!admitted.existing)await putAgentRunGoal(grantor,admitted.runId,goal,planner);
+ return admitted;
 }

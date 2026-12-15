@@ -37,6 +37,7 @@ import type {DatabaseErrorKind} from '../../lib/database-error-token';
 import {isDatabaseError,pgSqlState} from '../../lib/db-error';
 import {databaseErrorKind} from '../../lib/public-error';
 import {isAiPresentationPrincipalCurrentTx,isAiPrincipalCurrentTx} from '../ai-principal';
+import {HANDLE_KINDS} from '../agent-run/planner-contract';
 import {DISCLOSURE_CLASSES,type Audience,type DisclosureClass,type OwnerAnchor} from '../semantic-model/types';
 import {HeldValue,applyOutputClasses,revealHeld} from './output';
 import {ALWAYS_A_PERSON,TOOL_AFFECTS,TOOL_AUDIENCES,TOOL_EFFECTS,type ToolAffects,type ToolChangeApprover,type ToolChangePreview,type ToolChangeReceipt,
@@ -195,6 +196,12 @@ function fieldsProblem(fields:unknown,path:string):string|null{
   if(!sentence(field.meaning))return at+' has no meaning';
   // The semantic model's rule: a record id and free text a person typed stay in the product.
   if((field.type==='id'||field.type==='text')&&field.disclosure!=='never')return at+' is a record id or free text a person typed, so its class must be never';
+  // Slice S7: the handle marker (./field.ts ToolField) names the kind of per-run handle a record id may leave as. Only
+  // a record id classed `never` carries it; its class does not change.
+  if(field.handle!==undefined){
+   if(!(HANDLE_KINDS as readonly unknown[]).includes(field.handle))return at+' carries a handle marker of no known kind';
+   if(field.type!=='id'||field.disclosure!=='never')return at+' carries a handle marker, which only a record id classed never may carry';
+  }
   if(field.screen!==undefined&&field.screen!=='sensitive_label')return at+' has an unknown screen';
   // An open value is kept only when it is what the field declares, so a closed vocabulary must be written down.
   if(field.values!==undefined&&!(Array.isArray(field.values)&&field.values.length>0&&field.values.every(value=>typeof value==='string'&&value.length>0)))
