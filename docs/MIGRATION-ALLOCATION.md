@@ -1,7 +1,7 @@
 # Board 6b7f4edf rev 2: Alliance Bank stages 2 and 3, binary Excel bank files, 15 December 2026
 
 Reserve `9480_bank_payment_export_bytes`, journal index `12880`, timestamp `1795495009480`, SQL SHA-256
-`6525986bc04d251a2967a2709d28d7f41cf86b287c1f009a27e05b05f49f44fa`. Number given by the staging release coordinator on
+`69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412`. Number given by the staging release coordinator on
 15 December 2026 (in place of 9560). Built on origin/main `653801f03b`, whose journal ends at
 `9210_perkeso_first_registered` (index `12610`). Competing reservations open when allocated: `9440`–`9470` below it
 (`9440`, `9450` and `9460` for PR 517; `9470` for the contract-stall fix replacing `app.contract_shared_page`, which may

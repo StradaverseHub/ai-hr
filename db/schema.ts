@@ -3863,7 +3863,7 @@ export const bankPaymentExport = pgTable('bank_payment_export', {
   content:text('content'),contentBytes:bytea('content_bytes'),contentType:text('content_type'),
   recordCount:integer('record_count').notNull(),totalCents:bigint('total_cents',{mode:'number'}).notNull(),createdAt:createdAt(),
 },t=>[uniqueIndex('bank_payment_export_tape_uq').on(t.tenantId,t.valueDate,t.tapeId),uniqueIndex('bank_payment_export_request_uq').on(t.tenantId,t.actorUserId,t.requestKey),check('bank_payment_export_tape_range',sql`${t.tapeId} between 1 and 999`),
-  check('bank_payment_export_content_one',sql`(${t.content} is not null and ${t.contentBytes} is null and ${t.contentType} is null) or (${t.content} is null and ${t.contentBytes} is not null and octet_length(${t.contentBytes})>0 and ${t.contentType} in ('application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))`)]);
+  check('bank_payment_export_content_one',sql`(${t.content} is not null and ${t.contentBytes} is null and ${t.contentType} is null) or (${t.content} is null and ${t.contentBytes} is not null and octet_length(${t.contentBytes})>0 and ${t.contentType} is not null and ${t.contentType} in ('application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))`)]);
 
 // Per-authority statutory payment configuration (R46 orgbank 84719377). company_statutory_my is one flat
 // row per company holding the employer REFERENCE NUMBERS; it cannot hold per-authority payment routing.

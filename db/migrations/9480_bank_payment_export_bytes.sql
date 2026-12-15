@@ -8,12 +8,13 @@
 -- ai_hr_app and the read and insert policies of 0684 are column-blind, so no grant or policy changes. DROP NOT NULL and
 -- ADD COLUMN without a default change only the catalogue; the check reads this small table (one row per downloaded
 -- bank file) once under a brief exclusive lock, bounded below so a busy table fails the release fast.
+-- content_type IS NOT NULL is spelled out: a NULL type makes IN (...) NULL, and a CHECK admits a NULL result.
 SET LOCAL lock_timeout='5s';
 ALTER TABLE public.bank_payment_export ALTER COLUMN content DROP NOT NULL,
  ADD COLUMN content_bytes bytea,
  ADD COLUMN content_type text,
  ADD CONSTRAINT bank_payment_export_content_one CHECK (
   (content IS NOT NULL AND content_bytes IS NULL AND content_type IS NULL)
-  OR (content IS NULL AND content_bytes IS NOT NULL AND octet_length(content_bytes)>0 AND content_type IN (
+  OR (content IS NULL AND content_bytes IS NOT NULL AND octet_length(content_bytes)>0 AND content_type IS NOT NULL AND content_type IN (
    'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')));
 SET LOCAL lock_timeout TO DEFAULT;
