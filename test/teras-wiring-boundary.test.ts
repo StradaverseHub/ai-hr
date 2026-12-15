@@ -33,6 +33,8 @@ function sources(dir:string):string[]{const path=join(root,dir),stat=statSync(pa
  if(!stat.isDirectory())return /\.(ts|tsx|mjs)$/.test(dir)?[dir]:[];
  return readdirSync(path).flatMap(name=>name==='node_modules'||name.startsWith('.')?[]:sources(join(dir,name)));}
 const PRODUCTION=['app','lib','core','packs','db','scripts','components','middleware.ts','instrumentation.ts'].flatMap(sources);
+/** AI-native S7: the one wiring module the agent runner and its catalogue may import (core/teras-wiring/harness-bridge.ts). */
+const HARNESS_BRIDGE=/(^|\/)teras-wiring\/harness-bridge$/;
 const importsOf=(file:string)=>[...readFileSync(join(root,file),'utf8').matchAll(/(?:from\s*|import\s*\(\s*)['"]([^'"]+)['"]/g)].map(match=>match[1]);
 
 describe('import boundaries',()=>{
@@ -41,7 +43,8 @@ describe('import boundaries',()=>{
   expect(importers.every(file=>file.startsWith('core/teras-wiring/')),importers.join(', ')).toBe(true);
  });
  it('only the chat command, the streamed turn and the reply renderer import the wiring',()=>{
-  const importers=PRODUCTION.filter(file=>!file.startsWith('core/teras-wiring/')&&importsOf(file).some(spec=>spec.includes('teras-wiring/')));
+  // AI-native S7: the harness bridge is not the wiring; its importers are pinned below.
+  const importers=PRODUCTION.filter(file=>!file.startsWith('core/teras-wiring/')&&importsOf(file).some(spec=>spec.includes('teras-wiring/')&&!HARNESS_BRIDGE.test(spec)));
   // AI-native S5: app/assistant/turn-stream.ts serves the streamed turn (its route, app/api/assistant/turn-stream, imports
   // only that module), and loads the wiring when a turn runs, as the chat command does.
   expect(importers.sort()).toEqual(['app/assistant/launcher-actions.ts','app/assistant/turn-stream.ts','components/ai-centre/conversation-reply.tsx']);
@@ -50,6 +53,21 @@ describe('import boundaries',()=>{
   for(const file of ['components/assistant/streamed-turn.tsx','components/assistant/use-turn-stream.ts'])expect(importsOf(file).filter(spec=>/teras-wiring|core\/harness|app\/assistant\/turn-stream$/.test(spec)),file).toEqual([]);
   // The renderer takes the turn's type only.
   expect(readFileSync(join(root,'components/ai-centre/conversation-reply.tsx'),'utf8')).toMatch(/import type \{ ConversationTurn \} from '@\/core\/teras-wiring\/turn'/);
+ });
+ it('lets the agent runner and its catalogue reach the harness only through the bridge, which re-exports and does nothing else',()=>{
+  // AI-native S7 (ADR 2026-12-14, S7 build notes): core/teras-wiring/harness-bridge.ts re-exports the harness pieces the
+  // planner's disclosure (core/tool-catalogue/disclose.ts) and the model planner's port (core/agent-run) use. Its
+  // importers are exactly these; a new one is a decision, not a drive-by.
+  const importers=PRODUCTION.filter(file=>importsOf(file).some(spec=>HARNESS_BRIDGE.test(spec)));
+  expect(importers.sort()).toEqual(['core/agent-run/model-planner.ts','core/agent-run/planner-gateway.ts','core/tool-catalogue/disclose.ts']);
+  // The bridge's whole text, pinned: exactly these re-exports and nothing else (a new export is a decision too).
+  expect(readFileSync(join(root,'core/teras-wiring/harness-bridge.ts'),'utf8'),'the bridge only re-exports these from the harness').toBe([
+   "export {DisclosureLedger,TURN_DISCLOSURE_CLOSED,bandOf,turnDisclosureOf,typeNameKey,type TurnDisclosure} from '../harness/disclosure';",
+   "export {screenIdentifiers} from '../harness/reply-checks';",
+   "export {readTurnDisclosure} from '../harness/turn-disclosure';",
+   "export type {ModelClient,ModelRequest,ModelResponse} from '../harness/model-client';",
+  ''].join('\n'));
+  expect(importsOf('core/teras-wiring/harness-bridge.ts').sort()).toEqual(['../harness/disclosure','../harness/model-client','../harness/reply-checks','../harness/turn-disclosure']);
  });
  it('issues a harness permit only in the conversation switch',()=>{
   const issuers=PRODUCTION.filter(file=>/\bissueHarnessPermit\(/.test(readFileSync(join(root,file),'utf8')));

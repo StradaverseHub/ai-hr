@@ -19,7 +19,8 @@
  * Types and frozen constants only: no session, read or effect. Nothing at run time uses this module yet. */
 import type {z} from 'zod';
 import type {SessionContext,Tx} from '../../db/client';
-import type {Audience,OwnerAnchor,SemanticField} from '../semantic-model/types';
+import type {Audience,OwnerAnchor} from '../semantic-model/types';
+import type {ToolField} from './field';
 import type {HeldValue} from './output';
 
 export type ToolEffect='read'|'preview'|'change';
@@ -124,9 +125,11 @@ export type ToolChangeSteps<I>=Readonly<{
  /** A decision contract's native deciders for this input, from the owner's resolver. */
  approvers?:(tx:Tx,ctx:SessionContext,input:I)=>Promise<readonly ToolChangeApprover[]>}>;
 
+export type {ToolField} from './field';
+
 /** What the owner returns: one object or a list of rows, who the rows are about relative to the caller (it decides
  * how a `minimum` field may leave), and a class for every field, however deep. */
-export type ToolOutput=Readonly<{shape:'object'|'list';audience:Audience;fields:readonly SemanticField[]}>;
+export type ToolOutput=Readonly<{shape:'object'|'list';audience:Audience;fields:readonly ToolField[]}>;
 
 /** One way the owner says no, as the contract names it. `when` recognises the owner's own error. */
 export type ToolRefusalRule=Readonly<{code:string;when:(error:unknown)=>boolean}>;

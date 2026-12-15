@@ -31,5 +31,6 @@
  "9010_reward_access_single_owner.sql": "test/reward-access-9010-policy-timing.test.ts",
  "9170_access_workforce_company_fast_path.sql": "test/access-workforce-company-fast-path.test.ts",
  "9510_ai_change_review.sql": "test/checkpoint-review-9510-policy-timing.test.ts",
- "9520_ai_agent_runs.sql": "test/agent-run-9520-policy-timing.test.ts"
+ "9520_ai_agent_runs.sql": "test/agent-run-9520-policy-timing.test.ts",
+ "9540_ai_agent_skill_runs.sql": "test/agent-run-9540-policy-timing.test.ts"
 }

@@ -305,7 +305,10 @@ describe('Leave reads through their contracts',()=>{
 });
 
 describe('whose balance a contract reads',()=>{
- const cardsOf=(cards:Awaited<ReturnType<typeof myCurrentLeaveCards>>)=>cards.map(({leaveType,annualLeave,canApplyFor,pending})=>({leaveType,annualLeave,canApplyFor,pending}));
+ // Slice S7: the type's record id is held as `record_id` (its field carries a handle marker), so the product's reveal
+ // shows it; it never travels.
+ const cardsOf=(cards:Awaited<ReturnType<typeof myCurrentLeaveCards>>)=>cards.map(({leaveTypeId,leaveType,annualLeave,canApplyFor,pending})=>
+  ({leaveTypeId,leaveType,annualLeave,canApplyFor,pending}));
 
  it('a person reads their own balance: the owner\'s rows, without record ids and with every figure held',async()=>{
   const direct=await myCurrentLeaveCards(applicant.ctx,applicant.employmentId,{today:todayInKualaLumpur()});
@@ -315,12 +318,15 @@ describe('whose balance a contract reads',()=>{
   expect(annualCard).toMatchObject({canApplyFor:expect.any(Number),pending:expect.any(Number)});
   const result=await invokeRead(tool('leave.balance'),applicant.ctx,{employmentId:applicant.employmentId});
   expect(revealInProduct(outputOf(result).value)).toEqual(cardsOf(direct));
-  expect(outputOf(result).removed).toEqual([{path:'leaveTypeId',reason:'never'}]);
+  expect(outputOf(result).removed).toEqual([]);
   const rows=outputOf(result).value as readonly Record<string,unknown>[];
   expect(rows).toHaveLength(direct.length);
   for(const [index,row] of rows.entries()){
-   expect(Object.keys(row).sort()).toEqual(['annualLeave','canApplyFor','leaveType','pending']);
+   expect(Object.keys(row).sort()).toEqual(['annualLeave','canApplyFor','leaveType','leaveTypeId','pending']);
    expect(typeof row.annualLeave).toBe('boolean');
+   expect(row.leaveTypeId).toBeInstanceOf(HeldValue);
+   expect((row.leaveTypeId as HeldValue).reason).toBe('record_id');
+   expect(revealHeld(row.leaveTypeId as HeldValue)).toBe(direct[index].leaveTypeId);
    // A leave type's name is screened, and a figure the owner returned is held: never a plain number.
    expect(row.leaveType).toBeInstanceOf(HeldValue);
    for(const key of ['canApplyFor','pending'] as const){
@@ -334,8 +340,9 @@ describe('whose balance a contract reads',()=>{
   expect(annual.pending).toBeInstanceOf(HeldValue);
   expect(revealHeld(annual.canApplyFor as HeldValue)).toBe(annualCard?.canApplyFor);
   expect(revealHeld(annual.pending as HeldValue)).toBe(annualCard?.pending);
-  expect(outputOf(result).held).toEqual(['canApplyFor','leaveType','pending']);
-  expect(travels(annual)).toEqual({leaveType:{held:'sensitive_label'},annualLeave:expect.any(Boolean),canApplyFor:{held:'bands'},pending:{held:'bands'}});
+  expect(outputOf(result).held).toEqual(['canApplyFor','leaveType','leaveTypeId','pending']);
+  expect(travels(annual)).toEqual({leaveTypeId:{held:'record_id'},leaveType:{held:'sensitive_label'},annualLeave:expect.any(Boolean),canApplyFor:{held:'bands'},
+   pending:{held:'bands'}});
   for(const card of direct)for(const leak of [card.leaveTypeId,card.leaveType])expect(JSON.stringify(result)).not.toContain(leak);
   // The id is read as the database writes it, however the caller typed it.
   expect(revealInProduct(outputOf(await invokeRead(tool('leave.balance'),applicant.ctx,{employmentId:applicant.employmentId.toUpperCase()})).value)).toEqual(cardsOf(direct));
@@ -346,7 +353,7 @@ describe('whose balance a contract reads',()=>{
   expect(direct.length).toBeGreaterThan(0);
   const result=await invokeRead(tool('leave.balance'),boss.ctx,{employmentId:applicant.employmentId});
   expect(revealInProduct(outputOf(result).value)).toEqual(cardsOf(direct));
-  expect(outputOf(result).removed).toEqual([{path:'leaveTypeId',reason:'never'}]);
+  expect(outputOf(result).removed).toEqual([]);
   for(const card of direct)for(const leak of [card.leaveTypeId,card.leaveType])expect(JSON.stringify(result)).not.toContain(leak);
  });
 

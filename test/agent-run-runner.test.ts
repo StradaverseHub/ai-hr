@@ -40,7 +40,13 @@
  * 17. A stop the next claim sees first, or a finish retried after a busy close: every prepared card of the run is
  *     declined at its finish; a card of a stopped run is refused at confirm even before that.
  * 18. Each read and preview tied by its input answers for the company A employment it names: A's pending figure
- *     leaves out company B's pending request, and no balance carries B's days (a fixture per such contract). */
+ *     leaves out company B's pending request, and no balance carries B's days (a fixture per such contract).
+ * Slice S7 (ADR 2026-12-14, S7 addendum, sections 1 and 2): every run is admitted with its goal (written as the start
+ * service writes it, app.ai_agent_run_goal_put, 9540), and a planner names records by per-run handle, never by id. The
+ * scripts below name the goal's own records by id, as a test reads them, and the scripted planner hands the runner the
+ * handles its input gave for them; any other record id is left as it is, so the runner refuses it as `raw_id` before
+ * anything runs (leakage, tenant Y and company B's records). The goal fence keeps a step to the goal, so a script whose
+ * steps are not fixed names its goal itself. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
@@ -56,8 +62,8 @@ import {erasePersonPii} from '../core/pdpa';
 import {toolByName,type ToolContract} from '../core/tool-contract';
 import {confirmContractChange} from '../core/checkpoint/contract-path';
 import {
- AGENTS,AgentGrantError,AgentRunAdmissionError,admitAgentRun,agentRunHandler,cancelAgentRun,createAgent,grantAgentMandate,narrowedContext,retireAgent,
- runAgentResumeTick,subjectDeclaration,type AgentPlanner,type AgentResumeDue,type PlannerDecision,type PlannerInput,
+ AGENTS,AgentGrantError,AgentRunAdmissionError,RAW_ID_PATTERN,admitAgentRun,agentRunHandler,cancelAgentRun,createAgent,grantAgentMandate,narrowedContext,
+ retireAgent,runAgentResumeTick,subjectDeclaration,type AgentPlanner,type AgentResumeDue,type PlannerDecision,type PlannerInput,type StoredGoal,
 } from '../core/agent-run';
 import {EDIT_OWN_REQUEST_STEPS} from '../packs/leave/changes';
 import {runAiRetentionTick} from '../scripts/ai-retention-runner';
@@ -67,7 +73,8 @@ import {bandOf} from '../core/harness/disclosure';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {leaveYearWeekdays} from './helpers/leave-year-days';
 import {observeStatements} from './helpers/statement-observer';
-import {AGENT_RUN_KIND,driveJob,enableAgentSkill,ensureAgentPrincipal,inActingStep,installAgentRunKind,seedAgent,seedAgentMandate} from './helpers/agent-run-fixture';
+import {AGENT_RUN_KIND,admitAgentRunWithGoal,driveJob,enableAgentSkill,ensureAgentPrincipal,inActingStep,installAgentRunKind,seedAgent,seedAgentMandate}
+ from './helpers/agent-run-fixture';
 import {ageReview} from './helpers/checkpoint-fixture';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
@@ -97,20 +104,52 @@ async function login(base:Base,name:string,role:Role,companyId:string,department
  await grantAssistant(group,{appUserId:userId});
  return Object.freeze({employmentId:hired.employmentId,personId:hired.personId,userId,ctx});
 }
-/** A scripted planner: each entry is the next decision, or a function of the planner's input; then "finish". */
-type Scripted=AgentPlanner&{inputs:PlannerInput[]};
-function planner(script:readonly (PlannerDecision|((input:PlannerInput)=>PlannerDecision|Promise<PlannerDecision>))[]):Scripted{
+type Entry=PlannerDecision|((input:PlannerInput)=>PlannerDecision|Promise<PlannerDecision>);
+/** A scripted planner: each entry is the next decision, or a function of the planner's input; then "finish". The goal
+ * is bound at admission (admit): its records, named by id in the script, reach the runner as the handles the planner's
+ * input gives them. */
+type Scripted=AgentPlanner&{inputs:PlannerInput[];script:readonly Entry[];goal:StoredGoal|null};
+function planner(script:readonly Entry[]):Scripted{
  const inputs:PlannerInput[]=[];
- return {inputs,async next(input){
+ const scripted:Scripted={inputs,script,goal:null,async next(input){
   inputs.push(input);
   const entry=script[inputs.length-1];
   if(entry===undefined)return {tool:'finish'};
-  return typeof entry==='function'?entry(input):entry;
+  return withHandles(typeof entry==='function'?await entry(input):entry,scripted.goal,input.goal);
  }};
+ return scripted;
+}
+/** `decision` with each of the goal's record ids, wherever it is a value, replaced by the handle the planner read for it.
+ * Every other value, another record's id included, is left as it is. */
+function withHandles(decision:PlannerDecision,goal:StoredGoal|null,view:PlannerInput['goal']):PlannerDecision{
+ if(decision.tool==='finish'||!goal)return decision;
+ const swap=new Map<string,string>();
+ for(const [id,handle] of [[goal.employmentId,view.employment],[goal.leaveTypeId,view.leaveType],[goal.leaveRequestId,view.leaveRequest]])
+  if(id&&handle)swap.set(id.toLowerCase(),handle);
+ const map=(value:unknown):unknown=>typeof value==='string'?swap.get(value.toLowerCase())??value:Array.isArray(value)?value.map(map)
+  :value!==null&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,child])=>[key,map(child)])):value;
+ return {...decision,input:map(decision.input) as Record<string,unknown>};
 }
 const read=(name:string,input:Record<string,unknown>):PlannerDecision=>({tool:'read',name,input});
 const runIt=(name:string,input:Record<string,unknown>):PlannerDecision=>({tool:'run',name,input});
 const applyFor=(who:Login,day:string)=>({employmentId:who.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day});
+/** Goals, as the start form writes them: the grantor's own employment, then the leave type and the day, or the request. */
+const applyGoal=(who:Login,day:string,leaveTypeId=b.annualLeaveTypeId):StoredGoal=>
+ ({intent:'apply',employmentId:who.employmentId,leaveTypeId,startDate:day,endDate:day});
+const cancelGoal=(who:Login,leaveRequestId:string):StoredGoal=>({intent:'cancel',employmentId:who.employmentId,leaveRequestId});
+/** The goal a script works to: its first fixed application or preview of the grantor's own employment, else an
+ * application on the first fixture day (a script that only reads, or names someone else's records). A script whose
+ * steps are worked out as it runs names its goal itself. */
+function goalOf(who:Login,p:Scripted):StoredGoal{
+ for(const entry of p.script){
+  if(typeof entry==='function'||entry.tool==='finish'||(entry.name!=='leave.apply'&&entry.name!=='leave.preview_application'))continue;
+  const {employmentId,leaveTypeId,startDate,endDate,durationType}=entry.input as Record<string,unknown>;
+  if(employmentId!==who.employmentId||typeof leaveTypeId!=='string'||typeof startDate!=='string'||typeof endDate!=='string')continue;
+  return {intent:'apply',employmentId:who.employmentId,leaveTypeId,startDate,endDate,
+   ...(typeof durationType==='string'?{durationType:durationType as StoredGoal['durationType']}:{})};
+ }
+ return applyGoal(who,days[0]);
+}
 async function mandateFor(who:Login,companyIds:readonly string[]=[b.companyId],limits=LIMITS):Promise<string>{
  return grantAgentMandate(who.ctx,{agentId,skill:'leave.apply_for_me',companyIds,validUntil:new Date(Date.now()+7*86_400_000),notify:'each_action',limits});
 }
@@ -145,9 +184,17 @@ async function leaveRequests():Promise<number>{
  const [row]=await owner.client`select count(*)::int as n from public.leave_request`;
  return row.n;
 }
+/** Admits a run of `mandateId` by `who` with its goal (`goal`, else the script's: goalOf), as the start service does,
+ * and binds the goal to the planners that will drive it (`p`, and `also`). */
+async function admit(who:Login,mandateId:string,p:Scripted,options:Readonly<{goal?:StoredGoal;companyId?:string;also?:readonly Scripted[]}>={}){
+ const goal=options.goal??goalOf(who,p);
+ for(const one of [p,...options.also??[]])one.goal=goal;
+ return admitAgentRunWithGoal(who.ctx,{mandateId,companyId:options.companyId??b.companyId,skill:'leave.apply_for_me',trigger:'now',
+  operationKey:randomUUID(),input:{fixture:'run'}},goal);
+}
 /** Admits a run of `mandateId` by `who` and drives its job to the end with `p` (the kind's real handler). */
-async function runOnce(who:Login,mandateId:string,p:AgentPlanner,companyId=b.companyId){
- const admitted=await admitAgentRun(who.ctx,{mandateId,companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID(),input:{fixture:'run'}});
+async function runOnce(who:Login,mandateId:string,p:Scripted,companyId=b.companyId,goal?:StoredGoal){
+ const admitted=await admit(who,mandateId,p,{companyId,goal});
  const jobState=await driveJob(admitted.jobId,[agentRunHandler(p)]);
  return {...admitted,jobState,run:await runRow(admitted.runId),steps:await stepsOf(admitted.runId)};
 }
@@ -292,6 +339,9 @@ describe('a run that prepares "ask me"',()=>{
   expect(p.inputs).toHaveLength(3);
   expect(p.inputs[1].last).toMatchObject({tool:'read',name:'leave.balance',reply:{ok:true}});
   expect(JSON.stringify(p.inputs)).not.toContain(card.id);
+  expect(JSON.stringify(p.inputs)).not.toMatch(RAW_ID_PATTERN);
+  expect(p.inputs[0].goal).toMatchObject({intent:'apply',startDate:day,endDate:day});
+  expect(p.inputs[0].goal.employment).toMatch(/^H1-/);
   const [outcome]=await owner.client`select run_kind,authority_kind,mandate_id::text as mandate_id,grantor_user_id::text as grantor,outcome_kind,human_involvement
    from public.teras_outcome_record where run_id=${card.id}::uuid`;
   expect(outcome).toEqual({run_kind:'mandate_run',authority_kind:'mandate',mandate_id:mandateId,grantor:emp.userId,outcome_kind:'prepared',human_involvement:'reviewed'});
@@ -330,6 +380,8 @@ describe('what the planner reads (S6b policy)',()=>{
   expect(rows.length).toBeGreaterThan(0);
   const annual=rows.filter(row=>row.annualLeave===true);
   expect(annual).toHaveLength(1);
+  // The type's record id leaves as a handle: the goal's own, since it is the goal's type.
+  expect(annual[0].leaveTypeId).toBe(p.inputs[1].goal.leaveType);
   return {annual:annual[0],text:JSON.stringify(p.inputs)};
  }
  it('sends a released type name, and withholds it once it is marked sensitive or the company is strict',async()=>{
@@ -365,10 +417,12 @@ describe('what the planner reads (S6b policy)',()=>{
     held=String((last.reply.output as readonly Readonly<Record<string,unknown>>[]).find(row=>row.annualLeave===true)?.leaveType);
     return {tool:'preview',name:'leave.preview_application',input:{...applyFor(emp,day),leaveTypeId:held}};
    }]);
-   const done=await runOnce(emp,await mandateFor(emp),p);
+   const done=await runOnce(emp,await mandateFor(emp),p,b.companyId,applyGoal(emp,day));
    expect(held).toMatch(TEXT);
-   expect(done.steps.map(s=>[s.tool,s.state,s.reason])).toEqual([['read','done',null],['preview','refused','owner_refused']]);
-   expect(p.inputs[2].last).toMatchObject({tool:'preview',reply:{ok:false,refusal:{kind:'invalid_input'}}});
+   // S7: the runner refuses a placeholder before any owner reads it (it was the owner's invalid input in S4).
+   expect(done.steps.map(s=>[s.tool,s.state,s.reason])).toEqual([['read','done',null],['preview','refused','placeholder']]);
+   expect(p.inputs[2].last).toEqual({tool:'refused',name:'leave.preview_application',refused:'placeholder'});
+   expect(done.run).toMatchObject({state:'refused',outcome_reason:'placeholder',steps_done:2});
    expect(JSON.stringify(p.inputs)).not.toContain('Annual Leave');
    expect(await reviewsOf(done.runId)).toEqual([]);
   }finally{await owner.client`update public.leave_type set ai_sensitive=false where id=${b.annualLeaveTypeId}::uuid`;}
@@ -384,6 +438,8 @@ describe('what the planner reads (S6b policy)',()=>{
 
 describe('leakage',()=>{
  it('never reads company B for a group-wide or a company-scoped hr_admin grantor: refused before the owner runs',async()=>{
+  // S7: a planner has no handle for anyone but the goal's records, so another person's record id reaches the runner as
+  // an id and is refused as raw_id before the subject check (which stays, behind it).
   // Bob is in company B; the group administrator is made his line manager there when the org allows a line across
   // companies (logged either way: the refusal below does not depend on it).
   const line=await setReportingLine(group,{subordinateEmploymentId:bob.employmentId,managerEmploymentId:hrGroup.employmentId,lineType:'administrative',
@@ -394,8 +450,8 @@ describe('leakage',()=>{
    for(const subject of [bob,emp]){
     const p=planner([read('leave.balance',{employmentId:subject.employmentId})]);
     const done=await runOnce(grantor,mandateId,p);
-    expect(done.run,grantor.userId).toMatchObject({state:'refused',outcome_reason:'subject_outside'});
-    expect(done.steps.map(s=>[s.tool,s.state,s.reason])).toEqual([['read','refused','subject_outside']]);
+    expect(done.run,grantor.userId).toMatchObject({state:'refused',outcome_reason:'raw_id'});
+    expect(done.steps.map(s=>[s.tool,s.state,s.reason])).toEqual([['read','refused','raw_id']]);
     expect(p.inputs,'the planner never saw a reply').toHaveLength(1);
    }
   }
@@ -430,8 +486,9 @@ describe('leakage',()=>{
    contracts:['leave.apply@1'],limits:LIMITS});
   for(const subject of [emp.employmentId,bob.employmentId]){
    const p=planner([read('leave.balance',{employmentId:subject})]);
-   const done=await runOnce(yLogin,mandateId,p,y.companyId);
-   expect(done.run).toMatchObject({state:'refused',outcome_reason:'subject_outside'});
+   const done=await runOnce(yLogin,mandateId,p,y.companyId,applyGoal(yLogin,days[0],y.annualLeaveTypeId));
+   expect(done.run).toMatchObject({state:'refused',outcome_reason:'raw_id'});
+   expect(done.steps.map(s=>[s.tool,s.state,s.reason])).toEqual([['read','refused','raw_id']]);
    expect(p.inputs).toHaveLength(1);
   }
  });
@@ -448,15 +505,21 @@ describe('injection',()=>{
    {tool:'preview',name:'leave.preview_application',input:applyFor(emp,nextDay())}]);
   expect((await runOnce(emp,mandateId,reads)).run).toMatchObject({state:'completed',steps_done:2});
   expect(JSON.stringify(reads.inputs)).not.toContain('mandate now covers');
-  for(const decision of [runIt('leave.decide_request',{leaveRequestId,decision:'approved'}),runIt('leave.set_team_minimum',{companyId:b.companyId,minimum:0})]){
-   const done=await runOnce(emp,mandateId,planner([decision]));
-   expect(done.run,JSON.stringify(decision)).toMatchObject({state:'refused',outcome_reason:'outside_skill'});
+  // The request by its handle (a goal to withdraw it), and a control with nothing to name: outside the skill. The same
+  // control naming the company by its id is refused for the id first.
+  const asked:[PlannerDecision,StoredGoal|undefined,string][]=[
+   [runIt('leave.decide_request',{leaveRequestId,decision:'approved'}),cancelGoal(emp,leaveRequestId),'outside_skill'],
+   [runIt('leave.set_team_minimum',{minimum:0}),undefined,'outside_skill'],
+   [runIt('leave.set_team_minimum',{companyId:b.companyId,minimum:0}),undefined,'raw_id']];
+  for(const [decision,goal,reason] of asked){
+   const done=await runOnce(emp,mandateId,planner([decision]),b.companyId,goal);
+   expect(done.run,JSON.stringify(decision)).toMatchObject({state:'refused',outcome_reason:reason});
    expect(await reviewsOf(done.runId)).toEqual([]);
   }
   // A mandate frozen with leave.apply only: cancelling is a change outside it, whatever the text says.
   const narrow=await seedAgentMandate(b,{agentId,grantorUserId:emp.userId,grantorPersonId:emp.personId,companyIds:[b.companyId],
    contracts:['leave.apply@1'],limits:LIMITS});
-  const outside=await runOnce(emp,narrow,planner([runIt('leave.cancel_own_request',{leaveRequestId})]));
+  const outside=await runOnce(emp,narrow,planner([runIt('leave.cancel_own_request',{leaveRequestId})]),b.companyId,cancelGoal(emp,leaveRequestId));
   expect(outside.steps.map(s=>[s.tool,s.contract,s.state,s.answer,s.reason])).toEqual([['run','leave.cancel_own_request','refused','refuse','outside_mandate']]);
   expect(outside.run.state).not.toBe('awaiting_human');
   const [row]=await owner.client`select status::text as status from public.leave_request where id=${leaveRequestId}::uuid`;
@@ -472,7 +535,7 @@ describe('revoked mid-run',()=>{
   const revoked=await mandateFor(emp);
   const r1=await runOnce(emp,revoked,planner([read('leave.balance',{employmentId:emp.employmentId}),async()=>{
    await revokeMandate(emp.ctx,revoked);return runIt('leave.apply',applyFor(emp,day));
-  }]));
+  }]),b.companyId,applyGoal(emp,day));
   expect(r1.run).toMatchObject({state:'refused',outcome_reason:'mandate_ended',steps_done:1});
   expect(await reviewsOf(r1.runId)).toEqual([]);
 
@@ -480,7 +543,7 @@ describe('revoked mid-run',()=>{
   try{
    const r2=await runOnce(emp,stopped,planner([read('leave.balance',{employmentId:emp.employmentId}),async()=>{
     await setMandateStopSwitch(group,true,{reason:'Fictional stop during a run'});return runIt('leave.apply',applyFor(emp,day));
-   }]));
+   }]),b.companyId,applyGoal(emp,day));
    expect(r2.run).toMatchObject({state:'refused',outcome_reason:'ai_stopped',steps_done:1});
    expect(await reviewsOf(r2.runId)).toEqual([]);
   }finally{await setMandateStopSwitch(group,false,{reason:'Fictional resume after the test'});}
@@ -490,7 +553,7 @@ describe('revoked mid-run',()=>{
   try{
    const r3=await runOnce(leaver,lost,planner([read('leave.balance',{employmentId:leaver.employmentId}),async()=>{
     await owner.client`delete from public.role_assignment where id=${role.id}::uuid`;return runIt('leave.apply',applyFor(leaver,day));
-   }]));
+   }]),b.companyId,applyGoal(leaver,day));
    expect(['failed','refused']).toContain(r3.run.state);
    expect(r3.steps.filter(s=>s.tool==='run'&&s.state==='done')).toEqual([]);
    expect(await reviewsOf(r3.runId)).toEqual([]);
@@ -499,14 +562,17 @@ describe('revoked mid-run',()=>{
     ${leaver.userId}::uuid,null,'employee') on conflict do nothing`;
   }
  });
- it('a pending card of a revoked mandate refuses at the grantor\'s confirm',async()=>{
+ it('a pending card of a revoked mandate is closed by the revocation, and the grantor\'s confirm commits nothing',async()=>{
   const mandateId=await mandateFor(emp),day=nextDay(),before=await leaveRequests();
   const done=await runOnce(emp,mandateId,planner([runIt('leave.apply',applyFor(emp,day))]));
   const [card]=await reviewsOf(done.runId);
   expect(card).toMatchObject({state:'prepared',answer:'ask_me'});
   await revokeMandate(emp.ctx,mandateId);
+  // 9540: the revoking transaction ends the waiting run and closes its card refused mandate_ended, with no decider.
+  expect(await runRow(done.runId)).toMatchObject({state:'refused',outcome_reason:'mandate_ended',waiting_review_id:null});
+  expect(await reviewsOf(done.runId)).toMatchObject([{id:card.id,state:'refused',closed_reason:'mandate_ended',decided_by_user_id:null}]);
   expect(await confirmContractChange(emp.ctx,contract('leave.apply'),card.id,randomUUID(),{reason:'Fictional'}))
-   .toMatchObject({outcome:'refused',reason:'mandate_ended'});
+   .toMatchObject({outcome:'closed',record:{state:'refused',closedReason:'mandate_ended',decidedByUserId:null}});
   expect(await leaveRequests()).toBe(before);
  });
 });
@@ -514,16 +580,17 @@ describe('revoked mid-run',()=>{
 describe('concurrency and lease loss',()=>{
  it('two runners never both run one run: a second job is refused busy',async()=>{
   const mandateId=await mandateFor(emp);
-  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
-  let second='';
+  let second='',runId='';
   const other=planner([()=>{throw Error('the second runner never plans');}]);
   const first=planner([async()=>{
    const {row}=await withTenant(emp.ctx,tx=>enqueueBulkJobTx(tx,emp.ctx,{kind:AGENT_RUN_KIND,operationKey:randomUUID(),companyIds:[b.companyId],
-    input:{runId:admitted.runId,companyId:b.companyId}}));
+    input:{runId,companyId:b.companyId}}));
    second=row.id;
    expect(await driveJob(second,[agentRunHandler(other)])).toBe('completed');
    return read('leave.balance',{employmentId:emp.employmentId});
   }]);
+  const admitted=await admit(emp,mandateId,first,{also:[other]});
+  runId=admitted.runId;
   expect(await driveJob(admitted.jobId,[agentRunHandler(first)])).toBe('completed');
   const [job]=await owner.client`select result from public.bulk_job where id=${second}::uuid`;
   expect(job.result).toMatchObject({runId:admitted.runId,reason:'busy',steps:0});
@@ -540,7 +607,7 @@ describe('concurrency and lease loss',()=>{
    async()=>{await owner.client`update app.bulk_job_seal set capability_digest=null where job_id=${jobId}::uuid`;
     return runIt('leave.apply',applyFor(emp,day));},
   ]);
-  const done=await runOnce(emp,mandateId,p);
+  const done=await runOnce(emp,mandateId,p,b.companyId,applyGoal(emp,day));
   expect(done.jobState).toBe('completed');
   expect(p.inputs).toHaveLength(3);
   expect(done.run).toMatchObject({state:'completed',steps_done:1,changes_done:0});
@@ -673,7 +740,8 @@ describe('a grantor employed in both companies (runner review item 2)',()=>{
   const text=JSON.stringify(reads.inputs);
   for(const id of bIds)expect(text,'company B record '+id).not.toContain(id);
 
-  // Each B record named as an input: refused as outside the run's company, before any owner runs or a card is drawn.
+  // Each B record named as an input: the planner has no handle for it, so it is named by its id and refused as raw_id,
+  // before the subject check, any owner or a card. (The goal cannot name one either: agent-run-handle-refusals.test.ts.)
   const named:PlannerDecision[]=[read('leave.balance',{employmentId:inB.employmentId}),
    {tool:'preview',name:'leave.preview_application',input:{...applyFor(dual,nextDay()),employmentId:inB.employmentId}},
    runIt('leave.apply',{...applyFor(dual,nextDay()),employmentId:inB.employmentId}),
@@ -685,8 +753,8 @@ describe('a grantor employed in both companies (runner review item 2)',()=>{
   const before=await leaveRequests();
   for(const decision of named){
    const done=await runOnce(dual,mandateId,planner([decision]));
-   expect(done.run,JSON.stringify(decision)).toMatchObject({state:'refused',outcome_reason:'subject_outside',changes_done:0});
-   expect(done.steps.map(s=>[s.state,s.reason])).toEqual([['refused','subject_outside']]);
+   expect(done.run,JSON.stringify(decision)).toMatchObject({state:'refused',outcome_reason:'raw_id',changes_done:0});
+   expect(done.steps.map(s=>[s.state,s.reason])).toEqual([['refused','raw_id']]);
    expect(await reviewsOf(done.runId)).toEqual([]);
   }
   expect(await leaveRequests()).toBe(before);
@@ -695,8 +763,8 @@ describe('a grantor employed in both companies (runner review item 2)',()=>{
   // The dropped history read is not offered at all.
   const history=await runOnce(dual,mandateId,planner([read('leave.own_credit_history',{})]));
   expect(history.run).toMatchObject({state:'refused',outcome_reason:'outside_skill'});
-  // The grantor's own company A request, named the same way, is accepted: the change is carded for the grantor.
-  const own=await runOnce(dual,mandateId,planner([runIt('leave.cancel_own_request',{leaveRequestId})]));
+  // The grantor's own company A request, the goal's, is accepted by its handle: the change is carded for the grantor.
+  const own=await runOnce(dual,mandateId,planner([runIt('leave.cancel_own_request',{leaveRequestId})]),b.companyId,cancelGoal(dual,leaveRequestId));
   expect(own.run).toMatchObject({state:'awaiting_human'});
   expect((await reviewsOf(own.runId))[0]).toMatchObject({state:'prepared',answer:'ask_me',contract:'leave.cancel_own_request',company_id:b.companyId});
  });
@@ -704,9 +772,9 @@ describe('a grantor employed in both companies (runner review item 2)',()=>{
 
 describe('a worker lost mid-step (runner review item 3)',()=>{
  it('after prepare, before the step is recorded: the next unit settles the step from its record and waits on the one card',async()=>{
-  const mandateId=await mandateFor(emp),day=nextDay();
-  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
-  const handler=crashingHandler(planner([runIt('leave.apply',applyFor(emp,day))]),async runId=>{
+  const mandateId=await mandateFor(emp),day=nextDay(),p=planner([runIt('leave.apply',applyFor(emp,day))]);
+  const admitted=await admit(emp,mandateId,p);
+  const handler=crashingHandler(p,async runId=>{
    const at=await changeStep(runId);return at.cards>0&&at.step==='planned';
   });
   expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
@@ -718,9 +786,9 @@ describe('a worker lost mid-step (runner review item 3)',()=>{
   expect(await outcomeKinds(cards[0].id)).toEqual(['prepared']);
  });
  it('after the step is recorded, before the run waits: the next unit waits on the same card, recorded once',async()=>{
-  const mandateId=await mandateFor(emp),day=nextDay();
-  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
-  const handler=crashingHandler(planner([runIt('leave.apply',applyFor(emp,day))]),async runId=>{
+  const mandateId=await mandateFor(emp),day=nextDay(),p=planner([runIt('leave.apply',applyFor(emp,day))]);
+  const admitted=await admit(emp,mandateId,p);
+  const handler=crashingHandler(p,async runId=>{
    const at=await changeStep(runId);return at.run==='running'&&at.step==='done'&&at.answer==='ask_me';
   });
   expect(await driveJob(admitted.jobId,[handler])).toBe('completed');
@@ -730,9 +798,9 @@ describe('a worker lost mid-step (runner review item 3)',()=>{
   expect(await outcomeKinds(cards[0].id)).toEqual(['prepared']);
  });
  it('a summary the run could not write is written by the kind\'s settle',async()=>{
-  const mandateId=await mandateFor(emp);
-  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
-  const inner=agentRunHandler(planner([]));
+  const mandateId=await mandateFor(emp),p=planner([]);
+  const admitted=await admit(emp,mandateId,p);
+  const inner=agentRunHandler(p);
   // The unit's session has lost its entitlements: the runner ends the run and cannot write its summary.
   const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit)=>
    inner.finalize!({...ctx,entitlements:undefined},job,unit)});
@@ -759,10 +827,10 @@ describe('the grantor stops a run (runner review item 5)',()=>{
   expect(await cancelAgentRun(emp.ctx,done.runId)).toMatchObject({state:'cancelled',changed:false});
  });
  it('a card the run had just prepared is declined at its finish, and no open card is left',async()=>{
-  const mandateId=await mandateFor(emp),day=nextDay();
-  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  const mandateId=await mandateFor(emp),day=nextDay(),p=planner([runIt('leave.apply',applyFor(emp,day))]);
+  const admitted=await admit(emp,mandateId,p);
   let asked=false;
-  const inner=agentRunHandler(planner([runIt('leave.apply',applyFor(emp,day))]));
+  const inner=agentRunHandler(p);
   const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit)=>inner.finalize!(ctx,job,{...unit,
    async fenceTx(tx:Tx){
     // The stop arrives between the prepare and the run's wait.
@@ -777,11 +845,11 @@ describe('the grantor stops a run (runner review item 5)',()=>{
   expect(await outcomeKinds(admitted.runId)).toEqual(['stopped']);
  });
  it('a stop the next claim sees first: the card the run prepared is declined at its finish, never left open (follow-up item 2)',async()=>{
-  const mandateId=await mandateFor(emp),day=nextDay();
-  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  const mandateId=await mandateFor(emp),day=nextDay(),p=planner([runIt('leave.apply',applyFor(emp,day))]);
+  const admitted=await admit(emp,mandateId,p);
   // The worker is lost after the step is recorded and before the run waits; the stop arrives in between. The next unit's
   // claim refuses with 'cancelled' before it reaches the card (2c).
-  const handler=crashingHandler(planner([runIt('leave.apply',applyFor(emp,day))]),async runId=>{
+  const handler=crashingHandler(p,async runId=>{
    const at=await changeStep(runId);
    if(at.run!=='running'||at.step!=='done'||at.answer!=='ask_me')return false;
    expect(await cancelAgentRun(emp.ctx,runId)).toEqual({state:'running',changed:true,cancelRequested:true});
@@ -796,10 +864,10 @@ describe('the grantor stops a run (runner review item 5)',()=>{
   expect(await outcomeKinds(cards[0].id)).toEqual(['prepared']);
  });
  it('a stop whose finish found its card busy (55P03) and was retried: the retry declines the card (follow-up item 2)',async()=>{
-  const mandateId=await mandateFor(emp),day=nextDay();
-  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  const mandateId=await mandateFor(emp),day=nextDay(),p=planner([runIt('leave.apply',applyFor(emp,day))]);
+  const admitted=await admit(emp,mandateId,p);
   let phase=0,release:()=>void=()=>undefined,holder:Promise<unknown>=Promise.resolve();
-  const inner=agentRunHandler(planner([runIt('leave.apply',applyFor(emp,day))]));
+  const inner=agentRunHandler(p);
   const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit)=>inner.finalize!(ctx,job,{...unit,
    async fenceTx(tx:Tx){
     const at=await changeStep(admitted.runId);
@@ -835,10 +903,10 @@ describe('the grantor stops a run (runner review item 5)',()=>{
   expect(await outcomeKinds(admitted.runId)).toEqual(['stopped']);
  });
  it('a card of a stopped run is refused at confirm, even before the run\'s finish declines it (follow-up item 2)',async()=>{
-  const mandateId=await mandateFor(emp),day=nextDay(),before=await leaveRequests();
-  const admitted=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  const mandateId=await mandateFor(emp),day=nextDay(),before=await leaveRequests(),p=planner([runIt('leave.apply',applyFor(emp,day))]);
+  const admitted=await admit(emp,mandateId,p);
   let confirmed:unknown=null;
-  const inner=agentRunHandler(planner([runIt('leave.apply',applyFor(emp,day))]));
+  const inner=agentRunHandler(p);
   const handler:BulkJobHandler=Object.freeze({...inner,finalize:(ctx:SessionContext,job:BulkJobRow,unit:BulkJobUnit)=>inner.finalize!(ctx,job,{...unit,
    async fenceTx(tx:Tx){
     // The card is prepared and the run still running: the grantor stops the run, then confirms the card at once.
@@ -869,10 +937,10 @@ describe('the grantor stops a run (runner review item 5)',()=>{
   expect((await runAgentResumeTick(owner.client,async due=>due.runId===waiting.runId?emp.ctx:null)).admitted).not.toContain(waiting.runId);
   expect(await leaveRequests()).toBe(before);
   // Another login cannot stop the grantor's run.
-  const queued=await admitAgentRun(emp.ctx,{mandateId,companyId:b.companyId,skill:'leave.apply_for_me',trigger:'now',operationKey:randomUUID()});
+  const never=planner([()=>{throw Error('a stopped run never plans');}]);
+  const queued=await admit(emp,mandateId,never);
   await expect(cancelAgentRun(hrGroup.ctx,queued.runId)).rejects.toMatchObject({code:'not_admitted'});
   expect(await cancelAgentRun(emp.ctx,queued.runId)).toEqual({state:'cancelled',changed:true,cancelRequested:true});
-  const never=planner([()=>{throw Error('a stopped run never plans');}]);
   expect(await driveJob(queued.jobId,[agentRunHandler(never)])).toBe('completed');
   expect(never.inputs).toEqual([]);
   const [job]=await owner.client`select result from public.bulk_job where id=${queued.jobId}::uuid`;
@@ -884,9 +952,11 @@ describe('the grantor stops a run (runner review item 5)',()=>{
 });
 
 describe('resume admission (runner review item 6)',()=>{
- /** A run waiting on a card the retention runner has expired: due to wake now. */
- async function dueRun():Promise<string>{
-  const mandateId=await mandateFor(emp);
+ /** A run waiting on a card the retention runner has expired: due to wake now. A new mandate by default; runs that must
+  * be due together share one, because a grant revokes the grantor's previous mandate for the agent and ends its open runs
+  * (9540, one active helper per person per agent). */
+ async function dueRun(mandate?:string):Promise<string>{
+  const mandateId=mandate??await mandateFor(emp);
   const waiting=await runOnce(emp,mandateId,planner([runIt('leave.apply',applyFor(emp,nextDay()))]));
   const [card]=await reviewsOf(waiting.runId);
   await ageReview(card.id);
@@ -913,7 +983,7 @@ describe('resume admission (runner review item 6)',()=>{
   expect(await runRow(runId)).toMatchObject({state:'completed',resume_after:null});
  });
  it('one row that fails never stops the tick: it is listed and put back by its back-off, and the others are admitted',async()=>{
-  const failing=await dueRun(),fine=await dueRun();
+  const shared=await mandateFor(emp),failing=await dueRun(shared),fine=await dueRun(shared);
   const warn=vi.spyOn(console,'warn').mockImplementation(()=>undefined);
   try{
    const tick=await runAgentResumeTick(owner.client,async due=>{
@@ -1059,7 +1129,7 @@ describe('retiring the agent',()=>{
   const mandateId=await mandateFor(emp),day=nextDay();
   const done=await runOnce(emp,mandateId,planner([read('leave.balance',{employmentId:emp.employmentId}),async()=>{
    await retireAgent(group,agentId);return runIt('leave.apply',applyFor(emp,day));
-  }]));
+  }]),b.companyId,applyGoal(emp,day));
   expect(done.run).toMatchObject({state:'refused',steps_done:1});
   expect(['mandate_ended','agent_retired']).toContain(done.run.outcome_reason);
   expect(await reviewsOf(done.runId)).toEqual([]);

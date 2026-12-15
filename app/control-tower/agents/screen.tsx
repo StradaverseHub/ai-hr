@@ -28,10 +28,12 @@ import type { OutcomeSummary } from '@/core/agent-registry/export';
 import { WorkerRegistry } from './worker-registry';
 import { applyBulkAssistantAction, clearGroupAllowanceAction, setGroupAllowanceAction, clearUserAllowanceAction, setAiSpendBudgetAction, setAiAllowanceAction, setAiFeatureAction, setAiFeatureCapAction, setAssistantPermissionAction } from './actions';
 
-export type AiManagementSearch = {error?:string;toast?:string;q?:string;refresh?:string;runs?:string;feature?:string;planning?:string;bulk?:string;bulkWho?:string;bulkUser?:string|string[];from?:string;to?:string;page?:string;worker?:string};
+export type AiManagementSearch = {error?:string;toast?:string;q?:string;refresh?:string;runs?:string;feature?:string;planning?:string;bulk?:string;bulkWho?:string;bulkUser?:string|string[];from?:string;to?:string;page?:string;worker?:string;
+  /** AI-native S7: the helper runs list on Runs (./helpers-section.tsx): its company filter and keyset cursor. */
+  helperCompany?:string|string[];helpersBefore?:string|string[];helpersBeforeId?:string|string[]};
 
 /** One AI management section per route (app/control-tower/agents/<section>/page.tsx); the sub-menu links them.
- * Provider and Assistant pages pass their own content as children. */
+ * Provider and Assistant pages pass their own content as children; so do Workers and Runs (AI-native S7: AI helpers). */
 export async function AiManagementScreen({session:s,section,searchParams,children,builtInChecks,registry}:{session:Awaited<ReturnType<typeof requireAdmin>>;section:AiManagementSection;searchParams:Promise<AiManagementSearch>;children?:ReactNode;builtInChecks?:readonly AgentStatus[]|null;
   /** AI centre step 5: the worker registry, for group administrators only (the features page reads it). */
   registry?:Readonly<{rows:readonly WorkerRow[];summary:OutcomeSummary|null;detail:WorkerDetail|null;chatHeld?:boolean}>|null}) {
@@ -360,5 +362,6 @@ export async function AiManagementScreen({session:s,section,searchParams,childre
         {history.hasMore?<Link href={runsHref(history.range.page+1)} className={btnGhost}>{t('inv.next')}</Link>:<span/>}
       </nav>}
     </Card>}
+    {section==='runs'&&children}
   </div>;
 }

@@ -51,6 +51,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/me/document-signing/actions.ts":{"actOnRoutedDocument":"handoff:employment_exit_or_discipline","submitRoutedDocumentCompletion":"backlog:approve","editRoutedDocument":"backlog:approve","refreshRoutedDocument":"internal:session_and_presentation"},
  "app/control-tower/agents/centre-control-actions.ts":{"setAiCentreFunctionAction":"handoff:ai_governance","setAiCentreJobAction":"handoff:ai_governance","setAiCentreStopAction":"handoff:ai_governance"},
  "app/control-tower/agents/disclosure-actions.ts":{"setAiStrictDisclosureAction":"handoff:ai_governance"},
+ "app/control-tower/agents/helper-actions.ts":{"createLeaveAgentAction":"handoff:ai_governance","retireLeaveAgentAction":"handoff:ai_governance","setAgentSkillsAction":"handoff:ai_governance"},
  "app/admin/organization/organisation-tagging-actions.ts":{"prepareOrganisationAction":"backlog:approve","decideOrganisationAction":"backlog:approve","publishOrganisationAction":"backlog:approve","retryOrganisationPublicationAction":"backlog:approve"},
  "app/admin/personnel/derived-organisation-actions.ts":{"derivedOrganisationAction":"internal:session_and_presentation"},
  "app/admin/personnel/search/route.ts#route":{"POST":"internal:session_and_presentation"},
@@ -327,6 +328,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/analytics/manager-choices/route.ts#route":{"POST":"internal:session_and_presentation"},
  "app/assistant/leave-apply-proposal-actions.ts":{"confirmLeaveApplyProposalAction":"internal:assistant_surface","editLeaveApplyProposalAction":"internal:assistant_surface"},
  "app/assistant/change-card-actions.ts":{"confirmChangeCardAction":"internal:assistant_surface","discardChangeCardAction":"internal:assistant_surface"},
+ "app/assistant/helpers/actions.ts":{"agentHelperRunFormAction":"internal:assistant_surface","grantAgentHelperAction":"handoff:ai_governance","startAgentHelperRunAction":"internal:assistant_surface","stopAgentHelperAction":"handoff:ai_governance"},
  "app/assistant/attendance-request-proposal-actions.ts":{"confirmAttendanceRequestProposalAction":"internal:assistant_surface","editAttendanceRequestProposalAction":"internal:assistant_surface"},
  "app/assistant/toil-request-proposal-actions.ts":{"confirmToilRequestProposalAction":"internal:assistant_surface","editToilRequestProposalAction":"internal:assistant_surface"},
  "app/assistant/assigned-decision-proposal-actions.ts":{"confirmAssignedDecisionProposalAction":"internal:assistant_surface","editAssignedDecisionProposalAction":"internal:assistant_surface"},
@@ -475,6 +477,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  // mandate to an AI worker. That is the person's own choice about AI authority, so it stays a human-only handoff, like every
  // other AI Centre control: the assistant must never start (or stop) a mandate on someone's behalf.
  "app/today-morning-actions.ts":{"startMorningSummaryAction":"handoff:ai_governance","stopMorningSummaryAction":"handoff:ai_governance"},
+ "app/today-agent-run-actions.ts":{"cancelAgentRunAction":"internal:assistant_surface","confirmAgentRunCardAction":"internal:assistant_surface","discardAgentRunCardAction":"internal:assistant_surface","openAgentRunCardAction":"internal:assistant_surface"},
  "app/ui-theme-actions.ts":{"setUiTheme":"internal:session_and_presentation"},
  // Recruitment (slices 1–25): the public careers, accept-link, survey and agency-portal forms are another client of the same
  // services; access grants, candidate erasure and the AI match summary stay human screens; everything else is backlog at

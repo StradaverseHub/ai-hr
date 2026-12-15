@@ -5,10 +5,13 @@ import {SNAPSHOT_ANALYSIS_CONTRACT,SNAPSHOT_ANALYSIS_DESCRIPTOR} from './provide
 import {PROVIDER_ANALYSIS_COVERAGE,BLOCKED_ANALYSIS_VARIANTS} from './provider-analysis-coverage';
 import {PROVIDER_ANALYSIS_CONTRACT,ATTENDANCE_ANALYSIS_CONTRACT} from './provider-analysis-policy';
 import {PROVIDER_DATA_CONTRACT} from './provider-data-policy';
+import {AGENT_PLANNER_CONTRACT} from './agent-planner-policy';
 import {providerDataReviewStatus} from './provider-data-reviews';
 import {PROVIDER_WORKLOAD_CONTRACT_IDS,PROVIDER_WORKLOAD_AVAILABILITY,getProviderWorkloadDescriptor,type ProviderWorkloadContractId} from './provider-workload-policy';
 // AI v2 Phase 2 P2-5 adds authored_policy_text: an HR administrator's own policy wording (the Living Handbook), screened for identifiers.
-export const PROVIDER_OUTGOING_FIELDS=['closed_references','coarse_aggregate_bands','pseudonymous_person_bands','synthetic_only','authored_formula_request','authored_policy_text','authored_job_architecture','authored_candidate_profile'] as const;
+// AI-native S7 adds own_leave_plan: the grantor's own leave plan for one agent run (codes, their own goal dates, banded
+// balances, released type names or placeholders, per-run handles), never a record id, a name or free text.
+export const PROVIDER_OUTGOING_FIELDS=['closed_references','coarse_aggregate_bands','pseudonymous_person_bands','synthetic_only','authored_formula_request','authored_policy_text','authored_job_architecture','authored_candidate_profile','own_leave_plan'] as const;
 export type ProviderOutgoingField=typeof PROVIDER_OUTGOING_FIELDS[number];
 /** Exhaustive reviewed classification of actual captures, NOT the raw native input or legacy prompt.
  * New descriptor IDs must receive an explicit disclosure classification; there is no default. */
@@ -53,6 +56,7 @@ const disclosures:readonly Disclosure[]=Object.freeze([...workloads,
  {id:PROVIDER_ANALYSIS_CONTRACT,features:analysis.map(row=>row.feature),fields:['coarse_aggregate_bands'],anchor:'lib/ai/provider-analysis-policy.ts'},
  {id:PROVIDER_DATA_CONTRACT,features:['hr_assistant'],fields:['closed_references'],anchor:'lib/ai/provider-data-policy.ts'},
  {id:ATTENDANCE_ANALYSIS_CONTRACT,features:['hr_assistant'],fields:['pseudonymous_person_bands'],anchor:'lib/ai/provider-analysis-policy.ts'},
+ {id:AGENT_PLANNER_CONTRACT,features:['agent_skill_planning'],fields:['own_leave_plan'],anchor:'lib/ai/agent-planner-policy.ts'},
 ]);
 /** Current source-bound review status comes from the SAME owner as gateway admission, never a UI flag.
  * A listed shape remains unavailable until native source replay and every runtime gate also pass. */

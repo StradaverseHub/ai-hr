@@ -1,3 +1,38 @@
+# AI-native S7: one Leave skill end to end (provisional), 15 December 2026
+
+Provisional `9540_ai_agent_skill_runs`, journal index `12940`, timestamp `1795495009540`, renumbered from 9530 because PR
+510's `9530_control_context_visible_check_once` took 9530. SQL written in the S7 build (SHA-256
+`7470f82a6fbf2bfc3330e0ab3ac7e4be4f54b081c7d54d6e8ffd58d163a863ce`; changes until it is applied anywhere, and again if renumbered).
+Reserved provisionally for branch `claude/ai-native-s7-db` (built from `claude/ai-native-s7` at `168b58b5e1` and merged
+with it at `dcc5b11514`, whose journal ends at `9530_control_context_visible_check_once`, index `12930`). It must stay
+above 9530; never at 9700 or above. Renumber it above whatever has landed at integration, under the owner's decision of
+8 December 2026 recorded in the 8690 entry. Competing reservations: `9500_ai_sensitive_type_mark` (S6b),
+`9510_ai_change_review` (S3), `9520_ai_agent_runs` (S4) and `9530_control_context_visible_check_once` (PR 510), all
+already in this branch's journal and ordered before 9540. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+Content (the S7 addendum of `docs/adr/2026-12-14-ai-native-rebuild.md`, section 4 with section 14's review revisions 2,
+5 and 6): the `bulk_job_kind` row `ai_agent_run`; new table `app.ai_agent_run_goal` (row security enabled and forced,
+`REVOKE ALL` from `PUBLIC` and `ai_hr_app`, one definer policy) with its put and read definers and a retention trigger
+on `app.ai_agent_run`; the Today reader `app.ai_agent_run_today` (open runs first, newest first, then those finished in
+the last 3 days, most recently finished first) with partial indexes of a grantor's open runs, `ai_agent_run_grantor_open`,
+and finished runs, `ai_agent_run_grantor_finished`; the agent list `app.ai_agent_list` (any signed-in person of the
+tenant with a current principal, not an acting session); AFTER UPDATE triggers on `public.teras_mandate` (revoked agent
+mandates) and `app.ai_agent` (retired agents) that end open runs waiting on no ended card refused `mandate_ended` and
+close their prepared cards with no decider (a woken run is left to the resume tick), and the owner-only resume-tick
+statement `app.ai_agent_run_close_ended` for expiry, the agent job type switched off and the stop switch, driven from
+those causes (it returns what each ended run's outcome summary needs), with a partial index of open runs by tenant and
+mandate (`ai_agent_run_open`), a partial index of unrevoked agent-skill mandates by expiry on `public.teras_mandate`
+(`teras_mandate_agent_skill_expiry`) read from a durable watermark, new one-row table `app.ai_agent_run_expiry_sweep`
+(row security enabled and forced, `REVOKE ALL` from `PUBLIC` and `ai_hr_app`, owner-session read and move policies),
+and an owner-session read policy on `app.ai_agent_run`; `app.ai_agent_run_finish` and `app.ai_agent_run_cancel`
+restated from 9520 (a run about to wait whose mandate or agent ended during its step ends refused `mandate_ended` with
+its card closed; a stop of a run waiting on a committed card completes it); older duplicate agent mandates revoked, a partial unique index for one active mandate per grantor and agent, and
+`app.ai_agent_mandate_grant` restated to revoke the previous one; and the AI feature `agent_skill_planning`, restating
+`_ai_control_context_for_purpose`, `ai_control_policy_guard`, `_ai_spend_policy_context`, `_ai_optional_root_allowed`
+and `ai_spend_budget_save` from their latest bodies with that one addition. The name has the word `ai`, so the release
+coordinator regenerates the agent source manifest. This entry carries no deployment authority.
+
 # AI-native follow-up: the AI control context checks each visible employment once (provisional), 15 December 2026
 
 Provisional `9530_control_context_visible_check_once`, journal index `12930`, timestamp `1795495009530`, SQL SHA-256
