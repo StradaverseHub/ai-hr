@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Combobox, type ComboboxDataAttributes } from '@/components/ui/combobox';
 
@@ -172,10 +172,30 @@ function SearchableChoiceSelect(props: ChoiceSelectProps & { searchPlaceholder: 
   const { options, blank, legacy, value, defaultValue, onChange, name, id, form, required, disabled, className } = props;
   const controlled = value !== undefined;
   const [local, setLocal] = useState(defaultValue ?? '');
-  const rows = [...(blank != null ? [{ value: '', label: blank }] : []), ...(legacy ? [legacy] : []), ...options];
+  // Memoized on the caller's arrays (9d152a92, import reviews with up to 1,280 fields on a page): a re-render with
+  // the same options, legacy row and blank label rebuilds nothing and hands the Combobox the SAME options array,
+  // so its own row list and selected label hold too. A caller that builds a new array each render still works;
+  // it simply recomputes, as before.
+  const rows = useMemo(
+    () => [...(blank != null ? [{ value: '', label: blank }] : []), ...(legacy ? [legacy] : []), ...options],
+    [options, legacy, blank],
+  );
   const raw = controlled ? (value ?? '') : local;
   // A value no row offers resolves as a native <select> resolves it: to the first enabled row.
-  const current = rows.some((row) => row.value === raw) ? raw : (rows.find((row) => !row.disabled)?.value ?? '');
+  const current = useMemo(
+    () => (rows.some((row) => row.value === raw) ? raw : (rows.find((row) => !row.disabled)?.value ?? '')),
+    [rows, raw],
+  );
+  const comboboxOptions = useMemo(
+    () =>
+      [...(legacy ? [legacy] : []), ...options].map(({ value: optionValue, label, disabled: optionDisabled, group }) => ({
+        value: optionValue,
+        label,
+        disabled: optionDisabled,
+        ...(group === undefined ? {} : { description: group }),
+      })),
+    [options, legacy],
+  );
   return (
     <Combobox
       {...dataAttributesOf(props)}
@@ -193,12 +213,7 @@ function SearchableChoiceSelect(props: ChoiceSelectProps & { searchPlaceholder: 
       value={current}
       clearable={blank != null}
       placeholder={blank ?? ''}
-      options={[...(legacy ? [legacy] : []), ...options].map(({ value: optionValue, label, disabled: optionDisabled, group }) => ({
-        value: optionValue,
-        label,
-        disabled: optionDisabled,
-        ...(group === undefined ? {} : { description: group }),
-      }))}
+      options={comboboxOptions}
       searchPlaceholder={props.searchPlaceholder}
       noResultsLabel={props.noResultsLabel}
       // Never shown: `current` is always one of the rows above, so the Combobox never adds its own legacy row.

@@ -151,10 +151,15 @@ export function Combobox({
 
   // The stored value may be off-catalog (legacy). Surface it as an extra pre-selected option so it renders
   // as the current selection and survives a save. Empty selection just shows the placeholder.
-  const legacy =
-    selected !== '' && !options.some((o) => o.value === selected)
-      ? { value: selected, label: `${selected} ${legacySuffix}` }
-      : null;
+  // 9d152a92 — memoized on its inputs: a list that renders one field per row (up to 1,280 on an import review
+  // page) re-renders without rescanning every field's choices, and `allRows` below keeps its identity.
+  const legacy = useMemo(
+    () =>
+      selected !== '' && !options.some((o) => o.value === selected)
+        ? { value: selected, label: `${selected} ${legacySuffix}` }
+        : null,
+    [selected, options, legacySuffix],
+  );
 
   // The full row set the dropdown offers: an empty "clear" row, then any legacy value, then the catalog.
   const allRows = useMemo<ComboboxOption[]>(
@@ -171,7 +176,10 @@ export function Combobox({
   // Opened near the bottom of the window or inside a dialog, the list opens upwards or shrinks to fit.
   useFitToView(open, panelRef, filtered.length);
 
-  const selectedLabel = allRows.find((r) => r.value === selected)?.label ?? placeholder;
+  const selectedLabel = useMemo(
+    () => allRows.find((r) => r.value === selected)?.label ?? placeholder,
+    [allRows, selected, placeholder],
+  );
 
   // A label (or aria-label/-labelledby) names the trigger, which hides its text from the accessible name;
   // the chosen value is then announced as the description instead, so it is never lost.
