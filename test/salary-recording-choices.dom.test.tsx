@@ -4,6 +4,7 @@ import {NextIntlClientProvider} from 'next-intl';
 import {SalaryAmendmentHistory} from '../components/salary-amendment-history';
 import {SalaryRecordingChoices,type SalaryRecordingOptions} from '../components/salary-recording-choices';
 import messages from '../messages/en.json';
+import {choiceValue,isSearchableChoice,pickOption} from './helpers/choice-select';
 afterEach(cleanup);
 const options:SalaryRecordingOptions={events:[{code:'merit_award',label:'Fictional Merit Award'}],latest:[{id:'latest-a',label:'Fictional Promotion',effectiveDate:'2026-06-01',canUpdate:true,paymentMethod:'cash'},{id:'latest-b',label:'Fictional Adjustment',effectiveDate:'2026-06-01',canUpdate:true,paymentMethod:'cheque'}],closedPeriods:['2026-06']};
 function mount(){return render(<NextIntlClientProvider locale="en" messages={messages}><form><input name="basicSalary" defaultValue="3500"/><SalaryRecordingChoices options={options} defaultDate="2026-07-01" paymentMethod="cash"/></form></NextIntlClientProvider>);}
@@ -19,6 +20,20 @@ describe('Salary Add/Edit recording decisions',()=>{
   expect(container.querySelector('input[name="effectiveFrom"]')).toHaveValue('2026-06-01');expect(container.querySelector('input[name="effectiveFrom"]')).toHaveAttribute('readonly');
   expect(new FormData(container.querySelector('form')!).get('paymentMethod')).toBe('cheque');expect(container.querySelector('textarea[name="salaryRecordingReason"]')).toBeRequired();
   expect(screen.queryByRole('checkbox')).toBeNull();
+ });
+ // 9d152a92 — five same-day records open the target with a search box; the pick still carries its date and method.
+ it('picks a same-day target from the searchable list and keeps its date and payment method',()=>{
+  const latest=['A','B','C','D','E'].map((x,i)=>({id:'latest-'+x.toLowerCase(),label:'Fictional Record '+x,effectiveDate:'2026-06-0'+(i+1),canUpdate:true,paymentMethod:i===4?'cheque':'cash'}));
+  const {container}=render(<NextIntlClientProvider locale="en" messages={messages}><form><input name="basicSalary" defaultValue="3500"/><SalaryRecordingChoices options={{...options,latest}} defaultDate="2026-07-01" paymentMethod="cash"/></form></NextIntlClientProvider>);
+  fireEvent.change(container.querySelector('select[name="salaryRecordingChoice"]')!,{target:{value:'updateLatest'}});
+  expect(isSearchableChoice('salaryMovementId',container)).toBe(true);
+  expect(choiceValue('salaryMovementId',container)).toBe('');
+  expect(container.querySelector<HTMLInputElement>('input[data-combobox-required]')!.checkValidity(),'the target stays required').toBe(false);
+  pickOption('salaryMovementId','Fictional Record E · 05-Jun-2026',container);
+  const data=new FormData(container.querySelector('form')!);
+  expect(data.getAll('salaryMovementId')).toEqual(['latest-e']);
+  expect(container.querySelector('input[name="effectiveFrom"]')).toHaveValue('2026-06-05');
+  expect(data.get('paymentMethod')).toBe('cheque');
  });
  it('explains an amendment without adding an event-type input and requires a reason',()=>{
   const {container}=mount();fireEvent.change(container.querySelector('select[name="salaryRecordingChoice"]')!,{target:{value:'amendment'}});
