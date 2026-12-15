@@ -8083,7 +8083,8 @@
         "savedToast": "Saved",
         "removedToast": "Removed",
         "endClosedMonth": "Pay run {period} is closed, and this end date would change whether {code} is paid in {period}. Choose an end date that leaves {period} as it was, or reopen the run.",
-        "endSameMonth": "The next {code} record starts on {from}, in the same month as this end date, so both records would be paid in full for that month. End this record on or before {latestEnd}."
+        "endSameMonth": "The next {code} record starts on {from}, in the same month as this end date, so both records would be paid in full for that month. End this record on or before {latestEnd}.",
+        "employeeDailyRateRecurring": "{code} uses the employee's own daily rate, so it cannot be a Fixed Transaction. Enter those days as an Individual Transaction instead."
       },
       "individual": {
         "title": "Individual Transaction",
@@ -10084,7 +10085,8 @@
         "duplicateInRunDated": "The pay run already has {code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}} {value} for this employee on {date}: every field matches a saved transaction",
         "duplicateInFileDated": "Exact duplicate of row {row} of this file: every field matches, including the Effective Date",
         "dailyRateNotDaily": "{employee} is not paid by the day on {date} — this pay item uses the employee's own daily rate",
-        "dailyRateMissing": "{employee} has no daily rate saved for {date}"
+        "dailyRateMissing": "{employee} has no daily rate saved for {date}",
+        "employeeDailyRateRecurring": "{code} uses the employee's own daily rate — import it as an Individual Transaction, not a Fixed Transaction"
       },
       "warning": {
         "runAlreadyProcessed": "The {period} pay run has already produced payslips. This row will be added and the run marked for reprocessing — it is not paid until you reprocess it.",
@@ -18398,7 +18400,9 @@
       "UNKNOWN_COMPONENT": "Choose a pay item that exists and is still active.",
       "STATUTORY_FORBIDDEN": "EPF, SOCSO, EIS and PCB are set by law and cannot be calculated by a formula.",
       "UNSAFE_DIVISION": "You cannot divide by zero. Choose a different value to divide by.",
-      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "This employee is not paid by the day, or has no daily rate saved, so this pay item cannot be worked out for them."
+      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "This employee is not paid by the day, or has no daily rate saved, so this pay item cannot be worked out for them.",
+      "EMPLOYEE_DAILY_RATE_RECURRING": "{code} uses the employee's own daily rate, so it can only be entered as an Individual Transaction. It cannot be a recurring Fixed Transaction, a payroll run item or a payroll policy's pay item.",
+      "EMPLOYEE_DAILY_RATE_IN_USE": "{code} is still a recurring or payroll run item for {count, plural, one {# employee} other {# employees}}, so it cannot use the employee's own daily rate. Remove it from those employees first, or create a separate pay item for daily-rate days."
     },
     "assistButton": "Assist with AI",
     "assistTitle": "Choose a pay-rule template",

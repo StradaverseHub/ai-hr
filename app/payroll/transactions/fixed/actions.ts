@@ -21,6 +21,7 @@ import {
 } from '@/core/pay-components';
 // cc8bd87f — the View / Edit pop-up's service entry point and its two refusals, through the pack facade.
 import {
+  EmployeeDailyRateRecurringError,
   FixedTransactionEndClosedMonthError,
   FixedTransactionEndSameMonthError,
   editFixedTransaction,
@@ -128,7 +129,10 @@ function fixedErrorKey(e: unknown): string {
                     ? 'endClosedMonth'
                     : e instanceof FixedTransactionEndSameMonthError
                       ? 'endSameMonth'
-                      : publicErrorMessage(e);
+                      : // 7fbcc1e0 — the pay item is priced at the employee's own daily rate: Individual Transactions only.
+                        e instanceof EmployeeDailyRateRecurringError
+                        ? 'employeeDailyRateRecurring'
+                        : publicErrorMessage(e);
 }
 
 /**
@@ -165,6 +169,8 @@ function fixedErrorResult(e: unknown): { error: string; args: FixedErrorArgs } {
     args.code = e.code;
     args.nextFirst = e.nextFirstOfMonth;
   }
+  // 7fbcc1e0 — the pay item the refusal is about.
+  if (e instanceof EmployeeDailyRateRecurringError) args.code = e.code;
   // cc8bd87f — the next line's start and the latest end date that pays once.
   if (e instanceof FixedTransactionEndSameMonthError) {
     args.code = e.code;

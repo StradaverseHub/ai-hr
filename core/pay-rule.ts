@@ -113,6 +113,46 @@ export class PayRuleOneOffOnlyError extends Error {
   }
 }
 
+/**
+ * 7fbcc1e0 — the same rule, refused WHEN THE ITEM IS ASSIGNED rather than when payroll runs. An item priced at the
+ * employee's own daily rate is never written as a recurring pay item (a Fixed Transaction on the employee's pay
+ * structure), a payroll run's item, or a payroll policy's pay item. Raised before anything is written and naming the
+ * pay item, so one mis-set item cannot reach the payroll run and stop it (the kernel's PayRuleOneOffOnlyError stays as
+ * the last line of defence).
+ */
+export class EmployeeDailyRateRecurringError extends Error {
+  constructor(public readonly code: string) {
+    super(
+      `Pay item ${code} uses the employee's own daily rate, so it can only be entered as an Individual Transaction. ` +
+        `It cannot be a recurring (Fixed Transaction) pay item, a payroll run item or a payroll policy's pay item.`,
+    );
+    this.name = 'EmployeeDailyRateRecurringError';
+  }
+}
+
+/** 7fbcc1e0 — the write-time check every recurring / run / policy assignment writer runs on the item it is assigning. */
+export function assertNotEmployeeDailyRateAssignment(item: { code: string; rule: unknown }): void {
+  if (isEmployeeDailyRateRule(item.rule as PayRule | null)) throw new EmployeeDailyRateRecurringError(item.code);
+}
+
+/**
+ * 7fbcc1e0 — refused at the Pay Item save: the item would be priced at the employee's own daily rate while it is still
+ * a recurring or payroll run item for `employees` employees. Switching it would make every one of those assignments a
+ * payroll-run refusal, so the save is refused and names how many employees still hold it.
+ */
+export class EmployeeDailyRateRuleInUseError extends Error {
+  constructor(
+    public readonly code: string,
+    public readonly employees: number,
+  ) {
+    super(
+      `Pay item ${code} is still a recurring or payroll run item for ${employees} ${employees === 1 ? 'employee' : 'employees'}, ` +
+        `so it cannot use the employee's own daily rate. Remove it from those employees first, or create a separate pay item for daily-rate days.`,
+    );
+    this.name = 'EmployeeDailyRateRuleInUseError';
+  }
+}
+
 // Order matters: this array drives the Input Type dropdown, so it reads as the ticket words it — a fixed
 // amount · a quantity multiplied by a rate · a percentage of another pay item · a number of days or hours ·
 // a value calculated by a formula.

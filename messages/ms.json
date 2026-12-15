@@ -8083,7 +8083,8 @@
         "savedToast": "Disimpan",
         "removedToast": "Dibuang",
         "endClosedMonth": "Larian gaji {period} telah ditutup, dan tarikh tamat ini akan mengubah sama ada {code} dibayar pada {period}. Pilih tarikh tamat yang mengekalkan {period} seperti asal, atau buka semula larian itu.",
-        "endSameMonth": "Rekod {code} seterusnya bermula pada {from}, dalam bulan yang sama dengan tarikh tamat ini, jadi kedua-dua rekod akan dibayar penuh bagi bulan tersebut. Tamatkan rekod ini pada atau sebelum {latestEnd}."
+        "endSameMonth": "Rekod {code} seterusnya bermula pada {from}, dalam bulan yang sama dengan tarikh tamat ini, jadi kedua-dua rekod akan dibayar penuh bagi bulan tersebut. Tamatkan rekod ini pada atau sebelum {latestEnd}.",
+        "employeeDailyRateRecurring": "{code} menggunakan kadar harian pekerja sendiri, jadi ia tidak boleh menjadi Transaksi Tetap. Masukkan hari tersebut sebagai Transaksi Individu."
       },
       "individual": {
         "title": "Transaksi Individu",
@@ -10084,7 +10085,8 @@
         "duplicateInRunDated": "Larian gaji sudah mempunyai {code} sebagai {type, select, amount {Amaun} qty {Kuantiti} hours {Jam} days {Hari} units {Unit} other {{type}}} {value} untuk pekerja ini pada {date}: semua medan sepadan dengan transaksi yang disimpan",
         "duplicateInFileDated": "Pendua tepat bagi baris {row} fail ini: semua medan sepadan, termasuk Tarikh Berkuat Kuasa",
         "dailyRateNotDaily": "{employee} tidak dibayar mengikut hari pada {date} — item gaji ini menggunakan kadar harian pekerja sendiri",
-        "dailyRateMissing": "{employee} tiada kadar harian disimpan untuk {date}"
+        "dailyRateMissing": "{employee} tiada kadar harian disimpan untuk {date}",
+        "employeeDailyRateRecurring": "{code} menggunakan kadar harian pekerja sendiri — import sebagai Transaksi Individu, bukan Transaksi Tetap"
       },
       "warning": {
         "runAlreadyProcessed": "Larian gaji {period} telah pun menghasilkan slip gaji. Baris ini akan ditambah dan larian ditanda untuk diproses semula — ia belum dibayar sehingga anda memprosesnya semula.",
@@ -18398,7 +18400,9 @@
       "UNKNOWN_COMPONENT": "Pilih item gaji yang wujud dan masih aktif.",
       "STATUTORY_FORBIDDEN": "KWSP, PERKESO, SIP dan PCB ditetapkan oleh undang-undang dan tidak boleh dikira dengan formula.",
       "UNSAFE_DIVISION": "Anda tidak boleh membahagi dengan sifar. Pilih nilai lain untuk membahagi.",
-      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "Pekerja ini tidak dibayar mengikut hari, atau tiada kadar harian disimpan, jadi item gaji ini tidak dapat dikira untuknya."
+      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "Pekerja ini tidak dibayar mengikut hari, atau tiada kadar harian disimpan, jadi item gaji ini tidak dapat dikira untuknya.",
+      "EMPLOYEE_DAILY_RATE_RECURRING": "{code} menggunakan kadar harian pekerja sendiri, jadi ia hanya boleh dimasukkan sebagai Transaksi Individu. Ia tidak boleh menjadi Transaksi Tetap berulang, item larian gaji atau item gaji dalam dasar gaji.",
+      "EMPLOYEE_DAILY_RATE_IN_USE": "{code} masih menjadi item berulang atau item larian gaji bagi {count, plural, other {# pekerja}}, jadi ia tidak boleh menggunakan kadar harian pekerja sendiri. Keluarkan item ini daripada pekerja tersebut dahulu, atau cipta item gaji berasingan untuk hari berkadar harian."
     },
     "assistButton": "Bantuan AI",
     "assistTitle": "Pilih templat peraturan gaji",

@@ -17,7 +17,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import { companyPayrollConfig, employment, payComponent, payrollPolicy, type PayRule, type PayrollPolicyConfig } from '../db/schema';
 import { assertPayComponentReady } from '../lib/pay-component-contract';
-import { isEmployeeDailyRateRule, validatePayRule, type PayRuleKind } from './pay-rule';
+import { assertNotEmployeeDailyRateAssignment, isEmployeeDailyRateRule, validatePayRule, type PayRuleKind } from './pay-rule';
 import { cleanPayrollPolicyConfig } from './payroll-policy-config';
 import {lockAccessConfigurationTx,lockAccessConfigurationWriteTx} from './access-configuration-lock';
 import {lockPayrollInputsTx} from './payroll-inputs-lock';
@@ -51,8 +51,10 @@ async function ownPolicyWriteTx(tx:Tx,ctx:SessionContext,target:{companyId:strin
 async function assertPolicyPayItemReadyTx(tx: Tx, config: PayrollPolicyConfig | null) {
   const handling = config?.overtime?.exceedHandling;
   if (handling?.action !== 'convert') return;
-  const [component] = await tx.select({ code: payComponent.code, pendingInputKind: payComponent.pendingInputKind }).from(payComponent).where(eq(payComponent.id, handling.componentId)).limit(1);
+  const [component] = await tx.select({ code: payComponent.code, pendingInputKind: payComponent.pendingInputKind, rule: payComponent.rule }).from(payComponent).where(eq(payComponent.id, handling.componentId)).limit(1);
   if (component) assertPayComponentReady(component);
+  // 7fbcc1e0 — the policy's converted-overtime pay item is paid with the run's items; never an employee-daily-rate item.
+  if (component) assertNotEmployeeDailyRateAssignment(component);
 }
 
 /** Clamp a priority to a non-negative integer (the Phase-2 bulk-assign tie-break). Default 0. */

@@ -104,6 +104,7 @@ import {
   listPayrollCyclesForCompanies,
   priceIndividualTxnInputTx,
   EmployeeDailyRateUnavailableError,
+  EmployeeDailyRateRecurringError,
   PayRuleOneOffOnlyError,
   employeeDailyRateFacts,
   isEmployeeDailyRateRule,
@@ -185,6 +186,8 @@ export function txnImportReason(e: unknown): { reason: string; detail?: Record<s
     return { reason: e.reason === 'not_daily' ? 'dailyRateNotDaily' : 'dailyRateMissing', detail: { employee: e.employeeName, date: e.date } };
   }
   if (e instanceof PayRuleOneOffOnlyError) return { reason: 'derivedAmountUnavailable' };
+  // 7fbcc1e0 — a Fixed Transaction row on a Pay Item priced at the employee's own daily rate (the writer's refusal).
+  if (e instanceof EmployeeDailyRateRecurringError) return { reason: 'employeeDailyRateRecurring', detail: { code: e.code } };
   if (e instanceof PayRuleEvalError) return { reason: 'derivedAmountUnavailable' };
   // 7b5b1665 — a Formula Builder row priced by the entry pricing owner. Its message is English and may name
   // internals, so it never reaches a downloadable report; the row says the formula could not price it.
@@ -681,6 +684,12 @@ async function analyzeFixed(
     }
     base.payItem = comp.name;
     base.employeeName = base.employeeName || emp.name;
+    // 7fbcc1e0 — a Pay Item priced at the employee's own daily rate is a one-off Individual Transaction item; the
+    // writer refuses it as a recurring row, and the preview names the row first.
+    if (isEmployeeDailyRateRule(comp.rule)) {
+      stage.push({ rowNum, base, r: null, failure: fail(base, 'employeeDailyRateRecurring', { code: comp.code }) });
+      continue;
+    }
 
     const amount = parseAmountCell(rec.amount ?? '');
     if (amount == null) {

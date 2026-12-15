@@ -60,6 +60,9 @@ import { uuidArrayParam } from '../db/sql-arrays';
 import { assertPayComponentReady, payComponentIdentityIssues, PENDING_PAY_INPUT_KINDS, type PendingPayInputKind } from '../lib/pay-component-contract';
 import { payItemImportFileName } from '../lib/pay-component-import';
 import {
+  assertNotEmployeeDailyRateAssignment,
+  EmployeeDailyRateRecurringError,
+  EmployeeDailyRateRuleInUseError,
   isEmployeeDailyRateRule,
   isFixedAllowanceComponent,
   isStatutoryComponent,
@@ -900,6 +903,18 @@ async function preparePayComponentWriteTx(tx:Tx,ctx:SessionContext,p:PayComponen
       .limit(1);
     if (existing && options.createOnly) throw new PayComponentCodeExistsError(p.code, existing.archivedAt != null);
     if (!existing && options.updateOnly) throw new PayComponentNotFoundError();
+    // 7fbcc1e0 — a Pay Item saved as "per day, at the employee's own daily rate" while it is still a recurring or
+    // payroll run item for some employees would turn each of those into a payroll-run refusal. Refused, naming how
+    // many employees hold it. One count over both tables (the same reads deletePayComponent's in-use guard makes).
+    if (existing && isEmployeeDailyRateRule(rule)) {
+      const [held] = await tx.execute<{ employees: number }>(sql`
+        select count(distinct x.employment_id)::int as employees from (
+          select employment_id from ${employmentPayComponent} where component_id = ${existing.id}::uuid and superseded_at is null
+          union all
+          select employment_id from ${payrollBatchComponent} where component_id = ${existing.id}::uuid
+        ) x`);
+      if ((held?.employees ?? 0) > 0) throw new EmployeeDailyRateRuleInUseError(existing.code, held!.employees);
+    }
     // Existing NULL/NULL legacy settings are retained only on an unchanged maintenance update.
     // Create/import and every actual classification change still require the complete valid pair.
     if (!(options.updateOnly && isUnchangedLegacyPcbClassification(p, existing))) {
@@ -2225,9 +2240,13 @@ function writeEmploymentPayComponent(
       (effectiveTo != null && effectiveTo < p.effectiveFrom)) throw new FixedTransactionDateError();
     if (currency !== 'MYR') throw new UnsupportedFixedCurrencyError(currency);
     await lockFixedItemWriterTx(tx, ctx, p.employmentId);
-    const [component] = await tx.select({ code: payComponent.code, pendingInputKind: payComponent.pendingInputKind })
+    const [component] = await tx.select({ code: payComponent.code, pendingInputKind: payComponent.pendingInputKind, rule: payComponent.rule })
       .from(payComponent).where(eq(payComponent.id, p.componentId)).limit(1);
     if (component) assertPayComponentReady(component);
+    // 7fbcc1e0 — the ONE writer that creates or re-versions a recurring row (set, add, edit, the Fixed Transaction
+    // import, hire drafts, movements, the personnel screen all arrive here). An item priced at the employee's own
+    // daily rate is a one-off Individual Transaction item; refused before anything is written.
+    if (component) assertNotEmployeeDailyRateAssignment(component);
     if (!p.allowClosedPeriod) await assertPayComponentCompaniesTx(tx, ctx, [{componentId:p.componentId,employmentId:p.employmentId,effectiveDate:p.effectiveFrom}]);
     // Amount>0 invariant on the aggregate — inherited by every UI write path. The backfill opts out for its
     // legitimate zero-allowance seed rows only (allowZeroAmount).
@@ -2629,8 +2648,9 @@ export function endEmploymentPayComponent(
   const run=async(tx:Tx)=>{
     await lockFixedItemWriterTx(tx, ctx, p.employmentId);
     const [row] = await tx
-      .select({ validFrom: employmentPayComponent.validFrom, validTo: employmentPayComponent.validTo })
+      .select({ validFrom: employmentPayComponent.validFrom, validTo: employmentPayComponent.validTo, code: payComponent.code, rule: payComponent.rule })
       .from(employmentPayComponent)
+      .innerJoin(payComponent, eq(payComponent.id, employmentPayComponent.componentId))
       .where(
         and(
           eq(employmentPayComponent.id, p.id),
@@ -2642,6 +2662,7 @@ export function endEmploymentPayComponent(
     if (!row) throw new FixedTransactionNotFoundError();
     // Inclusive end-date must not precede the start (same axis, ISO strings compare chronologically).
     if (p.effectiveTo < row.validFrom) throw new FixedTransactionDateError();
+    assertEndChangeAllowed(row, row.validTo, p.effectiveTo);
     await tx
       .update(employmentPayComponent)
       .set({ validTo: p.effectiveTo })
@@ -3087,6 +3108,8 @@ export function editFixedTransaction(
         validTo: employmentPayComponent.validTo,
         remarks: employmentPayComponent.remarks,
         payrollCycleId: employmentPayComponent.payrollCycleId,
+        // 7fbcc1e0 — read so an in-place end-date change cannot extend an employee-daily-rate item (endDateInPlaceTx).
+        rule: payComponent.rule,
         // 5bca6164 — the resolved Prorates flag (the row's override, else the pay item's), which decides whether the
         // end date prorates the month it falls in.
         prorates: sql<boolean>`coalesce(${employmentPayComponent.prorateOverride}, ${payComponent.prorates})`,
@@ -3147,6 +3170,16 @@ async function salaryWindowsForClosedPeriodsTx(tx: Tx, employmentId: string, per
 }
 
 /**
+ * 7fbcc1e0 — an end-date change that LENGTHENS a recurring row (a later end, or removing the end) extends the
+ * assignment, so an item priced at the employee's own daily rate is refused there like a new assignment. Ending such a
+ * row earlier stays allowed: it is how a row written before this guard is cleaned up (Remove stays allowed too).
+ */
+function assertEndChangeAllowed(item: { code: string; rule: unknown }, before: string | null, after: string | null) {
+  const lengthens = after == null ? before != null : before != null && after > before;
+  if (lengthens) assertNotEmployeeDailyRateAssignment(item);
+}
+
+/**
  * cc8bd87f — set (or clear) the INCLUSIVE end date of ONE live row in place, after the checks the old Stop
  * box never made. Internal to `editFixedTransaction`; `endEmploymentPayComponent` is deliberately left as it
  * was (movement ending and migration 0950's contract-management SQL depend on it).
@@ -3159,12 +3192,13 @@ async function salaryWindowsForClosedPeriodsTx(tx: Tx, employmentId: string, per
 async function endDateInPlaceTx(
   tx: Tx,
   ctx: SessionContext,
-  row: { id: string; employmentId: string; componentId: string; code: string; validFrom: string; validTo: string | null; prorates?: boolean },
+  row: { id: string; employmentId: string; componentId: string; code: string; validFrom: string; validTo: string | null; prorates?: boolean; rule?: unknown },
   effectiveTo: string | null,
 ) {
   if (effectiveTo != null && (!isTransactionEffectiveDate(effectiveTo) || effectiveTo < row.validFrom)) {
     throw new FixedTransactionDateError();
   }
+  assertEndChangeAllowed({ code: row.code, rule: row.rule ?? null }, row.validTo, effectiveTo);
 
   // CLOSED MONTHS WHOSE ANSWER FLIPS. With null as "open-ended" (later than any date), the months whose
   // "is this item paid" answer changes are exactly those whose first day P-01 satisfies lo < P-01 <= hi.
@@ -3312,12 +3346,15 @@ export function setPayrollBatchComponent(
         includedInPcb: payComponent.includedInPcb,
         isNonPayable: payComponent.isNonPayable,
         pcbRemunerationType: payComponent.pcbRemunerationType,
+        rule: payComponent.rule,
       })
       .from(payComponent)
       .where(eq(payComponent.id, p.componentId))
       .limit(1);
     if (comp) assertPayComponentReady(comp);
     if (comp && isUnsupportedTaxableComponent(comp)) throw new UnsupportedBatchComponentError(comp.code);
+    // 7fbcc1e0 — a payroll run's item is resolved with the recurring set; an employee-daily-rate item is one-off only.
+    if (comp) assertNotEmployeeDailyRateAssignment(comp);
     const [batch] = await tx.select({payPeriod:payrollBatch.payPeriod}).from(payrollBatch).where(eq(payrollBatch.id,p.batchId)).limit(1);
     if (!batch) throw new Error('Payroll run is unavailable.');
     await assertPayComponentCompaniesTx(tx, ctx, [{componentId:p.componentId,employmentId:p.employmentId,effectiveDate:batch.payPeriod+'-01'}]);
@@ -3434,6 +3471,9 @@ export type ComponentImportRow = {
   /** Stable non-cash/taxable refusal (8edeef41). The action layer explains it through the shared
    *  pay-item import message source (lib/pay-item-import-messages.ts) in the reader's language. */
   taxableReason?: UnsupportedTaxableReason;
+  /** 7fbcc1e0 — the row's Pay Item is priced at the employee's own daily rate (one-off Individual Transactions only).
+   *  The action layer words it from payRule.errors.EMPLOYEE_DAILY_RATE_RECURRING in the reader's language. */
+  employeeDailyRateItem?: true;
 };
 export type ComponentImportResult = { dryRun: boolean; rows: ComponentImportRow[]; valid: number; imported: number };
 
@@ -3480,6 +3520,7 @@ export async function importBatchComponents(
         includedInPcb: payComponent.includedInPcb,
         isNonPayable: payComponent.isNonPayable,
         pcbRemunerationType: payComponent.pcbRemunerationType,
+        rule: payComponent.rule,
       })
       .from(payComponent)
       .where(and(eq(payComponent.tenantId, ctx.tenantId), isNull(payComponent.archivedAt)));
@@ -3494,11 +3535,17 @@ export async function importBatchComponents(
       const amount = amountRaw === '' ? NaN : Number(amountRaw);
       let error: string | null = null;
       let taxableReason: UnsupportedTaxableReason | undefined;
+      let employeeDailyRateItem = false;
       if (!employee) error = 'Missing employee';
       else if (!emp) error = `Unknown employee: ${employee}`;
       else if (!code) error = 'Missing component';
       else if (!comp) error = `Unknown component: ${code}`;
       else if (comp.pendingInputKind != null) error = `Complete the calculation for ${code} before assigning it.`;
+      // 7fbcc1e0 — named in the preview, before the commit's writer (setPayrollBatchComponent) would refuse it.
+      else if (isEmployeeDailyRateRule(comp.rule as PayRule | null)) {
+        employeeDailyRateItem = true;
+        error = new EmployeeDailyRateRecurringError(comp.code).message;
+      }
       else if (!Number.isFinite(amount)) error = `Invalid amount: ${amountRaw}`;
       // Same complete classification as the picker and single-row writer, before any import write.
       // The explanation is not written here: the stable reason travels with the row and the action layer words it
@@ -3518,6 +3565,7 @@ export async function importBatchComponents(
         ok: !error,
         error,
         ...(taxableReason ? { taxableReason } : {}),
+        ...(employeeDailyRateItem ? { employeeDailyRateItem: true as const } : {}),
       };
     });
 
