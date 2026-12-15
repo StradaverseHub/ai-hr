@@ -1745,7 +1745,10 @@ What was built for S3b, and where it differs from the S3 addendum above (section
   change cards. The new copy in `messages/ai-centre` needs translation review for ms, ta, th, vi and zh. A chat
   application for next year's leave gets an "ask me" card that the Leave owner refuses at confirm
   (`leave_year_not_open`), because S3a's `leave.apply` preview does not read the year gate; refusing it at birth with
-  the form's link is a small change to that preview, left to its owner.
+  the form's link is a small change to that preview, left to its owner. The reviewed decision source
+  (`decideReviewedLeaveTx`) passes no decider employment, so a decision confirmed from the chat leaves
+  `leave_approval_step.decided_by_employment_id` empty, as old reviewed proposals already do on main. The decision
+  event still names the person as actor; filling the column is the Leave owner's change.
 - **Re-binds for the release coordinator.** The agent source manifest and the provider-data manifest digests move
   (`core/harness/tools.ts`, `core/proposals/*` and `core/teras-wiring/*` are in their closures); all 31 approvals in
   `lib/ai/provider-data-approvals.ts` need re-binding. `test/provider-data-review-gate.test.ts` fails until then.
