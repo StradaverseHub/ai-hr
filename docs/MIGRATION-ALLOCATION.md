@@ -1,3 +1,27 @@
+# Leave: Event / Lifetime Quota leave cycle (board 2e1666ba Part 3), 15 December 2026
+
+Reserve `9600_leave_event_quota`, journal index `13000`, timestamp `1795495009600`, SQL SHA-256
+`96178a7f11dc39f526e7faa7e3730621f906a44d63a8b049b6fb456ca158ede4`. Number, index and timestamp given by the staging
+release coordinator on 15 December 2026. Built on main `11eeb2d50f` (main = alpha = staging), whose journal ends at
+`9470_contract_list_candidate_rows` (index `12870`; staging watermark 9470). Competing numbers: live `9210` and
+`9440`-`9470`; below this one and expected to land first, AI-native phase 0's `9500`-`9540`, the board combined
+ticket's `9560` and f9b437f4's `9580` (indexes `12900`-`12980` are kept for them); nothing above. Until those land and
+this branch is rebased, the journal on this branch jumps from index `12870` to `13000`: the gap is deliberate and follows
+the precedent of the earlier reservations above (the journal tests require only a strictly ascending idx and `when`).
+Admission must recheck both installations' watermarks, ordered applied hashes and every competing reservation: a lower
+number arriving after a higher one is applied would be silently skipped. Applies as the restricted owner.
+
+Widens `leave_type_year_cycle_override_check` (0310) to admit `'event'`; adds three nullable columns to `leave_type`
+(`event_days_per_event numeric(6,2)`, `event_max_events integer`, `event_max_total_days numeric(7,2)`) with
+`leave_type_event_quota_check` (positive figures; days per event required when the cycle is `'event'`) and
+`leave_type_event_quota_statutory_check` (`'event'` refused for the annual, maternity and paternity roles, the seeded code
+when the role is unset); adds nullable `leave_request.event_date date`. Every existing row keeps NULL in every new column
+and no existing row is `'event'`, so the new constraints hold on every row that predates them. No new table, so no new
+grant or RLS policy is needed: the table-level grants of 0001 and the existing tenant RLS policies on both tables cover
+the new columns (neither table has a column-level grant). No function, trigger or data change. `lock_timeout` 5s around
+the catalogue locks. ADR: `docs/adr/2026-12-15-leave-event-lifetime-quota.md`. This entry carries no deployment
+authority.
+
 # SOCSO and EIS follow Nationality: "Malaysian Permanent Resident" (board f9b437f4 revision 3), 15 December 2026
 
 Reserve `9580_socso_eis_permanent_resident`, journal index `12980`, timestamp `1795495009580`, SQL SHA-256

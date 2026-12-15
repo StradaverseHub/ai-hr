@@ -2218,8 +2218,19 @@ export async function updateLeaveTypeAction(fd: FormData) {
   // error. Any other sub-form save omits the marker ⇒ tri-state untouched.
   const touchYearCycle = fd.get('yearCycle') === '1';
   const yearCycleRaw = String(fd.get('yearCycleValue') ?? '').trim();
+  // 2e1666ba Part 3 — the Event / Lifetime Quota's three numbers post with the same sub-form. Forwarded raw (blank ⇒
+  // null) only when 'event' is chosen; the service validates them and clears all three for any other cycle.
+  const eventNumber = (key: string): number | null => {
+    const raw = String(fd.get(key) ?? '').trim();
+    return raw === '' ? null : Number(raw);
+  };
   const yearCycleFields = touchYearCycle
-    ? { yearCycleOverride: yearCycleRaw === '' ? null : yearCycleRaw }
+    ? {
+        yearCycleOverride: yearCycleRaw === '' ? null : yearCycleRaw,
+        ...(yearCycleRaw === 'event'
+          ? { eventDaysPerEvent: eventNumber('eventDaysPerEvent'), eventMaxEvents: eventNumber('eventMaxEvents'), eventMaxTotalDays: eventNumber('eventMaxTotalDays') }
+          : {}),
+      }
     : {};
   // Leave Type Employee Visibility (7b11f1c1, simplified by 464b58e6): its own sub-form posts `visibility=1`
   // (marker) plus ONE checkbox — `employeeCanApply`, whether employees may apply for this type. A checked box

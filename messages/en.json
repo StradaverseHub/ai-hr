@@ -4126,6 +4126,13 @@
         "fifth_child": "5th surviving child"
       }
     },
+    "eventQuota": {
+      "notice": "Given per event: up to {perEvent} day(s) for each event.",
+      "maxEvents": "At most {maxEvents} event(s) over your service.",
+      "maxTotalDays": "At most {maxDays} day(s) over your service.",
+      "eventDateLabel": "Event date",
+      "used": "This event: {usedThisEvent} day(s) used, {available} day(s) left. Over your service: {daysUsed} day(s) across {eventsUsed} event(s)."
+    },
     "errors": {
       "documentRequiredAfter": "A supporting document is required for {typeName} exceeding {days} days.",
       "documentRequired": "A supporting document is required for {typeName} (e.g. a medical certificate).",
@@ -4162,6 +4169,10 @@
       "consecutiveUnitCalendar": "calendar day(s)",
       "consecutiveUnitWorking": "working day(s)",
       "leaveYearApplicationLimit": "{typeName} is limited to {maxDays} day(s) per leave year. {usedDays} day(s) have already been applied for between {yearStart} and {yearEnd}, so this application of {days} day(s) cannot be submitted.",
+      "eventDateRequired": "{typeName} is given per event. Enter the date of the event this leave is for.",
+      "eventQuotaPerEvent": "{typeName} allows {perEvent} day(s) per event. {usedDays} day(s) have already been applied for for this event, so {available} day(s) are left and this application of {days} day(s) cannot be submitted.",
+      "eventQuotaMaxEvents": "{typeName} can be taken for at most {maxEvents} event(s), and that number has been reached, so an application for a new event cannot be submitted.",
+      "eventQuotaMaxTotalDays": "{typeName} allows at most {maxDays} day(s) over your service. {usedDays} day(s) have already been applied for, so {available} day(s) are left and this application of {days} day(s) cannot be submitted.",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
       "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
@@ -4301,7 +4312,7 @@
         "eligibleBandOpen": "The table's band for {from, plural, one {# year} other {# years}} of service and over gives {days} days.",
         "eligibleNoBand": "No band in this table covers that length of service, so Entitlement is {days}.",
         "eligibleFullYear": "This is the full-year figure. Any adjustment for joining during the year shows under Earned to Date.",
-        "earnedMethod": "Earning method: {method, select, up_front {granted up front, in one amount for the leave year} earned_monthly {earned monthly} earned_quarterly {earned quarterly} earned_daily {earned daily} other {not recorded}}.",
+        "earnedMethod": "Earning method: {method, select, up_front {granted up front, in one amount for the leave year} earned_monthly {earned monthly} earned_quarterly {earned quarterly} earned_daily {earned daily} earned_yearly {earned yearly, credited on each joining anniversary} other {not recorded}}.",
         "earnedLeaveYear": "Leave year: {start} to {end} ({kind, select, anniversary {anniversary year} a2c {Anniversary to Calendar} other {calendar year}}).",
         "earnedRounding": "Rounding: {method, select, custom {this leave type's own rounding table} custom_no_table {own rounding table selected, but no valid table is saved, so nothing is rounded} up {rounded up to a whole day} down {rounded down to a whole day} nearest_half {rounded to the nearest half day} other {no rounding}}.",
         "joinMonthsRemaining": "Joined {hiredOn}, during this leave year: Annual Leave counts the months left in the year someone joins, including the month they join.",
@@ -4340,7 +4351,7 @@
         "adjManualItem": "{date}: {days} — {reason}",
         "adjManualItemNoReason": "{date}: {days} — no reason recorded",
         "adjSystemIntro": "System corrections, posted automatically:",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {automatic recalculation after a leave rule changed, replaced by the Anniversary to Calendar correction} profile_recalc {automatic entitlement recalculation, replaced by the Anniversary to Calendar correction} a2c_recalc {Anniversary to Calendar correction} ineligible_grant_reversal {reversal of a grant the employee was not eligible for} other {automatic correction}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {automatic recalculation after a leave rule changed, replaced by the Anniversary to Calendar correction} profile_recalc {automatic entitlement recalculation, replaced by the Anniversary to Calendar correction} a2c_recalc {Anniversary to Calendar correction} ineligible_grant_reversal {reversal of a grant the employee was not eligible for} event_quota {Event / Lifetime Quota credit for approved event leave} other {automatic correction}}",
         "totalFormula": "{bf} brought forward + {earned} earned to date + {adj} adjustments = {total}.",
         "takenNone": "No leave taken from {start} to {asOf}.",
         "takenLeave": "Approved leave taken from {start} to {asOf}: {days}.",
@@ -4377,7 +4388,7 @@
         "eligibleViaDefault": "Entitlement table: {table}. It applies because it is this leave type's default table; no benefit scheme matches you.",
         "joinMonthsRemaining": "You joined on {hiredOn}, during this leave year: Annual Leave counts the months left in the year you joined, including the month you joined.",
         "joinFull": "You joined on {hiredOn}, during this leave year: this leave type is given in full in the year you join.",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {automatic recalculation after a leave rule changed, replaced by the Anniversary to Calendar correction} profile_recalc {automatic entitlement recalculation, replaced by the Anniversary to Calendar correction} a2c_recalc {Anniversary to Calendar correction} ineligible_grant_reversal {reversal of a grant you were not eligible for} other {automatic correction}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {automatic recalculation after a leave rule changed, replaced by the Anniversary to Calendar correction} profile_recalc {automatic entitlement recalculation, replaced by the Anniversary to Calendar correction} a2c_recalc {Anniversary to Calendar correction} ineligible_grant_reversal {reversal of a grant you were not eligible for} event_quota {Event / Lifetime Quota credit for approved event leave} other {automatic correction}}",
         "entitlementProrated": "You joined part way through the leave year, so the {annual} day allowance is prorated: {eligibleDays} eligible days out of {yearDays} gives {unrounded} days."
       }
     },
@@ -12367,16 +12378,31 @@
         "details": "Details",
         "earning": "Earning Method",
         "carry": "Carry Forward Policy",
-        "yearTypeLabel": "Leave year type",
-        "yearTypeCompanyDefault": "[[legalEntity.one]] default (follow the [[legalEntity.oneLower]] leave cycle)",
-        "yearTypeA2a": "Anniversary to Anniversary",
+        "yearTypeLabel": "Leave cycle",
+        "yearTypeCompanyDefault": "[[legalEntity.one]] default",
+        "yearTypeCompanyDefaultHelp": "Follow the [[legalEntity.oneLower]]'s leave cycle.",
+        "yearTypeA2a": "Anniversary Year",
+        "yearTypeA2aHelp": "From the employee's joining date to the day before the next joining anniversary.",
         "yearTypeA2c": "Anniversary to Calendar",
-        "yearTypeC2c": "Calendar to Calendar",
+        "yearTypeA2cHelp": "From the employee's joining date to 31 December of the same year.",
+        "yearTypeEvent": "Event / Lifetime Quota",
+        "yearTypeEventHelp": "No leave year. Days are given per event (a marriage, a bereavement): up to the days per event, and optionally up to a number of events and a number of days over the employee's service. The employee enters the event date when applying. Not available for Annual, Maternity or Paternity leave, whose statutory rules decide their days.",
+        "eventDaysPerEvent": "Days per event",
+        "eventMaxEvents": "Maximum events",
+        "eventMaxTotalDays": "Maximum days over service",
+        "eventNoLimit": "No limit",
+        "eventQuotaHelp": "Leave a limit blank for no limit. All applications naming the same event date share that event's days; a rejected or cancelled application gives its days back.",
+        "yearTypeC2c": "Calendar Year",
+        "yearTypeC2cHelp": "1 January to 31 December.",
         "yearTypeHelp": "Types without a choice follow their [[legalEntity.oneLower]]'s saved leave cycle; picking a value overrides that cycle for this type only.",
+        "yearTypeOptionsLabel": "What each leave cycle means",
         "earningMethodLabel": "Earning method",
-        "earningNone": "None",
+        "earningNone": "Full Entitlement (Upfront)",
+        "earningNoneHelp": "The full entitlement is given at the start of the leave cycle.",
         "earningByMonth": "Monthly Accrual",
-        "earningMappingHelp": "Three methods, each doing something different. None hands the entitlement over up front — for Annual Leave a mid-year joiner is still credited only the months remaining in their hire year, and Sick and Hospitalisation leave are credited in full whatever month someone joins. Monthly Accrual earns one twelfth each month, credited on the day you choose. Daily Accrual earns the annual entitlement in daily slices across the leave year, then applies the leave type's rounding rule.",
+        "earningByMonthHelp": "One twelfth of the entitlement is earned each month, on the credit day you choose.",
+        "earningMappingHelp": "Full Entitlement (Upfront) hands the entitlement over at the start of the leave cycle — for Annual Leave a mid-year joiner is still credited only the months remaining in their hire year, and Sick and Hospitalisation leave are credited in full whatever month someone joins. Monthly Accrual earns one twelfth each month, credited on the day you choose. Daily Accrual earns the annual entitlement in daily slices across the leave year, then applies the leave type's rounding rule. Yearly Accrual credits the year's entitlement on each joining anniversary, once a full year of service is completed — nothing before the first anniversary.",
+        "earningOptionsLabel": "What each earning method means",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the [[legalEntity.oneLower]] or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
         "roundingMethodLabel": "Rounding method",
         "roundingNone": "No rounding (keep the calculated value)",
@@ -12389,7 +12415,7 @@
         "carryStepHelp": "A front door to the active entitlement policy's carry-forward settings — the per-policy controls under Eligibility remain the underlying truth.",
         "carryAnnualOnly": "Carry-forward applies to Annual Leave — this type's balance does not roll over.",
         "frontDoorScopeLabel": "Applies to policy",
-        "yearType": "Leave Year Type",
+        "yearType": "Leave Cycle",
         "yearTypeStepHelp": "Choose the leave cycle first. The Earning Method and Rounding steps that follow decide how leave is credited within that cycle.",
         "roundingWorkedExample": "With this rule, a calculated {raw} days is credited as {rounded} days.",
         "carryPercent": "Percentage from remaining balance",
@@ -12409,9 +12435,12 @@
         "roundingBandDuplicate": "{from} to {to} is entered twice. Remove the duplicate row.",
         "roundingBandGap": "No row covers {from} to {to}. A calculated value whose decimal lands there keeps its exact value.",
         "earningDaily": "Daily Accrual",
+        "earningDailyHelp": "Earned day by day: entitlement × days completed ÷ days in the leave year. 16 days after 180 days = 7.89 days.",
+        "earningYearly": "Yearly Accrual",
+        "earningYearlyHelp": "The year's entitlement is credited after each full year of service, on the joining anniversary.",
         "earningNotConfigured": "Not configured",
         "earningNotConfiguredNote": "This leave type is not configured. It grants nothing and earns nothing — for existing employees, for new joiners, and when anything else triggers a recalculation — until you choose an earning method and save. Saving one then credits everyone on this type the full amount owed, in one upward correction.",
-        "earningLegacyMethodNote": "This leave type stores an earning method that is no longer offered. It is shown here read-only and is kept exactly as it is when you save; the calculation still honours it. Choose one of the three current methods to replace it.",
+        "earningLegacyMethodNote": "This leave type stores an earning method that is no longer offered. It is shown here read-only and is kept exactly as it is when you save; the calculation still honours it. Choose one of the current methods to replace it.",
         "accrualDayLabel": "Day of month",
         "accrualDayHelp": "Leave is credited on this day of each month. In a month shorter than the day you pick, it is credited on that month's last day — so 31 credits on 28 February, and on 29 February in a leap year. No month is ever skipped.",
         "dailyRoundingWarning": "Daily Accrual applies your rounding rule to the running total, not to each day's slice, so a rule that rounds a decimal upward will credit a whole day from the employee's very first day. No rounding is the recommended pairing with Daily Accrual.",
@@ -12421,9 +12450,9 @@
         "annualLeaveSwitchOtherHelp": "Your Annual Leave is {names}.",
         "annualLeaveSwitchByCodeHelp": "This leave type is recognised as Annual Leave by its code, so Earned Accrual works on it.",
         "annualLeaveSwitchOtherRoleHelp": "This leave type is already recorded as a different kind of leave, so it cannot be your Annual Leave.",
-        "annualLeaveSwitchHeldHelp": "To switch this off, first change the earning method to {none} — only Annual Leave can use {monthly} or {daily}.",
+        "annualLeaveSwitchHeldHelp": "To switch this off, first change the earning method to {none} — only Annual Leave can use {monthly}, {daily} or {yearly}.",
         "earningEntitlementBasedNote": "{type} is entitlement-based. Only Annual Leave can be earned through Earned Accrual.",
-        "earningStrandedNote": "{type} is still set to earn its days through Earned Accrual, but Earned Accrual applies only to Annual Leave, so no run adds days to it. The setting is kept exactly as it is when you save. To fix it, change the earning method to {none} (granted up front).",
+        "earningStrandedNote": "{type} is still set to earn its days through Earned Accrual, but Earned Accrual applies only to Annual Leave, so no run adds days to it. The setting is kept exactly as it is when you save. To fix it, change the earning method to {none}.",
         "entitlementRoundingMethodLabel": "Entitlement rounding",
         "entitlementRoundingHelp": "Applied to the Entitlement column after proration, for an employee who joined part way through the leave year. It never affects Earned to Date, which keeps its own rounding above."
       },
@@ -12989,6 +13018,7 @@
       },
       "methodEarnedDaily": "Earned daily",
       "earnedMethodDaily": "Daily accrual",
+      "earnedMethodYearly": "Yearly accrual",
       "generateTitle": "Generate Entitlement",
       "generateHelp": "Generate a leave year’s entitlement in five steps: choose the leave types and the year, review how the run behaves, choose who it applies to, read the validation, then process. Nothing is written until you press Generate on the last step.",
       "generateButton": "Generate",
@@ -13153,7 +13183,7 @@
           "leave_generation": "Generating entitlement",
           "leave_accrual": "Running earned accrual",
           "leave_recalc": "Recalculating leave balances",
-          "leave_a2c": "Applying the leave year type to balances"
+          "leave_a2c": "Applying the leave cycle to balances"
         },
         "progressCount": "{done} of {total} employees processed",
         "backgroundHelp": "This runs in the background. You can leave this page and come back.",
@@ -43728,15 +43758,15 @@
       },
       "leaveYearType": {
         "completed": {
-          "title": "Leave year type applied",
-          "body": "First-year employees' leave figures now follow the saved leave year type."
+          "title": "Leave cycle applied",
+          "body": "First-year employees' leave figures now follow the saved leave cycle."
         },
         "failed": {
-          "title": "Leave year type not applied to balances",
-          "body": "No leave figures were changed. Save the leave year type again to retry."
+          "title": "Leave cycle not applied to balances",
+          "body": "No leave figures were changed. Save the leave cycle again to retry."
         },
         "cancelled": {
-          "title": "Leave year type correction cancelled",
+          "title": "Leave cycle correction cancelled",
           "body": "No leave figures were changed."
         }
       },

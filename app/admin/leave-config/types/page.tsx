@@ -12,6 +12,7 @@ import { ORG_ASSIGNMENT_CRITERIA } from '@/core/leave-org-criteria';
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
+import { eventCycleRefusedFor } from '@/core/leave';
 import { leaveFormulaTemplateFrom, type LeaveFormulaEntry } from '@/core/leave-formula';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
@@ -454,6 +455,12 @@ export default async function LeaveConfigTypesPage({
                 icon: lt.icon ?? null,
                 leaveUnit: lt.leaveUnit ?? 'day',
                 yearCycleOverride: lt.yearCycleOverride ?? null,
+                // 2e1666ba Part 3 — the Event / Lifetime Quota (NULL unless the cycle is 'event').
+                eventDaysPerEvent: lt.eventDaysPerEvent == null ? null : Number(lt.eventDaysPerEvent),
+                eventMaxEvents: lt.eventMaxEvents ?? null,
+                eventMaxTotalDays: lt.eventMaxTotalDays == null ? null : Number(lt.eventMaxTotalDays),
+                // The statutory refusal is the engine's own predicate (role first, then the seeded code).
+                eventCycleRefused: eventCycleRefusedFor(lt),
                 probationEligibility: lt.probationEligibility ?? null,
                 visibleToEmployee: lt.visibleToEmployee ?? null,
                 employeeCanApply: lt.employeeCanApply ?? null,

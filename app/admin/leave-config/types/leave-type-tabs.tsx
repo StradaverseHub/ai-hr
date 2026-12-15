@@ -23,6 +23,7 @@ import {
   LeaveIconPicker,
   MaxConsecutiveForm,
   NegativeBalanceForm,
+  OptionGuide,
   ViewConfigSection,
   asEligList,
   type Action,
@@ -164,6 +165,15 @@ export type LeaveTypeTabsData = {
   icon: string | null;
   leaveUnit: string;
   yearCycleOverride: string | null;
+  /** 2e1666ba Part 3 — the Event / Lifetime Quota; null unless the cycle is 'event'. Optional so older callers
+   *  (and fixtures) that predate it keep compiling: absent reads as not set. */
+  eventDaysPerEvent?: number | null;
+  eventMaxEvents?: number | null;
+  eventMaxTotalDays?: number | null;
+  /** 2e1666ba Part 3 — the server's answer to core/leave.ts eventCycleRefusedFor(type): the statutory types whose
+   *  days the law decides (Annual, Maternity, Paternity) may not use the Event / Lifetime Quota. Decided on the server,
+   *  never re-spelt here. Optional for older callers and fixtures: absent reads as not refused. */
+  eventCycleRefused?: boolean;
   probationEligibility: string | null;
   visibleToEmployee: boolean | null;
   employeeCanApply: boolean | null;
@@ -296,6 +306,10 @@ export function LeaveTypeTabs({
     icon,
     leaveUnit,
     yearCycleOverride,
+    eventDaysPerEvent = null,
+    eventMaxEvents = null,
+    eventMaxTotalDays = null,
+    eventCycleRefused = false,
     probationEligibility,
     visibleToEmployee,
     employeeCanApply,
@@ -327,6 +341,9 @@ export function LeaveTypeTabs({
     (STATUTORY_APPLY_SEEDED_CODES as readonly string[]).includes(code) || code === 'EMERGENCY';
 
   const [activeTab, setActiveTab] = useState<TabKey>(openTab ?? 'identity');
+  // 2e1666ba Part 3 — the Leave Cycle choice decides whether the Event / Lifetime Quota numbers are asked for. The
+  // select itself stays uncontrolled (its defaultValue round-trips the stored value); this mirrors its onChange.
+  const [cycleChoice, setCycleChoice] = useState<string>(yearCycleOverride === 'event' ? 'event' : '');
   const [applyNoticeEnabled, setApplyNoticeEnabled] = useState<boolean>(!!customMessages?.applyNotice);
   // r301 (83511d3b) — the Cancel Approved Leave switch: its three settings are shown only while it is ticked.
   const [cancelApprovedOn, setCancelApprovedOn] = useState<boolean>(employeeCancelApproved);
@@ -572,10 +589,12 @@ export function LeaveTypeTabs({
                     <select
                       name="yearCycleValue"
                       defaultValue={
-                        yearCycleOverride === 'a2a' || yearCycleOverride === 'c2c' || yearCycleOverride === 'a2c'
+                        yearCycleOverride === 'a2a' || yearCycleOverride === 'c2c' || yearCycleOverride === 'a2c' || yearCycleOverride === 'event'
                           ? yearCycleOverride
                           : ''
                       }
+                      // 2e1666ba Part 3 — the choice is mirrored into state only to show or hide the quota numbers.
+                      onChange={(e) => setCycleChoice(e.target.value)}
                       aria-label={t('subStep.yearTypeLabel')}
                       className={cn(inputCls, 'w-72')}
                     >
@@ -585,8 +604,72 @@ export function LeaveTypeTabs({
                       <option value="a2a">{t('subStep.yearTypeA2a')}</option>
                       <option value="a2c">{t('subStep.yearTypeA2c')}</option>
                       <option value="c2c">{t('subStep.yearTypeC2c')}</option>
+                      {/* 2e1666ba Part 3 — Event / Lifetime Quota (migration 9600). Disabled for the annual,
+                          maternity and paternity roles, which the service and the DB CHECK refuse too. */}
+                      {/* Refused for the statutory types (eventCycleRefused, decided on the server): shown disabled, not hidden. */}
+                      <option value="event" disabled={eventCycleRefused && cycleChoice !== 'event'}>
+                        {t('subStep.yearTypeEvent')}
+                      </option>
                     </select>
                   </Field>
+                  {cycleChoice === 'event' ? (
+                    <div data-testid="event-quota-fields" className="grid gap-2 sm:grid-cols-3">
+                      <Field label={t('subStep.eventDaysPerEvent')}>
+                        <input
+                          type="number"
+                          name="eventDaysPerEvent"
+                          min="0.5"
+                          max="366"
+                          step="0.5"
+                          required
+                          defaultValue={eventDaysPerEvent ?? ''}
+                          aria-label={t('subStep.eventDaysPerEvent')}
+                          className={cn(inputCls, 'w-28')}
+                        />
+                      </Field>
+                      <Field label={t('subStep.eventMaxEvents')}>
+                        <input
+                          type="number"
+                          name="eventMaxEvents"
+                          min="1"
+                          max="999"
+                          step="1"
+                          defaultValue={eventMaxEvents ?? ''}
+                          placeholder={t('subStep.eventNoLimit')}
+                          aria-label={t('subStep.eventMaxEvents')}
+                          className={cn(inputCls, 'w-28')}
+                        />
+                      </Field>
+                      <Field label={t('subStep.eventMaxTotalDays')}>
+                        <input
+                          type="number"
+                          name="eventMaxTotalDays"
+                          min="0.5"
+                          max="9999"
+                          step="0.5"
+                          defaultValue={eventMaxTotalDays ?? ''}
+                          placeholder={t('subStep.eventNoLimit')}
+                          aria-label={t('subStep.eventMaxTotalDays')}
+                          className={cn(inputCls, 'w-28')}
+                        />
+                      </Field>
+                      <p className="text-xs text-muted-foreground sm:col-span-3">{t('subStep.eventQuotaHelp')}</p>
+                    </div>
+                  ) : null}
+                  {/* 2e1666ba — every Leave Cycle option, named and described on screen. A <select> cannot carry a
+                      description per option, so they are listed under it in the same order; the stored values
+                      and the control are exactly as before. */}
+                  <OptionGuide
+                    label={t('subStep.yearTypeOptionsLabel')}
+                    testId="leave-cycle-options"
+                    options={[
+                      { key: '', name: t('subStep.yearTypeCompanyDefault'), help: t('subStep.yearTypeCompanyDefaultHelp') },
+                      { key: 'c2c', name: t('subStep.yearTypeC2c'), help: t('subStep.yearTypeC2cHelp') },
+                      { key: 'a2a', name: t('subStep.yearTypeA2a'), help: t('subStep.yearTypeA2aHelp') },
+                      { key: 'a2c', name: t('subStep.yearTypeA2c'), help: t('subStep.yearTypeA2cHelp') },
+                      { key: 'event', name: t('subStep.yearTypeEvent'), help: t('subStep.yearTypeEventHelp') },
+                    ]}
+                  />
                   <Button type="submit" size="sm">
                     {t('save')}
                   </Button>
