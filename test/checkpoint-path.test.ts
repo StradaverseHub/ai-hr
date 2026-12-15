@@ -320,6 +320,23 @@ describe('send to approver',()=>{
   const mine=await withTenant(world.alice.ctx,tx=>myChangeReviewsTx(tx));
   expect(mine.rows.map(row=>[row.id,row.state])).toEqual([[id,'committed']]);
  });
+ it('keeps no approver preview while the server\'s AI gate refuses or the AI Centre is stopped (S3 re-review item a)',async()=>{
+  const id=await prepareMandate();
+  const opened=async()=>(await owner.client<{opened_digest:string|null;state:string}[]>`select opened_digest,state from app.ai_change_review_approver
+   where review_id=${id}::uuid`)[0];
+  // The server's own AI gate (for the Assistant, its module and per-action pause) refuses: the approver's preview is not kept.
+  const gated={...testServer(k),aiGateTx:async()=>{throw new ChangeGuardRefusal('ai_stopped');}};
+  await expect(openChangeAsApprover(world.bob.ctx,gated,testOwner(k),id)).rejects.toMatchObject({code:'ai_stopped'});
+  expect(await opened()).toEqual({opened_digest:null,state:'open'});
+  // The AI Centre stopped: nothing is kept either, and nothing can be confirmed without it.
+  await owner.client.begin(async tx=>{
+   await tx`select set_config('app.tenant_id',${world.base.tenantId},true)`;
+   await tx`insert into teras_mandate_control(tenant_id,stopped,changed_by_user_id) values(${world.base.tenantId}::uuid,true,${world.base.adminUserId}::uuid)`;
+  });
+  await expect(openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id)).rejects.toMatchObject({reason:'paused'});
+  expect(await opened()).toEqual({opened_digest:null,state:'open'});
+  expect(k.calls.commit).toBe(0);
+ });
  it('refuses mandate_ended when the mandate no longer covers the change',async()=>{
   const id=await prepareMandate();
   const opened=await openChangeAsApprover(world.bob.ctx,testServer(k),testOwner(k),id);

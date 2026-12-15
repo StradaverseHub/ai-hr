@@ -322,6 +322,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/analytics/ai-actions.ts":{"readProtectedAnalysisAction":"backlog:automatic"},
  "app/analytics/manager-choices/route.ts#route":{"POST":"internal:session_and_presentation"},
  "app/assistant/leave-apply-proposal-actions.ts":{"confirmLeaveApplyProposalAction":"internal:assistant_surface","editLeaveApplyProposalAction":"internal:assistant_surface"},
+ "app/assistant/change-card-actions.ts":{"confirmChangeCardAction":"internal:assistant_surface","discardChangeCardAction":"internal:assistant_surface"},
  "app/assistant/attendance-request-proposal-actions.ts":{"confirmAttendanceRequestProposalAction":"internal:assistant_surface","editAttendanceRequestProposalAction":"internal:assistant_surface"},
  "app/assistant/toil-request-proposal-actions.ts":{"confirmToilRequestProposalAction":"internal:assistant_surface","editToilRequestProposalAction":"internal:assistant_surface"},
  "app/assistant/assigned-decision-proposal-actions.ts":{"confirmAssignedDecisionProposalAction":"internal:assistant_surface","editAssignedDecisionProposalAction":"internal:assistant_surface"},

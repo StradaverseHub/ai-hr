@@ -18,6 +18,9 @@ import { ConversationSuggestions } from '@/components/assistant/chat-reply-bound
 import { ReplyMarkdown, type ReplyLinks } from './reply-markdown';
 import { ImportProposalCard } from './import-proposal-card';
 import { CHAT_IMPORT_ACTION } from '@/lib/chat-import';
+import { ChangeCardActions, type ChangeCardCopy, type ChangeCardFields } from './change-card-actions';
+import type { ChatChangeCard } from '@/core/change-cards/card';
+import { sealChangeCard } from '@/core/change-cards/token';
 
 /** AI-native S6b review: the privacy notices a turn may record (the harness runner's privacyNotice, kept in its trace),
  * each a messages key under aiCentre.conversation.privacy. Read as a key only, never as text the turn made: from the
@@ -30,7 +33,16 @@ function privacyNoticeOf(turn: ReplyTurn): (typeof PRIVACY_NOTICES)[number] | nu
 /** What the reply shows of a turn: the turn itself, or (AI-native S5) the sealed card of a streamed turn, which carries
  * the same fields and no trace. */
 type ReplyTurn = Pick<ConversationTurn, 'turnId' | 'reply' | 'proposals' | 'suggestion' | 'reads' | 'sensitive' | 'refused' | 'crisis' | 'caseRoute'>
-  & { privacyNotice?: unknown; trace?: unknown };
+  & { privacyNotice?: unknown; trace?: unknown; changes?: readonly ChatChangeCard[] };
+
+/** AI-native S3b: each checkpoint card's Confirm label, its outcome and refusal sentences, and the line a card that only its
+ * page can take shows (aiCentre.conversation.change). */
+const CONFIRM_KEY: Readonly<Record<ChatChangeCard['contract'], string>> = { 'leave.apply': 'apply', 'leave.cancel_own_request': 'withdraw',
+  'leave.request_cancellation': 'giveBack', 'leave.decide_request': 'decide' };
+const PAGE_ONLY_KEY: Readonly<Record<ChatChangeCard['contract'], string>> = { 'leave.apply': 'apply', 'leave.cancel_own_request': 'other',
+  'leave.request_cancellation': 'giveBack', 'leave.decide_request': 'decide' };
+const CHANGE_DONE = ['leaveSubmitted', 'leaveWithdrawn', 'cancellationRequested', 'decisionRecorded', 'decisionRejected'] as const;
+const CHANGE_REFUSED = ['expired', 'invalid', 'access', 'retired', 'changed', 'aiStopped', 'ownerRefused', 'busy', 'reasonRequired', 'decisionRequired', 'unavailable'] as const;
 
 /** Reads that have a "Why?" explainer the person can ask for next (ADR-0170 step 4). */
 const WHY: Readonly<Record<string, string>> = { my_leave_balances: 'leave', my_payslip_summary: 'payslip' };
@@ -45,7 +57,11 @@ const words = (value: string) => value.replace(/[._]+/g, ' ').trim();
  * posts the signed card to its owner, which verifies it for this caller and checks everything again; nothing posts
  * without a press. Every other card only links to its review page, where the person confirms. The approver recommendation
  * shows only "recommend approve" or "needs your review", never a rejection. Awaited by the chat command, like the
- * closed grammar's ExchangeReply. */
+ * closed grammar's ExchangeReply.
+ *
+ * AI-native S3b: Leave changes asked for in chat come as checkpoint cards (`changes`, core/change-cards), each with
+ * Confirm, Edit and Discard (./change-card-actions.tsx) and a confirm token sealed here for this login. An approver's
+ * decision card starts with neither Approve nor Reject chosen. A card only its page can take links there. */
 /** `applicants` (AI v2 W2 slice 3): the applicant's name for an approver's decision card, by proposal id, read by the chat
  * command from the card's review for this approver when it renders the reply. It is never in the proposal. */
 export async function ConversationReply({ turn, links = new Map(), applicants = new Map() }: { turn: ReplyTurn; links?: ReplyLinks; applicants?: ReadonlyMap<string, string> }) {
@@ -81,6 +97,40 @@ export async function ConversationReply({ turn, links = new Map(), applicants = 
     refused: { expired: t('inline.refused.expired'), invalid: t('inline.refused.invalid'), access: t('inline.refused.access'),
       retired: t('inline.refused.retired'), unavailable: t('inline.refused.unavailable'), consent: t('inline.refused.consent'),
       duplicate: t('inline.refused.duplicate') },
+  };
+  // AI-native S3b: the cards prepared through the checkpoint (core/change-cards). Each "ask me" card's confirm token is
+  // sealed here, without a database read; nothing of its record reaches the page in the clear.
+  const changes = turn.changes ?? [];
+  const changeCopy = (card: ChatChangeCard): ChangeCardCopy => ({
+    confirm: t(`change.confirm.${CONFIRM_KEY[card.contract]}`), confirming: t('change.confirming'),
+    edit: t(card.contract === 'leave.apply' ? 'inline.edit' : 'change.openPage'), discard: t('inline.discard'), actionsLabel: t('inline.actionsLabel'),
+    confirmedBy: t('inline.confirmedBy'), fixIt: t('inline.fixIt'), error: t('inline.error'),
+    reasonLabel: t('change.reasonLabel'), remarkLabel: t('change.remarkLabel'), decisionLegend: t('change.decisionLegend'),
+    approve: t('change.approve'), reject: t('change.reject'), rejectReasonLabel: t('change.rejectReasonLabel'),
+    done: Object.fromEntries(CHANGE_DONE.map(key => [key, t(`change.done.${key}`)])),
+    refused: Object.fromEntries(CHANGE_REFUSED.map(key => [key, t(`change.refused.${key}`)])),
+  });
+  const day = (date: string) => format.dateTime(new Date(date + 'T00:00:00.000Z'), LEAVE_APPLY_TITLE_DATE);
+  const span = (view: ChatChangeCard['view']) => view.startDate ? (view.endDate && view.endDate !== view.startDate ? `${day(view.startDate)} – ${day(view.endDate)}` : day(view.startDate)) : '';
+  const changeTitle = (card: ChatChangeCard) => {
+    const view = card.view, leaveType = view.leaveType ?? t('change.titles.leave'), dates = span(view);
+    if (card.contract === 'leave.apply') return leaveApplyCardTitle({ what: { action: 'leave.apply', selectors: { durationType: view.durationType ?? 'full_day' } },
+      facts: { ...(view.leaveType ? { leaveType: view.leaveType } : {}), ...(view.startDate ? { startDate: view.startDate } : {}), ...(view.endDate ? { endDate: view.endDate } : {}),
+        ...(view.days !== null ? { days: view.days } : {}) } }, (key, values) => t(key, values), date => format.dateTime(date, LEAVE_APPLY_TITLE_DATE))
+      ?? t('change.titles.apply', { leaveType, dates });
+    if (card.contract === 'leave.cancel_own_request') return t('change.titles.withdraw', { leaveType, dates });
+    if (card.contract === 'leave.request_cancellation') return t('change.titles.giveBack', { leaveType, dates });
+    const title = t('change.titles.decide', { leaveType, dates });
+    return view.applicant ? `${title} · ${view.applicant}` : title;
+  };
+  const changeMeta = (card: ChatChangeCard) => {
+    const view = card.view;
+    return [typeof view.days === 'number' ? t('days', { count: view.days }) : undefined,
+      card.contract === 'leave.request_cancellation' && view.cancelDates.length ? t('change.giveBackDays', { count: view.cancelDates.length }) : undefined,
+      typeof view.balanceAfter === 'number' ? t('change.balanceAfter', { count: view.balanceAfter }) : undefined,
+      typeof view.balanceNow === 'number' ? t('change.balanceNow', { count: view.balanceNow }) : undefined,
+      typeof view.othersAway === 'number' ? t('change.othersAway', { count: view.othersAway }) : undefined,
+      card.answer === 'ask_me' ? label('outcomes', view.outcome, words(view.outcome)) : undefined].filter((line): line is string => Boolean(line));
   };
   // AI v2 slice 3 (issue 16b): an import prepared in chat has its own card (./import-proposal-card.tsx), rendered first.
   const importCards = new Map(await Promise.all(turn.proposals.filter(proposal => proposal.body.what.action === CHAT_IMPORT_ACTION && proposal.body.import)
@@ -167,7 +217,41 @@ export async function ConversationReply({ turn, links = new Map(), applicants = 
           </div>
         );
       })}
-      {turn.suggestion && turn.proposals.length === 0 && (
+      {changes.map(card => {
+        const view = card.view, title = changeTitle(card);
+        if (card.answer === 'refuse') return (
+          <ProposalCard key={card.cardId} icon={<CalendarDays />} tone="finding" title={title}
+            meta={[t(`change.pageOnly.${PAGE_ONLY_KEY[card.contract]}`)]} href={card.href} cta={t('open')} />
+        );
+        let token: string | null = null;
+        try { token = sealChangeCard(card); } catch { /* without the secret the card only links to its page */ }
+        const tone = card.contract === 'leave.decide_request' ? 'decide' as const : 'prepared' as const;
+        const expires = t('expires', { time: format.dateTime(new Date(card.expiresAt), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur' }) });
+        const fields: ChangeCardFields = {
+          ...(card.humanInputs.includes('reason') ? { reason: { initial: view.reason ?? '' } } : {}),
+          ...(card.humanInputs.includes('employeeRemark') && view.remarkRequired ? { remark: true } : {}),
+          ...(card.humanInputs.includes('decision') ? { decision: true } : {}),
+        };
+        // As on the other leave cards: another date the person's words may mean only fills their next message.
+        const switches = view.otherDates.map(date => { const at = new Date(date + 'T00:00:00.000Z');
+          return { label: t('otherDate', { date: format.dateTime(at, LEAVE_APPLY_TITLE_DATE) }), prompt: t('otherDatePrompt', { date: format.dateTime(at, OTHER_DATE_PROMPT_DATE) }) }; });
+        const recommendation = view.recommendation;
+        return (
+          <div key={card.cardId} data-change-card={card.contract} className="space-y-1">
+            {token ? (
+              <ChangeCardActions token={token} copy={changeCopy(card)} fields={fields} editHref={card.href} awaitingLabel={tc('awaiting')}
+                card={{ icon: <CalendarDays />, tone, title, meta: changeMeta(card), expires,
+                  prepared: { summary: t('howPrepared'), rows: [[t('preparedBy'), t('preparedByValue')], [t('confirmOn'), t('change.confirmOnValue')]] } }} />
+            ) : (
+              <ProposalCard icon={<CalendarDays />} tone={tone} title={title} meta={changeMeta(card)} href={card.href} cta={t('open')} expires={expires} />
+            )}
+            {switches.length > 0 && <ConversationSuggestions suggestions={switches} label={t('otherDatesLabel')} />}
+            {recommendation && <RecommendationPanel view={{ kind: 'recommendation', verdict: recommendation.verdict,
+              failedRules: recommendation.failedRules.map(rule => ({ check: rule.check, blocking: rule.blocking, version: ruleVersionLabel(rule.ruleVersion) })) }} />}
+          </div>
+        );
+      })}
+      {turn.suggestion && turn.proposals.length === 0 && changes.length === 0 && (
         <ProposalCard icon={<CalendarDays />} tone="finding" title={label('actions', turn.suggestion.action.replace(/\./g, '_'), t('actions.fallback'))}
           meta={[t('suggestionMeta')]} href={turn.suggestion.reviewRoute} cta={t('open')} />
       )}

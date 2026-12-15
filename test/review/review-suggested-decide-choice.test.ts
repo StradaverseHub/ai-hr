@@ -56,18 +56,20 @@ describe('the person, not the model, chooses which request is prepared',()=>{
  it('fixed M3: a request number the person never said prepares nothing',async()=>{
   const me=await login(manager);
   const outcome=await prepareSuggestedProposal(me,'approvals.leave.decide',{request:'2'},words);
-  expect(outcome?.kind).not.toBe('proposal');
+  // AI-native S3b: neither a signed proposal nor a checkpoint change card.
+  expect(['proposal','change']).not.toContain(outcome?.kind);
  });
  it('fixed M3: a start date the person never said prepares nothing',async()=>{
   const me=await login(manager);
   const outcome=await prepareSuggestedProposal(me,'approvals.leave.decide',{startDate:laterDate},words);
-  expect(outcome?.kind).not.toBe('proposal');
+  // AI-native S3b: neither a signed proposal nor a checkpoint change card.
+  expect(['proposal','change']).not.toContain(outcome?.kind);
  });
  it('fixed M3: through the harness, a model that picks a number itself gets no proposal',async()=>{
   const me=await login(manager);
   const model=scriptedModel([{calls:[{name:'suggest_action',args:{action:'approvals.leave.decide',details:{request:'2'}}}]},{final:{reply:'Open the review page to confirm.',mode:'propose'}}]);
   const turn=await runTurn({enabled:HARNESS_TEST_ONLY,ctx:me,conversationId:randomUUID(),question:words,scope:{companyId:base.companyId,locale:'en'},model,memory:new InMemoryTaskMemoryStore()});
-  expect(turn.proposals).toEqual([]);
+  expect(turn.proposals).toEqual([]);expect(turn.changes).toEqual([]);
  });
  it('fixed M3: "do not approve" is not read as asking to approve',()=>{
   expect(asksToApprove('Do not approve anything yet, just list them.')).toBe(false);
@@ -80,8 +82,9 @@ describe('the person, not the model, chooses which request is prepared',()=>{
   const [,month,day]=laterDate.split('-').map(Number);
   const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const chosen=await prepareSuggestedProposal(me,'approvals.leave.decide',{startDate:laterDate},`Approve the one starting ${day} ${months[month-1]}.`);
-  expect(chosen?.kind).toBe('proposal');
-  if(chosen?.kind==='proposal')expect(chosen.proposal.body).toMatchObject({forWhom:{subjectId:secondId}});
+  // AI-native S3b: prepared as a checkpoint change card for exactly that request.
+  expect(chosen?.kind).toBe('change');
+  if(chosen?.kind==='change')expect(chosen.change.input).toEqual({leaveRequestId:secondId});
  },60000);
 });
 
@@ -89,8 +92,8 @@ describe('REVIEW pass: the native gate still bounds the choice',()=>{
  it('REVIEW pass: a number the person said prepares exactly that request, for the assigned approver only',async()=>{
   const me=await login(manager);
   const chosen=await prepareSuggestedProposal(me,'approvals.leave.decide',{request:'2'},'Approve number 2.');
-  if(chosen?.kind!=='proposal')throw Error('The chosen request was not prepared.');
-  expect(chosen.proposal.body).toMatchObject({forWhom:{subjectId:secondId}});
+  if(chosen?.kind!=='change')throw Error('The chosen request was not prepared.');
+  expect(chosen.change.input).toEqual({leaveRequestId:secondId});
   // Spec v20: an approver with nothing pending for them gets no_match (no card, the plain one-line reply), so an
   // outsider no longer gets null. Privacy: the outsider's answer must be exactly what "nothing exists" gives. It
   // carries no count, no person and no id of the two requests that ARE pending (for another approver), whether the

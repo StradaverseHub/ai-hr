@@ -973,7 +973,8 @@
         "hr_approval_required": "Gửi cho bộ phận nhân sự; chỉ thay đổi khi được duyệt",
         "hr_verification_required": "Bộ phận nhân sự xác minh thông tin ngân hàng mới trước khi sử dụng",
         "attendance_decision_if_checks_pass": "Được ghi nhận ở cấp phê duyệt của bạn nếu các kiểm tra vẫn đạt",
-        "letter_requested_hr_prepares": "Đã gửi đến Nhân sự, bộ phận chuẩn bị và phát hành thư"
+        "letter_requested_hr_prepares": "Đã gửi đến Nhân sự, bộ phận chuẩn bị và phát hành thư",
+        "decision_if_confirmed": "Được ghi nhận khi bạn xác nhận"
       },
       "reads": {
         "my_leave_balances": "số dư phép của bạn",
@@ -1027,6 +1028,60 @@
         },
         "retracted": "Đang kiểm tra lại câu trả lời…",
         "interrupted": "Kết nối bị gián đoạn. Hãy hỏi lại."
+      },
+      "change": {
+        "titles": {
+          "leave": "Nghỉ phép",
+          "apply": "{leaveType}, {dates}",
+          "withdraw": "Rút lại {leaveType}, {dates}",
+          "giveBack": "Trả lại {leaveType}, {dates}",
+          "decide": "Quyết định: {leaveType}, {dates}"
+        },
+        "balanceAfter": "Số dư sau đó: {count, plural, other {# ngày}}",
+        "balanceNow": "Số dư hiện tại: {count, plural, other {# ngày}}",
+        "othersAway": "{count, plural, =0 {Không có ai khác nghỉ khi đó} other {# người khác nghỉ khi đó}}",
+        "giveBackDays": "{count, plural, other {Trả lại # ngày}}",
+        "confirm": {
+          "apply": "Xác nhận và gửi",
+          "withdraw": "Xác nhận và rút lại",
+          "giveBack": "Xác nhận và gửi",
+          "decide": "Xác nhận quyết định"
+        },
+        "confirming": "Đang kiểm tra và lưu…",
+        "openPage": "Mở trang của mục này",
+        "reasonLabel": "Lý do (không bắt buộc)",
+        "remarkLabel": "Ghi chú cho người duyệt (bắt buộc)",
+        "decisionLegend": "Quyết định của bạn",
+        "approve": "Phê duyệt",
+        "reject": "Từ chối",
+        "rejectReasonLabel": "Lý do bạn từ chối (bắt buộc)",
+        "confirmOnValue": "Tại đây, khi bạn nhấn Xác nhận. Mọi thứ được kiểm tra lại trước, và không có gì thay đổi nếu có điều gì đã khác đi.",
+        "pageOnly": {
+          "apply": "Biểu mẫu Xin nghỉ phép đã được điền sẵn cho bạn. Hãy kiểm tra và gửi tại đó.",
+          "giveBack": "Loại nghỉ phép này trả lại ngày ngay lập tức, vì vậy hãy thực hiện trên trang Nghỉ phép.",
+          "decide": "Hãy quyết định yêu cầu này trên trang Phê duyệt.",
+          "other": "Hãy thực hiện trên trang của mục này."
+        },
+        "done": {
+          "leaveSubmitted": "Đã gửi để phê duyệt, chưa được duyệt.",
+          "leaveWithdrawn": "Đã rút lại. Yêu cầu đã bị hủy.",
+          "cancellationRequested": "Đã gửi để phê duyệt. Các ngày vẫn được giữ cho đến khi được duyệt.",
+          "decisionRecorded": "Phê duyệt của bạn đã được ghi nhận.",
+          "decisionRejected": "Đã từ chối, kèm lý do của bạn. Quyết định của bạn đã được ghi nhận."
+        },
+        "refused": {
+          "expired": "Thẻ này đã hết hạn. Hãy hỏi lại để nhận thẻ mới.",
+          "invalid": "Thẻ này không còn dùng được. Hãy hỏi lại để nhận thẻ mới.",
+          "access": "Thẻ này không còn khớp với quyền truy cập của bạn. Hãy hỏi lại để nhận thẻ mới.",
+          "retired": "Thẻ này đã được dùng hoặc đã đóng. Hãy kiểm tra yêu cầu trên trang của nó.",
+          "changed": "Đã có thay đổi kể từ khi thẻ này được chuẩn bị, nên chưa có gì được lưu. Hãy hỏi lại để nhận thẻ mới.",
+          "aiStopped": "Trung tâm AI hiện đang tạm dừng hoặc bị giới hạn, nên chưa có gì được lưu. Hãy dùng trang thay thế.",
+          "ownerRefused": "Quy định nghỉ phép hiện không cho phép việc này, nên chưa có gì được lưu. Hãy kiểm tra trên trang của nó.",
+          "busy": "Một thay đổi liên quan đang được lưu. Hãy thử lại sau giây lát.",
+          "reasonRequired": "Hãy nhập lý do bạn từ chối.",
+          "decisionRequired": "Hãy chọn Phê duyệt hoặc Từ chối.",
+          "unavailable": "Hiện chưa thể kiểm tra việc này. Hãy thử lại sau giây lát."
+        }
       }
     },
     "autonomy": {

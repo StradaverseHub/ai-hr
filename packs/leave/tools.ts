@@ -9,7 +9,7 @@
  * A change has no adapter (slice S3a): it runs only through the checkpoint (core/checkpoint), through its steps in
  * ./changes.ts, each of which ends in the owner's own function as the caller in the checkpoint's transaction. Its
  * `revision` is raised whenever its input, effect or facts change; `humanInputs` are the keys only a person gives, on
- * the card. leave.set_team_minimum has no steps yet (slice S3b), so it cannot be prepared.
+ * the card. Slice S3b bound leave.set_team_minimum's steps (setLeaveTeamMinimumTx).
  *
  * Server-only, like `./service`, and deliberately not imported by `./index` (the client-safe declaration). It
  * registers with the kernel when it loads, the same wiring as packs/claims/payroll.ts; packs/register-tools.ts is
@@ -41,7 +41,7 @@ import {MyTeamAuthorizationError,assertMyTeamAccess,resolveMyTeamScope} from '..
 import {TOOL_ID_LIST_MAX,defineTool,registerPackTools,type ToolContract,type ToolInternalRule,type ToolRefusalRule} from '../../core/tool-contract';
 import type {DisclosureClass,FieldType,SemanticField} from '../../core/semantic-model/types';
 import {todayInKualaLumpur} from '../../lib/hr-date';
-import {APPLY_STEPS,CANCEL_OWN_REQUEST_STEPS,DECIDE_REQUEST_STEPS,EDIT_OWN_REQUEST_STEPS,REQUEST_CANCELLATION_STEPS} from './changes';
+import {APPLY_STEPS,CANCEL_OWN_REQUEST_STEPS,DECIDE_REQUEST_STEPS,EDIT_OWN_REQUEST_STEPS,REQUEST_CANCELLATION_STEPS,SET_TEAM_MINIMUM_STEPS} from './changes';
 import {
  CombinedLeaveApplicationTooLongError,CombinedLeaveLimitExceededError,DuplicateLeaveApplicationError,InsufficientLeaveBalanceError,
  InsufficientLeaveBalanceOnSubmitError,LEAVE_TEAM_MINIMUM_MAX,LeaveAdvanceNoticeRequiredError,LeaveApplyNotAllowedError,LeaveBackdatingNotAllowedError,
@@ -367,8 +367,8 @@ const setTeamMinimum=defineTool({
  purpose:'Set or clear the "minimum people present" leave setting of one company the caller administers.',
  owner:'packs/leave/service.ts#setLeaveTeamMinimum',ownerFunction:setLeaveTeamMinimum,
  input:z.strictObject({companyId:id,minimum:z.int().min(0).max(LEAVE_TEAM_MINIMUM_MAX).nullable()}),
- // No steps yet (slice S3b): it cannot be prepared, and run answers that the checkpoint is required.
- revision:1,
+ // Slice S3b: its steps are bound (setLeaveTeamMinimumTx, ./changes.ts). Nothing the model gives is a person's words.
+ revision:1,steps:SET_TEAM_MINIMUM_STEPS,
  facts:{undo:{possible:true,how:'Save the earlier number again; the audit event holds the value before and after.',with:['leave.set_team_minimum']},
   movesMoney:false,affects:'many',regulated:false,alwaysAPerson:null,changesControls:false,decision:false},
  output:{shape:'object',audience:'admin',fields:[f('companyId','id','never','Record id of the company.'),f('before','integer','full','The minimum before.'),
@@ -408,10 +408,10 @@ export const LEAVE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'lockReviewedLeaveDecisionSourceTx','maybeAutoAccrueOnApprovalTx','nextApprovedLeavePresenceTx',
   'ownBenefitSchemeViewTx','pendingLeaveDecisionChoiceMetadataTx','planReplacementYearCloseTx','planToilExpiryTx',
   'prepareLeaveCreditRequestTx','prepareReplacementLeaveRequestTx','prepareReviewedLeaveDecisionTx',
-  'prepareReviewedReplacementLeaveRequestTx','readEarnedAccrualRunInputsTx','readLeaveInquiryPickerTx',
+  'prepareReviewedReplacementLeaveRequestTx','previewLeaveTeamMinimumTx','readEarnedAccrualRunInputsTx','readLeaveInquiryPickerTx',
   'readOwnReplacementSubmissionTx','readReviewedLeaveDecisionReferenceTx','replacementExpiringSoonTx',
   'resolveEligibilityFactsTx','resolveLeaveBfImportTx','resolveLeaveHistoryImportTx','resolveWorkedDayKindTx',
-  'restoreReplacementLeaveTx','runToilExpiryBatchTx','submitReviewedReplacementLeaveRequestTx',
+  'restoreReplacementLeaveTx','runToilExpiryBatchTx','setLeaveTeamMinimumTx','submitReviewedReplacementLeaveRequestTx',
   'updateEntitlementTemplateTx']},
  {reason:'Builds a SQL fragment for an owner\'s statement; it reads nothing by itself.',names:[
   'leaveApproverDecisionSql','leaveCalendarPresenceRowsJsonSql','leaveStepDecisionSql','leaveSubjectFactsSql',

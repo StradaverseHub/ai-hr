@@ -25,19 +25,27 @@
  *  - approvals.claim.decide and approvals.attendance.decide (AI v2 W2, slice 3): the assigned approver's own decision on one
  *    assigned claim, attendance correction or overtime request, through ./assigned-decide.ts; the request is the one their
  *    own words name, the decision and any rejection reason are their own words, and the existing decision path decides.
- * Returns null when neither a proposal, a choice nor a question is issued; never throws. */
+ *
+ * AI-native S3b (docs/adr/2026-12-14-ai-native-rebuild.md, S3b build notes): leave.apply, leave.cancel and
+ * approvals.leave.decide no longer issue a signed proposal. The same selection (and the same questions) returns a
+ * `change`: the contract and its input from the caller's own records, which the harness prepares through the checkpoint
+ * (core/change-cards/prepare.ts). leave.cancel is leave.cancel_own_request for a pending request and
+ * leave.request_cancellation for approved leave (every date the native offer allows); approvals.leave.decide is
+ * leave.decide_request with no decision: the person chooses approve or reject, and types any reason, on the card. The
+ * old preparers stay so proposals issued before the release can still be confirmed until they expire.
+ * Returns null when neither a proposal, a change, a choice nor a question is issued; never throws. */
 import {and,eq,inArray} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../../db/client';
 import {leaveRequest,leaveType} from '../../db/schema';
 import {readAssignedLeaveModuleActionChoices} from '../assistant-actions/module-action-server';
-import {listLeaveRequests} from '../read';
+import {employeeCancelOffers,listLeaveRequests} from '../read';
+import {APPROVED_LEAVE_CANCEL_ROUTE} from './leave-cancel';
 import {todayInKualaLumpur} from '../../lib/hr-date';
-import {isCalendarDate,LEAVE_APPLY_MAX_DAYS,leaveApplyDaySpan,prepareLeaveApplyFormProposal,prepareLeaveApplyProposal} from './leave-apply';
-import {prepareLeaveCancelProposal} from './leave-cancel';
+import {isCalendarDate,LEAVE_APPLY_FORM_ROUTE,LEAVE_APPLY_MAX_DAYS,leaveApplyDaySpan,prepareLeaveApplyFormProposal,prepareLeaveApplyProposal} from './leave-apply';
+import type {ChatChangeRequest} from '../change-cards/card';
 import {isChatLeaveDuration,readOwnLeaveApplyMenu,type ChatLeaveDuration,type OwnLeaveApplyType} from '../assistant-actions/own-leave-apply-form';
 import {OWN_LEAVE_ACTION,OWN_LEAVE_CONTRACT_VERSION} from '../../lib/assistant-actions/own-leave-contract';
 import {matchLeaveTypeWords} from './leave-type-match';
-import {prepareLeaveDecideProposal} from './leave-decide';
 import type {Proposal} from './proposal';
 import {PENDING_STARTS} from '../semantic-model/entities-recommend';
 import {prepareChatAttendanceCorrectionProposal,prepareChatOvertimeRequestProposal,type AttendanceChatOutcome} from './attendance-request';
@@ -145,14 +153,13 @@ function matchLeaveType(types:readonly OwnLeaveApplyType[],given:string,personWo
 }
 const optionsFor=(types:readonly OwnLeaveApplyType[]):readonly LeaveApplyOption[]=>Object.freeze(types.map((type,index)=>Object.freeze({option:index+1,leaveType:type.name.slice(0,64)})));
 
-/** A leave application from a chat turn, for the caller's own leave only. `details` is the model's suggestion
- * (leaveType, startDate or date, endDate, durationType, reason); the leave type is resolved only against the
- * caller's own apply menu, and a reason is kept only when it is the person's own words this turn. The dates are a date
- * or the person's own words for the day, worked out by the HR date owner's rule (./request-dates.ts), never by the
- * model. Missing or unclear details are asked for (with the menu numbered when the leave type is unclear), never
- * guessed. Null when the caller cannot apply here at all (the suggestion stays a pointer). Throws a pause, as the
- * owners do. */
-export async function prepareChatLeaveApplyProposal(ctx:SessionContext,details:Readonly<Record<string,unknown>>,personWords:string|undefined,locale?:string,now:Date=new Date()):Promise<ChatLeaveApplyOutcome|null>{
+type ChatLeaveApplySelection=Readonly<{kind:'selected';employmentId:string;type:OwnLeaveApplyType;startDate:string;endDate:string;durationType:ChatLeaveDuration;
+ /** The person's own words for why, when the model's reason is in their message this turn; otherwise empty. */
+ ownReason:string;otherDates:readonly string[];known:Readonly<{dates?:RequestDates}>}>;
+/** The selection both the old proposal and the S3b change make: the leave type from the caller's own menu, the dates by
+ * the HR date owner, the duration, and the person's own reason. Null when the caller cannot apply here at all. */
+async function selectChatLeaveApply(ctx:SessionContext,details:Readonly<Record<string,unknown>>,personWords:string|undefined,locale?:string,now:Date=new Date())
+ :Promise<ChatLeaveApplySelection|Extract<ChatLeaveApplyOutcome,{kind:'ask'}>|null>{
  const menu=await readOwnLeaveApplyMenu(ctx,locale,now);
  if(menu.kind!=='menu'||!menu.types.length)return null;
  const text=(key:string)=>typeof details[key]==='string'?(details[key] as string).trim():'';
@@ -171,21 +178,59 @@ export async function prepareChatLeaveApplyProposal(ctx:SessionContext,details:R
  // choose, say); a date the person gave as a date needs no restating.
  const worked=dates&&dates.phrase!==null&&!missing.includes('startDate')&&!missing.includes('endDate')?{dates}:{};
  if(missing.length)return Object.freeze({kind:'ask' as const,missing:Object.freeze([...new Set(missing)]),options:missing.includes('leaveType')?optionsFor(menu.types):Object.freeze([]),...worked});
- const known=dates?{dates}:{};
- const chosen=type!,durationType=duration as ChatLeaveDuration;
+ const reason=text('reason'),own=reason.length>0&&reason.length<=2000&&typeof personWords==='string'&&squash(personWords).includes(squash(reason));
+ return Object.freeze({kind:'selected' as const,employmentId:menu.employmentId,type:type!,startDate:start,endDate:end,durationType:duration as ChatLeaveDuration,
+  ownReason:own?reason:'',otherDates:start===end?dates?.others??[]:[],known:dates?{dates}:{}});
+}
+
+/** A leave application from a chat turn, for the caller's own leave only. `details` is the model's suggestion
+ * (leaveType, startDate or date, endDate, durationType, reason); the leave type is resolved only against the
+ * caller's own apply menu, and a reason is kept only when it is the person's own words this turn. The dates are a date
+ * or the person's own words for the day, worked out by the HR date owner's rule (./request-dates.ts), never by the
+ * model. Missing or unclear details are asked for (with the menu numbered when the leave type is unclear), never
+ * guessed. Null when the caller cannot apply here at all (the suggestion stays a pointer). Throws a pause, as the
+ * owners do.
+ *
+ * AI-native S3b: the chat no longer calls this; it prepares leave.apply through the checkpoint (prepareChatLeaveApplyChange
+ * below). It stays, with ./leave-apply.ts, so a proposal issued before the release can still be confirmed until it
+ * expires, and is removed with that confirm code in a later release. */
+export async function prepareChatLeaveApplyProposal(ctx:SessionContext,details:Readonly<Record<string,unknown>>,personWords:string|undefined,locale?:string,now:Date=new Date()):Promise<ChatLeaveApplyOutcome|null>{
+ const selected=await selectChatLeaveApply(ctx,details,personWords,locale,now);
+ if(selected?.kind!=='selected')return selected;
+ const {employmentId,type:chosen,startDate:start,endDate:end,durationType,ownReason:reason,known}=selected;
  // Other dates the person's words may mean go on the card, which offers them; only for one day.
- const card={otherDates:start===end?dates?.others??[]:[]};
+ const card={otherDates:selected.otherDates};
  if(durationType==='full_day'&&start===end){
-  const reason=text('reason'),own=reason.length>0&&reason.length<=2000&&typeof personWords==='string'&&squash(personWords).includes(squash(reason));
-  const review=await prepareLeaveApplyProposal(ctx,{nomination:{action:OWN_LEAVE_ACTION,contractVersion:OWN_LEAVE_CONTRACT_VERSION,employmentId:menu.employmentId,leaveTypeId:chosen.id,date:start,durationType:'full_day'},
-   selection:{employmentId:menu.employmentId,leaveTypeId:chosen.id},humanText:own?{reason}:{}},locale,card);
+  const review=await prepareLeaveApplyProposal(ctx,{nomination:{action:OWN_LEAVE_ACTION,contractVersion:OWN_LEAVE_CONTRACT_VERSION,employmentId,leaveTypeId:chosen.id,date:start,durationType:'full_day'},
+   selection:{employmentId,leaveTypeId:chosen.id},humanText:reason?{reason}:{}},locale,card);
   if(review.kind==='proposal')return Object.freeze({...review,...known});
  }
  const form=await prepareLeaveApplyFormProposal(ctx,{leaveTypeId:chosen.id,startDate:start,endDate:end,durationType},locale,now,card);
  return form.kind==='proposal'?Object.freeze({...form,...known}):null;
 }
 
+/** AI-native S3b: what the chat asks the checkpoint for, for a converted kind (core/change-cards/prepare.ts). The input
+ * is the contract's, from the caller's own records; `view` and `pageHref` are for the card only. */
+export type SuggestedChange=Readonly<{kind:'change';change:ChatChangeRequest;dates?:RequestDates}>;
+/** The Request Leave form, filled in with the leave type, dates and duration only (never free text): where the card
+ * points when the leave service says the application is the form's to explain. */
+export const leaveApplyFormHref=(p:Readonly<{leaveTypeId:string;startDate:string;endDate:string;durationType:string}>)=>
+ LEAVE_APPLY_FORM_ROUTE+'?'+new URLSearchParams({apply:'1',applyType:p.leaveTypeId,start:p.startDate,applyEnd:p.endDate,applyDuration:p.durationType}).toString();
+/** A leave application from a chat turn as a checkpoint change (leave.apply), with the same selection and questions
+ * as prepareChatLeaveApplyProposal. The person's own reason goes on the card for them to keep or change; it is never in
+ * the model's input. */
+export async function prepareChatLeaveApplyChange(ctx:SessionContext,details:Readonly<Record<string,unknown>>,personWords:string|undefined,locale?:string,now:Date=new Date())
+ :Promise<SuggestedChange|Extract<ChatLeaveApplyOutcome,{kind:'ask'}>|null>{
+ const selected=await selectChatLeaveApply(ctx,details,personWords,locale,now);
+ if(selected?.kind!=='selected')return selected;
+ const input={employmentId:selected.employmentId,leaveTypeId:selected.type.id,startDate:selected.startDate,endDate:selected.endDate,durationType:selected.durationType};
+ return Object.freeze({kind:'change' as const,change:Object.freeze({action:'leave.apply' as const,contract:'leave.apply' as const,input,
+  view:{reason:selected.ownReason||null,otherDates:selected.otherDates,leaveType:selected.type.name},pageHref:leaveApplyFormHref(input)}),...selected.known});
+}
+
 export type SuggestedOutcome=Readonly<{kind:'proposal';proposal:Proposal}>|Readonly<{kind:'choose';pending:readonly PendingChoice[];more:number}>
+ /** AI-native S3b: a converted Leave kind, for the checkpoint (core/change-cards). */
+ |SuggestedChange
  |Extract<ChatLeaveApplyOutcome,{kind:'ask'}>|Extract<AttendanceChatOutcome<string>,{kind:'ask'}>
  /** AI v2 W2: an own claim or profile change with details missing; it carries its own note for the one question. */
  |OwnChangeAsk
@@ -199,7 +244,8 @@ export const MAX_PENDING_CHOICES=10;
 export async function prepareSuggestedProposal(ctx:SessionContext,action:string,details:unknown,personWords:string|undefined,now:Date=new Date(),locale?:string):Promise<SuggestedOutcome|null>{
  try{
   const given=details&&typeof details==='object'&&!Array.isArray(details)?details as Record<string,unknown>:{};
-  if(action==='leave.apply')return await prepareChatLeaveApplyProposal(ctx,given,personWords,locale,now);
+  // AI-native S3b: the converted Leave kinds are prepared through the checkpoint (core/change-cards), never as a signed proposal.
+  if(action==='leave.apply')return await prepareChatLeaveApplyChange(ctx,given,personWords,locale,now);
   // AI v2 W2: own attendance requests (./attendance-request.ts), the caller's own records only.
   if(action==='attendance.correction.request')return await prepareChatAttendanceCorrectionProposal(ctx,given,personWords,now);
   if(action==='attendance.overtime.request')return await prepareChatOvertimeRequestProposal(ctx,given,personWords,now);
@@ -217,8 +263,15 @@ export async function prepareSuggestedProposal(ctx:SessionContext,action:string,
    const own=(await listLeaveRequests(ctx,undefined,50)).filter(row=>row.personId===ctx.personId&&(row.status==='pending'||row.status==='approved')
     &&String(row.endDate)>today&&(date===null||String(row.startDate)===date));
    if(own.length!==1)return null;
-   const result=await prepareLeaveCancelProposal(ctx,{leaveRequestId:own[0].id},now);
-   return result.kind==='proposal'?{kind:'proposal',proposal:result.proposal}:null;
+   const row=own[0];
+   // A pending request is withdrawn; approved leave asks for its dates back, every date the native offer allows
+   // (core/read.ts employeeCancelOffers, the predicate the /leave button uses). The owner's preview decides the rest.
+   if(row.status==='pending')return Object.freeze({kind:'change' as const,change:Object.freeze({action:'leave.cancel' as const,
+    contract:'leave.cancel_own_request' as const,input:{leaveRequestId:row.id}})});
+   const offered=(await employeeCancelOffers(ctx,[row],today)).get(row.id);
+   if(!offered||offered.length===0||offered.length>31)return null;
+   return Object.freeze({kind:'change' as const,change:Object.freeze({action:'leave.cancel' as const,contract:'leave.request_cancellation' as const,
+    input:{leaveRequestId:row.id,cancelDates:[...offered]},pageHref:APPROVED_LEAVE_CANCEL_ROUTE})});
   }
   if(action==='approvals.leave.decide'){
    if(!ctx.personId||!asksToApprove(personWords))return null;
@@ -246,9 +299,10 @@ export async function prepareSuggestedProposal(ctx:SessionContext,action:string,
      startDate:row.startDate,endDate:row.endDate})))});
    }
    if(assigned.length!==1)return null;
-   // The native gate decides again whether this caller is the one assigned; an unassigned caller gets nothing.
-   const result=await prepareLeaveDecideProposal(ctx,{leaveRequestId:assigned[0].id,currentStepId:assigned[0].currentStepId,decision:'approved',rejectReason:null});
-   return result.kind==='proposal'?{kind:'proposal',proposal:result.proposal}:null;
+   // The owner's preview decides again whether this caller decides the current step; anyone else is refused. The card
+   // never preselects the decision: the person chooses it, and types any rejection reason, on the card.
+   return Object.freeze({kind:'change' as const,change:Object.freeze({action:'approvals.leave.decide' as const,contract:'leave.decide_request' as const,
+    input:{leaveRequestId:assigned[0].id},view:{applicant:assigned[0].applicant||null},pageHref:'/approvals'})});
   }
   return null;
  }catch{return null;}

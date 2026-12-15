@@ -208,7 +208,7 @@ describe('the Leave pilot',()=>{
     'leave.decide_request':[true,true,'others',false,true,1,['decision','rejectReason'],'bound'],
     'leave.edit_own_request':[false,true,'self',false,false,1,['reason','employeeRemark'],'bound'],
     'leave.request_cancellation':[true,true,'self',false,false,1,['reason'],'bound'],
-    'leave.set_team_minimum':[false,false,'many',false,false,1,[],'pending']});
+    'leave.set_team_minimum':[false,false,'many',false,false,1,[],'bound']});
   // ADR-0151: a decision on another person's leave is the person's, never the model's.
   expect(tool('leave.decide_request').input.safeParse({leaveRequestId:GUID}).success).toBe(true);
   // Editing one's own pending request is undone by editing it again, by that person only.
@@ -277,27 +277,44 @@ describe('the slice is additive',()=>{
  const tools=['core/tool-contract','packs/register-tools',...packs.map(pack=>'packs/'+pack+'/tools'),'packs/leave/changes'];
  // Slice S2: the catalogue is the kernel's first reader, on purpose. Slice S3a: the checkpoint runs a change's steps
  // through the kernel (core/checkpoint/contract-path.ts), and a pack's change steps (packs/leave/changes.ts) use its
- // types and refusals. Nothing else.
+ // types and refusals. Slice S3b: the chat's change cards (core/change-cards) prepare and confirm a converted Leave
+ // change through the checkpoint, looking its contract up in the kernel. Nothing else.
  const catalogue=(file:string)=>file.startsWith('core/tool-catalogue/');
  const checkpoint=(file:string)=>file.startsWith('core/checkpoint/');
- const own=(file:string)=>file.startsWith('core/tool-contract/')||catalogue(file)||checkpoint(file)||file==='packs/register-tools.ts'
+ const cards=(file:string)=>file.startsWith('core/change-cards/');
+ const own=(file:string)=>file.startsWith('core/tool-contract/')||catalogue(file)||checkpoint(file)||cards(file)||file==='packs/register-tools.ts'
   ||packs.some(pack=>file==='packs/'+pack+'/tools.ts')||file==='packs/leave/changes.ts';
- it('nothing at run time imports the kernel, a tools file or the tools wiring, except the catalogue and the checkpoint',()=>{
+ it('nothing at run time imports the kernel, a tools file or the tools wiring, except the catalogue, the checkpoint and the chat\'s change cards',()=>{
   for(const boundary of tools){
    const result=runImportRatchet({root,scan,boundary,allowedImporters:own,allowlist:[]});
-   expect(result.violations,boundary+' gained a run-time importer outside core/tool-catalogue and core/checkpoint. Reach tools through the catalogue.').toEqual([]);
+   expect(result.violations,boundary+' gained a run-time importer outside core/tool-catalogue, core/checkpoint and core/change-cards. Reach tools through the catalogue.').toEqual([]);
   }
  });
- it('only the checkpoint reaches a change\'s steps, and only the catalogue\'s run tool reaches the checkpoint',()=>{
+ it('the chat reaches the checkpoint only through its change cards: the suggest binding prepares, the card\'s actions confirm',()=>{
+  // Slice S3b. The card's pure module (types, its check) is the one the turn, the sealed turn card, the runner, task
+  // memory, the reply and the preparer read; the server parts each have one reader.
+  const prepare=runImportRatchet({root,scan,boundary:'core/change-cards/prepare',allowedImporters:cards,allowlist:[]});
+  expect(prepare.importers,'core/change-cards/prepare gained an importer').toEqual(['core/harness/tools.ts']);
+  const confirm=runImportRatchet({root,scan,boundary:'core/change-cards/confirm',allowedImporters:cards,allowlist:[]});
+  expect(confirm.importers,'core/change-cards/confirm gained an importer').toEqual(['app/assistant/change-card-actions.ts']);
+  const token=runImportRatchet({root,scan,boundary:'core/change-cards/token',allowedImporters:cards,allowlist:[]});
+  expect(token.importers,'core/change-cards/token gained an importer').toEqual(['components/ai-centre/conversation-reply.tsx']);
+  // The confirm actions are the card's own: the client component posts to them, and nothing else does.
+  const actions=runImportRatchet({root,scan,boundary:'app/assistant/change-card-actions',allowedImporters:()=>false,allowlist:[]});
+  expect(actions.importers).toEqual(['components/ai-centre/change-card-actions.tsx']);
+ });
+ it('only the checkpoint reaches a change\'s steps, and only the catalogue\'s run tool and the chat\'s change cards reach the checkpoint',()=>{
   // The kernel's own module (invokeChangeTx lives there; its index does not export it): imported by the kernel and,
   // outside it, by the checkpoint's contract path alone.
   const steps=runImportRatchet({root,scan,boundary:'core/tool-contract/contract',allowedImporters:file=>file.startsWith('core/tool-contract/'),allowlist:[]});
   expect(steps.importers,'core/tool-contract/contract (invokeChangeTx) gained an importer outside the kernel and the checkpoint').toEqual(['core/checkpoint/contract-path.ts']);
   // The run tool, and the retention tick, which reaches the record's expiry alone (slice S3a part 1).
   const path=runImportRatchet({root,scan,boundary:'core/checkpoint',allowedImporters:checkpoint,allowlist:[]});
+  // Slice S3b: and the chat's change cards, which prepare and confirm (core/change-cards).
   // Slice S4: the agent runner prepares, commits and closes a mandate run's changes (core/agent-run/runner.ts) and digests
   // a run's input with the checkpoint's canonical JSON (core/agent-run/admit.ts).
-  expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/agent-run/admit.ts','core/agent-run/runner.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
+  expect(path.importers,'core/checkpoint gained a run-time importer').toEqual(['core/agent-run/admit.ts','core/agent-run/runner.ts',
+   'core/change-cards/confirm.ts','core/change-cards/prepare.ts','core/tool-catalogue/fixed-tools.ts','scripts/ai-retention-runner.ts']);
   expect(readFileSync(root+'scripts/ai-retention-runner.ts','utf8').match(/core\/checkpoint\/[a-z-]+/g)).toEqual(['core/checkpoint/expiry']);
  });
  it('the catalogue\'s only run-time caller is the agent runner of slice S4',()=>{
