@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { ActionButton } from '@/components/ui/action-button';
 import { DateField } from '@/components/ui/date-field';
 import { CurrencySelect } from '@/components/currency-select';
+import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
 import { formatDmy } from '@/lib/date-display';
 import { personnelFormLabel, personnelInput, personnelWorkflowCarry, personnelWorkflowControl, personnelWorkflowInput } from '@/lib/personnel-form-contract';
 import { MOVEMENT_FORM_IDS } from '@/lib/movement-form-contract';
@@ -83,6 +84,9 @@ export function RehireEventForm(props: RehireFormProps) {
   if (codeCompany !== companyId) { setCodeCompany(companyId); setEmployeeCode(suggested); }
   const employeeIdMode = rule?.hasConfig && (!codeEditable || employeeCode.trim() === suggested) ? 'auto' : 'manual';
   const keep = (options: Option[], value: string | null) => (value && options.some((o) => o.id === value) ? value : '');
+  // 9d152a92 — every list here follows the 5-choice rule: fewer than 5 choices is a plain select, 5 or more opens
+  // with a search box. The company-scoped lists keep their per-company key, so each company's list decides afresh.
+  const rows = (options: Option[]): ChoiceSelectOption[] => options.map((o) => ({ value: o.id, label: o.name }));
   const managers = props.managers.filter((m) => m.companyId === companyId || companyId === props.defaults.companyId);
 
   return (
@@ -134,43 +138,33 @@ export function RehireEventForm(props: RehireFormProps) {
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {label(movementField('companyId'))}
-          <select {...personnelWorkflowControl(movementField('companyId'), 'movement', 'edit')} value={companyId} onChange={(event) => setCompanyId(event.target.value)} className={inputCls}>
-            {props.companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <ChoiceSelect {...personnelWorkflowControl(movementField('companyId'), 'movement', 'edit')} value={companyId} onChange={setCompanyId} className={inputCls}
+            options={rows(props.companies)} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {label(movementField('businessUnitId'))}
-          <select key={`bu-${companyId}`} {...personnelWorkflowControl(movementField('businessUnitId'), 'movement', 'edit')} defaultValue={keep(scope.businessUnits, props.defaults.businessUnitId)} className={inputCls}>
-            <option value="">{t('none')}</option>
-            {scope.businessUnits.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          <ChoiceSelect key={`bu-${companyId}`} {...personnelWorkflowControl(movementField('businessUnitId'), 'movement', 'edit')} defaultValue={keep(scope.businessUnits, props.defaults.businessUnitId)} className={inputCls}
+            blank={t('none')} options={rows(scope.businessUnits)} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {label(movementField('departmentId'))}
-          <select key={`dept-${companyId}`} {...personnelWorkflowControl(movementField('departmentId'), 'movement', 'edit')} defaultValue={keep(scope.departments, props.defaults.departmentId)} className={inputCls}>
-            <option value="">{t('selectPlaceholder')}</option>
-            {scope.departments.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          <ChoiceSelect key={`dept-${companyId}`} {...personnelWorkflowControl(movementField('departmentId'), 'movement', 'edit')} defaultValue={keep(scope.departments, props.defaults.departmentId)} className={inputCls}
+            blank={t('selectPlaceholder')} options={rows(scope.departments)} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {label(movementField('positionId'))}
-          <select key={`pos-${companyId}`} {...personnelWorkflowControl(movementField('positionId'), 'movement', 'edit')} defaultValue={keep(scope.positions, props.defaults.positionId)} className={inputCls}>
-            <option value="">{t('none')}</option>
-            {scope.positions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          <ChoiceSelect key={`pos-${companyId}`} {...personnelWorkflowControl(movementField('positionId'), 'movement', 'edit')} defaultValue={keep(scope.positions, props.defaults.positionId)} className={inputCls}
+            blank={t('none')} options={rows(scope.positions)} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {label(movementField('gradeId'))}
-          <select {...personnelWorkflowControl(movementField('gradeId'), 'movement', 'edit')} defaultValue={keep(props.grades, props.defaults.gradeId)} className={inputCls}>
-            <option value="">{t('none')}</option>
-            {props.grades.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          <ChoiceSelect {...personnelWorkflowControl(movementField('gradeId'), 'movement', 'edit')} defaultValue={keep(props.grades, props.defaults.gradeId)} className={inputCls}
+            blank={t('none')} options={rows(props.grades)} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {label(movementField('employmentType'))}
-          <select {...personnelWorkflowControl(movementField('employmentType'), 'movement', 'edit')} defaultValue={props.defaults.employmentType} className={inputCls}>
-            {props.employmentTypes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
+          <ChoiceSelect {...personnelWorkflowControl(movementField('employmentType'), 'movement', 'edit')} defaultValue={props.defaults.employmentType} className={inputCls}
+            options={props.employmentTypes} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {label(movementField('basicSalary'))}
@@ -182,10 +176,8 @@ export function RehireEventForm(props: RehireFormProps) {
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {label(movementField('managerEmploymentId'))}
-          <select key={`mgr-${companyId}`} {...personnelWorkflowControl(movementField('managerEmploymentId'), 'movement', 'edit')} defaultValue={keep(managers, props.defaults.managerEmploymentId)} className={inputCls}>
-            <option value="">{t('none')}</option>
-            {managers.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          <ChoiceSelect key={`mgr-${companyId}`} {...personnelWorkflowControl(movementField('managerEmploymentId'), 'movement', 'edit')} defaultValue={keep(managers, props.defaults.managerEmploymentId)} className={inputCls}
+            blank={t('none')} options={rows(managers)} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground sm:col-span-3">
           {label(movementField('remarks'))}

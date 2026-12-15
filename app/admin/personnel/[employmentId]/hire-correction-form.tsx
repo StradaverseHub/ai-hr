@@ -6,6 +6,7 @@ import {PaymentMethodField} from '@/components/payment-method-field';
 import type {HireEmploymentInformationField} from '@/core/hire-employment-information';
 import type {PaymentMethod} from '@/lib/payment-methods';
 import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/derived-organisation-fields';
+import {ChoiceSelect,legacyChoice} from '@/components/ui/choice-select';
 
 // c063eea9 — client half of "Correct hire details" on the Hired row.
 //
@@ -170,11 +171,12 @@ export function HireCorrectionForm({
             <label htmlFor={'hire-information-'+key} className="text-sm text-muted-foreground">{caption}</label>
             <div className="text-sm">{field.display}</div>
             {date?<DateField {...personnelWorkflowControl(fieldId,'hireInformation','draft')} id={'hire-information-'+key} value={informationValues[key]??''} label={caption} onChange={event=>setInformationValues(previous=>({...previous,[key]:event.target.value}))} className={selectCls}/>:!choice?<input {...personnelWorkflowInput(fieldId,'hireInformation','draft')} id={'hire-information-'+key} value={informationValues[key]??''} onChange={event=>setInformationValues(previous=>({...previous,[key]:event.target.value}))} className={selectCls}/>:
-            <select {...personnelWorkflowControl(fieldId,'hireInformation','draft')} id={'hire-information-'+key} value={informationValues[key]??''} onChange={event=>setInformationValues(previous=>({...previous,[key]:event.target.value}))} className={selectCls}>
-              {!field.required&&<option value="">{t('none')}</option>}
-              {field.value&&!field.options?.some(option=>option.id===field.value)&&<option value={field.value}>{field.display}</option>}
-              {field.options?.map(option=><option key={option.id} value={option.id}>{option.name}</option>)}
-            </select>}
+            // 9d152a92 — the 5-choice rule: fewer than 5 options is a plain select, 5 or more opens with a search box.
+            // The None row and a stored value the list no longer offers are shown but not counted.
+            <ChoiceSelect {...personnelWorkflowControl(fieldId,'hireInformation','draft')} id={'hire-information-'+key} value={informationValues[key]??''} onChange={next=>setInformationValues(previous=>({...previous,[key]:next}))} className={selectCls}
+              blank={field.required?null:t('none')}
+              legacy={legacyChoice(field.value,(field.options??[]).map(option=>({value:option.id,label:option.name})),()=>field.display)}
+              options={(field.options??[]).map(option=>({value:option.id,label:option.name}))}/>}
           </div>;
         })}
       </div>
@@ -198,22 +200,16 @@ export function HireCorrectionForm({
                 )}
               </div>
               <div className="text-sm text-foreground">{f.currentLabel ?? '—'}</div>
-              <select {...personnelControl(hireField(f.field),'draft')}
+              {/* 9d152a92 — the 5-choice rule; None and the "unavailable" current row are not counted. */}
+              <ChoiceSelect {...personnelControl(hireField(f.field),'draft')}
                 aria-label={fieldLabel(f.field)}
                 value={value}
-                onChange={(e) => setValues((prev) => ({ ...prev, [f.field]: e.target.value }))}
+                onChange={(next) => setValues((prev) => ({ ...prev, [f.field]: next }))}
                 className={selectCls}
-              >
-                {!personnelFormRequired(hireField(f.field),'record') && <option value="">{t('none')}</option>}
-                {!known && (
-                  <option value={value}>{t('unavailable', { name: f.currentLabel ?? value })}</option>
-                )}
-                {f.options.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+                blank={personnelFormRequired(hireField(f.field),'record') ? null : t('none')}
+                legacy={known ? null : { value, label: t('unavailable', { name: f.currentLabel ?? value }) }}
+                options={f.options.map((o) => ({ value: o.id, label: o.name }))}
+              />
             </div>
           );
         })}
