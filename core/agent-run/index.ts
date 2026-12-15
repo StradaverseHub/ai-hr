@@ -10,7 +10,7 @@
  *  - ./handler.ts  the `ai_agent_run` bulk-job kind. */
 export {AGENTS,AGENT_DO_IT_ENABLED,NEVER_AN_AGENT_SKILL,agentByKey,agentSkill,skillUse,type AgentDefinition,type AgentSkill} from './agents';
 export {AgentGrantError,createAgent,grantAgentMandate,retireAgent,type AgentMandateGrant} from './grant';
-export {AgentRunAdmissionError,admitAgentRun,cancelAgentRun,runAgentResumeTick,type AgentResumeDue,type AgentRunAdmission,type AgentRunAdmitted,
+export {AgentRunAdmissionError,admitAgentRun,cancelAgentRun,runAgentResumeTick,type AgentResumeDue,type AgentResumeTick,type AgentRunAdmission,type AgentRunAdmitted,
  type AgentRunCancelled} from './admit';
 export {AGENT_SUBJECTS,SUBJECT_KINDS,subjectDeclaration,type SubjectDeclaration,type SubjectField,type SubjectKind} from './subjects';
 export {AgentRunFault,AgentStepRefused,agentCommitKey,inputSubjects,narrowedContext,outputSubjectsOf,runAgentUnit,writeRunOutcome,type AgentPlanner,type AgentRunOptions,
