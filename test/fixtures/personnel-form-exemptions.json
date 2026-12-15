@@ -719,11 +719,11 @@
       "reason": "Read-only document table search/category/type/upload-date filter; document metadata/upload controls are separately bound."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "context": "DocumentsManager",
       "hidden": false,
       "occurrences": 2,
-      "reason": "Read-only document table search/category/type/upload-date filter; document metadata/upload controls are separately bound."
+      "reason": "Read-only document table search/category/type/upload-date filter; document metadata/upload controls are separately bound. 9d152a92: the category and type filters are ChoiceSelect (a search box once 5 or more categories or types are on file); they still post nothing."
     },
     {
       "tag": "DateField",
@@ -965,11 +965,11 @@
       "reason": "Native command operation selector: chooses new event, update or amendment; it is not an employee fact. The command validates the exact finite operation."
     },
     {
-      "tag": "select",
+      "tag": "ChoiceSelect",
       "name": "salaryMovementId",
       "context": "SalaryRecordingChoices",
       "occurrences": 1,
-      "reason": "Guarded record pointer selecting the latest applicable native movement; the salary command repeats current subject scope and applicable-event checks."
+      "reason": "Guarded record pointer selecting the latest applicable native movement; the salary command repeats current subject scope and applicable-event checks. 9d152a92: rendered as ChoiceSelect under the 5-choice rule (a search box once 5 or more applicable events are listed); same name, same posted id."
     }
   ],
   "app/admin/personnel/[employmentId]/history-movement-edit-form.tsx": [
