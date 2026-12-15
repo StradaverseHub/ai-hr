@@ -26,7 +26,8 @@ import {SystemLabelExportButton} from './system-label-export-button';
 import { labelCodeConflicts } from '@/lib/label-code-conflicts';
 import { refreshEditableRows } from '@/lib/refresh-editable-rows';
 import { useEffect, useCallback, useMemo, useRef, useState, useTransition } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { applyProfileOptionView, LABEL_VIEW_SEARCH_MAX, type LabelView } from '@/lib/system-label-view';
 import { useRegisteredUnsavedChanges } from '@/components/use-registered-unsaved-changes';
 import { toast } from 'sonner';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Trash2, X } from 'lucide-react';
@@ -279,29 +280,18 @@ export function ProfileOptionsGrid({
     }
   }
 
+  // c1deede9: the filter and sort rules live in lib/system-label-view.ts, which the Excel export also runs on the
+  // server with this same view, so Export downloads exactly these rows in this order. Drafts are unsaved and stay
+  // on top here; they are not in the file.
+  const locale = useLocale();
+  const labelView = useMemo<LabelView>(
+    () => ({ search, status: statusFilter, sort: sortField, dir: sortDir, locale }),
+    [search, statusFilter, sortField, sortDir, locale],
+  );
   const applyView = useCallback((source: RowState[]) => {
     const drafts = source.filter((r) => r.isNew);
-    let v = source.filter((r) => {
-      if (r.isNew) return false;
-      if (statusFilter === 'active' && !r.isActive) return false;
-      if (statusFilter === 'inactive' && r.isActive) return false;
-      if (search) {
-        const hay = `${r.value} ${r.label} ${r.description}`.toLowerCase();
-        if (!hay.includes(search.toLowerCase())) return false;
-      }
-      return true;
-    });
-    if (sortField) {
-      v = [...v].sort((a, b) => {
-        if (sortField === 'sortOrder') return sortDir === 'asc' ? a.sortOrder - b.sortOrder : b.sortOrder - a.sortOrder;
-        if (sortField === 'isActive') return sortDir === 'asc' ? Number(a.isActive) - Number(b.isActive) : Number(b.isActive) - Number(a.isActive);
-        const av = String(a[sortField] ?? '').toLowerCase();
-        const bv = String(b[sortField] ?? '').toLowerCase();
-        return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
-      });
-    }
-    return [...drafts, ...v];
-  }, [statusFilter, search, sortField, sortDir]);
+    return [...drafts, ...applyProfileOptionView(source.filter((r) => !r.isNew), labelView)];
+  }, [labelView]);
 
   const view = useMemo(() => applyView(rows), [applyView, rows]);
   // Sort first, page second — the ordering that makes a column header mean the whole category.
@@ -393,7 +383,7 @@ export function ProfileOptionsGrid({
             {showFilters ? <ChevronUp className="size-3.5" aria-hidden /> : <ChevronDown className="size-3.5" aria-hidden />}
           </button>
           <div className="ml-auto flex flex-wrap items-center gap-2">
-<SystemLabelExportButton kind={category}/>
+<SystemLabelExportButton kind={category} view={labelView}/>
             <Button type="button" variant="outline" size="sm" onClick={addRow}>
               {t('addRow')}
             </Button>
@@ -412,6 +402,7 @@ export function ProfileOptionsGrid({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('searchPlaceholder')}
+              maxLength={LABEL_VIEW_SEARCH_MAX}
               className={`${inputCls} h-8 w-44`}
             />
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className={`${inputCls} h-8 w-auto`}>

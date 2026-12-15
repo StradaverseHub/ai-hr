@@ -27,7 +27,8 @@ import { labelCodeConflicts } from '@/lib/label-code-conflicts';
 import { refreshEditableRows } from '@/lib/refresh-editable-rows';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useFitToView } from '@/components/ui/fit-to-view';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { applyOrganisationLabelView, LABEL_VIEW_SEARCH_MAX, type LabelView } from '@/lib/system-label-view';
 import { useRegisteredUnsavedChanges } from '@/components/use-registered-unsaved-changes';
 import { toast } from 'sonner';
 import {
@@ -584,29 +585,18 @@ export function SystemLabelsGrid({
 
   // ── Derived view: filter + search + sort. A function as well as a memo, because addRow, duplicateRow
   //    and the multi-row paste all need to ask which page their new draft landed on. ──
+  //    c1deede9: the filter and sort rules live in lib/system-label-view.ts, which the Excel export also runs on
+  //    the server with this same view, so Export downloads exactly these rows in this order. Drafts are unsaved
+  //    and stay on top here; they are not in the file.
+  const locale = useLocale();
+  const labelView = useMemo<LabelView>(
+    () => ({ search, status: statusFilter, scope: scopeFilter, sort: sortField, dir: sortDir, locale }),
+    [search, statusFilter, scopeFilter, sortField, sortDir, locale],
+  );
   const applyView = useCallback((source: RowState[]) => {
     const drafts = source.filter(row => row.isNew);
-    let v = source.filter((r) => {
-      if (r.isNew) return false;
-      if (statusFilter === 'active' && r.archived) return false;
-      if (statusFilter === 'archived' && !r.archived) return false;
-      if (scopeFilter === 'global' && !r.isGlobal) return false;
-      if (scopeFilter === 'company' && r.isGlobal) return false;
-      if (search) {
-        const hay = `${r.code} ${r.name} ${r.title} ${r.jobFamily} ${r.label} ${r.description}`.toLowerCase();
-        if (!hay.includes(search.toLowerCase())) return false;
-      }
-      return true;
-    });
-    if (sortField) {
-      v = [...v].sort((a, b) => {
-        const av = String(a[sortField] ?? '').toLowerCase();
-        const bv = String(b[sortField] ?? '').toLowerCase();
-        return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
-      });
-    }
-    return [...drafts, ...v];
-  }, [statusFilter, scopeFilter, search, sortField, sortDir]);
+    return [...drafts, ...applyOrganisationLabelView(source.filter(row => !row.isNew), labelView)];
+  }, [labelView]);
 
   const view = useMemo(() => applyView(rows), [applyView, rows]);
   // Sort first, page second — the ordering that makes a column header mean the whole category.
@@ -811,7 +801,7 @@ export function SystemLabelsGrid({
             <Button type="button" variant="outline" size="sm" onClick={() => setCopyOpen((v) => !v)} disabled={selected.size === 0}>
               {t('copyToCompaniesSelected')}
             </Button>
-            <SystemLabelExportButton kind={kind}/>
+            <SystemLabelExportButton kind={kind} view={labelView}/>
             <Button aria-busy={pending} type="button" size="sm" onClick={save} disabled={!hasChanges || pending}>
               {t('saveAll')}
             </Button>
@@ -828,6 +818,7 @@ export function SystemLabelsGrid({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('searchPlaceholder')}
+              maxLength={LABEL_VIEW_SEARCH_MAX}
               className={`${inputCls} h-8 w-44`}
             />
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className={`${inputCls} h-8 w-auto`}>

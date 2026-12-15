@@ -60,6 +60,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const read = (p: string) => readFileSync(resolve(here, p), 'utf8');
 const gridSrc = read('../components/system-labels-grid.tsx');
 const gradeGridSrc = read('../components/grade-labels-grid.tsx');
+// c1deede9: the grade grid's filter and sort rules moved, unchanged, to the view function it shares with the Excel export.
+const labelViewSrc = read('../lib/system-label-view.ts');
 const labelsPageSrc = read('../app/admin/settings/system-labels/page.tsx');
 const entitlementsPageSrc = read('../app/admin/leave-config/types/page.tsx');
 const adminActionsSrc = read('../app/admin/actions.ts');
@@ -129,15 +131,19 @@ describe('b1b81a08 · the destination — a fifth rail entry with its own body',
     expect(at("t('col.scope')")).toBeLessThan(at("t('col.status')"));
     expect(at("t('col.status')")).toBeLessThan(at("t('col.actions')"));
     // Rank keeps its numeric sort and its own header — restoring Criteria must not displace it.
-    expect(gradeGridSrc).toContain("if (sortField === 'rank')");
+    expect(gradeGridSrc).toContain("toggleSort('rank')");
+    expect(gradeGridSrc).toContain('applyGradeLabelView(');
     // Criteria is not sortable and not a form control: no toggleSort on it, and no scope field on RowState.
     expect(gradeGridSrc.includes("toggleSort('scope')")).toBe(false);
     expect(gradeGridSrc.includes("data-cell={`scope:")).toBe(false);
   });
 
   it('the grade body sorts Rank NUMERICALLY (2 before 10), not by localeCompare', () => {
-    expect(gradeGridSrc).toContain("if (sortField === 'rank')");
-    expect(gradeGridSrc).toContain('return sortDir === \'asc\' ? av - bv : bv - av;');
+    // The grid draws through applyGradeLabelView (lib/system-label-view.ts); test/system-label-view.test.ts
+    // proves 2 before 10 there by behaviour.
+    expect(gradeGridSrc).toContain('applyGradeLabelView(');
+    expect(labelViewSrc).toContain("if(field==='rank')");
+    expect(labelViewSrc).toContain('return asc?av-bv:bv-av;');
   });
 
   it('the grade body drops its in-body heading and no longer pins the header (sibling parity)', () => {
