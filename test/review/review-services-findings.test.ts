@@ -16,7 +16,8 @@ import {newRunId,writeOutcomeRecord} from '../../core/outcome-record/record';
 import {prepareSuggestedProposal} from '../../core/proposals/suggested';
 import {decideLeave,requestLeave} from '../../packs/leave/service';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb,setModule} from '../harness';
-import {buildMatrix,nextWorkday,type Matrix} from './review-actors';
+import {buildMatrix,type Matrix} from './review-actors';
+import {bookableWeekdays} from '../helpers/leave-year-days';
 
 let m:Matrix;
 beforeAll(migrateTestDb);afterAll(closeAll);
@@ -57,8 +58,10 @@ describe('approvals chooser from a model suggestion',()=>{
   vi.stubEnv('TERAS_PROPOSAL_SECRET','fictional-proposal-signing-secret-0123456789abcdef');
   // Two pending requests from the manager's reports. The colleague's current step is re-pointed to an HR
   // administrator, so the manager still SEES it (RLS: own report) but may not decide it.
-  const assigned=(await requestLeave(m.employee.ctx,{employmentId:m.employee.employmentId,leaveTypeId:m.b.annualLeaveTypeId,startDate:nextWorkday(4),endDate:nextWorkday(4),durationType:'full_day',reason:'Fictional assigned'})).leaveRequestId;
-  const unassigned=(await requestLeave(m.colleague.ctx,{employmentId:m.colleague.employmentId,leaveTypeId:m.b.annualLeaveTypeId,startDate:nextWorkday(5),endDate:nextWorkday(5),durationType:'full_day',reason:'Fictional unassigned'})).leaveRequestId;
+  // Employees apply, so both days stay in today's leave year (LeaveYearNotOpenError).
+  const [assignedDay,unassignedDay]=bookableWeekdays(2).sort();
+  const assigned=(await requestLeave(m.employee.ctx,{employmentId:m.employee.employmentId,leaveTypeId:m.b.annualLeaveTypeId,startDate:assignedDay,endDate:assignedDay,durationType:'full_day',reason:'Fictional assigned'})).leaveRequestId;
+  const unassigned=(await requestLeave(m.colleague.ctx,{employmentId:m.colleague.employmentId,leaveTypeId:m.b.annualLeaveTypeId,startDate:unassignedDay,endDate:unassignedDay,durationType:'full_day',reason:'Fictional unassigned'})).leaveRequestId;
   await owner.db.execute(sql`update public.leave_approval_step set approver_kind='hr_admin' where leave_request_id=${unassigned}::uuid`);
   const outcome=await prepareSuggestedProposal(m.manager.ctx,'approvals.leave.decide',{},'Please approve the leave');
   // Only one request is assigned, so no choice should be offered at all; and never one naming the colleague.
@@ -72,7 +75,9 @@ describe('recommendation agreement follow-ups',()=>{
  let recordId:string,requestId:string;
  beforeEach(async()=>{
   await setWorkerSwitch(m.groupAdmin.ctx,{workerId:'approver_recommendation',enabled:true});
-  requestId=(await requestLeave(m.employee.ctx,{employmentId:m.employee.employmentId,leaveTypeId:m.b.annualLeaveTypeId,startDate:nextWorkday(3),endDate:nextWorkday(3),durationType:'full_day',reason:'Fictional follow-up'})).leaveRequestId;
+  // In today's leave year and not before today, so the recommendation is not marked unusual.
+  const [day]=bookableWeekdays(1,{fromToday:true});
+  requestId=(await requestLeave(m.employee.ctx,{employmentId:m.employee.employmentId,leaveTypeId:m.b.annualLeaveTypeId,startDate:day,endDate:day,durationType:'full_day',reason:'Fictional follow-up'})).leaveRequestId;
   const result=await recommendLeaveDecision(m.manager.ctx,{leaveRequestId:requestId});
   if(result.kind!=='recommendation'||!result.recommendation.recordId)throw Error('fixture: expected a recorded recommendation');
   // Agreement is only recorded for recommend_approve; the fixture is built so every check passes.

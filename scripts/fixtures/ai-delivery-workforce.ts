@@ -22,14 +22,14 @@ import {createArticle} from '../../core/knowledge-base';
 import {prepareKnowledgeArticleSourceTx} from '../../core/assistant-actions/knowledge-article-source';
 import {KNOWLEDGE_ARTICLE_ACTION} from '../../lib/assistant-actions/knowledge-article-contract';
 import type {AiDeliveryFixtureContext,AiDeliveryFixtureActor} from './ai-delivery-fixture-context';
+import {aiDeliveryLeaveDays} from './ai-delivery-fixture-context';
 const unavailable=()=>new Error('Fictional Workforce prerequisites are incomplete; preserve target and inspect actual native setup.');
 const fields={preferred:'profile.personal_details.preferredname'} as const;
 function actorsOf(c:AiDeliveryFixtureContext){return[c.actors.operator,c.actors.self,...c.actors.reviewers,c.actors.peer,c.actors.manager];}
 function identityBound(c:AiDeliveryFixtureContext,a:AiDeliveryFixtureActor){return a.ctx.tenantId===c.tenantId&&a.ctx.userId===a.userId&&a.ctx.personId===a.personId;}
 async function suitableDate(c:AiDeliveryFixtureContext,actor:AiDeliveryFixtureActor,typeId:string,offset:number){
- const date=new Date(c.today+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+offset);
  const humanText={reason:'Fictional human browser personal appointment',employeeRemark:'Fictional human browser remark'};
- for(let n=0;n<31;n++){date.setUTCDate(date.getUTCDate()+1);const requestedDate=date.toISOString().slice(0,10),nomination={action:'leave.apply',contractVersion:1,employmentId:actor.employmentId,leaveTypeId:typeId,date:requestedDate,durationType:'full_day'},selection={employmentId:actor.employmentId,leaveTypeId:typeId};
+ for(const requestedDate of aiDeliveryLeaveDays(c.today,offset)){const nomination={action:'leave.apply',contractVersion:1,employmentId:actor.employmentId,leaveTypeId:typeId,date:requestedDate,durationType:'full_day'},selection={employmentId:actor.employmentId,leaveTypeId:typeId};
   const checked=await withTenant(actor.ctx,tx=>readOwnLeaveCandidateTx(tx,actor.ctx,nomination,selection,humanText,'en'));
   if(checked.kind==='candidate'&&checked.candidate.deductionDays===1&&typeof checked.candidate.availableBalance==='number'&&Number.isFinite(checked.candidate.availableBalance)&&checked.candidate.availableBalance>=1)return{date:requestedDate,humanText,availableBalance:checked.candidate.availableBalance,deductionDays:checked.candidate.deductionDays};
  }throw unavailable();

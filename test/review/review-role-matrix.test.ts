@@ -23,7 +23,8 @@ import {PostgresTaskMemoryStore,TaskMemoryRefused} from '../../core/harness/task
 import {TASK_MEMORY_VERSION,type TaskMemory} from '../../core/harness/memory';
 import {pendingLeaveTaskMetadata,requestLeave} from '../../packs/leave/service';
 import {closeAll,entitledCtx,migrateTestDb,owner,resetDb} from '../harness';
-import {buildMatrix,nextWorkday,type Actor,type Matrix} from './review-actors';
+import {buildMatrix,type Actor,type Matrix} from './review-actors';
+import {bookableWeekdays} from '../helpers/leave-year-days';
 
 let m:Matrix;let all:Record<string,Actor>;let requestId:string;
 const TEAM={jobType:'team_absence_weekly_summary',scope:{team:'direct'},limits:{maxRunsPerDay:3,maxPeople:50},schedule:{weekday:1},notify:'daily_summary',validDays:30};
@@ -34,7 +35,9 @@ beforeAll(migrateTestDb);afterAll(closeAll);
 beforeEach(async()=>{
  await resetDb();m=await buildMatrix();
  all={employee:m.employee,manager:m.manager,delegate:m.delegate,companyAdmin:m.companyAdmin,groupAdmin:m.groupAdmin,payroll:m.payroll,otherCompanyAdmin:m.otherCompanyAdmin,otherTenant:m.otherTenant};
- requestId=(await requestLeave(m.employee.ctx,{employmentId:m.employee.employmentId,leaveTypeId:m.b.annualLeaveTypeId,startDate:nextWorkday(3),endDate:nextWorkday(3),
+ // The employee applies: a day in today's leave year (LeaveYearNotOpenError), not before today (the recommender's "unusual").
+ const [day]=bookableWeekdays(1,{fromToday:true});
+ requestId=(await requestLeave(m.employee.ctx,{employmentId:m.employee.employmentId,leaveTypeId:m.b.annualLeaveTypeId,startDate:day,endDate:day,
   durationType:'full_day',reason:'Fictional matrix leave reason'})).leaveRequestId;
 });
 
