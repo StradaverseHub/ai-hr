@@ -47,6 +47,36 @@
         ],
         "createdAt": "2026-11-26T04:08:09.904Z",
         "reason": "Claude: vitest mock of next/image in a DOM test, same pattern as test/editorial-login.dom.test.tsx; not shipped UI"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "schibsted grotesk",
+        "createdAt": "2026-12-14T16:36:03.748Z",
+        "reason": "Board mockups mirror the shipped Atelier body font: app/layout.tsx localFont --font-schibsted, mapped through --font-sans in app/globals.css (9d152a92 mockups)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "grotesk\",ui-sans-serif,-apple-system,\"segoe ui\",roboto,arial,sans-serif",
+        "createdAt": "2026-12-14T16:36:03.765Z",
+        "reason": "Same Atelier font stack fallback for board mockups (app/layout.tsx --font-schibsted); 9d152a92"
+      },
+      {
+        "rule": "repeated-container-text",
+        "value": "*",
+        "files": [
+          "docs/mockups/9d152a92-1-the-rule.html"
+        ],
+        "createdAt": "2026-12-14T16:43:20.479Z",
+        "reason": "Intended in a sketch: the typed search text is highlighted in each matching result (9d152a92 mockup)"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "docs/mockups/9d152a92-3-draft-employee.html"
+        ],
+        "createdAt": "2026-12-14T16:43:20.498Z",
+        "reason": "Intended in a sketch: an open dropdown panel is drawn inside the form card and inside a phone frame (9d152a92 mockup)"
       }
     ]
   }

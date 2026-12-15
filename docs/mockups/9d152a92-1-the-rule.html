@@ -1,0 +1,160 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>9d152a92 - Short lists stay plain, longer lists get a search box</title>
+<!--
+  Board 9d152a92 (Search in Personnel dropdowns), plan revision 2. SKETCH ONLY.
+
+  HONESTY NOTES - a mockup is a promise.
+  - Company names are invented sample data. No real record is shown.
+  - The counts in the "Stays plain" column are the real fixed lists in the code on origin/main 78cd1ec7da
+    (lib/personnel-choice-vocabulary.ts, lib/person-vocabulary.ts, lib/dependent-vocabulary.ts,
+    lib/payment-methods.ts, lib/employment-period.ts, lib/my-banks.ts). Marital Status really has 6 choices, Tax Residency 5,
+    Child Relief Category 5, Bank 30 (the Malaysian bank list).
+  - Lists a company sets up (Company, Department, Religion, Race, Country, State, Bank ...) are counted when
+    the screen opens, so the same field can be plain for one company and searchable for another.
+  - The open plain list is drawn generically: the real one is the browser's own list and looks slightly
+    different on Windows, Mac and phones. It is not changed by this plan.
+  - Wording, spacing and colours will differ from the finished screen.
+  Font is the app's own Atelier face, loaded from the repository (render.ts allows file: URLs only).
+-->
+<style>
+  @font-face{font-family:'Schibsted Grotesk';font-weight:400 700;src:url(../../app/fonts/schibsted-grotesk/SchibstedGrotesk-Variable.ttf)}
+  :root{--bg:#fff;--fg:#1c1c1f;--primary:#c2410c;--muted:#f4f4f5;--mf:#5f5f67;--accent:#efeff1;--border:#e8e8eb;--input:#d4d4d8;
+        --pin:#1d4ed8;--pinbg:#eff6ff;--good:#166534;--goodbg:#f0fdf4;--goodb:#86efac}
+  *{box-sizing:border-box}
+  body{margin:0;padding:26px 30px 30px;background:#f7f7f8;color:var(--fg);width:1280px;
+       font:14px/1.5 'Schibsted Grotesk',ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  h1{font-size:20px;margin:0 0 2px;letter-spacing:-.01em}
+  .sub{color:var(--mf);font-size:13px;margin:0 0 18px}
+  .two{display:grid;grid-template-columns:1fr 1.45fr;gap:18px;align-items:start}
+  .card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px 18px 18px}
+  .chip{display:inline-block;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:600;margin-bottom:6px}
+  .chip.plain{background:var(--muted);color:#3f3f46;border:1px solid var(--border)}
+  .chip.srch{background:#fff7ed;color:var(--primary);border:1px solid #fed7aa}
+  .card h2{font-size:15.5px;margin:2px 0 4px}
+  .card p.why{margin:0 0 14px;color:var(--mf);font-size:13px}
+  .lbl{font-size:12px;font-weight:500;color:var(--mf);margin-bottom:5px}
+  .field{display:flex;align-items:center;justify-content:space-between;height:36px;border:1px solid var(--input);border-radius:6px;
+         padding:4px 12px;font-size:14px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .field.focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(194,65,12,.15)}
+  .chev{width:14px;height:14px;opacity:.6}
+  .native{margin-top:4px;border:1px solid #c9c9ce;border-radius:6px;background:#fff;box-shadow:0 8px 22px rgba(0,0,0,.14);padding:4px 0;font-size:14px}
+  .native div{padding:5px 12px}
+  .native .hi{background:#2563eb;color:#fff}
+  .panel{margin-top:4px;border:1px solid var(--border);border-radius:6px;background:#fff;box-shadow:0 10px 28px rgba(0,0,0,.13)}
+  .panel .sbox{padding:6px}
+  .search{display:flex;align-items:center;gap:8px;height:36px;border:1px solid var(--primary);border-radius:6px;padding:4px 10px;
+          box-shadow:0 0 0 3px rgba(194,65,12,.15);font-size:14px}
+  .search svg{width:15px;height:15px;opacity:.55;flex:none}
+  .caret{display:inline-block;width:1.5px;height:17px;background:var(--fg);margin-left:1px;vertical-align:-3px}
+  .panel ul{list-style:none;margin:0;padding:4px;font-size:14px}
+  .panel li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:5px}
+  .panel li.act{background:var(--accent)}
+  .panel li.empty{color:var(--mf)}
+  .panel mark{background:#fde68a;color:inherit;border-radius:2px;padding:0 1px;font-weight:600}
+  .tick{color:var(--primary);font-weight:700}
+  .rowwrap{position:relative}
+  .pin{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--pin);color:#fff;
+       font-size:11.5px;font-weight:700;flex:none}
+  .pin.abs{position:absolute;right:-30px}
+  .notes{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}
+  .note{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45}
+  .note b{font-weight:600}
+  .same{margin-top:14px;border:1px dashed var(--input);border-radius:8px;padding:9px 12px;font-size:13px;color:#3f3f46;background:#fafafa}
+  .table{margin-top:18px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  .col{background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .col h3{margin:0;padding:10px 14px;font-size:13.5px;border-bottom:1px solid var(--border)}
+  .col.p h3{background:var(--muted)}
+  .col.s h3{background:#fff7ed;color:#9a3412}
+  .col.d h3{background:var(--pinbg);color:#1e3a8a}
+  .col ul{list-style:none;margin:0;padding:6px 14px 10px}
+  .col li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #f1f1f3;font-size:13px}
+  .col li:last-child{border-bottom:0}
+  .col li span{color:var(--mf);white-space:nowrap}
+  .col p{margin:0;padding:10px 14px 12px;font-size:12.5px;color:var(--mf);border-top:1px solid var(--border);background:#fcfcfd}
+  .foot{margin-top:14px;font-size:12px;color:var(--mf)}
+</style></head><body>
+
+<h1>Search in Personnel dropdowns: which lists get it</h1>
+<p class="sub">Sketch with sample names. The fields look the same as today when closed. The difference shows only when you open one.</p>
+
+<div class="two">
+  <div class="card">
+    <span class="chip plain">Fewer than 5 choices</span>
+    <h2>Stays a plain dropdown, exactly as today</h2>
+    <p class="why">All the choices fit on screen at once, so a search box would only add a step. Click and pick, as you do now.</p>
+    <div class="lbl">Employment Type</div>
+    <div class="field focus"><span>Full Time</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+    <div class="native">
+      <div class="hi">✓ Full Time</div>
+      <div>&nbsp;&nbsp;&nbsp;Part Time</div>
+      <div>&nbsp;&nbsp;&nbsp;Contract</div>
+      <div>&nbsp;&nbsp;&nbsp;Intern</div>
+    </div>
+    <div class="same">Same for Gender (3 choices), Pay Mode (4), Payment Method (3), Yes / No questions and the other short lists below.</div>
+  </div>
+
+  <div class="card">
+    <span class="chip srch">5 or more choices</span>
+    <h2>Opens with a search box</h2>
+    <p class="why">Type a few letters and the list narrows. You can still scroll the full list if you prefer.</p>
+    <div class="lbl">Company</div>
+    <div class="field focus"><span>Kenari Construction Engineering Sdn Bhd</span><svg class="chev" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+    <div class="rowwrap" style="margin-right:34px">
+      <div class="panel">
+        <div class="sbox rowwrap"><div class="search"><svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>constr<span class="caret"></span></span></div><span class="pin abs" style="top:14px">1</span></div>
+        <ul>
+          <li class="empty"><span>— None —</span></li>
+          <li class="act rowwrap"><span>Brightwater <mark>Constr</mark>uction Sdn Bhd</span><span class="pin abs" style="top:7px">2</span></li>
+          <li class="rowwrap"><span>Kenari <mark>Constr</mark>uction Engineering Sdn Bhd</span><span class="tick">✓</span><span class="pin abs" style="top:7px">3</span></li>
+          <li><span>Sinar Jaya <mark>Constr</mark>uction (Sabah) Sdn Bhd</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><span class="pin">1</span><span><b>The cursor is already in the search box.</b> Just start typing. On a closed field, typing a letter opens it and starts the search.</span></div>
+      <div class="note"><span class="pin">2</span><span><b>Any part of the name works</b>, in capitals or not. The letters you typed are highlighted.</span></div>
+      <div class="note"><span class="pin">3</span><span><b>Your current choice keeps its tick</b>, so you can see what is already saved.</span></div>
+      <div class="note"><span class="pin">4</span><span><b>Keyboard:</b> arrows to move, Enter to pick, Esc to close, Tab to go on to the next field.</span></div>
+      <div class="note"><span class="pin">5</span><span><b>Nothing matches?</b> It says "No results found". Clear the box to see the whole list again.</span></div>
+      <div class="note"><span class="pin">6</span><span><b>Same order as today.</b> Lists are not re-sorted, and a value saved earlier that is no longer offered still shows.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="table">
+  <div class="grid3">
+    <div class="col p"><h3>Stays plain (fewer than 5 choices)</h3><ul>
+      <li>Gender<span>3 choices</span></li>
+      <li>Employment Type<span>4</span></li>
+      <li>Pay Mode<span>4</span></li>
+      <li>Payment Term<span>3</span></li>
+      <li>Payment Method<span>3</span></li>
+      <li>Probation and notice period unit<span>3</span></li>
+      <li>SOCSO Category<span>4</span></li>
+      <li>EIS Category<span>2</span></li>
+      <li>EPF citizenship<span>3</span></li>
+      <li>Dependant marriage status<span>4</span></li>
+      <li>Child relief share<span>2</span></li>
+      <li>Yes / No questions<span>2</span></li>
+    </ul></div>
+    <div class="col s"><h3>Gets the search box (5 or more choices)</h3><ul>
+      <li>Bank<span>30 choices</span></li>
+      <li>Marital Status<span>6</span></li>
+      <li>Tax Residency<span>5</span></li>
+      <li>Child Relief Category<span>5</span></li>
+    </ul><p>These lists are the same for every company, so they always get the search box.</p></div>
+    <div class="col d"><h3>Lists that depend on your set-up: counted on the day</h3><ul>
+      <li>Company</li>
+      <li>Business Unit, Department, Position</li>
+      <li>Job Grade, Location, Cost Centre</li>
+      <li>Other organisation labels (Division, Region, Branch ...)</li>
+      <li>Nationality, Religion, Race, Country, State, Relationship</li>
+      <li>Movement type, Termination reason</li>
+      <li>Pay items, qualification lists</li>
+      <li>Direct Superior and Manager (your people)</li>
+    </ul><p>Fewer than 5 choices for your company: plain. 5 or more: search box. Add a fifth department and the search box appears on its own. A field never changes while you are filling it in.</p></div>
+  </div>
+</div>
+<p class="foot">The blank "None" line does not count as a choice. Choices, saved values, required fields and the Save, Submit and approval steps do not change.</p>
+</body></html>
