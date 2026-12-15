@@ -4,6 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ADDRESS_COPY_PAIRS } from '@/lib/address-blocks';
 import { useTranslations } from 'next-intl';
 import { personnelInput, personnelFormLabel } from '@/lib/personnel-form-contract';
+import {
+  CHOICE_CHANGE_EVENT,
+  coordinatedChoiceRoot,
+  coordinatedChoiceValue,
+  setCoordinatedChoice,
+} from '@/components/coordinated-choice-select';
 
 /**
  * Item 3a25f5ee — "Same as Permanent Address" convenience for the Contact & Address card. The Permanent and
@@ -25,6 +31,13 @@ import { personnelInput, personnelFormLabel } from '@/lib/personnel-form-contrac
  * React form where this island's `.value =` writes would be fought and discarded — so it copies by FIELD
  * KEY instead. Two renderings of one pairing. Keeping a private copy here is how the two would come to
  * disagree, which is the drift da7463b4 was raised about.
+ *
+ * 9d152a92 — STATE AND COUNTRY MAY BE SEARCHABLE. Under the 5-choice rule a catalog of 5 or more choices is
+ * the searchable Combobox, not a <select>; `perm-state` then names its trigger button, its value lives in
+ * React state and a pick fires no DOM `change`. Those fields are rendered as a CoordinatedChoiceSelect
+ * (components/coordinated-choice-select.tsx), so this island reads, writes and listens through that
+ * component's small DOM protocol instead of `.value` — and still through `.value` for every native field.
+ * The behaviour is the one described above, unchanged.
  */
 const FIELD_SUFFIXES = ADDRESS_COPY_PAIRS.map((p) => p.idSuffix);
 
@@ -41,14 +54,20 @@ export function SameAsPermanentAddress({
   const checkedRef = useRef(false);
   const viaRef = useRef<HTMLInputElement | null>(null);
 
-  const permEl = (s: string) => document.getElementById(`perm-${s}`) as (HTMLInputElement | HTMLSelectElement) | null;
-  const corrEl = (s: string) => document.getElementById(`corr-${s}`) as (HTMLInputElement | HTMLSelectElement) | null;
+  const permEl = (s: string) => document.getElementById(`perm-${s}`);
+  const corrEl = (s: string) => document.getElementById(`corr-${s}`);
+  /** Where and how a field's edits are announced: `input`/`change` on a native control, CHOICE_CHANGE_EVENT on
+   *  a searchable field's root (never its search box's own typing, which is not an edit of the field). */
+  const listenTo = (el: HTMLElement): [HTMLElement, string[]] => {
+    const root = coordinatedChoiceRoot(el);
+    return root ? [root, [CHOICE_CHANGE_EVENT]] : [el, ['input', 'change']];
+  };
 
   const copyAll = () => {
     for (const s of FIELD_SUFFIXES) {
       const p = permEl(s);
       const c = corrEl(s);
-      if (p && c) c.value = p.value;
+      if (p && c) setCoordinatedChoice(c, coordinatedChoiceValue(p));
     }
   };
 
@@ -65,23 +84,26 @@ export function SameAsPermanentAddress({
 
   // Mirror Permanent → Correspondence while ticked; untick when HR edits a Correspondence field so the two
   // addresses may differ. Programmatic `.value =` assignments do NOT emit 'input', so our own copy never
-  // trips the diverge handler — only genuine user typing does. Listeners attached once.
+  // trips the diverge handler — only genuine user typing does. Listeners attached once. A searchable field
+  // announces a person's pick as CHOICE_CHANGE_EVENT on its root, carrying the new value (its posted value
+  // is only rewritten on the render that follows); a programmatic CHOICE_SET_EVENT write announces nothing.
   useEffect(() => {
-    const permHandlers: { el: HTMLElement; fn: EventListener }[] = [];
-    const corrHandlers: { el: HTMLElement; fn: EventListener }[] = [];
+    const permHandlers: { el: HTMLElement; types: string[]; fn: EventListener }[] = [];
+    const corrHandlers: { el: HTMLElement; types: string[]; fn: EventListener }[] = [];
     for (const s of FIELD_SUFFIXES) {
       const p = permEl(s);
       const c = corrEl(s);
       if (p) {
-        const fn: EventListener = () => {
+        const fn: EventListener = (event) => {
           if (checkedRef.current) {
             const cc = corrEl(s);
-            if (cc) cc.value = (p as HTMLInputElement).value;
+            const picked = event.type === CHOICE_CHANGE_EVENT ? (event as CustomEvent<unknown>).detail : undefined;
+            if (cc) setCoordinatedChoice(cc, typeof picked === 'string' ? picked : coordinatedChoiceValue(p));
           }
         };
-        p.addEventListener('input', fn);
-        p.addEventListener('change', fn);
-        permHandlers.push({ el: p, fn });
+        const [el, types] = listenTo(p);
+        for (const type of types) el.addEventListener(type, fn);
+        permHandlers.push({ el, types, fn });
       }
       if (c) {
         const fn: EventListener = () => {
@@ -91,19 +113,14 @@ export function SameAsPermanentAddress({
             setVia(false);
           }
         };
-        c.addEventListener('input', fn);
-        c.addEventListener('change', fn);
-        corrHandlers.push({ el: c, fn });
+        const [el, types] = listenTo(c);
+        for (const type of types) el.addEventListener(type, fn);
+        corrHandlers.push({ el, types, fn });
       }
     }
     return () => {
-      for (const { el, fn } of permHandlers) {
-        el.removeEventListener('input', fn);
-        el.removeEventListener('change', fn);
-      }
-      for (const { el, fn } of corrHandlers) {
-        el.removeEventListener('input', fn);
-        el.removeEventListener('change', fn);
+      for (const { el, types, fn } of [...permHandlers, ...corrHandlers]) {
+        for (const type of types) el.removeEventListener(type, fn);
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
