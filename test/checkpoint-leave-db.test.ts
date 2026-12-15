@@ -31,7 +31,7 @@ import * as schema from '../db/schema';
 import {withTenant,type SessionContext} from '../db/client';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {grantAssistant} from '../core/assistant-grant';
-import {lockLeaveDependenciesWaitTx,requestLeave} from '../packs/leave/service';
+import {decideLeave,lockLeaveDependenciesWaitTx,requestLeave} from '../packs/leave/service';
 import {lockAccessConfigurationTx} from '../core/access-configuration-lock';
 import {setMandateStopSwitch} from '../core/mandates/mandates';
 import {setAiFeature} from '../core/ai-management';
@@ -39,7 +39,7 @@ import {assertAiActionUnpausedTx} from '../core/ai-governance';
 import {changeIntentDigest} from '../core/checkpoint/path';
 import {CHECKPOINT_RULE_VERSION} from '../core/checkpoint/rule';
 import {signal} from './helpers/checkpoint-fixture';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {giveBackWeekdays,leaveYearWeekdays,ledgerYears} from './helpers/leave-year-days';
 import {openToolSession,runTool,type FixedToolReply} from '../core/tool-catalogue';
 import {defineTool,revealHeld,toolByName,type HeldValue,type ToolContract,type ToolDefinition,type ToolOwner} from '../core/tool-contract';
 import {changeUndoUsable,confirmContractChange,contractChangeSteps,prepareContractChange} from '../core/checkpoint/contract-path';
@@ -49,7 +49,7 @@ import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,
 type Role='employee'|'manager'|'hr_admin';
 type Login={employmentId:string;personId:string;userId:string;ctx:SessionContext};
 let b:Base,hr:Login,applicant:Login,outsider:Login;
-let days:string[];
+let days:string[],giveBack:string;
 const requests:Record<'withdraw'|'stale'|'edit',string>={withdraw:'',stale:'',edit:''};
 
 /** A ceiling on what preparing one change sends, identity statement included. A first value: the logged count is the
@@ -63,12 +63,6 @@ async function login(base:Base,name:string,role:Role,assistant:boolean):Promise<
  const ctx={...await entitledCtx(base,[role]),userId,personId:hired.personId,roles:[role],grants:[{role,companyId:null}]} as SessionContext;
  if(assistant)await grantAssistant({...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]},{appUserId:userId});
  return {employmentId:hired.employmentId,personId:hired.personId,userId,ctx};
-}
-/** The next weekday strictly after `after`: date arithmetic on a given day, not a reading of the clock. */
-function weekdayAfter(after:string):string{
- const day=new Date(after+'T00:00:00Z');
- do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));
- return day.toISOString().slice(0,10);
 }
 const contract=(name:string):ToolContract=>{const found=toolByName(name);if(!found)throw Error('no contract named '+name);return found;};
 const run=()=>({runId:randomUUID(),step:0,outsideText:false});
@@ -117,11 +111,13 @@ beforeAll(async()=>{
  applicant=await login(b,'Fictional Checkpoint Applicant','employee',true);
  outsider=await login(b,'Fictional Checkpoint Colleague Without Assistant','employee',false);
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:applicant.employmentId,managerEmploymentId:hr.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- days=[weekdayAfter(todayInKualaLumpur())];
- while(days.length<11)days.push(weekdayAfter(days[days.length-1]));
+ // Days through the HR date owner (./helpers/leave-year-days): the applicant applies only in today's leave year, so
+ // these are its weekdays, after today and then before it; the day given back must still lie ahead, so it is the first
+ // weekday after today, which the administrator books for the applicant (in the leave year's last days it is next year's).
+ giveBack=giveBackWeekdays(1)[0];
+ days=leaveYearWeekdays(11,{except:[giveBack]});
  // Fourteen days in every leave year the fixture's dates touch, so no day becomes unpaid.
- for(const year of new Set(days.map(day=>day.slice(0,4)))){
-  const effectiveOn=year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01';
+ for(const {effectiveOn} of ledgerYears([...days,giveBack])){
   for(const who of [applicant,outsider])await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:who.employmentId,
    leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'14',effectiveOn});
  }
@@ -217,23 +213,31 @@ describe('a Leave change through the checkpoint',()=>{
  });
 
  it('asks for approved dates back with the person\'s reason, waiting for an approver',async()=>{
+  // Approved leave of the applicant's on the weekday ahead, booked for them by the administrator (on every date, so the
+  // fixture takes one path all year) and approved at one step HR decides.
+  const approved=(await requestLeave(hr.ctx,{employmentId:applicant.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:giveBack,endDate:giveBack,
+   durationType:'full_day',reason:'Fictional day to give back'})).leaveRequestId;
+  await owner.db.delete(schema.leaveApprovalStep).where(eq(schema.leaveApprovalStep.leaveRequestId,approved));
+  await owner.db.insert(schema.leaveApprovalStep).values({tenantId:b.tenantId,leaveRequestId:approved,subjectEmploymentId:applicant.employmentId,stepIndex:0,approverKind:'hr_admin'});
+  await decideLeave(hr.ctx,{leaveRequestId:approved,decision:'approved'});
+  expect(await leaveRow(approved)).toMatchObject({status:'approved',startDate:giveBack,employmentId:applicant.employmentId});
   // The owner's date gate is read at prepare: a date nearer than the type's notice gets no card.
   await owner.db.update(schema.leaveType).set({cancelNoticeDays:365}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
   try{
-   expect(await runTool(await sessionOf(applicant),{name:'leave.request_cancellation',input:{leaveRequestId:applied,cancelDates:[days[4]]}}))
+   expect(await runTool(await sessionOf(applicant),{name:'leave.request_cancellation',input:{leaveRequestId:approved,cancelDates:[giveBack]}}))
     .toEqual({ok:false,tool:'run',name:'leave.request_cancellation',refusal:{kind:'checkpoint_refused',reason:'no_authority',code:'too_close',changed:false}});
   }finally{await owner.db.update(schema.leaveType).set({cancelNoticeDays:0}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));}
   const session=await sessionOf(applicant),before=await counts();
-  const id=cardOf(await runTool(session,{name:'leave.request_cancellation',input:{leaveRequestId:applied,cancelDates:[days[4]]}}));
-  expect(await stored(id)).toMatchObject({state:'prepared',subject_id:applied,facts:{movesMoney:true,regulated:true,undo:false}});
+  const id=cardOf(await runTool(session,{name:'leave.request_cancellation',input:{leaveRequestId:approved,cancelDates:[giveBack]}}));
+  expect(await stored(id)).toMatchObject({state:'prepared',subject_id:approved,facts:{movesMoney:true,regulated:true,undo:false}});
   const confirmed=await confirmContractChange(applicant.ctx,contract('leave.request_cancellation'),id,randomUUID(),{reason:'Fictional plans changed'});
   if(confirmed.outcome!=='committed')throw Error('expected a commit, got '+JSON.stringify(confirmed));
-  expect(confirmed.record).toMatchObject({receiptKind:'leave_cancellation_requested',subjectId:applied});
+  expect(confirmed.record).toMatchObject({receiptKind:'leave_cancellation_requested',subjectId:approved});
   const [cancellation]=await owner.db.select({status:schema.leaveCancellationRequest.status,reason:schema.leaveCancellationRequest.reason})
    .from(schema.leaveCancellationRequest).where(eq(schema.leaveCancellationRequest.id,confirmed.record.receiptTargetId as string));
   expect(cancellation).toMatchObject({status:'pending',reason:'Fictional plans changed'});
   // Nothing takes effect before a person decides: the leave is still approved.
-  expect((await leaveRow(applied)).status).toBe('approved');
+  expect((await leaveRow(approved)).status).toBe('approved');
   expect(Number((await counts()).cancellations)).toBe(Number(before.cancellations)+1);
  });
 

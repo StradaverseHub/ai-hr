@@ -65,6 +65,7 @@ import {AiDisclosureSettingRefused,setAiStrictDisclosure} from '../core/ai-sensi
 import {HARNESS_SPEC} from '../core/harness/spec';
 import {bandOf} from '../core/harness/disclosure';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {leaveYearWeekdays} from './helpers/leave-year-days';
 import {observeStatements} from './helpers/statement-observer';
 import {AGENT_RUN_KIND,driveJob,enableAgentSkill,ensureAgentPrincipal,inActingStep,installAgentRunKind,seedAgent,seedAgentMandate} from './helpers/agent-run-fixture';
 import {ageReview} from './helpers/checkpoint-fixture';
@@ -85,11 +86,6 @@ const RUN_STATEMENTS_MAX=160;
 const RESUME_STATEMENTS_MAX=48;
 const LIMITS={changesPerDay:10,changesPerRun:3,runsPerDay:20,stepsPerRun:8};
 
-function weekdayAfter(after:string):string{
- const day=new Date(after+'T00:00:00Z');
- do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));
- return day.toISOString().slice(0,10);
-}
 const nextDay=()=>days[dayCursor++];
 const contract=(name:string):ToolContract=>{const found=toolByName(name);if(!found)throw Error('no contract named '+name);return found;};
 async function login(base:Base,name:string,role:Role,companyId:string,departmentId:string,grantCompany:string|null):Promise<Login>{
@@ -230,9 +226,9 @@ beforeAll(async()=>{
  bob=await login(b,'Fictional Agent Colleague In B','employee',companyB,deptB,null);
  for(const who of [emp,leaver,eraseMe])await setReportingLine(group,{subordinateEmploymentId:who.employmentId,managerEmploymentId:hrGroup.employmentId,
   lineType:'administrative',validFrom:'2020-01-01'});
- days=[weekdayAfter(todayInKualaLumpur())];
- // One weekday for each nextDay() of the file (30 today), with room for more.
- while(days.length<36)days.push(weekdayAfter(days[days.length-1]));
+ // One weekday for each nextDay() of the file (30 today), with room for more. An ordinary employee applies only in today's
+ // leave year, so these are its weekdays, after today and then before it, through the HR date owner (./helpers/leave-year-days).
+ days=leaveYearWeekdays(36);
  for(const year of new Set(days.map(day=>day.slice(0,4)))){
   const effectiveOn=year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01';
   for(const who of [emp,leaver,eraseMe,hrGroup,hrScoped])await owner.db.insert(schema.leaveLedger).values({tenantId:b.tenantId,employmentId:who.employmentId,

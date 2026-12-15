@@ -34,7 +34,7 @@ import {getBrowserCommandSession} from '../lib/session';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee,setReportingLine} from '../core/org';
 import {cancelOwnLeave,decideLeave,requestLeave} from '../packs/leave/service';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {giveBackWeekdays,leaveYearWeekdays,ledgerYears} from './helpers/leave-year-days';
 import {setMandateStopSwitch} from '../core/mandates/mandates';
 import {setAgentActionPause} from '../core/ai-inventory';
 import {setWorkerSwitch} from '../core/agent-registry/controls';
@@ -65,27 +65,14 @@ const CHAT_DECIDE_PREPARE_STATEMENTS_MAX=140;
  * transactions (run 49432078503). */
 const CHAT_DECIDE_CONFIRM_STATEMENTS_MAX=110;
 
-function weekdayAfter(after:string):string{
- const day=new Date(after+'T00:00:00Z');
- do{day.setUTCDate(day.getUTCDate()+1);}while([0,6].includes(day.getUTCDay()));
- return day.toISOString().slice(0,10);
-}
-function weekdayBefore(before:string):string{
- const day=new Date(before+'T00:00:00Z');
- do{day.setUTCDate(day.getUTCDate()-1);}while([0,6].includes(day.getUTCDay()));
- return day.toISOString().slice(0,10);
-}
-/** Sixteen distinct weekdays, robust to the date the suite runs on. An ordinary employee cannot apply for next year's
- * leave (core/leave.ts LeaveYearNotOpenError), so every day the applicant applies for is in the current year: the
- * weekdays after today, then those before it (no backdating limit is set). The three days the give-back tests cancel
- * (GIVE_BACK) must still be ahead, so they are the first weekdays after today, crossing into next year only in the
- * year's last days, where the fixture books them as the administrator (`own`). */
+/** Sixteen distinct weekdays through the HR date owner (./helpers/leave-year-days), so the suite cannot break on the
+ * date it runs on. The applicant applies only in today's leave year, so the days they apply for are its weekdays, after
+ * today and then before it. The three days the cancel tests use (GIVE_BACK) must still be ahead (the chat cancels only
+ * leave that ends after today), so they are the first weekdays after today; in the leave year's last days they are next
+ * year's, so the administrator books them for the applicant on every date (`bookedFor`). */
 const GIVE_BACK=[10,11,12] as const;
-function fixtureDays(today:string):string[]{
- const year=today.slice(0,4),ahead:string[]=[weekdayAfter(today)];
- while(ahead.length<16)ahead.push(weekdayAfter(ahead[ahead.length-1]));
- const giveBack=ahead.slice(0,GIVE_BACK.length),pool=[...ahead.slice(GIVE_BACK.length).filter(day=>day.slice(0,4)===year)];
- for(let day=weekdayBefore(today);pool.length<16-GIVE_BACK.length;day=weekdayBefore(day))pool.push(day);
+function fixtureDays():string[]{
+ const giveBack=giveBackWeekdays(GIVE_BACK.length),pool=leaveYearWeekdays(16-GIVE_BACK.length,{except:giveBack});
  const days:string[]=[];
  for(let index=0,next=0;index<16;index++){const slot=(GIVE_BACK as readonly number[]).indexOf(index);days.push(slot>=0?giveBack[slot]:pool[next++]);}
  return days;
@@ -110,11 +97,14 @@ const askOf=(prepared:ChatChangePrepared):ChatChangeAsk=>{
  if(prepared.kind!=='card')throw Error('Expected an "ask me" card: '+JSON.stringify(prepared));
  return prepared.card;
 };
-/** A request of the person's own, as they make it; a day in next year (only at the year's end) is booked for them by
- * the administrator, as only an administrator may. */
-const own=async(who:Person,day:string,reason:string)=>(await requestLeave(day.slice(0,4)>todayInKualaLumpur().slice(0,4)
- ?{...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]}:await as(who),{employmentId:who.employmentId,leaveTypeId:base.annualLeaveTypeId,
+/** A request of the person's own, as they make it (a day of today's leave year). */
+const own=async(who:Person,day:string,reason:string)=>(await requestLeave(await as(who),{employmentId:who.employmentId,leaveTypeId:base.annualLeaveTypeId,
  startDate:day,endDate:day,durationType:'full_day',reason})).leaveRequestId;
+/** A request of the person's on a GIVE_BACK day, booked for them by the administrator: on every date, so the fixture
+ * takes one path all year, including the leave year's last days, when the day is next year's and only an
+ * administrator may book it. */
+const bookedFor=async(who:Person,day:string,reason:string)=>(await requestLeave({...adminCtx(base),grants:[{role:'hr_admin',companyId:null}]},
+ {employmentId:who.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:day,endDate:day,durationType:'full_day',reason})).leaveRequestId;
 async function record(id:string){
  const [row]=await owner.client<{state:string;closed_reason:string|null;receipt_kind:string|null;receipt_target_id:string|null;subject_employment_id:string|null}[]>`
   select state::text,closed_reason::text,receipt_kind,receipt_target_id::text,subject_employment_id::text from app.ai_change_review where id=${id}::uuid`;
@@ -151,10 +141,9 @@ beforeAll(async()=>{
  manager=await hire('Fictional Card Manager','manager');
  applicant=await hire('Fictional Card Applicant','employee');colleague=await hire('Fictional Card Colleague','employee');
  await setReportingLine(adminCtx(base),{subordinateEmploymentId:applicant.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- days=fixtureDays(todayInKualaLumpur());
+ days=fixtureDays();
  // Enough days in every leave year the fixture's dates touch.
- for(const year of new Set(days.map(day=>day.slice(0,4)))){
-  const effectiveOn=year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01';
+ for(const {effectiveOn} of ledgerYears(days)){
   for(const who of [applicant,colleague])await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:who.employmentId,
    leaveTypeId:base.annualLeaveTypeId,entryType:'accrual',days:'30',effectiveOn});
  }
@@ -240,7 +229,7 @@ describe('who may confirm a card',()=>{
   const ctx=await as(applicant);
   const card=askOf(await throughChat(ctx,'leave.apply',{leaveType:'Annual Leave',startDate:days[3]},'Annual leave on '+days[3]+'.'));
   // The facts move after the card was drawn: one more day of balance, which the card shows.
-  const year=days[3].slice(0,4),effectiveOn=year===todayInKualaLumpur().slice(0,4)?todayInKualaLumpur():year+'-01-01';
+  const [{effectiveOn}]=ledgerYears([days[3]]);
   await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,
    entryType:'accrual',days:'1',effectiveOn});
   const before=await counts();
@@ -374,7 +363,7 @@ describe('an approver\'s decision card',()=>{
 
 describe('giving leave back',()=>{
  it('withdraws a pending request on the person\'s confirm',async()=>{
-  const pendingId=await own(applicant,days[10],'Fictional day to withdraw');
+  const pendingId=await bookedFor(applicant,days[10],'Fictional day to withdraw');
   const prepared=await observeStatements(async()=>throughChat(await as(applicant),'leave.cancel',{startDate:days[10]},'Cancel my leave on '+days[10]+'.'));
   logged('chat prepare leave.cancel (withdraw), checkpoint card',prepared);
   const card=askOf(prepared.result);
@@ -385,7 +374,7 @@ describe('giving leave back',()=>{
  },120_000);
 
  it('refuses a card whose request changed after it was drawn: the owner now says no',async()=>{
-  const pendingId=await own(applicant,days[11],'Fictional day withdrawn elsewhere');
+  const pendingId=await bookedFor(applicant,days[11],'Fictional day withdrawn elsewhere');
   const card=askOf(await throughChat(await as(applicant),'leave.cancel',{startDate:days[11]},'Cancel my leave on '+days[11]+'.'));
   await cancelOwnLeave(await as(applicant),{leaveRequestId:pendingId});
   const before=await counts();
@@ -399,7 +388,7 @@ describe('giving leave back',()=>{
  },120_000);
 
  it('asks an approver for approved dates back with the person\'s reason; a type that gives them back at once points to /leave',async()=>{
-  const approvedId=await own(applicant,days[12],'Fictional approved day');
+  const approvedId=await bookedFor(applicant,days[12],'Fictional approved day');
   await decideLeave(await as(manager),{leaveRequestId:approvedId,decision:'approved'});
   // Any later step of the default chain is the administrator's.
   for(let step=0;step<3&&(await leaveRow(approvedId)).status==='pending';step++)
