@@ -208,7 +208,9 @@ describe('Today at the group\'s shape',()=>{
    const logins:{userId:string;personId:string}[]=[];
    for(const {person_id} of people)logins.push({userId:await createAppUser(g.tenantId,person_id,'employee'),personId:person_id});
    const [caller,...others]=logins;
-   const callerMandate=await seedAgentMandate(g,{agentId,grantorUserId:caller.userId,grantorPersonId:caller.personId,companyIds:fixture.companyIds,
+   // A mandate names at most 50 companies (9520's check): the caller's covers the first 50 of the group's 71.
+   const callerCompanies=fixture.companyIds.slice(0,50);
+   const callerMandate=await seedAgentMandate(g,{agentId,grantorUserId:caller.userId,grantorPersonId:caller.personId,companyIds:callerCompanies,
     contracts:['leave.apply@1']});
    for(const [i,other] of others.entries())await seedAgentMandate(g,{agentId,grantorUserId:other.userId,grantorPersonId:other.personId,
     companyIds:[fixture.companyIds[i%fixture.companyIds.length]],contracts:['leave.apply@1']});
@@ -221,7 +223,7 @@ describe('Today at the group\'s shape',()=>{
     {state:'completed',created:4500,finished:4380},{state:'completed',created:14_400,finished:14_300},
     ...Array.from({length:6},(_,i):Seed=>({state:'completed',created:200+i*100,finished:190+i*100})),
    ];
-   const seeds=planned.map((seed,i)=>({...seed,companyId:fixture.companyIds[(i*7)%fixture.companyIds.length]}));
+   const seeds=planned.map((seed,i)=>({...seed,companyId:callerCompanies[(i*7)%callerCompanies.length]}));
    const mine:{id:string;created:number;finished:number|null;companyId:string;state:string}[]=[];
    for(const seed of seeds){
     const id=randomUUID(),created=new Date(now-seed.created*MIN).toISOString(),finished=seed.finished===null?null:new Date(now-seed.finished*MIN).toISOString();

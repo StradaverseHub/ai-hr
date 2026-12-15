@@ -50,7 +50,7 @@ const mandates=new Map<string,string>();
 let days:string[];
 let dayCursor=2;
 /** days[0] and days[1] are kept for the requests this file files (in today's leave year); goals take the rest. */
-const nextDay=()=>days[dayCursor++];
+const nextDay=()=>{const day=days[dayCursor++];if(!day)throw Error('The fixture has no weekday left: raise leaveYearWeekdays.');return day;};
 const TEXT=new RegExp('^'+HARNESS_SPEC.disclosure.textPlaceholder.replace(/[{}]/g,'\\$&').replace('#','\\d+')+'$');
 
 const contract=(name:string):ToolContract=>{const found=toolByName(name);if(!found)throw Error('no contract named '+name);return found;};
@@ -141,8 +141,8 @@ beforeAll(async()=>{
   .returning({id:schema.department.id});
  deptB=dept.id;
  // Weekdays of today's leave year through the HR date owner (./helpers/leave-year-days): an ordinary employee applies
- // only there.
- days=leaveYearWeekdays(24);
+ // only there. Two kept for requests, then one for each nextDay() of the file (24 today), with room for more.
+ days=leaveYearWeekdays(32);
  const boss=await login('Fictional Handle Line Manager','hr_admin',b.companyId,b.deptA);
  ann=await login('Fictional Handle Applicant','employee',b.companyId,b.deptA);
  cid=await login('Fictional Handle Card Holder','employee',b.companyId,b.deptA);

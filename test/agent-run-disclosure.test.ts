@@ -157,6 +157,9 @@ describe('what is not disclosed',()=>{
   expect(source).not.toMatch(/SENSITIVE_LABEL|ai-sensitive-names|namesAreAiSensitive|seeded(?:LeaveType|PayItem)AiSensitive/);
   // The list's own distinctive words never appear in code here.
   expect(source).not.toMatch(/quarantine|chemo|outpatient|counsell?ing/i);
-  expect(source).toMatch(/from '\.\.\/harness\/disclosure'/);expect(source).toMatch(/from '\.\.\/harness\/turn-disclosure'/);
+  // The rules and the policy read are the harness's own, through the wiring's harness bridge (slice S7).
+  expect(source).toMatch(/from '\.\.\/teras-wiring\/harness-bridge'/);
+  const bridge=readFileSync('core/teras-wiring/harness-bridge.ts','utf8');
+  expect(bridge).toMatch(/from '\.\.\/harness\/disclosure'/);expect(bridge).toMatch(/from '\.\.\/harness\/turn-disclosure'/);
  });
 });
