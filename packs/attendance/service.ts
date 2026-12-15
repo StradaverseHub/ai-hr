@@ -70,6 +70,8 @@ export { createOvertimeCalculationOwner, readOvertimeSettlementForDayTx, readOve
 export {resolveOvertimePolicyDatedToilQualificationTx, resolveOvertimeToilDurationTx, OvertimeToilEligibilityError, type OvertimeToilDuration} from './overtime-toil';
 
 export {formulaOvertimeForRowsTx, formulaOvertimeCashForRowsTx, type FormulaOvertimeCashRecord} from './overtime-records';
+// d1ac7134 — Self Overtime > Overtime Records: own overtime per date, display only (no calculation, no money).
+export {ownOvertimeRecords,OWN_OVERTIME_RECORD_STATUSES,type OwnOvertimeRecord,type OwnOvertimeRecordStatus,type OwnOvertimeRecordType,type OwnOvertimeRecordsPage,type OwnOvertimeRecordCounts} from './own-overtime-records';
 
 // Own-profile read surface; canonical owner and RLS remain unchanged.
 export {shiftArrangementHistory} from '../../core/shift-arrangement';

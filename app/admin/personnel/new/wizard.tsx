@@ -1257,7 +1257,10 @@ export function EmployeeWizard({
                     socsoNumber: data.statutory?.socsoNumber,
                     socsoCategory: data.statutory?.socsoCategory,
                     eisCategory: data.statutory?.eisCategory,
+                    perkesoFirstRegisteredOn: data.statutory?.perkesoFirstRegisteredOn,
                   }}
+                  // Board f9b437f4 — the PERKESO entry date that decides a foreign worker's Auto SOCSO category.
+                  perkesoFirstRegistered
                   icNumber={data.profile?.icNumber}
                   // 35b7af0a group 8 — the wizard now ASKS for the nationality (Profile step), so the
                   // IC-derived number default fires here exactly as it does on the Personnel card. It had to

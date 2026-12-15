@@ -23,6 +23,7 @@ import {getSession} from '../lib/session';
 import {grantAssistant} from '../core/assistant-grant';
 import {endReportingLine,hireEmployee,setReportingLine} from '../core/org';
 import {requestLeave} from '../packs/leave/service';
+import {bookableWeekdays,weekdayFrom} from './helpers/leave-year-days';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {verifyProposal,type Proposal} from '../core/proposals/proposal';
 import {leaveDecideReviewPackets,prepareLeaveDecideProposal,type LeaveDecideHumanInput} from '../core/proposals/leave-decide';
@@ -44,6 +45,9 @@ async function hire(name:string,role:'employee'|'manager'|'hr_admin'='employee')
  return{uid,employmentId:hired.employmentId,personId:hired.personId};
 }
 const login=(who:Hired)=>{browser.selected=who.uid;vi.stubEnv('DEV_USER_ID',who.uid);return getSession();};
+/** A second request's day: the weekday after `date`, so after today. In the leave year's last days it is next year's,
+ * which an employee may not apply for (LeaveYearNotOpenError), so the administrator books it on every date. */
+const laterWeekday=()=>weekdayFrom(date,1);
 beforeEach(async()=>{
  vi.stubEnv('NODE_ENV','development');vi.stubEnv('REAL_AUTH','false');
  vi.stubEnv('AI_CONFIG_SECRET','fictional-leave-decide-proposal-key-123456789');
@@ -53,7 +57,9 @@ beforeEach(async()=>{
  const otherReport=await hire('Fictional Other Report');
  await setReportingLine(adminCtx(base),{subordinateEmploymentId:applicant.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
  await setReportingLine(adminCtx(base),{subordinateEmploymentId:otherReport.employmentId,managerEmploymentId:otherManager.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));date=next.toISOString().slice(0,10);
+ // The applicant's own request: the next weekday, or today on the leave year's last weekday, when the next is next
+ // year's and an employee may not apply for it (LeaveYearNotOpenError). `laterDate` is the weekday after it.
+ [date]=bookableWeekdays(1);
  requestId=(await requestLeave(await login(applicant),{employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Fictional decide reason'})).leaveRequestId;
  await login(manager);
 });
@@ -141,8 +147,8 @@ describe('a covering delegate the decision source admits',()=>{
   expect(event?.actorId).toBe(stand.uid);
   // A second request, after the delegation ends: the delegate gets nothing and the request stays pending.
   await endReportingLine(adminCtx(base),{reportingLineId:delegated.reportingLineId,endDate:today});
-  const later=new Date(date+'T00:00:00Z');do{later.setUTCDate(later.getUTCDate()+1);}while([0,6].includes(later.getUTCDay()));const laterDate=later.toISOString().slice(0,10);
-  const second=(await requestLeave(await login(applicant),{employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:laterDate,endDate:laterDate,durationType:'full_day',reason:'Fictional later reason'})).leaveRequestId;
+  const laterDate=laterWeekday();
+  const second=(await requestLeave(adminCtx(base),{employmentId:applicant.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:laterDate,endDate:laterDate,durationType:'full_day',reason:'Fictional later reason'})).leaveRequestId;
   const [secondStep]=await owner.db.select({id:schema.leaveApprovalStep.id}).from(schema.leaveApprovalStep).where(eq(schema.leaveApprovalStep.leaveRequestId,second)).orderBy(schema.leaveApprovalStep.stepIndex);
   expect(await prepareLeaveDecideProposal(await login(stand),{leaveRequestId:second,currentStepId:secondStep?.id??null,decision:'approved',rejectReason:null})).toEqual({kind:'unavailable'});
   const [row]=await owner.db.select({status:schema.leaveRequest.status}).from(schema.leaveRequest).where(eq(schema.leaveRequest.id,second));expect(row.status).toBe('pending');
@@ -180,8 +186,8 @@ describe('harness prepares the decision card for the matching suggestion',()=>{
  it('with several pending, lists them for the person to choose and prepares nothing until they name one',async()=>{
   const second=await hire('Fictional Second Applicant');
   await setReportingLine(adminCtx(base),{subordinateEmploymentId:second.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
-  const later=new Date(date+'T00:00:00Z');do{later.setUTCDate(later.getUTCDate()+1);}while([0,6].includes(later.getUTCDay()));const laterDate=later.toISOString().slice(0,10);
-  const secondId=(await requestLeave(await login(second),{employmentId:second.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:laterDate,endDate:laterDate,durationType:'full_day',reason:'Fictional second reason'})).leaveRequestId;
+  const laterDate=laterWeekday();
+  const secondId=(await requestLeave(adminCtx(base),{employmentId:second.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:laterDate,endDate:laterDate,durationType:'full_day',reason:'Fictional second reason'})).leaveRequestId;
   const me=await login(manager);
   const choice=await prepareSuggestedProposal(me,'approvals.leave.decide',{},'Please approve the leave request waiting for me.');
   const today=todayInKualaLumpur();

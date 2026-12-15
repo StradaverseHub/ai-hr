@@ -17,6 +17,7 @@ import {withTenant,bootstrapTenantTx,tenantSessionIdentity,type SessionContext,t
 import {appendEvent,actorOf} from '../db/events';
 import {pgSqlState} from '../lib/db-error';
 import {publicErrorMessage} from '../lib/public-error';
+import {runWithErrorContext} from '../lib/error-record-context';
 import {BULK_JOB_FINISHED_EVENT,type BulkJobRowError,type BulkJobState} from '../lib/bulk-job';
 import {recordUnitTiming} from '../lib/bulk-job-timing';
 import {LeaveDependencyUnavailable} from './leave-dependency-lock';
@@ -356,9 +357,11 @@ async function processClaimed(connection:postgres.ReservedSql,handler:WorkerHand
   // A seal mismatch raised by a definer is the same integrity failure as one found by verification.
   const error=pgSqlState(raised)===SEAL_MISMATCH?new BulkJobIntegrityError('step'):raised;
   const step=error instanceof BulkJobStepRefused?error.step:null;const cause=error instanceof BulkJobStepRefused?error.cause:error;
+  // Board a8305c22: an Error ID issued while describing the failure is recorded against the job's creator and kind.
+  const errorContext={kind:'api' as const,route:`/jobs/${job.kind}`,subject:ctx,source:'job' as const};
   const described:{error:string;errors?:BulkJobRowError[];planMerge?:Record<string,unknown>}=handler.describeFailure
-   ?await ownerTransaction(connection,c,'describe',owner=>handler.describeFailure!(job,cause,step,owner),true).catch(()=>({error:publicErrorMessage(cause)}))
-   :{error:publicErrorMessage(cause)};
+   ?await runWithErrorContext(errorContext,()=>ownerTransaction(connection,c,'describe',owner=>handler.describeFailure!(job,cause,step,owner),true)).catch(()=>({error:runWithErrorContext(errorContext,()=>publicErrorMessage(cause))}))
+   :{error:runWithErrorContext(errorContext,()=>publicErrorMessage(cause))};
   return failJob(connection,handler,c,ctx,described.error,described.errors??[],error,described.planMerge);
  }
 }

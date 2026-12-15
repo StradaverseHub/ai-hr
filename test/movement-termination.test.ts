@@ -47,6 +47,7 @@ import {
 } from '../core/termination-reason';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import * as schema from '../db/schema';
+import { eventHrDay } from './helpers/database-hr-day';
 
 let b: Base;
 beforeAll(async () => {
@@ -301,7 +302,9 @@ describe('a FUTURE-dated termination', () => {
     expect(mv.status).toBe('pending');
     expect(mv.effectiveDate).toBe(FUTURE);
     expect(mv.endDate).toBe(FUTURE);
-    expect(mv.entryDate).toBe(TODAY); // captured, never chosen (941c9dac / r85's KL-date fix)
+    // Captured, never chosen (941c9dac / r85's KL-date fix): the Kuala Lumpur day of the scheduled event's
+    // occurred_at (PostgreSQL's now()), converted by PostgreSQL — not the module's TODAY, a day behind past midnight.
+    expect(mv.entryDate).toBe(await eventHrDay(employmentId, 'employment.movement.scheduled'));
   });
 
   it('is applied by the sweep on its effective date, keeping ONE history row whose status moves to Applied', async () => {

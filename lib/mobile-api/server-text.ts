@@ -10,9 +10,10 @@
  * next-intl's request config is not used: it reads the web's locale cookie, and a bearer-token request has none.
  */
 import { createTranslator } from 'next-intl';
-import en from '../../messages/en.json';
-import aiCentreEn from '../../messages/ai-centre/en.json';
+import en from '../../i18n/filled/en';
+import aiCentreEn from '../../i18n/filled/ai-centre/en';
 import type { Locale } from '../../i18n/config';
+import { filledAiCentreCatalogLoaders, filledCatalogLoaders } from '../../i18n/filled/loaders';
 
 type Translate = { (key: string, values?: Record<string, string | number>): string; has(key: string): boolean };
 const make = (locale: Locale, messages: unknown, namespace: string) =>
@@ -21,7 +22,7 @@ const make = (locale: Locale, messages: unknown, namespace: string) =>
 export type MobileCatalogue = 'web' | 'aiCentre';
 const english: Readonly<Record<MobileCatalogue, unknown>> = { web: en, aiCentre: aiCentreEn };
 const own = async (locale: Locale, catalogue: MobileCatalogue): Promise<unknown> =>
-  (catalogue === 'aiCentre' ? await import(`../../messages/ai-centre/${locale}.json`) : await import(`../../messages/${locale}.json`)).default;
+  (await (catalogue === 'aiCentre' ? filledAiCentreCatalogLoaders : filledCatalogLoaders)[locale]()).default;
 
 export async function mobileTranslator(locale: Locale, namespace: string, catalogue: MobileCatalogue = 'web'): Promise<(key: string, values?: Record<string, string | number>) => string | null> {
   const base = make('en', english[catalogue], namespace);

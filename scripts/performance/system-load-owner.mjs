@@ -1,6 +1,7 @@
 /** Real HTTPS requests + Chromium against the isolated production server; no auth/test route bypass. */
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import { readFilledCatalog } from '../organisation-names/filled-catalog.mjs';
 import {createHomeHttpReplay} from './home-http.mjs';
 import {browserFailureLocation,browserPreflightClickObstruction,browserPreflightErrorFingerprint,browserPreflightFailureLocation} from './browser-failure.ts';
 import {routeLatency} from './route-latency.mjs';
@@ -186,7 +187,7 @@ const nativeShell=strictRenderedPreflight?baselineNavigation.nativeHiddenShell(r
 const routePool=user=>routePools[user.role];
 // Rendered Home failure text maps to its static catalog key; an unreadable catalog only yields 'unrecognized'.
 const homeFailureMessages=(()=>{
- try{return homeFailureMessageCatalog(['','ai-centre/'].flatMap(directory=>['en','ms','ta','th','vi','zh'].map(locale=>JSON.parse(readFileSync(new URL('../../messages/'+directory+locale+'.json',import.meta.url),'utf8')))));}
+ try{return homeFailureMessageCatalog(['','ai-centre/'].flatMap(directory=>['en','ms','ta','th','vi','zh'].map(locale=>readFilledCatalog(new URL('../../messages/'+directory+locale+'.json',import.meta.url)))));}
  catch{return new Map();}
 })();
 const measuredRoutePools=suite==='whole-system'?routePools:{employee:['/me','/claims','/leave'],manager:['/approvals','/claims','/performance/home'],companyHR:['/admin/personnel','/payroll','/claims'],groupHR:['/admin/personnel','/payroll','/claims']};
@@ -1062,7 +1063,7 @@ async function main(){
    .filter({has:page.locator('button[name="intent"][value="draft"]:visible')});
  }
  async function languageJourney(page,user,path,phase,loadState){
-  const catalog=locale=>JSON.parse(readFileSync(new URL('../../messages/'+locale+'.json',import.meta.url),'utf8'));
+  const catalog=locale=>readFilledCatalog(new URL('../../messages/'+locale+'.json',import.meta.url));
   const names={zh:'简体中文',en:'English'};
   const draft=path==='/claims'
    ?claimDraftForm(page).and(page.locator('[data-claim-form-ready="true"]')).locator('textarea[name="description"]:visible')
@@ -1337,8 +1338,8 @@ async function main(){
  for(const locale of ['en','ms','zh','ta','th','vi']){
   const ctx=await context(employee,locale);
   await withContext(ctx,async()=>{const page=await ctx.newPage();await visit(page,employee,'/claims');
-  const messages=JSON.parse(readFileSync(new URL('../../messages/'+locale+'.json',import.meta.url),'utf8'));
-  const fallback=JSON.parse(readFileSync(new URL('../../messages/en.json',import.meta.url),'utf8'));
+  const messages=readFilledCatalog(new URL('../../messages/'+locale+'.json',import.meta.url));
+  const fallback=readFilledCatalog(new URL('../../messages/en.json',import.meta.url));
   const title=messages.claims?.title||fallback.claims.title;
   await page.getByRole('heading',{level:1,name:title,exact:true}).waitFor({state:'visible',timeout:90000});
   report.browser.at(-1).locale=locale;
@@ -1351,7 +1352,7 @@ async function main(){
   const documents=[];page.on('request',request=>{if(request.resourceType()==='document')documents.push(request.url());});
   requireNativeBusiness();
   await Promise.all([page.waitForURL(url=>url.pathname==='/claims',{timeout:90000}),page.locator('a[href="/claims"]:visible').first().click()]);
-  const catalog=JSON.parse(readFileSync(new URL('../../messages/en.json',import.meta.url),'utf8'));
+  const catalog=readFilledCatalog(new URL('../../messages/en.json',import.meta.url));
   const heading=page.getByRole('heading',{level:1,name:catalog.claims.title,exact:true});
   const main=page.locator('main:visible').filter({has:heading});
   await heading.waitFor({state:'visible',timeout:90000});

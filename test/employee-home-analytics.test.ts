@@ -1,19 +1,23 @@
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
-import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {recordHomeCardInteractions,readHomeCardInteractions} from '../core/employee-home-analytics';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 let b:Base,caller:SessionContext;
 vi.mock('../lib/session',()=>({getSession:async()=>caller}));
 const {POST}=await import('../app/api/home/interactions/route');
-beforeAll(migrateTestDb);afterAll(closeAll);beforeEach(async()=>{await resetDb();b=await seedBase();});
+// observed_on is PostgreSQL's own Kuala Lumpur day (app.record_home_card_interactions): keep each case on one database day.
+const hrDay=createDatabaseHrDay({pinNode:false});let today:string;
+beforeAll(migrateTestDb);afterAll(closeAll);
+beforeEach(async context=>{today=await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
+beforeEach(async()=>{await resetDb();b=await seedBase();});
 async function worker(){
  const person=await hireEmployee(adminCtx(b),{person:{fullName:'PRIVATE fictional name',primaryEmail:randomUUID()+'@example.invalid'},
-  companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:todayInKualaLumpur().slice(0,4)+'-01-01'});
+  companyId:b.companyId,departmentId:b.deptA,employmentType:'full_time',hiredOn:today.slice(0,4)+'-01-01'});
  const ctx={...await entitledCtx(b,['employee']),userId:await createAppUser(b.tenantId,person.personId,'employee'),personId:person.personId};
  return {...person,ctx};
 }
@@ -24,8 +28,8 @@ describe('anonymous Home card observations',()=>{
  it('aggregates actual concurrent interactions under the server tenant/day without retaining individual content or identity',async()=>{
   const own=await worker();await Promise.all([recordHomeCardInteractions(own.ctx,body),recordHomeCardInteractions(own.ctx,body)]);
   expect(Array.from(await saved())).toEqual([
-   {tenant_id:b.tenantId,observed_on:todayInKualaLumpur(),card:'today',action:'click',interactions:'2'},
-   {tenant_id:b.tenantId,observed_on:todayInKualaLumpur(),card:'today',action:'view',interactions:'2'},
+   {tenant_id:b.tenantId,observed_on:today,card:'today',action:'click',interactions:'2'},
+   {tenant_id:b.tenantId,observed_on:today,card:'today',action:'view',interactions:'2'},
   ]);
   const columns=await owner.db.execute<{column_name:string}>(sql`SELECT column_name FROM information_schema.columns WHERE table_schema='app' AND table_name='home_card_interaction_count' ORDER BY ordinal_position`);
   expect(Array.from(columns).map(row=>row.column_name)).toEqual(['tenant_id','observed_on','card','action','interactions']);

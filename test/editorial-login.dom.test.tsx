@@ -27,14 +27,16 @@ vi.mock('next/image', () => ({ default: ({ unoptimized: _unoptimized, ...props }
 vi.mock('../app/i18n-actions', () => ({ setLocale: vi.fn() }));
 const fetcher = vi.fn<typeof fetch>();
 const availability = vi.fn<typeof fetch>();
+// Board 9a318f96: the Organization Code step's check (/login/api/organization) is its own port here.
+const organizationCheck = vi.fn<typeof fetch>(async () => Response.json({ known: true }));
 function mount(organization = '') {
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
-    String(input).startsWith('/login/entra/options?') ? availability(input, init) : fetcher(input, init));
+    String(input).startsWith('/login/entra/options?') ? availability(input, init) : String(input) === '/login/api/organization' ? organizationCheck(input, init) : fetcher(input, init));
   return render(<NextIntlClientProvider locale="en" messages={enBase}><InternalAuthForm organization={organization} returnTo="/me"/></NextIntlClientProvider>);
 }
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); fetcher.mockReset(); availability.mockReset(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); fetcher.mockReset(); availability.mockReset(); organizationCheck.mockClear(); });
 describe('Editorial workspace entrance', () => {
-  it('does no organization or identity lookup and accepts a workspace before exposing credentials', async () => {
+  it('checks only the Organization Code (no identity lookup) before exposing credentials (board 9a318f96)', async () => {
     mount(); const user = userEvent.setup();
     expect(screen.queryByLabelText(en.internalAuth.password)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: en.internalAuth.microsoft })).not.toBeInTheDocument();
@@ -44,25 +46,42 @@ describe('Editorial workspace entrance', () => {
     expect(next).toBeDisabled();
     await user.clear(screen.getByLabelText(en.loginEditorial.workspaceLabel));
     await user.type(screen.getByLabelText(en.loginEditorial.workspaceLabel), '  customer-a  ');
-    expect(availability).not.toHaveBeenCalled();
+    expect(availability).not.toHaveBeenCalled();expect(organizationCheck).not.toHaveBeenCalled();
     await user.keyboard('{Enter}');
+    expect(await screen.findByLabelText(en.internalAuth.password)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: en.loginEditorial.accountTitle })).toHaveFocus();
     expect(screen.getByText('customer-a')).toBeInTheDocument();
-    expect(screen.getByLabelText(en.internalAuth.password)).toBeInTheDocument();
+    expect(organizationCheck).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(organizationCheck.mock.calls[0][1]?.body))).toEqual({ organization: 'customer-a' });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it('says a wrong Organization Code before a username is typed, and a failed check never blocks sign-in (board 9a318f96)', async () => {
+    organizationCheck.mockImplementationOnce(async () => Response.json({ known: false }));
+    mount('no-such-code'); const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: en.loginEditorial.continueLabel }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(en.internalAuth.errors.organizationUnknown);
+    expect(screen.queryByLabelText(en.internalAuth.password)).toBeNull();
+    expect(screen.getByLabelText(en.loginEditorial.workspaceLabel)).toHaveAttribute('aria-invalid', 'true');
+    organizationCheck.mockImplementationOnce(async () => Response.json({ error: 'rateLimited' }, { status: 429 }));
+    await user.click(screen.getByRole('button', { name: en.loginEditorial.continueLabel }));
+    expect(await screen.findByText(en.internalAuth.errors.rateLimited)).toBeInTheDocument();
+    organizationCheck.mockImplementationOnce(async () => { throw new TypeError('offline'); });
+    await user.click(screen.getByRole('button', { name: en.loginEditorial.continueLabel }));
+    expect(await screen.findByLabelText(en.internalAuth.password)).toBeInTheDocument();
     expect(fetcher).not.toHaveBeenCalled();
   });
   it('changing workspace removes old credentials and binds both sign-in methods to the new workspace', async () => {
     availability.mockImplementation(async input => Response.json({ microsoft: String(input).endsWith('organization=customer-b') }));
     mount('customer-a'); const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: en.loginEditorial.continueLabel }));
-    await user.type(screen.getByLabelText(en.internalAuth.username), 'first-user');
+    await user.type(await screen.findByLabelText(en.internalAuth.username), 'first-user');
     await user.type(screen.getByLabelText(en.internalAuth.password), 'Private first password');
     await user.click(screen.getByRole('button', { name: en.loginEditorial.changeOrganization }));
     expect(screen.getByLabelText(en.loginEditorial.workspaceLabel)).toHaveFocus();
     await user.clear(screen.getByLabelText(en.loginEditorial.workspaceLabel));
     await user.type(screen.getByLabelText(en.loginEditorial.workspaceLabel), 'customer-b');
     await user.click(screen.getByRole('button', { name: en.loginEditorial.continueLabel }));
-    expect(screen.getByLabelText(en.internalAuth.password)).toHaveValue('');
+    expect(await screen.findByLabelText(en.internalAuth.password)).toHaveValue('');
     expect(screen.getByLabelText(en.internalAuth.username)).toHaveValue('');
     const microsoft = (await screen.findByRole('button', { name: en.internalAuth.microsoft })).closest('form')!;
     expect(availability).toHaveBeenLastCalledWith('/login/entra/options?organization=customer-b', expect.objectContaining({ credentials: 'omit' }));

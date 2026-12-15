@@ -2638,6 +2638,9 @@ export const leaveRequest = pgTable(
      *  that must exclude migrated history can do it by construction, rather than inferring it from a
      *  missing row in another table. */
     importedHistory: boolean('imported_history').notNull().default(false),
+    /** d2736b4c (migration 8970) — the CC recipients resolved from the approval template at submission,
+     *  frozen like the approval steps: [{source, employmentId, personId}]. Read by the CC email queue. */
+    approvalCc: jsonb('approval_cc').notNull().default(sql`'[]'::jsonb`),
   },
   (t) => [index('leave_request_employment_idx').on(t.employmentId)],
 );
@@ -2975,6 +2978,8 @@ export const leaveApprovalTemplate = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     levels: jsonb('levels').notNull().default(sql`'[]'::jsonb`),
+    /** d2736b4c (migration 8970) — CC sources: [{kind:'direct_manager'} | {kind:'specific_employee', employmentId}]. */
+    cc: jsonb('cc').notNull().default(sql`'[]'::jsonb`),
     // At most one active row per tenant may carry this flag (partial unique index below) — the org-wide
     // default chain. Cleared automatically when the template is deactivated.
     isTenantDefault: boolean('is_tenant_default').notNull().default(false),
@@ -2993,6 +2998,39 @@ export const leaveApprovalTemplate = pgTable(
       .where(sql`is_tenant_default and active`),
   ],
 );
+
+/** d2736b4c part 2 (migration 8990) — leave type tab 5 "Who approves it": one row per VERSION of a priority rule.
+ *  A rule belongs to one leave type, covers one or more companies, and sends the employees its criteria match to a
+ *  template. Lower priority is checked first; the first rule that fits decides. Writes supersede the current version and
+ *  insert the next (core/leave-approval-rules.ts is the only writer). Routes requests only once the tenant has a
+ *  `leave_approval_rule_cutover` row; before that `leave_approval_policy` routes. */
+export const leaveApprovalRule = pgTable('leave_approval_rule', {
+  id: id(),
+  tenantId: tenantId(),
+  lineageId: uuid('lineage_id').notNull(),
+  version: integer('version').notNull(),
+  leaveTypeId: uuid('leave_type_id').notNull().references(() => leaveType.id),
+  companyIds: uuid('company_ids').array().notNull(),
+  priority: integer('priority').notNull(),
+  /** Attendance-format criteria (lib/leave-approval-rules.ts LeaveRuleCriteria): one flat group or {groups:[...]}. */
+  criteria: jsonb('criteria').notNull().default(sql`'{}'::jsonb`),
+  minDays: integer('min_days'),
+  maxDays: integer('max_days'),
+  templateId: uuid('template_id').notNull().references((): AnyPgColumn => leaveApprovalTemplate.id),
+  createdAt: createdAt(),
+  createdBy: uuid('created_by'),
+  supersededAt: timestamp('superseded_at', { withTimezone: true }),
+  supersededBy: uuid('superseded_by'),
+});
+
+/** d2736b4c part 2 (migration 8990) — present once the tenant's assignments were converted to priority rules with a
+ *  routing-neutral replay; `report` is that replay's evidence. */
+export const leaveApprovalRuleCutover = pgTable('leave_approval_rule_cutover', {
+  tenantId: uuid('tenant_id').primaryKey().references(() => tenant.id),
+  convertedAt: timestamp('converted_at', { withTimezone: true }).notNull().defaultNow(),
+  convertedBy: uuid('converted_by'),
+  report: jsonb('report').notNull().default(sql`'{}'::jsonb`),
+});
 
 // 2.1.1 Payroll Policy — Monthly General Settings config (ADR-0064). Stored as `config jsonb` on the row;
 // NULL = today's exact behaviour. The shape + cleanX validation live in core/payroll-policy-config.ts (which
@@ -3516,6 +3554,10 @@ export const employeeStatutoryMy = pgTable(
     // / eis_eligible booleans from it (= category !== 'none') so every downstream reader stays unchanged.
     socsoCategory: text('socso_category').notNull().default('auto'),
     eisCategory: text('eis_category').notNull().default('auto'),
+    // Board f9b437f4 (migration 9210) — the day the worker first entered the PERKESO scheme. Read only by Auto for a
+    // non-citizen: entered before age 55 (and under 60 today) ⇒ First Category, else Second. NULL = not recorded; the
+    // payroll load then estimates it from the employment's Group Join Date (hired_on) and a payroll check lists it.
+    perkesoFirstRegisteredOn: date('perkeso_first_registered_on'),
     // SOCSO & EIS statutory controls (item 5a461b99). subject_to_* gate whether a scheme is contributed at
     // all; employer_bears_* keep the scheme computed + reported in full but fund the EMPLOYEE share from
     // employer cost instead of deducting it from net pay. subject_to_skbbk defaults false for NEW rows
@@ -3797,6 +3839,8 @@ export const companyBankProfile = pgTable(
     // At most one primary per company (partial unique index below). The default account a payment run
     // debits when nothing more specific is chosen.
     maybankPaymentSettings: jsonb('maybank_payment_settings').$type<import('../lib/maybank-payment-settings').MaybankPaymentSettings|null>(),
+    // 6b7f4edf (9030): Alliance BizSmart file settings; only on an alliance_bank account, NULL = not configured.
+    alliancePaymentSettings: jsonb('alliance_payment_settings').$type<import('../lib/alliance-payment-settings').AlliancePaymentSettings|null>(),
     fileContactName: text('file_contact_name'),
     fileContactPhone: text('file_contact_phone'),
     fileStateCode: text('file_state_code'),

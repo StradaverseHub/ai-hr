@@ -13,6 +13,7 @@ import {terasOutcomeRecord} from '../../db/teras-schema';
 import type {SessionContext} from '../../db/client';
 import {hireEmployee,setReportingLine} from '../../core/org';
 import {requestLeave} from '../../packs/leave/service';
+import {bookableWeekdays} from '../helpers/leave-year-days';
 import {todayInKualaLumpur} from '../../lib/hr-date';
 import {ensureAgentPrincipal} from '../../core/agent-principal';
 import {grantMandate,setJobTypeEnablement,setMandateStopSwitch} from '../../core/mandates/mandates';
@@ -40,8 +41,9 @@ beforeEach(async()=>{
  const boss=await login('Fictional Stress Manager','manager');manager=boss.ctx;
  const report=await login('Fictional Stress Applicant','employee');
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:report.employmentId,managerEmploymentId:boss.employmentId,lineType:'administrative',validFrom:'2020-01-01'});
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));
- await requestLeave(report.ctx,{employmentId:report.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:next.toISOString().slice(0,10),endDate:next.toISOString().slice(0,10),durationType:'full_day',reason:'Fictional stress reason'});
+ // The next weekday, or today on the leave year's last weekday: an employee may not apply for next year's (LeaveYearNotOpenError).
+ const [day]=bookableWeekdays(1);
+ await requestLeave(report.ctx,{employmentId:report.employmentId,leaveTypeId:b.annualLeaveTypeId,startDate:day,endDate:day,durationType:'full_day',reason:'Fictional stress reason'});
  principalId=await ensureAgentPrincipal(owner.db,b.tenantId);
  await setJobTypeEnablement(hr,{jobType:JOB,enabled:true,maxValidityDays:60,maxRunsPerDay:1});
 });

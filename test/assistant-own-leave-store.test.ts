@@ -19,6 +19,7 @@ import { prepareOwnLeaveReviewTx, reopenOwnLeaveReviewTx, discardOwnLeaveReviewT
 import { OwnLeaveContentUnavailable } from '../core/assistant-actions/own-leave-content';
 import { hireEmployee } from '../core/org';
 import { requestLeave } from '../core/leave';
+import {bookableWeekdays} from './helpers/leave-year-days';
 import { readOwnLeaveCandidateTx } from '../core/assistant-actions/own-leave-candidate';
 import { lockLeaveDependenciesTx } from '../packs/leave/service';
 import { erasePersonPii } from '../core/pdpa';
@@ -45,10 +46,11 @@ beforeEach(async () => {
   ctx = { ...await entitledCtx(base, ['employee']), userId, personId: subject.personId,
     grants: [{ role: 'employee', companyId: null }] };
   await credit(subject.employmentId);
-  const next = new Date(todayInKualaLumpur() + 'T00:00:00Z');
-  do { next.setUTCDate(next.getUTCDate() + 1); } while ([0, 6].includes(next.getUTCDay()));
+  // Not before today, which the own-leave candidate refuses: the next weekday, or today on the leave year's last weekday,
+  // when the next is next year's and an employee may not apply for it (LeaveYearNotOpenError).
+  const [day] = bookableWeekdays(1, { fromToday: true });
   nomination = { action: 'leave.apply', contractVersion: 1, employmentId: subject.employmentId,
-    leaveTypeId: base.annualLeaveTypeId, date: next.toISOString().slice(0, 10), durationType: 'full_day' };
+    leaveTypeId: base.annualLeaveTypeId, date: day, durationType: 'full_day' };
 });
 
 /** seedBase inserts this exact group-wide role. Supply its explicit scope carrier and prove the

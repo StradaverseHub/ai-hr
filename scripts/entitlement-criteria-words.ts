@@ -20,6 +20,7 @@
  * day it was archived, and a value retired since must still be written out rather than left as its raw id.
  */
 import { readFileSync } from 'node:fs';
+import { fillOrganisationCatalog, ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
 import { and, eq, sql } from 'drizzle-orm';
 import { releasedLabelRows } from '../core/system-label-visibility';
 import type { Tx } from '../db/client';
@@ -51,7 +52,8 @@ export const EVERYONE_TEXT = 'Everyone (no restriction)';
  * An unknown key falls back to the key itself, so a missing string can never throw inside a transaction.
  */
 export function englishCriteriaLabels(messagesJsonPath: string): OrgCriteriaLabels {
-  const m = JSON.parse(readFileSync(messagesJsonPath, 'utf8')) as {
+  // Board 0364a272: fill organisation-name tokens as every catalog reader does.
+  const m = fillOrganisationCatalog(JSON.parse(readFileSync(messagesJsonPath, 'utf8')), ORGANISATION_NAME_DEFAULTS.en) as {
     admin: { leave: { adjustmentsCriteria: Record<string, string> }; profileOptions: { category: Record<string, string> } };
     people: { wizard: { employmentType: Record<string, string> } };
   };

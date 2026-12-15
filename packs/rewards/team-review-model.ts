@@ -4,13 +4,18 @@ import type {RewardRole,RewardStage} from './model';
 
 /** Activity kinds, as the v42 / f156ce40 chips name them. `figures` are recommendation edits; `access` are access and
  *  role-permission changes from the configuration change log. */
-export const REWARD_ACTIVITY_KINDS=['submission','approval','return','override','figures','configuration','access','decision'] as const;
+export const REWARD_ACTIVITY_KINDS=['submission','approval','return','override','figures','configuration','access','decision','transfer'] as const;
 export type RewardActivityKind=typeof REWARD_ACTIVITY_KINDS[number];
 export type RewardActivityFilter={kind?:RewardActivityKind;companyId?:string;businessUnitId?:string;subject?:string;actor?:string;from?:string;to?:string;before?:{at:string;id:string}};
 export type RewardActivityChange={field:string;before:unknown;after:unknown};
 export type RewardActivityRow={id:string;kind:RewardActivityKind;at:string;actorName:string|null;fromStage:string|null;toStage:string|null;action:string|null;
  unitId:string|null;company:string|null;businessUnit:string|null;subjectName:string|null;reason:string|null;changes:RewardActivityChange[];
- config:{area:string;system:boolean;changed:number;lines:{label:string;before:string|null;after:string|null}[]}|null};
+ config:{area:string;system:boolean;changed:number;lines:{label:string;before:string|null;after:string|null}[]}|null;
+ /** 189d139a: a budget transfer step (raised, approved, returned, reversed) with both companies' balances before and after. */
+ transfer?:RewardActivityTransfer|null};
+export type RewardActivityBalance={company:string|null;poolCents:number;usedCents:number;availableCents:number};
+export type RewardActivityTransfer={budget:'salary'|'bonus';plan:'standard'|'h';pool:'merit'|'promotion'|'special'|null;amountCents:number;fromCompany:string|null;toCompany:string|null;
+ balances:{from?:{before?:RewardActivityBalance;after?:RewardActivityBalance};to?:{before?:RewardActivityBalance;after?:RewardActivityBalance}}|null};
 
 /** The seat that signs a decision from a stage (v42 names: bu = Company CEO, bg = BU CEO). */
 export function rewardActivityActorRole(row:Pick<RewardActivityRow,'kind'|'fromStage'>):RewardRole|null{

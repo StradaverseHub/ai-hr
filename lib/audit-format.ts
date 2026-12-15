@@ -70,6 +70,8 @@ const AGGREGATE: Record<string, { label: string; href?: (id: string) => string; 
   employment: { label: 'Employee', href: (id) => `/admin/personnel/${id}`, adminOnly: true },
   person: { label: 'Person' },
   company: { label: 'Company' },
+  // Board 0364a272: System Configuration › Organisation names (core/organisation-names.ts).
+  'organisation-names': { label: 'Organisation names', href: () => '/admin/settings/organisation-names', adminOnly: true },
   department: { label: 'Department' },
   position: { label: 'Position' },
   'cost-center': { label: 'Cost center' },

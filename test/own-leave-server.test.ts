@@ -16,6 +16,7 @@ import {grantAssistant,revokeAssistant} from '../core/assistant-grant';
 import {hireEmployee} from '../core/org';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {bookableWeekdays} from './helpers/leave-year-days';
 let base:Base,uid:string,employee:{employmentId:string;personId:string};
 let preparation:Record<string,unknown>;
 beforeAll(migrateTestDb);afterAll(closeAll);afterEach(()=>vi.unstubAllEnvs());
@@ -26,8 +27,10 @@ beforeEach(async()=>{
  employee=await hireEmployee(adminCtx(base),{person:{fullName:'Fictional Browser Applicant',primaryEmail:randomUUID()+'@fixture.test'},companyId:base.companyId,departmentId:base.deptA,employmentType:'full_time',hiredOn:todayInKualaLumpur()});
  uid=await createAppUser(base.tenantId,employee.personId,'employee');await grantAssistant(adminCtx(base),{appUserId:uid});
  await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:employee.employmentId,leaveTypeId:base.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));
- preparation={operation:'prepare',nomination:{action:'leave.apply',contractVersion:1,employmentId:employee.employmentId,leaveTypeId:base.annualLeaveTypeId,date:next.toISOString().slice(0,10),durationType:'full_day'},selection:{employmentId:employee.employmentId,leaveTypeId:base.annualLeaveTypeId},humanText:{reason:'Fictional private browser reason',employeeRemark:'Fictional private browser remark'}};
+ // Not before today, which the own-leave candidate refuses: the next weekday, or today on the leave year's last weekday,
+ // when the next is next year's and an employee may not apply for it (LeaveYearNotOpenError).
+ const [day]=bookableWeekdays(1,{fromToday:true});
+ preparation={operation:'prepare',nomination:{action:'leave.apply',contractVersion:1,employmentId:employee.employmentId,leaveTypeId:base.annualLeaveTypeId,date:day,durationType:'full_day'},selection:{employmentId:employee.employmentId,leaveTypeId:base.annualLeaveTypeId},humanText:{reason:'Fictional private browser reason',employeeRemark:'Fictional private browser remark'}};
  browser.selected=uid;browser.locale='en';browser.cookies.mockClear();browser.localeRead.mockClear();
  vi.stubEnv('DEV_USER_ID',base.adminUserId);
 });

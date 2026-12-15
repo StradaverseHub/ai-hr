@@ -27,6 +27,7 @@ import { decodeCursor } from '../lib/mobile-api/v2/common';
 import { LEAVE_REQUESTS_CURSOR, LeaveRequestsCursor } from '../lib/mobile-api/v2/leave';
 import { AuthRequiredError } from '../lib/auth-errors';
 import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';
+import { stampedHrDay } from './helpers/database-hr-day';
 import { adminCtx, closeAll, createAppUser, harnessSnapshot, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
 let caller: SessionContext;
@@ -43,8 +44,8 @@ let base: Base;
 // The nearest Monday at least 8 days out, and nothing below books past it by more than 18 days. The flat
 // future-leave-year gate (core/leave.ts) refuses an employee's next-year dates, so the frame keeps every booked
 // date in the leave year the application is judged in: APPLY_ON is TODAY, or 1 January when the span would
-// cross 31 December (test/helpers/leave-booking-frame.ts). TODAY stays the real HR day — the day the database
-// stamps (appliedOn) and the route handlers judge against.
+// cross 31 December (test/helpers/leave-booking-frame.ts). TODAY stays the real HR day — the day the route
+// handlers judge against. appliedOn is the day PostgreSQL stamped (created_at), read back from PostgreSQL.
 const { today: TODAY, applyOn: APPLY_ON, monday: MON } = leaveBookingFrame({ leadDays: 8, lastOffset: 18 });
 const week = (n: number) => ({ start: addDays(MON, 7 * n), end: addDays(MON, 7 * n + 4) });
 const URL0 = 'https://hr.example.com/api/mobile/v2/leave/requests';
@@ -170,7 +171,10 @@ describe('detail', () => {
     caller = employee.ctx;
     const a = await get('/' + approved);
     expect(a.body.outcome).toBe('found');
-    expect(a.body.request).toMatchObject({ id: approved, status: 'approved', displayStatus: 'approved', startDate: week(0).start, endDate: week(0).end, days: 5, appliedOn: TODAY });
+    // appliedOn is the Kuala Lumpur day of leave_request.created_at (now() at submit), converted by PostgreSQL:
+    // a day captured in Node at module load is a day behind it when the case runs over Kuala Lumpur midnight.
+    const appliedOn = await stampedHrDay(sql`select created_at from leave_request where id = ${approved}::uuid`);
+    expect(a.body.request).toMatchObject({ id: approved, status: 'approved', displayStatus: 'approved', startDate: week(0).start, endDate: week(0).end, days: 5, appliedOn });
     expect(a.body.request.approvals).toEqual([
       { level: 1, kindLabel: expect.any(String), status: 'approved', names: ['Marcus Manager'], decidedAt: expect.any(String) },
       { level: 2, kindLabel: expect.any(String), status: 'approved', names: ['Hana HR'], decidedAt: expect.any(String) },

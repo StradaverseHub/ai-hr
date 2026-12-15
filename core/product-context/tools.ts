@@ -20,7 +20,7 @@ import {ACTION_PURPOSE,SUGGESTABLE_ACTIONS,actionCatalogueFor,type SuggestableAc
 import {approvalQueueFor} from './approval-queue';
 import {companySetup,CompanySetupRefused} from './company-setup';
 import {terasCapabilitiesFor} from '../explainers/capabilities';
-import en from '../../messages/en.json';import ms from '../../messages/ms.json';import zh from '../../messages/zh.json';import vi from '../../messages/vi.json';import ta from '../../messages/ta.json';import th from '../../messages/th.json';
+import en from '../../i18n/filled/en';import ms from '../../i18n/filled/ms';import zh from '../../i18n/filled/zh';import vi from '../../i18n/filled/vi';import ta from '../../i18n/filled/ta';import th from '../../i18n/filled/th';
 const NAV_LABELS:Readonly<Record<string,Record<string,string>>>={en:en.nav,ms:ms.nav,zh:zh.nav,vi:vi.nav,ta:ta.nav,th:th.nav};
 /** A destination's label in the person's locale, as product_destinations gives it. */
 export const destinationLabel=(labelKey:string,locale?:string)=>(NAV_LABELS[locale??'en']??NAV_LABELS.en)[labelKey]??NAV_LABELS.en[labelKey]??labelKey;

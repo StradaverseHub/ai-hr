@@ -28,6 +28,7 @@ import {todayInKualaLumpur} from '../lib/hr-date';
 import {closeAll,createAppUser,entitledCtx,owner,seedBase,setModule} from './harness';
 import {buildRewardDeskV42Fixture,type RewardDeskFixture} from './helpers/reward-desk-v42-fixture';
 import {defaultPolicy} from '../packs/rewards/model';
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
 
 let f:RewardDeskFixture,gr:SessionContext,cycleId:string;
 const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
@@ -127,6 +128,8 @@ describe('scope grants',()=>{
   const hr=await employee('Fictional company B HR Admin',f.units.B.companyId);
   await owner.db.insert(schema.roleAssignment).values({tenantId:f.b.tenantId,appUserId:hr.userId,companyId:f.units.B.companyId,role:'hr_admin'});
   const hrCtx:SessionContext={...hr.ctx,roles:['employee','hr_admin'],grants:[{role:'employee',companyId:null},{role:'hr_admin',companyId:f.units.B.companyId}]};
+  // Board 6b85f06a (9010): the company HR Admin acts as the HR Admin (Rewards) for company B that the carry-over keeps.
+  await keepCarriedRewardsAdmin(hrCtx);
   const pbp=await employee('Fictional PBP partner');
   expect(await code(saveRewardAccessUser(hrCtx,scopeInput({userId:pbp.userId,role:'pbp',companyIds:[f.units.A.companyId]})))).toBe('forbidden');
   expect(await code(saveRewardAccessUser(hrCtx,scopeInput({userId:pbp.userId,role:'pbp',wholeGroup:true})))).toBe('forbidden');

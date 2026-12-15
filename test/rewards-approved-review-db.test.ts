@@ -4,7 +4,7 @@ import {hireEmployee,setEmploymentGrade} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {createBatch,rewardPayrollProvenance} from '../packs/payroll/service';
 import {createApprovedRewardUnit as createRewardUnit,setupCompanyStructureFixture} from './rewards-setup-fixture';
-import {beforeAll,beforeEach,afterAll,describe,it,expect} from 'vitest';
+import {beforeAll,beforeEach,afterAll,afterEach,describe,it,expect} from 'vitest';
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext} from '../db/client';
@@ -18,8 +18,13 @@ import {emptyFacts,emptyRecommendation} from '../packs/rewards/model';
 import {generateRewardAdvisor,saveRewardAdvisorSettings} from '../packs/rewards/advisor';
 import {defaultAdvisorSettings} from '../packs/rewards/advisor-model';
 import {rewardRulesForReview} from '../packs/rewards/applied-rules';
-import {todayInKualaLumpur} from '../lib/hr-date';
-const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
+import {keepCarriedRewardsAdmin} from './helpers/rewards-owner';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
+// One database HR day per case (test/helpers/database-hr-day.ts): SQL judges a one-day personal page grant and dated
+// seats against its own Kuala Lumpur day, so the case's day is the database's and no case runs over its midnight.
+const hrDay=createDatabaseHrDay({pinNode:false,longestCaseMs:120_000});
+let today:string,year:number;
+beforeEach(async context=>{today=await hrDay.pin(context);year=Number(today.slice(0,4));},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 /** Same installed-ownership projector as restricted-owner-release-upgrade, always rolled back here.
  * Only migrator-owned objects move; purpose-owned definers and their exact ACLs stay intact. */
 const HISTORY_INSTALLED_OWNERSHIP=`DO $project$
@@ -224,10 +229,11 @@ describe('approved Rewards review SQL custody',()=>{
   const [authority]=await withTenant(doer,tx=>tx.execute<{rewards:boolean;hr:boolean}>(sql`select app.reward_setup_allowed(${co.id}::uuid,'manage') as rewards,app.reward_admin(${co.id}::uuid) as hr`));expect(authority).toEqual({rewards:true,hr:false});
   const uploadedId=await createUploadedRewards(doer,{companyId:co.id,businessUnitId:bu.id,cycleId:existing.cycleId,year,snapshotDate:today,reason:'External company awards prepared outside general plans'});
   const actors:Partial<Record<'bg'|'ctro'|'ec'|'payroll',SessionContext>>={};
-  for(const role of ['bg','ctro','ec','payroll'] as const){const [p]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Fictional uploaded '+role,primaryEmail:randomUUID()+'@fixture.test'}).returning();const login=await createAppUser(b.tenantId,p.id,role==='payroll'?'hr_admin':'employee');actors[role]={...gr,userId:login,personId:p.id,roles:[role==='payroll'?'hr_admin':'employee'],grants:[{role:role==='payroll'?'hr_admin':'employee',companyId:null}]};await owner.db.insert(schema.rewardMember).values({tenantId:b.tenantId,unitId:uploadedId,userId:login,role});}
+  for(const role of ['bg','ctro','ec','payroll'] as const){const [p]=await owner.db.insert(schema.person).values({tenantId:b.tenantId,fullName:'Fictional uploaded '+role,primaryEmail:randomUUID()+'@fixture.test'}).returning();const login=await createAppUser(b.tenantId,p.id,role==='payroll'?'hr_admin':'employee');actors[role]={...gr,userId:login,personId:p.id,roles:[role==='payroll'?'hr_admin':'employee'],grants:[{role:role==='payroll'?'hr_admin':'employee',companyId:null}]};await owner.db.insert(schema.rewardMember).values({tenantId:b.tenantId,unitId:uploadedId,userId:login,role});if(role==='payroll')await keepCarriedRewardsAdmin(actors[role]!);}
   await owner.db.insert(schema.rewardMember).values([{tenantId:b.tenantId,unitId:uploadedId,userId:buUser,role:'bu'},{tenantId:b.tenantId,unitId:uploadedId,userId:checker.userId!,role:'gr'}]);
   const selfLogin=await createAppUser(b.tenantId,subject.personId,'hr_admin');
   const selfPayroll={...gr,userId:selfLogin,personId:subject.personId,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]} satisfies SessionContext;
+  await keepCarriedRewardsAdmin(selfPayroll);
   await owner.db.insert(schema.rewardMember).values([{tenantId:b.tenantId,unitId:uploadedId,userId:selfLogin,role:'payroll'},{tenantId:b.tenantId,unitId:uploadedId,userId:gr.userId!,role:'gr'},{tenantId:b.tenantId,unitId:uploadedId,userId:gr.userId!,role:'payroll'}]);
   await expect(getRewardUnit(buCtx,uploadedId)).rejects.toThrow(/independent/);
   const award={employmentId:subject.employmentId,incrementType:'merit' as const,incrementBp:1000,newBasicCents:550000,newGrade:null,bonusCents:10000,lumpCents:0,remarks:'Fictional checked external award'};

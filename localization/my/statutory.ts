@@ -23,6 +23,8 @@ import { company,companyStatutoryMy, domainEvent, employeeStatutoryMy, employeeT
 import { CHILD_RELIEF_CATEGORY_KEYS, DEFAULT_MY_STATUTORY, type HrdfStatus } from './statutory-tables';
 import { MY_STATES } from './holidays';
 import { customHolderGaps, IncompleteCustomHolderError } from '../../lib/custom-holder';
+import { todayInKualaLumpur } from '../../lib/hr-date';
+import { isCalendarDate } from '../../lib/calendar-date';
 import type { EpfMode } from './payroll';
 import { InvalidEpfElectionError, resolveEpfElection } from './epf-election';
 
@@ -40,6 +42,24 @@ export class InvalidICError extends Error {
  *  r393 (685d2380 step 3b) — the class moved with the rule it reports to ./epf-election.ts; re-exported
  *  here so every existing importer keeps working. */
 export { InvalidEpfElectionError };
+
+/** Board f9b437f4 — "Date first registered with PERKESO" is not a real calendar day, or is after today (Kuala Lumpur). */
+export class InvalidPerkesoRegistrationDateError extends Error {
+  constructor() {
+    super('Date first registered with PERKESO must be a real date, no later than today');
+    this.name = 'InvalidPerkesoRegistrationDateError';
+  }
+}
+
+/** Board f9b437f4 — the stored form of "Date first registered with PERKESO": undefined = not sent (the full-row
+ *  setter keeps the stored value), blank or null = clear it, otherwise a real calendar day no later than today. */
+export function readPerkesoRegistrationDateMY(value: string | null | undefined, today: string = todayInKualaLumpur()): string | null | undefined {
+  if (value === undefined) return undefined;
+  const day = (value ?? '').trim();
+  if (!day) return null;
+  if (!isCalendarDate(day) || day > today) throw new InvalidPerkesoRegistrationDateError();
+  return day;
+}
 
 /** 1.2.4 Zakat — an invalid zakat election (bad state, method, or a missing required amount). */
 export class InvalidZakatSetupError extends Error {
@@ -175,6 +195,10 @@ export type StatutoryInput = {
    *  !== 'none') so a caller can send EITHER the category OR the boolean and stay consistent. */
   socsoCategory?: SocsoCategory | string | null;
   eisCategory?: EisCategory | string | null;
+  /** Board f9b437f4 — "Date first registered with PERKESO" (yyyy-mm-dd). Read only by Auto for a non-citizen (the age
+   *  on this date picks the SOCSO category). UNDEFINED KEEPS THE STORED VALUE (this setter is a full-row overwrite, and
+   *  most callers have no such field); null or blank clears it. A date after today is refused. */
+  perkesoFirstRegisteredOn?: string | null;
   /** SOCSO & EIS statutory controls (item 5a461b99). `subjectToSocso`/`subjectToSkbbk` gate whether that
    *  scheme is contributed at all (unchecked ⇒ zero). `employerBears*` keep the scheme computed + reported in
    *  full but fund the employee's share from employer cost instead of deducting it from net (payroll wiring). */
@@ -256,6 +280,8 @@ function normalizeStatutoryInputMY(p:StatutoryInput){
   const eisCategory: EisCategory = eisCatRaw ?? ((p.eisEligible ?? true) ? 'auto' : 'none');
   const subjectToSocso = socsoCategory !== 'none';
   const eisEligible = eisCategory !== 'none';
+  // Board f9b437f4 — undefined (not sent) is resolved to the stored value by the preparers below.
+  const perkesoFirstRegisteredOn = readPerkesoRegistrationDateMY(p.perkesoFirstRegisteredOn);
   const values = {
     icNumber,
     epfNumber: p.epfNumber ?? null,
@@ -268,6 +294,7 @@ function normalizeStatutoryInputMY(p:StatutoryInput){
     eisEligible,
     socsoCategory,
     eisCategory,
+    perkesoFirstRegisteredOn: perkesoFirstRegisteredOn ?? null,
     // SOCSO & EIS statutory controls (item 5a461b99). Defaults preserve existing behaviour: subject_to_socso
     // on, employer_bears_* off. subject_to_skbbk defaults to false (reporter-approved for new employees;
     // migration 0198 backfilled pre-existing rows to true) — but on the setter path we default an
@@ -308,10 +335,10 @@ function normalizeStatutoryInputMY(p:StatutoryInput){
     zakatEffectiveFrom: zakat.zakatEffectiveFrom,
     zakatEffectiveTo: zakat.zakatEffectiveTo,
   };
-  return {values,epf,zakat};
+  return {values,epf,zakat,keepPerkesoFirstRegisteredOn:perkesoFirstRegisteredOn===undefined};
 }
 async function prepareStatutoryProfileMYTx(tx:Tx,p:StatutoryInput,normalized=normalizeStatutoryInputMY(p)){
-  const {values,epf,zakat}=normalized;
+  const {values,epf,zakat,keepPerkesoFirstRegisteredOn}=normalized;
     const [existing] = await tx
       .select({
         id: employeeStatutoryMy.id,
@@ -329,6 +356,10 @@ async function prepareStatutoryProfileMYTx(tx:Tx,p:StatutoryInput,normalized=nor
         employerBearsEis: employeeStatutoryMy.employerBearsEis,
         employerBearsSkbbk: employeeStatutoryMy.employerBearsSkbbk,
         employerBearsEpf: employeeStatutoryMy.employerBearsEpf,
+        // Board f9b437f4 — both pick the Auto SOCSO category (and citizenship the EPF rule and EIS), so a change to
+        // either marks the processed runs it makes stale; the entry date is also kept when a caller does not send it.
+        epfCitizenship: employeeStatutoryMy.epfCitizenship,
+        perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
         // Item 70b14723 — the EPF election's BEFORE side. Read here (not derived, not guessed) so the event
         // below can carry a before/after for the mode, the rates and the typed amounts together.
         epfMode: employeeStatutoryMy.epfMode,
@@ -361,6 +392,8 @@ async function prepareStatutoryProfileMYTx(tx:Tx,p:StatutoryInput,normalized=nor
     if(p.taxCircumstance!==undefined && existing && (p.expectedApplicabilityEpoch!==undefined ? p.expectedApplicabilityEpoch!==existing.taxApplicabilityEpoch : existing.taxApplicabilityEpoch!==0))throw new TaxSelectionError('stale_context');
     const circumstance = writeTaxCircumstance({key:p.taxCircumstance,category:p.taxCategory,beforeKey:existing?.taxCircumstance,beforeCategory:existing?.taxCategory,epoch:existing?.taxApplicabilityEpoch});
     Object.assign(values,circumstance);
+    // Board f9b437f4 — a caller that did not send the PERKESO entry date keeps the stored one.
+    if(keepPerkesoFirstRegisteredOn&&existing)values.perkesoFirstRegisteredOn=existing.perkesoFirstRegisteredOn;
     return {values,epf,zakat,existing};
 }
 /** prepareStatutoryProfileMYTx for a person known to have no statutory row yet (the employee import's set path,
@@ -465,6 +498,8 @@ export function statutoryProfileEventPayloadMY(personId: string, {values, epf, z
                 // Item 0d9bb2da — EPF employer-bears before/after so a compliance auditor can reconstruct
                 // who toggled it and when, from the event log alone.
                 employerBearsEpf: existing.employerBearsEpf,
+                // Board f9b437f4 — the PERKESO entry date that picks a non-citizen's Auto category.
+                perkesoFirstRegisteredOn: existing.perkesoFirstRegisteredOn,
               }
             : null,
           after: {
@@ -477,6 +512,7 @@ export function statutoryProfileEventPayloadMY(personId: string, {values, epf, z
             employerBearsEis: values.employerBearsEis,
             employerBearsSkbbk: values.employerBearsSkbbk,
             employerBearsEpf: values.employerBearsEpf,
+            perkesoFirstRegisteredOn: values.perkesoFirstRegisteredOn,
           },
         },
   };
@@ -506,10 +542,11 @@ async function finishStatutoryProfileWriteMYTx(tx:Tx,ctx:SessionContext,p:Statut
     return { id,eventId };
 }
 
-/** 3244584c — the statutory-profile columns the payroll engine reads (read on the `existing` projection). */
-const STATUTORY_RECALC_FIELDS_MY = ['subjectToSocso','socsoCategory','eisCategory','eisEligible','subjectToSkbbk',
+/** 3244584c — the statutory-profile columns the payroll engine reads (read on the `existing` projection). Board f9b437f4
+ *  adds the EPF citizenship status (EPF rule, EIS and the Auto SOCSO category) and the PERKESO entry date. */
+export const STATUTORY_RECALC_FIELDS_MY = ['subjectToSocso','socsoCategory','eisCategory','eisEligible','subjectToSkbbk',
   'employerBearsSocso','employerBearsEis','employerBearsSkbbk','employerBearsEpf','epfMode','epfEmployeeRate',
-  'epfEmployerRate','epfEmployeeAmount','epfEmployerAmount'] as const;
+  'epfEmployerRate','epfEmployeeAmount','epfEmployerAmount','epfCitizenship','perkesoFirstRegisteredOn'] as const;
 /** 124a979e — every Zakat election column (the approved plan: any Zakat column change flags the employee). */
 const ZAKAT_RECALC_FIELDS_MY = ['zakatActive','zakatState','zakatMethod','zakatPercent','zakatFixed',
   'zakatEffectiveFrom','zakatEffectiveTo'] as const;

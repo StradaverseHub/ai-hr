@@ -20,7 +20,7 @@ export default async function MergeLoginsPage({searchParams}:{searchParams:Promi
  const s=await requireGroupAdministration(),sp=await searchParams,t=await getTranslations('admin.users.duplicates'),users=await getTranslations('admin.users');
  const tab=sp.tab==='email'?'email':'identity',back=`/admin/users/duplicates/${tab}`;
  const group=isGroupDigest(sp.group)?await readLoginDuplicateGroup(s,sp.group):null;
- const shell=(body:ReactNode)=><div className="mx-auto w-full space-y-6"><SecurityPageHeader title={t('mergeTitle')}/>
+ const shell=(body:ReactNode)=><div className="mx-auto w-full space-y-6"><SecurityPageHeader title={t('mergeTitle')} back={{href:back,label:t('backToTab')}}/>
   {sp.error&&<div role="alert"><ErrorBanner message={sp.error}/></div>}{body}</div>;
  if(!group)return shell(<Card className="space-y-3 p-5"><p className="text-sm">{t('groupGone')}</p><Link href={back} className="text-sm text-primary underline">{t('backToTab')}</Link></Card>);
  const requested=sp.master&&UUID.test(sp.master)?sp.master.toLowerCase():null;

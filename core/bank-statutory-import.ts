@@ -201,6 +201,8 @@ export async function applyBankStatutoryPatchTx(tx:Tx,ctx:SessionContext,subject
    // The full-row setter also writes these; carried from the locked row exactly as the EPF card does.
    taxNumber:row.taxNumber??undefined,taxCategory:row.taxCategory??1,numChildren:row.numChildren??0,isResident:row.isResident??true,
    socsoCategory:m.socso_category||'auto',eisCategory:m.eis_category==='none'?'none':'auto',
+   // Board f9b437f4 — only when this file (or a revert) names it; otherwise the setter keeps the stored date.
+   ...('perkeso_first_registered_on' in patch?{perkesoFirstRegisteredOn:nullable(m.perkeso_first_registered_on)}:{}),
    subjectToSkbbk:yes(m.subject_to_skbbk),employerBearsSocso:yes(m.employer_bears_socso),employerBearsEis:yes(m.employer_bears_eis),employerBearsSkbbk:yes(m.employer_bears_skbbk),employerBearsEpf:yes(m.employer_bears_epf),
    epfCitizenship:(['citizen','pr','non_citizen'].includes(m.epf_citizenship)?m.epf_citizenship:'citizen') as 'citizen'|'pr'|'non_citizen',
    ...retainLegacyTotalTopup(mapEpfUiMode(m.epf_category||'auto',m.epf_employee_rate||null,m.epf_employer_rate||null,m.epf_employee_amount||null,m.epf_employer_amount||null,m.epf_manual_reason||null),row),

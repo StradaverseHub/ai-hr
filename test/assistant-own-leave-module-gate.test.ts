@@ -16,6 +16,7 @@ import {prepareOwnLeaveReviewTx,reopenOwnLeaveReviewTx,confirmOwnLeaveReview,lis
 import {OwnLeaveContentUnavailable} from '../core/assistant-actions/own-leave-content';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
+import {bookableWeekdays} from './helpers/leave-year-days';
 let b:Base,ctx:SessionContext,nomination:{action:'leave.apply';contractVersion:1;employmentId:string;leaveTypeId:string;date:string;durationType:'full_day'};
 const human={reason:'Fictional leave module control',employeeRemark:'Human-selected exact text'};
 beforeAll(migrateTestDb);afterAll(closeAll);afterEach(()=>vi.unstubAllEnvs());
@@ -26,8 +27,10 @@ beforeEach(async()=>{
  const userId=await createAppUser(b.tenantId,employee.personId,'employee');await grantAssistant(adminCtx(b),{appUserId:userId});
  ctx={...await entitledCtx(b,['employee']),userId,personId:employee.personId,roles:['employee'],grants:[{role:'employee',companyId:null}]};
  await owner.db.insert(s.leaveLedger).values({tenantId:b.tenantId,employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,entryType:'accrual',days:'10',effectiveOn:todayInKualaLumpur()});
- const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));
- nomination={action:'leave.apply',contractVersion:1,employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,date:next.toISOString().slice(0,10),durationType:'full_day'};
+ // Not before today, which the own-leave candidate refuses: the next weekday, or today on the leave year's last weekday,
+ // when the next is next year's and an employee may not apply for it (LeaveYearNotOpenError).
+ const [day]=bookableWeekdays(1,{fromToday:true});
+ nomination={action:'leave.apply',contractVersion:1,employmentId:employee.employmentId,leaveTypeId:b.annualLeaveTypeId,date:day,durationType:'full_day'};
 });
 const selection=()=>({employmentId:nomination.employmentId,leaveTypeId:nomination.leaveTypeId});
 const prepare=()=>withTenant(ctx,tx=>prepareOwnLeaveReviewTx(tx,ctx,nomination,selection(),human,'en'));

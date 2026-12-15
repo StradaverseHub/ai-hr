@@ -66,6 +66,8 @@ const SYSTEM_SETTINGS_CHILD_HREFS = [
   // (lib/navigation/people-settings.ts, pinned below). DECLARED here, for the reason above.
   '/admin/settings/people',
   '/admin/settings/dashboard',
+  // Board 0364a272 — Organisation names: the names of the organisation levels and their heads. DECLARED here.
+  '/admin/settings/organisation-names',
   '/admin/system-settings/approval-delegation',
   // 4509d2b8 — moved out of the Attendance settings node (packs/attendance/index.ts). It is company-wide
   // setup, not attendance config: one holiday list, read by leave, attendance and payroll alike.

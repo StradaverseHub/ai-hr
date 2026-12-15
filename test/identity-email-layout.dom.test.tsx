@@ -8,6 +8,9 @@ vi.mock('next/font/local',()=>({default:()=>({variable:'fixture-schibsted-font'}
 vi.mock('next/headers',()=>({headers:async()=>new Headers({'x-pathname':m.pathname}),cookies:async()=>({get:()=>undefined})}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>'en'}));
 vi.mock('../lib/session',()=>({getSession:m.session}));
+// Board 0364a272: organisation names come from the request-memoised session (React cache in production); this fixture's
+// getSession is a bare mock, so the names reader answers the defaults instead of counting as a second session read.
+vi.mock('../app/organisation-names-display',async()=>({organisationNamesForDisplay:async()=>(await import('../lib/organisation-names')).EMPTY_ORGANISATION_NAMES}));
 vi.mock('../lib/identity/email-settings',()=>({canConfigureIdentityEmail:m.operator}));
 vi.mock('../lib/viewer',()=>({viewerIdentity:async()=>({name:'Fixture',employeeCode:null,employed:false})}));
 vi.mock('../lib/principals',()=>({listPrincipals:async()=>[]}));

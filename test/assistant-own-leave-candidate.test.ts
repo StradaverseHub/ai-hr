@@ -7,6 +7,7 @@ import { readOwnLeaveActorTx } from '../core/assistant-actions/own-leave-actor';
 import { grantAssistant, revokeAssistant } from '../core/assistant-grant';
 import { hireEmployee } from '../core/org';
 import { previewLeaveDeduction, requestLeave } from '../packs/leave/service';
+import { bookableWeekdays } from './helpers/leave-year-days';
 import { setAttendancePolicy } from '../packs/attendance/service';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, createAppUser, entitledCtx, migrateTestDb, owner,
@@ -210,7 +211,9 @@ describe('own-leave read-only candidate', () => {
   });
 
   it('uses pending-aware availability while preserving the legacy raw-ledger preview', async () => {
-    const otherDate = todayInKualaLumpur(new Date(Date.now() + 4 * 86_400_000));
+    // Another request of the applicant's, hired today: a weekday from today in today's leave year other than `date` (an
+    // employee may not apply for next year's, LeaveYearNotOpenError).
+    const [otherDate] = bookableWeekdays(1, { fromToday: true, except: [date] });
     await requestLeave(ctx, { employmentId, leaveTypeId: base.annualLeaveTypeId,
       startDate: otherDate, endDate: otherDate, today: todayInKualaLumpur() });
     const args = { employmentId, leaveTypeId: base.annualLeaveTypeId, startDate: date, endDate: date };

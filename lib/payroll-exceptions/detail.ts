@@ -120,6 +120,17 @@ export function findingDetail(checkId: string, rawFacts: Readonly<Record<string,
     }
     case 'hypothesis':
       return { key: 'detail.hypothesis', money: {}, numbers: {} };
+    // Board f9b437f4 — the age the payroll worked out on the estimated entry date, and the category it chose.
+    case 'socso-entry-date-estimated': {
+      const age = num(facts.entryAge);
+      const category = num(facts.socsoCategory);
+      return age !== null && (category === 1 || category === 2)
+        ? { key: `detail.socsoEntryDateEstimated.category${category}`, money: {}, numbers: { age } } : GENERIC;
+    }
+    case 'socso-entry-age-unknown':
+      return { key: 'detail.socsoEntryAgeUnknown', money: {}, numbers: {} };
+    case 'citizenship-nationality-mismatch':
+      return { key: 'detail.citizenshipNationalityMismatch', money: {}, numbers: {} };
     default:
       return GENERIC;
   }
@@ -131,4 +142,6 @@ export const DETAIL_KEYS: readonly string[] = Object.freeze([
   'detail.missingBankProfile.generic', 'detail.missingBankProfile.paymentMethodNotSet', 'detail.missingBankProfile.bankDetailsMissing',
   'detail.missingTaxProfile.withTax', 'detail.missingTaxProfile.noTax', 'detail.payWithoutAttendance', 'detail.prorationMismatch',
   'detail.duplicateEmploymentPay', 'detail.netSwing', 'detail.netSwingExplained', 'detail.componentAppeared', 'detail.componentVanished', 'detail.hypothesis',
+  'detail.socsoEntryDateEstimated.category1', 'detail.socsoEntryDateEstimated.category2', 'detail.socsoEntryAgeUnknown',
+  'detail.citizenshipNationalityMismatch',
 ]);

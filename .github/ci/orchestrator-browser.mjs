@@ -11,6 +11,7 @@ import {hostHealth} from './host-health.mjs';
 import {CI_EXECUTION} from './manifest.mjs';
 import {capturePostgresEvidence, validatePostgresEvidence, postgresProfileFromEnv} from './postgres-evidence.mjs';
 import {admittedBuildNodeOptions} from './build-heap.mjs';
+import { readFilledCatalog } from '../../scripts/organisation-names/filled-catalog.mjs';
 
 const base = 'http://127.0.0.1:3174';
 const tenant = '11111111-1111-1111-1111-111111111111';
@@ -177,7 +178,7 @@ async function main() {
     assert.equal((await fetch(base + '/', {redirect: 'manual'})).status, 401, 'The real demo gate must remain active');
     const require = createRequire(join(process.cwd(), 'package.json'));
     const {chromium} = require('playwright'); browser = await chromium.launch({headless: true});
-    const catalogues = Object.fromEntries(locales.map(locale => [locale, JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8')).controlTower.orchestrator]));
+    const catalogues = Object.fromEntries(locales.map(locale => [locale, readFilledCatalog(`messages/${locale}.json`).controlTower.orchestrator]));
     const login = async actor => {
       const context = await browser.newContext({httpCredentials: {username: 'ci', password: gate}, locale: 'en-US'});
       const page = await context.newPage(); page.setDefaultTimeout(15_000);
@@ -260,7 +261,7 @@ async function main() {
     } finally { await context.close(); }
     // ADR-0151 §4.6c: the outcome view beside the process assessment, on fictional rows, per administrator scope.
     psql(outcomeFixtureSql(second));
-    const messages = Object.fromEntries(locales.map(locale => [locale, JSON.parse(readFileSync(`messages/${locale}.json`, 'utf8'))]));
+    const messages = Object.fromEntries(locales.map(locale => [locale, readFilledCatalog(`messages/${locale}.json`)]));
     for (const [key, expected] of Object.entries(OUTCOME_EXPECTED)) {
       const {context, page} = await login(second.actors.find(row => row.key === key));
       try {

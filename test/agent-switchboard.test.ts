@@ -82,15 +82,16 @@ describe('the write re-states the policy rather than leaning on it', () => {
     // `settingValueType`. Versioned ESS field visibility and named routing use bounded object shapes,
     // each validated by its canonical predicate and admitted ONLY for its exact key. The malformed/extra-key/version/
     // duplicate-field matrix lives in personnel-ess-contract.test.ts; arbitrary objects remain refused.
+    // Board 0364a272 adds the Organisation names value, admitted only for its key through its canonical predicate.
     expect(c, 'and the declared value type').toContain('settingValueType(p.value) !== entry.valueType');
     expect(c, 'JSON is limited to lists and the canonical bounded ESS policy').toContain(
-      "return Array.isArray(v)||isProfileEditPolicyValue(v)||isProfileVisibilityPolicyValue(v)||isProfileRoutingPolicy(v) ? 'json' : typeof v;",
+      "return Array.isArray(v)||isProfileEditPolicyValue(v)||isProfileVisibilityPolicyValue(v)||isProfileRoutingPolicy(v)||isOrganisationNamesSetting(v) ? 'json' : typeof v;",
     );
     expect(c, 'the object predicate comes from its canonical owner').toContain(
       "import {isProfileEditPolicyValue,isProfileVisibilityPolicyValue,type ProfileEditPolicyValue,type ProfileVisibilityPolicyValue} from '../lib/profile-edit-policy-value'",
     );
     expect(c, 'an object is refused outside the exact ESS key or without the bounded predicate').toContain(
-      "if(p.value!==null&&typeof p.value==='object'&&!Array.isArray(p.value)&&!(p.key==='ess.profile_change_fields'&&(isProfileEditPolicyValue(p.value)||isProfileVisibilityPolicyValue(p.value))||p.key===PROFILE_ROUTING_KEY&&isProfileRoutingPolicy(p.value)))throw new TenantSettingError('wrong_type');",
+      "if(p.value!==null&&typeof p.value==='object'&&!Array.isArray(p.value)&&!(p.key==='ess.profile_change_fields'&&(isProfileEditPolicyValue(p.value)||isProfileVisibilityPolicyValue(p.value))||p.key===PROFILE_ROUTING_KEY&&isProfileRoutingPolicy(p.value)||p.key===ORGANISATION_NAMES_KEY&&isOrganisationNamesSetting(p.value)))throw new TenantSettingError('wrong_type');",
     );
   });
 

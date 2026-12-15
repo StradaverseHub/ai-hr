@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {openNativePersonnelFilter} from './navigation-browser-capture.ts';
 import {PERSONNEL_PRIVATE_SEARCH_SELECTOR} from './navigation-protocol.ts';
+import { readFilledCatalog } from '../organisation-names/filled-catalog.mjs';
 
 const budgetMs=90_000;
 const code=person=>'PERF'+String(person.index).padStart(4,'0');
 const profile=person=>'/admin/personnel/'+person.employmentId;
-const messages=JSON.parse(readFileSync(new URL('../../messages/en.json',import.meta.url),'utf8'));
+const messages=readFilledCatalog(new URL('../../messages/en.json',import.meta.url));
 const listSearch=page=>page.locator('main button[data-tour="people-search"]');
 const listPath='/admin/personnel';
 const searchPath=listPath+'/search';

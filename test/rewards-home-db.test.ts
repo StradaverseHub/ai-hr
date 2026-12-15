@@ -18,7 +18,7 @@ import {decideRewardUnit,getRewardUnit,listRewardReviewStatus,saveRewardEntry} f
 import {rewardHome} from '../packs/rewards/home';
 import {rewardHomeDue,type RewardHome} from '../packs/rewards/home-model';
 import {defaultPolicy,emptyFacts,type RewardRole} from '../packs/rewards/model';
-import {todayInKualaLumpur} from '../lib/hr-date';
+import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {addHrDays} from '../lib/today/audience';
 import {createApprovedRewardUnit} from './rewards-setup-fixture';
 import {configureRewardFixture,refreshRewardFixtureBudget} from './rewards-governance-fixture';
@@ -26,7 +26,10 @@ import {setRewardMember} from './rewards-access-fixture';
 import {migrateRewardMembershipFixture} from './rewards-shared-policy-fixture';
 import {closeAll,createAppUser,entitledCtx,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
-const today=todayInKualaLumpur(),year=Number(today.slice(0,4));
+// One HR day for the shared fixture and every read of it, from the HR date owner (test/helpers/pinned-hr-day.ts): Home
+// reads todayInKualaLumpur() when called, so a day captured at module load is a day behind it after Kuala Lumpur midnight.
+const hrDay=createPinnedHrDay();
+let today:string,year:number;
 const reason='Fictional reviewed recommendations for the Home test';
 type Key='A'|'B'|'C'|'D';
 type Persona='ceoA'|'ceoB'|'ceoC'|'ceoD'|'buCeo'|'buCeo2'|'gr'|'ctro'|'ec'|'pbp'|'payroll';
@@ -37,6 +40,7 @@ const who={} as Record<Persona,SessionContext>;
 let allCompanies:string[]=[];
 
 beforeAll(async()=>{
+ today=hrDay.pin();year=Number(today.slice(0,4));
  await migrateRewardMembershipFixture();
  await resetDb();b=await seedBase();await setModule(b.tenantId,'rewards','active');
  admin=await entitledCtx(b);
@@ -120,7 +124,7 @@ beforeAll(async()=>{
    buDue:addHrDays(today,5),returnedDue:addHrDays(today,-3),bgDue:addHrDays(today,1),grDue:today,ctroDue:addHrDays(today,10),ecDue:addHrDays(today,15),payrollDue:addHrDays(today,20)});
  }
 },600_000);
-afterAll(closeAll);
+afterAll(async()=>{hrDay.release();await closeAll();});
 
 const home=(p:Persona,options:{businessUnit?:string|null}={},companies=allCompanies)=>rewardHome(who[p],companies,options);
 const keysOf=(h:RewardHome)=>h.rows.map(row=>(Object.keys(units) as Key[]).find(k=>units[k].id===row.id));

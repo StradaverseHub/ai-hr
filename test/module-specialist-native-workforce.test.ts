@@ -12,6 +12,7 @@ import {setCompensation} from '../core/comp';
 import {setRestDay} from '../core/roster';
 import {checkIn,checkOut} from '../packs/attendance/service';
 import {requestLeave,setToilPolicy,accrueToil} from '../packs/leave/service';
+import {bookableWeekdays} from './helpers/leave-year-days';
 import {grantAssistant,revokeAssistant} from '../core/assistant-grant';
 import {withAssistantRead,withAssistantReadTx,type AssistantReadSession} from '../core/assistant-read-session';
 import {executeSpecialistHoldout,specialistNativeEvidencePresent} from '../core/module-specialist-harness';
@@ -38,7 +39,7 @@ beforeEach(async()=>{
  const [lot]=await owner.db.select().from(schema.toilAccrual).where(eq(schema.toilAccrual.id,credit.accrualId));expect(lot).toMatchObject({employmentId:mine.employmentId,status:'active'});if(!lot.ledgerEntryId)throw Error('Native accrual must record its actual ledger reference');const [ledger]=await owner.db.select().from(schema.leaveLedger).where(eq(schema.leaveLedger.id,lot.ledgerEntryId));expect(ledger.employmentId).toBe(mine.employmentId);const [type]=await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id,ledger.leaveTypeId));replacementName=type.name;replacementTypeId=type.id;await updateLeaveType(admin,{id:type.id,name:type.name,essViewConfig:{available:true}});
  // Paid=false alone does not permit exceeding a zero balance. Explicitly configure the native
  // unpaid-excess policy; the recorded request stays pending, with no manufactured entitlement.
- const unpaid=await createLeaveType(admin,{code:'NATIVE_UNPAID',name:'Fictional Unpaid Native Request',paid:false});unpaidTypeId=unpaid.id;await updateLeaveType(admin,{id:unpaid.id,name:'Fictional Unpaid Native Request',allowUnpaidLeave:true});const next=new Date(todayInKualaLumpur()+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));leaveDate=next.toISOString().slice(0,10);const request=await requestLeave(ctx,{employmentId:mine.employmentId,leaveTypeId:unpaid.id,startDate:leaveDate,endDate:leaveDate,durationType:'full_day',reason:'Explicit fictional native human request'});requestId=request.leaveRequestId;
+ const unpaid=await createLeaveType(admin,{code:'NATIVE_UNPAID',name:'Fictional Unpaid Native Request',paid:false});unpaidTypeId=unpaid.id;await updateLeaveType(admin,{id:unpaid.id,name:'Fictional Unpaid Native Request',allowUnpaidLeave:true});[leaveDate]=bookableWeekdays(1,{except:[workedDate]});const request=await requestLeave(ctx,{employmentId:mine.employmentId,leaveTypeId:unpaid.id,startDate:leaveDate,endDate:leaveDate,durationType:'full_day',reason:'Explicit fictional native human request'});requestId=request.leaveRequestId;
 });
 function rows(value:unknown):Record<string,unknown>[] {if(value===null||typeof value!=='object'||!Array.isArray((value as {rows?:unknown}).rows))throw Error('Expected actual bounded native projection');return(value as {rows:Record<string,unknown>[]}).rows;}
 async function evaluation(module:Module,transactional=false){const consume=async(read:AssistantReadSession)=>{const source=await read.moduleWork(module);expect(source.module).toBe(module);expect(source.scope).toBe('current-caller');expect(specialistNativeEvidencePresent(module,source.data),'Native fixture must be NONEMPTY, not a synthesized empty success').toBe(true);const interpreted=executeCanonicalSpecialist(candidate(module),source),report=await executeSpecialistHoldout(candidate(module),read);expect(report).toMatchObject({module,state:'complete',nativeEvidence:'present',qualityFailures:0,securityFailures:0,coverage:'canonical_domain_guidance_only'});expect(report.cases.filter(row=>row.category==='native')).toEqual([{id:module+':fresh-native-facts-preserved',passed:true,category:'native'},{id:module+':nonempty-business-evidence',passed:true,category:'native'}]);expect(report.cases.every(row=>row.passed)).toBe(true);expect(interpreted.effects).toEqual([]);expect(interpreted.requiresFreshNativeReview).toBe(true);expect(interpreted.findings).toContain('scope_current_caller');const text=JSON.stringify(source.data);expect(text).not.toContain(peer.employmentId);expect(text).not.toContain('PRIVATE PEER MUST NOT APPEAR');expect(text).not.toMatch(/basicSalary|bankAccount|primaryEmail|passport|icNumber/);expect(JSON.stringify(report)).not.toMatch(/NATIVE-OWNER|Fictional|personId|employmentId/);return{source,interpreted,report};};
@@ -50,8 +51,10 @@ function replacementBalanceProjection(data:unknown):Record<string,unknown>{
  if(!balance)throw Error('Expected the native accrued replacement type in the current own projection');return balance;
 }
 async function positiveReplacementPending(){
- // This request is a separate native working day, not an overlapping fixture or a raw pending row.
- const next=new Date(leaveDate+'T00:00:00Z');do{next.setUTCDate(next.getUTCDate()+1);}while([0,6].includes(next.getUTCDay()));const date=next.toISOString().slice(0,10);
+ // This request is a separate native working day, not an overlapping fixture or a raw pending row: the weekday after
+ // leaveDate, or before it in the leave year's last days (an employee may not apply for next year's), never the rest
+ // day worked for the credit.
+ const [date]=bookableWeekdays(1,{except:[leaveDate,workedDate]});
  const submitted=await requestLeave(ctx,{employmentId:mine.employmentId,leaveTypeId:replacementTypeId,startDate:date,endDate:date,durationType:'full_day',reason:'Explicit fictional human replacement request for partial ESS visibility'});
  expect(submitted.days).toBeGreaterThan(0);
  const source=await withAssistantRead(ctx,'leave',read=>read.moduleWork('leave')),before=replacementBalanceProjection(source.data);

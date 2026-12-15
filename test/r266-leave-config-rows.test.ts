@@ -95,7 +95,20 @@ const IMPORT_ALIASES = {
   'app/admin/leave-config/bf-import/page.tsx': 'bf',
 } as const;
 const SETTINGS_HUB = 'app/admin/leave-config/settings/page.tsx';
-const PAGES = pages().filter((p) => p !== SETTINGS_HUB && p !== SUB_SCREEN && !STUBS.includes(p) && !(p in IMPORT_ALIASES));
+/**
+ * d2736b4c — the Approval Workflow row's template pages (Add, View, Edit; Copy is Add with ?copyFrom=).
+ * Sub-screens like Reset records: reached from the template list, a heading of their own and a back link,
+ * no tab row. The row stays lit on them by prefix (lib/navigation-workspaces.ts navigationRouteOwner).
+ * Asserted below to be exactly that, so a row page cannot hide in this list.
+ */
+const TEMPLATE_SUB_SCREENS = [
+  'app/admin/leave-config/approval-chains/new/page.tsx',
+  'app/admin/leave-config/approval-chains/[id]/page.tsx',
+  'app/admin/leave-config/approval-chains/[id]/edit/page.tsx',
+];
+const PAGES = pages().filter(
+  (p) => p !== SETTINGS_HUB && p !== SUB_SCREEN && !STUBS.includes(p) && !(p in IMPORT_ALIASES) && !TEMPLATE_SUB_SCREENS.includes(p),
+);
 const MAP_SRC = read('components/leave-config-map.tsx');
 const MAP_CODE = stripComments(MAP_SRC);
 const CHILDREN = LEAVE_ADMIN_DESTINATIONS.children;
@@ -227,6 +240,16 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     expect(sub).not.toContain('<LeaveConfigMap');
     expect(sub).not.toContain('leaveConfigPageHeader(');
     expect(sub).toContain("back={{ href: leaveConfigScreenHref('adjustments'), label: tNav('leaveAdjustments') }}");
+    // d2736b4c — the template pages: guarded, no tab row, no row header, and a back link (View draws its
+    // own; Add and Edit draw theirs through the shared form-page.tsx).
+    for (const rel of TEMPLATE_SUB_SCREENS) {
+      const src = read(rel);
+      expect(src, `${rel} keeps the screen's guard`).toContain('await scopedAdmin()');
+      expect(src).not.toContain('<LeaveConfigMap');
+      expect(src).not.toContain('leaveConfigPageHeader(');
+      expect(src.includes('back={{') || src.includes('<TemplateFormPage'), `${rel} has a back link`).toBe(true);
+    }
+    expect(read('app/admin/leave-config/approval-chains/form-page.tsx')).toContain("back={{ href: editing ? templateHref(editing.id) : approvalTemplatesRoot");
     for (const rel of STUBS) {
       const s = read(rel);
       expect(s, `${rel} is a redirect stub`).toContain('redirect(`/admin/leave-config/records${qs ? `?${qs}` : \'\'}`)');
@@ -510,7 +533,8 @@ describe('§D · the moves, and what deliberately did not move', () => {
     expect(read('app/admin/leave-config/types/page.tsx')).toContain('<EntitlementTablesBlock');
     // Approval Workflow and Company rules keep their content: the editors are still mounted.
     const approval = read('app/admin/leave-config/approval-chains/page.tsx');
-    for (const needle of ['<ApprovalTemplateManager', '<ApprovalAssignmentManager', '<LeaveEscalationEditor'])
+    // d2736b4c — the template drawer became the template list (Add/View/Edit are pages under this route).
+    for (const needle of ["p('list.title')", '<ApprovalAssignmentManager', '<LeaveEscalationEditor'])
       expect(approval).toContain(needle);
     // r281 (a73d1e14) — THE HALF-DAY CARD LEFT THIS SCREEN, so the assertion follows the editor rather
     // than the address: it is on the Special Setting row now (the reporter asked for it under a heading

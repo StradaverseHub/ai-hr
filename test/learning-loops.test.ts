@@ -13,7 +13,7 @@
  * Expected values are written out from the fixtures, never re-derived from the services' own helpers. */
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
-import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import * as schema from '../db/schema';
 import {terasOutcomeFollowup,terasOutcomeRecord} from '../db/teras-schema';
 import {terasEvalCandidate,terasGapOccurrence,terasGapStatus,terasGapTurn,terasLearningSignal,terasLearningSignalReview} from '../db/teras-learning-schema';
@@ -29,11 +29,11 @@ import type {GapTurn} from '../core/learning/gaps';
 import {askAiQuality} from '../core/learning/ask';
 import {TERAS_CAPABILITIES} from '../core/explainers/capabilities';
 import {deleteOwnChat,recordChatTurn} from '../core/teras-chats';
-import {todayInKualaLumpur} from '../lib/hr-date';
 import {ASSISTANT_TURN_IDENTITY,RECOMMENDER_IDENTITY} from '../core/learning/capture';
 import {ASSISTANT_AGENT_IDENTITY} from '../core/harness/trace-persistence';
 import {RECOMMENDER_AGENT_IDENTITY} from '../core/recommenders/leave-decision';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {createDatabaseHrDay} from './helpers/database-hr-day';
 
 const DAY=86_400_000;
 let b:Base,group:Login,employee:Login,manager:Login,second:{id:string;dept:string};
@@ -91,7 +91,10 @@ const pgText=(error:unknown)=>{const parts:string[]=[];for(let cur=error as Reco
  for(const key of ['message','detail','code','reason'])if(typeof cur[key]==='string')parts.push(cur[key] as string);return parts.join(' | ');};
 const refusedWith=async(promise:Promise<unknown>,pattern:RegExp)=>{let error:unknown=null;try{await promise;}catch(e){error=e;}expect(error,'expected a refusal').not.toBeNull();expect(pgText(error)).toMatch(pattern);};
 
+// A gap's seen_on is PostgreSQL's own Kuala Lumpur day (the 2010 trigger): keep each case on one database day.
+const hrDay=createDatabaseHrDay({pinNode:false});let today:string;
 beforeAll(migrateTestDb);afterAll(closeAll);
+beforeEach(async context=>{today=await hrDay.pin(context);},hrDay.hookTimeoutMs);afterEach(()=>hrDay.release());
 beforeEach(async()=>{
  vi.stubEnv('TERAS_PROPOSAL_SECRET','fictional-learning-loops-proposal-secret-0123456789abcdef');
  vi.stubEnv('AI_CONFIG_SECRET','fictional-learning-loops-chat-passphrase-0123456789');
@@ -218,7 +221,7 @@ describe('capturing what people did',()=>{
   const [occurrence]=await owner.db.select().from(terasGapOccurrence);
   expect(Object.keys(occurrence).sort()).toEqual(['area','companyId','id','intentKey','kind','locale','role','seenOn','tenantId']);
   expect([occurrence.kind,occurrence.area,occurrence.intentKey,occurrence.role,occurrence.locale,occurrence.companyId,occurrence.seenOn])
-   .toEqual(['not_supported','payroll','not_supported:payroll','employee','en',b.companyId,todayInKualaLumpur()]);
+   .toEqual(['not_supported','payroll','not_supported:payroll','employee','en',b.companyId,today]);
   // No word of the question is anywhere in the learning tables, nor in the asker's note.
   for(const table of ['teras_learning_signal','teras_learning_signal_review','teras_gap_turn','teras_gap_occurrence','teras_gap_status','teras_eval_candidate']){
    const [row]=await owner.db.execute(sql`select coalesce(string_agg(row_to_json(t)::text,' '),'') as text from ${sql.identifier(table)} t`) as unknown as {text:string}[];
@@ -292,7 +295,7 @@ describe('capturing what people did',()=>{
   expect((await owner.db.select({intent:terasGapTurn.intentKey}).from(terasGapTurn)).map(row=>row.intent).sort())
    .toEqual([...Array(5).fill('not_supported:leave'),...Array(5).fill('not_supported:payroll')]);
   expect(await withTenant(group,tx=>tx.select().from(terasGapTurn))).toEqual([]);
-  const today=todayInKualaLumpur(),view=await aiQuality(group);
+  const view=await aiQuality(group);
   expect(view.gaps.map(row=>[row.intentKey,row.count,row.detailed,row.roles,row.firstSeen,row.lastSeen,row.rank])).toEqual([
    ['not_supported:leave',5,true,['employee','manager'],today,today,1],
    ['not_supported:payroll',5,false,null,null,null,2]]);
