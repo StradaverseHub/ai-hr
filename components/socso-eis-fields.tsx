@@ -45,6 +45,7 @@
  */
 import { useTranslations } from 'next-intl';
 import { inputCls } from '@/components/ui';
+import { DateField } from '@/components/ui/date-field';
 import { PersonnelField } from '@/components/personnel-field';
 import { personnelControl,personnelInput,personnelFormChoices,personnelFormLabel } from '@/lib/personnel-form-contract';
 import { PERSONNEL_SOCSO_CATEGORIES,PERSONNEL_EIS_CATEGORIES } from '@/lib/personnel-choice-vocabulary';
@@ -122,7 +123,8 @@ export function SocsoEisFields(
       {props.perkesoFirstRegistered ? (
         <PersonnelField fieldId={PERKESO_FIRST_REGISTERED} mode={mode}>
           {props.mode === 'form' ? (
-            <input {...personnelInput(PERKESO_FIRST_REGISTERED,mode)} defaultValue={current.perkesoFirstRegisteredOn ?? ''} title={t('perkesoFirstRegisteredOnHint')} className={inputCls} />
+            // r422: the profile draws every date as DD-MMM-YYYY; the native input inside still posts yyyy-mm-dd.
+            <DateField {...personnelControl(PERKESO_FIRST_REGISTERED,mode)} defaultValue={current.perkesoFirstRegisteredOn ?? ''} title={t('perkesoFirstRegisteredOnHint')} className={inputCls} label={label(PERKESO_FIRST_REGISTERED)} />
           ) : (
             <input {...personnelInput(PERKESO_FIRST_REGISTERED,mode)}
               value={current.perkesoFirstRegisteredOn ?? ''}

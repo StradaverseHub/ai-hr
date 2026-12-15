@@ -155,7 +155,10 @@ describe('AI centre catalogue completeness', () => {
       soon: 1, ready: 4,
       // Leave team minimum (owner decision, 12 November 2026): the company's minimum people present and, per short day, how
       // many of the team would be present (aiCentre.recommendation.result.team_coverage.*Minimum and teamDay).
-      minimum: 3, present: 2 };
+      minimum: 3, present: 2,
+      // Board f9b437f4: the entry age estimated from the Group Join Date when no PERKESO registration date is recorded
+      // (aiCentre.exceptions.grouped.detail.socsoEntryDateEstimated.category1 and category2).
+      age: 52 };
     for (const key of Object.keys(flat(messages))) t(key as never, values as never);
     expect(errors).toEqual([]);
   });
