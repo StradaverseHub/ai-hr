@@ -7248,6 +7248,18 @@ export function myEmployment(ctx: SessionContext, selected?: {employmentId:strin
   });
 }
 
+/** The employment a person decides through, read in the caller's own command transaction: their active employment,
+ * earliest hired, by myEmployment's rule above, which /approvals and mobile approvals pass as deciderEmploymentId. The
+ * reviewed leave decision source stamps it as decided_by_employment_id (core/leave.ts decideReviewedLeaveTx). */
+export async function myDecidingEmploymentIdTx(tx: Tx, ctx: SessionContext): Promise<string | null> {
+  if (!ctx.personId) return null;
+  const [row] = await tx.select({ employmentId: employment.id }).from(employment)
+    .where(and(ownPersonPredicate(ctx), eq(employment.personId, ctx.personId), isNull(employment.terminatedOn)))
+    .orderBy(employment.hiredOn)
+    .limit(1);
+  return row?.employmentId ?? null;
+}
+
 /**
  * The principal's own display name, INDEPENDENT of any employment (fbf6abd0).
  *

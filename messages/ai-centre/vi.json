@@ -671,6 +671,9 @@
       "mandates": "{active} trên {total} công việc ủy quyền đang hoạt động",
       "on": "Bật",
       "off": "Tắt",
+      "chatHeld": "AI HR chưa bật trò chuyện",
+      "chatHeldOn": "Công tắc của bạn đang bật, nhưng AI HR chưa bật trò chuyện Trung tâm AI cho bản cài đặt này nên trò chuyện chưa chạy. Trò chuyện sẽ bắt đầu khi AI HR bật.",
+      "chatHeldOff": "AI HR chưa bật trò chuyện Trung tâm AI cho bản cài đặt này. Việc bật công tắc của bạn sẽ có hiệu lực khi AI HR bật trò chuyện.",
       "stopped": "Bị dừng bởi công tắc dừng của [[legalEntity.oneLower]]",
       "unattributed": "Đang bật, nhưng chưa gắn với quản trị viên nào nên không chạy",
       "stopPending": "Chưa thể kiểm tra công tắc dừng của [[legalEntity.oneLower]]",
@@ -753,7 +756,6 @@
       "switchInvalid": "Không thể thay đổi công tắc đó tại đây.",
       "switchRefused": "Chỉ quản trị viên tập đoàn mới có thể thay đổi công tắc này.",
       "switchModuleOff": "Mô-đun của tác tử này chưa được bật.",
-      "conversationAttest": "Tài khoản nhà cung cấp trực tiếp đang dùng (Anthropic, OpenAI hoặc Google) không lưu giữ dữ liệu và không dùng để huấn luyện. Không cần cho OpenRouter.",
       "switchAttestation": "Xác nhận này chỉ áp dụng khi đang dùng nhà cung cấp trực tiếp (Anthropic, OpenAI hoặc Google)."
     },
     "recommendation": {
@@ -971,7 +973,8 @@
         "hr_approval_required": "Gửi cho bộ phận nhân sự; chỉ thay đổi khi được duyệt",
         "hr_verification_required": "Bộ phận nhân sự xác minh thông tin ngân hàng mới trước khi sử dụng",
         "attendance_decision_if_checks_pass": "Được ghi nhận ở cấp phê duyệt của bạn nếu các kiểm tra vẫn đạt",
-        "letter_requested_hr_prepares": "Đã gửi đến Nhân sự, bộ phận chuẩn bị và phát hành thư"
+        "letter_requested_hr_prepares": "Đã gửi đến Nhân sự, bộ phận chuẩn bị và phát hành thư",
+        "decision_if_confirmed": "Được ghi nhận khi bạn xác nhận"
       },
       "reads": {
         "my_leave_balances": "số dư phép của bạn",
@@ -1002,15 +1005,84 @@
       "errors": {
         "invalid_question": "Vui lòng đặt câu hỏi tối đa 2.000 ký tự.",
         "continuation_invalid": "Cuộc trò chuyện này không thể tiếp tục. Hãy bắt đầu cuộc trò chuyện mới.",
-        "not_configured": "[[legalEntity.one]] bạn chưa thiết lập nhà cung cấp AI. Hãy hỏi quản trị viên.",
-        "provider_not_compliant": "Nhà cung cấp AI của [[legalEntity.oneLower]] bạn chưa được thiết lập để không lưu dữ liệu và không huấn luyện, nên Trung tâm AI không thể trả lời. Hãy hỏi quản trị viên.",
+        "not_configured": "AI hiện không khả dụng. AI HR chưa hoàn tất thiết lập dịch vụ AI cho bản cài đặt này.",
+        "provider_not_compliant": "AI HR chưa bật trò chuyện Trung tâm AI cho bản cài đặt này.",
         "budget_daily": "Bạn đã đạt giới hạn câu hỏi hôm nay. Hãy thử lại vào ngày mai.",
         "budget_monthly": "[[legalEntity.one]] bạn đã đạt giới hạn AI tháng này.",
         "ai_control": "AI hiện đang tạm dừng hoặc bị giới hạn cho bạn hoặc [[legalEntity.oneLower]] bạn.",
         "protected_input": "Không thể gửi câu hỏi này một cách an toàn. Hãy thử hỏi theo cách khác.",
         "provider_error": "Trung tâm AI chưa thể trả lời lúc này. Vui lòng thử lại."
       },
-      "letterRequestTitle": "Yêu cầu {letterType}"
+      "letterRequestTitle": "Yêu cầu {letterType}",
+      "privacy": {
+        "strict": "“Không gửi bất kỳ tên nào cho AI” đang bật, nên không có tên nào được gửi cho AI cho câu trả lời này: tên người và tên các loại nghỉ phép, khoản chi và khoản mục lương đã được thay bằng ký hiệu giữ chỗ. Các tên hiển thị ở đây chỉ được điền lại trên màn hình này.",
+        "unavailable": "Không thể kiểm tra cài đặt quyền riêng tư, nên không có tên nào được gửi cho AI cho câu trả lời này: tên người và tên các loại nghỉ phép, khoản chi và khoản mục lương đã được thay bằng ký hiệu giữ chỗ. Các tên hiển thị ở đây chỉ được điền lại trên màn hình này."
+      },
+      "stream": {
+        "progress": {
+          "reading": "Đang đọc câu hỏi của bạn",
+          "looking_up": "Đang tra cứu hồ sơ",
+          "checking": "Đang xem hướng dẫn",
+          "preparing": "Đang chuẩn bị yêu cầu",
+          "writing": "Đang viết câu trả lời"
+        },
+        "retracted": "Đang kiểm tra lại câu trả lời…",
+        "interrupted": "Kết nối bị gián đoạn. Hãy hỏi lại."
+      },
+      "change": {
+        "titles": {
+          "leave": "Nghỉ phép",
+          "apply": "{leaveType}, {dates}",
+          "withdraw": "Rút lại {leaveType}, {dates}",
+          "giveBack": "Trả lại {leaveType}, {dates}",
+          "decide": "Quyết định: {leaveType}, {dates}"
+        },
+        "balanceAfter": "Số dư sau đó: {count, plural, other {# ngày}}",
+        "balanceNow": "Số dư hiện tại: {count, plural, other {# ngày}}",
+        "othersAway": "{count, plural, =0 {Không có ai khác nghỉ khi đó} other {# người khác nghỉ khi đó}}",
+        "giveBackDays": "{count, plural, other {Trả lại # ngày}}",
+        "confirm": {
+          "apply": "Xác nhận và gửi",
+          "withdraw": "Xác nhận và rút lại",
+          "giveBack": "Xác nhận và gửi",
+          "decide": "Xác nhận quyết định"
+        },
+        "confirming": "Đang kiểm tra và lưu…",
+        "openPage": "Mở trang của mục này",
+        "reasonLabel": "Lý do (không bắt buộc)",
+        "remarkLabel": "Ghi chú cho người duyệt (bắt buộc)",
+        "decisionLegend": "Quyết định của bạn",
+        "approve": "Phê duyệt",
+        "reject": "Từ chối",
+        "rejectReasonLabel": "Lý do bạn từ chối (bắt buộc)",
+        "confirmOnValue": "Tại đây, khi bạn nhấn Xác nhận. Mọi thứ được kiểm tra lại trước, và không có gì thay đổi nếu có điều gì đã khác đi.",
+        "pageOnly": {
+          "apply": "Biểu mẫu Xin nghỉ phép đã được điền sẵn cho bạn. Hãy kiểm tra và gửi tại đó.",
+          "giveBack": "Loại nghỉ phép này trả lại ngày ngay lập tức, vì vậy hãy thực hiện trên trang Nghỉ phép.",
+          "decide": "Hãy quyết định yêu cầu này trên trang Phê duyệt.",
+          "other": "Hãy thực hiện trên trang của mục này."
+        },
+        "done": {
+          "leaveSubmitted": "Đã gửi để phê duyệt, chưa được duyệt.",
+          "leaveWithdrawn": "Đã rút lại. Yêu cầu đã bị hủy.",
+          "cancellationRequested": "Đã gửi để phê duyệt. Các ngày vẫn được giữ cho đến khi được duyệt.",
+          "decisionRecorded": "Phê duyệt của bạn đã được ghi nhận.",
+          "decisionRejected": "Đã từ chối, kèm lý do của bạn. Quyết định của bạn đã được ghi nhận."
+        },
+        "refused": {
+          "expired": "Thẻ này đã hết hạn. Hãy hỏi lại để nhận thẻ mới.",
+          "invalid": "Thẻ này không còn dùng được. Hãy hỏi lại để nhận thẻ mới.",
+          "access": "Thẻ này không còn khớp với quyền truy cập của bạn. Hãy hỏi lại để nhận thẻ mới.",
+          "retired": "Thẻ này đã được dùng hoặc đã đóng. Hãy kiểm tra yêu cầu trên trang của nó.",
+          "changed": "Đã có thay đổi kể từ khi thẻ này được chuẩn bị, nên chưa có gì được lưu. Hãy hỏi lại để nhận thẻ mới.",
+          "aiStopped": "Trung tâm AI hiện đang tạm dừng hoặc bị giới hạn, nên chưa có gì được lưu. Hãy dùng trang thay thế.",
+          "ownerRefused": "Quy định nghỉ phép hiện không cho phép việc này, nên chưa có gì được lưu. Hãy kiểm tra trên trang của nó.",
+          "busy": "Một thay đổi liên quan đang được lưu. Hãy thử lại sau giây lát.",
+          "reasonRequired": "Hãy nhập lý do bạn từ chối.",
+          "decisionRequired": "Hãy chọn Phê duyệt hoặc Từ chối.",
+          "unavailable": "Hiện chưa thể kiểm tra việc này. Hãy thử lại sau giây lát."
+        }
+      }
     },
     "autonomy": {
       "levels": {
@@ -2369,7 +2441,14 @@
       "parentHelp": "Cho phép một chức năng không cấp quyền truy cập. Dừng tất cả, công tắc cấp trên, phạm vi [[legalEntity.oneLower]], quyền và giới hạn vẫn áp dụng. Không thể tắt dịch vụ bắt buộc tại đây.",
       "jobsTitle": "Loại công việc định kỳ",
       "jobsHelp": "Bật một loại công việc định kỳ. Người dùng vẫn phải cấp ủy quyền hợp lệ trước khi chạy.",
-      "saveFailed": "Không thể lưu thay đổi. Hãy tải lại cài đặt hiện tại và thử lại."
+      "saveFailed": "Không thể lưu thay đổi. Hãy tải lại cài đặt hiện tại và thử lại.",
+      "strictTitle": "Không gửi bất kỳ tên nào cho AI",
+      "strictOn": "Đang bật. Không có tên nào được gửi cho AI: cả tên người lẫn tên loại nghỉ phép, loại khoản chi hay khoản mục lương. Cuộc trò chuyện sẽ báo cho người dùng khi tên bị ẩn.",
+      "strictOff": "Đang tắt. Tên được xử lý theo quy tắc dữ liệu thông thường, và các loại nghỉ phép, khoản chi hoặc khoản mục lương được đánh dấu không cho AI biết tên vẫn được ẩn.",
+      "strictHelp": "Thiết lập cho từng [[legalEntity.oneLower]]. Cuộc trò chuyện trong [[legalEntity.oneLower]] đã bật sẽ không gửi tên nào, và cuộc trò chuyện của quản trị viên có thể hiển thị người của [[legalEntity.oneLower]] đó cũng vậy. AI vẫn có thể hỗ trợ nhưng sẽ nhắc đến người và các loại một cách chung chung.",
+      "strictNoCompanies": "Không có [[legalEntity.otherLower]] đang hoạt động nào để thiết lập.",
+      "strictTurnOn": "Bật",
+      "strictTurnOff": "Tắt"
     }
   },
   "today": {

@@ -126,6 +126,7 @@ class Host:
         b.root_protected = self.owned
         b.command = self.command
         self.unit.write_text(b.service_unit(OLD))
+        self.service_release = OLD  # the release systemd's loaded aihr-bank-import.service runs
         release = t / 'opt/releases' / OLD
         release.mkdir()
         (release / 'worker-install-v2.json').write_text(json.dumps(
@@ -179,7 +180,7 @@ class Host:
         if argv[:2] == ['/usr/bin/systemctl', 'show'] and argv[2] == 'aihr.service':
             return SimpleNamespace(returncode=0, stdout='User=' + self.web_user + '\nWorkingDirectory=' + str(self.base.SOURCE) + '\n')
         if argv[:2] == ['/usr/bin/systemctl', 'show'] and argv[2] == 'aihr-bank-import.service':
-            release = self.base.ROOT / 'releases' / OLD
+            release = self.base.ROOT / 'releases' / self.service_release
             return SimpleNamespace(returncode=0, stdout='\n'.join([
                 'User=' + self.base.USER, 'Group=' + self.base.USER, 'WorkingDirectory=' + str(release),
                 'FragmentPath=' + str(self.unit), 'Environment=NODE_ENV=production AIHR_DB_PROCESS_ROLE=worker AIHR_DB_POOL_MAX=2',
@@ -633,6 +634,19 @@ class SignedUpgradeTests(unittest.TestCase):
         self.assertEqual((summary['resume'], summary['webState']), ('activate', 'resume-after-activation'))
         self.assertTrue(isinstance(seen[0], signed.ResumeWeb))
 
+    def test_resume_rerun_activates_its_own_drain_with_a_worker_behind_last_ok(self):
+        self.resume(last_ok=('c' * 40, 'fictionalBuild2'))
+        operation = self.host.tmp / 'opt/upgrades' / NEW
+        operation.mkdir()
+        (operation / 'authenticated-worker.zip').write_bytes(self.host.archive)
+        (operation / 'release').mkdir()
+        (operation / 'drained.json').write_text('{}')
+        summary, _, seen = self.run_resume()
+        self.assertEqual([call[0] for call in self.host.calls], ['activate'])
+        activate = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        self.assertEqual((activate['--previous-worker-source'], summary['previousWebSource']), (OLD, 'c' * 40))
+        self.assertTrue(isinstance(seen[0], signed.ResumeWeb))
+
     def test_resume_refuses_without_this_deploys_runtime_proof(self):
         # deploy.sh sets ci-build-health before confirm-runtime: a failed runtime/ledger proof leaves no runtime.json.
         self.resume(runtime=False)
@@ -729,10 +743,39 @@ class SignedUpgradeTests(unittest.TestCase):
         self.resume()
         self.refused_resume('current web health is not confirmed', healthy=False)
 
-    def test_resume_refuses_a_worker_on_a_third_source(self):
-        self.resume()
-        self.host.unit.write_text(self.host.base.service_unit('c' * 40))
-        self.refused_resume('needs the worker on the last-ok release')
+    def test_resume_admits_a_worker_older_than_last_ok_and_drains_its_own_source(self):
+        # 16 December 2026: two releases arrived without a worker upgrade, so the worker (OLD) is behind last-ok (THIRD).
+        third, third_build = 'c' * 40, 'fictionalBuild2'
+        self.resume(last_ok=(third, third_build))
+        summary, _, seen = self.run_resume()
+        self.assertEqual([call[0] for call in self.host.calls], ['drain', 'activate'])
+        drain = dict(zip(self.host.calls[0][1::2], self.host.calls[0][2::2]))
+        self.assertEqual((drain['--source'], drain['--previous-web-source'], drain['--previous-worker-source']), (NEW, NEW, OLD))
+        self.assertEqual((summary['webState'], summary['previousWebSource']), ('resume-after-activation', third))
+        self.assertTrue(all(isinstance(base, signed.ResumeWeb) for base in seen))
+
+    def test_resume_still_refuses_a_worker_unit_naming_a_release_without_its_receipt(self):
+        # Unit and live service agree on a fourth source; only its root-owned receipt is missing.
+        fourth = 'd' * 40
+        self.resume(last_ok=('c' * 40, 'fictionalBuild2'))
+        self.host.unit.write_text(self.host.base.service_unit(fourth))
+        (self.host.tmp / 'opt/releases' / fourth).mkdir()
+        self.host.service_release = fourth
+        with self.assertRaisesRegex(OSError, fourth + '/worker-install-v2.json'):
+            self.run_resume()
+        self.assertEqual(self.host.calls, [], 'a refusal must happen before any drain or activation')
+
+    def test_resume_refuses_a_receipted_worker_unit_that_the_live_service_does_not_run(self):
+        # The unit and a receipt both name a fourth source, but systemd's loaded service still runs OLD.
+        self.resume(last_ok=('c' * 40, 'fictionalBuild2'))
+        fourth = 'd' * 40
+        self.host.unit.write_text(self.host.base.service_unit(fourth))
+        release = self.host.tmp / 'opt/releases' / fourth
+        release.mkdir()
+        (release / 'worker-install-v2.json').write_text(json.dumps(
+            {'source': fourth, 'unitSha256': hashlib.sha256(self.host.unit.read_bytes()).hexdigest(),
+             'selectedEnvironmentSha256': hashlib.sha256(self.host.env.read_bytes()).hexdigest(), 'serviceStable': True}))
+        self.refused_resume('actual worker service configuration differs')
 
     # Production and other hosts.
     def test_refuses_on_a_production_host(self):
@@ -1046,6 +1089,21 @@ class ResumeFlowTests(unittest.TestCase):
             self.assertEqual(f.unit.read_text(), f.service_unit(NEW))
             self.assertGreaterEqual(f.events.count('web-health'), 4, 'health brackets before drain and around activation')
             self.assertTrue(f.old_release.is_dir())
+
+    def test_real_drain_and_activation_with_the_worker_behind_last_ok(self):
+        # 16 December 2026: last-ok is a third release; the worker (OLD) never moved to it.
+        with tempfile.TemporaryDirectory() as tmp:
+            f = ResumeFlow(Path(tmp).resolve())
+            third = ('c' * 40, 'fictionalBuild2')
+            (f.state / 'last-ok').write_text('result=ok\nref=' + third[0] + '\nbuild_id=' + third[1] + '\n')
+            f.web = signed.ResumeWeb(f.inner, NEW, BUILD, (third, (f.root / 'ci-builds', INSTALL, f.runtime.read_bytes())))
+            f.invoke('drain')
+            drained = json.loads((f.operation / 'drained.json').read_text())
+            self.assertEqual(drained['identity']['previous_worker_source'], OLD)
+            f.invoke('activate')
+            accepted = json.loads((f.operation / 'activated.json').read_text())
+            self.assertEqual((accepted['source'], accepted['previousWorkerSource']), (NEW, OLD))
+            self.assertEqual(f.unit.read_text(), f.service_unit(NEW))
 
     def test_real_activation_refuses_when_the_resume_records_change_after_the_drain(self):
         for defect in ('current', 'last-ok', 'runtime', 'build', 'health'):

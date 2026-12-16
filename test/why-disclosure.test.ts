@@ -14,6 +14,7 @@ import {CLAIM_LIMIT_PROVENANCE} from '../core/explainers/claim-limit';
 import {WHY_ENTITIES} from '../core/semantic-model/entities-why';
 import {terasEntity} from '../core/semantic-model/generate';
 import type {SemanticField} from '../core/semantic-model/types';
+import {openDisclosure} from './helpers/turn-disclosure';
 
 const numbers=(value:unknown,path='',out:string[]=[]):string[]=>{
  if(typeof value==='number')out.push(path);
@@ -38,7 +39,8 @@ describe('pay difference disclosure',()=>{
   comparisons:result.comparisons.map(({companyId:_companyId,...rest})=>rest),onlyIn:result.onlyIn,provenance:PAY_DIFFERENCE_PROVENANCE};
  it('declares every field the explainer returns and leaves no figure in what the model receives',()=>{
   const ledger=new DisclosureLedger('me');
-  const {value,applied}=discloseToolOutput('explain_pay_difference','pay_difference_explanation',outcome,ledger);
+  // AI-native S6b: the Meal Allowance pay item's sensitive mark is cleared, so its name may be sent.
+  const {value,applied}=discloseToolOutput('explain_pay_difference','pay_difference_explanation',outcome,ledger,{disclosure:openDisclosure('Meal Allowance')});
   expect(applied.undeclared).toEqual([]);expect(applied.removed).toEqual([]);
   // Not one number survives: every amount, day count, wage base and payslip count left as a placeholder and band.
   expect(numbers(value)).toEqual([]);
@@ -67,7 +69,7 @@ describe('claim limit disclosure',()=>{
   expect(numbers(value)).toEqual([]);
   expect([...ledger.figures.values()].map(row=>row.value)).toEqual([2000,620,120,1380,300,120,180,500,12,3,1000,300,700]);
   const text=JSON.stringify(value);
-  // "Medical" and "Dental" name a health matter: they leave as text placeholders, restored for the person.
+  // "Medical" and "Dental" are marked sensitive (no policy releases them): they leave as text placeholders, restored for the person.
   expect(text).not.toMatch(/Medical|Dental/);expect(applied.withheld).toEqual(expect.arrayContaining(['claimType','employments[0].claimType','employments[0].items[0].name']));
   expect(text).toContain('"validFrom":"2026-01-01"');expect(text).toContain('"gradeScoped":true');
  });

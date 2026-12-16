@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { listLeaveTypes, listCompanies } from '@/core/read';
+import { readTypeSensitivity } from '@/core/ai-sensitivity';
 import { ORG_ASSIGNMENT_CRITERIA } from '@/core/leave-org-criteria';
 // r288 (686dc512) → r299 (3de1453a) — WHAT THE EARNED SWEEP IS ACTUALLY DECIDED ON, read from the engine that
 // decides it: the earned-method family, and the ONE predicate for "Earned Accrual applies to this type"
@@ -120,6 +121,8 @@ export default async function LeaveConfigTypesPage({
     // Organisation Assignment screen reads, so deleted/inactive values are never offered as new choices.
     listAllProfileOptions(s, { activeOnly: true }),
   ]);
+  // AI-native S6b: every type's "Keep this type's name from the AI" mark, in one read for the whole list.
+  const aiMarks = await readTypeSensitivity(s, types.map((lt) => ({ kind: 'leave_type' as const, id: lt.id })));
 
   /**
    * r299 (3de1453a) — THE TENANT'S ACTIVE ANNUAL LEAVE, READ FROM ITS OWN ROWS.
@@ -419,6 +422,7 @@ export default async function LeaveConfigTypesPage({
                 code: lt.code,
                 description: lt.description ?? null,
                 paid: lt.paid,
+                aiSensitive: aiMarks.sensitive('leave_type', lt.id),
                 archived: !!lt.archivedAt,
                 inUse: lt.inUse,
                 cascadeApprovalRules: lt.cascadeApprovalRules ?? [],

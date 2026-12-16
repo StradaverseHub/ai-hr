@@ -10,6 +10,7 @@ import {InMemoryTaskMemoryStore} from '../core/harness/memory';
 import {consumeHarnessPermit,issueHarnessPermit} from '../core/harness/permit';
 import {ContinuationRefused,issueConversationContinuation,MAX_HISTORY_MESSAGES,verifyConversationContinuation} from '../core/teras-wiring/history';
 import {compliantProvider} from '../core/teras-wiring/turn';
+import {operatorAttestedDirectProvider} from '../lib/ai/registry';
 import {captureTerasHarnessTask,fingerprintTerasHarnessTask,fromStrictArguments,strictToolSchema,TERAS_HARNESS_CONTRACT,toStrictArguments} from '../lib/ai/teras-harness-policy';
 import {privateTaskDescriptor} from '../lib/ai/provider-task-registry';
 import {captureConversationInput} from '../lib/ai/conversation-input';
@@ -32,6 +33,8 @@ function sources(dir:string):string[]{const path=join(root,dir),stat=statSync(pa
  if(!stat.isDirectory())return /\.(ts|tsx|mjs)$/.test(dir)?[dir]:[];
  return readdirSync(path).flatMap(name=>name==='node_modules'||name.startsWith('.')?[]:sources(join(dir,name)));}
 const PRODUCTION=['app','lib','core','packs','db','scripts','components','middleware.ts','instrumentation.ts'].flatMap(sources);
+/** AI-native S7: the one wiring module the agent runner and its catalogue may import (core/teras-wiring/harness-bridge.ts). */
+const HARNESS_BRIDGE=/(^|\/)teras-wiring\/harness-bridge$/;
 const importsOf=(file:string)=>[...readFileSync(join(root,file),'utf8').matchAll(/(?:from\s*|import\s*\(\s*)['"]([^'"]+)['"]/g)].map(match=>match[1]);
 
 describe('import boundaries',()=>{
@@ -39,11 +42,32 @@ describe('import boundaries',()=>{
   const importers=PRODUCTION.filter(file=>!file.startsWith('core/harness/')&&importsOf(file).some(spec=>/(^|\/)harness\//.test(spec)&&!/harness-/.test(spec)));
   expect(importers.every(file=>file.startsWith('core/teras-wiring/')),importers.join(', ')).toBe(true);
  });
- it('only the chat command and the reply renderer import the wiring',()=>{
-  const importers=PRODUCTION.filter(file=>!file.startsWith('core/teras-wiring/')&&importsOf(file).some(spec=>spec.includes('teras-wiring/')));
-  expect(importers.sort()).toEqual(['app/assistant/launcher-actions.ts','components/ai-centre/conversation-reply.tsx']);
+ it('only the chat command, the streamed turn and the reply renderer import the wiring',()=>{
+  // AI-native S7: the harness bridge is not the wiring; its importers are pinned below.
+  const importers=PRODUCTION.filter(file=>!file.startsWith('core/teras-wiring/')&&importsOf(file).some(spec=>spec.includes('teras-wiring/')&&!HARNESS_BRIDGE.test(spec)));
+  // AI-native S5: app/assistant/turn-stream.ts serves the streamed turn (its route, app/api/assistant/turn-stream, imports
+  // only that module), and loads the wiring when a turn runs, as the chat command does.
+  expect(importers.sort()).toEqual(['app/assistant/launcher-actions.ts','app/assistant/turn-stream.ts','components/ai-centre/conversation-reply.tsx']);
+  expect(importsOf('app/api/assistant/turn-stream/route.ts')).toEqual(['@/app/assistant/turn-stream']);
+  // A client component never loads the wiring: the streamed surface reads the route and renders through the chat command.
+  for(const file of ['components/assistant/streamed-turn.tsx','components/assistant/use-turn-stream.ts'])expect(importsOf(file).filter(spec=>/teras-wiring|core\/harness|app\/assistant\/turn-stream$/.test(spec)),file).toEqual([]);
   // The renderer takes the turn's type only.
   expect(readFileSync(join(root,'components/ai-centre/conversation-reply.tsx'),'utf8')).toMatch(/import type \{ ConversationTurn \} from '@\/core\/teras-wiring\/turn'/);
+ });
+ it('lets the agent runner and its catalogue reach the harness only through the bridge, which re-exports and does nothing else',()=>{
+  // AI-native S7 (ADR 2026-12-14, S7 build notes): core/teras-wiring/harness-bridge.ts re-exports the harness pieces the
+  // planner's disclosure (core/tool-catalogue/disclose.ts) and the model planner's port (core/agent-run) use. Its
+  // importers are exactly these; a new one is a decision, not a drive-by.
+  const importers=PRODUCTION.filter(file=>importsOf(file).some(spec=>HARNESS_BRIDGE.test(spec)));
+  expect(importers.sort()).toEqual(['core/agent-run/model-planner.ts','core/agent-run/planner-gateway.ts','core/tool-catalogue/disclose.ts']);
+  // The bridge's whole text, pinned: exactly these re-exports and nothing else (a new export is a decision too).
+  expect(readFileSync(join(root,'core/teras-wiring/harness-bridge.ts'),'utf8'),'the bridge only re-exports these from the harness').toBe([
+   "export {DisclosureLedger,TURN_DISCLOSURE_CLOSED,bandOf,turnDisclosureOf,typeNameKey,type TurnDisclosure} from '../harness/disclosure';",
+   "export {screenIdentifiers} from '../harness/reply-checks';",
+   "export {readTurnDisclosure} from '../harness/turn-disclosure';",
+   "export type {ModelClient,ModelRequest,ModelResponse} from '../harness/model-client';",
+  ''].join('\n'));
+  expect(importsOf('core/teras-wiring/harness-bridge.ts').sort()).toEqual(['../harness/disclosure','../harness/model-client','../harness/reply-checks','../harness/turn-disclosure']);
  });
  it('issues a harness permit only in the conversation switch',()=>{
   const issuers=PRODUCTION.filter(file=>/\bissueHarnessPermit\(/.test(readFileSync(join(root,file),'utf8')));
@@ -107,6 +131,16 @@ describe('provider compliance (zero retention, no training)',()=>{
   expect(compliantProvider('openrouter',null)).toBe(true);
   for(const provider of ['anthropic','openai','google'] as const){expect(compliantProvider(provider,null)).toBe(false);expect(compliantProvider(provider,provider)).toBe(true);}
   expect(compliantProvider('openai','anthropic')).toBe(false);expect(compliantProvider('ai_gateway',null)).toBe(false);
+ });
+ it('takes a direct provider\'s attestation from AI HR\'s server setting only (AI-native S8)',()=>{
+  vi.stubEnv('AI_OPERATOR_ZDR_ATTESTED_PROVIDER','');expect(operatorAttestedDirectProvider()).toBeNull();
+  for(const provider of ['anthropic','openai','google'] as const){
+   vi.stubEnv('AI_OPERATOR_ZDR_ATTESTED_PROVIDER',provider);expect(operatorAttestedDirectProvider()).toBe(provider);
+   expect(compliantProvider(provider,operatorAttestedDirectProvider())).toBe(true);
+  }
+  vi.stubEnv('AI_OPERATOR_ZDR_ATTESTED_PROVIDER',' Anthropic ');expect(operatorAttestedDirectProvider()).toBe('anthropic');
+  for(const value of ['openrouter','ai_gateway','anthropic,openai','yes']){vi.stubEnv('AI_OPERATOR_ZDR_ATTESTED_PROVIDER',value);expect(operatorAttestedDirectProvider(),value).toBeNull();}
+  expect(compliantProvider('anthropic',operatorAttestedDirectProvider())).toBe(false);
  });
 });
 

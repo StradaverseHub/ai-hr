@@ -5,15 +5,18 @@ import {useTranslations} from 'next-intl';
 import {askFromWorkspaceAction,loadEarlierChatAction,type LauncherReply} from '../../app/assistant/launcher-actions';
 import {AssistantChatBoundary} from './chat-reply-boundary';
 import {WorkspaceComposer} from './workspace-composer';
-import {ThinkingIndicator} from './thinking-indicator';
 import type {AiWorkspaceTaskId} from '../../lib/ai/workspace-tasks';
 import {takeAskHandoff} from '../../lib/today/ask-handoff';
 import {ASK_AI_CENTRE_EVENT,unclaimedAskQuestion} from '../../lib/command-bar-events';
 import {useAskChatsLink} from '../ai-centre/ask-chats-context';
 import {AttachedFileChip,TurnImportFile} from '../ai-centre/chat-import-attach';
 import {chatImportFileInput,type ChatImportFile} from '../../lib/chat-import';
+import {askStreamed,LiveReply} from './streamed-turn';
+import type {TurnStreamView} from './use-turn-stream';
 export type WorkspaceChatTurn={id:string;question:string;answer:ReactNode;clarificationRequired?:boolean};
 type Turn={id:string;question:string;reply?:LauncherReply;
+ /** AI-native S5: what a streamed turn has shown so far, until its reply arrives. */
+ live?:TurnStreamView;
  /** AI v2 slice 3: the file the person sent with this question: its chip, and the file itself for this turn's card. */
  file?:{name:string;rows:number};importFile?:ChatImportFile};
 /** The chip a sent file shows, read back from the composer's form data; anything malformed shows none. */
@@ -27,7 +30,7 @@ function importFileOf(data:FormData):ChatImportFile|undefined{
 const restored=(turns:readonly WorkspaceChatTurn[]):Turn[]=>turns.map(turn=>({id:turn.id,question:turn.question,reply:{ok:true,exchangeId:turn.id,answer:turn.answer,...(turn.clarificationRequired?{clarificationRequired:true as const}:{})}}));
 /** Local transcript holds only this open conversation. Every answer still comes from the authorized
  * server command; previousExchangeId is only a hint that its owner must validate, never a principal. */
-export function WorkspaceConversation({initialTurn,initialTurns,initialResume,historyTailId,olderCursor,historyReadOnly=false,tasks,fileImport,chatImport=false,composer,resetKey,fullHeight=false,acceptHandoff=false,fill=false,acceptCommandBar=false}:{initialTurn?:WorkspaceChatTurn;initialTurns?:readonly WorkspaceChatTurn[];initialResume?:{exchangeId:string;conversationToken:string};historyTailId?:string;olderCursor?:string|null;historyReadOnly?:boolean;tasks:readonly {id:AiWorkspaceTaskId;label:string;prompt:string}[];fileImport:boolean;resetKey?:string;fullHeight?:boolean;
+export function WorkspaceConversation({initialTurn,initialTurns,initialResume,historyTailId,olderCursor,historyReadOnly=false,tasks,fileImport,chatImport=false,composer,resetKey,fullHeight=false,acceptHandoff=false,fill=false,acceptCommandBar=false,streamReplies=false}:{initialTurn?:WorkspaceChatTurn;initialTurns?:readonly WorkspaceChatTurn[];initialResume?:{exchangeId:string;conversationToken:string};historyTailId?:string;olderCursor?:string|null;historyReadOnly?:boolean;tasks:readonly {id:AiWorkspaceTaskId;label:string;prompt:string}[];fileImport:boolean;resetKey?:string;fullHeight?:boolean;
  /** Today's Ask bar (lib/today/ask-handoff.ts): on a fresh Ask page, send the question typed there, once. */
  acceptHandoff?:boolean;
  /** AI v2 W4 (issue 14): Ask's chat-only layout. The conversation fills its column (it scrolls on its own, the composer
@@ -36,9 +39,16 @@ export function WorkspaceConversation({initialTurn,initialTurns,initialResume,hi
  fill?:boolean;
  /** AI v2 W4: on Ask, a question typed in the command bar (lib/command-bar-events.ts) is sent here, in this chat. */
  acceptCommandBar?:boolean;
+ /** AI-native S5: try the streamed route (app/api/assistant/turn-stream) first. The route still decides: when it will not
+  * stream (the closed grammar answers 409) this chat asks through the chat action from then on. Off, every turn uses
+  * the chat action exactly as before. */
+ streamReplies?:boolean;
  /** AI v2 slice 3 (issue 16b): the composer attaches a file to import with the next question (harness callers who may import). */
  chatImport?:boolean;composer?:(props:{action:(data:FormData)=>Promise<void>;pending:boolean;question:string;setQuestion:(value:string)=>void;active:boolean})=>ReactNode}){
  const t=useTranslations('assistant'),c=useTranslations('assistant.workspace.chat'),askChats=useAskChatsLink();
+ // AI-native S5: with streamReplies, a turn streams unless the server would not stream it (the closed grammar answers
+ // 409); then this chat asks through the chat action from there on.
+ const tc=useTranslations('aiCentre.conversation'),streamable=useRef(streamReplies);
  const seed=initialTurns??(initialTurn?[initialTurn]:[]),selectionKey=historyTailId??seed.at(-1)?.id;
  const [turns,setTurns]=useState<Turn[]>(()=>restored(seed));
  const [pending,setPending]=useState(false),[unseen,setUnseen]=useState(false),[generation,setGeneration]=useState(0),[draft,setDraft]=useState(''),[focusRequest,setFocusRequest]=useState(0),[readOnly,setReadOnly]=useState(historyReadOnly),[older,setOlder]=useState(olderCursor??null),[loadingOlder,setLoadingOlder]=useState(false),[historyError,setHistoryError]=useState<string|null>(null);
@@ -71,14 +81,25 @@ export function WorkspaceConversation({initialTurn,initialTurns,initialResume,hi
   const importFile=importFileOf(data),file=importFile?fileChipOf(data):undefined;
   const atEpoch=epoch.current,id=`local-${++sequence.current}`;setTurns(rows=>[...rows,{id,question,...(file&&importFile?{file,importFile}:{})}]);
   try{
-   const reply=await askFromWorkspaceAction({question,...(importFile===undefined?{}:{importFile}),...(clarification?{clarificationExchangeId:clarification}:previous.current?{previousExchangeId:previous.current.id,previousConversationToken:previous.current.token}:{})});
+   // A file to import, or a closed-grammar clarification, goes through the chat action as before.
+   const tried=importFile===undefined&&!clarification&&streamable.current;
+   const streamed=tried?await askStreamed({question,...(previous.current?{previousConversationToken:previous.current.token}:{})},
+    view=>{if(atEpoch===epoch.current)setTurns(rows=>rows.map(row=>row.id===id?{...row,live:view}:row));},
+    {error:code=>tc.has(`errors.${code}`)?tc(`errors.${code}`):tc('errors.provider_error'),dropped:tc('stream.interrupted')}):null;
+   if(atEpoch!==epoch.current)return;
+   // Only a refused stream turns streaming off: a file import or a clarification never tried it.
+   if(tried&&!streamed)streamable.current=false;
+   const reply=streamed?.reply??await askFromWorkspaceAction({question,...(importFile===undefined?{}:{importFile}),...(clarification?{clarificationExchangeId:clarification}:previous.current?{previousExchangeId:previous.current.id,previousConversationToken:previous.current.token}:{})});
    if(atEpoch!==epoch.current)return;
    awaitingClarification.current=reply.ok&&reply.clarificationRequired?reply.exchangeId:undefined;
-   if(!reply.ok||(!reply.conversationToken&&!reply.clarificationRequired))setReadOnly(true);
-   if(reply.ok&&reply.conversationToken)previous.current={id:reply.exchangeId,token:reply.conversationToken};
-   // Never silently continue past an uncertain request. The person can start a new conversation.
-   else previous.current=undefined;
-   setTurns(rows=>rows.map(row=>row.id===id?{...row,reply}:row));
+   // A dropped stream has no resume: the person asks again, and the conversation goes on from the continuation held.
+   if(!streamed?.dropped){
+    if(!reply.ok||(!reply.conversationToken&&!reply.clarificationRequired))setReadOnly(true);
+    if(reply.ok&&reply.conversationToken)previous.current={id:reply.exchangeId,token:reply.conversationToken};
+    // Never silently continue past an uncertain request. The person can start a new conversation.
+    else previous.current=undefined;
+   }
+   setTurns(rows=>rows.map(row=>row.id===id?{...row,reply,live:undefined}:row));
    if(reply.ok&&reply.chatId)askChats?.storedChat(reply.chatId);
   }catch{if(atEpoch!==epoch.current)return;setReadOnly(true);previous.current=undefined;awaitingClarification.current=undefined;setTurns(rows=>rows.map(row=>row.id===id?{...row,reply:{ok:false,message:t('err_provider_error')}}:row));}
   finally{if(atEpoch===epoch.current){busy.current=false;setPending(false);}}
@@ -110,7 +131,7 @@ export function WorkspaceConversation({initialTurn,initialTurns,initialResume,hi
     {attachment?.afterId===null&&attachmentContent}
     {turns.map(turn=><Fragment key={turn.id}><div className="space-y-4">
      <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap break-words rounded-2xl bg-muted px-4 py-3">{turn.question}{turn.file&&<span className="mt-1.5 flex"><AttachedFileChip file={turn.file}/></span>}</p>
-     <fieldset disabled={readOnly} className="min-w-0 break-words px-1"><TurnImportFile.Provider value={turn.importFile??null}>{!turn.reply?<ThinkingIndicator label={c('thinking')}/>:turn.reply.ok?(turn.reply.answer??<p role="status">{t('workspace.conversation.unavailable')}</p>):<p role="alert">{turn.reply.message}</p>}</TurnImportFile.Provider></fieldset>
+     <fieldset disabled={readOnly} className="min-w-0 break-words px-1"><TurnImportFile.Provider value={turn.importFile??null}>{!turn.reply?<LiveReply view={turn.live} thinkingLabel={c('thinking')}/>:turn.reply.ok?(turn.reply.answer??<p role="status">{t('workspace.conversation.unavailable')}</p>):<p role="alert">{turn.reply.message}</p>}</TurnImportFile.Provider></fieldset>
     </div>{attachment?.afterId===turn.id&&attachmentContent}</Fragment>)}
    </div>
    {unseen&&<button type="button" onClick={()=>{follow.current=true;if(log.current)log.current.scrollTop=log.current.scrollHeight;setUnseen(false);}} className="mx-auto block min-h-11 rounded-full border border-border px-4 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{c('latest')}</button>}

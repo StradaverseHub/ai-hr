@@ -383,7 +383,10 @@ async function seedBaseImpl(): Promise<Base> {
     // leave type that EXISTED before 0471, and every such type reads true (today's behaviour). The column
     // DEFAULT is false (types created from now on start switched off), so leaving it out would switch
     // cancellation off for every test that gives back approved Annual Leave. Tests of the switch itself set it.
-    .values({ tenantId, code: 'ANNUAL', name: 'Annual Leave', paid: true, allowNegativeBalance: true, employeeCancelApproved: true })
+    // AI-native S6b: `aiSensitive: false`, as 9500 and the seed mark Annual Leave. The column DEFAULT is true (a new type
+    // keeps its name from the AI until an administrator clears the mark), so leaving it out would withhold "Annual Leave"
+    // from every AI turn test. Tests of the mark create their own types.
+    .values({ tenantId, code: 'ANNUAL', name: 'Annual Leave', paid: true, allowNegativeBalance: true, employeeCancelApproved: true, aiSensitive: false })
     .returning({ id: schema.leaveType.id });
   // No default leave_policy here: policies now genuinely override the statutory floor
   // (max(floor, policy) at grant), so the base tenant stays floor-only and tests that

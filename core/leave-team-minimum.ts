@@ -1,8 +1,9 @@
 /** The per-company "minimum people present" leave setting (owner decision, 12 November 2026; migration 5161).
  *
  * One fact, one owner: `company.leave_team_minimum_present`, the fewest people of a team who must be present on any
- * day. NULL means no minimum. Only this module writes it (setLeaveTeamMinimum: authorization, the change and its audit
- * event in one transaction) and it is read in two places:
+ * day. NULL means no minimum. Only this module writes it (setLeaveTeamMinimumTx: authorization, the change and its audit
+ * event in one transaction; the screen's setLeaveTeamMinimum opens that transaction, and the AI change path's confirm
+ * runs it in its own, AI-native S3b) and it is read in two places:
  *  - listLeaveTeamMinimums, the administrator's form on Leave Config > Company rules;
  *  - leaveTeamPresence, the approver recommendation's team_coverage check (core/recommenders/leave-decision.ts).
  *
@@ -21,7 +22,7 @@
  * the request is the reader. It stays a recommendation; nothing here decides or blocks a request. */
 import {and,asc,eq,inArray,isNull,sql} from 'drizzle-orm';
 import {z} from 'zod';
-import {withTenant,type SessionContext} from '../db/client';
+import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {actorOf,appendEvent} from '../db/events';
 import {company,employment,leaveRequest,leaveRequestDate,leaveType} from '../db/schema';
 import {countedDatesForSpan} from './leave';
@@ -61,30 +62,54 @@ export function listLeaveTeamMinimums(ctx:SessionContext):Promise<LeaveTeamMinim
 }
 
 export type LeaveTeamMinimumChange=Readonly<{companyId:string;before:number|null;after:number|null;changed:boolean}>;
-/** Sets one company's minimum (null clears it). An administrator of that company only: anyone else, another tenant's
- * company or an archived one is refused before anything changes. The authorization, the change and the audit event
- * (company.leave-team-minimum.changed, with the before and after values) commit together; an unchanged save records
- * nothing. */
-export async function setLeaveTeamMinimum(supplied:SessionContext,input:Readonly<{companyId:unknown;minimum:unknown}>):Promise<LeaveTeamMinimumChange>{
+type LeaveTeamMinimumInput=Readonly<{companyId:unknown;minimum:unknown}>;
+/** The caller, checked, and the input parsed: an agent, a caller without a login or a malformed company id is refused
+ * before anything is read. */
+function checkedChange(supplied:SessionContext,input:LeaveTeamMinimumInput){
  const ctx:SessionContext={...supplied,roles:supplied.roles?.slice(),grants:supplied.grants?.map(grant=>({...grant}))};
  const minimum=parseLeaveTeamMinimum(input.minimum);
  const id=z.guid().safeParse(input.companyId);
  if(!id.success||!ctx.userId||ctx.agent)throw new LeaveTeamMinimumError('not_allowed');
- const companyId=id.data;
- return withTenant(ctx,async tx=>{
-  // The row lock orders concurrent saves of the same company; no tenant-wide lock is taken.
-  const [current]=await tx.select({minimum:company.leaveTeamMinimumPresent}).from(company)
-   .where(and(eq(company.id,companyId),isNull(company.archivedAt),sql`app.is_admin_for(${company.id})`)).for('update');
-  if(!current)throw new LeaveTeamMinimumError('not_allowed');
-  const before=current.minimum??null;
-  if(before===minimum)return Object.freeze({companyId,before,after:minimum,changed:false});
-  const updated=await tx.update(company).set({leaveTeamMinimumPresent:minimum}).where(eq(company.id,companyId)).returning({id:company.id});
-  // Row security on the update (admin-for-company) is the second, native refusal.
-  if(updated.length!==1)throw new LeaveTeamMinimumError('not_allowed');
-  await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'company',aggregateId:companyId,eventType:'company.leave-team-minimum.changed',
-   actor:actorOf(ctx),payload:{before,after:minimum}});
-  return Object.freeze({companyId,before,after:minimum,changed:true});
- });
+ return {ctx,companyId:id.data,minimum};
+}
+const companyRow=(companyId:string)=>and(eq(company.id,companyId),isNull(company.archivedAt),sql`app.is_admin_for(${company.id})`);
+
+/** AI-native S3b: what setting one company's minimum would do, for the change card (packs/leave/changes.ts
+ * leave.set_team_minimum), read in the caller's transaction without a lock. One statement. Refuses exactly as
+ * setLeaveTeamMinimumTx does: anyone but an administrator of that company, another tenant's company or an archived one. */
+export async function previewLeaveTeamMinimumTx(tx:Tx,supplied:SessionContext,input:LeaveTeamMinimumInput):Promise<LeaveTeamMinimumChange&{companyName:string}>{
+ const {companyId,minimum}=checkedChange(supplied,input);
+ const [current]=await tx.select({minimum:company.leaveTeamMinimumPresent,name:company.legalName}).from(company).where(companyRow(companyId)).limit(1);
+ if(!current)throw new LeaveTeamMinimumError('not_allowed');
+ const before=current.minimum??null;
+ return Object.freeze({companyId,companyName:String(current.name),before,after:minimum,changed:before!==minimum});
+}
+
+/** Sets one company's minimum (null clears it) in the caller's transaction (AI-native S3b: the checkpoint's confirm
+ * runs it with the record in one transaction). An administrator of that company only: anyone else, another tenant's
+ * company or an archived one is refused before anything changes. The authorization, the change and the audit event
+ * (company.leave-team-minimum.changed, with the before and after values) commit together; an unchanged save records
+ * nothing. */
+export async function setLeaveTeamMinimumTx(tx:Tx,supplied:SessionContext,input:LeaveTeamMinimumInput):Promise<LeaveTeamMinimumChange&{eventId:string|null}>{
+ const {ctx,companyId,minimum}=checkedChange(supplied,input);
+ // The row lock orders concurrent saves of the same company; no tenant-wide lock is taken.
+ const [current]=await tx.select({minimum:company.leaveTeamMinimumPresent}).from(company).where(companyRow(companyId)).for('update');
+ if(!current)throw new LeaveTeamMinimumError('not_allowed');
+ const before=current.minimum??null;
+ if(before===minimum)return Object.freeze({companyId,before,after:minimum,changed:false,eventId:null});
+ const updated=await tx.update(company).set({leaveTeamMinimumPresent:minimum}).where(eq(company.id,companyId)).returning({id:company.id});
+ // Row security on the update (admin-for-company) is the second, native refusal.
+ if(updated.length!==1)throw new LeaveTeamMinimumError('not_allowed');
+ const eventId=await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'company',aggregateId:companyId,eventType:'company.leave-team-minimum.changed',
+  actor:actorOf(ctx),payload:{before,after:minimum}},{returnId:true});
+ return Object.freeze({companyId,before,after:minimum,changed:true,eventId:typeof eventId==='string'?eventId:null});
+}
+
+/** The screen's save: setLeaveTeamMinimumTx in its own transaction. The input is checked before one is opened. */
+export async function setLeaveTeamMinimum(supplied:SessionContext,input:LeaveTeamMinimumInput):Promise<LeaveTeamMinimumChange>{
+ const {ctx}=checkedChange(supplied,input);
+ const {companyId,before,after,changed}=await withTenant(ctx,tx=>setLeaveTeamMinimumTx(tx,ctx,input));
+ return Object.freeze({companyId,before,after,changed});
 }
 
 export type LeaveTeamPresenceDay=Readonly<{date:string;present:number}>;

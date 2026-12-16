@@ -1,5 +1,6 @@
 /** ADR-0169 §5.1 wiring — one live-chat turn through the production path on fictional data: the real switch and
- * permit, the tenant's configured provider resolved and admitted by the real gateway (allowances, question budget,
+ * permit, AI HR's operator account (AI-native S8, server configuration) resolved and admitted by the real gateway for
+ * the tenant (allowances, question budget,
  * spend root, the reviewed `teras_harness_turn_v1` privacy binding against the current provider-data digest), the
  * real native owners as tools, the step 5a task-memory store, the outcome record and the retired accounting row.
  * Only the provider adapter's network call is scripted; no provider is contacted. The provider-data review lookup is
@@ -8,8 +9,9 @@
  * past its review is proved below and by test/provider-data-review-gate.test.ts. No approval is claimed by this file.
  *
  * Proves: the harness runs when the switch is on; history sent back is the model side only; cross-person and
- * cross-tenant reads are refused; a tenant with no compliant provider is refused before any read or model call; a
- * prepared card leaves the request untouched and points only to its review page. */
+ * cross-tenant reads are refused; a tenant with no compliant provider is refused before any read or model call (a
+ * direct provider needs AI HR's server attestation; a company key or attestation stored before S8 changes nothing); a
+ * prepared card (a checkpoint change card since AI-native S3b) leaves the request untouched. */
 import {randomUUID} from 'node:crypto';
 import {and,eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
@@ -22,7 +24,7 @@ vi.mock('../lib/ai/provider-data-reviews',async original=>{const actual=await or
   assertProviderDataContractReviewed:(contractId:string,digest:string)=>{if(contractId==='teras_harness_turn_v1'&&review.approved)return;
    actual.assertProviderDataContractReviewed(contractId,contractId==='teras_harness_turn_v1'?STALE_SOURCE:digest);}};});
 import * as schema from '../db/schema';
-import {terasOutcomeRecord,terasTaskMemory} from '../db/teras-schema';
+import {terasOutcomeRecord,terasTaskMemory,terasWorkerControl} from '../db/teras-schema';
 import type {SessionContext} from '../db/client';
 import {grantAssistant} from '../core/assistant-grant';
 import {hireEmployee,setReportingLine} from '../core/org';
@@ -36,6 +38,7 @@ import {openrouterAdapter} from '../lib/ai/providers/openrouter';
 import {anthropicAdapter} from '../lib/ai/providers/anthropic';
 import type {ConverseArgs,ConverseResult} from '../lib/ai/types';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {clearOperatorAiAccount,stubOperatorAiAccount} from './helpers/operator-ai-account';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,seedEntitlement,setModule,type Base} from './harness';
 
 let b:Base,group:SessionContext,employee:SessionContext,manager:SessionContext,applicantRequest:string,otherLeaveType:string;
@@ -62,9 +65,9 @@ async function hire(base:Base,name:string,role:'employee'|'manager'|'hr_admin'){
  await owner.db.insert(schema.leaveLedger).values({tenantId:base.tenantId,employmentId:hired.employmentId,leaveTypeId:base.annualLeaveTypeId,entryType:'accrual',days:'17.25',effectiveOn:todayInKualaLumpur()});
  return{ctx:{...await entitledCtx(base,[role]),userId,personId:hired.personId,roles:[role],grants:[{role,companyId:null}]} as SessionContext,employmentId:hired.employmentId};
 }
-async function openRouter(tenantId:string){
- await owner.db.insert(schema.aiProviderConfig).values({tenantId,provider:'openrouter',model:'fictional/model',apiKeyCiphertext:encryptSecret('fictional-no-network-key',tenantId),keyLast4:'-key',isActive:true,
-  providerOptions:{version:1,routing:{allowedProviders:['azure'],allowFallbacks:false,sort:'latency'}}});
+/** AI-native S8: AI HR's one OpenRouter account, from server configuration, serves every tenant. */
+function openRouter(){
+ stubOperatorAiAccount({provider:'openrouter',model:'fictional/model',apiKey:'fictional-no-network-key',allowedProviders:['azure'],allowFallbacks:false,sort:'latency'});
 }
 async function turn(ctx:SessionContext,question:string,continuation?:string):Promise<ConversationTurn>{
  const route=await conversationRoute(ctx);if(route.route!=='harness')throw Error('Expected the harness route.');
@@ -74,7 +77,7 @@ const exchanges=(tenantId:string)=>owner.db.select().from(schema.assistantExchan
 const turnRecords=(tenantId:string)=>owner.db.select().from(terasOutcomeRecord).where(and(eq(terasOutcomeRecord.tenantId,tenantId),eq(terasOutcomeRecord.agentIdentity,'teras.assistant')));
 
 beforeAll(migrateTestDb);afterAll(closeAll);
-afterEach(()=>{vi.restoreAllMocks();});
+afterEach(()=>{vi.restoreAllMocks();vi.unstubAllEnvs();});
 beforeEach(async()=>{
  review.approved=true;
  vi.stubEnv('AI_CONFIG_SECRET','fictional-wiring-passphrase-0123456789');
@@ -95,7 +98,7 @@ beforeEach(async()=>{
 
 describe('a live-chat turn with the switch on',()=>{
  it('runs the harness through the gateway, restores the figure for the person only, and records the turn',async()=>{
-  await openRouter(b.tenantId);
+  openRouter();
   let placeholder='';
   const adapter=script([()=>call('my_leave_balances'),args=>{
    const row=(lastTool(args) as {employments:{balances:{available:string}[]}[]}).employments[0].balances[0];
@@ -133,7 +136,7 @@ describe('a live-chat turn with the switch on',()=>{
  },60000);
 
  it('runs a two-call response one call after the other, in order, through the gateway; an over-cap response runs nothing',async()=>{
-  await openRouter(b.tenantId);
+  openRouter();
   const two=():Partial<ConverseResult>=>({toolCalls:[{id:'p-a',name:'my_leave_balances',input:{}},{id:'p-b',name:'my_leave_requests',input:{limit:5}}],stop:'tool_use'});
   script([two,args=>{expect((args.turns.at(-1) as {results:{name:string}[]}).results.map(row=>row.name)).toEqual(['my_leave_balances','my_leave_requests']);return final('Done.');}]);
   const result=await turn(employee,'How much leave do I have, and what have I applied for?');
@@ -148,7 +151,7 @@ describe('a live-chat turn with the switch on',()=>{
   expect(flooded.reads).toEqual([]);expect(flooded.trace.calls).toEqual([]);expect(flooded.trace.budgets.refusedCalls).toBe(9);
  },60000);
  it('refuses a read about another person at the gate and an id the turn did not issue',async()=>{
-  await openRouter(b.tenantId);
+  openRouter();
   script([()=>call('my_leave_balances'),()=>final('I can\'t share another person\'s leave.','refuse')]);
   const other=await turn(employee,'How much annual leave does Fictional Wiring Applicant have?');
   expect(other.reads).toEqual([]);
@@ -160,10 +163,11 @@ describe('a live-chat turn with the switch on',()=>{
  },60000);
 
  it('refuses another tenant\'s continuation and keeps task memory to its own login',async()=>{
-  await openRouter(b.tenantId);
+  openRouter();
   script([()=>final('Hello.','social')]);
   const mine=await turn(employee,'Hello');
-  const other=await seedBase();await setModule(other.tenantId,'assistant','active');await openRouter(other.tenantId);
+  // The same operator account already serves the other tenant: nothing is configured per tenant.
+  const other=await seedBase();await setModule(other.tenantId,'assistant','active');
   const otherAdmin=await hire(other,'Fictional Other Administrator','hr_admin');
   await setWorkerSwitch(otherAdmin.ctx,{workerId:'conversation',enabled:true});
   const otherEmployee=(await hire(other,'Fictional Other Employee','employee')).ctx;
@@ -177,22 +181,31 @@ describe('a live-chat turn with the switch on',()=>{
 
  it('refuses a tenant with no provider, or no compliant provider, before any read or model call',async()=>{
   const adapter=script([()=>final('Should not run.')]);
+  clearOperatorAiAccount();
   await expect(turn(employee,'How much leave do I have?')).rejects.toMatchObject({code:'not_configured'});
-  await owner.db.insert(schema.aiProviderConfig).values({tenantId:b.tenantId,provider:'anthropic',model:'fictional-model',apiKeyCiphertext:encryptSecret('fictional-no-network-key',b.tenantId),keyLast4:'-key',isActive:true});
+  // AI HR's direct account without its server attestation. A company's own OpenRouter key and a company
+  // administrator's attestation, both stored before S8, change nothing.
+  stubOperatorAiAccount({provider:'anthropic',model:'fictional-model',apiKey:'fictional-no-network-key'});
+  await owner.db.insert(schema.aiProviderConfig).values({tenantId:b.tenantId,provider:'openrouter',model:'fictional/model',apiKeyCiphertext:encryptSecret('fictional-no-network-company-key',b.tenantId),keyLast4:'-key',isActive:true,
+   providerOptions:{version:1,routing:{allowedProviders:['azure'],allowFallbacks:false,sort:'latency'}}});
+  await owner.db.update(terasWorkerControl).set({attestedProvider:'anthropic'}).where(and(eq(terasWorkerControl.tenantId,b.tenantId),eq(terasWorkerControl.workerId,'conversation')));
   const direct=vi.spyOn(anthropicAdapter,'converse');
   await expect(turn(employee,'How much leave do I have?')).rejects.toMatchObject({code:'provider_not_compliant'});
   expect(adapter).not.toHaveBeenCalled();expect(direct).not.toHaveBeenCalled();
   expect(await exchanges(b.tenantId)).toEqual([]);expect(await turnRecords(b.tenantId)).toEqual([]);
-  // Attested for the active direct provider: admitted.
-  await setWorkerSwitch(group,{workerId:'conversation',enabled:true,attestDirectProvider:true});
+  // A company administrator can no longer attest it.
+  await expect(setWorkerSwitch(group,{workerId:'conversation',enabled:true,attestDirectProvider:true})).rejects.toMatchObject({reason:'attestation_not_applicable'});
+  // AI HR attests its own direct account on the server: admitted, through that account, never the stored company key.
+  stubOperatorAiAccount({provider:'anthropic',model:'fictional-model',apiKey:'fictional-no-network-key',attestTerms:true});
   direct.mockResolvedValue({text:'',toolCalls:[{id:'d1',name:'final_answer',input:{mode:'social',slot:null,reply:'Hello.'}}],stop:'tool_use',usage:{inputTokens:10,outputTokens:5,cachedInputTokens:0},usageReported:true});
   expect((await turn(employee,'Hello')).reply).toBe('Hello.');expect(direct).toHaveBeenCalledOnce();
+  expect(direct.mock.calls[0][0]).toMatchObject({provider:'anthropic',model:'fictional-model'});expect(adapter).not.toHaveBeenCalled();
  },60000);
 });
 
 describe('the provider-data review gate',()=>{
  it('refuses the turn before any provider call while the contract is not reviewed for the current source',async()=>{
-  await openRouter(b.tenantId);review.approved=false;
+  openRouter();review.approved=false;
   const adapter=script([()=>final('Should not run.')]);
   await expect(turn(employee,'When is the next public holiday?')).rejects.toMatchObject({code:'protected_input'});
   expect(adapter).not.toHaveBeenCalled();
@@ -203,7 +216,7 @@ describe('the provider-data review gate',()=>{
 
 describe('the explainers worker switch',()=>{
  it('offers the "Why?" explainers only while the explainers worker is on',async()=>{
-  await openRouter(b.tenantId);
+  openRouter();
   await setWorkerSwitch(group,{workerId:'explainers',enabled:true});
   script([()=>final('Ask me which leave type.','clarify')]);
   await turn(employee,'Why is my annual leave entitlement 17 days?');
@@ -214,18 +227,22 @@ describe('the explainers worker switch',()=>{
  },60000);
 });
 
-describe('a prepared card confirms only on its review page',()=>{
- it('returns a signed decide card pointing to the approvals review page and leaves the request pending',async()=>{
-  await openRouter(b.tenantId);
+describe('a prepared card confirms only on the card, through the checkpoint',()=>{
+ it('returns a decide change card for the approver and leaves the request pending (AI-native S3b)',async()=>{
+  openRouter();
   script([()=>call('suggest_action',{action:'approvals.leave.decide',details:null}),()=>final('It is ready for you to review on the approvals review page.','propose')]);
   const result=await turn(manager,'Please approve the leave request waiting for me.');
-  expect(result.proposals.map(row=>row.body.what.action)).toEqual(['approvals.leave.decide']);
-  const card=result.proposals[0].body;
-  expect(card.review.route).toBe('/assistant/approvals');expect(card.review.href.startsWith('/assistant/approvals')).toBe(true);
-  expect(card.forWhom.subjectId).toBe(applicantRequest);
+  expect(result.proposals).toEqual([]);
+  expect(result.changes.map(card=>[card.action,card.contract,card.answer])).toEqual([['approvals.leave.decide','leave.decide_request','ask_me']]);
+  const card=result.changes[0];
+  if(card.answer!=='ask_me')throw Error('Expected an ask-me card.');
+  expect(card.userId).toBe(manager.userId);expect(card.tenantId).toBe(b.tenantId);expect(card.href).toBe('/approvals');
+  const [record]=await owner.client<{subject_id:string;state:string}[]>`select subject_id::text,state from app.ai_change_review where id=${card.reviewId}::uuid`;
+  expect(record).toEqual({subject_id:applicantRequest,state:'prepared'});
   const [row]=await owner.db.select({status:schema.leaveRequest.status}).from(schema.leaveRequest).where(eq(schema.leaveRequest.id,applicantRequest));
   expect(row.status).toBe('pending');
-  // The proposal's reviewed digest never left the application.
-  expect(JSON.stringify(sent)).not.toContain(card.what.reviewedDigest);
+  // The record id, the digest and the confirm key never left the application.
+  const wire=JSON.stringify(sent);
+  for(const held of [card.reviewId,card.shownDigest,card.confirmKey,applicantRequest])expect(wire).not.toContain(held);
  },60000);
 });

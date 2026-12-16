@@ -6,6 +6,7 @@ import type {SetupReadiness} from '../core/product-context/setup-readiness';
 import type {CoverageReadiness} from '../core/product-context/coverage-readiness';
 import {SETUP_STAGES} from '../core/semantic-model/entities-setup';
 import {DisclosureLedger,discloseToolOutput} from '../core/harness/disclosure';
+import {openDisclosure} from './helpers/turn-disclosure';
 
 const ALL={leave:true,attendance:true,lifecycle:true,claims:true,payroll:true};
 type PayrollCheck=NonNullable<SetupReadiness['payroll']>['checks'][number];
@@ -60,11 +61,17 @@ describe('setup co-pilot sequence',()=>{
    attendance_setup:'off',onboarding_setup:'off',letters_setup:'off',claims_setup:'off',first_payroll:'unknown'});
   expect(result.next?.stage).toBe('company_payroll_setup');expect(result.complete).toBe(false);expect(result.gaps).toEqual([]);
  });
- it('discloses under its declaration: counts leave as bands, configuration names stay, nothing undeclared',()=>{
+ it('discloses under its declaration: counts leave as bands, a released type name stays, nothing undeclared',()=>{
   const ledger=new DisclosureLedger('admin');
-  const {value,applied}=discloseToolOutput('setup_copilot','setup_copilot',{ok:true,...sequenceSetup(EMPTY,COVERAGE,ALL),provenance:{owner:'core/setup-copilot/copilot.ts#setupCopilot',ruleVersionSource:'n/a',page:'/control-tower/readiness',note:'n/a'}},ledger);
+  // S6b part B review: a blocker's subject is screened as a type name, so a leave type's name is sent only when the turn's
+  // marks release it; here Fictional Annual's mark is cleared and Fictional Medical's is not.
+  const {value,applied}=discloseToolOutput('setup_copilot','setup_copilot',{ok:true,...sequenceSetup(EMPTY,COVERAGE,ALL),provenance:{owner:'core/setup-copilot/copilot.ts#setupCopilot',ruleVersionSource:'n/a',page:'/control-tower/readiness',note:'n/a'}},ledger,
+   {disclosure:openDisclosure('Fictional Annual')});
   expect(applied.undeclared).toEqual([]);expect(applied.removed).toEqual([]);
   const text=JSON.stringify(value);expect(text).toContain('Fictional Annual');expect(text).not.toMatch(/"count":\d/);
   expect(applied.banded.every(path=>path.endsWith('.count'))).toBe(true);expect(applied.banded.length).toBeGreaterThan(5);
+  // A subject the marks do not release, a year or a stage key included, leaves as a placeholder (declared over-withholding).
+  expect(applied.withheld.length).toBeGreaterThan(0);expect(applied.withheld.every(path=>path.endsWith('.subject'))).toBe(true);
+  expect(text).not.toMatch(/"subject":"(2026|company_payroll_setup|employee_records)"/);
  });
 });

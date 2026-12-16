@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { CLAIM_FIELD_KINDS, listClaimFormFields, listClaimTypes } from '@/core/claims';
+import { readTypeSensitivity } from '@/core/ai-sensitivity';
 import { Button, Card, ErrorBanner, Field, PageHeader, inputCls, pageWideCls } from '@/components/ui';
 import { ClaimTypePanel } from '@/components/claim-type-panel';
 import { ClaimsTabs } from '@/components/claims-tabs';
@@ -43,6 +44,11 @@ export default async function ClaimsConfigPage({ searchParams }: { searchParams:
       types.map(async (ct) => [ct.id, await listClaimFormFields(s, { claimTypeId: ct.id })] as const),
     ),
   );
+  // AI-native S6b: every type's and item's "Keep this name from the AI" mark, in one read for the whole page.
+  const aiMarks = await readTypeSensitivity(s, types.flatMap((ct) => [
+    { kind: 'claim_type' as const, id: ct.id },
+    ...ct.items.map((it) => ({ kind: 'claim_item' as const, id: it.id })),
+  ]));
 
   return (
     <div className={pageWideCls}>
@@ -125,7 +131,8 @@ export default async function ClaimsConfigPage({ searchParams }: { searchParams:
                 requiresReceipt={ct.requiresReceipt}
                 maxReceiptAgeDays={ct.maxReceiptAgeDays}
                 isMileage={ct.isMileage}
-                items={ct.items}
+                aiSensitive={aiMarks.sensitive('claim_type', ct.id)}
+                items={ct.items.map((it) => ({ ...it, aiSensitive: aiMarks.sensitive('claim_item', it.id) }))}
                 formFields={fieldsByType.get(ct.id) ?? []}
                 fieldKinds={[...CLAIM_FIELD_KINDS]}
                 updateAction={updateClaimTypeAction}

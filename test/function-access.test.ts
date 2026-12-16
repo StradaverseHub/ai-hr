@@ -243,7 +243,7 @@ describe('function-access registry (lib/permissions)', () => {
     for(const source of ['', '// await getBrowserCommandSession();', 'const label="await getBrowserCommandSession()";', 'function Layout(){getBrowserCommandSession();return null;}'])expect(hasAssistantSessionGuard(source)).toBe(false);
     const screen=SCREENS.find(row=>row.screenKey==='assistantWorkspace');expect(screen).toMatchObject({guard:'assistantSession',labelKey:'nav.assistant',hasScopeNote:true});
     // Exact source-reviewed mounted inventory, independent of SCREENS and guardedRoutes().
-    // All53 routes share the real authenticated layout; narrower record/effect owners remain current.
+    // All54 routes share the real authenticated layout; narrower record/effect owners remain current.
     const expectedAssistantRoutes = [
       '/assistant',
       '/assistant/approvals',
@@ -260,6 +260,8 @@ describe('function-access registry (lib/permissions)', () => {
       '/assistant/employee-drafts',
       '/assistant/family',
       '/assistant/fixed-item-archive',
+      // AI-native S7: AI Centre › AI helpers (the person's own helpers, Run now and runs).
+      '/assistant/helpers',
       '/assistant/hr',
       '/assistant/knowledge-base',
       '/assistant/leave',

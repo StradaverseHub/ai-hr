@@ -8,7 +8,10 @@
  *    under other authority), keeping only the goal and the pending question;
  *  - completed reads the caller is no longer offered are dropped;
  *  - every open proposal is verified again as the current caller (core/proposals verifyProposal): a tampered,
- *    expired or other-authority proposal is dropped.
+ *    expired or other-authority proposal is dropped;
+ *  - AI-native S3b: a checkpoint card waiting for the person is kept as its action and expiry only (never its record,
+ *    which stays on the server); an expired one is dropped, and all of them when the caller's authority changed. The
+ *    checkpoint checks everything again at confirm, so this is only what the note lists.
  * Behind a storage interface with an in-memory implementation; no table and no migration in this step.
  * Erasing the transcript erases the memory (delete). */
 import {createHash} from 'node:crypto';
@@ -30,7 +33,12 @@ export type TaskMemory=Readonly<{version:typeof TASK_MEMORY_VERSION;conversation
  pendingQuestion:string|null;
  completedReads:readonly Readonly<{tool:string;turn:number}>[];
  openProposals:readonly Proposal[];
+ /** AI-native S3b: the checkpoint cards still waiting for the person, newest first: their action and expiry only.
+  * Absent when there are none (memory written before S3b has none). */
+ openChanges?:readonly OpenChange[];
  turns:number;updatedAt:string}>;
+export type OpenChange=Readonly<{action:string;expiresAt:string}>;
+const openChangesOf=(memory:TaskMemory)=>Array.isArray(memory.openChanges)?memory.openChanges.filter(row=>typeof row?.action==='string'&&typeof row.expiresAt==='string'):[];
 
 export interface TaskMemoryStore{
  load(tenantId:string,userId:string,conversationId:string):Promise<TaskMemory|null>;
@@ -67,7 +75,10 @@ export function reauthoriseMemory(memory:TaskMemory,ctx:SessionContext,offeredRe
   // Missing proposal configuration fails closed: the proposal is dropped, never trusted unverified.
   let verified:ReturnType<typeof verifyProposal>;try{verified=verifyProposal(proposal,ctx,now);}catch{verified={ok:false,reason:'malformed'};}
   if(verified.ok)proposals.push(verified.proposal);else droppedProposals.push({id:(proposal as {body?:{id?:string}})?.body?.id??null,reason:verified.reason});}
- return Object.freeze({memory:{...memory,authorityKey:key,selections:changed?{}:memory.selections,completedReads:keptReads,openProposals:proposals},
+ const changes=changed?[]:openChangesOf(memory).filter(row=>Date.parse(row.expiresAt)>now.getTime());
+ const {openChanges:_open,...rest}=memory;
+ return Object.freeze({memory:{...rest,authorityKey:key,selections:changed?{}:memory.selections,completedReads:keptReads,openProposals:proposals,
+  ...(changes.length?{openChanges:changes}:{})},
   result:Object.freeze({authorityChanged:changed,droppedReads:Object.freeze(droppedReads),droppedSelections:Object.freeze(droppedSelections),droppedProposals:Object.freeze(droppedProposals)})});
 }
 /** The note the model receives about the conversation so far: system-derived, bounded, no figures or ids. The goal
@@ -76,7 +87,8 @@ export function memoryNote(memory:TaskMemory):string|null{
  const parts=[...(Object.keys(memory.selections).length?['Choices the person made: '+JSON.stringify(memory.selections)]:[]),
   ...(memory.pendingQuestion===CHOICE_QUESTION?['You last asked the person a question; their reply may answer it.']
    :memory.pendingQuestion?['You last asked the person to choose: '+memory.pendingQuestion+'.']:[]),
-  ...(memory.openProposals.length?['Open review items: '+memory.openProposals.map(row=>row.body.what.action).join(', ')+'.']:[])];
+  ...(memory.openProposals.length||openChangesOf(memory).length?['Open review items: '+[...openChangesOf(memory).map(row=>row.action),
+   ...memory.openProposals.map(row=>row.body.what.action)].join(', ')+'.']:[])];
  return parts.length?'Task memory (advisory; records must still be read again): '+parts.join(' '):null;
 }
 /** The conversation goal, the person's own words from an earlier ungated turn, as fenced untrusted data for the
@@ -87,6 +99,7 @@ export function memoryGoal(memory:TaskMemory,fence:(value:unknown)=>string):stri
 export function advanceMemory(memory:TaskMemory,turn:Readonly<{question:string;reads:readonly string[];slot:string|null;mode:string|null}>,now:Date):TaskMemory{
  const {maxCompletedReads,maxGoalChars}=HARNESS_SPEC.memory,turns=memory.turns+1;
  const reads=[...memory.completedReads,...turn.reads.map(tool=>({tool,turn:turns}))].slice(-maxCompletedReads);
- return{...memory,goal:memory.goal??turn.question.slice(0,maxGoalChars),pendingQuestion:turn.mode==='clarify'?turn.slot??CHOICE_QUESTION:null,completedReads:reads,
-  openProposals:memory.openProposals.slice(0,HARNESS_SPEC.memory.maxOpenProposals),turns,updatedAt:now.toISOString()};
+ const changes=openChangesOf(memory).slice(0,HARNESS_SPEC.memory.maxOpenProposals),{openChanges:_open,...rest}=memory;
+ return{...rest,goal:memory.goal??turn.question.slice(0,maxGoalChars),pendingQuestion:turn.mode==='clarify'?turn.slot??CHOICE_QUESTION:null,completedReads:reads,
+  openProposals:memory.openProposals.slice(0,HARNESS_SPEC.memory.maxOpenProposals),...(changes.length?{openChanges:changes}:{}),turns,updatedAt:now.toISOString()};
 }

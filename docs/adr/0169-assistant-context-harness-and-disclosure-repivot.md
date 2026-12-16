@@ -289,3 +289,177 @@ A company with nobody in it reads `no_people` and protects nothing.
 - Results compared across dates, months or callers with different scopes can be differenced.
 - A manager's team is today's team, so its overtime months cover today's members, not those of each month.
 - Overtime on a day an overtime pattern calculated is read only where the caller can read the recorded duration. Otherwise the day counts as not calculated.
+
+## 11. Addendum (14 December 2026): names in the person's own words (AI-native S6a)
+
+**Why.** §2.5 governs what a tool returns. The words a person types were only screened for identifiers, so "Aisyah is on medical leave, who covers her?" left as written. From harness spec v32 a name in those words leaves as a text placeholder and is restored for that person in the reply.
+
+**What runs.** One deterministic step, `core/harness/typed-names.ts`, after the pre-read gate and the identifier screen and before any model call. No model is involved. It reads the typed question, the conversation goal, the task-memory note and the kept history, and replaces each name with a `{{T#}}` placeholder from the turn's own disclosure ledger: the same machinery, restoration and trace as a withheld tool value, with the source `@person-words`. One name has one placeholder for the whole turn, whatever its letter case, spacing or invisible characters. A tool value that is that name gets the same placeholder, whether the semantic model withheld it or kept it. A placeholder in a tool call's arguments goes back to the words the person typed before the owner runs, and the arguments are checked against the tool's schema after that, so an owner never receives text its schema did not see. The tools are given the person's own words in the same send form the name comes back in, so a reason the model passes on in those words is still found in them.
+
+**The form that is sent.** Before this step reads them, the words are written in one form (`sendForm`), which the identifier screen reads as well, after it has read the words as typed (see "The identifier screen reads both forms" below): invisible characters are removed (zero-width characters, the soft hyphen, direction marks), every kind of space becomes a plain space, and a capital or small letter or a decimal digit in another width or style is written as the Latin letter or plain digit it is (full-width and mathematical letters and digits, a letter followed by its combining accent), as are the full-width apostrophe, hyphen, full stop and slash, and the full-width or small at sign of an email address. That is the form the model receives. Nothing else is rewritten. A number form that is not a decimal digit (a superscript or subscript, a circled digit, a fraction), a superscript or subscript letter and a symbol stay as typed: the identifier screen reads this form, and a footnote mark typed against an IC, passport or phone number must not become one more character of it. The letters, marks and punctuation of other scripts are sent as typed, with one exception for the ideographic full stop inside an email address (see "An email address typed in a full-width or Chinese input mode" below), and the zero-width joiner and non-joiner are kept between two letters of a script other than Latin, Greek and Cyrillic, where they shape the word (Persian, Hindi, Bengali); every other invisible character is removed from such text as from any other. This is narrower than normalising the whole text to NFKC, which would also rewrite Thai sara am and Chinese full-width punctuation for no gain here. A word is compared with its accent removed when it has six letters or more or carries a stray combining mark; a shorter accented word is compared as written, because Vietnamese "làm", "tại" and "tổng" are ordinary words and not the listed names Lam, Tai and Tong. A digit ends a word, so "Aisyah2" is Aisyah and a 2.
+
+**Detection reads text only.** It takes no session and makes no read: 0 statements, 0 transactions. Its work is a fixed number of passes over at most 200,000 characters (`typedNames.maxChars`), each linear in the text: the words are cut once and looked up in maps, and no pattern is built from the names found. A ceiling of 2 seconds (`typedNames.maxMillis`) stands over it; past the ceiling the turn fails closed. A test holds the step to that ceiling on a full history of 120,000 characters with 8,580 different names. It never asks whether a person exists or whether the caller may see them. The same words are replaced for every caller, and a made-up name exactly like a colleague's, so neither the request nor the reply shows whether such a person exists. The caller's own name is replaced like any other.
+
+**The rule** (`typedNames.rule` 1; the header of the module states it in full). A word is part of a name when:
+1. a marker joins it: binti, bte, ibni always; a/l, a/p, s/o, d/o, bin, bt, anak when a neighbour looks like a name;
+2. it follows a title (Encik, Puan, Cik, Dr, Mr, Kak and so on); the title stays. A title at the end of a line takes a listed or capitalised word at the start of the next;
+3. it is on the built-in list of common Malay, Chinese, Indian and English given and family names, in any letter case;
+4. it is a capitalised word that is not on the ordinary-word list: always inside a sentence; as a sentence's first word only when it is used as a person;
+5. it is on both lists (May, Rose, Sunny, Will, Mark, Hari): only with a capital and used as a person;
+6. it is in lower case and on neither list, only in a person frame ("epul's", "ask epul", "is epul on leave").
+
+Adjacent name words, their markers and initials are one name. Once found, a name is replaced wherever else it appears in the turn, in any letter case.
+
+**Words that are also names or dates.** A month word (May, June, April, Mei, Jun) is a name only after "ask" and the like, or in "May is on leave", "Is May on leave", "Mei cuti". A number beside it ("15 May", "May 2027"), a pronoun after it ("Will I", "Mark my"), a capitalised ordinary word after it ("Hari Raya", "May Day", "Long Service") or lower case never makes it a name. So "Can I take leave in May?" is sent unchanged, and "May is on medical leave, who covers her?" is not.
+
+Once such a word is found as a name, it is replaced in the rest of the turn wherever it is written with a capital: "Can Grace cover my shift?" also replaces "Grace" in an earlier "Grace approved my claim". It is never carried in lower case, and it is left where it is plainly the ordinary word: a month beside a number or after a date word ("15 May", "in May"), a question word that opens a sentence before a pronoun ("May I", "Mark my") or before one name and a bare verb ("Will Siti be back?" after "Is Will on leave?" keeps its "Will"), or before a capitalised ordinary word ("Hari Raya", "Grace Period").
+
+**Unchanged.** The pre-read gate (revision 4) reads the words as typed, before this step, and decides exactly as before. The person's own transcript keeps the words exactly as typed. Stored history and the stored goal keep the words too, in the send form with identifiers screened: names are replaced again each time they are sent, into that turn's ledger, because a placeholder means nothing outside the turn that issued it. No instruction line, budget, offer or disclosure class changes. One sentence (`typedNames.note`) joins the system message on a turn that carries a placeholder.
+
+**Failure.** If the step cannot vouch for its output (the text is over the bound, the work passes the time ceiling, or a name it found is still in what it would send) the turn makes no model call. The last check cuts what is about to be sent into words again and looks for every name the turn knows, the capitalised words above included. The person gets a fixed plain reply, the later history carries a marker instead of the words, and the goal is not set from them. A tool result the step cannot vouch for is withheld like a failed source. The trace counts replacements per part and records the failure; it never holds a name.
+
+**Declared gaps.** Each is pinned as it behaves today in `test/harness-typed-names.test.ts`:
+- a name on neither list typed in lower case outside a person frame ("leave balance for thineswaran please"), or in fewer than five capitals ("ZAIM is on leave"), or as a sentence's first word with no person cue;
+- a name that is also an ordinary word, typed in lower case or with no person cue ("low wei jie" keeps "low"; "Is June covering the front desk?");
+- a name word that is an ordinary word and is not on the name list at all: it stays as typed while the rest of the name is replaced ("Tan Kok How" keeps "How");
+- names not written in Latin letters;
+- a short name that is also an ordinary word, found with a capital and typed again all in capitals ("MARK" after "Mark"): fewer than five capitals are read as an abbreviation, as in rule 4;
+- a listed name of fewer than six letters typed in lower case with an accent ("zoë");
+- a look-alike letter inside a lower-case name (the Cyrillic letter U+0430, or a Latin small capital, typed for an "a" of "aisyah"). With a capital the word is on neither list and rule 4 replaces it;
+- two names joined into one word with nothing else to show a person: a soft hyphen between them is removed and leaves "AisyahRahman". Inside a sentence rule 4 replaces that word;
+- a name written in circled or other enclosed letters. These are symbols to Unicode, and only letters and decimal digits are written plain;
+- a listed name of fewer than six letters written in superscript or subscript letters, outside a person frame. Those letters are sent as typed; a word of six letters or more is still compared by its plain letters and replaced.
+
+These still meet the identifier screen and the semantic-model disclosure. None is claimed as covered.
+
+**The identifier screen reads both forms.** Either form can hide an identifier from the other. The send form closes a digit or letter up against one (an invisible character typed between an IC number and "2" is removed, a full-width digit typed after it is written plain), and the screen then reads one longer run and no identifier. The words as typed hide one that has an invisible character inside it or is typed in full-width digits. So the harness turn screens the person's words twice (`screened` in `core/harness/runner.ts`): as typed, then in the send form, and counts both. Between the two readings, a run of letters, digits and address characters that the send form brings against an identifier already taken is removed with it: more of them stand against the mark in the send form than stood there as typed. Without that, a number or address that an invisible character cuts in two would lose only the half that is an identifier by itself, and the other half would be sent as a piece (the first seven digits of an account number typed with a zero-width space after them), where the send form alone had withheld the whole. Accepted over-removal: a stray digit or a word joined to an identifier in that way goes with it too. What is typed against an identifier in plain letters stays, and words already in the send form are screened once, exactly as before. One limit remains and is pinned in the same test file: a run of digits that neither form shows as an identifier (an invisible character inside the number and another before one more digit) is not taken, as it was not before this slice.
+
+**An email address typed in a full-width or Chinese input mode.** An input method in full-width mode types the at sign as U+FF20, and a Chinese or Japanese one types the full-stop key as the ideographic full stop (U+3002). An address typed that way was an identifier to the screen in neither form, so it reached the model. The send form now writes the full-width and the small at sign (U+FF20, U+FE6B) as the plain at sign, as it already wrote the full-width and small full stop (U+FF0E, U+FE52), which needed no change. The ideographic full stop and its half-width form (U+3002, U+FF61) end a sentence, so they are not rewritten in general. They are written as a full stop in one place only: where the first full stop of an address's domain belongs, that is after an at sign that has an address character before it and one label of letters, digits and hyphens, and before another label; a stop of either kind before each further label follows it ("aisyah@example" and "com" and "my" with that stop between them becomes one address). Chinese and Japanese sentences, a stop before Latin letters with no address, and a stop after a domain that already has its full stop are sent as typed, and tests hold each. Each at sign is read forward once, so the work stays linear in the text.
+
+Still open, each pinned in the same test file:
+- a mark that only looks like a full stop and that Unicode gives no full stop for (a middle dot): the address is no identifier to the screen;
+- a character in the part before the at sign that the screen does not read as part of an address (an ideographic full stop, a full-width plus sign): the screen takes the address from there on, and what stands before that character is sent;
+- an ideographic full stop after a domain that already has a full stop: it is read as the end of a sentence, so a last part of the domain typed after it is sent.
+
+Accepted over-removal: when an address is typed with the ideographic full stop and the sentence ends with one too, a word typed straight after that stop with no space is read as one more part of the domain and is removed with the address.
+
+**Accepted over-replacement.** A capitalised word on neither list that is not a person (a company name, an unusual leave type) is replaced too. Once a word that is also an ordinary word is found as a name, its capitalised form is replaced wherever it is not plainly the ordinary word as described above ("Hari ini" after "Hari Krishnan", "from May to June" after a person called May). A question word with a name after it stays one name where no bare verb follows, or where the turn already knows the two words as one name ("Will Tan be back?" after "Will Tan is my manager" sends one placeholder and no "Will"). A name with a digit written against it is replaced up to the digit, so a code that starts with a name the turn knows ("TAN001" after "Tan") carries the placeholder too. The reply restores each of these, and a tool that returns it shows the same placeholder.
+
+**Lists.** The ordinary-word list and the name list are denylists in protected source, kept in that one module. A change to either, or to the rule, raises `typedNames.rule` and the spec version. `test/harness-spec-v32.test.ts` pins a sha256 of every word list beside rule 1, so a word cannot be added, removed or moved without a new rule number.
+
+**Where it runs.** In the harness turn (`core/harness/runner.ts`) only. An independent review of this slice found no path in the harness turn that skips the step. The closed-grammar route in `core/assistant.ts`, which answers when the harness switch is off, is not changed by this slice and does not run the step. Its one provider call sends a closed catalogue of intent, module and field codes, ordinals and flags (`capturePrivateAssistantTask` in `lib/ai/provider-assistant-policy.ts`), not the person's words; `test/assistant-private-input.test.ts` and `test/provider-assistant-policy.test.ts` hold that. This addendum claims the typed-name gap closed for the harness turn and makes no claim for any other route.
+
+**Provider-data contract.** The step changes the bytes of `teras_harness_turn_v1`. The source manifest and the owner approval are re-bound by the release coordinator, not here. Proposed wording for the contract's source sentence, not approved by this addendum: "after its pre-read gate, offer policy, semantic-model disclosure, identifier screen, typed-name placeholders, untrusted-data fence and model-side history".
+
+## 12. Addendum (14 December 2026): type names by their own mark, and strict companies (AI-native S6b part B)
+
+**Why.** The AI-native rebuild record (`docs/adr/2026-12-14-ai-native-rebuild.md`, "Data sent to a model", gaps 2 and 3) replaces the fixed word list that decided whether a leave, claim or pay item name reached the model, and adds a per-company setting that sends no names at all. Part A (migration 9500, `core/ai-sensitivity.ts`) stores both: an `ai_sensitive` mark on each type, true for every new type and backfilled from the word list for existing ones, and a strict flag per company, set only by a current group administrator. From harness spec v33 the disclosure step reads them. The word list (`SENSITIVE_LABEL`) is gone from the harness; a frozen copy stays only to mark the product's own seeded types (`core/ai-sensitive-names.ts`).
+
+**One read per turn.** With the caller's tools, the turn reads its disclosure policy once (`core/harness/turn-disclosure.ts`): one tenant transaction holding at most two statements besides the session's own, whatever the number of types, companies or grants, and no Access lock. The first decides whether the turn is strict and whether any company of the tenant is (below). The second runs only when no company is strict, because otherwise no type name would be released. A tool result names a type by what the person sees, mostly without its id, so the second statement reads the tenant's catalogue by name: every leave type's code, name and localized names, every claim type's and claim item's name, every pay item's code, name and payslip label, archived types included, each with its mark (at most 20,000 names, `disclosurePolicy.maxTypeNames`). Each table is read once, by the tenant id as a bound value, on a plain `(tenant_id)` index: migration 9500 adds `leave_type_tenant_idx` and `claim_item_tenant_idx`, because those two tables had only partial indexes on unarchived rows and the read includes archived types; without them every turn scanned every tenant's types. A name shown by any type marked sensitive is never released, whatever its letter case or spacing.
+
+**Which turns are strict.** A turn is strict when its chat's company is strict, or when the caller administers a strict company. "Administers" is the predicate that releases names under review M15: `app.is_admin_for`, an `hr_admin` or `super_admin` grant on the company, on one of its ancestors, or group-wide (`core/ai-sensitivity.ts` `readTurnStrictnessTx`, one statement). The statement does not call `app.is_admin_for` per strict company, which the read-cost ratchet of the access-primitive sweep (ADR 2026-12-14) refuses. It joins the strict companies with the session's administrator grants (`app.current_grants()`, read once) on that function's own condition, the ancestor step through `app.is_company_descendant` as the function itself takes it, and a test compares its answer with `app.is_admin_for` across every grant shape. Other grants release no name, so they widen nothing: `assignRoleTx` stores employee and manager grants with no company, and they must not make an employee's chat strict because some other company in the group is. Examples: an employee of a non-strict company is not strict; a company administrator who is also an employee keeps the names of the company they administer unless it, or a company under it, is strict; a grant on a parent company makes its chat strict when a subsidiary is strict, because M15 would release that subsidiary's names. A chat company id that is empty or not well formed is refused before any statement and counts as a failed read (see **Failure**), so the person is told the settings could not be checked, never that the setting is on. The launcher passes an empty id when the chat names no company.
+
+**While any company is strict, no type name (follow-up review, 15 December 2026).** The same statement also returns whether any company of the tenant is strict, and while one is, no turn of the tenant releases a type name, strict or not. People's names keep the rule above. The reason is that a turn that is not strict still reads records of other companies than its chat's:
+- `who_is_away` has no company filter, so a manager in a non-strict company sees a report employed by a strict one;
+- a delegated approver's queue lists requests from any company;
+- a person's own reads cover all their employments.
+
+A type's name says the same about a person whichever company employs them, so it is withheld group-wide. A group that uses the setting therefore sees placeholders for type names in every company's chat; the person still reads the names in the reply. This is the privacy-first choice of the follow-up review. The narrower alternative, judging each record by its own company, would need every owner to return the company of each row it names. One statement still answers both questions: with 70 companies, 36 of them strict and none administered by the caller, every administrator grant is tried against all 36 (`test/harness-turn-disclosure-db.test.ts`, its `S6B_STRICT_READ` line).
+
+**Type names.** A field the semantic model screens as a type name sends a value only when the turn's policy releases it, and then the field's class decides as before. Any other value, including a name the read did not return, leaves as a `{{T#}}` placeholder from the turn's ledger. One name has one placeholder for the whole turn, across tools and letter case, so the model can still count and group records by type. The person reads the name again in the reply, restored like any text placeholder. The screen covers every field that may carry a type name, which `test/harness-type-name-catalogue.test.ts` checks across the catalogue: a shared leave group's own name (`shared_leave_group.groups[].name`, from the follow-up review; no group has a mark, so it is sent only when it is also a released type's name), the balance and entitlement rows (`leave_balance.leaveType` and `sharedPoolName`, which is the pool's source leave type's name, `leave_entitlement.leaveType`, the module rows' `sharedPoolName` and pay item `code`; their `name`, which may be a pay item's name, is never sent, as a name field of an entity whose names M15 does not release), the explainers' lists of the caller's own types (`entitlement_explanation.leaveType` and `leaveTypes`, `claim_limit_explanation.claimTypes`), the setup co-pilot's blocker `subject` and the payroll loop settings' `exclusion`. The context tools with no entity that return type names are screened at listed paths (`CONTEXT_TYPE_NAME_PATHS` in `core/semantic-model/entities-setup.ts`): `company_setup` at `leaveTypes[].code` and `leaveTypes[].name`, and `setup_readiness` at `modules.leave.types[].name`. A field screened as a whole withholds whatever it holds that the marks do not release: a blocker `subject` that is a year or a stage key, and an `exclusion` that is a cause key (`cause:<kind>`) or "unknown pay item", leave as placeholders too, and the person reads them again in the reply. This over-withholds on purpose.
+
+**Placeholders handed back.** When the model passes a type name's placeholder back in a tool call's arguments, the runner gives the tool's owner the name only in an input the tool declares as a type name (`DisclosureLedger.toolArguments`, `ToolBinding.typeNameInputs`). There are three such inputs:
+- `explain_leave_entitlement.leave_type` and `explain_claim_limit.claim_type`, marked `typeName` in the semantic model and reached through `explain_why`'s topics;
+- `suggest_action`'s `details.leaveType`, `details.claimType` and `details.claimItem`.
+
+So `explain_why({topic:'leave_entitlement', leave_type:'{{T2}}'})` for a marked leave type finds the type. The owner runs as the caller, who already saw the name, and the model still sees only the placeholder, including in the owner's answer.
+
+Anywhere else the placeholder stays as it is. Part B's first version resolved it in every argument, and the follow-up review found the leak this opened:
+- `my_policy_handbook` returns only the paragraphs matching its topic's words, and `product_guidance` searches by its query;
+- so `my_policy_handbook({topic:'{{T2}}'})` returned the paragraph naming a marked type, tied to `{{T2}}`, even on a strict turn.
+
+Names in the person's own words go back in every argument, as in §11. A person's placeholder that a tool issued is never resolved.
+
+**Strict.** A strict turn releases no type name, whatever its mark, and every field typed as a name leaves as a placeholder, a name in the caller's administered scope included (review M15 no longer applies on that turn). This keeps the promise of the setting's own text ("not people's names, and not the names of leave types, claim types or pay items"). Names in the person's own words already leave as placeholders (§11). Record details other than names follow their classes as before. One sentence (`disclosurePolicy.strictNote`) joins the system message.
+
+**The person's notice.** The runner returns which notice the chat shows under the reply (`privacyNotice`, also in the trace and the stored trace): `strict` on a strict turn, `unavailable` when the privacy read failed (the turn was closed, so no names were sent, but the setting may be off), or none. It is returned only when a model call was made: a gate refusal, a sensitive-topic route, a turn whose typed names could not be screened, or one whose time ran out before its first call sends nothing and shows no notice. The chat renders it from a messages key (`aiCentre.conversation.privacy.strict` and `.unavailable`), translated in all six locales, as a note set apart from the reply. It is never text of the reply, so neither the person-side nor the model-side transcript holds it. The notice is read from the live turn's trace; a chat reopened later shows the stored reply without it.
+
+**Failure.** Fail closed. A missing or malformed policy, a failed read, a chat company id that is empty or not well formed, or more names than a turn reads makes the turn strict and releases no type name, with the `unavailable` notice. A disclosure called without a policy gets the same closed one. The trace records whether the turn was strict, whether the read failed, how many names the marks release and which notice was shown; the stored trace keeps those four under its screening group, never a name.
+
+**Declared gaps.**
+- A context tool with no semantic entity is swept for identifiers only, apart from the paths listed for it. Only `company_setup` and `setup_readiness` return type names today; a new context tool that does must list its paths.
+- A type name inside a free-text sentence of a tool result (an envelope note, an explanation sentence) is not a screened field. The typed-name step (§11) may still replace it.
+- A type name the person typed is sent as typed, unless the typed-name step replaces it.
+- A type name resolved for a declared type-name input reaches that tool's owner. If the owner echoed it into an unscreened field of its result, or chose unscreened text by it, the name would reach the model. In the declared owners' entities (`entitlement_explanation`, `claim_limit_explanation`, `suggested_action`), every field that names a type is screened, and none of them selects text by the input; a free-text sentence stays the gap above. The first version of this addendum said no owner echoed an input; that was untrue for owners that select text by an input, which is why resolution is now limited to declared inputs. A new type-name input must be declared and its owner checked.
+- History from before a company turned strict, or before a mark changed, is sent as it was stored: names in the person's own words are replaced each turn, but a type name the model wrote in an earlier answer is not.
+- A different spelling of a released name (a type renamed since the record was written) is withheld, because the read compares names, not ids.
+- The notice is not shown again when a stored chat is reopened.
+**Spec.** v33's `disclosurePolicy` was amended in place twice before any release, rule 2 being the follow-up review's (`tenantStrictTypeNames`, `typeNameArguments`). Its digest is pinned in `HARNESS_SPEC_DIGESTS[33]`.
+
+**Unchanged.** No instruction line, gate pattern, budget, offer or disclosure class changes. The typed-name step and its rule are as in §11. The closed-grammar route in `core/assistant.ts` does not run this step; its one provider call sends a closed catalogue of codes, ordinals and flags (§11, "Where it runs"), and this addendum makes no claim for it.
+
+**Provider-data contract.** The step changes the bytes of `teras_harness_turn_v1`. The release coordinator re-binds the source manifest and the owner approval; this addendum does not. Proposed wording for the contract's source sentence, not approved here: "after its pre-read gate, offer policy, semantic-model disclosure (a type's name only when no type marked sensitive shows it and no company of the tenant is strict; no person's name when the chat's company, or a company the caller administers, is strict), identifier screen, typed-name placeholders, untrusted-data fence and model-side history".
+
+## 13. Addendum (15 December 2026): streamed replies (AI-native S5, spec v34)
+
+**Why.** The AI-native rebuild record (`docs/adr/2026-12-14-ai-native-rebuild.md`, S5 addendum) shows the reply's
+words while they arrive instead of after the whole turn. This addendum records what that changes in the harness and
+its disclosure. Nothing changes in what is sent to the model.
+
+**What streams.** Only the `reply` field of the `final_answer` call (§2.3). The runner releases it per call attempt
+under the release rule (`core/harness/stream-release.ts`):
+- whole sentences only, split as the overclaim check splits them;
+- a trailing run with a digit, such as a placeholder, a figure or half a link, waits;
+- the reply checks run over all of the text so far before each release;
+- restoration is step 8's own: exact figures, withheld text, and the names of §11 and §12, against the same ledger.
+
+A placeholder therefore never streams. The person sees the name the turn restored, as in the whole reply.
+
+**Withdrawal.** The shown text is withdrawn (`retract`) when any of these happen:
+- a check fails on the whole reply;
+- the call ends in tool calls or is cut off;
+- the accepted reply does not start with what was shown;
+- the AI Centre is stopped.
+
+A retry streams under the same rule. A fixed fallback or budget reply does not stream; it arrives on the card. The
+trace records each withdrawal with its reason, and the stream's timing, under `budgets.timing`: names and numbers
+only.
+
+**The privacy notice (§12).** A streamed turn's `privacyNotice` is carried on the sealed card and rendered by
+`ConversationReply` from its messages, as for a whole reply. It is never streamed text. The card is sealed with
+AES-256-GCM under a key for its own domain, bound to the tenant and the login, and valid for ten minutes, so the
+browser that carries it can read none of it. It holds only the renderer's inputs: never the trace, the model-side turn
+or the continuation.
+
+**The person leaving, or a stop.** The runner checks before every model step and tool call. Once the person has gone,
+or a stop is seen, nothing further runs. The call in flight finishes for exact accounting. A turn the person left is
+not stored in their chat and does not advance task memory, but its trace and accounting are kept.
+
+**The stop read while words are sent (follow-up of 15 December 2026; owner decision, recommendation: accept).**
+While a call's words are being sent, the wiring reads the stop again at most once a second. That read is one indexed
+read of the tenant's stop row (`teras_mandate_control`: stopped and version), compared with the generation the turn
+was admitted under. It takes no Access lock and reads no AI function. Every open stream of a tenant in one server
+process shares one read per second (`core/teras-wiring/stop-signal.ts`). The shared read is keyed by the tenant alone
+and runs under that tenant's own session, and a stream acts only on its own tenant's row. The load therefore stays at
+about one read per tenant per second per process, whatever the number of open chats. A stop of the whole AI Centre,
+or a stop and resume since the turn began, is still seen within about a second, and the shown words are withdrawn
+while the call is still arriving.
+
+The trade-off: one AI function switched off mid-answer is not seen by that read. The gateway's own check after each
+model call stays the authority. It runs under the Access lock and reads the stop row and every function the turn has
+used. Such a turn ends as `ai_control` when its call returns, and the shown words are withdrawn then instead of within
+about a second. Until then the words of that one call stay on screen. Nothing further runs: the gateway refuses the
+call's result before the runner sees it, and each tool checks its own function before it runs. The full check on
+every stream cost four statements and the shared Access lock per open chat each second.
+
+Tests: `test/teras-stop-signal.test.ts` covers the sharing, tenant isolation, the first window and a moved generation.
+`test/teras-turn-stream.test.ts` covers concurrent streams of one tenant, a stop withdrawn within the interval and a
+function switched off mid-answer, caught after the call.
+
+**Unchanged.** Gate, offer, disclosure classes, typed names (§11), type marks and strict companies (§12), reply
+checks, budgets and the closed-grammar route. A turn with no stream (the chat action, operator and evaluation paths)
+runs exactly as before. The trace's timing is still recorded.
+
+**Provider-data contract.** Streaming changes how the same answer comes back, not which fields are sent, how they
+are transformed or why. The source closure of `teras_harness_turn_v1` moves (the runner, the spec, the wiring and
+the gateway). The release coordinator re-binds it; this addendum does not.
