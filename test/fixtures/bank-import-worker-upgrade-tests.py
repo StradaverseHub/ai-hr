@@ -1529,6 +1529,7 @@ AI_SECRET='ZmljdGlvbmFsLWFpLWNvbmZpZy1zZWNyZXQtMDE='  # fictional base64 passphr
 class WorkerAiConfigSecretEnvironmentTests(unittest.TestCase):
     """Agent runs seal review envelopes in the worker: the web's exact AI_CONFIG_SECRET is a reviewed key (16 Dec 2026)."""
     STAGING=StagingEnvironmentRebindTests.STAGING
+    v2=staticmethod(StagingEnvironmentRebindTests.v2)
     staging_fixture=StagingEnvironmentRebindTests.fixture
     def test_ai_config_secret_is_a_reviewed_key(self):
         self.assertIn('AI_CONFIG_SECRET',install.ENV_KEYS)
