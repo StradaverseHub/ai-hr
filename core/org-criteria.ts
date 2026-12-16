@@ -367,8 +367,9 @@ export type OrgCriteriaResolution = {
     employmentIds?: string[];
 };
 
-/** THE predicate of `resolveOrgCriteriaTargets` over `employment`, shared by the single and the batched resolution. */
-function orgCriteriaConditions(p: OrgCriteriaResolution): (SQL | undefined)[] {
+/** THE predicate of `resolveOrgCriteriaTargets` over `employment`, shared by the single and the batched resolution, and by
+ *  the Payroll Exclusion candidate read (core/payroll-exclusion-bulk.ts, board 34beedcd). */
+export function orgCriteriaConditions(p: OrgCriteriaResolution): (SQL | undefined)[] {
   const c = (p.criteria ?? {}) as OrgCriteria & Record<string, string[] | undefined>;
   const conds = [
     // Active as of the date — hired by then, and not already gone.

@@ -560,8 +560,9 @@ export const PAYROLL_EXCLUSION_HISTORY_LIMIT = 200;
 /**
  * Board 6c833a14 — which row actions the list shows: Edit where this session holds payroll.exclusion.edit for the row's
  * company, Remove where it holds payroll.exclusion.remove (and Add for the company filter). The services still refuse a
- * write without the key; this only hides what would be refused. One read-only snapshot, three statements whatever
- * the number of companies (resolvePayrollPermissionsTx).
+ * write without the key; this only hides what would be refused. One read-only snapshot, four statements whatever
+ * the number of companies: the payroll-administration set (board 34beedcd: the writers refuse a company this session does
+ * not administer for payroll, so no flag is offered there either), then resolvePayrollPermissionsTx.
  */
 export function payrollExclusionActionsAllowed(ctx: SessionContext, companyIds: readonly string[]): Promise<Map<string, { add: boolean; edit: boolean; remove: boolean }>> {
   const ids = [...new Set(companyIds.filter((id) => UUID.test(id)))];
@@ -569,12 +570,14 @@ export function payrollExclusionActionsAllowed(ctx: SessionContext, companyIds: 
   return withTenant(
     ctx,
     async (tx) => {
+      const administered = new Set(Array.from(await tx.execute<{ id: string }>(sql`select c.id::text as id from company c
+        where c.id = any(${uuidArrayParam(ids)}) and c.id = any((select app.payroll_admin_company_ids())::uuid[])`)).map((r) => r.id));
       const { resolvePayrollPermissionsTx } = await import('./payroll');
       const allowed = await resolvePayrollPermissionsTx(tx, ctx, ['payroll.exclusion.add', 'payroll.exclusion.edit', 'payroll.exclusion.remove'], ids);
       return new Map(ids.map((id) => [id, {
-        add: allowed.get(`${id}|payroll.exclusion.add`) === true,
-        edit: allowed.get(`${id}|payroll.exclusion.edit`) === true,
-        remove: allowed.get(`${id}|payroll.exclusion.remove`) === true,
+        add: administered.has(id) && allowed.get(`${id}|payroll.exclusion.add`) === true,
+        edit: administered.has(id) && allowed.get(`${id}|payroll.exclusion.edit`) === true,
+        remove: administered.has(id) && allowed.get(`${id}|payroll.exclusion.remove`) === true,
       }]));
     },
     { readOnlySnapshot: true },
