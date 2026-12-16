@@ -202,8 +202,9 @@ lock on every company write. The build coordinator chose instead (16 December 20
 counter, not the Access generation):
 
 - **Key.** The memo is keyed on the tenant, the session's full claims (user, roles, grants, agent principal) and
-  `company_organisation_source_epoch.revision`, encoded as one JSON array and hashed. The revision is read by primary
-  key on every call. The memo is transaction-local, so the transaction's `now()` (which fixes the mapping's effective
+  `company_organisation_source_epoch.revision`. Each value is written by `quote_nullable` (NULL, or one quoted literal
+  with its quotes doubled) and joined by `|`, so the text names one tuple. It is hashed only when it changes. The
+  revision is read by primary key on every call. The memo is transaction-local, so the transaction's `now()` (which fixes the mapping's effective
   date) is the same for its whole life.
 - **What the memo holds (revised after the security review, 16 December 2026).** Only the walk's own answers. The
   first call for a (company, grant company) pair walks and keeps its true or false; a later call for the same pair

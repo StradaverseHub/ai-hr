@@ -51,7 +51,7 @@ const UNCHANGED={'app.can_admin_perfcomp_for(uuid)':'57f094709f0279dfb4c21c4002d
  'app.company_org_parent_for_tenant(uuid,uuid)':'3ae3f6628230ba9775a4a5609922e1e2'};
 /** The reviewed memo block (app.admin_scope_descendant_fast) and the three fast bodies, as 9620 pins them. */
 const FAST={
- 'app.admin_scope_descendant_fast(uuid,uuid)':'68c39649b8f8c728ec90e3c41c59bb44',
+ 'app.admin_scope_descendant_fast(uuid,uuid)':'6aa92c7f99ee522c987c71f05f8e338b',
  'app.is_admin_for_fast(uuid)':'3336b76663e2b939da58806a5ff6d0c1',
  'app.can_admin_payroll_for_fast(uuid)':'dd549b8d9c569d459ea2e2daf50da32c',
  'app.has_role_for_fast(text,uuid)':'4bc131e1b2db7271fb35d7f06cd2c742',
@@ -96,7 +96,7 @@ async function stepTrust(trusted:boolean|null,comparedDaysAgo=0,tenant=b.tenantI
 const settle=async<T>(fn:()=>Promise<T>):Promise<T|string>=>{try{return await fn();}catch(e){return `error ${(e as {code?:string}).code??(e as Error).name}`;}};
 type Tx=postgres.TransactionSql;
 /** The session settings withTenant writes for a context (the claims the functions read). */
-const readMemo=async(tx:Tx|postgres.Sql)=>((await tx.unsafe(`select ${MEMO_SQL} as memo`))[0] as {memo:Memo}).memo;
+const readMemo=async(tx:Tx|postgres.Sql)=>((await tx.unsafe(`select ${MEMO_SQL} as memo`))[0] as unknown as {memo:Memo}).memo;
 async function claims(tx:Tx,ctx:SessionContext){
  await tx`select set_config('app.tenant_id',${ctx.tenantId},true),set_config('app.user_id',${ctx.userId??''},true),set_config('app.roles',${(ctx.roles??[]).join(',')},true),
   set_config('app.grants',${JSON.stringify(ctx.grants??[])},true),set_config('app.agent_principal_id',${ctx.agent?.principalId??''},true),set_config('jit','off',true)`;
@@ -583,7 +583,7 @@ describe('administration-scope fast path (9620)',()=>{
      await tx`select set_config('app.grants',${grants},true)`;
      const run=async(fn:string)=>{try{
       const rows=await tx.unsafe(`select coalesce(array_agg(c.id::text order by c.id),'{}') as ids from unnest($1::uuid[]) c(id) where ${fn}(c.id)`,[allB as never]);
-      return(rows[0] as {ids:string[]}).ids;
+      return(rows[0] as unknown as {ids:string[]}).ids;
      }catch(e){return `error ${(e as {code?:string}).code}`;}};
      await tx`savepoint a`;const installed=await run('app.is_admin_for');await tx`rollback to savepoint a`;
      const previous=await run('app.is_admin_for_legacy');await tx`rollback to savepoint a`;
@@ -776,6 +776,11 @@ describe('administration-scope fast path (9620)',()=>{
   // over many companies: every call is a pair's first, so the memo only costs), for a grant at the root (every walk
   // climbs to it) and at one group; previous body against served, best of five rounds alternated.
   const scaleTenant=randomUUID();
+  // The company table and its indexes, as later files in this worker's database will find them: the cleanup below must
+  // leave them no larger (a deeper index or dead pages would change their plans and buffer counts).
+  const companySizes=async()=>Object.fromEntries((await owner.client<{rel:string;pages:number}[]>`select c.relname as rel,(pg_relation_size(c.oid)/current_setting('block_size')::int)::int as pages
+   from pg_class c where c.oid='public.company'::regclass or c.oid in (select indexrelid from pg_index where indrelid='public.company'::regclass) order by 1`).map(r=>[r.rel,r.pages]));
+  const sizesBefore=await companySizes();
   const scaleResults:Record<string,{previous:{ms:number;visible:number};served:{ms:number;visible:number;memo:boolean}}>={};
   await owner.client`insert into tenant(id,workos_org_id,name) values(${scaleTenant}::uuid,${'fixture_scale_'+scaleTenant},'Fictional scale tenant 9620')`;
   try{
@@ -821,8 +826,13 @@ describe('administration-scope fast path (9620)',()=>{
    await owner.client`delete from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null and id not in (select parent_company_id from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null)`;
    await owner.client`delete from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null`;
    await owner.client`delete from company where tenant_id=${scaleTenant}::uuid`;
-   // The tenant row stays: other tables' rows refer to it, and the worker's database is its own.
+   // The tenant row stays: other tables' rows refer to it, and the worker's database is its own. The table is left as
+   // it was found: dead rows vacuumed (the trailing pages returned), statistics refreshed, indexes rebuilt.
+   await owner.client.unsafe('vacuum (analyze) public.company').simple();
+   await owner.client.unsafe('reindex table public.company').simple();
   }
+  const sizesAfter=await companySizes();
+  for(const[rel,pages]of Object.entries(sizesBefore))expect(sizesAfter[rel],`${rel} pages after the 5,000-company case`).toBeLessThanOrEqual(pages);
   console.log(`[access-admin-scope] 5,000 companies, ms per 1,000 first calls ${JSON.stringify(scaleResults)}`);
   for(const[key,r]of Object.entries(scaleResults)){
    expect(r.served.visible,key).toBe(r.previous.visible);

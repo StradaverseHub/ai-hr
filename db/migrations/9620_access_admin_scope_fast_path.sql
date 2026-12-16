@@ -31,9 +31,11 @@
 --   tree is running (below), the step's mode is 'precomputed', and the tenant has a trusted row for the step written by
 --   a clean comparison in the last two days (a tenant never compared, or whose nightly comparison stopped finishing, is
 --   not served). Two primary-key probes; in 'legacy' the control row's mode stops it.
---   <key>: md5 of the tenant, user, roles, grants and agent principal settings (the full claims) and the tenant's
---   company_organisation_source_epoch.revision (read by primary key on every call, in the calling statement's
---   snapshot), encoded as one JSON array. Any difference empties the memo's part. The transaction's now(), which fixes
+--   <key>: md5 of the tenant's company_organisation_source_epoch.revision (read by primary key on every call, in the
+--   calling statement's snapshot) and the tenant, user, roles, grants and agent principal settings (the full claims),
+--   each written by quote_nullable and joined by '|' (one tuple per text). The text is built on every call and hashed
+--   only when it differs from the last one (kept in app.admin_scope_memo_source, its hash in app.admin_scope_memo_key,
+--   both transaction-local). Any difference empties the memo's part. The transaction's now(), which fixes
 --   the mapping's effective date, is the same for the memo's whole life (the transaction).
 --
 -- Invalidation (owner decision 16 December 2026: the company-organisation epoch, not access_profile_write_generation,
@@ -67,7 +69,8 @@
 -- write app.grants, so a forged memo grants nothing a forged claim could not. The comparison leaves its own claims'
 -- memo behind; the caller's claims, restored after it, key a different memo. Its key and tokens are matched exactly
 -- (uuid text between ';' delimiters), and a memo with another key is replaced, never read. It holds only answers to
--- pairs the session itself asked about.
+-- pairs the session itself asked about. app.admin_scope_memo_key is the same kind of setting: writing it to match a
+-- forged part needs the same app.* writes.
 --
 -- Comparison: app.admin_scope_compare(tenant), operator only; the generic app.payroll_read_access_compare hands the
 -- step to it (one line after BEGIN), so app.payroll_read_access_retrust and the nightly
@@ -200,8 +203,14 @@ DECLARE k text;memo text;r bigint;hit integer;answer boolean;bucket text;t uuid;
 BEGIN
  SELECT e.revision INTO r FROM public.company_organisation_source_epoch e WHERE e.tenant_id=app.current_tenant_id();
  IF p_child IS NOT NULL AND p_ancestor IS NOT NULL THEN
-  k:=md5(json_build_array(current_setting('app.tenant_id',true),current_setting('app.user_id',true),current_setting('app.roles',true),
-   current_setting('app.grants',true),current_setting('app.agent_principal_id',true),r)::text);
+  -- The key's source: the revision and the five claims, each as quote_nullable writes it (NULL, or one quoted literal
+  -- with its quotes doubled), so the joined text names one tuple. Hashed only when it changes.
+  k:=concat_ws('|',quote_nullable(r::text),quote_nullable(current_setting('app.tenant_id',true)),quote_nullable(current_setting('app.user_id',true)),
+   quote_nullable(current_setting('app.roles',true)),quote_nullable(current_setting('app.grants',true)),quote_nullable(current_setting('app.agent_principal_id',true)));
+  IF k IS DISTINCT FROM current_setting('app.admin_scope_memo_source',true) THEN
+   PERFORM set_config('app.admin_scope_memo_source',k,true),set_config('app.admin_scope_memo_key',md5(k),true);
+  END IF;
+  k:=current_setting('app.admin_scope_memo_key',true);
   bucket:='app.admin_scope_memo_'||left(p_child::text,2);
   memo:=current_setting(bucket,true);
   IF memo IS NULL OR NOT starts_with(memo,k||';') THEN memo:=k||';'; END IF;
@@ -292,7 +301,7 @@ $s$;
  src text;block text;body text;after pg_catalog.pg_proc%ROWTYPE;
 BEGIN
  SELECT x.prosrc INTO src FROM pg_catalog.pg_proc x WHERE x.oid='app.admin_scope_descendant_fast(uuid,uuid)'::regprocedure;
- IF md5(src) IS DISTINCT FROM '68c39649b8f8c728ec90e3c41c59bb44' THEN
+ IF md5(src) IS DISTINCT FROM '6aa92c7f99ee522c987c71f05f8e338b' THEN
   RAISE EXCEPTION 'admin_scope_descendant_fast is not the reviewed memo' USING ERRCODE='55000';
  END IF;
  IF left(src,length(head))<>head OR right(src,length(tail))<>tail THEN
