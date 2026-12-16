@@ -201,10 +201,36 @@ the transaction ended. Moving it from tree writes would take the tenant's access
 lock on every company write. The build coordinator chose instead (16 December 2026; not a new transaction-local
 counter, not the Access generation):
 
-- **Key.** The memo is keyed on the tenant, the session's full claims (user, roles, grants, agent principal),
-  `company_organisation_source_epoch.revision` and the transaction's `now()`. The revision is read by primary key on
-  every call. The tree the memo copies is the one `app.company_org_descendant_for_tenant` walks: `company` parents,
-  overridden by the latest mapping row of a published run effective today.
+- **Key.** The memo is keyed on the tenant, the session's full claims (user, roles, grants, agent principal) and
+  `company_organisation_source_epoch.revision`, encoded as one JSON array and hashed. The revision is read by primary
+  key on every call. The memo is transaction-local, so the transaction's `now()` (which fixes the mapping's effective
+  date) is the same for its whole life.
+- **What the memo holds (revised after the security review, 16 December 2026).** Only the walk's own answers. The
+  first call for a (company, grant company) pair walks and keeps its true or false; a later call for the same pair
+  under the same key reads it back. A raise and NULL arguments are never kept.
+  - The memo is split into 256 transaction-local settings by the company id's first two hex digits, so a lookup reads
+    one small part.
+  - Each part stops growing past 512 bytes: about 7 answers, about 1,700 in all. Beyond that a pair walks every time.
+  - The miss path writes the walk out with one query a level, so a pair's first call costs no more than the previous
+    walk. Each level's company probe and `app.company_org_parent_for_tenant`'s parent rule are read together, for the
+    same companies in the same order, with the same stops (a company outside the tenant, the ancestor, a cycle).
+    `app.is_company_descendant`, `app.company_org_descendant_for_tenant` and `app.company_org_parent_for_tenant` are
+    md5-pinned by the migration and by the test, and the nightly comparison checks every answer against
+    `app.is_company_descendant`.
+  - Why the memo changed (the review's scale finding). The first design copied each claimed grant company's whole
+    subtree in one set-based read. At 5,000 companies that memo reached 370 KB and was copied on every call: 218 µs a
+    call against the walk's 37 µs, so `app.admin_company_ids` went quadratic. It was also rebuilt on every call
+    whenever the revision moved between calls, as bulk employment writes move it: 9.3 ms a call.
+  - The part size was measured. A transaction-local setting is copied on every write, so 2 KB parts added about 2 µs
+    to each miss at 5,000 companies (1.14 times the walk for a root grant). 512-byte parts cost the same as keeping
+    nothing.
+  - What a transaction pays. A transaction that asks about each company once, such as a screen whose rows spread over
+    many companies, pays the walk plus the memo's upkeep on every call. Before the walk was written out, that cost
+    about 9-15% more than the previous body (1.08-1.28 times at 70 companies, 1.14-1.2 times at 5,000). With it,
+    first calls measure 0.76-0.80 times the previous body at 70 companies and 0.92-1.07 times at 5,000 (direct
+    calls, local; CI ranges below).
+    The gain comes only from repeated pairs: a per-row reader over 1,000 employments in 70 companies runs in about
+    half the time (`POLICY_TIMING_9620` below).
 - **Every tree write moves the revision.** It is per tenant. 2126 already moves it on every company insert, update and
   delete (row trigger), and on 2126 and 8630 publications. 9620 adds row triggers:
   - on `company_organisation_mapping`, for writes into a published run or a missing one (prepared runs' mapping rows
@@ -241,7 +267,14 @@ counter, not the Access generation):
 
   Otherwise each function runs the previous body's walk. A memo the session wrote itself under another key is
   replaced, never read. Forging one under the right key needs the claims the session already asserts through
-  `app.grants`.
+  `app.grants`. A memo holds nothing beyond the answers to pairs the session itself asked about.
+- **Tenant moves and TRUNCATE.** 2126's company trigger moves the revision of the tenant a company joins. 9620 also
+  moves the revision of the tenant it leaves (owner only; the application's tenant isolation refuses the write). A
+  TRUNCATE of any of the three tables moves every tenant's revision and creates the row of a tenant that has none.
+- **What the comparison cannot see.** The comparison runs in one transaction. It checks answers read back from the
+  memo against the walk, every claim set's administered-company set (also when one side raised), and, up to 300
+  companies, every company of the tenant as a grant company. It cannot see an invalidation defect across writes.
+  The tests cover those.
 - **Tests.** `test/access-admin-scope-fast-path.test.ts` covers:
   - a company move by a second connection, under READ COMMITTED and REPEATABLE READ;
   - a savepoint rollback;
@@ -270,8 +303,25 @@ employments joined to their people (`POLICY_TIMING_9620`):
 - Two-company administrator: 163 ms → 61 ms.
 - Group administrator: unchanged, 6 ms.
 
-The test bounds the new bodies at 1.15 times the previous body with the step off and 0.6 times served, with a
-memo rebuilt per call as the negative control. Staging measurements per tenant follow the release.
+**Cost bounds.** These are 9170's two ratios, applied to the two kinds of call. Each is relative to the previous body
+(the `_legacy` body restated as `app.is_admin_for`) on the same calls in the same run, best of five rounds, under
+`plan_cache_mode` auto and forced generic plans, called directly and through a re-planned SQL caller:
+
+- Step off: at most 1.15 times (with 0.3 ms allowed for the group-wide and no-grant personas, which cost about 1 ms
+  per 280 calls).
+- Served, company-scoped personas, 280 calls (70 companies four times):
+  - a pair's first call (the first 70, a walk): at most 1.15 times, no absolute allowance;
+  - later calls (the other 210, read back): at most 0.6 times;
+  - all 280: strictly less than the previous body.
+- Served at installation scale: a fictional tenant of 5,000 companies, 1,000 of them each asked once in one
+  transaction, every call a first call, for a grant at the root and at one group. At most 1.15 times.
+- Negative control: a memo that keeps nothing fails the later-calls bound when called directly. Through the
+  re-planned caller it cannot: the previous body is re-planned on every call there, and the written-out walk alone
+  costs about half of it, so that bound checks cost there, not the memo.
+
+The first form bounded the served total at 0.6 times. That bound fitted the whole-subtree memo, which built every
+answer in one read. With an answer cache the total depends on how often the workload repeats a pair, so each kind of
+call is bounded by what it does instead. Staging measurements per tenant follow the release.
 
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
 

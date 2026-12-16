@@ -2177,6 +2177,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.admin_scope_tree_write_end()',app:false},
    {fn:'app.admin_scope_mapping_epoch()',app:false},
    {fn:'app.admin_scope_run_epoch()',app:false},
+   {fn:'app.admin_scope_company_tenant_moved()',app:false},
    {fn:'app.admin_scope_tree_truncated()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.

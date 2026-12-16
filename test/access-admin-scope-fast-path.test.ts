@@ -1,6 +1,7 @@
 /** Access-primitive sweep Part 1.2 (migration 9620, docs/adr/2026-12-14-access-primitive-sweep.md, amended 16 December
  * 2026): app.is_admin_for, app.can_admin_payroll_for and app.has_role_for answer the company-tree question from a
- * per-transaction memo when the 7460 step 'admin_scope_memo' serves the session, and walk the tree as before otherwise;
+ * per-transaction memo of the walk's own answers (256 capped parts, app.admin_scope_memo_<hh>) when the 7460 step
+ * 'admin_scope_memo' serves the session, and walk the tree as before otherwise;
  * app.can_admin_perfcomp_for and app.admin_company_ids are unchanged and call them.
  *
  * On the 7210 fixture (test/access-effective-company-fixture.ts: 70 companies in a three-level tree, another tenant,
@@ -18,12 +19,13 @@
  *    and REPEATABLE READ), and inside the writing statement; with the epoch bump suppressed as the negative control
  *    (the memo then answers stale);
  *  - serving conditions; injection through the setting (a memo with another key, malformed claims, other claims,
- *    another tenant); what the memo discloses;
+ *    another tenant); what the memo holds (only the walk's answers to pairs the session asked), and its size cap;
+ *  - a company moved to another tenant moves both tenants' epochs, and TRUNCATE moves every tenant's (rows created);
  *  - the comparison: counts against an independent expectation, the nightly check reaches it, a wrong fast side is
  *    found, distrusts the tenant (which then walks the tree), and the re-trust refuses until it is fixed;
  *  - cost: per call from a loop and from a caller re-planned per row (a SQL function, as most of the 394 callers are),
  *    the new bodies with the step off and served bounded against the previous bodies, with generic plans, and a
- *    memo rebuilt on every call as the negative control; and the access-rule timing (policy-rewrite-evidence.json):
+ *    memo that keeps nothing as the negative control; and the access-rule timing (policy-rewrite-evidence.json):
  *    a reader calling app.is_admin_for once per row over the fixture's 1,000 employments joined to their people,
  *    EXPLAIN ANALYZE, POLICY_TIMING_9620. Fictional data only. */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
@@ -42,15 +44,19 @@ const PREVIOUS={
  'app.can_admin_payroll_for(uuid)':'fc01a7300d64de6a324c63d973b98fd5',
  'app.has_role_for(text,uuid)':'e8a6315d53cf3e89b21852823e1d3589',
 };
-const UNCHANGED={'app.can_admin_perfcomp_for(uuid)':'57f094709f0279dfb4c21c4002d064c1','app.admin_company_ids()':'721d53202139c58af14d02b22b62d66f'};
+const UNCHANGED={'app.can_admin_perfcomp_for(uuid)':'57f094709f0279dfb4c21c4002d064c1','app.admin_company_ids()':'721d53202139c58af14d02b22b62d66f',
+ // The walk the memo writes out (one query a level) and checks against: a change to any of them must change the memo.
+ 'app.is_company_descendant(uuid,uuid)':'c2eef5afe581a29e6d041200bdcac85c',
+ 'app.company_org_descendant_for_tenant(uuid,uuid,uuid)':'611ae737787339a50c98e136d4b0e964',
+ 'app.company_org_parent_for_tenant(uuid,uuid)':'3ae3f6628230ba9775a4a5609922e1e2'};
 /** The reviewed memo block (app.admin_scope_descendant_fast) and the three fast bodies, as 9620 pins them. */
 const FAST={
- 'app.admin_scope_descendant_fast(uuid,uuid)':'04ee27f2ec3eefa48ebf485b318581f3',
+ 'app.admin_scope_descendant_fast(uuid,uuid)':'68c39649b8f8c728ec90e3c41c59bb44',
  'app.is_admin_for_fast(uuid)':'3336b76663e2b939da58806a5ff6d0c1',
  'app.can_admin_payroll_for_fast(uuid)':'dd549b8d9c569d459ea2e2daf50da32c',
  'app.has_role_for_fast(text,uuid)':'4bc131e1b2db7271fb35d7f06cd2c742',
 };
-const HEAD='\nDECLARE k text;memo text;r bigint;\nBEGIN\n SELECT e.revision INTO r FROM public.company_organisation_source_epoch e WHERE e.tenant_id=app.current_tenant_id();\n';
+const HEAD='\nDECLARE k text;memo text;r bigint;hit integer;answer boolean;bucket text;t uuid;cur uuid;nxt uuid;seen uuid[];\nBEGIN\n SELECT e.revision INTO r FROM public.company_organisation_source_epoch e WHERE e.tenant_id=app.current_tenant_id();\n';
 const TAIL=' RETURN app.is_company_descendant(p_child,p_ancestor);\nEND\n';
 const SERVES=` IF coalesce(current_setting('app.user_id',true),'')<>'' AND coalesce(current_setting('app.admin_scope_tree_writes',true),'') IN ('','0') THEN
   SELECT true,(SELECT e.revision FROM public.company_organisation_source_epoch e WHERE e.tenant_id=x.tenant_id) INTO serve,r
@@ -59,6 +65,16 @@ const SERVES=` IF coalesce(current_setting('app.user_id',true),'')<>'' AND coale
   IF serve THEN
 `;
 const md5=(t:string)=>createHash('md5').update(t).digest('hex');
+/** The memo's 256 parts (one per first two hex digits of the company asked about), '' when unset, as one SQL expression. */
+const HEX=[...'0123456789abcdef'].flatMap(a=>[...'0123456789abcdef'].map(b=>a+b));
+const MEMO_SQL=`array[${HEX.map(h=>`coalesce(current_setting('app.admin_scope_memo_${h}',true),'')`).join(',')}]::text[]`;
+const CLEAR_MEMO_SQL=HEX.map(h=>`set_config('app.admin_scope_memo_${h}','',true)`).join(',');
+type Memo=string[];
+const memoUsed=(m:Memo)=>m.some(x=>x!=='');
+/** The key of the part that holds a company's answers ('' when that part is unset). */
+const keyOf=(m:Memo,company:string)=>m[parseInt(company.slice(0,2),16)].slice(0,32);
+/** The answers kept under each part's key: '<company>><grant company>=<0|1>'. */
+const tokens=(m:Memo)=>m.flatMap(x=>x===''?[]:x.split(';').slice(1,-1));
 const UNKNOWN=randomUUID();
 const MAIN=['app.is_admin_for(uuid)','app.can_admin_payroll_for(uuid)','app.has_role_for(text,uuid)','app.admin_scope_descendant(uuid,uuid)'] as const;
 const installedDefs:Record<string,string>={};
@@ -80,6 +96,7 @@ async function stepTrust(trusted:boolean|null,comparedDaysAgo=0,tenant=b.tenantI
 const settle=async<T>(fn:()=>Promise<T>):Promise<T|string>=>{try{return await fn();}catch(e){return `error ${(e as {code?:string}).code??(e as Error).name}`;}};
 type Tx=postgres.TransactionSql;
 /** The session settings withTenant writes for a context (the claims the functions read). */
+const readMemo=async(tx:Tx|postgres.Sql)=>((await tx.unsafe(`select ${MEMO_SQL} as memo`))[0] as {memo:Memo}).memo;
 async function claims(tx:Tx,ctx:SessionContext){
  await tx`select set_config('app.tenant_id',${ctx.tenantId},true),set_config('app.user_id',${ctx.userId??''},true),set_config('app.roles',${(ctx.roles??[]).join(',')},true),
   set_config('app.grants',${JSON.stringify(ctx.grants??[])},true),set_config('app.agent_principal_id',${ctx.agent?.principalId??''},true),set_config('jit','off',true)`;
@@ -98,8 +115,7 @@ async function adminSets(tx:Tx){
  const[app]=await tx<{ids:string[]}[]>`select coalesce(array_agg(c.id::text order by c.id),'{}') as ids from unnest(${allB}::uuid[]) c(id) where app.is_admin_for(c.id)`;
  await tx`reset role`;
  const[legacy]=await tx<{ids:string[]}[]>`select coalesce(array_agg(c.id::text order by c.id),'{}') as ids from unnest(${allB}::uuid[]) c(id) where app.is_admin_for_legacy(c.id)`;
- const[m]=await tx<{memo:string}[]>`select coalesce(current_setting('app.admin_scope_memo',true),'') as memo`;
- return{app:app.ids,legacy:legacy.ids,memo:m.memo};
+ return{app:app.ids,legacy:legacy.ids,memo:await readMemo(tx)};
 }
 const revision=async(tx:Tx|postgres.Sql=owner.client)=>Number((await tx<{r:string|null}[]>`select (select revision::text from company_organisation_source_epoch where tenant_id=${b.tenantId}::uuid) as r`)[0].r??0);
 const sorted=(ids:string[])=>[...ids].sort();
@@ -112,9 +128,9 @@ async function answers(ctx:SessionContext){
   const byRole=await tx.execute<{role:string|null;v:string}>(sql`select r.role,string_agg(case app.has_role_for(r.role,t.id) when true then '1' when false then '0' else 'n' end,'' order by t.n) as v
    from unnest(${pgArray(roles)}::text[]) with ordinality r(role,k) cross join unnest(${pgArray(targets)}::uuid[]) with ordinality t(id,n) group by r.role,r.k order by r.k`);
   const[ids]=await tx.execute<{ids:string[]}>(sql`select app.admin_company_ids()::text[] as ids`);
-  const[m]=await tx.execute<{memo:string}>(sql`select coalesce(current_setting('app.admin_scope_memo',true),'') as memo`);
+  const[m]=await tx.execute<{memo:Memo}>(sql.raw(`select ${MEMO_SQL} as memo`));
   return{admin:rows.map(r=>bit(r.a)).join(''),payroll:rows.map(r=>bit(r.p)).join(''),perfcomp:rows.map(r=>bit(r.c)).join(''),
-   roles:Object.fromEntries(byRole.map(r=>[r.role??'(none)',r.v])),ids:ids.ids,memo:m.memo!==''};
+   roles:Object.fromEntries(byRole.map(r=>[r.role??'(none)',r.v])),ids:ids.ids,memo:memoUsed(m.memo)};
  }));
 }
 type Answers=Awaited<ReturnType<typeof answers>>;
@@ -201,7 +217,8 @@ describe('administration-scope fast path (9620)',()=>{
     l.lanname as lang,p.proconfig as config,p.proisstrict as strict,p.proleakproof as leak,has_function_privilege('ai_hr_app',p.oid,'execute') as app,
     exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as pub,pg_get_userbyid(p.proowner) as owner
    from pg_proc p join pg_language l on l.oid=p.prolang join pg_namespace n on n.oid=p.pronamespace
-   where n.nspname='app' and (p.proname in ('is_admin_for','can_admin_payroll_for','has_role_for','can_admin_perfcomp_for','admin_company_ids','payroll_read_access_compare','is_company_descendant')
+   where n.nspname='app' and (p.proname in ('is_admin_for','can_admin_payroll_for','has_role_for','can_admin_perfcomp_for','admin_company_ids','payroll_read_access_compare','is_company_descendant',
+     'company_org_descendant_for_tenant','company_org_parent_for_tenant')
     or p.proname like 'admin\\_scope\\_%' or p.proname ~ '^(is_admin_for|can_admin_payroll_for|has_role_for)_(legacy|fast)$') order by 1`;
   const by=Object.fromEntries(fns.map(f=>[f.sig,f]));
   const sp=['search_path=pg_catalog, public, pg_temp'];
@@ -223,7 +240,8 @@ describe('administration-scope fast path (9620)',()=>{
    expect({...shape(copy),lang:copy.lang},sig).toEqual({...shape(by[sig]),lang:'sql',app:false,pub:false});
   }
   for(const sig of ['app.is_admin_for_fast(uuid)','app.can_admin_payroll_for_fast(uuid)','app.has_role_for_fast(text,uuid)','app.admin_scope_descendant_fast(uuid,uuid)',
-   'app.admin_scope_compare(uuid)','app.admin_scope_tree_write_begin()','app.admin_scope_tree_write_end()','app.admin_scope_mapping_epoch()','app.admin_scope_run_epoch()','app.admin_scope_tree_truncated()'])
+   'app.admin_scope_compare(uuid)','app.admin_scope_tree_write_begin()','app.admin_scope_tree_write_end()','app.admin_scope_mapping_epoch()','app.admin_scope_run_epoch()',
+   'app.admin_scope_company_tenant_moved()','app.admin_scope_tree_truncated()'])
    expect({app:by[sig].app,pub:by[sig].pub},sig).toEqual({app:false,pub:false});
   // The reviewed sources (md5-pinned by the migration and here), and the installed bodies made of exactly them.
   for(const[sig,body]of Object.entries(FAST))expect(md5(by[sig].src),sig).toBe(body);
@@ -232,7 +250,7 @@ describe('administration-scope fast path (9620)',()=>{
   const fast=by['app.admin_scope_descendant_fast(uuid,uuid)'].src;
   expect(fast.startsWith(HEAD)&&fast.endsWith(TAIL)).toBe(true);
   const block=fast.slice(HEAD.length,fast.length-TAIL.length);
-  expect(by['app.admin_scope_descendant(uuid,uuid)'].src).toBe(`\nDECLARE k text;memo text;r bigint;serve boolean;\nBEGIN\n${SERVES}${block}  END IF;\n END IF;\n${TAIL}`);
+  expect(by['app.admin_scope_descendant(uuid,uuid)'].src).toBe(`\nDECLARE k text;memo text;r bigint;hit integer;answer boolean;bucket text;t uuid;cur uuid;nxt uuid;seen uuid[];serve boolean;\nBEGIN\n${SERVES}${block}  END IF;\n END IF;\n${TAIL}`);
   // The generic comparison hands this step to its own, in one line right after BEGIN, and is otherwise 9170's.
   const generic=by['app.payroll_read_access_compare(text,uuid)'];
   const hand=" IF p_step='admin_scope_memo' THEN RETURN app.admin_scope_compare(p_tenant); END IF;\n";
@@ -246,7 +264,7 @@ describe('administration-scope fast path (9620)',()=>{
   const statement=(tbl:string)=>[{t:tbl,name:'admin_scope_tree_truncated',type:32,fn:'app.admin_scope_tree_truncated',when:false},
    {t:tbl,name:'admin_scope_tree_write_begin',type:2|4|8|16|32,fn:'app.admin_scope_tree_write_begin',when:false},
    {t:tbl,name:'admin_scope_tree_write_end',type:4|8|16|32,fn:'app.admin_scope_tree_write_end',when:false}];
-  expect(triggers).toEqual([...statement('company'),
+  expect(triggers).toEqual([{t:'company',name:'admin_scope_company_tenant_moved',type:1|16,fn:'app.admin_scope_company_tenant_moved',when:true},...statement('company'),
    {t:'company_organisation_mapping',name:'admin_scope_mapping_epoch',type:1|4|8|16,fn:'app.admin_scope_mapping_epoch',when:false},...statement('company_organisation_mapping'),
    {t:'company_organisation_run',name:'admin_scope_run_epoch_delete',type:1|8,fn:'app.admin_scope_run_epoch',when:true},
    {t:'company_organisation_run',name:'admin_scope_run_epoch_insert',type:1|4,fn:'app.admin_scope_run_epoch',when:true},
@@ -342,10 +360,10 @@ describe('administration-scope fast path (9620)',()=>{
     const next=await adminSets(tx);
     return{first,next};
    });
-   expect(move.first.memo).not.toBe('');
+   expect(memoUsed(move.first.memo)).toBe(true);
    expect(move.first.app).toEqual(a1Set);expect(move.first.legacy).toEqual(a1Set);
    expect(move.next.app).toEqual(movedSet);expect(move.next.legacy).toEqual(movedSet);
-   expect(move.next.memo.slice(0,33)).not.toBe(move.first.memo.slice(0,33));
+   expect(keyOf(move.next.memo,leaf)).not.toBe(keyOf(move.first.memo,leaf));
    // Negative control: the same move with its epoch bump taken back, the memo keeps the stale tree.
    const unbump=(tx:Tx,n:number)=>tx`update company_organisation_source_epoch set revision=revision-${n} where tenant_id=${b.tenantId}::uuid`;
    const stale=await rolledBack(async tx=>{
@@ -358,7 +376,7 @@ describe('administration-scope fast path (9620)',()=>{
    });
    expect(stale.next.legacy).toEqual(movedSet);
    expect(stale.next.app).toEqual(a1Set);
-   expect(stale.next.memo).toBe(stale.first.memo);
+   expect(stale.next.memo).toEqual(stale.first.memo);
 
    // A savepoint rolled back: the tree, the epoch and the memo setting all return to the savepoint's state.
    const saved=await rolledBack(async tx=>{
@@ -373,7 +391,7 @@ describe('administration-scope fast path (9620)',()=>{
    });
    expect(saved.inside.app).toEqual(movedSet);
    expect(saved.after.app).toEqual(a1Set);expect(saved.after.legacy).toEqual(a1Set);
-   expect(saved.after.memo).toBe(saved.first.memo);
+   expect(saved.after.memo).toEqual(saved.first.memo);
 
    // A grant given and claimed in the same transaction: the claims are in the key.
    const granted=await rolledBack(async tx=>{
@@ -417,9 +435,9 @@ describe('administration-scope fast path (9620)',()=>{
    // statement-level depth is 1, nothing is memoised, and the answer is the walk's. After it, the depth is 0 again.
    const during=await rolledBack(async tx=>{
     await claims(tx,sub);
-    await tx`select set_config('app.admin_scope_memo','',true)`;
-    const[r]=await tx<{depth:string;admin:boolean;memo:string}[]>`update company set parent_company_id=${beta}::uuid where id=${leaf}::uuid
-     returning current_setting('app.admin_scope_tree_writes') as depth,app.is_admin_for(${leaf}::uuid) as admin,coalesce(current_setting('app.admin_scope_memo',true),'') as memo`;
+    await tx.unsafe(`select ${CLEAR_MEMO_SQL}`);
+    const[r]=await tx.unsafe(`update company set parent_company_id=$1::uuid where id=$2::uuid
+     returning current_setting('app.admin_scope_tree_writes') as depth,app.is_admin_for($2::uuid) as admin,array_to_string(${MEMO_SQL},'') as memo`,[beta,leaf]) as {depth:string;admin:boolean;memo:string}[];
     const[after]=await tx<{depth:string}[]>`select current_setting('app.admin_scope_tree_writes') as depth`;
     return{...r,after:after.depth,legacy:(await tx<{v:boolean}[]>`select app.is_admin_for_legacy(${leaf}::uuid) as v`)[0].v};
    });
@@ -448,9 +466,37 @@ describe('administration-scope fast path (9620)',()=>{
     const expected=isolation==='read committed'?movedSet:a1Set;
     expect(seen.next.legacy,isolation).toEqual(expected);
     expect(seen.next.app,isolation).toEqual(expected);
-    expect(seen.next.memo,isolation).not.toBe('');
+    expect(memoUsed(seen.next.memo),isolation).toBe(true);
    }
   }finally{await setStep('legacy');await stepTrust(null);}
+ },600_000);
+
+
+ it('moves the epoch of the tenant a company leaves as well as the one it joins, and TRUNCATE moves every tenant\'s, creating missing rows',async()=>{
+  const rev=async(tx:Tx,tenant:string)=>{
+   const[r]=await tx<{r:string|null}[]>`select (select revision::text from company_organisation_source_epoch where tenant_id=${tenant}::uuid) as r`;
+   return r.r===null?null:Number(r.r);
+  };
+  // A fictional company with nothing referring to it, moved to the other tenant (owner only).
+  const moved=await rolledBack(async tx=>{
+   const[c]=await tx<{id:string}[]>`insert into company(tenant_id,legal_name,parent_company_id) values(${b.tenantId}::uuid,'Fictional Tenant Move 9620 Sdn Bhd',${a1}::uuid) returning id::text as id`;
+   const before={b:await rev(tx,b.tenantId),other:await rev(tx,other.tenantId)};
+   await tx`update company set tenant_id=${other.tenantId}::uuid,parent_company_id=null where id=${c.id}::uuid`;
+   return{before,after:{b:await rev(tx,b.tenantId),other:await rev(tx,other.tenantId)}};
+  });
+  expect(moved.after.b).toBe(moved.before.b!+1);
+  expect(moved.after.other).toBe((moved.before.other??0)+1);
+  // TRUNCATE: every tenant's revision moves, and a tenant without a row gets one.
+  const truncated=await rolledBack(async tx=>{
+   await tx`delete from company_organisation_source_epoch where tenant_id=${other.tenantId}::uuid`;
+   const before=await rev(tx,b.tenantId);
+   await tx`truncate company_organisation_mapping`;
+   const[n]=await tx<{tenants:number;rows:number}[]>`select (select count(*)::int from tenant) as tenants,(select count(*)::int from company_organisation_source_epoch) as rows`;
+   return{before,after:await rev(tx,b.tenantId),other:await rev(tx,other.tenantId),...n};
+  });
+  expect(truncated.after).toBe(truncated.before!+1);
+  expect(truncated.other).toBe(1);
+  expect(truncated.rows).toBe(truncated.tenants);
  },600_000);
 
 
@@ -461,9 +507,9 @@ describe('administration-scope fast path (9620)',()=>{
    await claims(tx,ctx);
    for(const[k,v]of Object.entries(extra))await tx`select set_config(${k},${v},true)`;
    await tx`set local role ai_hr_app`;
-   const[r]=await tx<{v:boolean;memo:string}[]>`select app.is_admin_for(${root}::uuid) as v,coalesce(current_setting('app.admin_scope_memo',true),'') as memo`;
+   const[r]=await tx<{v:boolean}[]>`select app.is_admin_for(${root}::uuid) as v`;
    expect(r.v).toBe(false);
-   return r.memo!=='';
+   return memoUsed(await readMemo(tx));
   });
   await stepTrust(true);
   const cases:[string,()=>Promise<unknown>,Record<string,string>,boolean][]=[
@@ -487,21 +533,21 @@ describe('administration-scope fast path (9620)',()=>{
  },600_000);
 
 
- it('ignores a memo written under another key, answers malformed and unusual claims as before, and discloses only the claimed subtrees',async()=>{
+ it('ignores a memo written under another key, answers malformed and unusual claims as before, keeps only the answers asked for, and stops growing at its cap',async()=>{
   await stepTrust(true);await stepTrust(true,0,other.tenantId);await setStep('precomputed');
   const sub=actors['subtree administrator (A1)'];
   try{
-   // A memo the session wrote itself, with another key, claiming the leaf administrator administers the root: replaced,
-   // never read.
+   // A memo the session wrote itself, with another key, claiming the root lies under the leaf: replaced, never read.
+   const part=`app.admin_scope_memo_${root.slice(0,2)}`;
    const forged=await rolledBack(async tx=>{
     await claims(tx,actors['leaf administrator']);
-    await tx`select set_config('app.admin_scope_memo',${`${'0'.repeat(32)};@${leaf};${leaf}>${root};`},true)`;
+    await tx`select set_config(${part},${`${'0'.repeat(32)};${root}>${leaf}=1;`},true)`;
     await tx`set local role ai_hr_app`;
-    const[r]=await tx<{v:boolean;memo:string}[]>`select app.is_admin_for(${root}::uuid) as v,current_setting('app.admin_scope_memo') as memo`;
+    const[r]=await tx<{v:boolean;memo:string}[]>`select app.is_admin_for(${root}::uuid) as v,current_setting(${part}) as memo`;
     return r;
    });
    expect(forged.v).toBe(false);
-   expect(forged.memo).toMatch(new RegExp(`^[0-9a-f]{32};@${leaf};${leaf}>${leaf};$`));
+   expect(forged.memo).toMatch(new RegExp(`^[0-9a-f]{32};${root}>${leaf}=0;$`));
    // A memo built under other claims, another user or another tenant is not reused: each answer is the walk's.
    const switched=await rolledBack(async tx=>{
     const out:Record<string,{app:string[];legacy:string[];key:string}>={};
@@ -509,7 +555,8 @@ describe('administration-scope fast path (9620)',()=>{
      ['A1 claims, other tenant',{...sub,tenantId:other.tenantId}]] as [string,SessionContext][]){
      await claims(tx,ctx);
      const r=await adminSets(tx);
-     out[label]={app:r.app,legacy:r.legacy,key:r.memo.slice(0,32)};
+     // The root's part: every one of these sessions walks for the root (none claims it), so it holds the current key.
+     out[label]={app:r.app,legacy:r.legacy,key:keyOf(r.memo,root)};
     }
     return out;
    });
@@ -547,14 +594,45 @@ describe('administration-scope fast path (9620)',()=>{
     if(label==='delimiters in the role')expect(r.installed).toEqual([leaf]);
     if(label==='not JSON')expect(r.installed).toBe('error 22P02');
    }
-   // What the memo holds: the claimed grant companies and their subtrees in this tenant, nothing else.
-   const two=await rolledBack(async tx=>{await claims(tx,actors['two-company administrator']);return adminSets(tx);});
-   const tokens=two.memo.split(';').slice(1,-1);
-   expect(tokens.filter(t=>t.startsWith('@')).sort()).toEqual(sorted([`@${level1[1]}`,`@${betaChild}`]));
-   expect(tokens.filter(t=>!t.startsWith('@')).sort()).toEqual(sorted([...subtree(level1[1]).map(id=>`${level1[1]}>${id}`),`${betaChild}>${betaChild}`]));
-   const foreign=await rolledBack(async tx=>{await claims(tx,actors['other tenant administrator']);await adminSets(tx);
-    return(await tx<{memo:string}[]>`select current_setting('app.admin_scope_memo') as memo`)[0].memo;});
-   expect(foreign.split(';').slice(1,-1)).toEqual([`@${other.companyId}`,`${other.companyId}>${other.companyId}`]);
+   // What the memo holds: the walk's own answer for pairs the session asked about (a company of the call, under a
+   // claimed grant company), each in the part of its company, under the current key; nothing else.
+   const held=async(ctx:SessionContext)=>rolledBack(async tx=>{
+    await claims(tx,ctx);
+    const r=await adminSets(tx);
+    const kept=tokens(r.memo).map(t=>{const[pair,bit]=t.split('=');const[c,g]=pair.split('>');return{c,g,bit};});
+    const walk=kept.length===0?[]:await tx<{v:boolean}[]>`select app.is_company_descendant(x.c,x.g) as v
+     from unnest(${kept.map(k=>k.c)}::uuid[],${kept.map(k=>k.g)}::uuid[]) with ordinality x(c,g,n) order by x.n`;
+    const parts=r.memo.map((m,i)=>({m,i})).filter(x=>x.m!=='');
+    return{kept,walk:walk.map(w=>w.v),parts,keys:new Set(parts.map(x=>x.m.slice(0,32))).size};
+   });
+   const two=await held(actors['two-company administrator']);
+   expect(two.kept.length).toBeGreaterThanOrEqual(allB.length-2);
+   expect(new Set(two.kept.map(k=>k.g))).toEqual(new Set([level1[1],betaChild]));
+   for(const k of two.kept)expect(allB).toContain(k.c);
+   expect(two.kept.map(k=>k.bit==='1')).toEqual(two.walk);
+   expect(two.kept.filter(k=>k.bit==='1').map(k=>k.c).sort()).toEqual(sorted(subtree(level1[1]).filter(id=>id!==level1[1])));
+   for(const p of two.parts)expect(p.m.split(';').slice(1,-1).every(t=>parseInt(t.slice(0,2),16)===p.i)).toBe(true);
+   expect(two.keys).toBe(1);
+   // The other tenant's administrator asking about this tenant's companies: kept, and every answer is no.
+   const foreign=await held(actors['other tenant administrator']);
+   expect(foreign.kept.length).toBeGreaterThan(0);
+   expect(new Set(foreign.kept.map(k=>k.g))).toEqual(new Set([other.companyId]));
+   expect(foreign.kept.every(k=>k.bit==='0')).toBe(true);
+   expect(foreign.walk.every(v=>v===false)).toBe(true);
+   // The cap: a session asking about every pair of the tenant's 70 companies (4,900, about 370 KB of answers) keeps
+   // each part under 512 bytes plus one answer, and every answer is still the walk's.
+   const capped=await rolledBack(async tx=>{
+    await claims(tx,{...sub,grants:allB.map(companyId=>({role:'hr_admin',companyId}))});
+    await tx`set local role ai_hr_app`;
+    const[d]=await tx<{n:number;d:number}[]>`select count(*)::int as n,count(*) filter (where app.admin_scope_descendant(x.id,y.id) is distinct from app.is_company_descendant(x.id,y.id))::int as d
+     from unnest(${allB}::uuid[]) x(id) cross join unnest(${allB}::uuid[]) y(id)`;
+    const again=await tx<{d:number}[]>`select count(*) filter (where app.admin_scope_descendant(x.id,y.id) is distinct from app.is_company_descendant(x.id,y.id))::int as d
+     from unnest(${allB}::uuid[]) x(id) cross join unnest(${allB}::uuid[]) y(id)`;
+    return{...d,again:again[0].d,lengths:(await readMemo(tx)).map(m=>m.length)};
+   });
+   expect(capped).toMatchObject({n:allB.length*allB.length,d:0,again:0});
+   expect(Math.max(...capped.lengths)).toBeLessThanOrEqual(512+76);
+   expect(capped.lengths.filter(l=>l>512).length).toBeGreaterThan(0);
    // The application role reaches the served path only through the five functions and app.admin_scope_descendant,
    // which answers exactly app.is_company_descendant's question for any pair.
    const pairs=await rolledBack(async tx=>{
@@ -629,9 +707,10 @@ describe('administration-scope fast path (9620)',()=>{
  },900_000);
 
 
- it('costs no more than the previous bodies per call, from a loop and from a caller re-planned per row, with generic plans; served costs less (a memo rebuilt per call fails it)',async()=>{
+ it('costs no more than the previous bodies per call, from a loop and from a caller re-planned per row, with generic plans; served costs no more on the first call for a pair and less on the later ones (a memo that keeps nothing fails it)',async()=>{
   // Each measurement: 280 calls (the 70 companies four times) from a PL/pgSQL loop, as the application role, the memo
-  // cleared first so its build is included; directly ('direct': the function's plans are kept for the session) and
+  // cleared first, timed in two parts: the first 70 calls (each pair's first: served, it walks and keeps the answer)
+  // and the 210 after them (served, each reads its answer back); directly ('direct': the function's plans are kept for the session) and
   // through a SQL function with a setting (never inlined: its executor is rebuilt on every call, so an SQL body under
   // it is planned again on every call, as under the SQL callers listed in function-authority.json). Every variant
   // runs in a transaction that is rolled back (the bodies swapped, the step switched), best of five rounds alternated.
@@ -642,18 +721,20 @@ describe('administration-scope fast path (9620)',()=>{
   const calls=[...allB,...allB,...allB,...allB];
   const[srcs]=await owner.client<{prev:string;desc:string}[]>`select (select prosrc from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure) as prev,
    (select prosrc from pg_proc where oid='app.admin_scope_descendant(uuid,uuid)'::regprocedure) as desc`;
-  const memoSet="  PERFORM set_config('app.admin_scope_memo',memo,true);\n";
+  const memoSet="   PERFORM set_config(bucket,memo||p_child::text||'>'||p_ancestor::text||'='||CASE WHEN answer THEN '1' ELSE '0' END||';',true);\n";
   expect(srcs.desc.split(memoSet)).toHaveLength(2);
   const variants={
    previous:`CREATE OR REPLACE FUNCTION app.is_admin_for(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS $v$${srcs.prev}$v$`,
    installed:'',
-   rebuilt:`CREATE OR REPLACE FUNCTION app.admin_scope_descendant(p_child uuid,p_ancestor uuid) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $v$${srcs.desc.replace(memoSet,'')}$v$`,
+   unkept:`CREATE OR REPLACE FUNCTION app.admin_scope_descendant(p_child uuid,p_ancestor uuid) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $v$${srcs.desc.replace(memoSet,'')}$v$`,
   };
   type Variant=keyof typeof variants;
-  const loop=(through:'direct'|'replanned')=>`do $loop$ declare t0 timestamptz; v int:=0; r uuid; begin
-    perform set_config('app.admin_scope_memo','',true); t0:=clock_timestamp();
-    foreach r in array '${pgArray(calls)}'::uuid[] loop if ${through==='direct'?'app.is_admin_for(r)':'app.zz_admin_scope_cost_caller(r)'} then v:=v+1; end if; end loop;
-    perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true); perform set_config('aihr.loop_visible',v::text,true); end $loop$`;
+  const loop=(through:'direct'|'replanned')=>`do $loop$ declare t0 timestamptz; t1 timestamptz; v int:=0; r uuid; n int:=0; begin
+    perform ${CLEAR_MEMO_SQL}; t0:=clock_timestamp(); t1:=t0;
+    foreach r in array '${pgArray(calls)}'::uuid[] loop if ${through==='direct'?'app.is_admin_for(r)':'app.zz_admin_scope_cost_caller(r)'} then v:=v+1; end if;
+     n:=n+1; if n=${allB.length} then t1:=clock_timestamp(); end if; end loop;
+    perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true),set_config('aihr.loop_first_ms',extract(epoch from t1-t0)::text,true),
+     set_config('aihr.loop_visible',v::text,true); end $loop$`;
   const measure1=(ctx:SessionContext,variant:Variant,served:boolean,through:'direct'|'replanned',generic:boolean)=>rolledBack(async tx=>{
    if(variants[variant])await tx.unsafe(variants[variant]);
    await tx.unsafe(`CREATE FUNCTION app.zz_admin_scope_cost_caller(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT app.is_admin_for(p) $c$`);
@@ -667,31 +748,110 @@ describe('administration-scope fast path (9620)',()=>{
    await tx.unsafe(`set local plan_cache_mode=${generic?'force_generic_plan':'auto'}`);
    await tx.unsafe(loop(through));
    await tx.unsafe(loop(through));
-   const[x]=await tx<{ms:string;visible:string;memo:string}[]>`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_visible') as visible,coalesce(current_setting('app.admin_scope_memo',true),'') as memo`;
-   return{ms:Number(x.ms)*1000,visible:Number(x.visible),memo:x.memo!==''};
+   const[x]=await tx<{ms:string;first:string;visible:string}[]>`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_first_ms') as first,current_setting('aihr.loop_visible') as visible`;
+   const ms=Number(x.ms)*1000,first=Number(x.first)*1000;
+   return{ms,first,rest:ms-first,visible:Number(x.visible),memo:memoUsed(await readMemo(tx))};
   });
   type Key=`${Variant}${''|' served'}${''|' generic'}`;
-  const keys:[Variant,boolean,boolean][]=[['previous',false,false],['installed',false,false],['installed',true,false],['installed',false,true],['installed',true,true],['rebuilt',true,false]];
+  const keys:[Variant,boolean,boolean][]=[['previous',false,false],['installed',false,false],['installed',true,false],['installed',false,true],['installed',true,true],['unkept',true,false]];
   const personas={'subtree administrator (A1)':actors['subtree administrator (A1)'],'two-company administrator':actors['two-company administrator'],
    'leaf administrator':actors['leaf administrator'],'group administrator':actors['group administrator'],'employee':actors['employee']};
-  const results:Record<string,Record<string,Partial<Record<Key,{ms:number;visible:number;memo:boolean}>>>>={};
+  type Measured={ms:number;first:number;rest:number;visible:number;memo:boolean};
+  const results:Record<string,Record<string,Partial<Record<Key,Measured>>>>={};
   for(const through of ['direct','replanned'] as const){
    results[through]={};
    for(const[label,ctx]of Object.entries(personas)){
-    const best:Partial<Record<Key,{ms:number;visible:number;memo:boolean}>>={};
+    // Best of five, each part on its own.
+    const best:Partial<Record<Key,Measured>>={};
     for(let round=0;round<5;round++)for(const[variant,served,generic]of keys){
      const key=`${variant}${served?' served':''}${generic?' generic':''}` as Key;
-     const m=await measure1(ctx,variant,served,through,generic);
-     if(!best[key]||m.ms<best[key]!.ms)best[key]=m;
+     const m=await measure1(ctx,variant,served,through,generic),b=best[key];
+     best[key]=b?{...b,ms:Math.min(b.ms,m.ms),first:Math.min(b.first,m.first),rest:Math.min(b.rest,m.rest)}:m;
     }
     results[through][label]=best;
    }
   }
+  // The first-call bound at installation scale, in the same run: a fictional tenant of 5,000 companies (a root, 50
+  // groups, 4,949 companies under them), 1,000 of them each asked once in one transaction (a screen whose rows spread
+  // over many companies: every call is a pair's first, so the memo only costs), for a grant at the root (every walk
+  // climbs to it) and at one group; previous body against served, best of five rounds alternated.
+  const scaleTenant=randomUUID();
+  const scaleResults:Record<string,{previous:{ms:number;visible:number};served:{ms:number;visible:number;memo:boolean}}>={};
+  await owner.client`insert into tenant(id,workos_org_id,name) values(${scaleTenant}::uuid,${'fixture_scale_'+scaleTenant},'Fictional scale tenant 9620')`;
+  try{
+   const[scaleRoot]=await owner.client<{id:string}[]>`insert into company(tenant_id,legal_name) values(${scaleTenant}::uuid,'Fictional Scale Root Bhd') returning id::text as id`;
+   const groups=(await owner.client<{id:string}[]>`insert into company(tenant_id,legal_name,parent_company_id)
+    select ${scaleTenant}::uuid,'Fictional Scale Group '||g||' Sdn Bhd',${scaleRoot.id}::uuid from generate_series(1,50) g returning id::text as id`).map(x=>x.id);
+   await owner.client`insert into company(tenant_id,legal_name,parent_company_id)
+    select ${scaleTenant}::uuid,'Fictional Scale Company '||g||' Sdn Bhd',(${groups}::uuid[])[1+g%50] from generate_series(1,4949) g`;
+   await owner.client`analyze company`;
+   const scaleCalls=(await owner.client<{id:string}[]>`select id::text as id from company where tenant_id=${scaleTenant}::uuid order by md5(id::text) limit 1000`).map(x=>x.id);
+   expect(new Set(scaleCalls).size).toBe(1000);
+   const scaleLoop=(through:'direct'|'replanned')=>`do $loop$ declare t0 timestamptz; v int:=0; r uuid; begin
+     perform ${CLEAR_MEMO_SQL}; t0:=clock_timestamp();
+     foreach r in array '${pgArray(scaleCalls)}'::uuid[] loop if ${through==='direct'?'app.is_admin_for(r)':'app.zz_admin_scope_cost_caller(r)'} then v:=v+1; end if; end loop;
+     perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true),set_config('aihr.loop_visible',v::text,true); end $loop$`;
+   const scaleMeasure=(grant:string,variant:'previous'|'installed',through:'direct'|'replanned')=>rolledBack(async tx=>{
+    if(variants[variant])await tx.unsafe(variants[variant]);
+    await tx.unsafe(`CREATE FUNCTION app.zz_admin_scope_cost_caller(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT app.is_admin_for(p) $c$`);
+    await tx.unsafe('GRANT EXECUTE ON FUNCTION app.zz_admin_scope_cost_caller(uuid) TO ai_hr_app');
+    if(variant==='installed'){
+     await tx`select app.payroll_read_access_set_mode(${STEP},'precomputed')`;
+     await tx`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at) values(${scaleTenant}::uuid,${STEP},true,now()) on conflict(tenant_id,step) do update set trusted=true,last_compared_at=now()`;
+    }
+    await claims(tx,{tenantId:scaleTenant,userId:b.adminUserId,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:grant}]} as SessionContext);
+    await tx`set local role ai_hr_app`;
+    await tx.unsafe(scaleLoop(through));
+    await tx.unsafe(scaleLoop(through));
+    const[x]=await tx<{ms:string;visible:string}[]>`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_visible') as visible`;
+    return{ms:Number(x.ms)*1000,visible:Number(x.visible),memo:memoUsed(await readMemo(tx))};
+   });
+   for(const[grantLabel,grant]of [['root',scaleRoot.id],['group',groups[0]]] as const)for(const through of ['direct','replanned'] as const){
+    const key=`${through}|${grantLabel}`;
+    let prevBest:{ms:number;visible:number}|undefined,servedBest:{ms:number;visible:number;memo:boolean}|undefined;
+    for(let round=0;round<5;round++){
+     const p=await scaleMeasure(grant,'previous',through),m=await scaleMeasure(grant,'installed',through);
+     if(!prevBest||p.ms<prevBest.ms)prevBest=p;
+     if(!servedBest||m.ms<servedBest.ms)servedBest=m;
+    }
+    scaleResults[key]={previous:prevBest!,served:servedBest!};
+   }
+  }finally{
+   await owner.client`delete from payroll_read_access_tenant where tenant_id=${scaleTenant}::uuid`;
+   await owner.client`delete from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null and id not in (select parent_company_id from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null)`;
+   await owner.client`delete from company where tenant_id=${scaleTenant}::uuid and parent_company_id is not null`;
+   await owner.client`delete from company where tenant_id=${scaleTenant}::uuid`;
+   // The tenant row stays: other tables' rows refer to it, and the worker's database is its own.
+  }
+  console.log(`[access-admin-scope] 5,000 companies, ms per 1,000 first calls ${JSON.stringify(scaleResults)}`);
+  for(const[key,r]of Object.entries(scaleResults)){
+   expect(r.served.visible,key).toBe(r.previous.visible);
+   expect(r.served.memo,key).toBe(true);
+   // The first-call bound, as for the fixture above.
+   expect(r.served.ms,`5,000 companies · ${key} · first calls`).toBeLessThanOrEqual(r.previous.ms*LEGACY_RATIO);
+  }
+  // Not vacuous: a root grant administers every company asked about, a group grant about one in fifty.
+  expect(scaleResults['direct|root'].previous.visible).toBe(1000);
+  expect(scaleResults['direct|group'].previous.visible).toBeGreaterThan(0);
+  expect(scaleResults['direct|group'].previous.visible).toBeLessThan(100);
+
   const now=await defs();
   for(const[sig,def]of Object.entries(installedDefs))expect(now[sig],sig).toBe(def);
   console.log(`[access-admin-scope] ms per 280 calls ${JSON.stringify(results)}`);
+  // One line of ratios against the previous body, for repeated CI runs (min and max across runs in the ADR).
+  const ratios:Record<string,number>={};
   for(const through of ['direct','replanned'] as const)for(const[label,best]of Object.entries(results[through])){
-   const at=`${through} · ${label}`,prev=best['previous']!.ms;
+   const p=best['previous']!;
+   for(const[k,m]of Object.entries(best))if(k!=='previous'){
+    ratios[`${through}|${label}|${k}|all`]=Math.round(m!.ms/p.ms*1000)/1000;
+    ratios[`${through}|${label}|${k}|first`]=Math.round(m!.first/p.first*1000)/1000;
+    ratios[`${through}|${label}|${k}|later`]=Math.round(m!.rest/p.rest*1000)/1000;
+   }
+  }
+  for(const[key,r]of Object.entries(scaleResults))ratios[`scale5000|${key}|installed served|first`]=Math.round(r.served.ms/r.previous.ms*1000)/1000;
+  console.log(`COST_RATIOS_9620 ${JSON.stringify(ratios)}`);
+  for(const through of ['direct','replanned'] as const)for(const[label,best]of Object.entries(results[through])){
+   const at=`${through} · ${label}`,prev=best['previous']!.ms,p=best['previous']!;
    // The same answers whichever body runs.
    expect(new Set(Object.values(best).map(m=>m!.visible)).size,at).toBe(1);
    // With the step off, and under generic plans, no more than the previous body.
@@ -699,12 +859,22 @@ describe('administration-scope fast path (9620)',()=>{
    expect(best['installed generic']!.ms,at).toBeLessThanOrEqual(noMore(prev));
    const scoped=label!=='group administrator'&&label!=='employee';
    if(scoped){
-    // Served: the memo is built once per transaction and answers each call for a fraction of the walk.
-    expect(best['installed served']!.memo,at).toBe(true);
-    expect(best['installed served']!.ms,at).toBeLessThanOrEqual(prev*SERVED_RATIO);
-    expect(best['installed served generic']!.ms,at).toBeLessThanOrEqual(prev*SERVED_RATIO);
-    // Negative control: a memo rebuilt on every call fails the served bound.
-    expect(best['rebuilt served']!.ms,at).toBeGreaterThan(prev*SERVED_RATIO);
+    // Served, the two 9170 bounds applied to the two kinds of call (docs/adr/2026-12-14-access-primitive-sweep.md,
+    // 9620 amendment): a pair's first call walks and keeps the answer, so it is bounded as a walk is (LEGACY_RATIO of
+    // the previous body's same calls, no absolute allowance); its later calls read the answer back and are bounded as
+    // served (SERVED_RATIO of the previous body's same calls); and all 280 together cost strictly less than the
+    // previous body.
+    for(const k of ['installed served','installed served generic'] as const){
+     expect(best[k]!.memo,`${at} · ${k}`).toBe(true);
+     expect(best[k]!.first,`${at} · ${k} · first calls`).toBeLessThanOrEqual(p.first*LEGACY_RATIO);
+     expect(best[k]!.rest,`${at} · ${k} · later calls`).toBeLessThanOrEqual(p.rest*SERVED_RATIO);
+     expect(best[k]!.ms,`${at} · ${k} · all`).toBeLessThan(prev);
+    }
+    // Negative control: a memo that keeps nothing (every call walks) fails the later-calls bound, called directly.
+    // Through the re-planned caller it cannot: the previous body is re-planned on every call there, and the written-out
+    // walk alone costs about half of it (0.51-0.61 measured), so the bound there checks cost, not the memo.
+    expect(best['unkept served']!.memo,at).toBe(false);
+    if(through==='direct')expect(best['unkept served']!.rest,at).toBeGreaterThan(p.rest*SERVED_RATIO);
    }else{
     // A group-wide grant or none never reaches the tree: served costs what the previous body costs.
     expect(best['installed served']!.memo,at).toBe(false);

@@ -1,5 +1,5 @@
--- Provisional 16 December 2026 (docs/MIGRATION-ALLOCATION.md): 9620_access_admin_scope_fast_path, idx 13020, when 1795495009620
--- (awaiting the coordinator's allocation; renumber with the journal, the allocation record and the approved-upgrade tails).
+-- Allocated 16 December 2026 (docs/MIGRATION-ALLOCATION.md): 9620_access_admin_scope_fast_path, idx 13020, when 1795495009620.
+-- Applies after the combined board release's 9560, 9580 and 9600.
 --
 -- Access-primitive sweep, Part 1.2 (docs/adr/2026-12-14-access-primitive-sweep.md, amended 16 December 2026): the
 -- administration-scope fast path. Five shared access functions keep their names, signatures, security, attributes,
@@ -17,25 +17,31 @@
 -- Mechanism. All three bodies become PL/pgSQL (plans of the running statement are kept for the session, so callers
 -- that re-plan per row do not re-plan these; measured in the test) with app.is_company_descendant replaced by
 -- app.admin_scope_descendant, which answers exactly as app.is_company_descendant does:
---   * when the step serves the session (below), from a per-transaction memo: the descendant sets of the session's
---     claimed grant companies, computed once by one set-based read of the tenant's company tree (the parent rule of
---     company_org_parent_for_tenant inline) and kept in the transaction-local setting app.admin_scope_memo as
---     '<key>;@<ancestor>;...;<ancestor>><descendant>;...'. A pair present is true; an ancestor present without the pair
---     is false; anything else (an ancestor outside the memo) takes the previous walk.
+--   * when the step serves the session (below), from a per-transaction memo of the walk's own answers: the first call
+--     for a (company, grant company) pair walks (app.is_company_descendant's walk, one query a level) and keeps the
+--     answer in the transaction-local setting app.admin_scope_memo_<hh> (hh: the company id's first two hex digits,
+--     so a lookup reads one of 256 parts) as '<key>;<company>><grant company>=1;' (or '=0'); a later call for the same
+--     pair under the same key reads it back. Nothing is read beyond what the walk reads, so the memo never holds more
+--     than the pairs the transaction asked about. Each part stops growing past 512 bytes (about 7 answers, about 1,700
+--     in all; later pairs walk every time): a transaction-local setting is copied on every write, so a small part keeps
+--     a pair's first call no dearer than the walk (measured at 5,000 companies). A raise and NULL arguments are never
+--     kept.
 --   * otherwise by app.is_company_descendant itself: the previous answer and any error.
 --   <the step serves this session>: the session has a user (app.user_id is not empty), no statement writing the company
 --   tree is running (below), the step's mode is 'precomputed', and the tenant has a trusted row for the step written by
 --   a clean comparison in the last two days (a tenant never compared, or whose nightly comparison stopped finishing, is
 --   not served). Two primary-key probes; in 'legacy' the control row's mode stops it.
---   <key>: md5 of the tenant, user, roles, grants and agent principal settings (the full claims), the tenant's
+--   <key>: md5 of the tenant, user, roles, grants and agent principal settings (the full claims) and the tenant's
 --   company_organisation_source_epoch.revision (read by primary key on every call, in the calling statement's
---   snapshot) and the transaction's now() (which fixes the mapping's effective date). Any difference rebuilds the memo.
+--   snapshot), encoded as one JSON array. Any difference empties the memo's part. The transaction's now(), which fixes
+--   the mapping's effective date, is the same for the memo's whole life (the transaction).
 --
 -- Invalidation (owner decision 16 December 2026: the company-organisation epoch, not access_profile_write_generation,
 -- which no write to the company tree changes). Every input of the walk is in company, company_organisation_mapping
 -- and company_organisation_run:
 --   * company: 2126's row trigger company_org_company_epoch already bumps the tenant's epoch on every INSERT, UPDATE and
---     DELETE (pinned below).
+--     DELETE (pinned below), for the row's new tenant; a company moved to another tenant (owner only: the application's
+--     tenant_isolation check refuses it) also bumps the tenant it leaves (admin_scope_company_tenant_moved).
 --   * company_organisation_mapping and company_organisation_run: this migration adds row triggers that bump the same
 --     epoch row, with the same statement (INSERT ... ON CONFLICT DO UPDATE revision+1), when a write can change a parent:
 --     a mapping row of a published run (or of a run that no longer exists), and a run entering or leaving 'published' or
@@ -50,15 +56,18 @@
 --     (app.admin_scope_tree_writes, incremented by a BEFORE STATEMENT trigger and decremented by an AFTER STATEMENT
 --     trigger on all three tables) stops the memo serving until the statement has finished; a statement that fails
 --     takes its setting change with it (transaction-local settings roll back with the subtransaction).
---   * TRUNCATE fires no row trigger: an AFTER TRUNCATE trigger on the three tables bumps every tenant's epoch.
+--   * TRUNCATE fires no row trigger: an AFTER TRUNCATE trigger on the three tables bumps every tenant's epoch (creating
+--     the row of a tenant that has none).
 --   * The memo lives in a transaction-local setting, so it ends with the transaction, and a savepoint rolled back
 --     restores the setting as it was. Another transaction's commit is seen by the next statement through the epoch
 --     row, exactly when the previous walk would see the tree change (READ COMMITTED).
 -- Not covered, as for every trigger: session_replication_role=replica and disabled triggers (superuser and owner only).
 --
--- The setting is written by the application role as the claims are: a session that can write app.admin_scope_memo can
--- write app.grants, so a forged memo grants nothing a forged claim could not. Its key and tokens are matched exactly
--- (uuid text between ';' delimiters), and a memo with another key is replaced, never read.
+-- The setting is written by the application role as the claims are: a session that can write app.admin_scope_memo_<hh> can
+-- write app.grants, so a forged memo grants nothing a forged claim could not. The comparison leaves its own claims'
+-- memo behind; the caller's claims, restored after it, key a different memo. Its key and tokens are matched exactly
+-- (uuid text between ';' delimiters), and a memo with another key is replaced, never read. It holds only answers to
+-- pairs the session itself asked about.
 --
 -- Comparison: app.admin_scope_compare(tenant), operator only; the generic app.payroll_read_access_compare hands the
 -- step to it (one line after BEGIN), so app.payroll_read_access_retrust and the nightly
@@ -70,7 +79,9 @@
 -- claimed ancestor; then the predicate for every company of the tenant as an ancestor (up to 300 companies). Value and
 -- raise differences are counted, company by company when anything raised. Any difference marks the tenant untrusted,
 -- so its calls take the previous walk; app.payroll_read_access_retrust('admin_scope_memo', tenant) re-trusts only a
--- clean comparison. Rollback: app.payroll_read_access_set_mode('admin_scope_memo','legacy').
+-- clean comparison. Rollback: app.payroll_read_access_set_mode('admin_scope_memo','legacy'). The comparison runs in
+-- one transaction, so it checks answers read back from the memo against the walk, but not invalidation across writes:
+-- the tests cover that (test/access-admin-scope-fast-path.test.ts).
 --
 -- Locks: catalogue locks for the functions; CREATE TRIGGER takes SHARE ROW EXCLUSIVE on company,
 -- company_organisation_mapping and company_organisation_run for a moment (lock_timeout 5s); one row in
@@ -175,32 +186,49 @@ END;
 $admin_scope_legacy$;
 --> statement-breakpoint
 -- The memo as if the step served the session (the comparison's side, and the text the served path runs: the body of
--- app.admin_scope_descendant below is assembled from this source). Owner only.
+-- app.admin_scope_descendant below is assembled from this source). Owner only. Every answer is the walk's own, kept for
+-- the rest of the transaction under the key; a later call for the same pair reads it back. The walk is
+-- app.is_company_descendant's (app.company_org_descendant_for_tenant for the session's tenant, both pinned above with
+-- app.company_org_parent_for_tenant), written out with each level's company probe and parent rule in one query: the
+-- same companies visited in the same order, the same stops (a company not in the tenant, the ancestor, a cycle), the
+-- same parent rule; it saves two function calls and one query per level, so a pair's first call costs no more than the
+-- previous walk. Raises propagate as from the walk, and nothing is kept for them. NULL arguments take
+-- app.is_company_descendant itself and are not kept.
 CREATE FUNCTION app.admin_scope_descendant_fast(p_child uuid,p_ancestor uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE k text;memo text;r bigint;
+DECLARE k text;memo text;r bigint;hit integer;answer boolean;bucket text;t uuid;cur uuid;nxt uuid;seen uuid[];
 BEGIN
  SELECT e.revision INTO r FROM public.company_organisation_source_epoch e WHERE e.tenant_id=app.current_tenant_id();
- k:=md5(quote_nullable(current_setting('app.tenant_id',true))||quote_nullable(current_setting('app.user_id',true))||quote_nullable(current_setting('app.roles',true))
-  ||quote_nullable(current_setting('app.grants',true))||quote_nullable(current_setting('app.agent_principal_id',true))||quote_nullable(r::text)||quote_nullable(now()::text));
- memo:=current_setting('app.admin_scope_memo',true);
- IF memo IS NULL OR NOT starts_with(memo,k||';') THEN
-  WITH RECURSIVE parent AS MATERIALIZED(
-   SELECT c.id,CASE WHEN latest.company_id IS NOT NULL THEN latest.parent_company_id ELSE c.parent_company_id END AS p FROM public.company c LEFT JOIN LATERAL(
-    SELECT m.company_id,m.parent_company_id FROM public.company_organisation_mapping m JOIN public.company_organisation_run x ON x.id=m.run_id AND x.tenant_id=m.tenant_id
-    WHERE m.tenant_id=c.tenant_id AND m.company_id=c.id AND x.state='published' AND x.effective_on<=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
-    ORDER BY x.effective_on DESC,x.published_at DESC,x.id DESC LIMIT 1
-   ) latest ON true WHERE c.tenant_id=app.current_tenant_id()),
-  anc AS(SELECT DISTINCT g.company_id AS a FROM app.current_grants() g WHERE g.company_id IS NOT NULL),
-  down(a,id) AS(SELECT anc.a,anc.a FROM anc WHERE EXISTS(SELECT 1 FROM parent WHERE parent.id=anc.a)
-   UNION SELECT down.a,parent.id FROM down JOIN parent ON parent.p=down.id)
-  SELECT k||';'||coalesce((SELECT string_agg('@'||anc.a::text||';','' ORDER BY anc.a) FROM anc),'')
-   ||coalesce((SELECT string_agg(down.a::text||'>'||down.id::text||';','' ORDER BY down.a,down.id) FROM down),'') INTO memo;
-  PERFORM set_config('app.admin_scope_memo',memo,true);
+ IF p_child IS NOT NULL AND p_ancestor IS NOT NULL THEN
+  k:=md5(json_build_array(current_setting('app.tenant_id',true),current_setting('app.user_id',true),current_setting('app.roles',true),
+   current_setting('app.grants',true),current_setting('app.agent_principal_id',true),r)::text);
+  bucket:='app.admin_scope_memo_'||left(p_child::text,2);
+  memo:=current_setting(bucket,true);
+  IF memo IS NULL OR NOT starts_with(memo,k||';') THEN memo:=k||';'; END IF;
+  hit:=strpos(memo,';'||p_child::text||'>'||p_ancestor::text||'=');
+  IF hit>0 THEN RETURN substr(memo,hit+75,1)='1'; END IF;
+  -- The walk of app.company_org_descendant_for_tenant(app.current_tenant_id(),p_child,p_ancestor) (the whole body of
+  -- app.is_company_descendant), with each level's company probe and app.company_org_parent_for_tenant's parent rule
+  -- read by one query.
+  answer:=false;t:=app.current_tenant_id();cur:=p_child;seen:=ARRAY[]::uuid[];
+  IF t IS NOT NULL THEN
+   WHILE cur IS NOT NULL AND NOT (cur=ANY(seen)) LOOP
+    SELECT CASE WHEN latest.company_id IS NOT NULL THEN latest.parent_company_id ELSE c.parent_company_id END INTO nxt
+     FROM public.company c LEFT JOIN LATERAL(
+      SELECT m.company_id,m.parent_company_id FROM public.company_organisation_mapping m JOIN public.company_organisation_run x ON x.id=m.run_id AND x.tenant_id=m.tenant_id
+      WHERE m.tenant_id=c.tenant_id AND m.company_id=c.id AND x.state='published' AND x.effective_on<=(now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
+      ORDER BY x.effective_on DESC,x.published_at DESC,x.id DESC LIMIT 1
+     ) latest ON true WHERE c.tenant_id=t AND c.id=cur;
+    IF NOT FOUND THEN EXIT; END IF;
+    IF cur=p_ancestor THEN answer:=true; EXIT; END IF;
+    seen:=array_append(seen,cur);cur:=nxt;
+   END LOOP;
+  END IF;
+  IF length(memo)<=512 THEN
+   PERFORM set_config(bucket,memo||p_child::text||'>'||p_ancestor::text||'='||CASE WHEN answer THEN '1' ELSE '0' END||';',true);
+  END IF;
+  RETURN answer;
  END IF;
- IF p_child IS NULL OR p_ancestor IS NULL THEN RETURN false; END IF;
- IF strpos(memo,';'||p_ancestor::text||'>'||p_child::text||';')>0 THEN RETURN true; END IF;
- IF strpos(memo,';@'||p_ancestor::text||';')>0 THEN RETURN false; END IF;
  RETURN app.is_company_descendant(p_child,p_ancestor);
 END
 $$;
@@ -253,7 +281,7 @@ INSERT INTO public.payroll_read_access_control(step,mode) VALUES('admin_scope_me
 -- walk. Executable as app.is_company_descendant is (PUBLIC): the invoker functions above call it as their caller.
 DO $admin_scope_descendant$
 DECLARE
- head constant text:=E'\nDECLARE k text;memo text;r bigint;\nBEGIN\n SELECT e.revision INTO r FROM public.company_organisation_source_epoch e WHERE e.tenant_id=app.current_tenant_id();\n';
+ head constant text:=E'\nDECLARE k text;memo text;r bigint;hit integer;answer boolean;bucket text;t uuid;cur uuid;nxt uuid;seen uuid[];\nBEGIN\n SELECT e.revision INTO r FROM public.company_organisation_source_epoch e WHERE e.tenant_id=app.current_tenant_id();\n';
  tail constant text:=E' RETURN app.is_company_descendant(p_child,p_ancestor);\nEND\n';
  serves constant text:=$s$ IF coalesce(current_setting('app.user_id',true),'')<>'' AND coalesce(current_setting('app.admin_scope_tree_writes',true),'') IN ('','0') THEN
   SELECT true,(SELECT e.revision FROM public.company_organisation_source_epoch e WHERE e.tenant_id=x.tenant_id) INTO serve,r
@@ -264,14 +292,14 @@ $s$;
  src text;block text;body text;after pg_catalog.pg_proc%ROWTYPE;
 BEGIN
  SELECT x.prosrc INTO src FROM pg_catalog.pg_proc x WHERE x.oid='app.admin_scope_descendant_fast(uuid,uuid)'::regprocedure;
- IF md5(src) IS DISTINCT FROM '04ee27f2ec3eefa48ebf485b318581f3' THEN
+ IF md5(src) IS DISTINCT FROM '68c39649b8f8c728ec90e3c41c59bb44' THEN
   RAISE EXCEPTION 'admin_scope_descendant_fast is not the reviewed memo' USING ERRCODE='55000';
  END IF;
  IF left(src,length(head))<>head OR right(src,length(tail))<>tail THEN
   RAISE EXCEPTION 'Unexpected admin_scope_descendant_fast shape' USING ERRCODE='55000';
  END IF;
  block:=substr(src,length(head)+1,length(src)-length(head)-length(tail));
- body:=E'\nDECLARE k text;memo text;r bigint;serve boolean;\nBEGIN\n'||serves||block||E'  END IF;\n END IF;\n'||tail;
+ body:=E'\nDECLARE k text;memo text;r bigint;hit integer;answer boolean;bucket text;t uuid;cur uuid;nxt uuid;seen uuid[];serve boolean;\nBEGIN\n'||serves||block||E'  END IF;\n END IF;\n'||tail;
  EXECUTE format('CREATE FUNCTION app.admin_scope_descendant(p_child uuid,p_ancestor uuid) RETURNS boolean '
   'LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS %L',body);
  SELECT * INTO after FROM pg_catalog.pg_proc x WHERE x.oid='app.admin_scope_descendant(uuid,uuid)'::regprocedure;
@@ -360,15 +388,25 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+-- A company moved to another tenant: 2126's trigger bumps the tenant it moves to; this bumps the one it leaves.
+CREATE FUNCTION app.admin_scope_company_tenant_moved() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ INSERT INTO company_organisation_source_epoch(tenant_id,revision) VALUES(OLD.tenant_id,1) ON CONFLICT(tenant_id) DO UPDATE SET revision=company_organisation_source_epoch.revision+1;
+ RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+-- TRUNCATE: every tenant's revision moves, including a tenant whose tree was never written since 2126 (no row yet).
 CREATE FUNCTION app.admin_scope_tree_truncated() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
- UPDATE company_organisation_source_epoch SET revision=revision+1;
+ INSERT INTO company_organisation_source_epoch(tenant_id,revision) SELECT t.id,1 FROM tenant t
+  ON CONFLICT(tenant_id) DO UPDATE SET revision=company_organisation_source_epoch.revision+1;
  RETURN NULL;
 END
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.admin_scope_tree_write_begin(),app.admin_scope_tree_write_end(),app.admin_scope_mapping_epoch(),
- app.admin_scope_run_epoch(),app.admin_scope_tree_truncated() FROM PUBLIC,ai_hr_app;
+ app.admin_scope_run_epoch(),app.admin_scope_company_tenant_moved(),app.admin_scope_tree_truncated() FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
 SET LOCAL lock_timeout='5s';
 --> statement-breakpoint
@@ -382,6 +420,9 @@ BEGIN
  END LOOP;
 END;
 $admin_scope_triggers$;
+--> statement-breakpoint
+CREATE TRIGGER admin_scope_company_tenant_moved AFTER UPDATE OF tenant_id ON public.company
+ FOR EACH ROW WHEN (OLD.tenant_id IS DISTINCT FROM NEW.tenant_id) EXECUTE FUNCTION app.admin_scope_company_tenant_moved();
 --> statement-breakpoint
 CREATE TRIGGER admin_scope_mapping_epoch AFTER INSERT OR UPDATE OR DELETE ON public.company_organisation_mapping
  FOR EACH ROW EXECUTE FUNCTION app.admin_scope_mapping_epoch();
@@ -410,7 +451,7 @@ DECLARE
  n bigint;m bigint;legacy_value boolean;fast_value boolean;legacy_state text;fast_state text;legacy_ids uuid[];fast_ids uuid[];
  prior_tenant text:=current_setting('app.tenant_id',true);prior_user text:=current_setting('app.user_id',true);
  prior_roles text:=current_setting('app.roles',true);prior_grants text:=current_setting('app.grants',true);
- prior_agent text:=current_setting('app.agent_principal_id',true);prior_memo text:=current_setting('app.admin_scope_memo',true);
+ prior_agent text:=current_setting('app.agent_principal_id',true);
  prior_jit text:=current_setting('jit');
 BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.payroll_read_access_control c WHERE c.step='admin_scope_memo') THEN RAISE EXCEPTION 'Unknown payroll read access step' USING ERRCODE='22023'; END IF;
@@ -471,11 +512,21 @@ BEGIN
       evaluations:=evaluations+1;
      END LOOP;
     END LOOP;
+    -- And the administered-company set, the value and the error alike.
+    legacy_state:=NULL;fast_state:=NULL;legacy_ids:=NULL;fast_ids:=NULL;
+    BEGIN legacy_ids:=(SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}'::uuid[]) FROM public.company c WHERE c.tenant_id=app.current_tenant_id() AND app.is_admin_for_legacy(c.id));
+    EXCEPTION WHEN OTHERS THEN legacy_state:=SQLSTATE; END;
+    BEGIN fast_ids:=(SELECT coalesce(array_agg(c.id ORDER BY c.id),'{}'::uuid[]) FROM public.company c WHERE c.tenant_id=app.current_tenant_id() AND app.is_admin_for_fast(c.id));
+    EXCEPTION WHEN OTHERS THEN fast_state:=SQLSTATE; END;
+    IF legacy_state IS DISTINCT FROM fast_state THEN raises_differ:=raises_differ+1;
+    ELSIF legacy_state IS NULL AND legacy_ids IS DISTINCT FROM fast_ids THEN values_differ:=values_differ+1;
+    END IF;
+    evaluations:=evaluations+1;
    END;
   END LOOP;
  END LOOP;
  -- The whole tree: every company of the tenant as a claimed ancestor (up to 300 companies), so a grant given tomorrow
- -- is covered too. The claims are those of the first user compared (any user: the memo depends only on the tree).
+ -- is covered too. The claims are those of the first user compared (any user: a kept answer depends only on the tree).
  IF companies BETWEEN 1 AND 300 THEN
   claim_sets:=claim_sets+1;
   PERFORM set_config('app.tenant_id',p_tenant::text,true),
@@ -492,7 +543,7 @@ BEGIN
  END IF;
  PERFORM set_config('app.tenant_id',coalesce(prior_tenant,''),true),set_config('app.user_id',coalesce(prior_user,''),true),set_config('app.roles',coalesce(prior_roles,''),true),
   set_config('app.grants',coalesce(prior_grants,''),true),set_config('app.agent_principal_id',coalesce(prior_agent,''),true),
-  set_config('app.admin_scope_memo',coalesce(prior_memo,''),true),set_config('jit',prior_jit,true);
+  set_config('jit',prior_jit,true);
  INSERT INTO public.payroll_read_access_tenant AS x(tenant_id,step,trusted,last_compared_at,last_users,last_difference_count)
   VALUES(p_tenant,'admin_scope_memo',values_differ+raises_differ=0,now(),users,values_differ+raises_differ)
   ON CONFLICT(tenant_id,step) DO UPDATE SET trusted=x.trusted AND excluded.trusted,last_compared_at=excluded.last_compared_at,
