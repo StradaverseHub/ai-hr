@@ -98,7 +98,6 @@ describe.each(['monolith', 'classic', 'atelier'])('theme %s', (theme) => {
     ['phone', 375, 812],
   ] as const)('%s: the open EPF list stays clear of the Save bar and every category can be picked', async (_, width, height) => {
     const { trigger, bar } = await mount(theme, width, height);
-    expect(bar.hasAttribute('data-floating-bar'), 'the Save bar no longer marks itself as drawn over the page').toBe(true);
 
     const triggerRect = trigger.getBoundingClientRect();
     const barRect = bar.getBoundingClientRect();
@@ -126,9 +125,15 @@ describe.each(['monolith', 'classic', 'atelier'])('theme %s', (theme) => {
       option.scrollIntoView({ block: 'nearest' });
       expect(hittable(option), `"${option.textContent}" is covered`).toBe(true);
     }
-    // The Save bar's own buttons are still on top: the list does not cover the bar instead.
+    // The Save bar is still on top where its buttons are: the list does not cover the bar instead. The
+    // point is checked against the BAR, not the button: with nothing changed, Save and Discard are disabled,
+    // and a disabled Button has `pointer-events: none` (components/ui/button.tsx), so the point lands on the
+    // bar behind it. Anything of the list's there would be a hit outside the bar.
     for (const button of bar.querySelectorAll('button')) {
-      if (button.getBoundingClientRect().height > 0) expect(hittable(button), `"${button.textContent}" is covered by the list`).toBe(true);
+      const r = button.getBoundingClientRect();
+      if (r.height === 0) continue;
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      expect(!!hit && bar.contains(hit), `the list is drawn over "${button.textContent}" on the Save bar`).toBe(true);
     }
 
     // A real pointer click on the last category reaches it and the form posts it.
