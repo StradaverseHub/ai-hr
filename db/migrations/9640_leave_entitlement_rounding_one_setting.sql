@@ -103,8 +103,8 @@ BEGIN
  SELECT count(*),
   string_agg(format('tenant %s leave type %s%s: Rounding method %s, Entitlement rounding %s',
     r.tenant_id,r.id,CASE WHEN r.archived THEN ' (archived)' ELSE '' END,
-    concat_ws(' ',r.before_rule->>'m',r.before_rule->>'t',r.before_rule->'b'),
-    concat_ws(' ',r.after_rule->>'m',r.after_rule->>'t',r.after_rule->'b')),'; ' ORDER BY r.tenant_id,r.id)
+    concat_ws(' ',r.before_rule->>'m',r.before_rule->>'t',r.before_rule->>'b'),
+    concat_ws(' ',r.after_rule->>'m',r.after_rule->>'t',r.after_rule->>'b')),'; ' ORDER BY r.tenant_id,r.id)
  INTO conflicts,listed
  FROM resolved r
  WHERE r.before_rule IS DISTINCT FROM r.after_rule;

@@ -1,7 +1,7 @@
 # Leave: one rounding setting, Entitlement rounding (board a76bbe93), 16 December 2026
 
 Reserve `9640_leave_entitlement_rounding_one_setting`, journal index `13040`, timestamp `1795495009640`, SQL SHA-256
-`45c46b3c1c83537df62758b179d6ba676e1586a45dcd144dd21dc1612c324037`. Number, index and timestamp given by the staging
+`44004b13e40bc84e48bc422fea8962c978da2420eecce5b959186c7b537c4357`. Number, index and timestamp given by the staging
 release coordinator on 16 December 2026. Built on `5b28bfff01` (`origin/claude/combined-board-release`), whose journal
 ends at `9600_leave_event_quota` (index `13000`). Index `13020` is left free: `9620` is reserved for another change that
 may land first, and this branch does not create it. Admission must recheck both installations' watermarks, ordered
