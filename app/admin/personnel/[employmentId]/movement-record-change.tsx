@@ -17,6 +17,10 @@ import { InformationCorrectionDrawer } from '../information-correction-form';
  * Board 63a82cd0 — when the line cannot offer Edit or Delete, a "Why no Edit or Delete" disclosure says why in plain
  * words and names the right place (the page builds the text from the projection's reason and the viewer's access).
  * View also shows the reason HR gave when the correction was saved, and each earlier version's.
+ *
+ * Board ba3d0460 — an Information corrected line's View leads with the CORRECTED VALUES (each field's final value),
+ * its Effective Date, reason and who recorded it; the values before the correction are folded under a closed
+ * disclosure. Nothing is dropped: the before → after lines are the same ones, one click away.
  */
 export type MovementRecordChangeLabels = {
   title: string;
@@ -49,6 +53,9 @@ export type MovementRecordChangeLabels = {
   /** Board 87938611 — the screen that changes a correction another screen recorded (Correct hire details, Direct
    *  Superior), already translated; absent otherwise. */
   unavailableLink?: { href: string; label: string };
+  /** Board ba3d0460 — "Corrected values" and "Show values before this correction". */
+  correctedValues: string;
+  showBefore: string;
 };
 
 export function MovementRecordChangeSummary({ record, fieldLabels, labels }: {
@@ -95,25 +102,40 @@ export function MovementRecordChangeActions({ employmentId, record, fieldLabels,
   deleteHref?: string;
 }) {
   const correction = record.kind === 'correction';
+  const beforeAfter = <>
+    <div><dt className="inline text-muted-foreground">{labels.changed}: </dt><dd className="inline">{record.fields.map((f) => fieldLabels[f] ?? f).join(', ') || labels.noFields}</dd></div>
+    {record.values.map((value) => (
+      <div key={value.field} data-record-value={value.field}>
+        <dt className="inline text-muted-foreground">{fieldLabels[value.field] ?? value.field}: </dt>
+        <dd className="inline">{labels.before} {value.before ?? '—'} → {labels.after} {value.after ?? '—'}</dd>
+      </div>
+    ))}
+  </>;
   return (
     <div className="flex flex-wrap items-start gap-3">
       <details className="max-w-sm text-sm">
         <summary className="cursor-pointer text-primary">{labels.view}</summary>
+        {correction && <p className="mt-2 text-xs font-medium text-foreground" data-record-corrected-title="">{labels.correctedValues}</p>}
         <dl className="mt-2 space-y-1 text-xs">
           <div><dt className="inline text-muted-foreground">{labels.effectiveDate}: </dt><dd className="inline tabular-nums">{effectiveDateText}</dd></div>
-          <div><dt className="inline text-muted-foreground">{labels.changed}: </dt><dd className="inline">{record.fields.map((f) => fieldLabels[f] ?? f).join(', ') || labels.noFields}</dd></div>
-          {record.values.map((value) => (
-            <div key={value.field} data-record-value={value.field}>
+          {correction ? record.values.map((value) => (
+            <div key={value.field} data-record-corrected={value.field}>
               <dt className="inline text-muted-foreground">{fieldLabels[value.field] ?? value.field}: </dt>
-              <dd className="inline">{labels.before} {value.before ?? '—'} → {labels.after} {value.after ?? '—'}</dd>
+              <dd className="inline font-medium">{value.after ?? '—'}</dd>
             </div>
-          ))}
+          )) : beforeAfter}
           {labels.recorded && <div><dd className="text-muted-foreground">{labels.recorded}</dd></div>}
           {correction && record.reason && (
             <div data-record-reason=""><dt className="inline text-muted-foreground">{labels.reason}: </dt><dd className="inline">{record.reason}</dd></div>
           )}
           {record.withdrawn && labels.deleted && <div data-record-deleted-detail=""><dd className="text-muted-foreground">{labels.deleted}</dd></div>}
         </dl>
+        {correction && (
+          <details className="mt-2 border-t pt-2 text-xs" data-record-before="">
+            <summary className="cursor-pointer text-primary">{labels.showBefore}</summary>
+            <dl className="mt-1 space-y-1">{beforeAfter}</dl>
+          </details>
+        )}
         {!!record.earlier?.length && (
           <section className="mt-2 border-t pt-2 text-xs" data-record-earlier="">
             <p className="font-medium">{labels.earlierVersions}</p>

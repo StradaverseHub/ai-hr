@@ -23,7 +23,8 @@ export async function movementImportRulesTx(tx:Tx,ctx:SessionContext,record:Move
  if(record.importVersion!==2)return {input,warnings,references,baselineDate};
  if(['promotion','demotion'].includes(behaviour)&&!input.positionId&&!input.gradeId)throw new Error('position_or_grade_required');
  if(['salaryAdjustment','demotion','joinDateChange','groupJoinDateCorrection'].includes(behaviour)&&!input.remarks?.trim())throw new Error('required:remarks');
- if(['transfer','orgAssignmentChange'].includes(behaviour)&&!Object.entries(input).some(([k,v])=>!['employmentId','kind','effectiveDate','typeCode','remarks'].includes(k)&&v!=null&&String(v)!==String(before[k as keyof MovementCurrentState]??'')))throw new Error('movement_has_no_changes');
+ // Board ba3d0460 — a Transfer or Organisation Assignment Change row that changes nothing is no longer refused here:
+ // the import records it as a record-only event (core/movement-import.ts, recordOnlyImportInput) with a warning.
  if(behaviour==='reportingLineChange'&&!input.managerEmploymentId)throw new Error('required:managerEmploymentId');
  if(behaviour==='employmentTypeChange'&&!input.employmentType)throw new Error('required:employmentType');
  if(behaviour==='salaryAdjustment'&&input.basicSalary===undefined)throw new Error('required:basicSalary');
