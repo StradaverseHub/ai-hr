@@ -1,3 +1,31 @@
+# Numbering continues at 10000 with five-digit tags (owner decision), 16 December 2026
+
+Owner decision of 16 December 2026, recorded in ADR `docs/adr/2026-12-16-migration-numbering-five-digit.md`. New
+migrations take five-digit tags from `10000`, in steps of ten. They keep the two formulas every entry has followed
+since 7200: journal index = number + 3400, and timestamp = 1795495000000 + number. The first one is `10000_<name>`,
+index `13400`, timestamp `1795495010000`.
+
+9700–9999 are retired for good. November 2026's unallocated drafts in that range (46 files, 9730–9995) were all
+renumbered and never applied. But 43 of those names still sat on 55 branch tips on 16 December, and all are in
+history, so the numbers are not free. Where an entry below says "never at 9700 or above", read "never 9700–9999".
+
+Four-digit reservations keep their numbers: `9660` (PR 539), and `9680` and `9690` (BOARD 2). Each must reach every
+installation before the first five-digit migration, or be renumbered above it at admission. `9670` is only for a change
+admitted before or together with 9680. `9691`–`9699` and index `13020` (9620) stay unused.
+
+`.github/ci/check-migration-order.mjs` now refuses, for entries appended to a numbered base:
+- a tag that is not `<number>_<snake_case_name>`;
+- a number in 9700–9999;
+- an index or timestamp that does not follow the two formulas.
+
+`scripts/ai-agent-source-scope.mjs` accepts five-digit names, so an AI-named migration stays in the AI source digest.
+
+The installer (drizzle) follows journal order and `when`, and never reads the tag's digits. A lexical file listing puts
+`10000_…` before `2000_…`. That is harmless: nothing orders migrations by file name. Admission is unchanged: recheck
+both installations' watermarks, ordered applied hashes and every competing reservation, because a lower number
+arriving after a higher one is applied would be silently skipped. Migrations apply as the restricted owner. This entry
+reserves no number and carries no deployment authority.
+
 # Leave: one rounding setting, Entitlement rounding (board a76bbe93), 16 December 2026
 
 Reserve `9640_leave_entitlement_rounding_one_setting`, journal index `13040`, timestamp `1795495009640`, SQL SHA-256

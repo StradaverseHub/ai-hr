@@ -15,7 +15,8 @@
  *  - core/module-agent*.ts, core/module-specialist*.ts, core/module-native*.ts   learning-loop owners
  *  - core/ai-*.ts, core/agent-*.ts  AI governance, provider, spend, principal and agent ledgers
  *  - packs/catalog.ts               the module catalogue the module agents bind to
- *  - db/migrations/NNNN_*.sql whose name has an `ai`, `agent`, `assistant` or `specialist` word
+ *  - db/migrations/<number>_*.sql (four digits, five from 10000 on) whose name has an `ai`, `agent`,
+ *    `assistant` or `specialist` word
  *  - scripts/ai-agent-source-manifest.mjs and this file
  * Pure: no filesystem, git or clock access, so tests can prove the boundary directly. */
 import { createHash } from 'node:crypto';
@@ -29,7 +30,7 @@ const FILES = new Set(['core/dependent-review.ts', 'packs/catalog.ts', 'scripts/
 export function isAiSourceFile(name) {
   if (typeof name !== 'string' || name === AI_SOURCE_MANIFEST_OUTPUT || name.startsWith('.') || !/\.(ts|tsx|mjs|sql|json)$/.test(name)) return false;
   if (FILES.has(name) || PREFIXES.some(prefix => name.startsWith(prefix)) || CORE_FILE.test(name)) return true;
-  const migration = /^db\/migrations\/\d{4}_([a-z0-9_]+)\.sql$/.exec(name);
+  const migration = /^db\/migrations\/\d{4,}_([a-z0-9_]+)\.sql$/.exec(name);
   return Boolean(migration && migration[1].split('_').some(word => AI_MIGRATION_WORDS.has(word)));
 }
 /** Sorted, de-duplicated in-scope names. */
