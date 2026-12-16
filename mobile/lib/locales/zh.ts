@@ -569,7 +569,7 @@ const messages: Record<MessageKey, string> = {
   attAskedOvertime: "加班 {hours}",
   attAskedClockData: "建议 {n} 条打卡",
   attNoApplications: "您的考勤申请将显示在这里。",
-  attOvertimeOnWeb: "加班计划需在网页版申请和撤回。",
+  attOvertimeOnWeb: '如需撤回此加班申请，请在网页版打开。',
   attAsked: "申请内容",
   attPlanned: "计划",
   attSubmitted: "提交时间",

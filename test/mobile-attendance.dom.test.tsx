@@ -48,7 +48,8 @@ const detail = (over: Record<string, unknown> = {}) => ({ outcome: 'found', time
     { level: 2, name: 'Review 2', status: 'waiting', approvers: [{ kind: 'hr', name: '' }], decision: null }] },
   actions: { withdraw: true }, ...over } });
 
-function fixture() {
+function fixture(employmentId: string | null = 'own', platform = 'ios') {
+  const systemDialog = vi.fn((open: () => Promise<boolean>) => open());
   let seq = 0;
   const get = vi.fn<(path: string, params: Record<string, unknown>) => Promise<any>>(async (path) => {
     if (path === 'v2/attendance/records') return records();
@@ -79,7 +80,7 @@ function fixture() {
   const View = ({ children, accessibilityLabel }: any) => <div aria-label={accessibilityLabel}>{children}</div>;
   const Text = ({ children, accessibilityRole }: any) => <span role={accessibilityRole === 'alert' ? 'alert' : undefined}>{children}</span>;
   const native = {
-    View, Text, Alert: { alert },
+    View, Text, Platform: { OS: platform }, Alert: { alert },
     Pressable: (p: any) => <button disabled={p.disabled} role={p.accessibilityRole ?? 'button'} aria-label={p.accessibilityLabel} aria-checked={p.accessibilityState?.checked} onClick={p.onPress}>{p.children}</button>,
     TextInput: (p: any) => <input aria-label={p.accessibilityLabel} value={p.value} disabled={p.editable === false} onChange={(e) => p.onChangeText(e.target.value)} />,
     RefreshControl: (p: any) => <button onClick={p.onRefresh}>pull</button>,
@@ -96,16 +97,18 @@ function fixture() {
   const i18n = { appLocale: () => 'en', intlLocale: () => 'en-MY', t };
   const base = {
     react: React, 'react/jsx-runtime': jsx, 'react-native': native, './ui': ui, './errors': errors,
+    './android-system-dialog': { withAndroidSystemDialog: systemDialog },
     './auth': { authGeneration: () => 1, assertAuthGeneration: () => {} },
     './config': { config: { apiUrl: 'https://hr.test' }, identityNamespace: () => 'company' },
     './i18n': i18n,
     './design': { DesignText: Text, useTenantDesign: () => ({ design: DEFAULT_MOBILE_DESIGN, palette: mobilePalette(DEFAULT_MOBILE_DESIGN, 'dark') }) },
-    './session': { useSession: () => ({ employmentId: 'own', signOut }) },
+    './session': { useSession: () => ({ employmentId, signOut }) },
     'expo-router': { router: { push, back, replace } },
     'expo-crypto': { randomUUID: () => `${String(++seq).padStart(8, '0')}-bbbb-4bbb-8bbb-bbbbbbbbbbbb` },
     'react-native-safe-area-context': { SafeAreaView: View },
     '../../lib/mobile-api/v2/attendance': contract,
   };
+  const confirmation = load('mobile/lib/confirm-command.ts', { ...base, './android-system-dialog': { withAndroidSystemDialog: systemDialog } });
   const api = { useApiV2, apiGetPage, apiPostV2, v2Page: (path: string) => ({ kind: 'page', path, schema: null }) };
   // D9: the platform picker is the leave form's; here it sets a fixed value per field so the flow can be driven.
   const picks: Record<string, string> = { attProposedIn: '09:05', attProposedOut: '18:10', attWorkedDate: '2026-07-04', attClaimStart: '09:00', attClaimEnd: '17:00' };
@@ -114,10 +117,10 @@ function fixture() {
   const paged = load('mobile/lib/paged-list.tsx', { ...base, './api': api });
   // D8: a fresh roster re-plans shift reminders through this signal (mobile/lib/shift-reminder-signal.ts).
   const recordsLib = load('mobile/lib/attendance-records.tsx', { ...base, './api': api, './attendance-format': format, './shift-reminder-signal': { requestShiftReminderRefresh: () => {} } });
-  const applications = load('mobile/lib/attendance-applications.tsx', { ...base, './api': api, './paged-list': paged, './attendance-format': format, './attendance-records': recordsLib });
-  const requests = load('mobile/lib/attendance-requests.tsx', { ...base, './api': api, './attendance-format': format, './attendance-records': recordsLib, './attendance-applications': applications, './leave-request-form': { PickerField } });
+  const applications = load('mobile/lib/attendance-applications.tsx', { './confirm-command': confirmation, ...base, './api': api, './paged-list': paged, './attendance-format': format, './attendance-records': recordsLib });
+  const requests = load('mobile/lib/attendance-requests.tsx', { './confirm-command': confirmation, ...base, './api': api, './attendance-format': format, './attendance-records': recordsLib, './attendance-applications': applications, './leave-request-form': { PickerField } });
   const confirm = async (index = 0) => { const buttons = alert.mock.calls[index][2]; await act(async () => { buttons[1].onPress(); }); };
-  return { ...recordsLib, ...applications, ...requests, fmtZoneName: format.fmtZoneName, get, apiGetPage, apiPostV2, push, back, replace, alert, signOut, confirm };
+  return { systemDialog, ...recordsLib, ...applications, ...requests, fmtZoneName: format.fmtZoneName, get, apiGetPage, apiPostV2, push, back, replace, alert, signOut, confirm };
 }
 afterEach(cleanup);
 
@@ -215,23 +218,23 @@ describe('own applications', () => {
   });
 
   it('renders the recorded route level by level; withdraw runs only after confirmation and a lost answer is retried with the SAME reference', async () => {
-    const f = fixture();
+    const f = fixture(null, 'android');
     render(<f.AttendanceApplicationScreen id={APP} />);
     await screen.findByText('attRoute Clock review|1');
-    expect(f.get.mock.calls[0]).toEqual([`v2/attendance/applications/${APP}`, { employmentId: 'own' }]);
+    expect(f.get.mock.calls[0]).toEqual([`v2/attendance/applications/${APP}`, {}]);
     expect(screen.getByText(/^attLevelApproved 1\|Review 1\|Marcus\|/)).toBeTruthy();
     expect(screen.getByText('attLevelWaiting 2|Review 2|attHr')).toBeTruthy();
     expect(screen.getByText('attRemarks Checked gate log')).toBeTruthy();
     expect(screen.getByText('attOriginal 08:00|—')).toBeTruthy();
     fireEvent.click(screen.getByText('attWithdraw'));
-    expect(f.alert).toHaveBeenCalledTimes(1);
+    expect(f.systemDialog).toHaveBeenCalledTimes(1);
     expect(f.apiPostV2).not.toHaveBeenCalled();
     f.apiPostV2.mockRejectedValueOnce(new errors.UnavailableError());
     await f.confirm();
     await screen.findByText('leaveCommandUncertain');
     const [path, , body, params] = f.apiPostV2.mock.calls[0];
     expect(path).toBe(`v2/attendance/applications/${APP}/withdraw`);
-    expect(params).toEqual({ employmentId: 'own' });
+    expect(params).toEqual({});
     expect(body).toEqual({ requestId: expect.stringMatching(/-bbbb-/) });
     f.apiPostV2.mockResolvedValueOnce({ outcome: 'withdrawn', id: APP });
     fireEvent.click(screen.getByText('leaveCommandRetry'));
@@ -261,6 +264,24 @@ describe('own applications', () => {
 });
 
 describe('correction request', () => {
+  it('uses the default employment and submits only after the Android system confirmation', async () => {
+    const f = fixture(null, 'android');
+    render(<f.AttendanceCorrectionScreen date="2026-07-08" />);
+    await screen.findByText('attOnRecord');
+    fireEvent.change(screen.getByLabelText('attReasonRequired'), { target: { value: 'Missing punch' } });
+    fireEvent.click(screen.getByText('attReview'));
+    expect(f.systemDialog).toHaveBeenCalledTimes(1);
+    expect(f.apiPostV2).not.toHaveBeenCalled();
+    await act(async () => f.alert.mock.calls[0][3].onDismiss());
+    expect(f.apiPostV2).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('attReview'));
+    f.apiPostV2.mockResolvedValueOnce({ outcome: 'submitted', id: APP, date: '2026-07-08' });
+    await f.confirm(1);
+    await screen.findByText('attCorrectionSent');
+    expect(f.apiPostV2).toHaveBeenCalledTimes(1);
+    expect(f.apiPostV2.mock.calls[0][3].employmentId).toBeUndefined();
+  });
+
   it('shows the clockings on record read only, sends proposed times and the reason after confirmation, and retries with the same body', async () => {
     const f = fixture();
     render(<f.AttendanceCorrectionScreen date="2026-07-08" />);
@@ -322,7 +343,7 @@ describe('replacement leave', () => {
   });
 
   it('reads the day’s facts and the kernel’s review, needs the reason and consent, and sends the kernel’s day type after confirmation', async () => {
-    const f = fixture();
+    const f = fixture(null, 'android');
     f.get.mockImplementation(async (path: string, params: Record<string, unknown>) => {
       if (path === 'v2/attendance/replacement-leave') return offer();
       if (path === 'v2/attendance/replacement-leave/day') return facts(params.start ? { state: 'ready', reason: null, eligibleMinutes: 480, creditDays: 1, crossesMidnight: false } : null);
