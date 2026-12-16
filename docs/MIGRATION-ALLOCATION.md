@@ -76,8 +76,8 @@ false, owner only), each with row security enabled and forced and `REVOKE ALL` f
 enablement table's, and two defaulted caps on the enablement table; owner-only definers (agents, the agent-mandate
 grant, run admission, claim, plan, step begin, step record, finish, settle, resume, readers, erasure, and five acting
 record definers on `app.ai_change_review`, with two partial indexes there); triggers on `domain_event` (attribution),
-`app.assistant_own_leave_review` and nine control tables (refuse an acting session), decided-state guards on 17 decision
-tables, and the resume trigger on `app.ai_change_review` with a retention-session policy on `app.ai_agent_run`; three
+`app.assistant_own_leave_review` and 17 control tables (refuse an acting session), decision guards on 99 tables (six
+decided-state, 93 refusing any write while acting), and the resume trigger on `app.ai_change_review` with a retention-session policy on `app.ai_agent_run`; three
 additive RESTRICTIVE policies. No `bulk_job_kind` row (S7 adds the kind with its handler and lane). The name has the
 word `ai`, so the release coordinator regenerates the agent source manifest. This entry carries no deployment authority.
 Main sync, 15 December 2026 (branch `claude/ai-native-phase0-main-sync`, merging main `b5100c5f57`, whose journal ends at
