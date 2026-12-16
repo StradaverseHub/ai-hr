@@ -39,6 +39,15 @@ proration, tier, eligibility or the Earned to Date calculation.
    method is set gets `rounding_method`, `rounding_threshold` and `rounding_bands` copied into the entitlement columns.
    `rounding_*` is not touched. One set-based statement, idempotent, archived types included. On staging this is the
    two `grant_on_hire_prorated` types (CPL, CGL); the two earned Annual Leave types keep their own rule.
+
+   One displayed figure moves, by decision (coordinator ruling, option A, 16 December 2026). On a copied type that is
+   Annual Leave (`isEarnedAccrualType`: role `annual`, or no role and code `ANNUAL`) and whose rule rounds, the
+   Entitlement shown to an employee who joined during the current leave year was unrounded, because it reads the
+   entitlement columns, which were unset, while the days credited were rounded. After the copy that Entitlement is
+   rounded by the same rule as the credited days. This is what the reporter asked for: rounding applied to the
+   Entitlement after proration. One setting cannot keep both figures as they were. The credited days were chosen
+   because they are the balance. No balance moves. The migration names each such type (tenant, leave type id and
+   code) in a NOTICE in the deploy log. No staging type is in this case.
 5. **A read-only guard** (coordinator ruling). After the copy, the migration refuses if any up-front type carrying a
    rule would round differently under its two rules, naming each tenant, leave type and both rules. It adds no
    constraint and updates nothing. The production upgrade rehearsal must run it against populated data.
@@ -50,10 +59,12 @@ proration, tier, eligibility or the Earned to Date calculation.
 
 ## Consequences
 
-- No employee's entitlement or balance moves on release: the copied rule is the rule the credits were rounded by, and
-  the guard refuses where that is not so. Golden tests pin the hire grant, year-open, re-projection, Earned to Date
-  column and Explain line of an up-front type with a custom table, the Daily Accrual Earned to Date, and the displayed
-  Entitlement, before and after.
+- No employee's balance moves on release: the copied rule is the rule the credits were rounded by, and the guard
+  refuses where that is not so. Golden tests pin these before and after: the hire grant, year-open, re-projection,
+  Earned to Date column and Explain line of an up-front type with a custom table; the Daily Accrual Earned to Date; and
+  the displayed Entitlement. The one exception is the Entitlement shown to current-year joiners of an up-front Annual
+  Leave type copied by 9640 (decision 4). A test pins that it moves to the rounded figure and that the NOTICE names the
+  type. The production upgrade rehearsal must read the deploy log for that NOTICE.
 - `rule_version` moves on each copied row (the 0925 trigger), as for any change of the stored rules.
 - New Monthly, Daily or Yearly Accrual types have no Earned to Date rounding, as the screen already recommends for
   Daily Accrual. An existing earned rule can be changed or removed only by an administrator outside the screen.

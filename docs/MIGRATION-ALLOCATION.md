@@ -1,7 +1,7 @@
 # Leave: one rounding setting, Entitlement rounding (board a76bbe93), 16 December 2026
 
 Reserve `9640_leave_entitlement_rounding_one_setting`, journal index `13040`, timestamp `1795495009640`, SQL SHA-256
-`fe69a8c5d1b3ffd75d3d68e7456f06090c0659061e0fd0658af3d8530741ca9f`. Number, index and timestamp given by the staging
+`45c46b3c1c83537df62758b179d6ba676e1586a45dcd144dd21dc1612c324037`. Number, index and timestamp given by the staging
 release coordinator on 16 December 2026. Built on `5b28bfff01` (`origin/claude/combined-board-release`), whose journal
 ends at `9600_leave_event_quota` (index `13000`). Index `13020` is left free: `9620` is reserved for another change that
 may land first, and this branch does not create it. Admission must recheck both installations' watermarks, ordered
@@ -13,7 +13,9 @@ A data copy and a read-only guard on `leave_type`, nothing else. (1) Refuses if 
 `entitlement_rounding_method IS NULL`, `rounding_method IS NOT NULL` and `accrual_method` is not an earned method
 (`earned_monthly`, `earned_quarterly`, `earned_daily`, `earned_yearly`), copies `rounding_method`,
 `rounding_threshold` and `rounding_bands` into the three entitlement columns; `rounding_*` is untouched; idempotent (a
-copied row no longer matches); a NOTICE reports the count. (3) A read-only `DO` block refuses (55000) when any up-front
+copied row no longer matches); a NOTICE reports the count, and a second NOTICE names (tenant, leave type id and code)
+each copied Annual Leave type given up front whose rule rounds: the Entitlement shown to its joiners of the current
+leave year is now rounded by the same rule as their credited days (no balance moves; coordinator decision, option A). (3) A read-only `DO` block refuses (55000) when any up-front
 type carrying a rule would round its credited days differently under its two rules, naming each tenant, leave type and
 both rules; it adds no constraint and updates nothing. Writers of `entitlement_rounding_*` reviewed: `setLeaveTypeRules`
 (core/admin.ts, behind its own `entitlementRoundingMethodRendered` marker) is the only application writer; 0475 added

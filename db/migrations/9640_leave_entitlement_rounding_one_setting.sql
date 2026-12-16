@@ -17,6 +17,11 @@
 --    shown). Idempotent: a copied row has a non-NULL entitlement method, so a second run matches no row. Every copied
 --    value passes 0475's entitlement CHECKs (the same method set; bands an array or NULL; no threshold CHECK). The
 --    rule-version trigger (0925, 9500) moves rule_version on each copied row, as for any change of the stored rules.
+--    One figure moves, and the copy says so: on a copied type that is Annual Leave (role 'annual', or no role and code
+--    ANNUAL, the engine's isEarnedAccrualType), the Entitlement shown to an employee who joined during the current leave
+--    year was unrounded (it reads the entitlement columns, which were unset) while the days credited were rounded. After
+--    the copy that Entitlement is rounded by the same rule as the credited days. No balance moves. Each such type is
+--    named in a NOTICE in the deploy log.
 -- 3. The guard (read-only). After the copy, every up-front type that carries any rule (the columns the engine's
 --    hasAnyLeaveTypeRule reads; a type with none resolves no rounding at all) must round the same way under both rules,
 --    compared as the engine resolves them: 'up' and 'down' as such, 'nearest_half' with its threshold (NULL or outside
@@ -39,17 +44,30 @@ END $preflight$;
 SET LOCAL lock_timeout='5s';
 --> statement-breakpoint
 DO $copy$
-DECLARE copied bigint;
+DECLARE copied bigint;shown bigint;listed text;
 BEGIN
- UPDATE public.leave_type
- SET entitlement_rounding_method=rounding_method,
-  entitlement_rounding_threshold=rounding_threshold,
-  entitlement_rounding_bands=rounding_bands
- WHERE entitlement_rounding_method IS NULL
-  AND rounding_method IS NOT NULL
-  AND (accrual_method IS NULL OR accrual_method NOT IN ('earned_monthly','earned_quarterly','earned_daily','earned_yearly'));
- GET DIAGNOSTICS copied=ROW_COUNT;
+ WITH c AS (
+  UPDATE public.leave_type
+  SET entitlement_rounding_method=rounding_method,
+   entitlement_rounding_threshold=rounding_threshold,
+   entitlement_rounding_bands=rounding_bands
+  WHERE entitlement_rounding_method IS NULL
+   AND rounding_method IS NOT NULL
+   AND (accrual_method IS NULL OR accrual_method NOT IN ('earned_monthly','earned_quarterly','earned_daily','earned_yearly'))
+  RETURNING tenant_id,id,code,archived_at,
+   (CASE WHEN role IS NOT NULL AND role<>'' THEN role='annual' ELSE upper(code)='ANNUAL' END)
+   AND (rounding_method IN ('up','down','nearest_half')
+    OR (rounding_method='custom' AND CASE WHEN jsonb_typeof(rounding_bands)='array' THEN jsonb_array_length(rounding_bands)>0 ELSE false END)) AS shown_moves
+ )
+ SELECT count(*),count(*) FILTER (WHERE shown_moves),
+  string_agg(format('tenant %s leave type %s (code %s)%s',tenant_id,id,code,CASE WHEN archived_at IS NOT NULL THEN ' (archived)' ELSE '' END),'; ' ORDER BY tenant_id,id) FILTER (WHERE shown_moves)
+ INTO copied,shown,listed
+ FROM c;
  RAISE NOTICE '9640: copied Rounding method into Entitlement rounding on % up-front leave type(s)', copied;
+ IF shown>0 THEN
+  RAISE NOTICE '9640: on % Annual Leave type(s) given up front, the Entitlement shown to employees who joined during the current leave year is now rounded by the same rule as the days credited to them (no balance changes): %',
+   shown,listed;
+ END IF;
 END $copy$;
 --> statement-breakpoint
 SET LOCAL lock_timeout TO DEFAULT;
