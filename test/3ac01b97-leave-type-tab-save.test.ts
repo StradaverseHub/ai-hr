@@ -69,11 +69,12 @@ import { saveLeaveTypeTabAction, type LeaveTypeTabCard } from '../app/admin/acti
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { observeStatements } from './helpers/statement-observer';
 
-/** First CI measurement plus room; budgets only go down. Statements grow with the number of CHANGED cards (one
- *  service call each, at most LEAVE_TYPE_TAB_MAX_CARDS), never with employees or companies. */
+/** First CI measurement (run 49738608120: 10 and 22 statements) plus room; budgets only go down. Statements grow with
+ *  the number of CHANGED cards (one service call each, at most LEAVE_TYPE_TAB_MAX_CARDS), never with employees or
+ *  companies. */
 const BUDGETS = {
-  '2 cards': { transactions: 1, statements: 60 },
-  '5 cards': { transactions: 1, statements: 140 },
+  '2 cards': { transactions: 1, statements: 13 },
+  '5 cards': { transactions: 1, statements: 28 },
 } as const;
 
 let b: Base;
@@ -171,9 +172,13 @@ describe('3ac01b97 · saving every changed card on a tab together', () => {
     expect(r.duplicateApplicationPolicy).toBe('restrict_same');
     expect(await eventsOn(id, 'leave-type.updated'), 'one audit event per card, as each card saved alone').toBe(events + 2);
     // The two cards' own columns changed; everything else — the minimum notice, durations, per-date approval and
-    // every other card's settings, the name included — is exactly what it was.
-    const touched = ['backdating_limit_days', 'custom_messages', 'duplicate_application_policy'];
-    expect(without(await columnsOf(id), touched)).toEqual(without(before, touched));
+    // every other card's settings, the name included — is exactly what it was. `rule_version` is the row's version,
+    // which the leave_type_rule_version trigger (migrations 0925/9500) moves on every update: one per card, exactly
+    // as two separate card saves move it.
+    const after = await columnsOf(id);
+    const touched = ['backdating_limit_days', 'custom_messages', 'duplicate_application_policy', 'rule_version'];
+    expect(without(after, touched)).toEqual(without(before, touched));
+    expect(Number(JSON.parse(after.rule_version)) - Number(JSON.parse(before.rule_version))).toBe(2);
     expect(Object.keys(before).length, 'non-vacuous: the row has its columns').toBeGreaterThan(20);
   });
 

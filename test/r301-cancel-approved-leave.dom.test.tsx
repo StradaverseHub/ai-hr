@@ -27,13 +27,13 @@ import en from '../messages/en.json';
 import ms from '../messages/ms.json';
 import ta from '../messages/ta.json';
 import th from '../messages/th.json';
-import vi from '../messages/vi.json';
+import viCatalogue from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
 import { LeaveHistoryCards, type LeaveHistoryEntry } from '../components/leave/leave-history-cards';
 
-const CATALOGUES = { en, ms, ta, th, vi, zh } as const;
+const CATALOGUES = { en, ms, ta, th, vi: viCatalogue, zh } as const;
 type Locale = keyof typeof CATALOGUES;
 const LOCALES = Object.keys(CATALOGUES) as Locale[];
 const adminLeave = (loc: Locale) =>
