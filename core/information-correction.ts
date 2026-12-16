@@ -856,10 +856,20 @@ export function previewInformationCorrectionWithdrawal(ctx:SessionContext,input:
 /** Board f3d30999 — Delete an Information-Only Correction. Movement delete's lock order: delete permission, owner
  * configuration locks, payroll inputs, then the employee's own locks (stateTx); closed payroll is a notice. */
 export async function withdrawInformationCorrection(ctx:SessionContext,input:{employmentId:string;eventId:string;reason:string}){
+ withdrawalReason(ctx,input);
+ return withTenant(ctx,tx=>withdrawInformationCorrectionTx(tx,ctx,input));
+}
+function withdrawalReason(ctx:SessionContext,input:{reason:string}){
  if(!ctx.userId)fail('Sign in before deleting an information correction.');
  const reason=typeof input.reason==='string'?input.reason.trim():'';
  if(reason.length<3||reason.length>1000)fail('A reason is required. Record why this information correction is being deleted (3 to 1,000 characters).');
- return withTenant(ctx,async tx=>{
+ return reason;
+}
+/** The withdrawal in the caller's transaction (board 0fa3eb53 step 1: a movement import that removes an employee's
+ * existing events withdraws them inside that employee's savepoint). The same checks, locks, plan and writes as
+ * withdrawInformationCorrection, which is this in its own transaction. */
+export async function withdrawInformationCorrectionTx(tx:Tx,ctx:SessionContext,input:{employmentId:string;eventId:string;reason:string}){
+ const reason=withdrawalReason(ctx,input);
   await assertMovementDeleteTx(tx,ctx,input.employmentId);
   const [event]=await tx.select({payload:domainEvent.payload}).from(domainEvent).where(and(eq(domainEvent.tenantId,ctx.tenantId),eq(domainEvent.id,input.eventId),eq(domainEvent.subjectEmploymentId,input.employmentId),eq(domainEvent.eventType,INFORMATION_CORRECTED_EVENT))).limit(1);
   if(!event)fail('This information correction is unavailable.');
@@ -872,7 +882,6 @@ export async function withdrawInformationCorrection(ctx:SessionContext,input:{em
    await applyWithdrawalTx(tx,ctx,plan,reason);
    return plan.preview;
   });
- });
 }
 const ASSIGNMENT_META=new Set(['id','validFrom','validTo','createdAt','recordedAt','supersededAt']);
 async function applyWithdrawalTx(tx:Tx,ctx:SessionContext,plan:Awaited<ReturnType<typeof withdrawalPlanTx>>,reason:string){

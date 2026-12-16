@@ -7,7 +7,7 @@ import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {isAdmin} from '../lib/authz-model';
 import {BULK_JOB_ALREADY_RUNNING,BulkJobError,bulkJobTx,bulkJobWorkerStatusTx,enqueueBulkJobTx,isBulkJobId,listBulkJobsTx,type BulkJobRow} from './bulk-job';
 import {importSourceName,recordImportFailure} from './import-history';
-import {chosenMovementEmployees,confirmableMovementAttemptTx,type MovementConfirmInput,type MovementUploadResult} from './movement-import-history';
+import {chosenMovementEmployees,confirmableMovementAttemptTx,movementReplaceConfirmation,type MovementConfirmInput,type MovementUploadResult} from './movement-import-history';
 import type {BulkJobState} from '../lib/bulk-job';
 import {MOVEMENT_CHECK_ALREADY_RUNNING,MOVEMENT_IMPORT_ALREADY_RUNNING,type MovementCheckJobProgress,type MovementCheckJobResult,type MovementCheckJobState,type MovementImportJobProgress,type MovementImportJobResult,type MovementImportJobState} from '../lib/movement-import-job';
 
@@ -52,7 +52,12 @@ export async function startMovementImportJob(ctx:SessionContext,input:MovementCo
    let held:Awaited<ReturnType<typeof confirmableMovementAttemptTx>>;
    try{held=await confirmableMovementAttemptTx(tx,ctx,input.attemptId,input.previewHash);}catch(error){throw new AttemptRefused(error);}
    if('already' in held)return{already:held.already};
-   chosenMovementEmployees(held.plan,input.employees);
+   const chosen=chosenMovementEmployees(held.plan,input.employees);
+   // Board 0fa3eb53 step 1 — a replace attempt (its sealed plan says so) needs the typed confirmation, and the closed-payroll
+   // confirmation where the removal or a hire correction reaches closed payroll. Checked here, before anything is queued;
+   // the job's input is unchanged (the worker takes the option from the sealed plan alone).
+   // A missing confirmation is the screen's to ask again: it is not recorded as a failure of the attempt.
+   movementReplaceConfirmation(held.plan,chosen,input);
    const jobInput:MovementImportJobInput={attemptId:input.attemptId,previewHash:input.previewHash,employees:[...input.employees],acknowledgeExcluded:input.acknowledgeExcluded,
     acknowledgeClosedPayroll:input.acknowledgeClosedPayroll===true,locale:input.locale,sourceName:held.name};
    // The original file stays on the attempt; the worker reads it from there, as the confirmation always did.
@@ -83,7 +88,10 @@ export function movementImportJobHttpError(error:unknown){
 /** What the check worker reads back: the file's name, the screen's language (localized headers and refusal texts) and
  * the browser's operation key (one attempt per upload, as the synchronous check recorded it). The bytes are the job's
  * source content, removed when the job ends. */
-export type MovementCheckJobInput={name:string;locale:string;operationKey?:string};
+export type MovementCheckJobInput={name:string;locale:string;operationKey?:string;
+ /** Board 0fa3eb53 step 1 — "Remove all existing Movement events before import". Present only when ticked (the key is
+  *  left out otherwise, so the stored input of an ordinary check is unchanged); the worker validates it strictly. */
+ replaceHistory?:boolean};
 const checkState:Record<BulkJobState,MovementCheckJobState>={queued:'queued',preparing:'reading',running:'checking',finalizing:'finishing',discarding:'finishing',completed:'completed',failed:'failed',cancelled:'cancelled'};
 export function movementCheckJobProgress(row:BulkJobRow,worker:'running'|'unavailable'='running'):MovementCheckJobProgress{
  return{id:row.id,sourceName:row.source_name||(row.input as MovementCheckJobInput|null)?.name||'',state:checkState[row.state],stepsTotal:row.steps_total,stepsDone:row.steps_done,error:row.error,
@@ -100,7 +108,7 @@ const checkKernelError=(error:unknown)=>{
  * reads it, checks each employee in its own short chunk (every change rolled back) and records the attempt with the
  * reviewed plan exactly as the synchronous check did. A repeated request with the same operation key rejoins its job.
  */
-export async function startMovementCheckJob(ctx:SessionContext,input:{name:string;content:Buffer;locale:string;operationKey?:string}):Promise<{job:MovementCheckJobProgress;existing:boolean}>{
+export async function startMovementCheckJob(ctx:SessionContext,input:{name:string;content:Buffer;locale:string;operationKey?:string;replaceHistory?:boolean}):Promise<{job:MovementCheckJobProgress;existing:boolean}>{
  if(!ctx.userId)throw new MovementImportJobError('Sign in again to import movements.',401);
  if(!isAdmin(ctx))throw new MovementImportJobError('Only an admin can import movements.',403);
  const operationKey=input.operationKey&&isBulkJobId(input.operationKey)?input.operationKey:undefined;
@@ -108,7 +116,8 @@ export async function startMovementCheckJob(ctx:SessionContext,input:{name:strin
  try{
   return await withTenant(ctx,async tx=>{
    // The file's own name, as the synchronous check read and recorded it (format detection, attempt name).
-   const jobInput:MovementCheckJobInput={name:input.name.slice(0,1000),locale:input.locale,...(operationKey?{operationKey}:{})};
+   if(input.replaceHistory!==undefined&&typeof input.replaceHistory!=='boolean')throw new MovementImportJobError('invalid_selection');
+   const jobInput:MovementCheckJobInput={name:input.name.slice(0,1000),locale:input.locale,...(operationKey?{operationKey}:{}),...(input.replaceHistory===true?{replaceHistory:true}:{})};
    const {row,existing}=await enqueueBulkJobTx(tx,ctx,{kind:MOVEMENT_CHECK_KIND,operationKey,source:{name,content:input.content},input:jobInput});
    return{job:await checkProgressTx(tx,row),existing};
   });

@@ -14,7 +14,7 @@ import {readSpreadsheetArchive,decodeSpreadsheetXml,SpreadsheetArchiveError,type
 import {movementWorkbookScalarChoices,movementWorkbookChoiceLabel,type MovementWorkbookType} from './movement-workbook-layout';
 import {signMovementTemplate,verifyMovementTemplate} from './movement-workbook-metadata.server';
 import {MOVEMENT_IMPORT_LIMITS,type MovementImportRecord} from './movement-import-contract';
-import {MOVEMENT_ACTIONS,MOVEMENT_SHEET,movementActionLabel,movementCanonicalValues,movementColumnCaption,movementColumnCaptions,movementColumnsFor,movementHeaderIssue,movementHeaderVersion,movementRowsToRecords,movementHistorySystemFields,movementSystemFields,movementTypeDisplay,type MovementColumn,type MovementSheetRow,type MovementTemplateVersion} from './movement-import-rows';
+import {MOVEMENT_ACTIONS,MOVEMENT_HIRED_TYPE,MOVEMENT_SHEET,movementActionLabel,movementHiredListLabel,movementHiredSystemFields,movementCanonicalValues,movementColumnCaption,movementColumnCaptions,movementColumnsFor,movementHeaderIssue,movementHeaderVersion,movementRowsToRecords,movementHistorySystemFields,movementSystemFields,movementTypeDisplay,type MovementColumn,type MovementSheetRow,type MovementTemplateVersion} from './movement-import-rows';
 import type {MovementFormField} from './movement-form-contract';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
 import {personnelImportLabelResolvers} from './personnel-import-labels.server';
@@ -99,6 +99,9 @@ export function movementReferenceSheet(p:{types:MovementWorkbookType[];companies
  const reference:string[][]=[[words('referenceTypes','Event types and the System Fields each may change')],[words('colEventType','Event Type'),words('colCode','Code'),words('colFields','System Fields')]];
  const fieldLabels=new Map<string,string>();
  for(const field of movementHistorySystemFields(p.resolve))fieldLabels.set(field.key,field.label);
+ // Board 0fa3eb53 step 1 — the "New events" template lists Hired first: its System Fields are the hire facts, and the
+ // row is accepted only when "Remove all existing Movement events before import" is ticked on the import page.
+ if(p.version===5){const fields=movementHiredSystemFields(p.resolve);for(const f of fields)if(!fieldLabels.has(f.key))fieldLabels.set(f.key,f.label);reference.push([movementHiredListLabel(p.resolve),MOVEMENT_HIRED_TYPE,fields.map(f=>f.label).join(' · ')].map(business));}
  for(const type of p.types){const fields=movementSystemFields(type,p.resolve);for(const f of fields)if(!fieldLabels.has(f.key))fieldLabels.set(f.key,f.label);reference.push([movementTypeDisplay(p.types,type,p.resolve),type.code,fields.map(f=>f.label).join(' · ')||words('noFields','No field change (leave System Fields blank)')].map(business));}
  reference.push([],[words('referenceCompanies','Company ID to enter for each company')],[companyCaption,words('colCompany','Company')]);
  for(const company of p.companies)reference.push([company.code,company.name].map(business));
@@ -164,6 +167,7 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
   [words('guideDates','Dates: DD-MMM-YYYY (for example 01-Jan-2027) or YYYY-MM-DD. Blacklist uses the current Kuala Lumpur day.')],
   [words('guideLimits','At most 200 rows and 50 employees per file, and 20 movements per employee. Each employee’s movements are saved together or not at all; other employees still go through.')],
   [words('guideNoRowNew','A movement with no field change (for example a Confirmation with no salary change) is one row with System Fields and New value left blank.')],
+  [words('guideHired','Hired: to set an employee’s hire again, enter Hired rows (at most one Effective Date per employee): Effective Date is the hire date and each System Field is a hire detail. Hired rows are accepted only when you tick "Remove all existing Movement events before import" on the import page.')],
   [words('guideReasonNew','Reason: why the movement happened. It is saved as the movement’s Remarks. Use the same Reason on every row of one movement, or fill it on one row only.')],
   [words('guideCorrectTemplate','To correct or roll back a movement that is already recorded, download the Correct existing events template.')],
  ]:[
@@ -199,7 +203,7 @@ export async function buildMovementWorkbook(p:MovementTemplateInput){
  // a version without the column simply has no validation pointing at it.
  const listed:MovementColumn[]=['companyId','eventType','systemField','action'];
  const lists:string[][]=[listed.map(column=>business(movementColumnCaption(column,p.resolve)))];
- const columns=[p.companies.map(c=>c.code),p.types.map(type=>movementTypeDisplay(p.types,type,p.resolve)),[...fieldLabels.values()],MOVEMENT_ACTIONS.map(action=>movementActionLabel(action,p.resolve))].map(values=>[...new Set(values.filter(v=>v.trim()))]);
+ const columns=[p.companies.map(c=>c.code),[...(version===5?[movementHiredListLabel(p.resolve)]:[]),...p.types.map(type=>movementTypeDisplay(p.types,type,p.resolve))],[...fieldLabels.values()],MOVEMENT_ACTIONS.map(action=>movementActionLabel(action,p.resolve))].map(values=>[...new Set(values.filter(v=>v.trim()))]);
  if(Math.max(...columns.map(values=>values.length))+1>MOVEMENT_WORKBOOK_SHEET_ROWS.Lists)throw new Error('movement_template_too_large');
  columns.forEach((values,c)=>values.forEach((value,r)=>{lists[r+1]??=[];lists[r+1][c]=business(value);}));
  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(lists),'Lists');

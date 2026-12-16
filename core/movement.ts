@@ -365,6 +365,11 @@ export type MovementHistoryRow = {
   superiorPeriod?: DirectSuperiorPeriod;
   /** Board eb01800b — only on a `recordChange` row (see MovementRecordChangeRow). */
   recordChange?: AssignmentRecordSource;
+  /** Board 0fa3eb53 step 1 — rolled back by a movement import that removed the employee's existing events
+   *  (MOVEMENT_HISTORY_REPLACED_EVENT names this row). Employment History folds that import's rows into one line. */
+  replacedBy?: { attemptId: string; at: string };
+  /** Board 0fa3eb53 step 1 — on the Hired row: its latest hire correction was made by such an import. */
+  correctedByImport?: boolean;
 };
 
 /**
@@ -540,6 +545,12 @@ const FIELD_RULE_NAMES: Record<string, string> = {
 // Board f3d30999 — INFORMATION_CORRECTION_WITHDRAWN_EVENT is a deleted (withdrawn) information correction. It projects
 // no row; the correction it names is read as WITHDRAWN_CORRECTION_VIEW_TYPE (markWithdrawnCorrections), so no reader
 // treats it as controlling. It is not passive Org evidence (test/organisation-projection-lineage-source.test.ts).
+/** Board 0fa3eb53 step 1 (ADR 2026-12-16 movement import replace) — a movement import that removed an employee's
+ * existing Movement events before importing the file: the import attempt, how many events it rolled back and Information
+ * Corrected records it withdrew, the rows it rolled back and the hire correction it made. It projects NO row; Employment
+ * History reads it to fold exactly those rows into one line and to tag the corrected Hired row. Appended only by
+ * core/movement-import-replace.ts, inside the employee's import savepoint, after the owners' own events. */
+export const MOVEMENT_HISTORY_REPLACED_EVENT = 'employment.movement.history-replaced';
 const MOVEMENT_EVENT_TYPES = [
   'employment.hired',
   'assignment.transferred',
@@ -586,6 +597,7 @@ const MOVEMENT_EVENT_TYPES = [
   MOVEMENT_HISTORY_EDITED_EVENT,
   MOVEMENT_HISTORY_REVERTED_EVENT,
   INFORMATION_CORRECTION_WITHDRAWN_EVENT,
+  MOVEMENT_HISTORY_REPLACED_EVENT,
 ];
 
 /* 30325fc1 — EXTENDED_PROBATION_FIELDS / RESIGNATION_FIELDS were DELETED here. They were the field groups
@@ -1105,6 +1117,10 @@ async function projectRows(tx: Tx, tenantId: string, employmentId: string, today
 
       case HIRE_CORRECTED_EVENT:
         // c063eea9 — no row: the trace is attached to the Hired row by the callers that render it.
+        break;
+
+      case MOVEMENT_HISTORY_REPLACED_EVENT:
+        // Board 0fa3eb53 step 1 — no row: Employment History reads it to fold the rows that import rolled back.
         break;
 
       case MOVEMENT_HISTORY_EVENT:
@@ -1948,6 +1964,7 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
     const superiorLines = superiorByRow.size ? await directSuperiorLinesTx(tx, ctx.tenantId, employmentId) : [];
     // Board ba3d0460 — a period that began with a Rehired event: its Hired row is not the person's First Hired.
     const rehiredPeriod = startedByRehire(rows);
+    const replaced = movementReplacementsOf(events);
     const movements: MovementHistoryRow[] = rows.map((r) => {
       const primaryEvent = eventsById.get(r.id);
       const g = r.groupId ? eventsByGroup.get(r.groupId) ?? [] : primaryEvent ? [primaryEvent] : [];
@@ -2009,6 +2026,8 @@ async function projectMovementHistoryTx(tx:Tx,ctx:SessionContext,employmentId:st
         ...(r.kind==='rehire'&&primaryEvent?{rehiredFrom:rehiredFromOf(primaryEvent.payload)}:{}),
         ...(r.kind==='hired'&&rehiredPeriod?{rehiredPeriod:true}:{}),
         ...(r.recordOnly?{recordOnly:true}:{}),
+        ...(r.reversed&&replaced.rows.has(r.id)?{replacedBy:replaced.rows.get(r.id)!}:{}),
+        ...(r.kind==='hired'&&replaced.hireCorrectedByImport?{correctedByImport:true}:{}),
       };
     });
     const resignation=includeResignation?await resignationInformationFromProjection(tx,employmentId,projection):null;
@@ -5527,6 +5546,61 @@ export async function movementRowsAfterSequenceTx(tx: Tx, ctx: SessionContext, e
 }
 
 /** ac6645ec — a whole-import revert rolls each movement back through the one rollback body, with its reason. */
+/** Board 0fa3eb53 step 1 — the rows each replacing movement import rolled back (named by its marker event), and whether
+ * the hire's latest correction was made by one of those imports. Only the rows a marker names are folded; a row rolled
+ * back any other way displays exactly as before. */
+function movementReplacementsOf(events: RawEvent[]) {
+  const rows = new Map<string, { attemptId: string; at: string }>(), hireIds = new Set<string>();
+  for (const event of events) {
+    if (event.eventType !== MOVEMENT_HISTORY_REPLACED_EVENT) continue;
+    const p = (event.payload ?? {}) as { attemptId?: unknown; reversedMovementIds?: unknown; hireCorrectionEventId?: unknown };
+    if (typeof p.attemptId !== 'string') continue;
+    for (const id of Array.isArray(p.reversedMovementIds) ? p.reversedMovementIds : []) if (typeof id === 'string') rows.set(id, { attemptId: p.attemptId, at: new Date(event.occurredAt).toISOString() });
+    if (typeof p.hireCorrectionEventId === 'string') hireIds.add(p.hireCorrectionEventId);
+  }
+  const latestHire = [...events].reverse().find((event) => event.eventType === HIRE_CORRECTED_EVENT);
+  return { rows, hireCorrectedByImport: !!latestHire && hireIds.has(latestHire.id) };
+}
+
+/** Board 0fa3eb53 step 1 — what removing an employee's existing Movement events would roll back, read from the same
+ * projection and the same correctability rule Roll Back uses (no second rule):
+ *  - `movements`: every live row (not Hired, not already rolled back, not superseded; a pending one is cancelled), newest
+ *    first (effective date, then ledger order), so each Roll Back finds no later live movement to replay;
+ *  - `corrections`: every Information Corrected record the 8160 withdrawal owner can withdraw (manual or Excel, dated,
+ *    not already withdrawn, the latest of its edit chain), newest first;
+ *  - `blocker`: the first row the import may not roll back. A Rehired event (only its own Roll Back undoes it), a
+ *    Contract Personnel posting, or any other row Roll Back refuses: the employee is excluded and left unchanged.
+ * Corrections other owners recorded (hire corrections of the original hire, Direct Superior periods, older processes)
+ * are not withdrawn; when one protects a row, that row's Roll Back refuses with its own sentence. */
+export type MovementReplacementPlan = {
+  movements: { id: string; kind: string; effectiveDate: string; sequence: number; pending: boolean }[];
+  corrections: { id: string; effectiveOn: string; sequence: number }[];
+  blocker: { reason: 'rehired' | 'contractPosting' | 'notReversible'; kind: string; effectiveDate: string } | null;
+};
+export async function movementReplacementPlanTx(tx: Tx, ctx: SessionContext, employmentId: string): Promise<MovementReplacementPlan> {
+  const { events, rows, statusOf, resolvedTypes } = await projectRows(tx, ctx.tenantId, employmentId);
+  const movements: MovementReplacementPlan['movements'] = [];
+  let blocker: MovementReplacementPlan['blocker'] = null;
+  for (const row of rows) {
+    if (row.kind === 'hired' || row.reversed) continue;
+    const status = statusOf(row);
+    if (status === 'superseded') continue;
+    const group = groupEventsOf(events, row), behaviour = resolvedTypes.get(recordedMovementKind(row, group))?.behaviourKind ?? null;
+    const reason = behaviour === 'rehire' || row.kind === 'rehire' ? 'rehired'
+      : (behaviour && isContractPostingMovementKind(behaviour)) || group.some((event) => !!(event.payload as { movement?: MovementTag } | null)?.movement?.contractPostingId) ? 'contractPosting'
+      : !correctabilityOf(row, group, true, behaviour).canReverse ? 'notReversible' : null;
+    if (reason) { blocker ??= { reason, kind: row.kind, effectiveDate: row.effectiveDate }; continue; }
+    movements.push({ id: row.id, kind: row.kind, effectiveDate: row.effectiveDate, sequence: row.sequence, pending: status === 'pending' });
+  }
+  movements.sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate) || b.sequence - a.sequence);
+  const live = events.filter((event) => event.eventType === 'employment.information.corrected');
+  const withdrawn = withdrawnCorrections(events), edited = editedCorrectionSequences(live, withdrawn);
+  const corrections = live.filter((event) => correctionWithdrawalBlock(event, withdrawn, edited) === null)
+    .map((event) => ({ id: event.id, effectiveOn: String((event.payload as { effectiveOn?: unknown } | null)?.effectiveOn ?? ''), sequence: event.sequence }))
+    .sort((a, b) => b.effectiveOn.localeCompare(a.effectiveOn) || b.sequence - a.sequence);
+  return { movements, corrections, blocker };
+}
+
 export async function reverseMovementForImportTx(tx: Tx, ctx: SessionContext, employmentId: string, movementId: string, reason: string, opts?: { acknowledgeClosedPayroll?: boolean }) {
   assertMovementAdmin(ctx, 'roll back a movement');
   if (!reason.trim()) throw new MovementReasonRequiredError('A reason is required. Record why this movement event is being rolled back.');

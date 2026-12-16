@@ -78,12 +78,23 @@ export function movementHeaderIssue(header:string[],resolvers:PersonnelLabelReso
  return 'workbook_columns_changed';
 }
 const UUID_EXACT=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Board 0fa3eb53 — the Hired event as a version 5 Event Type: its code, the English word or the event's display
- * name in any shipped language. The hire itself is changed only through Correct hire details (core/hire-correction.ts),
- * so a Hired row is refused with that pointer (movement_hire_not_supported) rather than as an unknown type. */
+/** Board 0fa3eb53 — the Hired event as an Event Type: its code, the English word, the event's display name or the
+ * template's drop-down entry, in any shipped language. The hire itself is changed only through Correct hire details
+ * (core/hire-correction.ts). Step 1 — a Hired row is read as a hire correction (`hired` on the record), and the check
+ * accepts it only when the import first removes the employee's existing Movement events (replaceHistory); otherwise
+ * it is refused with a pointer to Correct hire details (movement_hire_not_supported). */
 export const MOVEMENT_HIRED_TYPE='hired';
 export const movementHiredTypeLabel=(resolve:PersonnelLabelResolver)=>resolve('people.detail.movement.eventType.hired','Hired');
-function isHiredType(raw:string,resolvers:PersonnelLabelResolver[]){const value=key(raw);return value==='hired'||value==='hire'||resolvers.some(resolve=>key(movementHiredTypeLabel(resolve))===value);}
+/** The version 5 drop-down entry for Hired: it says the row needs the "Remove all existing Movement events" tick box. */
+export const movementHiredListLabel=(resolve:PersonnelLabelResolver)=>resolve('people.import.movement.sheet.hiredListLabel','Hired (only with Remove all existing Movement events)');
+function isHiredType(raw:string,resolvers:PersonnelLabelResolver[]){const value=key(raw);return value==='hired'||value==='hire'||resolvers.some(resolve=>key(movementHiredTypeLabel(resolve))===value||key(movementHiredListLabel(resolve))===value);}
+/** Board 0fa3eb53 step 1 — the System Fields a Hired row may name: the hire facts Correct hire details corrects
+ * (organisation fields, the hire information, Basic Salary, Payment Method and the type's end date), under the captions
+ * the Movement template already uses. Any other System Field on a Hired row is refused by name
+ * (movement_hire_field_not_accepted). Remarks is the row's Reason. */
+export const MOVEMENT_HIRED_FIELDS=['companyId','departmentId','positionId','businessUnitId','locationId','managerEmploymentId','gradeId','employmentType','basicSalary','paymentMethod','contractEndDate','internshipEndDate','confirmationDate','probationValue','probationUnit','extendedProbationValue','extendedProbationUnit','noticeBeforeConfirmationValue','noticeBeforeConfirmationUnit','noticeAfterConfirmationValue','noticeAfterConfirmationUnit','orgDivision','employmentCategory','orgRegion','orgBranch','orgTeam','orgSection','orgLine','orgBase','remarks'] as const;
+export type MovementHiredField=(typeof MOVEMENT_HIRED_FIELDS)[number];
+export function movementHiredSystemFields(resolve:PersonnelLabelResolver):MovementSystemField[]{return MOVEMENT_HIRED_FIELDS.map(key=>({key,label:personnelFormLabel(MOVEMENT_FORM_IDS[key],resolve)}));}
 function actionOf(raw:string,resolvers:PersonnelLabelResolver[]):typeof MOVEMENT_ACTIONS[number]|null{
  if(!raw)return 'create';
  return MOVEMENT_ACTIONS.find(action=>key(raw)===action||resolvers.some(resolve=>key(movementActionLabel(action,resolve))===key(raw)))??null;
@@ -105,12 +116,13 @@ export function movementRowsToRecords(rows:MovementSheetRow[],types:MovementWork
   const action=actionOf(actionRaw,resolvers),correction=action==='update'||action==='delete';
   // Board 0fa3eb53 — a version 5 ("New events") row: no Company ID cell (the server derives it from the Employee ID).
   const v5=sheetRow.template===5,hired=!type&&!!typeRaw&&isHiredType(typeRaw,resolvers);
-  const groupKey=action===null?'?action|'+sheetRow.row:correction?[companyCode.toUpperCase(),employeeCode,action,idRaw.toLowerCase()||'?id|'+sheetRow.row].join('|'):[companyCode.toUpperCase(),employeeCode,date,typeCode??key(typeRaw),action==='history'?'history':'create'].join('|');
+  const groupKey=action===null?'?action|'+sheetRow.row:correction?[companyCode.toUpperCase(),employeeCode,action,idRaw.toLowerCase()||'?id|'+sheetRow.row].join('|'):[companyCode.toUpperCase(),employeeCode,date,typeCode??(hired?MOVEMENT_HIRED_TYPE:key(typeRaw)),action==='history'?'history':'create'].join('|');
   const typeError=typeLookup.isAmbiguous(typeRaw)?'ambiguous_reference:event_type':'unknown_or_inactive_event_type';
   let record=records.get(groupKey);
   if(!record){
-   record={row:sheetRow.row,employeeCode,companyCode,employeeName:employeeName||undefined,cells:{...(typeRaw||!correction?{kind:typeCode??typeRaw}:{}),...(dateRaw?{effectiveDate:dateRaw}:{})},errors:[],importVersion:2,source:{sheet:MOVEMENT_SHEET,row:sheetRow.row},sourceRows:[],before:{},...(action==='history'?{requestedHistory:true}:{}),
-    ...(correction?{action,...(idRaw?{movementId:idRaw.toLowerCase()}:{})}:{}),...(v5?{companyFromEmployee:true as const}:{})};
+   const hiredCreate=hired&&action==='create';
+   record={row:sheetRow.row,employeeCode,companyCode,employeeName:employeeName||undefined,cells:{...(typeRaw||!correction?{kind:typeCode??(hiredCreate?MOVEMENT_HIRED_TYPE:typeRaw)}:{}),...(dateRaw?{effectiveDate:dateRaw}:{})},errors:[],importVersion:2,source:{sheet:MOVEMENT_SHEET,row:sheetRow.row},sourceRows:[],before:{},...(action==='history'?{requestedHistory:true}:{}),
+    ...(correction?{action,...(idRaw?{movementId:idRaw.toLowerCase()}:{})}:{}),...(v5?{companyFromEmployee:true as const}:{}),...(hiredCreate?{hired:true as const}:{})};
    if(!companyCode&&!v5)record.errors.push('company_required');
    if(!isValidEmployeeCode(employeeCode))record.errors.push('invalid_employee_code');
    // An unknown Action says nothing about which other rules apply; that one error is the row's message.
@@ -120,7 +132,9 @@ export function movementRowsToRecords(rows:MovementSheetRow[],types:MovementWork
     if(typeRaw&&!type)record.errors.push(typeError);
     if(dateRaw&&!movementImportDate(dateRaw))record.errors.push('invalid_effective_date');
    }else{
-    if(!typeRaw)record.errors.push('event_type_required');else if(hired)record.errors.push('movement_hire_not_supported');else if(!type)record.errors.push(typeError);
+    // Step 1 — a Hired Create row is a hire correction the check accepts only with replaceHistory; Record history
+    // cannot carry one.
+    if(!typeRaw)record.errors.push('event_type_required');else if(hired&&action==='history')record.errors.push('movement_hire_not_supported');else if(!type&&!hired)record.errors.push(typeError);
     if((action==='history'||type?.behaviour!=='blacklist')&&!movementImportDate(dateRaw))record.errors.push('invalid_effective_date');
    }
    records.set(groupKey,record);
@@ -147,6 +161,22 @@ export function movementRowsToRecords(rows:MovementSheetRow[],types:MovementWork
   if(action==='delete'){if(fieldRaw||beforeRaw||afterRaw)record.errors.push('not_applicable_on_delete');continue;}
   if(!fieldRaw){if(beforeRaw||afterRaw)record.errors.push('system_field_required');continue;}
   if(['parent company','parentcompany','parent_company','parentcompanyid'].includes(key(fieldRaw))){if(record.ignoredOrganisation?.parentCompany!==undefined)record.errors.push('duplicate_system_field:parentCompany');else record.ignoredOrganisation={...record.ignoredOrganisation,parentCompany:afterRaw};continue;}
+  if(record.hired){
+   // Board 0fa3eb53 step 1 — a Hired row names hire facts only: a System Field of any event type that Correct hire
+   // details does not correct is refused by name; Before is not used (the row replaces the hire, it does not compare).
+   const fields=resolvers.flatMap(resolve=>[...movementHiredSystemFields(resolve),...types.flatMap(t=>movementSystemFields(t,resolve))]);
+   const field=fields.find(f=>key(f.key)===key(fieldRaw)||key(f.label)===key(fieldRaw));
+   if(!field){record.errors.push('unknown_system_field:'+fieldRaw.slice(0,100));continue;}
+   if(!(MOVEMENT_HIRED_FIELDS as readonly string[]).includes(field.key)){record.errors.push('movement_hire_field_not_accepted:'+field.key);continue;}
+   const hiredField=field.key as MovementHiredField;
+   if(beforeRaw)record.errors.push('movement_hire_before_not_used');
+   if(record.cells[hiredField]!==undefined){record.errors.push('duplicate_system_field:'+field.key);continue;}
+   if(!afterRaw){record.errors.push('required:'+field.key);continue;}
+   const choices=movementWorkbookScalarChoices(hiredField,types);
+   const matched=choices.filter(choice=>key(afterRaw)===key(choice.value)||resolvers.some(resolve=>{const label=movementWorkbookChoiceLabel(choice,resolve);return key(afterRaw)===key(label)||key(afterRaw)===key(choice.value+' · '+label);}));
+   record.cells[hiredField]=matched.length===1?matched[0].value:afterRaw;
+   continue;
+  }
   const fieldType=type??(action==='update'&&!typeRaw?undefined:null);
   if(fieldType===null)continue;
   // An Update that keeps its event type names any System Field of any type; the server then refuses one the

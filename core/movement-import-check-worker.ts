@@ -26,16 +26,26 @@ export const MOVEMENT_CHECK_CHUNK_BUDGET_MS=Number(process.env.MOVEMENT_CHECK_CH
 type StepPayload={key:string;records:MovementImportRecord[]};
 /** What the job keeps between units. The file's records stay in the step payloads (removed at the end). */
 export type MovementCheckStoredPlan={sourceName:string;inputHash?:string;selection?:number[];fileErrors?:string[];sourceHash?:string;catalogueHash?:string;
+ /** Board 0fa3eb53 step 1 — set only by a worker that understood the option, when the job asked for it: every step
+  *  then removes the employee's existing events first, and the attempt's sealed plan says so. */
+ replaceHistory?:true;
  names?:[string,string][];
  /** File order: an employee whose company could not be resolved is kept as checked; the others point at their step. */
  order?:{key:string;seq?:number;checked?:MovementImportEmployee}[];
  /** Set in the attempt's own transaction, so a repeated finalize never records a second attempt. */
  recorded?:MovementCheckJobResult};
 const inputOf=(job:BulkJobRow)=>job.input as MovementCheckJobInput|null;
+/** Board 0fa3eb53 step 1 — the option is a boolean or absent (the kind's input shape, migration 10000, refuses
+ * anything else before a job exists); anything else here refuses the check rather than guessing. */
+export function movementCheckReplaceHistory(input:MovementCheckJobInput|null):boolean{
+ const value=(input as {replaceHistory?:unknown}|null)?.replaceHistory;
+ if(value!==undefined&&typeof value!=='boolean')throw new Error('invalid_selection');
+ return value===true;
+}
 const planOf=(job:BulkJobRow)=>(job.plan??{sourceName:inputOf(job)?.name??''}) as MovementCheckStoredPlan;
 const isTransient=(error:unknown)=>isTransientBulkJobError(error);
 /** The route's finite application codes; anything else (database wrappers included) is a refused change. */
-const FINITE=/^(?:workbook_[a-z_]+|file_too_large|invalid_file|unknown_or_inactive_event_type|too_many_employees|movement_reference_catalog_too_large)$/;
+const FINITE=/^(?:workbook_[a-z_]+|file_too_large|invalid_file|invalid_selection|unknown_or_inactive_event_type|too_many_employees|movement_reference_catalog_too_large)$/;
 async function refusalText(job:BulkJobRow,error:unknown){
  if(error instanceof ImportHistoryError)return error.message;
  const raw=error instanceof Error&&!('query'in error)&&!('cause'in error)?error.message:'';
@@ -59,25 +69,27 @@ export const movementCheckJobHandler:BulkJobHandler<StepPayload>={
  async prepare(ctx,job){
   const input=inputOf(job)!;const resolve=await movementImportResolver(input.locale);
   const base:MovementCheckStoredPlan={sourceName:input.name};
+  let replaceHistory:boolean;
+  try{replaceHistory=movementCheckReplaceHistory(input);}catch(error){return{refused:await refusalText(job,error),plan:base};}
   let source:MovementCheckSource;
   try{source=await sourceRecords(ctx,input.name,fileOf(job),{resolve});}catch(error){if(isTransient(error))throw error;return{refused:await refusalText(job,error),plan:base};}
   if(source.fileErrors.length)return{steps:[],plan:{...base,fileErrors:source.fileErrors,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash}};
   let planned:Awaited<ReturnType<typeof planMovementCheck>>;
-  try{planned=await planMovementCheck(ctx,{records:source.records,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash});}catch(error){if(isTransient(error))throw error;return{refused:await refusalText(job,error),plan:base};}
+  try{planned=await planMovementCheck(ctx,{records:source.records,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,replaceHistory});}catch(error){if(isTransient(error))throw error;return{refused:await refusalText(job,error),plan:base};}
   const names=new Map(planned.names),order:NonNullable<MovementCheckStoredPlan['order']>=[],steps:{kind:string;rowNum:number;payload:StepPayload}[]=[];
   for(const {key,records} of planned.groups){
    const checked=movementUncheckedEmployee({key,records,selection:planned.selection,names});
    if(checked){order.push({key,checked});continue;}
    order.push({key,seq:steps.length});steps.push({kind:'employee',rowNum:Math.min(...records.map(r=>r.row)),payload:{key,records}});
   }
-  return{steps,plan:{...base,inputHash:planned.inputHash,selection:planned.selection,fileErrors:planned.fileErrors,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,names:planned.names,order},counters:{employees:steps.length}};
+  return{steps,plan:{...base,inputHash:planned.inputHash,selection:planned.selection,fileErrors:planned.fileErrors,sourceHash:source.sourceHash,catalogueHash:source.catalogueHash,names:planned.names,order,...(replaceHistory?{replaceHistory:true as const}:{})},counters:{employees:steps.length}};
  },
  /** The locks every employee transaction of the synchronous check took, once for the chunk, and its shared reads. */
  async beginChunkTx(tx,ctx,job){chunkReads.set(job.id,await beginMovementChunkTx(tx,ctx));},
  /** One employee, rehearsed in a savepoint that always rolls back; its preview is the step's result. */
  async applyStepTx(tx,ctx,job,step){
   const plan=planOf(job);
-  const checked=await checkMovementEmployeeTx(tx,ctx,{...groupOf(plan,step.payload),inputHash:plan.inputHash!,catalogueHash:plan.catalogueHash},chunkReads.get(job.id)!,isTransient);
+  const checked=await checkMovementEmployeeTx(tx,ctx,{...groupOf(plan,step.payload),inputHash:plan.inputHash!,catalogueHash:plan.catalogueHash,replaceHistory:plan.replaceHistory===true},chunkReads.get(job.id)!,isTransient);
   const counters:Record<string,number>=checked.fingerprint?{valid:1}:{invalid:1};
   return{result:checked,counters};
  },
@@ -97,6 +109,8 @@ export const movementCheckJobHandler:BulkJobHandler<StepPayload>={
     preview.employees.push(step.state==='applied'&&step.result?step.result:movementCheckRefusedEmployee(groupOf(plan,step.payload)));
    }
    preview=movementCheckCounts(preview);
+   // Board 0fa3eb53 step 1 — claimed only when this job's own prepare understood and planned the option.
+   if(plan.replaceHistory===true)preview={...preview,replaceHistory:true};
   }else preview={inputHash:'',selection:[],fileErrors:plan.fileErrors!,employees:[],excluded:0,valid:0};
   const source={fileErrors:plan.fileErrors??[],sourceHash:plan.sourceHash!,catalogueHash:plan.catalogueHash!};
   const started=performance.now();

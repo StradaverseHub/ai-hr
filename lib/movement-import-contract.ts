@@ -22,7 +22,11 @@ export type MovementImportRecord={row:number;employeeCode:string;
  history?:boolean;requestedHistory?:boolean;
  /** Board 0fa3eb53 — a version 5 ("New events") row: the file has no Company ID; the server resolves the company
   *  from the Employee ID (core/movement-import.ts resolveRecordCompanies) and refuses an ambiguous or unknown one. */
- companyFromEmployee?:true};
+ companyFromEmployee?:true;
+ /** Board 0fa3eb53 step 1 — a Hired row (Event Type Hired). It is accepted only by a check that removes the
+  *  employee's existing Movement events first (replaceHistory); its System Fields become a hire correction
+  *  (core/movement-import-replace.ts) and its Effective Date the corrected hire date. */
+ hired?:true};
 export type MovementImportRow={row:number;employeeCode:string;eventType:string;effectiveDate:string;status:'valid'|'invalid'|'excluded'|'imported'|'failed';errors:string[];warnings?:string[];source?:{sheet:string;row:number};sourceRows?:number[];companyCode?:string;baselineDate?:string;before?:Record<string,string|null>;proposed?:Record<string,string|null>;scheduled?:boolean;payrollFlaggedPeriods?:string[];action?:MovementImportAction;movementId?:string;closedPayrollPeriods?:string[];
  /** Board 154511c4 — recorded as history: the period [from, to] is rewritten with the Before values. */
  history?:{from:string;to:string};
@@ -33,8 +37,22 @@ export type MovementImportRow={row:number;employeeCode:string;eventType:string;e
  * `from`; neither present means no payroll effect. */
 export type MovementImportPayrollEffect={historyOnly:true}|{from:string;basicSalary?:string;currency?:string|null;payMode?:string|null;paymentTerm?:string|null;paymentMethod?:string|null};
 /** `key` identifies one employee of one company in a multi-company file (selection and fingerprints). */
-export type MovementImportEmployee={employeeCode:string;employmentId:string|null;name:string|null;rows:MovementImportRow[];fingerprint:string|null;key?:string;companyId?:string|null;companyName?:string|null};
-export type MovementImportPreview={inputHash:string;selection:number[];fileErrors:string[];employees:MovementImportEmployee[];excluded:number;valid:number};
+export type MovementImportEmployee={employeeCode:string;employmentId:string|null;name:string|null;rows:MovementImportRow[];fingerprint:string|null;key?:string;companyId?:string|null;companyName?:string|null;
+ /** Board 0fa3eb53 step 1 — what removing this employee's existing Movement events does (replace checks only). */
+ replace?:MovementReplaceSummary};
+/** Board 0fa3eb53 step 1 — one employee of a replace check: the live Movement events rolled back, the Information
+ * Corrected records withdrawn, the Hired event before and after the file's Hired row (null: no Hired row, the hire is
+ * kept), the closed payroll months the removal or the hire correction reaches, and, when the employee cannot be
+ * replaced, why (`blocked`: the employee is excluded and left unchanged). */
+export type MovementReplaceSummary={removed:number;withdrawn:number;
+ removedEvents?:{kind:string;effectiveDate:string}[];
+ hire:{changed:boolean;before:Record<string,string|null>;after:Record<string,string|null>;payrollEffect?:MovementImportPayrollEffect}|null;
+ closedPayrollPeriods:string[];
+ blocked?:{reason:'rehired'|'contractPosting'|'notReversible'|'protected'|'refused';kind?:string;effectiveDate?:string;detail?:string}};
+export type MovementImportPreview={inputHash:string;selection:number[];fileErrors:string[];employees:MovementImportEmployee[];excluded:number;valid:number;
+ /** Board 0fa3eb53 step 1 — present only when the check itself removed each employee's existing events first. A check
+  *  that did not (for example one read by a worker without this option) never claims it, and never leads to a replace. */
+ replaceHistory?:true};
 export type MovementImportResult={employees:MovementImportEmployee[];imported:number;failed:number;excluded:number;byEventType:{eventType:string;imported:number;failed:number;excluded:number}[];batchId?:string;attemptId?:string};
 export const movementEmployeeKey=(employee:Pick<MovementImportEmployee,'employeeCode'|'key'>)=>employee.key??employee.employeeCode;
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];

@@ -46,7 +46,10 @@ export async function POST(request:Request){
    const file=data.get('file');if(!(file instanceof File))throw new Error('invalid_file');
    if(file.size>MOVEMENT_WORKBOOK_LIMITS.maxBytes)throw new Error('file_too_large');
    const operationKey=String(data.get('operationKey')??'')||undefined;
-   const started=await startMovementCheckJob(ctx,{name:file.name,content:Buffer.from(await file.arrayBuffer()),operationKey,locale:await getLocale()});
+   // Board 0fa3eb53 step 1 — "Remove all existing Movement events before import": exactly "true" or "false", or absent.
+   // The check records it on the attempt; the save takes it from there, never from a later request.
+   const replaceRaw=data.get('replaceHistory');if(replaceRaw!==null&&replaceRaw!=='true'&&replaceRaw!=='false')throw new Error('invalid_selection');
+   const started=await startMovementCheckJob(ctx,{name:file.name,content:Buffer.from(await file.arrayBuffer()),operationKey,locale:await getLocale(),...(replaceRaw==='true'?{replaceHistory:true}:{})});
    return reply({ok:true,...started},202);
   }
   if(operation==='apply'){
@@ -55,7 +58,9 @@ export async function POST(request:Request){
    if(!Array.isArray(employees)||employees.length>200||employees.some(key=>typeof key!=='string'||key.length>300))throw new Error('invalid_selection');
    const started=await startMovementImportJob(ctx,{attemptId:String(data.get('attemptId')??''),previewHash:String(data.get('previewHash')??''),employees:employees as string[],acknowledgeExcluded:data.get('acknowledgeExcluded')==='true',
     // 646355e5 slice C — the closed-payroll confirmation box; the server decides where it is needed.
-    acknowledgeClosedPayroll:data.get('acknowledgeClosedPayroll')==='true',locale:await getLocale(),operationKey:String(data.get('operationKey')??'')||undefined});
+    acknowledgeClosedPayroll:data.get('acknowledgeClosedPayroll')==='true',locale:await getLocale(),operationKey:String(data.get('operationKey')??'')||undefined,
+    // Board 0fa3eb53 step 1 — the typed confirmation of a replace attempt (the option itself is the attempt's own).
+    confirmReplace:String(data.get('confirmReplace')??'').slice(0,20)});
    revalidatePath('/admin/personnel/import/history');
    if('already' in started)return reply({ok:true,result:started.already});
    return reply({ok:true,...started},202);
