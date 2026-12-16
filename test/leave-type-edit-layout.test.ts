@@ -9,8 +9,9 @@
  *   - container: grid, 1 col → 3 (lg) since 73cbffa1 (was 1 → 2 sm → 4 lg)
  *   - every field input goes w-full (no fixed w-40 / w-52 / w-64)
  *   - Description spans the full row and flows fluid (col-span-full + w-full, keeps resize-y)
- *   - Leave Unit and Paid sit in adjacent cells of their own row (13ec5d3b; regridded by 73cbffa1) so Paid sits immediately beside the
- *     unit select instead of wrapping onto an orphaned row
+ *   - Leave Unit and Paid sat in adjacent cells of their own row (13ec5d3b; regridded by 73cbffa1) so Paid sat immediately beside the
+ *     unit select instead of wrapping onto an orphaned row. 5dce39eb removed Leave Unit and Reason for change, so Name takes
+ *     two cells and Paid closes that row — still never orphaned, and no row is left with a gap
  *   - Save/Cancel live in their own full-width cell
  *
  * No field, name attr, marker, server action or substrate changed — so this guards the layout invariants
@@ -63,7 +64,7 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
     expect(classMatch, 'form container className present').not.toBeNull();
     const containerClass = classMatch![1];
     expect(containerClass).toMatch(/\bgrid\b/);
-    // 73cbffa1 — 1 column below lg, 3 at lg: Code · Icon · Colour / Name · Reason / Leave Unit · Paid.
+    // 73cbffa1 — 1 column below lg, 3 at lg. 5dce39eb: Code · Icon · Colour / Name (two cells) · Paid / Description.
     expect(containerClass).toMatch(/grid-cols-1/);
     expect(containerClass).toMatch(/lg:grid-cols-3/);
     expect(containerClass).toMatch(/items-start/);
@@ -77,9 +78,9 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
     expect(form).not.toMatch(/\bw-40\b/);
     expect(form).not.toMatch(/\bw-52\b/);
     expect(form).not.toMatch(/\bw-64\b/);
-    // Name + reason inputs are fluid.
+    // The Name input is fluid. (5dce39eb removed the Reason input.)
     expect(form).toMatch(/name="name"[\s\S]*?w-full/);
-    expect(form).toMatch(/name="reason"[\s\S]*?w-full/);
+    expect(form).not.toContain('name="reason"');
   });
 
   it('makes Description span the full row and flow fluid, keeping the vertical resize handle', () => {
@@ -98,28 +99,29 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
     void ta;
   });
 
-  it('keeps Paid immediately beside Leave Unit on its own row (13ec5d3b, 73cbffa1)', () => {
-    // 13ec5d3b's point was that Paid must not be orphaned or squeezed between text inputs. 73cbffa1's
-    // 3-column grid gives Leave Unit and Paid adjacent cells of their own row (Leave Unit starts the row).
-    const unitLabelIdx = form.indexOf("t('leaveUnitLabel')");
+  it('closes the Name row with Paid, leaving no gap — Leave Unit and Reason are gone (13ec5d3b, 73cbffa1, 5dce39eb)', () => {
+    // 13ec5d3b's point was that Paid must not be orphaned or squeezed between text inputs. 5dce39eb removed
+    // Leave Unit (which Paid used to sit beside) and Reason for change, so Name spans two of the three cells and
+    // Paid takes the third: the row is full, and Description follows on its own full-width row.
+    expect(form).not.toContain("t('leaveUnitLabel')");
+    expect(form).not.toContain("t('reasonLabel')");
+    expect(form).not.toContain('name="leaveUnitValue"');
+    const nameLabelIdx = form.indexOf("t('nameLabel')");
     const paidLabelIdx = form.indexOf("t('paidLabel')");
     const descLabelIdx = form.indexOf("t('descriptionLabel')");
-    expect(unitLabelIdx).toBeGreaterThan(-1);
-    expect(paidLabelIdx).toBeGreaterThan(-1);
-    expect(descLabelIdx).toBeGreaterThan(-1);
-    const unitFieldStart = form.lastIndexOf('<Field', unitLabelIdx);
-    const unitFieldTag = form.slice(unitFieldStart, form.indexOf('>', unitFieldStart));
-    expect(unitFieldTag).toMatch(/lg:col-start-1/);
-    // No other field between Leave Unit and Paid.
-    const between = form.slice(unitLabelIdx, paidLabelIdx);
+    expect(nameLabelIdx).toBeGreaterThan(-1);
+    expect(paidLabelIdx).toBeGreaterThan(nameLabelIdx);
+    expect(descLabelIdx).toBeGreaterThan(paidLabelIdx);
+    const nameFieldStart = form.lastIndexOf('<Field', nameLabelIdx);
+    const nameFieldTag = form.slice(nameFieldStart, form.indexOf('>', nameFieldStart));
+    expect(nameFieldTag).toMatch(/lg:col-span-2/);
+    // No other field between Name and Paid.
+    const between = form.slice(nameLabelIdx, paidLabelIdx);
     expect(between.match(/<Field/g)?.length ?? 0).toBe(1);
-    expect(unitLabelIdx).toBeLessThan(paidLabelIdx);
-    expect(paidLabelIdx).toBeLessThan(descLabelIdx);
     const paidFieldStart = form.lastIndexOf('<Field', paidLabelIdx);
     const paidFieldTag = form.slice(paidFieldStart, form.indexOf('>', paidFieldStart));
     expect(paidFieldTag).not.toMatch(/justify-self-end/);
-    expect(form.indexOf("t('nameLabel')")).toBeLessThan(paidLabelIdx);
-    expect(form.indexOf("t('reasonLabel')")).toBeLessThan(paidLabelIdx);
+    expect(paidFieldTag).not.toMatch(/col-span/);
     const paidBlock = form.slice(form.indexOf('type="checkbox"'), form.indexOf('/>', form.indexOf('type="checkbox"')) + 2);
     expect(paidBlock).toMatch(/name="paid"/);
     expect(paidBlock).toMatch(/defaultChecked=\{paid\}/);

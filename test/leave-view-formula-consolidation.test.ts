@@ -175,6 +175,17 @@ describe('admin: ONE merged sub-form, now over the nine summary items', () => {
     expect(form.includes('essView_${key}')).toBe(true);
   });
 
+  it('5dce39eb — the section is mounted inside tab 1\'s collapsed More settings, its form and markers unchanged', () => {
+    const tabs = read('/app/admin/leave-config/types/leave-type-tabs.tsx');
+    const more = tabs.indexOf('<details data-testid="more-settings"');
+    const mount = tabs.indexOf('<ViewConfigSection');
+    expect(more).toBeGreaterThan(-1);
+    expect(mount).toBeGreaterThan(more);
+    expect(mount).toBeLessThan(tabs.indexOf('</details>', more));
+    // Mounted exactly once on the screen.
+    expect(tabs.match(/<ViewConfigSection/g)).toHaveLength(1);
+  });
+
   it('ticking an item reveals its editor (hidden, not unmounted, when unticked)', () => {
     expect(panelSrc).toMatch(/checked=\{on\}/);
     expect(panelSrc).toMatch(/onChange=\{\(\) => toggle\(key\)\}/);

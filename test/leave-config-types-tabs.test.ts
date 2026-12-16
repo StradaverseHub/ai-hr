@@ -133,14 +133,17 @@ describe('a6fe37fc R2 · hydration — a stale browser is remapped, never snappe
  */
 const MARKERS = [
   // TAB 1 — the leave type
+  // 5dce39eb — `leaveUnit` is DELIBERATELY GONE with the Leave Unit field: a marker left on the identity form
+  // without its select would make every identity save write 'day' over an Hour type. Existing Hour types keep
+  // Hour because nothing on the screen touches the column any more.
   'identity',
-  'leaveUnit',
   'yearCycle',
   'visibility',
   'placement',
   'visual',
-  // AI-native S6b — "Keep this type's name from the AI", on the identity form. Its OWN marker: a form that ever
-  // renders the identity fields without the box must leave the mark alone, not clear it.
+  // AI-native S6b — "Keep this type's name from the AI". Its OWN marker: a form that ever renders the identity
+  // fields without the box must leave the mark alone, not clear it. 5dce39eb moved the box (and this marker)
+  // off the identity form into its own form under More settings — which is exactly that case.
   'aiSensitivity',
   'essView',
   'formula',
@@ -184,7 +187,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders 30 markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered)', () => {
+  it('renders 29 markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; 5dce39eb removed leaveUnit)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -277,10 +280,9 @@ const ORG_PICKERS: PostedField = {
 
 /** Marker → every field its branch reads. Derived from app/admin/actions.ts, branch by branch. */
 const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
-  // updateLeaveTypeAction — `identityFields` also carries the audit `reason`, which the action reads on
-  // EVERY save but only this form renders.
-  identity: [posted('description'), posted('paid'), posted('code'), posted('reason')],
-  leaveUnit: [posted('leaveUnitValue')],
+  // updateLeaveTypeAction — `identityFields`. 5dce39eb removed the optional audit `reason` input: the action
+  // still reads it (an absent reason ⇒ the event carries none), but no form here posts it any more.
+  identity: [posted('description'), posted('paid'), posted('code')],
   yearCycle: [posted('yearCycleValue')],
   visibility: [posted('employeeCanApply')],
   placement: [posted('placementValue')],
@@ -522,7 +524,6 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
   // table-keyed guard: when a surface is found missing, the DOCUMENT is half the fix.
   it.each([
     ['F6 details', 'name="description"'],
-    ['F6 leave unit', 'name="leaveUnitValue"'],
     ['F8 leave year type', 'name="yearCycleValue"'],
     ['F9 earning method', 'name="method"'],
     ['F9 accrual day', 'name="accrualDay"'],
@@ -666,13 +667,16 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     const formOpen = tabsSrc.indexOf('<form', start);
     const formClose = tabsSrc.indexOf('</form>', formOpen);
     const identityForm = tabsSrc.slice(formOpen, formClose);
-    // FOUR markers on ONE submit: identity, leaveUnit, visual and (AI-native S6b) aiSensitivity — plus the id and the name.
+    // TWO markers on ONE submit: identity and visual — plus the id and the name. 5dce39eb took leaveUnit off
+    // with the Leave Unit field, and moved the AI box with its aiSensitivity marker to its own form under More
+    // settings, so an identity save now leaves leave_unit and the AI mark exactly as they are.
     expect(identityForm).toContain('<input type="hidden" name="identity" value="1" />');
-    expect(identityForm).toContain('<input type="hidden" name="leaveUnit" value="1" />');
     expect(identityForm).toContain('<input type="hidden" name="visual" value="1" />');
-    // AI-native S6b — the fourth marker on the same submit, with the box it guards.
-    expect(identityForm).toContain('<input type="hidden" name="aiSensitivity" value="1" />');
-    expect(identityForm).toContain('name="aiSensitive" defaultChecked={aiSensitive}');
+    expect(identityForm).not.toContain('name="leaveUnit"');
+    expect(identityForm).not.toContain('name="leaveUnitValue"');
+    expect(identityForm).not.toContain('name="aiSensitivity"');
+    expect(identityForm).not.toContain('name="aiSensitive"');
+    expect(identityForm).not.toContain('name="reason"');
     expect(identityForm).toContain('name="id" value={id}');
     expect(identityForm).toContain('name="name" defaultValue={name}');
     // The pickers live inside the form (they post `icon` / `color`).
@@ -709,6 +713,82 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
       .find((x) => x.target === '[data-tour="leave-config"]');
     expect(step, 'the leave-config tour step no longer anchors on this attribute').toBeTruthy();
     expect(step!.route).toBe('/admin/leave-config/types');
+  });
+});
+
+/**
+ * 5dce39eb (owner-approved plan) — Step 1 loses "Reason for change" and "Leave Unit", and three rarely-changed
+ * settings move into one collapsed "More settings" section at the bottom of the tab. Only their PLACE changed:
+ * each keeps its own form, its own marker and its own Save. Rendered behaviour (closed by default, the saves
+ * still post) is pinned in test/5dce39eb-leave-type-more-settings.dom.test.tsx; what the action then writes
+ * (an Hour type stays Hour, a save with no reason still records its event) in
+ * test/5dce39eb-leave-type-identity-save.test.ts.
+ */
+describe('5dce39eb · tab 1 — no Reason, no Leave Unit, and a closed More settings section', () => {
+  const tab1 = tabsSrc.slice(
+    tabsSrc.indexOf("{activeTab === 'identity' && ("),
+    tabsSrc.indexOf("{activeTab === 'eligibility' && ("),
+  );
+  const moreStart = tab1.indexOf('<details data-testid="more-settings"');
+  const moreEnd = tab1.indexOf('</details>', moreStart);
+  const more = tab1.slice(moreStart, moreEnd);
+  const outside = tab1.slice(0, moreStart) + tab1.slice(moreEnd);
+
+  it('the screen renders no Reason input and no Leave Unit control anywhere', () => {
+    expect(newScreen).not.toContain('name="reason"');
+    expect(newScreen).not.toContain('name="leaveUnitValue"');
+    expect(newScreen).not.toContain("t('reasonLabel')");
+    expect(newScreen).not.toContain("t('leaveUnitLabel')");
+  });
+
+  it('More settings is a <details> at the BOTTOM of tab 1, closed by default (no open attribute)', () => {
+    expect(moreStart, 'the More settings section is on tab 1').toBeGreaterThan(-1);
+    expect(moreEnd).toBeGreaterThan(moreStart);
+    const openTag = tab1.slice(moreStart, tab1.indexOf('>', moreStart));
+    expect(openTag).not.toMatch(/\bopen\b/);
+    expect(more).toContain("tTabs('moreSettings.title')");
+    // Nothing configurable follows it on the tab: it is the last section.
+    expect(tab1.slice(moreEnd)).not.toContain('<form');
+    expect(tab1.slice(moreEnd)).not.toContain('<ViewConfigSection');
+  });
+
+  it('holds the AI box, Employee Tab Placement and Employee Leave View Configuration — each its own form, marker and Save', () => {
+    expect(more).toContain('<input type="hidden" name="aiSensitivity" value="1" />');
+    expect(more).toContain('name="aiSensitive" defaultChecked={aiSensitive}');
+    expect(more).toContain('<input type="hidden" name="placement" value="1" />');
+    expect(more).toContain('<ViewConfigSection');
+    // Order as the plan lists them.
+    expect(more.indexOf('name="aiSensitivity"')).toBeLessThan(more.indexOf('name="placement"'));
+    expect(more.indexOf('name="placement"')).toBeLessThan(more.indexOf('<ViewConfigSection'));
+    // Each is a separate form posting the same action with the id and the stored name.
+    const bodies = more
+      .split('<form')
+      .slice(1)
+      .map((chunk) => chunk.slice(0, chunk.indexOf('</form>')));
+    expect(bodies).toHaveLength(2); // the AI form and the placement form; ViewConfigSection renders its own
+    for (const body of bodies) {
+      expect(body).toContain('action={updateTypeAction}');
+      expect(body).toContain('name="id" value={id}');
+      expect(body).toContain('name="name" value={name}');
+      expect(body).toContain("{t('save')}");
+    }
+  });
+
+  it('the three moved settings appear nowhere else on tab 1, and the others stay outside the section', () => {
+    expect(outside).not.toContain('name="aiSensitivity"');
+    expect(outside).not.toContain('name="placement"');
+    expect(outside).not.toContain('<ViewConfigSection');
+    for (const marker of ['yearCycle', 'visibility', 'payrollImpact']) {
+      expect(outside, marker).toContain(`<input type="hidden" name="${marker}" value="1" />`);
+      expect(more, marker).not.toContain(`name="${marker}"`);
+    }
+  });
+
+  it('the Add Leave Type dialog has no Leave Unit field, so the column default (day) applies', () => {
+    const marker = pageSrc.indexOf('action={createLeaveTypeAction}');
+    const form = pageSrc.slice(pageSrc.lastIndexOf('<form', marker), pageSrc.indexOf('</form>', marker));
+    expect(form).not.toContain('name="leaveUnit"');
+    expect(actionsSrc).toContain("leaveUnit: formData.get('leaveUnit') === 'hour' ? 'hour' : 'day'");
   });
 });
 
@@ -750,6 +830,9 @@ describe('a6fe37fc R2 · every new label ships in all six locales (the r127 less
     'tabHint.entitlement',
     'tabHint.application',
     'tabHint.approvers',
+    // 5dce39eb — the collapsed section at the bottom of tab 1.
+    'moreSettings.title',
+    'moreSettings.hint',
   ];
   it.each(LOCALES)('%s carries every admin.leaveConfigTypes key with real text', async (loc) => {
     const messages = (await import(`../messages/${loc}.json`)).default as Record<string, unknown>;

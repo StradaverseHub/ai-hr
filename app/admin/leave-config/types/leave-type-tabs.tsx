@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Archive, ArchiveRestore, Lock, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronDown, Lock, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ORG_ASSIGNMENT_CRITERIA, type OrgAssignmentCriterionKey } from '@/core/leave-org-criteria';
 import { resolvePlacement, ESS_PLACEMENTS } from '@/lib/leave-groups';
@@ -308,7 +308,6 @@ export function LeaveTypeTabs({
     dayTypeInclusion,
     color,
     icon,
-    leaveUnit,
     yearCycleOverride,
     eventDaysPerEvent = null,
     eventMaxEvents = null,
@@ -562,19 +561,18 @@ export function LeaveTypeTabs({
             </CardHeader>
             <CardContent id={`tab-identity-${id}`} className="space-y-3">
               <p className="text-xs text-muted-foreground">{tTabs('tabHint.identity')}</p>
-              {/* F6 + F32 — code, name, reason, leave unit, paid, description, icon and colour, always shown
-                  (73cbffa1 retired the Rename toggle). Keyed on the stored values so a successful save, which
-                  re-renders this page with new props, remounts the form clean (snapshot = what is stored). */}
+              {/* F6 + F32 — code, name, paid, description, icon and colour, always shown (73cbffa1 retired the
+                  Rename toggle; 5dce39eb removed Reason and Leave Unit). Keyed on the stored values so a
+                  successful save, which re-renders this page with new props, remounts the form clean
+                  (snapshot = what is stored). */}
               <LeaveTypeIdentityForm
-                key={[code, name, description ?? '', paid, aiSensitive, leaveUnit, icon ?? '', color ?? ''].join('\u0001')}
+                key={[code, name, description ?? '', paid, icon ?? '', color ?? ''].join('\u0001')}
                 id={id}
                 code={code}
                 codeLocked={codeLocked}
                 name={name}
                 description={description}
                 paid={paid}
-                aiSensitive={aiSensitive}
-                leaveUnit={leaveUnit}
                 icon={icon}
                 color={color}
                 updateTypeAction={updateTypeAction}
@@ -715,51 +713,6 @@ export function LeaveTypeTabs({
                 <p className="text-xs text-muted-foreground">{t('visibility.help')}</p>
               </div>
 
-              {/* F28 — where the type sits on the employee's leave tab. `placement=1`. HIDDEN IS THE
-                  SINGLE VISIBILITY SWITCH: choosing Hidden sets visible_to_employee=false, and this
-                  sub-form is that column's ONLY writer on the screen. */}
-              <div className="space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">{t('placement.sectionTitle')}</span>
-                <form
-                  action={updateTypeAction}
-                  className="flex flex-wrap items-end gap-2 rounded-lg bg-background p-3"
-                >
-                  <input type="hidden" name="id" value={id} />
-                  {/* preserve the name — this form does not edit it */}
-                  <input type="hidden" name="name" value={name} />
-                  {/* marker: tells the action to touch ess_placement + the shared visibility flag */}
-                  <input type="hidden" name="placement" value="1" />
-                  <Field label={t('placement.label')}>
-                    <select
-                      name="placementValue"
-                      defaultValue={resolvePlacement(code, essPlacement, visibleToEmployee, role)}
-                      className={`${inputCls} w-40`}
-                    >
-                      {ESS_PLACEMENTS.map((pl) => (
-                        <option key={pl} value={pl}>
-                          {t(`placement.option.${pl}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Button type="submit" size="sm">
-                    {t('save')}
-                  </Button>
-                </form>
-                <p className="text-xs text-muted-foreground">{t('placement.help')}</p>
-              </div>
-
-              {/* F30 (+F31) — the employee's Leave Summary: which lines they see and how each is
-                  explained. TWO markers, one submit (`essView=1` + `formula=1`). */}
-              <ViewConfigSection
-                id={id}
-                name={name}
-                essViewConfig={essViewConfig}
-                formulaExplanations={formulaExplanations}
-                formulaTemplate={formulaTemplate}
-                updateTypeAction={updateTypeAction}
-              />
-
               {/* F39 — "Send to payroll module". IT ARRIVED HERE FROM THE PAYROLL IMPACT SCREEN because
                   it is a property of the leave type and every other per-type setting is on the type.
                   This is now the ONLY place it is editable: a6fe37fc Round 5 (737f4356) emptied
@@ -793,6 +746,93 @@ export function LeaveTypeTabs({
                 </form>
                 <p className="text-xs text-muted-foreground">{t('affectsPayrollDeductionHelp')}</p>
               </div>
+
+              {/* 5dce39eb (owner-approved plan) — MORE SETTINGS. Three settings an administrator rarely changes sit
+                  together in one section at the bottom of the tab, CLOSED by default: "Keep this type's name
+                  from the AI", Employee Tab Placement and Employee Leave View Configuration. Only their place
+                  on the page changed: each keeps its own form, its own marker and its own Save, and posts
+                  exactly what it posted before. A closed <details> hides its children without unmounting
+                  them, so nothing inside loses what was typed when the section is folded away. */}
+              <details data-testid="more-settings" className="group rounded-lg border border-border">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
+                  <span>{tTabs('moreSettings.title')}</span>
+                  <ChevronDown
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <div className="space-y-3 border-t border-border p-3">
+                  <p className="text-xs text-muted-foreground">{tTabs('moreSettings.hint')}</p>
+                  {/* AI-native S6b — "Keep this type's name from the AI". MOVED here from the identity form;
+                      nothing else about it changed: the same `aiSensitivity=1` marker (so an unticked box is a
+                      real "no" and every other form leaves the mark alone), the same `aiSensitive` box, the
+                      same action and service path. Keyed on the stored mark so a save remounts it clean. */}
+                  <form
+                    key={aiSensitive ? 'ai-on' : 'ai-off'}
+                    action={updateTypeAction}
+                    className="space-y-2 rounded-lg bg-background p-3"
+                  >
+                    <input type="hidden" name="id" value={id} />
+                    {/* preserve the name — this form does not edit it */}
+                    <input type="hidden" name="name" value={name} />
+                    {/* marker: tells the action to touch the AI sensitive mark (tri-state guard, AI-native S6b) */}
+                    <input type="hidden" name="aiSensitivity" value="1" />
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" name="aiSensitive" defaultChecked={aiSensitive} className="size-4 rounded" />
+                      {t('aiSensitiveLabel')}
+                    </label>
+                    <p className="text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
+                    <Button type="submit" size="sm">
+                      {t('save')}
+                    </Button>
+                  </form>
+
+                  {/* F28 — where the type sits on the employee's leave tab. `placement=1`. HIDDEN IS THE
+                      SINGLE VISIBILITY SWITCH: choosing Hidden sets visible_to_employee=false, and this
+                      sub-form is that column's ONLY writer on the screen. */}
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">{t('placement.sectionTitle')}</span>
+                    <form
+                      action={updateTypeAction}
+                      className="flex flex-wrap items-end gap-2 rounded-lg bg-background p-3"
+                    >
+                      <input type="hidden" name="id" value={id} />
+                      {/* preserve the name — this form does not edit it */}
+                      <input type="hidden" name="name" value={name} />
+                      {/* marker: tells the action to touch ess_placement + the shared visibility flag */}
+                      <input type="hidden" name="placement" value="1" />
+                      <Field label={t('placement.label')}>
+                        <select
+                          name="placementValue"
+                          defaultValue={resolvePlacement(code, essPlacement, visibleToEmployee, role)}
+                          className={`${inputCls} w-40`}
+                        >
+                          {ESS_PLACEMENTS.map((pl) => (
+                            <option key={pl} value={pl}>
+                              {t(`placement.option.${pl}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                      <Button type="submit" size="sm">
+                        {t('save')}
+                      </Button>
+                    </form>
+                    <p className="text-xs text-muted-foreground">{t('placement.help')}</p>
+                  </div>
+
+                  {/* F30 (+F31) — the employee's Leave Summary: which lines they see and how each is
+                      explained. TWO markers, one submit (`essView=1` + `formula=1`). */}
+                  <ViewConfigSection
+                    id={id}
+                    name={name}
+                    essViewConfig={essViewConfig}
+                    formulaExplanations={formulaExplanations}
+                    formulaTemplate={formulaTemplate}
+                    updateTypeAction={updateTypeAction}
+                  />
+                </div>
+              </details>
             </CardContent>
           </Card>
         )}
@@ -1584,17 +1624,24 @@ const asColorToken = (v: string | null): LeaveColorToken | '' =>
   v && (LEAVE_COLOR_TOKENS as readonly string[]).includes(v) ? (v as LeaveColorToken) : '';
 
 /**
- * 73cbffa1 — TAB 1's IDENTITY FORM, ALWAYS SHOWN. THREE markers, one submit: `identity=1` (name /
- * description / paid / code), `leaveUnit=1` (leave_unit) and `visual=1` (icon / color). The service already
- * applies several markers in one transaction and writes ONE leave-type.updated event, so the optional
- * reason is recorded against the whole change.
+ * 73cbffa1 — TAB 1's IDENTITY FORM, ALWAYS SHOWN. TWO markers, one submit: `identity=1` (name / description /
+ * paid / code) and `visual=1` (icon / color). The service applies several markers in one transaction and writes
+ * ONE leave-type.updated event.
+ *
+ * 5dce39eb (owner-approved plan) — "Reason for change" and "Leave Unit" are GONE from this form, and with them
+ * the `leaveUnit=1` marker. With the select gone, a marker left behind would make every identity save write
+ * 'day' over an Hour type; without it a save here leaves leave_unit untouched, so an Hour type stays Hour.
+ * The event simply carries no reason. "Keep this type's name from the AI" moved to More settings at the bottom of the
+ * tab, in its own form with its own `aiSensitivity=1` marker; this form no longer carries that marker, so an
+ * identity save leaves the AI mark exactly as it is (absent marker = column untouched).
  *
  * ⚠️ WHAT REPLACED THE RENAME TOGGLE. Save and Discard are DISABLED until a field differs from the stored
  * snapshot, an "Unsaved changes" marker shows while one does, and Save still opens the "Save changes?"
  * confirmation. Discard resets every field, the two pickers included.
  *
- * Layout (lg, 3 columns; 1 column below): Code · Icon · Colour theme / Name · Reason / Leave Unit · Paid /
- * Description. The locked statutory code is a read-only input with NO `name`, so it is never posted.
+ * Layout (lg, 3 columns; 1 column below): Code · Icon · Colour theme / Name (two cells) · Paid / Description.
+ * Every row is full, so nothing leaves a gap. The locked statutory code is a read-only input with NO `name`,
+ * so it is never posted.
  */
 function LeaveTypeIdentityForm({
   id,
@@ -1603,8 +1650,6 @@ function LeaveTypeIdentityForm({
   name,
   description,
   paid,
-  aiSensitive,
-  leaveUnit,
   icon,
   color,
   updateTypeAction,
@@ -1615,8 +1660,6 @@ function LeaveTypeIdentityForm({
   name: string;
   description: string | null;
   paid: boolean;
-  aiSensitive: boolean;
-  leaveUnit: string;
   icon: string | null;
   color: string | null;
   updateTypeAction: Action;
@@ -1639,10 +1682,7 @@ function LeaveTypeIdentityForm({
     const changed =
       (!codeLocked && str('code') !== code) ||
       str('name') !== name ||
-      str('reason') !== '' ||
-      str('leaveUnitValue') !== (leaveUnit === 'hour' ? 'hour' : 'day') ||
       (fd.get('paid') === 'on') !== paid ||
-      (fd.get('aiSensitive') === 'on') !== aiSensitive ||
       str('description') !== (description ?? '');
     setFieldsDirty(changed);
   };
@@ -1666,13 +1706,9 @@ function LeaveTypeIdentityForm({
       <input type="hidden" name="id" value={id} />
       {/* marker: tells the action to touch name / description / paid / code (tri-state guard) */}
       <input type="hidden" name="identity" value="1" />
-      {/* marker: tells the action to touch leave_unit (tri-state guard) */}
-      <input type="hidden" name="leaveUnit" value="1" />
       {/* marker: tells the action to touch the color + icon columns (tri-state guard). The pickers below
           always render their hidden `icon` / `color` inputs, open or closed. */}
       <input type="hidden" name="visual" value="1" />
-      {/* marker: tells the action to touch the AI sensitive mark (tri-state guard, AI-native S6b) */}
-      <input type="hidden" name="aiSensitivity" value="1" />
       {/* Row 1 — Code · Icon · Colour theme */}
       <Field label={t('codeLabel')}>
         {codeLocked ? (
@@ -1702,32 +1738,10 @@ function LeaveTypeIdentityForm({
       </Field>
       <LeaveIconPicker t={t} value={selIcon} onChange={setSelIcon} color={selColor} code={code} />
       <LeaveColourPicker t={t} value={selColor} onChange={setSelColor} />
-      {/* Row 2 — Name · Reason for change */}
-      <Field label={t('nameLabel')}>
+      {/* Row 2 — Name (two cells) · Paid. 5dce39eb: Reason and Leave Unit are gone, so Paid closes the
+          Name row instead of starting an orphaned one. */}
+      <Field label={t('nameLabel')} className="lg:col-span-2">
         <input name="name" defaultValue={name} aria-label={t('nameLabel')} className={`${inputCls} w-full`} />
-      </Field>
-      <Field label={t('reasonLabel')} className="lg:col-span-2">
-        <input
-          name="reason"
-          type="text"
-          maxLength={500}
-          aria-label={t('reasonLabel')}
-          placeholder={t('reasonPlaceholder')}
-          className={`${inputCls} w-full`}
-        />
-      </Field>
-      {/* Row 3 — Leave Unit · Paid */}
-      <Field label={t('leaveUnitLabel')} className="lg:col-start-1">
-        <select
-          name="leaveUnitValue"
-          defaultValue={leaveUnit === 'hour' ? 'hour' : 'day'}
-          aria-label={t('leaveUnitLabel')}
-          title={t('leaveUnitHelp')}
-          className={`${inputCls} w-full`}
-        >
-          <option value="day">{t('leaveUnitDay')}</option>
-          <option value="hour">{t('leaveUnitHour')}</option>
-        </select>
       </Field>
       {/* The `identity=1` marker above means an unchecked box is a real "unpaid" choice, not "untouched".
           Applies to future leave only; a change still runs the payroll lock checks in the service. */}
@@ -1736,15 +1750,7 @@ function LeaveTypeIdentityForm({
           <input type="checkbox" name="paid" defaultChecked={paid} aria-label={t('paidLabel')} className="size-4 rounded" />
         </div>
       </Field>
-      {/* AI-native S6b — the `aiSensitivity=1` marker above means an unchecked box is a real choice. */}
-      <div className="col-span-full space-y-1">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="aiSensitive" defaultChecked={aiSensitive} className="size-4 rounded" />
-          {t('aiSensitiveLabel')}
-        </label>
-        <p className="text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
-      </div>
-      {/* Row 4 — Description */}
+      {/* Row 3 — Description */}
       <Field label={t('descriptionLabel')} className="col-span-full">
         <textarea
           name="description"

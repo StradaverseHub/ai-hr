@@ -3,7 +3,8 @@
  *
  * The approved plan retires the Rename toggle on tab 1 ("The leave type") and folds the separate icon/colour
  * form into the identity form:
- *   · Code, Name, Reason, Leave Unit, Paid and Description show as soon as the type is opened;
+ *   · Code, Name, Paid and Description show as soon as the type is opened (5dce39eb removed Reason for change and
+ *     Leave Unit from this form, and moved the AI box to More settings);
  *   · Code · Icon · Colour theme share a row; each picker shows only the current choice and opens a small
  *     panel (same 16 icons with search, same 7 colours, plus Default);
  *   · ONE Save and ONE Discard for the section, disabled until something changes, with an "Unsaved changes"
@@ -139,14 +140,16 @@ const iconTrigger = (form: HTMLFormElement) => form.querySelector('button[data-p
 const colorTrigger = (form: HTMLFormElement) => form.querySelector('button[data-picker="color"]') as HTMLButtonElement;
 
 describe('73cbffa1 · the fields are shown straight away, in every locale', () => {
-  it.each(LOCALES)('%s — Code, Name, Reason, Leave Unit, Paid, Description and both pickers; no Rename', (loc) => {
+  it.each(LOCALES)('%s — Code, Name, Paid, Description and both pickers; no Reason, Leave Unit or Rename', (loc) => {
     const { view, errors } = mount(loc, typeData());
     const form = identityForm(view.container);
     const m = L(loc);
     expect(within(form).getByRole('textbox', { name: m.codeLabel })).toHaveProperty('value', 'STUDY_LEAVE');
     expect(within(form).getByRole('textbox', { name: m.nameLabel })).toHaveProperty('value', 'Study Leave');
-    expect(within(form).getByRole('textbox', { name: m.reasonLabel })).toHaveProperty('value', '');
-    expect(within(form).getByRole('combobox', { name: m.leaveUnitLabel })).toHaveProperty('value', 'day');
+    // 5dce39eb — Reason for change and Leave Unit are gone (their labels left the catalogues with them).
+    expect(form.querySelector('[name="reason"]')).toBeNull();
+    expect(form.querySelector('[name="leaveUnitValue"]')).toBeNull();
+    expect(within(form).queryByRole('combobox')).toBeNull();
     expect(within(form).getByRole('checkbox', { name: m.paidLabel })).toHaveProperty('checked', true);
     expect(within(form).getByRole('textbox', { name: m.descriptionLabel })).toHaveProperty(
       'value',
@@ -201,13 +204,12 @@ describe('73cbffa1 · one Save / Discard, dirty-gated', () => {
     expect(within(form).queryByText(m.unsavedChanges)).toBeNull();
   });
 
-  it('Save goes through the "Save changes?" confirmation and posts identity + leaveUnit + visual in ONE submit', async () => {
+  it('Save goes through the "Save changes?" confirmation and posts identity + visual in ONE submit (no leaveUnit, no reason)', async () => {
     const user = userEvent.setup();
     const action = vi.fn();
     const { view } = mount('en', typeData(), action);
     const form = identityForm(view.container);
     const m = L('en');
-    await user.type(within(form).getByRole('textbox', { name: m.reasonLabel }), 'Exam season (fictional)');
     await user.click(iconTrigger(form));
     await user.click(screen.getByRole('button', { name: 'plane' }));
     await user.click(saveBtn('en', form));
@@ -219,12 +221,14 @@ describe('73cbffa1 · one Save / Discard, dirty-gated', () => {
     const fd = action.mock.calls[0][0] as FormData;
     expect(fd.get('id')).toBe('lt-study');
     expect(fd.get('identity')).toBe('1');
-    expect(fd.get('leaveUnit')).toBe('1');
     expect(fd.get('visual')).toBe('1');
     expect(fd.get('name')).toBe('Study Leave');
     expect(fd.get('code')).toBe('STUDY_LEAVE');
-    expect(fd.get('reason')).toBe('Exam season (fictional)');
-    expect(fd.get('leaveUnitValue')).toBe('day');
+    // 5dce39eb — the identity save leaves leave_unit and the AI mark alone, and carries no reason.
+    expect(fd.has('leaveUnit')).toBe(false);
+    expect(fd.has('leaveUnitValue')).toBe(false);
+    expect(fd.has('reason')).toBe(false);
+    expect(fd.has('aiSensitivity')).toBe(false);
     expect(fd.get('paid')).toBe('on');
     expect(fd.get('icon')).toBe('plane');
     expect(fd.get('color')).toBe('blue');

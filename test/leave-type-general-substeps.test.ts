@@ -165,15 +165,17 @@ describe('e1a51aea · reusable sub-step control', () => {
 });
 
 describe('e1a51aea · Details keeps the existing General content — as tab 1', () => {
-  it('the identity form and the leave unit live on tab 1, which is what "the leave type" means', () => {
+  it('the identity form lives on tab 1, which is what "the leave type" means (5dce39eb removed the leave unit)', () => {
     // 73cbffa1 — the identity form is its own component (keyed so a save remounts it clean); tab 1 mounts
     // it, and the markers are asserted on that component's source.
     const identity = tabSegment('identity');
     expect(identity).toContain('<LeaveTypeIdentityForm');
     const component = tabsSrc.slice(tabsSrc.indexOf('function LeaveTypeIdentityForm('));
-    for (const needle of ['name="identity"', 'name="leaveUnit"', 'name="visual"']) {
+    for (const needle of ['name="identity"', 'name="visual"']) {
       expect(component.includes(needle), `${needle} on tab 1`).toBe(true);
     }
+    // 5dce39eb — the Leave Unit field and its marker are gone, so no save from this screen touches leave_unit.
+    expect(component.includes('name="leaveUnit"')).toBe(false);
   });
 
   it('per-date approval MOVED to tab 5, because it answers who approves it (IA §2)', () => {

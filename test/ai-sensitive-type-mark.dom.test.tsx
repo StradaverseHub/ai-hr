@@ -5,7 +5,9 @@
  *   · the box shows the stored mark, and an unread mark (absent) is shown ticked, so a save never clears it by accident;
  *   · every form that carries the box also carries the `aiSensitivity=1` marker, so an unticked box posts a real "no"
  *     and a form without the box (another sub-form, a new claim item) never touches the mark;
- *   · on the leave type, changing the box makes the identity section dirty, and Save posts it with the identity;
+ *   · on the leave type the box sits in its own form under the collapsed "More settings" section at the bottom of
+ *     tab 1 (5dce39eb moved it there from the identity form; only its place changed), with its own marker and Save,
+ *     so an identity save never touches the mark;
  *   · a claim item has its own box, posted with the item's own save.
  *
  * The pay item's box is rendered in test/ai-sensitive-pay-item-form.dom.test.tsx and the AI Centre switch in
@@ -87,69 +89,75 @@ function mountLeave(loc: Locale, data: LeaveTypeTabsData, updateTypeAction: (fd:
 
 const identityForm = (container: HTMLElement) =>
   container.querySelector('input[name="identity"][value="1"]')!.closest('form') as HTMLFormElement;
+/** 5dce39eb — the AI box's own form: the one carrying the `aiSensitivity=1` marker, under More settings. */
+const aiForm = (container: HTMLElement) =>
+  container.querySelector('input[type="hidden"][name="aiSensitivity"][value="1"]')!.closest('form') as HTMLFormElement;
 const formOfId = (container: HTMLElement, id: string) =>
   container.querySelector(`input[type="hidden"][name="id"][value="${id}"]`)!.closest('form') as HTMLFormElement;
 const marker = (form: HTMLFormElement) =>
   form.querySelectorAll('input[type="hidden"][name="aiSensitivity"][value="1"]').length;
 
-describe('S6b · the leave type identity form', () => {
+describe('S6b · the leave type\'s AI box, under More settings (5dce39eb)', () => {
   it.each(LOCALES)('%s — the box is labelled, explained, carries its marker and shows an unread mark ticked', (loc) => {
     const { view, errors } = mountLeave(loc, leaveType());
-    const form = identityForm(view.container);
+    const form = aiForm(view.container);
     const m = leaveText(loc);
     expect(m.aiSensitiveLabel?.trim()).toBeTruthy();
     expect(m.aiSensitiveHelp?.trim()).toBeTruthy();
-    const box = within(form).getByRole('checkbox', { name: m.aiSensitiveLabel }) as HTMLInputElement;
+    const box = within(form).getByRole('checkbox', { name: m.aiSensitiveLabel, hidden: true }) as HTMLInputElement;
     expect(box.name).toBe('aiSensitive');
     expect(box.checked).toBe(true);
-    expect(within(form).getByText(m.aiSensitiveHelp)).toBeTruthy();
+    expect(form.textContent).toContain(m.aiSensitiveHelp);
     expect(marker(form)).toBe(1);
+    // It lives in the collapsed More settings section, not in the identity form.
+    const section = form.closest('details[data-testid="more-settings"]') as HTMLDetailsElement | null;
+    expect(section, 'the AI form is inside More settings').not.toBeNull();
+    expect(section!.open).toBe(false);
+    expect(identityForm(view.container).contains(box)).toBe(false);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  it('shows a stored "not sensitive" unticked; changing the box makes the section dirty and back again clean', async () => {
+  it('shows a stored "not sensitive" unticked, and changing it no longer makes the identity section dirty', async () => {
     const user = userEvent.setup();
     const { view } = mountLeave('en', leaveType({ aiSensitive: false }));
-    const form = identityForm(view.container);
     const m = leaveText('en');
-    const box = within(form).getByRole('checkbox', { name: m.aiSensitiveLabel }) as HTMLInputElement;
-    const save = within(form).getByRole('button', { name: m.save }) as HTMLButtonElement;
+    const box = within(aiForm(view.container)).getByRole('checkbox', { name: m.aiSensitiveLabel, hidden: true }) as HTMLInputElement;
+    const identitySave = within(identityForm(view.container)).getByRole('button', { name: m.save }) as HTMLButtonElement;
     expect(box.checked).toBe(false);
-    expect(save.disabled).toBe(true);
+    expect(identitySave.disabled).toBe(true);
     await user.click(box);
     expect(box.checked).toBe(true);
-    expect(save.disabled).toBe(false);
-    expect(within(form).getByText(m.unsavedChanges)).toBeTruthy();
-    await user.click(box);
-    expect(save.disabled).toBe(true);
+    expect(identitySave.disabled).toBe(true);
   });
 
-  it('posts an unticked box as a real "no" (marker present, box absent) with the identity save', async () => {
+  it('posts an unticked box as a real "no" (marker present, box absent) with its own Save, no identity marker', async () => {
     const user = userEvent.setup();
     const action = vi.fn();
     const { view } = mountLeave('en', leaveType(), action);
-    const form = identityForm(view.container);
+    const form = aiForm(view.container);
     const m = leaveText('en');
-    await user.click(within(form).getByRole('checkbox', { name: m.aiSensitiveLabel }));
-    await user.click(within(form).getByRole('button', { name: m.save }));
-    const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: m.saveConfirmConfirm }));
+    await user.click(within(form).getByRole('checkbox', { name: m.aiSensitiveLabel, hidden: true }));
+    await user.click(within(form).getByRole('button', { name: m.save, hidden: true }));
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const fd = action.mock.calls[0][0] as FormData;
     expect(fd.get('id')).toBe('lt-hospital');
-    expect(fd.get('identity')).toBe('1');
     expect(fd.get('aiSensitivity')).toBe('1');
     expect(fd.has('aiSensitive')).toBe(false);
+    // The stored name is re-posted (the action always writes it) and nothing else of the identity rides along.
     expect(fd.get('name')).toBe('Hospitalisation Leave');
+    expect(fd.has('identity')).toBe(false);
+    expect(fd.has('visual')).toBe(false);
   });
 
-  it('carries the marker in the identity form only, so another section\'s save never touches the mark', () => {
+  it('carries the marker in the AI form only, so another section\'s save (the identity one included) never touches the mark', () => {
     const { view } = mountLeave('en', leaveType());
     const forms = [...view.container.querySelectorAll('form')];
     expect(forms.length).toBeGreaterThan(0);
     const marked = forms.filter((form) => marker(form) > 0);
     expect(marked).toHaveLength(1);
-    expect(marked[0]).toBe(identityForm(view.container));
+    expect(marked[0]).toBe(aiForm(view.container));
+    expect(marker(identityForm(view.container))).toBe(0);
+    expect(identityForm(view.container).querySelector('input[name="aiSensitive"]')).toBeNull();
   });
 });
 
