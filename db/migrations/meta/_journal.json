@@ -8816,6 +8816,13 @@
       "breakpoints": true
     },
     {
+      "idx": 13060,
+      "version": "7",
+      "when": 1795495009660,
+      "tag": "9660_access_admin_scope_fast_path",
+      "breakpoints": true
+    },
+    {
       "idx": 13080,
       "version": "7",
       "when": 1795495009680,
