@@ -9,6 +9,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import {
   applyRounding,
   checkRoundingBands,
+  isWellFormedRoundingBands,
   type LeaveRoundingMethod,
   type RoundingBand,
   type RoundingBandProblem,
@@ -93,8 +94,8 @@ export type LeaveTypeRules = {
   roundingMethod?: LeaveRoundingMethod | null;
   roundingThreshold?: string | number | null;
   roundingBands?: RoundingBand[] | null;
-  /** 845903a3 (r313) — the Entitlement rounding rule. Same three shapes; see core/admin.ts for why they
-   *  are stored beside the accrual trio but deliberately outside `leaveTypeRuleColumns`. */
+  /** 845903a3 (r313) — the Entitlement rounding rule. Same three shapes. a76bbe93: the ONE rounding rule
+   *  this screen edits; the trio above is the Earned to Date rule and is only SHOWN (`earnedToDateRuleOf`). */
   entitlementRoundingMethod?: LeaveRoundingMethod | null;
   entitlementRoundingThreshold?: string | number | null;
   entitlementRoundingBands?: RoundingBand[] | null;
@@ -118,6 +119,33 @@ const roundingMethodValue = (m?: LeaveRoundingMethod | null): LeaveRoundingMetho
 const ROUNDING_EXAMPLE_RAW = Math.round((14 / 12) * 100) / 100;
 
 const bandText = (v: number) => formatDays(v);
+
+/**
+ * a76bbe93 — THE STORED EARNED TO DATE RULE (`leave_type.rounding_*`), FOR THE READ-ONLY LINE.
+ *
+ * The earning form no longer edits this rule: "Entitlement rounding" is the one rounding setting. An earned
+ * (accrual) type that already has one keeps it, exactly as the engine applies it, and the form says so in
+ * one line. null ⇔ the engine would round nothing with it — NULL, 'none', or 'custom' with no usable table
+ * (`isWellFormedRoundingBands`, the same filter `applyLeaveTypeRules` resolves it through), so the line
+ * never names a rule that does nothing. The three retired fixed methods are still evaluated by the engine
+ * (see `LeaveRoundingMethod`), so a row still carrying one is named too rather than hidden.
+ */
+type EarnedToDateRule =
+  | { kind: 'bands'; ranges: string }
+  | { kind: 'up' | 'down' | 'nearest_half' }
+  | null;
+function earnedToDateRuleOf(rules: Pick<LeaveTypeRules, 'roundingMethod' | 'roundingBands'>): EarnedToDateRule {
+  const m = rules.roundingMethod;
+  if (m === 'custom') {
+    const bands = rules.roundingBands;
+    if (!isWellFormedRoundingBands(bands)) return null;
+    return {
+      kind: 'bands',
+      ranges: bands.map((b) => `${bandText(b.from)}–${bandText(b.to)} → ${bandText(b.result)}`).join(', '),
+    };
+  }
+  return m === 'up' || m === 'down' || m === 'nearest_half' ? { kind: m } : null;
+}
 
 /** The band editor holds figures as STRINGS deliberately: a controlled number input backed by a number
  *  cannot be typed into, because "0.7" passes through "0." and `Number('0.')` is 0. */
@@ -391,9 +419,12 @@ export type EarnedSweepFacts = {
  * Earning Method + Rounding — IA §3.1 F9, moved to TAB 3 out of the old *General setting* step, because
  * it is the first half of "how many days" and the tables below it are the second.
  *
- * MARKERS: `earningRendered=1` (method, accrual day, rounding method, threshold AND bands are gated on
- * it inside ONE `...(earningRendered ? {} : {})` in the action) and `roundingMethodRendered=1` (the
- * inner marker that reads 'none' as an explicit CLEAR). Dropping either is a half-save.
+ * MARKERS: `earningRendered=1` (method, accrual day and both rounding rules are gated on it inside ONE
+ * `...(earningRendered ? {} : {})` in the action) and `entitlementRoundingMethodRendered=1` (the inner
+ * marker that reads 'none' as an explicit CLEAR of the Entitlement rounding). Dropping either is a
+ * half-save. a76bbe93: `roundingMethodRendered` is deliberately NOT posted any more. Without it the action
+ * leaves `rounding_*` (the Earned to Date rule) exactly as stored, which is the point: this form shows that
+ * rule read-only and can no longer change it.
  * r299: `annualLeaveRendered=1` + `isAnnualLeave` ('1' / '0'), posted ONLY while the Annual Leave switch is
  * editable — a locked switch posts no marker, so the role column is untouched.
  */
@@ -443,11 +474,9 @@ export function EarningMethodForm({
   const [accrualDay, setAccrualDay] = useState<string>(
     rules.accrualDay == null ? '' : String(rules.accrualDay),
   );
-  const [rounding, setRounding] = useState<LeaveRoundingMethod>(roundingMethodValue(rules.roundingMethod));
-  const [bandRows, setBandRows] = useState<BandRow[]>(() => rowsFromStored(rules.roundingBands));
-  const showBands = rounding === 'custom';
-  // 845903a3 (r313) — the SECOND rounding rule, for the displayed Entitlement figure. Separate state on
-  // purpose: the two are never applied to each other, which is the reporter's requirement 7 verbatim.
+  // a76bbe93 — the Earned to Date rule as stored, for the read-only line. Not state: nothing here edits it.
+  const earnedRule = earnedToDateRuleOf(rules);
+  // 845903a3 (r313) — the Entitlement rounding rule. a76bbe93: the ONE rounding setting this form edits.
   const [entRounding, setEntRounding] = useState<LeaveRoundingMethod>(
     roundingMethodValue(rules.entitlementRoundingMethod),
   );
@@ -639,12 +668,6 @@ export function EarningMethodForm({
               <p className="text-xs text-muted-foreground">{t('subStep.accrualDayHelp')}</p>
             </>
           )}
-          {/* Daily Accrual applies rounding to the RUNNING TOTAL, so a table that rounds upward hands the
-              employee a whole day from their first day. WARN rather than block — a combination that is
-              wrong for most tenants is not necessarily wrong for all of them. */}
-          {choice === 'daily' && rounding !== 'none' && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">{t('subStep.dailyRoundingWarning')}</p>
-          )}
         </>
       )}
       {/* r299 (3de1453a) — WHAT THE ADMINISTRATOR IS TOLD WHEN THIS IS NOT ANNUAL LEAVE. Rendered OUTSIDE the
@@ -668,28 +691,43 @@ export function EarningMethodForm({
           </p>
         ))}
       <p className="text-xs text-muted-foreground">{t('subStep.earningMappingHelp')}</p>
-      {/* Rounding sits directly UNDER Earning Method and rides the same rule row: it tidies whatever the
-          earning calculation produces, without changing the calculation. The SECOND tri-state marker. */}
-      <input type="hidden" name="roundingMethodRendered" value="1" />
-      <Field label={t('subStep.roundingMethodLabel')}>
-        <select
-          name="roundingMethod"
-          value={rounding}
-          onChange={(e) => setRounding(e.target.value as LeaveRoundingMethod)}
-          aria-label={t('subStep.roundingMethodLabel')}
-          className={cn(inputCls, 'w-72')}
+      {/* a76bbe93 — THE EARNED TO DATE RULE, READ-ONLY. "Rounding method" and its table are gone from this
+          form; an earned (accrual) type that already has a rule keeps it, and this line says so. Shown only
+          for the method this form would store (live, like the Annual Leave notes above) and only when the
+          stored rule rounds something. No input, no marker: nothing here can post `rounding_*`. */}
+      {methodIsEarned && earnedRule && (
+        <div
+          role="note"
+          data-testid="earned-to-date-rounding"
+          className="space-y-1 rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground"
         >
-          <option value="none">{t('subStep.roundingNone')}</option>
-          <option value="custom">{t('subStep.roundingCustom')}</option>
-        </select>
-      </Field>
-      {showBands && <RoundingBandsEditor t={t} rows={bandRows} setRows={setBandRows} />}
-      <p className="text-xs text-muted-foreground">{t('subStep.roundingHelp')}</p>
+          <p>
+            {t('subStep.earnedToDateRoundingLine', {
+              rule:
+                earnedRule.kind === 'bands'
+                  ? earnedRule.ranges
+                  : earnedRule.kind === 'up'
+                    ? t('subStep.earnedToDateRoundingUp')
+                    : earnedRule.kind === 'down'
+                      ? t('subStep.earnedToDateRoundingDown')
+                      : t('subStep.earnedToDateRoundingNearestHalf'),
+            })}
+          </p>
+          {/* Daily Accrual applies rounding to the RUNNING TOTAL, so a table that rounds upward hands the
+              employee a whole day from their first day. WARN rather than block — a combination that is
+              wrong for most tenants is not necessarily wrong for all of them. a76bbe93: moved here, beside
+              the rule it is about. */}
+          {choice === 'daily' && (
+            <p data-testid="daily-rounding-warning" className="text-amber-600 dark:text-amber-400">
+              {t('subStep.dailyRoundingWarning')}
+            </p>
+          )}
+        </div>
+      )}
 
-      {/* 845903a3 (r313) — ENTITLEMENT ROUNDING. A second rule of the same shape, immediately under the
-          accrual one so the pair reads as two purposes rather than two screens, and so it is obvious
-          which figure each tidies. THE THIRD tri-state marker: without it a save that does not render
-          this block would clear the column. */}
+      {/* 845903a3 (r313) — ENTITLEMENT ROUNDING. a76bbe93: the ONE rounding setting on this form. It rounds
+          the Entitlement shown after proration and the days credited for leave given up front. The
+          tri-state marker: without it a save that does not render this block would clear the column. */}
       <input type="hidden" name="entitlementRoundingMethodRendered" value="1" />
       <Field label={t('subStep.entitlementRoundingMethodLabel')}>
         <select
@@ -712,11 +750,14 @@ export function EarningMethodForm({
         />
       )}
       <p className="text-xs text-muted-foreground">{t('subStep.entitlementRoundingHelp')}</p>
-      {rounding !== 'none' && (
+      {/* The worked example, on the rule it illustrates. a76bbe93: shown for leave given up front only, where
+          this rule rounds the days CREDITED, which is what the sentence says; for an earned type it only
+          rounds the Entitlement shown. */}
+      {entRounding !== 'none' && !methodIsEarned && (
         <p className="text-xs text-muted-foreground">
           {t('subStep.roundingWorkedExample', {
             raw: formatDays(ROUNDING_EXAMPLE_RAW),
-            rounded: formatDays(applyRounding(ROUNDING_EXAMPLE_RAW, rounding, null, rowsToBands(bandRows))),
+            rounded: formatDays(applyRounding(ROUNDING_EXAMPLE_RAW, entRounding, null, rowsToBands(entBandRows))),
           })}
         </p>
       )}

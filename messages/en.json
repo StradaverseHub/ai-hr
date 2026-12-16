@@ -12459,9 +12459,7 @@
         "earningMappingHelp": "Full Entitlement (Upfront) hands the entitlement over at the start of the leave cycle — for Annual Leave a mid-year joiner is still credited only the months remaining in their hire year, and Sick and Hospitalisation leave are credited in full whatever month someone joins. Monthly Accrual earns one twelfth each month, credited on the day you choose. Daily Accrual earns the annual entitlement in daily slices across the leave year, then applies the leave type's rounding rule. Yearly Accrual credits the year's entitlement on each joining anniversary, once a full year of service is completed — nothing before the first anniversary.",
         "earningOptionsLabel": "What each earning method means",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the [[legalEntity.oneLower]] or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
-        "roundingMethodLabel": "Rounding method",
         "roundingNone": "No rounding (keep the calculated value)",
-        "roundingHelp": "Applied as the final step, AFTER the entitlement calculation — the earning rule itself is unchanged. Choose No Rounding to keep the calculated value exactly, or Custom Rounding and write the table yourself. The rounded figure is the one credited, so it flows through the leave balance, YTD entitled, the entitlement breakdown and the accrual process. Set separately for each leave type.",
         "carryPolicyLabel": "Carry forward policy",
         "carryNone": "None (no carry-forward)",
         "carryNoneDormant": "Carry forward is off, so nothing carries into the next leave year. The maximum of {days} day(s) set earlier is kept but dormant — it has no effect on any balance, and it will apply again if you switch carry forward back on.",
@@ -12499,6 +12497,10 @@
         "accrualDayLabel": "Day of month",
         "accrualDayHelp": "Leave is credited on this day of each month. In a month shorter than the day you pick, it is credited on that month's last day — so 31 credits on 28 February, and on 29 February in a leap year. No month is ever skipped.",
         "dailyRoundingWarning": "Daily Accrual applies your rounding rule to the running total, not to each day's slice, so a rule that rounds a decimal upward will credit a whole day from the employee's very first day. No rounding is the recommended pairing with Daily Accrual.",
+        "earnedToDateRoundingLine": "Earned to Date keeps its own rounding: {rule}",
+        "earnedToDateRoundingUp": "always rounded up to the next whole day",
+        "earnedToDateRoundingDown": "always rounded down to the previous whole day",
+        "earnedToDateRoundingNearestHalf": "rounded to the nearest half day",
         "annualLeaveSwitchLabel": "This is our Annual Leave",
         "annualLeaveSwitchOnHelp": "Earned Accrual works on this leave type. Only one active leave type can be your Annual Leave.",
         "annualLeaveSwitchOffHelp": "Switch this on if this is your Annual Leave. Earned Accrual works only on Annual Leave, and only one active leave type can be your Annual Leave.",
@@ -12509,7 +12511,7 @@
         "earningEntitlementBasedNote": "{type} is entitlement-based. Only Annual Leave can be earned through Earned Accrual.",
         "earningStrandedNote": "{type} is still set to earn its days through Earned Accrual, but Earned Accrual applies only to Annual Leave, so no run adds days to it. The setting is kept exactly as it is when you save. To fix it, change the earning method to {none}.",
         "entitlementRoundingMethodLabel": "Entitlement rounding",
-        "entitlementRoundingHelp": "Applied to the Entitlement column after proration, for an employee who joined part way through the leave year. It never affects Earned to Date, which keeps its own rounding above."
+        "entitlementRoundingHelp": "Applied after proration to the Entitlement shown for an employee who joined part way through the leave year, and to the days credited for leave given up front (Full Entitlement). It never changes how Earned to Date is rounded for Monthly, Daily or Yearly Accrual."
       },
       "conditionStep": {
         "criteria": "Criteria",
