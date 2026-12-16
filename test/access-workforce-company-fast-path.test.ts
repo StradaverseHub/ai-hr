@@ -403,6 +403,55 @@ describe('access_workforce_company fast path (9170)',()=>{
   try{
    expect(await servedFromStore(actors['group administrator'],root)).toBe(true);
    for(const[label,ctx]of Object.entries(personas))fast[label]=await perCall(ctx);
+   // Diagnostic only (not for merge): is the per-call count moved by concurrent activity (visibility, heap fetches)?
+   // Repeated measurements, each with the inner reads' plans, the tables' visibility and the cluster's activity.
+   const TABLES=['access_effective_company','access_company_closure','payroll_read_access_control','payroll_read_access_tenant','access_precompute_control','access_company_state'];
+   let vis=false;
+   try{await owner.client.unsafe('create extension if not exists pg_visibility');vis=true;}catch(err){console.log(`DIAG_9170_NOVIS ${(err as Error).message}`);}
+   const walk=(node:Record<string,unknown>,out:Record<string,unknown>[])=>{
+    out.push({node:node['Node Type'],rel:node['Relation Name']??null,index:node['Index Name']??null,loops:node['Actual Loops'],
+     heapFetches:node['Heap Fetches']??null,hit:node['Shared Hit Blocks'],read:node['Shared Read Blocks']});
+    for(const c of (node['Plans'] as Record<string,unknown>[]|undefined)??[])walk(c,out);
+    return out;
+   };
+   const inner=async()=>owner.withTenant(actors['group administrator'],async tx=>{
+    const plan=async(q:ReturnType<typeof sql>)=>{
+     const[r]=await tx.execute<{'QUERY PLAN':[{Plan:Record<string,unknown>}]}>(q);
+     return walk(r['QUERY PLAN'][0].Plan,[]);
+    };
+    return{
+     lookup:await plan(sql`explain (analyze,buffers,format json) select count(*) from unnest(${pgArray(allB)}::uuid[]) t(id) where exists(select 1 from public.access_effective_company e
+      where e.tenant_id=app.current_tenant_id() and e.user_id=app.current_user_id() and e.capability='workforce.view' and e.company_id=t.id
+      and exists(select 1 from app.current_grants() g where g.role=any(e.roles) and (g.company_id is null or exists(select 1 from public.access_company_closure k
+       where k.tenant_id=e.tenant_id and k.ancestor_id=g.company_id and k.descendant_id=e.company_id))))`),
+     gates:await plan(sql`explain (analyze,buffers,format json) select count(*) from unnest(${pgArray(allB)}::uuid[]) t(id) where
+      exists(select 1 from public.payroll_read_access_control x where x.step='workforce_company_access' and x.mode='precomputed')
+      and exists(select 1 from public.payroll_read_access_tenant x where x.tenant_id=app.current_tenant_id() and x.step='workforce_company_access' and x.trusted and x.last_compared_at>now()-interval '2 days')
+      and exists(select 1 from public.access_precompute_control x where x.singleton and x.mode='precomputed')
+      and exists(select 1 from public.access_company_state x where x.tenant_id=app.current_tenant_id() and x.trusted)`),
+    };
+   });
+   const visibility=async()=>{
+    const out:Record<string,unknown>[]=[];
+    for(const t of TABLES){
+     const[c]=await owner.client<{pages:number;allvis:number;size:string;dead:number;live:number;av:string|null}[]>`select c.relpages::int as pages,c.relallvisible::int as allvis,
+      pg_relation_size(c.oid)::text as size,s.n_dead_tup::int as dead,s.n_live_tup::int as live,greatest(s.last_autovacuum,s.last_vacuum,s.last_autoanalyze)::text as av
+      from pg_class c join pg_stat_user_tables s on s.relid=c.oid where c.oid=${'public.'+t}::regclass`;
+     let map:unknown=null;
+     if(vis)map=(await owner.client.unsafe(`select all_visible::int as all_visible,all_frozen::int as all_frozen from pg_visibility_map_summary('public.${t}'::regclass)`))[0];
+     out.push({t,...c,map});
+    }
+    return out;
+   };
+   const activity=async()=>owner.client<{db:string|null;type:string;state:string|null;wait:string|null;q:string}[]>`select datname as db,backend_type as type,state,
+    coalesce(wait_event_type||':'||wait_event,'') as wait,left(regexp_replace(query,'\s+',' ','g'),90) as q from pg_stat_activity where pid<>pg_backend_pid()
+    and (state is distinct from 'idle' or backend_type<>'client backend') and backend_type not in ('checkpointer','background writer','walwriter','logical replication launcher','archiver')`;
+   for(let round=0;round<8;round++){
+    const before=await activity();
+    const[group,during]=await Promise.all([perCall(actors['group administrator']),new Promise(r=>setTimeout(r,5)).then(activity)]);
+    console.log(`DIAG_9170_ROUND ${JSON.stringify({round,group,inner:await inner(),visibility:await visibility(),activityBefore:before,activityDuring:during})}`);
+    await new Promise(r=>setTimeout(r,1500));
+   }
    readerFast=await reader(actors['group administrator']);
   }finally{await setStep('legacy');}
   console.log(`[access-workforce-company] per call (shared buffers, µs) legacy ${JSON.stringify(legacy)} fast ${JSON.stringify(fast)}`);
