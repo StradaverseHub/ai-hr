@@ -102,6 +102,40 @@ describe('database functions: direct calls of per-row access functions only shri
   const {own}=await inventory(owner.client);
   expect([...own].sort()).toEqual(['app.access_workforce_company_legacy(uuid,text)','app.can_admin_payroll_for_legacy(uuid)',
    'app.has_role_for_legacy(text,uuid)','app.is_admin_for_legacy(uuid)']);
+  // 9620's three, probed (release coordinator's conditions, 16 December 2026): no application or PUBLIC EXECUTE, no
+  // policy, and the only caller the step's owner-only comparison, which calls no access function. Each leaves the
+  // exemption as soon as the application can execute it, or an application-callable function calls it.
+  const CALL=String.raw`\s*\(`;
+  const legacy=['app.can_admin_payroll_for_legacy(uuid)','app.has_role_for_legacy(text,uuid)','app.is_admin_for_legacy(uuid)'];
+  const facts=await owner.client<{fn:string;app:boolean;pub:boolean;callers:string[];policies:number}[]>`select f::text as fn,
+    has_function_privilege('ai_hr_app',f,'EXECUTE') as app,
+    exists(select 1 from pg_proc p cross join aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where p.oid=f and a.grantee=0 and a.privilege_type='EXECUTE') as pub,
+    array(select c.oid::regprocedure::text from pg_proc c where c.oid<>f and c.prosrc ~ ((select proname from pg_proc where oid=f)||${CALL}) order by 1) as callers,
+    (select count(*)::int from pg_policy y where coalesce(pg_get_expr(y.polqual,y.polrelid),'')||coalesce(pg_get_expr(y.polwithcheck,y.polrelid),'') ~ (select proname from pg_proc where oid=f)) as policies
+   from unnest(${legacy}::regprocedure[]) f order by 1`;
+  expect(facts).toEqual(legacy.map(fn=>({fn,app:false,pub:false,callers:['app.admin_scope_compare(uuid)'],policies:0})));
+  const[compare]=await owner.client<{app:boolean;pub:boolean;src:string}[]>`select has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app,
+    exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as pub,p.prosrc as src
+   from pg_proc p where p.oid='app.admin_scope_compare(uuid)'::regprocedure`;
+  expect({app:compare.app,pub:compare.pub,calls:rc.functionBodyPrimitiveCalls(compare.src)}).toEqual({app:false,pub:false,calls:[]});
+  for(const fn of legacy){
+   const probe=async(reach:(q:Sql)=>Promise<unknown>)=>{
+    let left:boolean|undefined;
+    await owner.client.begin(async tx=>{
+     const q=tx as unknown as Sql;
+     await reach(q);
+     left=!(await inventory(q)).own.has(fn);
+     throw new RolledBack();
+    }).catch((error:unknown)=>{if(!(error instanceof RolledBack))throw error;});
+    return left;
+   };
+   expect(await probe(q=>q.unsafe(`grant execute on function ${fn} to ai_hr_app`)),`${fn} executable by the application`).toBe(true);
+   const call=fn.startsWith('app.has_role_for')?`${fn.split('(')[0]}('hr_admin',p)`:`${fn.split('(')[0]}(p)`;
+   expect(await probe(async q=>{
+    await q.unsafe(`create function app.read_cost_legacy_canary_9620(p uuid) returns boolean language sql stable as $$ select ${call} $$`);
+    await q.unsafe('grant execute on function app.read_cost_legacy_canary_9620(uuid) to ai_hr_app');
+   }),`${fn} called by an application-callable function`).toBe(true);
+  }
  });
 
  it('adds no database function that calls a shared per-row access function',async()=>{
