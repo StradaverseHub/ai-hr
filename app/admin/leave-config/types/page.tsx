@@ -42,6 +42,7 @@ import {
   archiveLeaveTypeAction,
   createLeaveTypeAction,
   deleteLeaveTypeAction,
+  saveLeaveTypeTabAction,
   setLeaveTypeRulesAction,
   updateLeaveTypeAction,
 } from '../../actions';
@@ -558,6 +559,7 @@ export default async function LeaveConfigTypesPage({
                   archiveTypeAction={archiveLeaveTypeAction}
                   deleteTypeAction={deleteLeaveTypeAction}
                   setTypeRulesAction={setLeaveTypeRulesAction}
+                  saveTabAction={saveLeaveTypeTabAction}
                 />,
               ];
             }),

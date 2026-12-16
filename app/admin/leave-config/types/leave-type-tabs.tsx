@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Archive, ArchiveRestore, ChevronDown, Lock, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { ORG_ASSIGNMENT_CRITERIA, type OrgAssignmentCriterionKey } from '@/core/leave-org-criteria';
@@ -31,6 +31,8 @@ import {
   type LeaveEligibilityRule,
   type LeaveTypeRules,
 } from './leave-type-sub-forms';
+// 3ac01b97 — one Save per tab: the bar, the card wrapper and the tab's registry of changed cards.
+import { TabCardForm, TabSaveBar, TabSavePanel, TabSaveScope, type SaveLeaveTypeTab, type TabSaveScopeValue } from './tab-save';
 
 /**
  * a6fe37fc ROUND 2 — THE NEW LEAVE TYPE SCREEN, five tabs, built ALONGSIDE the old one.
@@ -65,6 +67,12 @@ import {
  * (app/admin/_redirects.ts ENTITLEMENTS), so a save made here lands back on the OLD screen. Re-pointing
  * that constant is a Round 5 act — it would move every save on the old screen too — so the note at the
  * top of the page says so instead.
+ *
+ * 3ac01b97 (owner-approved plan) — ONE SAVE PER TAB. Every card's own Save is gone; each tab ends in a save bar
+ * (tab-save.tsx) whose Save sends every changed card, each exactly as its form posts it, to ONE new action,
+ * `saveLeaveTypeTabAction`, which applies them through the same services in one transaction and answers without
+ * redirecting. The four actions above keep their signatures and stay for their other callers; the forms still name
+ * them as their `action`, but the bar is what sends them now.
  */
 
 /** The five tabs, in walk order. THE KEYS ARE STORAGE KEYS (see the header's storage-key rule). */
@@ -214,6 +222,7 @@ export function LeaveTypeTabs({
   archiveTypeAction,
   deleteTypeAction,
   setTypeRulesAction,
+  saveTabAction,
 }: {
   type: LeaveTypeTabsData;
   /**
@@ -269,6 +278,8 @@ export function LeaveTypeTabs({
   archiveTypeAction: Action;
   deleteTypeAction: Action;
   setTypeRulesAction: Action;
+  /** 3ac01b97 — the tab's one Save (`saveLeaveTypeTabAction`): every changed card on the tab, in one transaction. */
+  saveTabAction: SaveLeaveTypeTab;
 }) {
   const t = useTranslations('admin.leave');
   const tTabs = useTranslations('admin.leaveConfigTypes');
@@ -344,6 +355,17 @@ export function LeaveTypeTabs({
     (STATUTORY_APPLY_SEEDED_CODES as readonly string[]).includes(code) || code === 'EMERGENCY';
 
   const [activeTab, setActiveTab] = useState<TabKey>(openTab ?? 'identity');
+  /*
+   * 3ac01b97 — CHANGES ARE KEPT UNTIL YOU LEAVE THE LEAVE TYPE. A tab used to be drawn only while it was the active
+   * one, so switching away threw its unsaved edits away. A tab the administrator has left stays mounted, hidden, so
+   * its edits survive a trip to another tab; the bar on every tab names the tabs that still hold unsaved changes.
+   * Leaving the leave type (picking another one in the list) unmounts this whole component, which is where they go.
+   * A tab never opened is still not drawn at all.
+   */
+  const [leftTabs, setLeftTabs] = useState<ReadonlySet<TabKey>>(() => new Set());
+  const [unsaved, setUnsaved] = useState<Record<string, number>>({});
+  /** Bumped by a tab's "Discard changes": the tab's content is drawn again from what is stored. */
+  const [discards, setDiscards] = useState<Record<string, number>>({});
   // 2e1666ba Part 3 — the Leave Cycle choice decides whether the Event / Lifetime Quota numbers are asked for. The
   // select itself stays uncontrolled (its defaultValue round-trips the stored value); this mirrors its onChange.
   const [cycleChoice, setCycleChoice] = useState<string>(yearCycleOverride === 'event' ? 'event' : '');
@@ -357,7 +379,8 @@ export function LeaveTypeTabs({
    * r258 restored a Rename toggle here so that a stray keystroke could not rename a leave type. 73cbffa1
    * (owner-approved plan) retires it: the identity fields are always shown, and the toggle's safety is
    * replaced by a Save / Discard pair that stays DISABLED until something in the section changes, an
-   * "Unsaved changes" marker, and the existing "Save changes?" confirmation. See LeaveTypeIdentityForm.
+   * "Unsaved changes" marker, and the existing "Save changes?" confirmation. 3ac01b97 moved that pair into the
+   * tab's one save bar (tab-save.tsx); the confirmation still guards Name, Code and Paid. See LeaveTypeIdentityForm.
    */
 
   /**
@@ -411,6 +434,7 @@ export function LeaveTypeTabs({
    * overwriting the object here would silently reset it to step 1 for anyone who goes back.
    */
   const selectTab = (key: TabKey) => {
+    if (key !== activeTab) setLeftTabs((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
     setActiveTab(key);
     try {
       const raw = window.localStorage.getItem(`leaveTypeCards:${id}`);
@@ -421,6 +445,31 @@ export function LeaveTypeTabs({
       /* storage write blocked ⇒ the runtime switch still works, it is simply not remembered */
     }
   };
+
+  const reportUnsaved = useCallback((tab: string, changed: number) => {
+    setUnsaved((prev) => ((prev[tab] ?? 0) === changed ? prev : { ...prev, [tab]: changed }));
+  }, []);
+  const discardTab = (tab: string) => {
+    setDiscards((prev) => ({ ...prev, [tab]: (prev[tab] ?? 0) + 1 }));
+    // The three switches whose state lives up here rather than in a card go back to what is stored too.
+    if (tab === 'identity') setCycleChoice(yearCycleOverride === 'event' ? 'event' : '');
+    if (tab === 'application') {
+      setApplyNoticeEnabled(!!customMessages?.applyNotice);
+      setCancelApprovedOn(employeeCancelApproved);
+    }
+  };
+  // Rebuilt each render, like the tabs' other props; the panels keep nothing that depends on its identity.
+  const saveScope: TabSaveScopeValue = {
+    leaveTypeId: id,
+    saveTab: saveTabAction,
+    tabs: TAB_KEYS.map((key) => ({ key, label: tTabs(`tab.${key}`) })),
+    unsaved,
+    report: reportUnsaved,
+    discard: discardTab,
+    goTo: (tab) => selectTab(tab as TabKey),
+  };
+  /** Drawn: the active tab, and every tab the administrator has left (its edits are kept). */
+  const drawn = (key: TabKey) => key === activeTab || leftTabs.has(key);
 
   const tabBtn = (active: boolean) =>
     cn(
@@ -501,9 +550,13 @@ export function LeaveTypeTabs({
         })}
       </ol>
 
+      {/* 3ac01b97 — each tab is a TabSavePanel (its changed cards, and the bar's Save) inside one scope (which tabs hold
+          unsaved changes). The panels below keep the tabs' original indentation so their content reads unchanged. */}
+      <TabSaveScope value={saveScope}>
       <div className="space-y-3">
         {/* ── TAB 1 · The leave type ─────────────────────────────────────────────────────────────── */}
-        {activeTab === 'identity' && (
+        {drawn('identity') && (
+          <TabSavePanel key={`identity-${discards.identity ?? 0}`} tab="identity" hidden={activeTab !== 'identity'}>
           <Card>
             <CardHeader>
               <CardTitle>{tTabs('tab.identity')}</CardTitle>
@@ -582,7 +635,7 @@ export function LeaveTypeTabs({
                   decided BEFORE the rules that operate inside it, and it is a property of the type. */}
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t('subStep.yearType')}</span>
-                <form action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
                   <input type="hidden" name="name" value={name} />
@@ -673,10 +726,7 @@ export function LeaveTypeTabs({
                       { key: 'event', name: t('subStep.yearTypeEvent'), help: t('subStep.yearTypeEventHelp') },
                     ]}
                   />
-                  <Button type="submit" size="sm">
-                    {t('save')}
-                  </Button>
-                </form>
+                </TabCardForm>
                 <p className="text-xs text-muted-foreground">{t('subStep.yearTypeHelp')}</p>
               </div>
 
@@ -684,7 +734,7 @@ export function LeaveTypeTabs({
                   visible_to_employee: the placement form below is that column's single writer. */}
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t('visibility.sectionTitle')}</span>
-                <form action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
                   <input type="hidden" name="name" value={name} />
@@ -706,10 +756,7 @@ export function LeaveTypeTabs({
                   {isStatutoryApply ? (
                     <p className="text-xs text-amber-600 dark:text-amber-500">{t('visibility.statutoryLocked')}</p>
                   ) : null}
-                  <Button type="submit" size="sm">
-                    {t('save')}
-                  </Button>
-                </form>
+                </TabCardForm>
                 <p className="text-xs text-muted-foreground">{t('visibility.help')}</p>
               </div>
 
@@ -720,7 +767,7 @@ export function LeaveTypeTabs({
                   the `payrollImpact=1` marker on `updateTypeAction` has one caller. */}
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t('payrollPerTypeTitle')}</span>
-                <form action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
                   <input type="hidden" name="name" value={name} />
@@ -740,18 +787,15 @@ export function LeaveTypeTabs({
                     />
                     {t('sendToPayrollLabel')}
                   </label>
-                  <Button type="submit" size="sm">
-                    {t('save')}
-                  </Button>
-                </form>
+                </TabCardForm>
                 <p className="text-xs text-muted-foreground">{t('affectsPayrollDeductionHelp')}</p>
               </div>
 
               {/* 5dce39eb (owner-approved plan) — MORE SETTINGS. Three settings an administrator rarely changes sit
                   together in one section at the bottom of the tab, CLOSED by default: "Keep this type's name
                   from the AI", Employee Tab Placement and Employee Leave View Configuration. Only their place
-                  on the page changed: each keeps its own form, its own marker and its own Save, and posts
-                  exactly what it posted before. A closed <details> hides its children without unmounting
+                  on the page changed: each keeps its own form and its own marker, and posts exactly what it posted
+                  before (3ac01b97: the tab's one Save sends it). A closed <details> hides its children without unmounting
                   them, so nothing inside loses what was typed when the section is folded away. */}
               <details data-testid="more-settings" className="group rounded-lg border border-border">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
@@ -767,7 +811,8 @@ export function LeaveTypeTabs({
                       nothing else about it changed: the same `aiSensitivity=1` marker (so an unticked box is a
                       real "no" and every other form leaves the mark alone), the same `aiSensitive` box, the
                       same action and service path. Keyed on the stored mark so a save remounts it clean. */}
-                  <form
+                  <TabCardForm
+                    kind="type"
                     key={aiSensitive ? 'ai-on' : 'ai-off'}
                     action={updateTypeAction}
                     className="space-y-2 rounded-lg bg-background p-3"
@@ -782,17 +827,15 @@ export function LeaveTypeTabs({
                       {t('aiSensitiveLabel')}
                     </label>
                     <p className="text-xs text-muted-foreground">{t('aiSensitiveHelp')}</p>
-                    <Button type="submit" size="sm">
-                      {t('save')}
-                    </Button>
-                  </form>
+                  </TabCardForm>
 
                   {/* F28 — where the type sits on the employee's leave tab. `placement=1`. HIDDEN IS THE
                       SINGLE VISIBILITY SWITCH: choosing Hidden sets visible_to_employee=false, and this
                       sub-form is that column's ONLY writer on the screen. */}
                   <div className="space-y-1.5">
                     <span className="text-xs font-medium text-muted-foreground">{t('placement.sectionTitle')}</span>
-                    <form
+                    <TabCardForm
+                      kind="type"
                       action={updateTypeAction}
                       className="flex flex-wrap items-end gap-2 rounded-lg bg-background p-3"
                     >
@@ -814,10 +857,7 @@ export function LeaveTypeTabs({
                           ))}
                         </select>
                       </Field>
-                      <Button type="submit" size="sm">
-                        {t('save')}
-                      </Button>
-                    </form>
+                    </TabCardForm>
                     <p className="text-xs text-muted-foreground">{t('placement.help')}</p>
                   </div>
 
@@ -834,11 +874,14 @@ export function LeaveTypeTabs({
                 </div>
               </details>
             </CardContent>
+            <TabSaveBar />
           </Card>
+          </TabSavePanel>
         )}
 
         {/* ── TAB 2 · Who is eligible ────────────────────────────────────────────────────────────── */}
-        {activeTab === 'eligibility' && (
+        {drawn('eligibility') && (
+          <TabSavePanel key={`eligibility-${discards.eligibility ?? 0}`} tab="eligibility" hidden={activeTab !== 'eligibility'}>
           <Card>
             <CardHeader>
               <CardTitle>{tTabs('tab.eligibility')}</CardTitle>
@@ -850,7 +893,7 @@ export function LeaveTypeTabs({
                   explicit Save: a mis-click quietly changing who may take leave is not worth one click. */}
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t('eligibilityTitle')}</span>
-                <form action={updateTypeAction} className="space-y-3 rounded-lg bg-background p-3">
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-3 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
                   <input type="hidden" name="name" value={name} />
@@ -932,19 +975,19 @@ export function LeaveTypeTabs({
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground">{t('eligibilityMultiHint')}</p>
-                  <Button type="submit" size="sm">
-                    {t('save')}
-                  </Button>
-                </form>
+                </TabCardForm>
                 <p className="text-xs text-muted-foreground">{t('eligibilityHelp')}</p>
                 <p className="text-xs text-muted-foreground">{t('eligibilityUndisclosedNote')}</p>
               </div>
             </CardContent>
+            <TabSaveBar />
           </Card>
+          </TabSavePanel>
         )}
 
         {/* ── TAB 3 · What they are entitled to ──────────────────────────────────────────────────── */}
-        {activeTab === 'entitlement' && (
+        {drawn('entitlement') && (
+          <TabSavePanel key={`entitlement-${discards.entitlement ?? 0}`} tab="entitlement" hidden={activeTab !== 'entitlement'}>
           <Card>
             <CardHeader>
               <CardTitle>{tTabs('tab.entitlement')}</CardTitle>
@@ -1012,7 +1055,7 @@ export function LeaveTypeTabs({
               </div>
               <div className="space-y-1.5 rounded-lg border border-border bg-background p-3">
                 <span className="text-xs font-medium text-muted-foreground">{t('allowUplSectionTitle')}</span>
-                <form action={updateTypeAction} className="space-y-2">
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
                   <input type="hidden" name="name" value={name} />
@@ -1033,10 +1076,7 @@ export function LeaveTypeTabs({
                       </label>
                     ))}
                   </div>
-                  <Button type="submit" size="sm">
-                    {t('save')}
-                  </Button>
-                </form>
+                </TabCardForm>
                 <p className="text-xs text-muted-foreground">{t('allowUplHelp')}</p>
               </div>
               {/* F12 — Run Earned Accrual USED TO MOUNT HERE (R64). 10b59703 moved it off the leave
@@ -1044,11 +1084,14 @@ export function LeaveTypeTabs({
                     row of its own; what sits last on this tab is the pointer to it, where the button was. */}
               <div>{accrualPointer}</div>
             </CardContent>
+            <TabSaveBar />
           </Card>
+          </TabSavePanel>
         )}
 
         {/* ── TAB 4 · How it is applied for ──────────────────────────────────────────────────────── */}
-        {activeTab === 'application' && (
+        {drawn('application') && (
+          <TabSavePanel key={`application-${discards.application ?? 0}`} tab="application" hidden={activeTab !== 'application'}>
           <Card>
             <CardHeader>
               <CardTitle>{tTabs('tab.application')}</CardTitle>
@@ -1061,7 +1104,7 @@ export function LeaveTypeTabs({
                 {/* F14 — allowed durations (full day is always available). `durations=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
                   <span className="text-xs font-medium text-muted-foreground">{t('allowedDurationsLabel')}</span>
-                  <form action={updateTypeAction} className="space-y-2">
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
                     <input type="hidden" name="name" value={name} />
@@ -1083,17 +1126,14 @@ export function LeaveTypeTabs({
                         {t(`duration_${d}`)}
                       </label>
                     ))}
-                    <Button type="submit" size="sm">
-                      {t('save')}
-                    </Button>
-                  </form>
+                  </TabCardForm>
                   <p className="text-xs text-muted-foreground">{t('allowedDurationsHelp')}</p>
                 </div>
 
                 {/* F15 — supporting document. `document=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
                   <span className="text-xs font-medium text-muted-foreground">{t('documentSectionTitle')}</span>
-                  <form action={updateTypeAction} className="space-y-2">
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
                     <input type="hidden" name="name" value={name} />
@@ -1164,10 +1204,7 @@ export function LeaveTypeTabs({
                       />
                       {t('hrRemarkRequiredLabel')}
                     </label>
-                    <Button type="submit" size="sm">
-                      {t('saveDocumentRule')}
-                    </Button>
-                  </form>
+                  </TabCardForm>
                   <p className="text-xs text-muted-foreground">{t('documentSectionHelp')}</p>
                 </div>
 
@@ -1212,7 +1249,7 @@ export function LeaveTypeTabs({
                 {code !== 'EMERGENCY' && (
                   <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
                     <span className="text-xs font-medium text-muted-foreground">{t('backdatingSectionTitle')}</span>
-                    <form action={updateTypeAction} className="space-y-2">
+                    <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                       <input type="hidden" name="id" value={id} />
                       {/* preserve the name — this form does not edit it */}
                       <input type="hidden" name="name" value={name} />
@@ -1239,10 +1276,7 @@ export function LeaveTypeTabs({
                         />
                       </Field>
                       <p className="text-xs text-muted-foreground">{t('customMessageHelp')}</p>
-                      <Button type="submit" size="sm">
-                        {t('save')}
-                      </Button>
-                    </form>
+                    </TabCardForm>
                     <p className="text-xs text-muted-foreground">{t('backdatingSectionHelp')}</p>
                   </div>
                 )}
@@ -1252,7 +1286,7 @@ export function LeaveTypeTabs({
                 {code !== 'EMERGENCY' && (
                   <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
                     <span className="text-xs font-medium text-muted-foreground">{t('advanceNoticeSectionTitle')}</span>
-                    <form action={updateTypeAction} className="space-y-2">
+                    <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                       <input type="hidden" name="id" value={id} />
                       {/* preserve the name — this form does not edit it */}
                       <input type="hidden" name="name" value={name} />
@@ -1292,10 +1326,7 @@ export function LeaveTypeTabs({
                         />
                       </Field>
                       <p className="text-xs text-muted-foreground">{t('advanceCustomMessageHelp')}</p>
-                      <Button type="submit" size="sm">
-                        {t('save')}
-                      </Button>
-                    </form>
+                    </TabCardForm>
                     <p className="text-xs text-muted-foreground">{t('advanceNoticeSectionHelp')}</p>
                   </div>
                 )}
@@ -1305,7 +1336,7 @@ export function LeaveTypeTabs({
                     off stays on). The two triggers are the closed set core/leave.ts already detects. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
                   <span className="text-xs font-medium text-muted-foreground">{t('overrideSectionTitle')}</span>
-                  <form action={updateTypeAction} className="space-y-2">
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
                     <input type="hidden" name="name" value={name} />
@@ -1354,17 +1385,14 @@ export function LeaveTypeTabs({
                         </div>
                       );
                     })}
-                    <Button type="submit" size="sm">
-                      {t('save')}
-                    </Button>
-                  </form>
+                  </TabCardForm>
                   <p className="text-xs text-muted-foreground">{t('overrideSectionHelp')}</p>
                 </div>
 
                 {/* F23 — may an employee double-book a date. `duplicatePolicy=1`. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
                   <span className="text-xs font-medium text-muted-foreground">{t('duplicatePolicySectionTitle')}</span>
-                  <form action={updateTypeAction} className="space-y-2">
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
                     <input type="hidden" name="name" value={name} />
@@ -1397,10 +1425,7 @@ export function LeaveTypeTabs({
                         );
                       })}
                     </div>
-                    <Button type="submit" size="sm">
-                      {t('save')}
-                    </Button>
-                  </form>
+                  </TabCardForm>
                   <p className="text-xs text-muted-foreground">{t('duplicatePolicyHelp')}</p>
                 </div>
 
@@ -1411,7 +1436,7 @@ export function LeaveTypeTabs({
                   <span className="text-xs font-medium text-muted-foreground">
                     {t('dayTypeInclusion.sectionTitle')}
                   </span>
-                  <form action={updateTypeAction} className="space-y-2">
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
                     <input type="hidden" name="name" value={name} />
@@ -1430,10 +1455,7 @@ export function LeaveTypeTabs({
                         </label>
                       ))}
                     </div>
-                    <Button type="submit" size="sm">
-                      {t('save')}
-                    </Button>
-                  </form>
+                  </TabCardForm>
                   <p className="text-xs text-muted-foreground">{t('dayTypeInclusion.help')}</p>
                   <p className="text-xs text-muted-foreground">{t('dayTypeInclusion.statutoryNote')}</p>
                 </div>
@@ -1442,7 +1464,7 @@ export function LeaveTypeTabs({
                     applying, so it lands here rather than in the old Custom Settings step. */}
                 <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
                   <span className="text-xs font-medium text-muted-foreground">{t('applyNoticeSectionTitle')}</span>
-                  <form action={updateTypeAction} className="space-y-2">
+                  <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                     <input type="hidden" name="id" value={id} />
                     {/* preserve the name — this form does not edit it */}
                     <input type="hidden" name="name" value={name} />
@@ -1468,14 +1490,11 @@ export function LeaveTypeTabs({
                         className={inputCls}
                       />
                     )}
-                    <Button type="submit" size="sm">
-                      {t('save')}
-                    </Button>
-                  </form>
+                  </TabCardForm>
                   <p className="text-xs text-muted-foreground">{t('applyNoticeHelp')}</p>
                 </div>
 
-                {/* r301 (board 83511d3b) — Cancel Approved Leave. `cancelApproved=1`, its own Save like every card
+                {/* r301 (board 83511d3b) — Cancel Approved Leave. `cancelApproved=1`, its own card like every card
                     here. Hidden for Emergency Leave, as backdating and advance notice are: the service reads
                     today's behaviour for it whatever is stored (cancelApprovedSettingOf). The three settings
                     under the switch post ONLY while it is ticked, so switching it off leaves them as they were
@@ -1484,7 +1503,7 @@ export function LeaveTypeTabs({
                   <div className="mb-3 break-inside-avoid space-y-2 rounded-lg border border-border bg-background p-3">
                     <span className="text-xs font-medium text-muted-foreground">{t('cancelApprovedSectionTitle')}</span>
                     <p className="text-xs text-muted-foreground">{t('cancelApprovedSectionHelp')}</p>
-                    <form action={updateTypeAction} className="space-y-2">
+                    <TabCardForm kind="type" action={updateTypeAction} className="space-y-2">
                       <input type="hidden" name="id" value={id} />
                       {/* preserve the name — this form does not edit it */}
                       <input type="hidden" name="name" value={name} />
@@ -1545,19 +1564,19 @@ export function LeaveTypeTabs({
                       ) : (
                         <p className="text-xs text-muted-foreground">{t('cancelApprovedOffNote')}</p>
                       )}
-                      <Button type="submit" size="sm">
-                        {t('save')}
-                      </Button>
-                    </form>
+                    </TabCardForm>
                   </div>
                 )}
               </div>
             </CardContent>
+            <TabSaveBar />
           </Card>
+          </TabSavePanel>
         )}
 
         {/* ── TAB 5 · Who approves it ────────────────────────────────────────────────────────────── */}
-        {activeTab === 'approvers' && (
+        {drawn('approvers') && (
+          <TabSavePanel key={`approvers-${discards.approvers ?? 0}`} tab="approvers" hidden={activeTab !== 'approvers'}>
           <Card>
             <CardHeader>
               <CardTitle>{tTabs('tab.approvers')}</CardTitle>
@@ -1578,7 +1597,7 @@ export function LeaveTypeTabs({
                   KEEPS ITS COPY this round; Round 5 is where it stops being editable in two places. */}
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t('partialApprovalSectionTitle')}</span>
-                <form action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
+                <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
                   <input type="hidden" name="id" value={id} />
                   {/* preserve the name — this form does not edit it */}
                   <input type="hidden" name="name" value={name} />
@@ -1603,19 +1622,22 @@ export function LeaveTypeTabs({
                     </p>
                   )}
                   <p className="text-xs text-muted-foreground">{t('perDateApprovalMultiStepNote')}</p>
-                  <Button type="submit" size="sm">
-                    {t('save')}
-                  </Button>
-                </form>
+                </TabCardForm>
                 <p className="text-xs text-muted-foreground">{t('perDateApprovalHelp')}</p>
               </div>
             </CardContent>
+            <TabSaveBar />
           </Card>
+          </TabSavePanel>
         )}
       </div>
+      </TabSaveScope>
     </div>
   );
 }
+
+/** 3ac01b97 — the details card's fields whose change still asks "Save changes?" (Name, Code, Paid). */
+const IDENTITY_CONFIRM_FIELDS = ['code', 'name', 'paid'];
 
 /** A stored token, or '' when nothing valid is stored (⇒ "Default"). */
 const asIconKey = (v: string | null): LeaveIconKey | '' =>
@@ -1635,9 +1657,10 @@ const asColorToken = (v: string | null): LeaveColorToken | '' =>
  * tab, in its own form with its own `aiSensitivity=1` marker; this form no longer carries that marker, so an
  * identity save leaves the AI mark exactly as it is (absent marker = column untouched).
  *
- * ⚠️ WHAT REPLACED THE RENAME TOGGLE. Save and Discard are DISABLED until a field differs from the stored
- * snapshot, an "Unsaved changes" marker shows while one does, and Save still opens the "Save changes?"
- * confirmation. Discard resets every field, the two pickers included.
+ * ⚠️ WHAT REPLACED THE RENAME TOGGLE. 3ac01b97 (owner-approved plan) moved this card's Save and Discard into the tab's
+ * one save bar (tab-save.tsx): Save is greyed out until something on the tab changes, the bar counts the changed
+ * cards, and a change to the Name, Code or Paid setting still opens the "Save changes?" confirmation before
+ * anything is saved (`confirmFields`). Discard changes resets every field, the two pickers included.
  *
  * Layout (lg, 3 columns; 1 column below): Code · Icon · Colour theme / Name (two cells) · Paid / Description.
  * Every row is full, so nothing leaves a gap. The locked statutory code is a read-only input with NO `name`,
@@ -1665,44 +1688,13 @@ function LeaveTypeIdentityForm({
   updateTypeAction: Action;
 }) {
   const t = useTranslations('admin.leave');
-  const formRef = useRef<HTMLFormElement>(null);
-  const initialIcon = asIconKey(icon);
-  const initialColor = asColorToken(color);
-  const [selIcon, setSelIcon] = useState<LeaveIconKey | ''>(initialIcon);
-  const [selColor, setSelColor] = useState<LeaveColorToken | ''>(initialColor);
-  const [fieldsDirty, setFieldsDirty] = useState(false);
-  const dirty = fieldsDirty || selIcon !== initialIcon || selColor !== initialColor;
+  const [selIcon, setSelIcon] = useState<LeaveIconKey | ''>(asIconKey(icon));
+  const [selColor, setSelColor] = useState<LeaveColorToken | ''>(asColorToken(color));
 
-  /** Compare the posted text fields with what is stored. Read from the form so nothing is shadowed. */
-  const recompute = () => {
-    const form = formRef.current;
-    if (!form) return;
-    const fd = new FormData(form);
-    const str = (k: string) => String(fd.get(k) ?? '');
-    const changed =
-      (!codeLocked && str('code') !== code) ||
-      str('name') !== name ||
-      (fd.get('paid') === 'on') !== paid ||
-      str('description') !== (description ?? '');
-    setFieldsDirty(changed);
-  };
-
-  const discard = () => {
-    formRef.current?.reset();
-    setSelIcon(initialIcon);
-    setSelColor(initialColor);
-    setFieldsDirty(false);
-  };
-
+  // 3ac01b97 — a change to the Name, Code or Paid setting still asks "Save changes?" before the tab saves; the other
+  // fields here do not.
   return (
-    <form
-      ref={formRef}
-      action={updateTypeAction}
-      onChange={recompute}
-      onInput={recompute}
-      data-dirty={dirty ? 'true' : 'false'}
-      className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3"
-    >
+    <TabCardForm kind="type" confirmFields={IDENTITY_CONFIRM_FIELDS} action={updateTypeAction} className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
       <input type="hidden" name="id" value={id} />
       {/* marker: tells the action to touch name / description / paid / code (tri-state guard) */}
       <input type="hidden" name="identity" value="1" />
@@ -1761,32 +1753,7 @@ function LeaveTypeIdentityForm({
           className={`${inputCls} h-auto min-h-[4.5rem] w-full resize-y`}
         />
       </Field>
-      <div className="col-span-full flex flex-wrap items-center gap-2">
-        <ConfirmSubmit
-          size="sm"
-          variant="default"
-          disabled={!dirty}
-          title={t('saveConfirmTitle')}
-          description={t('saveConfirmDescription')}
-          confirmLabel={t('saveConfirmConfirm')}
-        >
-          {t('save')}
-        </ConfirmSubmit>
-        {/* Save opens a confirmation; this throws the edits away. Together they are the "Save changes /
-            Discard changes / Cancel" choice a7194511 built for the reporter. */}
-        <Button type="button" size="sm" variant="outline" disabled={!dirty} onClick={discard}>
-          {t('discardChanges')}
-        </Button>
-        {dirty && (
-          <span
-            role="status"
-            className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-500/20 dark:text-amber-200"
-          >
-            {t('unsavedChanges')}
-          </span>
-        )}
-      </div>
       <p className="col-span-full text-xs text-muted-foreground">{t('visual.help')}</p>
-    </form>
+    </TabCardForm>
   );
 }

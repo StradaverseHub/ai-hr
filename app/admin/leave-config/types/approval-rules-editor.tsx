@@ -14,8 +14,14 @@
  * refuses a stale list, and a company-scoped administrator can change only rules all of whose companies they look
  * after (the other rows are shown locked). The checks below are the service's own (lib/leave-approval-rules.ts), run
  * here first so a problem is named before the round trip.
+ *
+ * 3ac01b97 (owner-approved plan) — ON THE LEAVE TYPE'S TAB 5 THE LIST IS SAVED BY THE TAB'S ONE SAVE. The editor takes
+ * part in the tab's save bar (tab-save.tsx `useTabSaveCard`): it reports whether the list changed, runs the same
+ * checks when Save is pressed, and hands over the same list and versions, which `saveLeaveTypeTabAction` saves through
+ * the same service in the tab's one transaction (with the per-date approval card when that changed too). Its own Save
+ * and Discard show only where no tab bar owns saving. Add rule and Remove still edit the list immediately.
  */
-import { useMemo, useState, useTransition, type ReactNode } from 'react';
+import { useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Badge, Button, inputCls, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
@@ -43,6 +49,7 @@ import {
   searchLeaveRuleEmployeesAction,
   previewLeaveTypeApprovalAction,
 } from './approval-rules-actions';
+import { useTabSaveCard } from './tab-save';
 
 type Option = { id: string; name: string };
 /** A saved rule as the page hands it over. */
@@ -111,10 +118,14 @@ function RulesEditor({ leaveTypeId, rules, data }: { leaveTypeId: string; rules:
   const [problem, setProblem] = useState<{ code: LeaveRuleProblemCode | 'failed'; row: number | null; text: string } | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  // 3ac01b97 — the list the tab's Save just stored, until the page brings it back with its new versions.
+  const [savedList, setSavedList] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   if (signature !== loaded) {
     setLoaded(signature);
     setRows(initial());
     setEditing(null);
+    setSavedList(null);
   }
 
   const admin = useMemo(() => new Set(data.adminCompanyIds), [data.adminCompanyIds]);
@@ -132,7 +143,8 @@ function RulesEditor({ leaveTypeId, rules, data }: { leaveTypeId: string; rules:
   const known = useMemo(() => new Map(data.employees.map((e) => [e.id, e])), [data.employees]);
 
   const locked = (r: Row) => r.companyIds.some((id) => !admin.has(id));
-  const dirty = JSON.stringify(toDrafts(rows)) !== JSON.stringify(toDrafts(initial()));
+  const currentList = JSON.stringify(toDrafts(rows));
+  const dirty = currentList !== JSON.stringify(toDrafts(initial())) && currentList !== savedList;
   const change = (key: number, patch: Partial<Row>) => { setSaved(false); setProblem(null); setRows((old) => old.map((r) => (r.key === key ? { ...r, ...patch } : r))); };
 
   const valueName = (field: AssignmentField, id: string) => {
@@ -196,10 +208,37 @@ function RulesEditor({ leaveTypeId, rules, data }: { leaveTypeId: string; rules:
     });
   };
 
+  // 3ac01b97 — inside the leave type's tab the bar owns Save: the same checks, the same list, the same versions.
+  const inBar = useTabSaveCard({
+    dirty,
+    element: rootRef,
+    collect: () => {
+      const list = toDrafts(ordered);
+      try {
+        validateLeaveRuleList(list);
+      } catch (e) {
+        if (e instanceof LeaveRuleError) {
+          setProblem({ code: e.code, row: e.row, text: errors(e.code) });
+          return { refused: true };
+        }
+        throw e;
+      }
+      return { card: { kind: 'approvalRules', rules: list, basis: rules.map((r) => ({ lineageId: r.lineageId, version: r.version })) } };
+    },
+    saved: () => {
+      setProblem(null);
+      setSaved(true);
+      setEditing(null);
+      setSavedList(currentList);
+    },
+    showProblem: (p) =>
+      setProblem(p ? { code: (p.code as LeaveRuleProblemCode | 'failed' | undefined) ?? 'failed', row: p.row ?? null, text: p.message ?? errors('failed') } : null),
+  });
+
   const edited = editing === null ? null : rows.find((r) => r.key === editing) ?? null;
   const myCompanies = data.companies.filter((c) => admin.has(c.id));
   return (
-    <div className="space-y-4">
+    <div ref={rootRef} className="space-y-4">
       <p className="text-sm text-muted-foreground">{t('help')}</p>
       <div className={tableWrapCls}>
         <table className="w-full text-sm">
@@ -310,12 +349,12 @@ function RulesEditor({ leaveTypeId, rules, data }: { leaveTypeId: string; rules:
           {problem.row !== null ? t('rowProblem', { row: problem.row, problem: problem.text }) : problem.text}
         </p>
       )}
-      {saved && !dirty && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{t('saved')}</p>}
+      {!inBar && saved && !dirty && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{t('saved')}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" onClick={add} disabled={pending}>{t('addRule')}</Button>
-        <Button type="button" onClick={save} disabled={!dirty || pending} aria-busy={pending}>{pending ? t('saving') : t('save')}</Button>
-        {dirty && <Button type="button" variant="ghost" onClick={discard} disabled={pending}>{t('discard')}</Button>}
-        {dirty && <span className="text-xs text-muted-foreground">{t('unsaved')}</span>}
+        {!inBar && <Button type="button" onClick={save} disabled={!dirty || pending} aria-busy={pending}>{pending ? t('saving') : t('save')}</Button>}
+        {!inBar && dirty && <Button type="button" variant="ghost" onClick={discard} disabled={pending}>{t('discard')}</Button>}
+        {!inBar && dirty && <span className="text-xs text-muted-foreground">{t('unsaved')}</span>}
       </div>
 
       <TestEmployee leaveTypeId={leaveTypeId} companyIds={myCompanies.map((c) => c.id)} labels={data.previewLabels} templateName={(id) => templateById.get(id)?.name ?? null} />
