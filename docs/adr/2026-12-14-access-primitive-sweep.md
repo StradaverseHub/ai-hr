@@ -191,6 +191,17 @@ over five runs), so the bound sat inside a shared runner's noise and failed once
 application's prepared reads force generic plans, so "forced generic meets the same bound as auto against the previous
 body" is the guarantee that matters in production. The generic/auto ratio is still logged.
 
+**Open item before Part 1.1's production rollout (integrator, 17 December 2026).**
+- In production, `access_effective_company`'s per-call cost grows with its dead-version backlog between autovacuum
+  passes. In this fixture, about 10,800 dead versions (908 live) gave about 1.2× the vacuumed cost: 22.4 against 18
+  shared buffers per call for the group administrator. A manual VACUUM (ANALYZE) gave 12.
+- Precomputed refreshes are its writers.
+- Before rollout, check in the read-only window the table's autovacuum and fillfactor settings, and the churn its
+  refreshes produce. Nothing is changed now.
+- The 9170 test's per-call bound now vacuums the six tables its reads touch before measuring. It logs the churned
+  reading first, as information, not a gate. Combined CI runs had reached the bound of 32 on a dead-version backlog
+  left by earlier files.
+
 ### Amendment, 16 December 2026: Part 1.2's memo is keyed on the organisation source epoch (migration 9660, first allocated 9620)
 
 Part 1 item 2 keyed the administration-scope memo on "the access-write generation". A source check before building
