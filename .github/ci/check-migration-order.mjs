@@ -44,9 +44,29 @@ export function approvedEmailOrdering(before,after,previousSql,currentSql){
    &&hash(currentSql(mail))==='855e984c18da0949f13ddd697d1b8b82c1ff646c04f701728e609f5972b8115d';
  }catch{return false;}
 }
+/** Numbering from `7200` on (owner decision, 16 December 2026; docs/adr/2026-12-16-migration-numbering-five-digit.md):
+ * a migration's number fixes its journal index and timestamp, idx = number + 3400 and when = 1795495000000 + number.
+ * Tags have four digits up to 9699 and five or more from 10000; 9700-9999 is retired, because November 2026's unallocated
+ * draft tags in that range still sit on stale branches and in history. It applies only to entries appended to a base whose
+ * journal already reached this numbering, so older bases and the approved email ordering keep their own rules. The installer
+ * never reads the tag's digits; this check keeps every new entry's `when` above the pending lower ones and below the clock. */
+export const NUMBERED_WHEN_BASE = 1795495000000, NUMBERED_IDX_OFFSET = 3400;
+export function numberingProblems(before, after) {
+  if (!Array.isArray(before) || !Array.isArray(after) || !before.some(entry => Number.isSafeInteger(entry?.when) && entry.when >= NUMBERED_WHEN_BASE)) return [];
+  const problems = [];
+  for (const [i, entry] of after.entries()) {
+    if (i < before.length) continue;
+    const digits = /^([0-9]{4,})_[a-z0-9]+(?:_[a-z0-9]+)*$/.exec(entry?.tag ?? '')?.[1], number = Number(digits);
+    if (!digits || !Number.isSafeInteger(number) || (digits.length > 4 && digits.startsWith('0'))) { problems.push(`Migration entry ${i}: tag must be <number>_<snake_case_name>`); continue; }
+    if (digits.length === 4 && number >= 9700) { problems.push(`Migration ${entry.tag}: 9700-9999 is retired; take the next five-digit number from 10000`); continue; }
+    if (entry.idx !== number + NUMBERED_IDX_OFFSET || entry.when !== NUMBERED_WHEN_BASE + number)
+      problems.push(`Migration ${entry.tag}: number ${number} needs idx ${number + NUMBERED_IDX_OFFSET} and when ${NUMBERED_WHEN_BASE + number}`);
+  }
+  return problems;
+}
 export function reviewedMigrationProblems(before,after,previousSql,currentSql){
  const approved=approvedEmailOrdering(before,after,previousSql,currentSql);
- return {approvedEmailOrdering:approved,problems:migrationProblems(approved?before.slice(0,503):before,after,previousSql,currentSql)};
+ return {approvedEmailOrdering:approved,problems:[...migrationProblems(approved?before.slice(0,503):before,after,previousSql,currentSql),...numberingProblems(before,after)]};
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const base = process.argv[2];
