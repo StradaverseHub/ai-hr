@@ -97,7 +97,9 @@ describe('0a107ca2 — Jawatan prints the Position display name, never the inter
     const withDescription = await hire(await newPosition('J0300', { description: 'Payroll Officer' }));
     const titleOnly = await hire(await newPosition('Accounts Assistant'));
     const blankLabel = await hire(await newPosition('J0400', { label: '   ', description: 'Payroll Clerk' }));
-    for (const e of [withDescription, titleOnly, blankLabel]) await payslipIn(e.employmentId);
+    // One pay period per company and month (pay_period_company_period_uq), so each fixture gets its own month.
+    const fixtures = [withDescription, titleOnly, blankLabel];
+    for (const [i, e] of fixtures.entries()) await payslipIn(e.employmentId, `${year()}-0${i + 1}`);
     expect(await hrJobTitle(withDescription.employmentId)).toBe('Payroll Officer');
     expect(await hrJobTitle(titleOnly.employmentId)).toBe('Accounts Assistant');
     expect(await hrJobTitle(blankLabel.employmentId)).toBe('Payroll Clerk');
