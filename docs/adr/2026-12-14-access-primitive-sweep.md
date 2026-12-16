@@ -558,8 +558,26 @@ Per descendant pair, served and warm, compared with the previous walk: 13.0 µs 
     - `setLabelCriteriaBatch`: 2–3 per label.
   - **Small loops:** leave half-day companies and per-role grant changes.
   These counts are the same as under the per-row trigger (single-row statements). 10010 fixes set-based statements
-  and does not make these worse. The synchronous import and the worker chunk reach hundreds or more per
-  transaction, and are reported to the integrator before the head is frozen.
+  and does not make these worse.
+  - **What that means for serving.** With the step at `precomputed`, every served administration check in a tenant
+    walks that tenant's epoch version chain. A synchronous import of thousands of hires, or a worker chunk of about
+    256, therefore degrades that tenant's served checks until the chain is pruned or vacuumed.
+  - **Hard precondition (integrator decision, 17 December 2026, option (a)).** `precomputed` on production is blocked
+    until these writers stop producing hundreds of versions per transaction: the synchronous and chat imports, the
+    worker chunk, and `processCompanyOrganisationRun` if it is ever used. The rewrite of those writers is separate
+    work, not part of 10010. `precomputed` on staging is allowed for the re-measure. `deploy/DEPLOY.md` records the
+    same precondition next to the rollback.
+  - **Sizing measurement, reported, not gated** (`test/access-admin-scope-import-churn.test.ts`). Served per-call
+    buffers in a tenant are read in three places: from another connection every 5 seconds while the import's
+    transaction is open, right after a committed 1,000-hire synchronous import before any vacuum, and again after a
+    manual VACUUM.
+    - Local figures (serve decision / epoch row, in buffers): the import took 96 s and left 4,000 versions.
+      - Clean: 2/1.
+      - While the import was open: up to 28/27.
+      - Right after commit: 3/2. The first read after commit prunes the page's HOT chain.
+      - After VACUUM: 3/2.
+    - The degradation is therefore confined to the writing transaction's lifetime. For that whole time, every
+      served check in the tenant pays it.
 - **Security review of the new trigger functions.**
   - All three are SECURITY DEFINER, owned like the tables, with `search_path=pg_catalog,public,pg_temp`. They are
     revoked from PUBLIC and the application, and pinned by the epoch test.
