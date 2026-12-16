@@ -403,6 +403,20 @@ describe('access_workforce_company fast path (9170)',()=>{
   try{
    expect(await servedFromStore(actors['group administrator'],root)).toBe(true);
    for(const[label,ctx]of Object.entries(personas))fast[label]=await perCall(ctx);
+   // Diagnostic only (not for merge): which tables carry dead versions here, and the same measurement after VACUUM.
+   const deadState=async(tag:string)=>{
+    const rows=await owner.client<{rel:string;dead:number;live:number}[]>`select relname as rel,n_dead_tup::int as dead,n_live_tup::int as live from pg_stat_user_tables where n_dead_tup>0 order by n_dead_tup desc`;
+    console.log(`DIAG_9170_DEAD ${tag} ${JSON.stringify(rows)}`);
+   };
+   await deadState('before-vacuum');
+   await owner.client.unsafe('vacuum (analyze)').simple();
+   await deadState('after-vacuum');
+   const fastVacuumed:Record<string,{buffers:number;us:number}>={},legacyVacuumed:Record<string,{buffers:number;us:number}>={};
+   for(const[label,ctx]of Object.entries(personas))fastVacuumed[label]=await perCall(ctx);
+   await setStep('legacy');
+   for(const[label,ctx]of Object.entries(personas))legacyVacuumed[label]=await perCall(ctx);
+   await setStep('precomputed');
+   console.log(`DIAG_9170_BUFFERS ${JSON.stringify({fast,fastVacuumed,legacy,legacyVacuumed})}`);
    readerFast=await reader(actors['group administrator']);
   }finally{await setStep('legacy');}
   console.log(`[access-workforce-company] per call (shared buffers, µs) legacy ${JSON.stringify(legacy)} fast ${JSON.stringify(fast)}`);
