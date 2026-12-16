@@ -28,6 +28,16 @@ import { FilterChips, FilterPanel, type FilterField } from '@/components/filter-
 // (the on-behalf permission read, asked in ./my-leave-data.ts since r397), so the selector below and the refusal in the
 // service can never answer differently.
 import { todayInKualaLumpur } from '@/core/leave';
+
+/** 2e1666ba Part 3 — the Apply form's view of a type's Event / Lifetime Quota, or null for any other type. */
+function eventQuotaOptionFor(type: { yearCycleOverride?: string | null; eventDaysPerEvent?: string | null; eventMaxEvents?: number | null; eventMaxTotalDays?: string | null } | undefined) {
+  if (type?.yearCycleOverride !== 'event' || type.eventDaysPerEvent == null) return null;
+  return {
+    daysPerEvent: Number(type.eventDaysPerEvent),
+    maxEvents: type.eventMaxEvents ?? null,
+    maxTotalDays: type.eventMaxTotalDays == null ? null : Number(type.eventMaxTotalDays),
+  };
+}
 import { isReplacementLeaveType, pickReplacementLeaveType } from '@/core/ess-view';
 // r302 (6c9802c9) — My Leave dashboard: the per-leave-year figures, Upcoming Leave, and the names of the people
 // who decide the viewer's OWN requests (migration 0472). Every figure is a pick in core/my-leave.ts.
@@ -355,6 +365,7 @@ export default async function LeavePage({
   // an operator decides to grant it — and it bites ONLY once a non-admin role holds it: hr_admin and
   // super_admin, the two default holders, never reach this dialog at all — the trigger is gated on `ess`,
   // which is `!admin` (defined below, rendered further down still).
+  const leaveTypeById = new Map(leaveTypes.map((type) => [type.id, type] as const));
   const requestLeaveTypeOptions = eligibleLeaveTypes.map((lt) => ({
     id: lt.id,
     // 5570c6a2 — AN OPTION IS THE LEAVE TYPE'S NAME AND NOTHING ELSE.
@@ -385,6 +396,9 @@ export default async function LeavePage({
     // Balance Deduction Source (cdf9ca48): lets the form drop Emergency Leave's decomposition-specific
     // controls once EL has been pointed at another type's balance — see LeaveTypeOption.borrowsBalance.
     borrowsBalance: lt.balanceSourceTypeId != null,
+    // 2e1666ba Part 3 — an Event / Lifetime Quota type asks for the event's date and states its quota. Read off the
+    // live catalogue this page already holds (`leaveTypes`), so the apply menu's own read is unchanged.
+    eventQuota: eventQuotaOptionFor(leaveTypeById.get(lt.id)),
   }));
   // ── The Leave Credit request's leave type (2a237f5f) ──────────────────────────────────────────────────
   //

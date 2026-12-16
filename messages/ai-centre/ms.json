@@ -2296,8 +2296,13 @@
           },
           "citizenshipNationalityMismatch": {
             "title": "Kewarganegaraan tidak sepadan dengan status warganegara",
-            "why": "Rekod menunjukkan kewarganegaraan asing, tetapi orang ini ditetapkan sebagai warganegara, jadi KWSP, PERKESO dan SIP dikira seperti untuk warganegara.",
+            "why": "Rekod menunjukkan kewarganegaraan asing, tetapi orang ini ditetapkan sebagai warganegara untuk KWSP. KWSP dikira seperti untuk warganegara, manakala PERKESO dan SIP mengikut kewarganegaraan.",
             "todo": "Semak kedua-duanya pada rekod setiap orang dan betulkan yang salah, kemudian proses semula gaji. Jika kedua-duanya betul, tandakan sebagai dijangka."
+          },
+          "nationalityNotRecorded": {
+            "title": "Kewarganegaraan tidak direkodkan",
+            "why": "PERKESO dan SIP mengikut Kewarganegaraan dalam profil. Tanpa rekod kewarganegaraan, gaji mengiranya seperti untuk warga Malaysia, tetapi status warganegara KWSP menyatakan bukan warganegara atau pemastautin tetap, jadi angkanya mungkin salah.",
+            "todo": "Tambah Kewarganegaraan setiap orang pada profil mereka, kemudian proses semula gaji. Jika mereka warga Malaysia, tandakan sebagai dijangka."
           },
           "unknown": {
             "title": "Satu semakan gaji memerlukan keputusan anda",
@@ -2332,7 +2337,11 @@
             "category2": "Tiada tarikh pendaftaran PERKESO. Mengikut Tarikh Menyertai Kumpulan, mereka menyertai pada umur {age}, jadi hanya skim bencana pekerjaan terpakai."
           },
           "socsoEntryAgeUnknown": "Tiada tarikh lahir dalam rekod mereka, jadi hanya skim bencana pekerjaan digunakan.",
-          "citizenshipNationalityMismatch": "Kewarganegaraan asing dalam rekod mereka, tetapi ditetapkan sebagai warganegara."
+          "citizenshipNationalityMismatch": "Kewarganegaraan asing dalam rekod mereka, tetapi ditetapkan sebagai warganegara untuk KWSP.",
+          "nationalityNotRecorded": {
+            "pr": "Tiada Kewarganegaraan dalam rekod mereka, jadi PERKESO dan SIP dikira seperti untuk warga Malaysia. KWSP menyatakan pemastautin tetap.",
+            "nonCitizen": "Tiada Kewarganegaraan dalam rekod mereka, jadi PERKESO dan SIP dikira seperti untuk warga Malaysia. KWSP menyatakan bukan warganegara."
+          }
         },
         "component": {
           "allowance": "Elaun",

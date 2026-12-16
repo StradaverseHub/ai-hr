@@ -1143,3 +1143,108 @@ export function composeEntitlement(p: {
 export function noEntitlementOpinion(p: { templateDays: number | null }): boolean {
   return p.templateDays == null;
 }
+
+// ── Event / Lifetime Quota leave cycle (board 2e1666ba Part 3, migration 9600) ─────────────────────────────────
+// ADR: docs/adr/2026-12-15-leave-event-lifetime-quota.md. Pure and client-safe, like everything in this module: the
+// settings form, the Apply form and the request service all read the same arithmetic.
+//
+// A type on this cycle has NO leave year. Nothing grants it by year (openLeaveYear, the hire grant and the
+// entitlement recalculation all skip it); its allowance is counted from the employee's own pending and approved
+// applications that name an event date:
+//   · per event   — the days applications for ONE event date may take, at most `daysPerEvent`;
+//   · max events  — how many DIFFERENT event dates may be used over the employment, when set;
+//   · max days    — how many days all events together may take over the employment, when set.
+// A pending application counts its charged days (days less any unpaid part); an approved one counts what its
+// approval actually debited, so a per-date partial approval or a part-cancellation counts only the days kept.
+// A rejected or cancelled application counts nothing, which is how a cancellation gives the quota back.
+
+/** The `leave_type.year_cycle_override` value for the Event / Lifetime Quota cycle. */
+export const EVENT_CYCLE_OVERRIDE = 'event' as const;
+
+/** `leave_ledger.reason` of the adjustment an event-cycle approval posts to credit exactly the days it debits
+ *  (and of the matching negative adjustment when days come back), so the type's ledger never shows a debt. */
+export const EVENT_QUOTA_REASON = 'sys:event_quota';
+
+/** The three numbers HR sets for an event-cycle type. */
+export type EventQuotaConfig = { daysPerEvent: number; maxEvents: number | null; maxTotalDays: number | null };
+
+/** One event date's use so far: the charged days of every pending or approved application naming it. */
+export type EventQuotaUse = { eventDate: string; days: number };
+
+/** Which rule stops an application, in the order an employee meets them. */
+export type EventQuotaLimit = 'per_event' | 'max_events' | 'max_total_days';
+
+export type EventQuotaStatus = EventQuotaConfig & {
+  /** The event asked about; null asks where a NEW event would stand. */
+  eventDate: string | null;
+  /** Charged days already taken or pending for THIS event date. */
+  usedThisEvent: number;
+  /** Different event dates already used (this one included when it is already used). */
+  eventsUsed: number;
+  /** True when no application names this event date yet: applying opens a new event. */
+  isNewEvent: boolean;
+  /** Charged days over every event. */
+  daysUsed: number;
+  /** The most this event can still take, never below 0. */
+  available: number;
+  /** The rule that sets `available`; null when the full per-event allowance is still open. */
+  limitedBy: EventQuotaLimit | null;
+};
+
+function round2q(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/** The type's quota, or null when it is not on the event cycle (or the days per event are missing, which the
+ *  DB CHECK refuses for an 'event' row). */
+export function eventQuotaConfig(row: {
+  yearCycleOverride?: string | null;
+  eventDaysPerEvent?: string | number | null;
+  eventMaxEvents?: number | null;
+  eventMaxTotalDays?: string | number | null;
+} | null | undefined): EventQuotaConfig | null {
+  if (row?.yearCycleOverride !== EVENT_CYCLE_OVERRIDE) return null;
+  const daysPerEvent = Number(row.eventDaysPerEvent);
+  if (row.eventDaysPerEvent == null || !Number.isFinite(daysPerEvent) || daysPerEvent <= 0) return null;
+  const maxEvents = row.eventMaxEvents == null ? null : Number(row.eventMaxEvents);
+  const maxTotalDays = row.eventMaxTotalDays == null ? null : Number(row.eventMaxTotalDays);
+  return {
+    daysPerEvent: round2q(daysPerEvent),
+    maxEvents: maxEvents != null && Number.isFinite(maxEvents) && maxEvents >= 1 ? Math.floor(maxEvents) : null,
+    maxTotalDays: maxTotalDays != null && Number.isFinite(maxTotalDays) && maxTotalDays > 0 ? round2q(maxTotalDays) : null,
+  };
+}
+
+/** Where `eventDate` stands against the quota, given every OTHER pending or approved application's use. A null
+ *  `eventDate` asks where a new event would stand. */
+export function eventQuotaStatus(config: EventQuotaConfig, uses: readonly EventQuotaUse[], eventDate: string | null): EventQuotaStatus {
+  const byDate = new Map<string, number>();
+  for (const use of uses) byDate.set(use.eventDate, round2q((byDate.get(use.eventDate) ?? 0) + Math.max(0, Number(use.days) || 0)));
+  // An event whose applications now hold no charged day (every day given back, or every day unpaid) is not a used event.
+  for (const [date, days] of byDate) if (days <= 0) byDate.delete(date);
+  const usedThisEvent = eventDate == null ? 0 : byDate.get(eventDate) ?? 0;
+  const isNewEvent = eventDate == null || !byDate.has(eventDate);
+  const eventsUsed = byDate.size;
+  let daysUsed = 0;
+  for (const days of byDate.values()) daysUsed = round2q(daysUsed + days);
+  const perEventRoom = round2q(Math.max(0, config.daysPerEvent - usedThisEvent));
+  let available = perEventRoom;
+  let limitedBy: EventQuotaLimit | null = usedThisEvent > 0 ? 'per_event' : null;
+  if (isNewEvent && config.maxEvents != null && eventsUsed >= config.maxEvents) {
+    available = 0;
+    limitedBy = 'max_events';
+  } else if (config.maxTotalDays != null) {
+    const totalRoom = round2q(Math.max(0, config.maxTotalDays - daysUsed));
+    if (totalRoom < available) {
+      available = totalRoom;
+      limitedBy = 'max_total_days';
+    }
+  }
+  return { ...config, eventDate, usedThisEvent, eventsUsed, isNewEvent, daysUsed, available, limitedBy };
+}
+
+/** The rule that refuses `requestedDays` (charged days) for this event, or null when the quota covers them. */
+export function eventQuotaRefusal(status: EventQuotaStatus, requestedDays: number): EventQuotaLimit | null {
+  if (round2q(requestedDays) <= status.available) return null;
+  return status.limitedBy ?? 'per_event';
+}

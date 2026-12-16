@@ -4880,6 +4880,10 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
         // Board f9b437f4 — the recorded PERKESO entry date: Auto's SOCSO category for a non-citizen is chosen by the
         // age on that date (or, when it is blank, on this employment's Group Join Date, `hiredOn` above).
         perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
+        // Board f9b437f4 revision 3 — SOCSO and EIS residency: the Nationality (person, already joined) and the
+        // "Malaysian Permanent Resident" tick. EPF citizenship above stays EPF's own fact. Same statement, no extra read.
+        socsoEisPermanentResident: employeeStatutoryMy.socsoEisPermanentResident,
+        nationality: person.nationality,
         epfMode: employeeStatutoryMy.epfMode,
         epfEmployeeRate: employeeStatutoryMy.epfEmployeeRate,
         epfEmployerRate: employeeStatutoryMy.epfEmployerRate,
@@ -8037,25 +8041,31 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
       // the category, so this is belt-and-braces and stays correct even for a legacy row that predates the column).
       const socsoCatSel = (e.socsoCategory ?? 'auto') as 'auto' | 'first' | 'second' | 'none';
       const eisCatSel = (e.eisCategory ?? 'auto') as 'auto' | 'none';
-      // Board f9b437f4 — what "Auto" means is the pack's rule: citizens and PRs unchanged (Second Category from 60); a
-      // non-citizen by the age on the PERKESO entry date (recorded, else this employment's Group Join Date — the run
-      // row's own fact, so the figure never depends on which companies the operator can see), Second Category when
-      // that age cannot be stated. The basis is recorded in the trace for the payroll checks; no arithmetic reads it.
-      const autoSocso = pack.payroll.autoSocsoCategory({ citizenship: e.epfCitizenship ?? 'citizen', age, dateOfBirth: e.dateOfBirth,
+      // Board f9b437f4 — what "Auto" means is the pack's rule. Revision 3: SOCSO and EIS decide Malaysian or
+      // Non-Malaysian from the Nationality only (a non-Malaysian with the Permanent Resident tick, or a blank
+      // Nationality, as a Malaysian); EPF citizenship is EPF's own fact and is not read here. Malaysians and PRs are
+      // unchanged (Second Category from 60); a foreign worker by the age on the PERKESO entry date (recorded, else this
+      // employment's Group Join Date — the run row's own fact, so the figure never depends on which companies the
+      // operator can see), Second Category when that age cannot be stated. The residency and basis are recorded in the
+      // trace for the payroll checks and the explanation; no arithmetic reads them.
+      const socsoEisResidency = pack.payroll.socsoEisResidency({ nationality: e.nationality, permanentResident: e.socsoEisPermanentResident });
+      const autoSocso = pack.payroll.autoSocsoCategory({ residency: socsoEisResidency.residency, age, dateOfBirth: e.dateOfBirth,
         recordedEntryDate: e.perkesoFirstRegisteredOn, groupJoinDate: e.hiredOn });
+      const eisAutoReason = pack.payroll.eisAutoReason(socsoEisResidency.residency, age, e.eisEligible);
       const autoSocsoCategory = autoSocso.category;
       const resolvedTaxScheme = resolvedTaxSchemes.get(e.employmentId)
         ?? {scheme:e.taxResidency ?? (e.isResident === false ? 'non_resident' : 'resident'),declarationId:undefined};
       const stOpts = {
         // SOCSO Second Category (employer Injury-only) for age 60+ (#156) and, board f9b437f4, for a foreign
         // worker who first entered PERKESO at 55 or older (or whose entry age is unknown); both still pay the
-        // employee SKBBK leg. EIS (Act 800) is Malaysian 18–60 only — not 60+, not foreign.
+        // employee SKBBK leg. EIS (Act 800) is Malaysians and permanent residents under 60 only — not 60+, not
+        // foreign (revision 3: by SOCSO/EIS residency, the pack's `eisAutoReason`).
         // 'auto' keeps that derivation; 'first'/'second' force the band (item a7271737).
         socsoCategory: (socsoCatSel === 'first' ? 1 : socsoCatSel === 'second' ? 2 : autoSocsoCategory) as 1 | 2,
         eisEligible:
           eisCatSel === 'none'
             ? false
-            : (e.eisEligible ?? true) && (age == null || age < 60) && (e.epfCitizenship ?? 'citizen') !== 'non_citizen',
+            : eisAutoReason === null,
         // Item 5a461b99 — "Subject to SOCSO"/"Subject to SKBBK". Default on (a person with no statutory row
         // keeps today's SOCSO + mandatory SKBBK) so this is byte-identical for every currently-covered
         // employee; unchecking exempts that scheme (zero reported contribution). Item a7271737: SOCSO category
@@ -8069,12 +8079,9 @@ async function generatePayslipsTx(tx: Tx, ctx: SessionContext, p: GeneratePaysli
           socsoNotApplicable: socsoCatSel === 'none' ? ('category_none' as const) : ('not_subject' as const),
           // Board f9b437f4 — only when Auto chose the category (a manual first/second/none records no basis).
           socsoCategoryBasis: socsoCatSel === 'auto' ? autoSocso.basis ?? undefined : undefined,
-          eisNotApplicable:
-            eisCatSel === 'none' ? ('category_none' as const)
-              : !(e.eisEligible ?? true) ? ('not_eligible' as const)
-                : age != null && age >= 60 ? ('age_60_plus' as const)
-                  : (e.epfCitizenship ?? 'citizen') === 'non_citizen' ? ('non_citizen' as const)
-                    : ('not_eligible' as const),
+          eisNotApplicable: eisCatSel === 'none' ? ('category_none' as const) : eisAutoReason ?? ('not_eligible' as const),
+          // Board f9b437f4 revision 3 — who SOCSO and EIS treated as Malaysian, and why (no nationality text).
+          socsoEisResidency,
         },
         resident: resolvedTaxScheme.scheme !== 'non_resident',
         // Preserve the explicit approved scheme; the country pack alone resolves its formula.

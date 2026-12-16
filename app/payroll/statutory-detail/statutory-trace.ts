@@ -34,6 +34,13 @@ const LINE_LABEL = {
   other: 'traceLineOther',
 } as const;
 const CITIZENSHIP = { citizen: 'traceCitizen', pr: 'tracePr', non_citizen: 'traceNonCitizen' } as const;
+// Board f9b437f4 revision 3 — SOCSO and EIS follow the Nationality (with the Permanent Resident tick), not EPF citizenship.
+const RESIDENCY = { malaysian: 'traceResidencyMalaysian', permanent_resident: 'tracePr', foreign: 'traceResidencyForeign' } as const;
+const RESIDENCY_BASIS = {
+  nationality: 'traceResidencyBasisNationality',
+  nationality_blank: 'traceResidencyBasisBlank',
+  pr_tick: 'traceResidencyBasisPrTick',
+} as const;
 const EPF_NOT_APPLICABLE = { age_75_plus: 'traceEpfAge75', exempt: 'traceEpfExempt' } as const;
 const SOCSO_NOT_APPLICABLE = { not_subject: 'traceSocsoNotSubject', category_none: 'traceSocsoCategoryNone' } as const;
 const SKBBK_NOT_APPLICABLE = { not_subject: 'traceSkbbkNotSubject', not_in_ruleset: 'traceSkbbkNotInRuleset' } as const;
@@ -235,11 +242,17 @@ export function epfTraceRows(trace: StatutoryTraceRecord, t: T, money: Money, lo
 }
 
 /**
- * Citizenship and age group as the run recorded them. The trace carries them once, on its EPF part (the
- * run's own inputs); an age the run did not record is left out, never guessed.
+ * Residency and age group as the run recorded them. The age is carried once, on the EPF part (the run's own
+ * inputs); an age the run did not record is left out, never guessed.
+ *
+ * Board f9b437f4 revision 3 — SOCSO and EIS decide Malaysian or not from the Nationality, so a run that recorded
+ * `socsoEisResidency` is classified by it. A run from before revision 3 did not, and was calculated from EPF
+ * citizenship; it keeps reading that, which is what it actually used.
  */
 function schemeClassification(trace: StatutoryTraceRecord, t: T): string {
-  const citizenship = t(CITIZENSHIP[trace.epf.citizenship]);
+  const citizenship = trace.socsoEisResidency
+    ? t(RESIDENCY[trace.socsoEisResidency.residency])
+    : t(CITIZENSHIP[trace.epf.citizenship]);
   const age = trace.epf.age;
   if (age == null) return citizenship;
   return t('traceSchemeClassification', {
@@ -258,6 +271,9 @@ export function scheduleTraceRows(trace: StatutoryTraceRecord, key: ScheduleTrac
     { label: t('traceSocsoCategory'), value: t(trace.socso.category === 2 ? 'traceSocsoCategory2' : 'traceSocsoCategory1') },
     { label: t('traceClassification'), value: schemeClassification(trace, t) },
   ];
+  if (trace.socsoEisResidency) {
+    rows.push({ label: t('traceResidencyBasis'), value: t(RESIDENCY_BASIS[trace.socsoEisResidency.basis]) });
+  }
   if (key === 'eis') {
     rows.push({ label: t('traceEisEligibility'), value: t(trace.eis.notApplicable ? 'traceEisIneligible' : 'traceEisEligible') });
   }

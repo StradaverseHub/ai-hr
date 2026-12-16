@@ -74,6 +74,8 @@ export const CATALOGUE: Readonly<Record<string, CatalogueEntry>> = Object.freeze
   'socso-entry-date-estimated': { key: 'socsoEntryDateEstimated', natural: 'missing', fixTab: { '': 'bankStatutory' } },
   'socso-entry-age-unknown': { key: 'socsoEntryAgeUnknown', natural: 'missing', fixTab: { '': 'profile' } },
   'citizenship-nationality-mismatch': { key: 'citizenshipNationalityMismatch', natural: 'check' },
+  // Revision 3 — a blank Nationality: SOCSO and EIS were calculated as for a Malaysian (fill it in on the Profile tab).
+  'nationality-not-recorded': { key: 'nationalityNotRecorded', natural: 'missing', fixTab: { '': 'profile' } },
   [HYPOTHESIS_CHECK_ID]: { key: 'hypothesis', natural: 'check' },
 });
 

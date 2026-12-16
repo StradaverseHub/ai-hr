@@ -2296,8 +2296,13 @@
           },
           "citizenshipNationalityMismatch": {
             "title": "国籍与公民身份不一致",
-            "why": "档案显示为外国国籍，但此人被设为公民，因此 EPF、社险和就业保险都按公民计算。",
+            "why": "档案显示为外国国籍，但此人在 EPF 中被设为公民。EPF 按公民计算，社险和就业保险则依据国籍。",
             "todo": "核对每个人档案中的这两项并更正错误的一项，然后重新处理薪资。若两项都正确，请标记为预期情况。"
+          },
+          "nationalityNotRecorded": {
+            "title": "未记录国籍",
+            "why": "社险和就业保险依据个人资料中的国籍。由于未记录国籍，薪资按马来西亚人计算，但 EPF 公民身份显示为非公民或永久居民，因此金额可能有误。",
+            "todo": "在每个人的个人资料中填写国籍，然后重新处理薪资。若其为马来西亚人，请标记为预期情况。"
           },
           "unknown": {
             "title": "一项发薪检查需要您的决定",
@@ -2332,7 +2337,11 @@
             "category2": "没有 PERKESO 注册日期。按集团入职日期计，加入时 {age} 岁，因此只适用工伤计划。"
           },
           "socsoEntryAgeUnknown": "档案中没有出生日期，因此只适用工伤计划。",
-          "citizenshipNationalityMismatch": "档案中为外国国籍，但被设为公民。"
+          "citizenshipNationalityMismatch": "档案中为外国国籍，但在 EPF 中被设为公民。",
+          "nationalityNotRecorded": {
+            "pr": "档案中没有国籍，因此社险和就业保险按马来西亚人计算。EPF 显示为永久居民。",
+            "nonCitizen": "档案中没有国籍，因此社险和就业保险按马来西亚人计算。EPF 显示为非公民。"
+          }
         },
         "component": {
           "allowance": "津贴",

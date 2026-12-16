@@ -983,7 +983,7 @@
       "epfNumber": "Số EPF",
       "socsoNumber": "Số SOCSO",
       "perkesoFirstRegisteredOnLabel": "Ngày đăng ký PERKESO lần đầu",
-      "perkesoFirstRegisteredOnHint": "Với lao động nước ngoài ở chế độ Tự động: ngày họ tham gia SOCSO lần đầu. Tuổi của họ vào ngày này quyết định loại (dưới 55 tuổi: Loại Thứ nhất). Để trống để ước tính từ Ngày gia nhập tập đoàn của họ.",
+      "perkesoFirstRegisteredOnHint": "Với nhân viên không phải người Malaysia ở chế độ Tự động: ngày họ tham gia SOCSO lần đầu. Tuổi của họ vào ngày này quyết định loại (dưới 55 tuổi: Loại Thứ nhất). Để trống để ước tính từ Ngày gia nhập tập đoàn của họ.",
       "taxNumber": "Mã số thuế",
       "taxNumberSharedTitle": "{count, plural, other {Mã số thuế thu nhập này đã được ghi cho nhân viên khác: {names}. Hãy sửa hồ sơ sai trước khi nộp — CP39 in đúng những gì lưu cho từng nhân viên.}}",
       "pcbCategory": "Loại PCB",
@@ -1000,13 +1000,13 @@
       "subjectToSocso": "Thuộc diện SOCSO",
       "subjectToEis": "Thuộc diện EIS",
       "socsoCategoryLabel": "Loại SOCSO",
-      "socsoCategoryHint": "Chế độ Tự động tuân theo quy định PERKESO dựa trên độ tuổi và quốc tịch của nhân viên. Chọn một loại cụ thể để ghi đè, hoặc Không đóng góp để miễn SOCSO.",
+      "socsoCategoryHint": "Chế độ Tự động tuân theo quy định PERKESO dựa trên độ tuổi và Quốc tịch (Hồ sơ) của nhân viên. Chọn một loại cụ thể để ghi đè, hoặc Không đóng góp để miễn SOCSO.",
       "socsoCategoryAuto": "Tự động (theo quy định PERKESO)",
       "socsoCategoryFirst": "Loại Thứ nhất (Thương tật + Mất sức lao động)",
       "socsoCategorySecond": "Loại Thứ hai (Chỉ thương tật)",
       "socsoCategoryNone": "Không đóng góp",
       "eisCategoryLabel": "Loại EIS",
-      "eisCategoryHint": "Chế độ Tự động tuân theo quy định PERKESO. Chọn Không đóng góp để miễn EIS.",
+      "eisCategoryHint": "Chế độ Tự động tuân theo quy định PERKESO dựa trên độ tuổi và Quốc tịch (Hồ sơ) của nhân viên. Chọn Không đóng góp để miễn EIS.",
       "eisCategoryAuto": "Tự động (theo quy định PERKESO)",
       "eisCategoryNone": "Không đóng góp",
       "subjectToSkbbk": "Thuộc diện SKBBK",
@@ -2414,7 +2414,24 @@
       "correctionCompanyConflict": {
         "named": "{event} này vào ngày {date} xung đột với sự kiện Thông tin đã được sửa{fields} ngày {recordDate}, sự kiện này ghi nhận {company} là [[legalEntity.oneLower]] trước ngày đó. Hãy sửa hoặc xóa sự kiện đó trước, hoặc dùng ngày {recordDate} hoặc sau đó.",
         "unnamed": "{event} này vào ngày {date} xung đột với sự kiện Thông tin đã được sửa{fields} ngày {recordDate}, sự kiện này ghi nhận một [[legalEntity.oneLower]] khác trước ngày đó. Hãy sửa hoặc xóa sự kiện đó trước, hoặc dùng ngày {recordDate} hoặc sau đó."
-      }
+      },
+      "socsoEisPermanentResidentLabel": "Thường trú nhân Malaysia",
+      "socsoEisPermanentResidentHint": "Chỉ hiển thị khi Quốc tịch không phải Malaysia. Đánh dấu cho Thường trú nhân: khi đó SOCSO và EIS được tính như cho người Malaysia.",
+      "socsoEisAutoLine": "{lead} {outcome}",
+      "socsoEisAutoMalaysian": "Tự động: Người Malaysia.",
+      "socsoEisAutoPermanentResident": "Tự động: Thường trú nhân.",
+      "socsoEisAutoForeign": "Tự động: Không phải người Malaysia (Quốc tịch: {nationality}).",
+      "socsoEisAutoBlank": "Tự động: Chưa ghi Quốc tịch, tính như người Malaysia. Hãy thêm Quốc tịch trong Hồ sơ.",
+      "socsoAutoFirst": "Loại Thứ nhất.",
+      "socsoAutoSecondAge60": "Loại Thứ hai: từ 60 tuổi trở lên.",
+      "socsoAutoFirstRegistered": "Loại Thứ nhất: đăng ký PERKESO lúc {age} tuổi.",
+      "socsoAutoSecondRegistered": "Loại Thứ hai: đăng ký PERKESO lúc {age} tuổi.",
+      "socsoAutoFirstEstimated": "Loại Thứ nhất: {age} tuổi vào Ngày gia nhập tập đoàn (chưa ghi ngày PERKESO).",
+      "socsoAutoSecondEstimated": "Loại Thứ hai: {age} tuổi vào Ngày gia nhập tập đoàn (chưa ghi ngày PERKESO).",
+      "socsoAutoSecondUnknown": "Loại Thứ hai: không rõ tuổi khi tham gia PERKESO (hãy thêm ngày sinh).",
+      "eisAutoApplies": "Áp dụng EIS.",
+      "eisAutoNotApplicable": "Không áp dụng EIS.",
+      "eisAutoAge60": "Không áp dụng EIS: từ 60 tuổi trở lên."
     },
     "import": {
       "title": "Nhập nhân viên",
@@ -4109,6 +4126,13 @@
         "fifth_child": "con thứ 5 còn sống"
       }
     },
+    "eventQuota": {
+      "notice": "Cấp theo sự kiện: tối đa {perEvent} ngày cho mỗi sự kiện.",
+      "maxEvents": "Tối đa {maxEvents} sự kiện trong thời gian làm việc của bạn.",
+      "maxTotalDays": "Tối đa {maxDays} ngày trong thời gian làm việc của bạn.",
+      "eventDateLabel": "Ngày sự kiện",
+      "used": "Sự kiện này: đã dùng {usedThisEvent} ngày, còn {available} ngày. Trong thời gian làm việc: {daysUsed} ngày cho {eventsUsed} sự kiện."
+    },
     "errors": {
       "documentRequiredAfter": "Cần có tài liệu hỗ trợ cho {typeName} vượt quá {days} ngày.",
       "documentRequired": "Cần có tài liệu hỗ trợ cho {typeName} (ví dụ: giấy chứng nhận y tế).",
@@ -4145,6 +4169,10 @@
       "consecutiveUnitCalendar": "ngày theo lịch",
       "consecutiveUnitWorking": "ngày làm việc",
       "leaveYearApplicationLimit": "{typeName} bị giới hạn {maxDays} ngày mỗi năm nghỉ phép. Đã xin {usedDays} ngày trong khoảng {yearStart} đến {yearEnd}, nên đơn xin {days} ngày này không thể nộp.",
+      "eventDateRequired": "{typeName} được cấp theo sự kiện. Hãy nhập ngày của sự kiện mà kỳ nghỉ này dành cho.",
+      "eventQuotaPerEvent": "{typeName} cho phép {perEvent} ngày mỗi sự kiện. Đã có {usedDays} ngày được đăng ký cho sự kiện này nên chỉ còn {available} ngày, và không thể nộp đơn {days} ngày này.",
+      "eventQuotaMaxEvents": "{typeName} chỉ được dùng cho tối đa {maxEvents} sự kiện và đã đạt số đó, nên không thể nộp đơn cho sự kiện mới.",
+      "eventQuotaMaxTotalDays": "{typeName} cho phép tối đa {maxDays} ngày trong thời gian làm việc của bạn. Đã có {usedDays} ngày được đăng ký nên chỉ còn {available} ngày, và không thể nộp đơn {days} ngày này.",
       "overrideConsentRequiredConvert": "This application would be submitted as {typeName} instead of {fromTypeName}. Please confirm before submitting.",
       "overrideConsentRequiredSplit": "This application would be {paid} day(s) paid and {unpaid} day(s) unpaid. Please confirm before submitting.",
       "overrideTargetMissing": "This leave type is set to convert to Emergency Leave, but no Emergency Leave type is configured. Please contact HR.",
@@ -4284,7 +4312,7 @@
         "eligibleBandOpen": "Khung thâm niên từ {from} năm trở lên của bảng cho {days} ngày.",
         "eligibleNoBand": "Không có khung nào trong bảng này bao gồm thâm niên đó, nên Quyền lợi là {days}.",
         "eligibleFullYear": "Đây là số liệu cả năm. Mọi điều chỉnh do vào làm giữa năm được hiển thị ở mục Đã tích lũy đến nay.",
-        "earnedMethod": "Phương thức tích lũy: {method, select, up_front {cấp trước một lần cho năm nghỉ phép} earned_monthly {tích lũy hàng tháng} earned_quarterly {tích lũy hàng quý} earned_daily {tích lũy hàng ngày} other {không có ghi nhận}}.",
+        "earnedMethod": "Phương thức tích lũy: {method, select, up_front {cấp trước một lần cho năm nghỉ phép} earned_monthly {tích lũy hàng tháng} earned_quarterly {tích lũy hàng quý} earned_daily {tích lũy hàng ngày} earned_yearly {tích lũy hàng năm, ghi có vào mỗi ngày kỷ niệm vào làm} other {không có ghi nhận}}.",
         "earnedLeaveYear": "Năm nghỉ phép: {start} đến {end} ({kind, select, anniversary {năm theo ngày vào làm} a2c {Ngày vào làm đến năm dương lịch} other {năm dương lịch}}).",
         "earnedRounding": "Làm tròn: {method, select, custom {bảng làm tròn riêng của loại nghỉ phép này} custom_no_table {đã chọn bảng làm tròn riêng nhưng chưa lưu bảng hợp lệ, nên không làm tròn} up {làm tròn lên ngày nguyên} down {làm tròn xuống ngày nguyên} nearest_half {làm tròn đến nửa ngày gần nhất} other {không làm tròn}}.",
         "joinMonthsRemaining": "Vào làm {hiredOn}, trong năm nghỉ phép này: Nghỉ phép năm tính số tháng còn lại trong năm vào làm, kể cả tháng vào làm.",
@@ -4323,7 +4351,7 @@
         "adjManualItem": "{date}: {days} — {reason}",
         "adjManualItemNoReason": "{date}: {days} — không ghi lý do",
         "adjSystemIntro": "Hiệu chỉnh hệ thống, ghi nhận tự động:",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {tự động tính lại sau khi quy tắc nghỉ phép thay đổi, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} profile_recalc {tự động tính lại định mức, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} a2c_recalc {điều chỉnh Ngày vào làm đến năm dương lịch} ineligible_grant_reversal {hoàn lại khoản cấp mà nhân viên không đủ điều kiện nhận} other {điều chỉnh tự động}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {tự động tính lại sau khi quy tắc nghỉ phép thay đổi, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} profile_recalc {tự động tính lại định mức, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} a2c_recalc {điều chỉnh Ngày vào làm đến năm dương lịch} ineligible_grant_reversal {hoàn lại khoản cấp mà nhân viên không đủ điều kiện nhận} event_quota {ghi có hạn mức theo sự kiện / trọn đời cho kỳ nghỉ sự kiện đã duyệt} other {điều chỉnh tự động}}",
         "totalFormula": "{bf} chuyển sang + {earned} đã tích lũy đến nay + {adj} điều chỉnh = {total}.",
         "takenNone": "Không có ngày nghỉ nào đã dùng từ {start} đến {asOf}.",
         "takenLeave": "Nghỉ phép đã duyệt và đã dùng từ {start} đến {asOf}: {days}.",
@@ -4360,7 +4388,7 @@
         "eligibleViaDefault": "Bảng định mức: {table}. Bảng này áp dụng vì là bảng mặc định của loại nghỉ phép này; không có chế độ phúc lợi nào khớp với bạn.",
         "joinMonthsRemaining": "Bạn vào làm ngày {hiredOn}, trong năm nghỉ phép này: Nghỉ phép năm tính số tháng còn lại trong năm bạn vào làm, kể cả tháng bạn vào làm.",
         "joinFull": "Bạn vào làm ngày {hiredOn}, trong năm nghỉ phép này: loại nghỉ phép này được cấp đủ trong năm bạn vào làm.",
-        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {tự động tính lại sau khi quy tắc nghỉ phép thay đổi, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} profile_recalc {tự động tính lại định mức, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} a2c_recalc {điều chỉnh Ngày vào làm đến năm dương lịch} ineligible_grant_reversal {hoàn lại khoản cấp mà bạn không đủ điều kiện nhận} other {điều chỉnh tự động}}",
+        "adjSystemItem": "{date}: {days} — {kind, select, policy_recalc {tự động tính lại sau khi quy tắc nghỉ phép thay đổi, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} profile_recalc {tự động tính lại định mức, đã được thay thế bởi điều chỉnh Ngày vào làm đến năm dương lịch} a2c_recalc {điều chỉnh Ngày vào làm đến năm dương lịch} ineligible_grant_reversal {hoàn lại khoản cấp mà bạn không đủ điều kiện nhận} event_quota {ghi có hạn mức theo sự kiện / trọn đời cho kỳ nghỉ sự kiện đã duyệt} other {điều chỉnh tự động}}",
         "entitlementProrated": "Bạn vào làm giữa năm nghỉ phép, nên quyền lợi {annual} ngày được chia theo tỷ lệ: {eligibleDays} ngày đủ điều kiện trên {yearDays} ngày cho ra {unrounded} ngày."
       }
     },
@@ -9775,7 +9803,7 @@
       "traceSkbbkNotSubject": "Không thuộc diện SKBBK",
       "traceSkbbkNotInRuleset": "SKBBK chưa có hiệu lực cho tháng lương này",
       "traceEisAge60": "EIS dừng ở tuổi 60",
-      "traceEisNonCitizen": "EIS không áp dụng cho người không phải công dân",
+      "traceEisNonCitizen": "EIS không áp dụng cho người lao động không phải người Malaysia",
       "traceEisCategoryNone": "Loại EIS được đặt là Không",
       "traceEisNotEligible": "Không đủ điều kiện EIS",
       "traceRunKind": "Kỳ chạy lương",
@@ -9789,7 +9817,13 @@
       "traceEarlierUnstamped": "Một kỳ trước trong tháng đã được xử lý trước khi phép tính chi tiết được lưu, nên toàn bộ khoản trả bổ sung của kỳ đó được tính. Hãy xử lý lại kỳ đó để áp dụng thiết lập khoản lương của nó.",
       "traceThisRunEmployee": "Số tiền của nhân viên trên phiếu lương này",
       "traceThisRunEmployer": "Số tiền của chủ lao động trên phiếu lương này",
-      "traceEarlierFromItemLines": "Một kỳ trước trong tháng đã được xử lý trước khi phép tính chi tiết được lưu. Lương EPF của kỳ đó được đọc từ thiết lập khoản lương đã lưu trên phiếu lương đó."
+      "traceEarlierFromItemLines": "Một kỳ trước trong tháng đã được xử lý trước khi phép tính chi tiết được lưu. Lương EPF của kỳ đó được đọc từ thiết lập khoản lương đã lưu trên phiếu lương đó.",
+      "traceResidencyMalaysian": "Người Malaysia",
+      "traceResidencyForeign": "Không phải người Malaysia",
+      "traceResidencyBasis": "Tình trạng SOCSO và EIS theo",
+      "traceResidencyBasisNationality": "Quốc tịch",
+      "traceResidencyBasisBlank": "Chưa ghi Quốc tịch, tính như người Malaysia",
+      "traceResidencyBasisPrTick": "Đã đánh dấu Thường trú nhân Malaysia"
     },
     "tp3Import": {
       "downloadTemplate": "Tải mẫu",
@@ -12344,16 +12378,31 @@
         "details": "Chi tiết",
         "earning": "Phương thức tích lũy",
         "carry": "Chính sách chuyển tiếp",
-        "yearTypeLabel": "Loại năm nghỉ phép",
-        "yearTypeCompanyDefault": "Mặc định [[legalEntity.oneLower]] (theo chu kỳ nghỉ phép của [[legalEntity.oneLower]])",
-        "yearTypeA2a": "Ngày vào làm đến ngày vào làm",
+        "yearTypeLabel": "Chu kỳ nghỉ phép",
+        "yearTypeCompanyDefault": "Mặc định [[legalEntity.oneLower]]",
+        "yearTypeCompanyDefaultHelp": "Theo chu kỳ nghỉ phép của [[legalEntity.oneLower]].",
+        "yearTypeA2a": "Năm theo ngày vào làm",
+        "yearTypeA2aHelp": "Từ ngày nhân viên vào làm đến ngày trước ngày kỷ niệm vào làm tiếp theo.",
         "yearTypeA2c": "Ngày vào làm đến năm dương lịch",
-        "yearTypeC2c": "Năm dương lịch đến năm dương lịch",
+        "yearTypeA2cHelp": "Từ ngày nhân viên vào làm đến 31 tháng 12 cùng năm.",
+        "yearTypeEvent": "Hạn mức theo sự kiện / trọn đời",
+        "yearTypeEventHelp": "Không có năm nghỉ phép. Ngày nghỉ được cấp theo từng sự kiện (kết hôn, tang lễ): tối đa số ngày mỗi sự kiện, và tùy chọn giới hạn số sự kiện và số ngày trong suốt thời gian làm việc của nhân viên. Nhân viên nhập ngày diễn ra sự kiện khi nộp đơn. Không áp dụng cho nghỉ phép năm, nghỉ thai sản hoặc nghỉ chăm vợ sinh, vốn do quy định pháp luật quyết định số ngày.",
+        "eventDaysPerEvent": "Số ngày mỗi sự kiện",
+        "eventMaxEvents": "Số sự kiện tối đa",
+        "eventMaxTotalDays": "Số ngày tối đa trong thời gian làm việc",
+        "eventNoLimit": "Không giới hạn",
+        "eventQuotaHelp": "Để trống một giới hạn nếu không giới hạn. Mọi đơn ghi cùng ngày sự kiện dùng chung số ngày của sự kiện đó; đơn bị từ chối hoặc bị hủy sẽ hoàn lại số ngày.",
+        "yearTypeC2c": "Năm dương lịch",
+        "yearTypeC2cHelp": "Từ 1 tháng 1 đến 31 tháng 12.",
         "yearTypeHelp": "Các loại chưa chọn sẽ theo chu kỳ nghỉ phép đã lưu của [[legalEntity.oneLower]]; chọn một giá trị chỉ ghi đè chu kỳ đó cho loại này.",
+        "yearTypeOptionsLabel": "Ý nghĩa của từng chu kỳ nghỉ phép",
         "earningMethodLabel": "Phương thức tích lũy",
-        "earningNone": "None",
-        "earningByMonth": "Monthly Accrual",
-        "earningMappingHelp": "Three methods, each doing something different. None hands the entitlement over up front — for Annual Leave a mid-year joiner is still credited only the months remaining in their hire year, and Sick and Hospitalisation leave are credited in full whatever month someone joins. Monthly Accrual earns one twelfth each month, credited on the day you choose. Daily Accrual earns the annual entitlement in daily slices across the leave year, then applies the leave type's rounding rule.",
+        "earningNone": "Toàn bộ quyền lợi (cấp trước)",
+        "earningNoneHelp": "Toàn bộ số ngày được hưởng được cấp vào đầu chu kỳ nghỉ phép.",
+        "earningByMonth": "Tích lũy theo tháng",
+        "earningByMonthHelp": "Mỗi tháng tích lũy một phần mười hai số ngày được hưởng, vào ngày ghi có bạn chọn.",
+        "earningMappingHelp": "Toàn bộ quyền lợi (cấp trước) cấp số ngày được hưởng vào đầu chu kỳ nghỉ phép — với Nghỉ phép năm, nhân viên vào làm giữa năm vẫn chỉ được ghi có số tháng còn lại trong năm vào làm, còn Nghỉ ốm và Nghỉ nằm viện được ghi có đầy đủ dù vào làm tháng nào. Tích lũy theo tháng tích lũy một phần mười hai mỗi tháng, ghi có vào ngày bạn chọn. Tích lũy theo ngày chia số ngày được hưởng hằng năm thành từng phần theo ngày trong suốt năm nghỉ phép, sau đó áp dụng quy tắc làm tròn của loại nghỉ phép. Tích lũy theo năm ghi có số ngày được hưởng của năm vào mỗi ngày kỷ niệm vào làm, khi đã hoàn thành một năm làm việc đầy đủ — không ghi có gì trước ngày kỷ niệm đầu tiên.",
+        "earningOptionsLabel": "Ý nghĩa của từng phương thức tích lũy",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the company or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
         "roundingMethodLabel": "Phương thức làm tròn",
         "roundingNone": "Không làm tròn (giữ nguyên giá trị đã tính)",
@@ -12366,7 +12415,7 @@
         "carryStepHelp": "Cửa trước dẫn tới thiết lập chuyển tiếp của chính sách quyền lợi đang hiệu lực — điều khiển theo từng chính sách trong mục Điều kiện vẫn là nguồn dữ liệu gốc.",
         "carryAnnualOnly": "Chuyển tiếp chỉ áp dụng cho Nghỉ phép năm — số dư của loại này không được chuyển sang năm sau.",
         "frontDoorScopeLabel": "Áp dụng cho chính sách",
-        "yearType": "Loại năm nghỉ phép",
+        "yearType": "Chu kỳ nghỉ phép",
         "yearTypeStepHelp": "Hãy chọn chu kỳ nghỉ phép trước. Các bước Phương thức tích lũy và Làm tròn tiếp theo quyết định cách ghi có phép trong chu kỳ đó.",
         "roundingWorkedExample": "Với quy tắc này, {raw} ngày tính được sẽ được ghi có là {rounded} ngày.",
         "carryPercent": "Phần trăm từ số dư còn lại",
@@ -12385,10 +12434,13 @@
         "roundingBandOverlap": "{from} đến {to} chồng lấn với {otherFrom} đến {otherTo}. Hai khoảng không được cùng áp dụng cho một số, và mỗi khoảng bao gồm cả giá trị Từ và giá trị Đến.",
         "roundingBandDuplicate": "Khoảng {from} đến {to} được nhập hai lần. Hãy xóa dòng trùng lặp.",
         "roundingBandGap": "Không có dòng nào áp dụng cho {from} đến {to}. Giá trị đã tính có phần thập phân rơi vào khoảng đó sẽ giữ nguyên giá trị chính xác.",
-        "earningDaily": "Daily Accrual",
+        "earningDaily": "Tích lũy theo ngày",
+        "earningDailyHelp": "Tích lũy từng ngày: số ngày được hưởng × số ngày đã làm ÷ số ngày trong năm nghỉ phép. 16 ngày sau 180 ngày = 7,89 ngày.",
+        "earningYearly": "Tích lũy theo năm",
+        "earningYearlyHelp": "Số ngày được hưởng của năm được ghi có sau mỗi năm làm việc đầy đủ, vào ngày kỷ niệm vào làm.",
         "earningNotConfigured": "Not configured",
         "earningNotConfiguredNote": "This leave type is not configured. It grants nothing and earns nothing — for existing employees, for new joiners, and when anything else triggers a recalculation — until you choose an earning method and save. Saving one then credits everyone on this type the full amount owed, in one upward correction.",
-        "earningLegacyMethodNote": "This leave type stores an earning method that is no longer offered. It is shown here read-only and is kept exactly as it is when you save; the calculation still honours it. Choose one of the three current methods to replace it.",
+        "earningLegacyMethodNote": "This leave type stores an earning method that is no longer offered. It is shown here read-only and is kept exactly as it is when you save; the calculation still honours it. Choose one of the current methods to replace it.",
         "accrualDayLabel": "Day of month",
         "accrualDayHelp": "Leave is credited on this day of each month. In a month shorter than the day you pick, it is credited on that month's last day — so 31 credits on 28 February, and on 29 February in a leap year. No month is ever skipped.",
         "dailyRoundingWarning": "Daily Accrual applies your rounding rule to the running total, not to each day's slice, so a rule that rounds a decimal upward will credit a whole day from the employee's very first day. No rounding is the recommended pairing with Daily Accrual.",
@@ -12398,9 +12450,9 @@
         "annualLeaveSwitchOtherHelp": "Nghỉ phép năm của bạn là {names}.",
         "annualLeaveSwitchByCodeHelp": "Loại nghỉ phép này được nhận diện là Nghỉ phép năm qua mã của nó, nên Tích lũy áp dụng cho nó.",
         "annualLeaveSwitchOtherRoleHelp": "Loại nghỉ phép này đã được ghi nhận là một loại nghỉ khác, nên không thể là Nghỉ phép năm của bạn.",
-        "annualLeaveSwitchHeldHelp": "Để tắt mục này, trước tiên hãy đổi phương thức tích lũy thành {none} — chỉ Nghỉ phép năm mới dùng được {monthly} hoặc {daily}.",
+        "annualLeaveSwitchHeldHelp": "Để tắt mục này, trước tiên hãy đổi phương thức tích lũy thành {none} — chỉ Nghỉ phép năm mới dùng được {monthly}, {daily} hoặc {yearly}.",
         "earningEntitlementBasedNote": "{type} được cấp theo quyền lợi. Chỉ Nghỉ phép năm mới có thể được hưởng qua Tích lũy.",
-        "earningStrandedNote": "{type} vẫn được đặt để hưởng ngày nghỉ qua Tích lũy, nhưng Tích lũy chỉ áp dụng cho Nghỉ phép năm, nên không lần chạy nào cộng thêm ngày cho loại này. Thiết lập được giữ nguyên khi bạn lưu. Để khắc phục, hãy đổi phương thức tích lũy thành {none} (cấp trước một lần).",
+        "earningStrandedNote": "{type} vẫn được đặt để hưởng ngày nghỉ qua Tích lũy, nhưng Tích lũy chỉ áp dụng cho Nghỉ phép năm, nên không lần chạy nào cộng thêm ngày cho loại này. Thiết lập được giữ nguyên khi bạn lưu. Để khắc phục, hãy đổi phương thức tích lũy thành {none}.",
         "entitlementRoundingMethodLabel": "Làm tròn quyền lợi",
         "entitlementRoundingHelp": "Áp dụng cho cột Quyền lợi sau khi chia theo tỷ lệ, với nhân viên vào làm giữa năm nghỉ phép. Không ảnh hưởng đến Đã tích lũy đến nay, vốn giữ cách làm tròn riêng ở trên."
       },
@@ -12968,6 +13020,7 @@
       },
       "methodEarnedDaily": "Earned daily",
       "earnedMethodDaily": "Daily accrual",
+      "earnedMethodYearly": "Tích lũy hàng năm",
       "generateTitle": "Tạo quyền lợi",
       "generateHelp": "Tạo quyền lợi nghỉ phép cho một năm theo năm bước: chọn loại nghỉ và năm, xem cách lần chạy hoạt động, chọn nhân viên áp dụng, đọc kết quả kiểm tra, rồi xử lý. Không có gì được ghi cho đến khi bạn nhấn Tạo ở bước cuối.",
       "generateButton": "Tạo",
@@ -13132,7 +13185,7 @@
           "leave_generation": "Đang tạo quyền lợi nghỉ phép",
           "leave_accrual": "Đang chạy tích lũy ngày nghỉ",
           "leave_recalc": "Đang tính lại số dư nghỉ phép",
-          "leave_a2c": "Đang áp dụng loại năm nghỉ phép cho số dư"
+          "leave_a2c": "Đang áp dụng chu kỳ nghỉ phép cho số dư"
         },
         "progressCount": "Đã xử lý {done} trên {total} nhân viên",
         "backgroundHelp": "Quá trình này chạy trong nền. Bạn có thể rời trang này và quay lại sau.",
@@ -20324,7 +20377,8 @@
       "batchSwing": "Toàn kỳ biến động mạnh",
       "socsoEntryDateEstimated": "Loại SOCSO theo ngày PERKESO ước tính",
       "socsoEntryAgeUnknown": "Không rõ tuổi tham gia PERKESO của lao động nước ngoài",
-      "citizenshipNationalityMismatch": "Quốc tịch và tình trạng công dân không khớp"
+      "citizenshipNationalityMismatch": "Quốc tịch và tình trạng công dân không khớp",
+      "nationalityNotRecorded": "Chưa ghi Quốc tịch"
     },
     "action": {
       "negativeNet": "Hãy rà soát các khoản khấu trừ — lương thực nhận không thể âm.",
@@ -20346,7 +20400,8 @@
       "hypothesisStatutoryCategoryDoubt": "Các khoản đóng góp theo luật chiếm tỷ trọng rất khác so với đồng nghiệp trong lương của người này. Kiểm tra nhóm đóng góp trên hồ sơ.",
       "socsoEntryDateEstimated": "Thêm ngày họ đăng ký PERKESO lần đầu vào thông tin SOCSO & EIS, hoặc đánh dấu là dự kiến.",
       "socsoEntryAgeUnknown": "Thêm ngày sinh để xác định loại SOCSO, sau đó xử lý lại bảng lương.",
-      "citizenshipNationalityMismatch": "Kiểm tra quốc tịch và tình trạng công dân EPF của họ, sửa thông tin sai, sau đó xử lý lại bảng lương."
+      "citizenshipNationalityMismatch": "Kiểm tra quốc tịch và tình trạng công dân EPF của họ: EPF theo tình trạng công dân, còn SOCSO và EIS theo quốc tịch. Sửa thông tin sai, sau đó xử lý lại bảng lương.",
+      "nationalityNotRecorded": "Thêm Quốc tịch của họ trong Hồ sơ: SOCSO và EIS đã được tính như cho người Malaysia, nhưng tình trạng công dân EPF của họ cho thấy khác. Sau đó xử lý lại bảng lương."
     },
     "closeBlockedByAnomalies": "Không thể chốt kỳ lương này khi còn {count} nhân viên bị chặn. Hãy mở Ngoại lệ bảng lương để xử lý.",
     "closeBlockedBySwing": "Tổng lương kỳ này biến động {movement}% so với kỳ trước, vượt giới hạn {threshold}%. Hãy xác nhận kỳ lương, hoặc nâng giới hạn cho [[legalEntity.oneLower]] này.",
@@ -43631,15 +43686,15 @@
       },
       "leaveYearType": {
         "completed": {
-          "title": "Đã áp dụng loại năm nghỉ phép",
-          "body": "Số liệu nghỉ phép của nhân viên năm đầu giờ đã theo loại năm nghỉ phép đã lưu."
+          "title": "Đã áp dụng chu kỳ nghỉ phép",
+          "body": "Số liệu nghỉ phép của nhân viên năm đầu giờ đã theo chu kỳ nghỉ phép đã lưu."
         },
         "failed": {
-          "title": "Chưa áp dụng loại năm nghỉ phép cho số dư",
-          "body": "Không có số liệu nghỉ phép nào bị thay đổi. Hãy lưu lại loại năm nghỉ phép để thử lại."
+          "title": "Chưa áp dụng chu kỳ nghỉ phép cho số dư",
+          "body": "Không có số liệu nghỉ phép nào bị thay đổi. Hãy lưu lại chu kỳ nghỉ phép để thử lại."
         },
         "cancelled": {
-          "title": "Đã hủy việc điều chỉnh loại năm nghỉ phép",
+          "title": "Đã hủy việc điều chỉnh chu kỳ nghỉ phép",
           "body": "Không có số liệu nghỉ phép nào bị thay đổi."
         }
       },

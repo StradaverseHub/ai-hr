@@ -49,8 +49,9 @@ describe('§1 the engine facts the editor is decided on', () => {
     expect([...STANDING_LEAVE_CODES]).toEqual(['ANNUAL', 'SICK', 'HOSPITALIZATION']);
   });
 
-  it('the earned family is three methods, and the legacy one is still in it', () => {
-    expect([...EARNED_METHODS]).toEqual(['earned_monthly', 'earned_quarterly', 'earned_daily']);
+  // 2e1666ba Part 2: Yearly Accrual ('earned_yearly') is the fourth member.
+  it('the earned family is four methods, and the legacy one is still in it', () => {
+    expect([...EARNED_METHODS]).toEqual(['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly']);
     // The dropdown no longer offers quarterly; a row that still stores it renders on the read-only branch,
     // and on a type that is not Annual Leave it is just as stranded. The dom file pins that it says so.
     expect(isEarnedMethod('earned_quarterly')).toBe(true);
@@ -121,6 +122,7 @@ describe('§2 the screen derives the facts — it does not restate them', () => 
     );
     expect(form).toContain('<option value="monthly" disabled={!annualOn}>');
     expect(form).toContain('<option value="daily" disabled={!annualOn}>');
+    expect(form).toContain('<option value="yearly" disabled={!annualOn}>'); // 2e1666ba Part 2
     // The None choice is never disabled — it is what every other leave type is offered.
     expect(form).toContain('<option value="none">');
     expect(form).toContain('<input type="hidden" name="annualLeaveRendered" value="1" />');
@@ -203,7 +205,8 @@ describe('§4 the catalogue keys', () => {
       expect(sub.earningStrandedNote, `${loc}: lost {type}`).toContain('{type}');
       // The option is named through its own label, so the note and the dropdown cannot disagree.
       expect(sub.earningStrandedNote, `${loc}: lost {none}`).toContain('{none}');
-      for (const p of ['{none}', '{monthly}', '{daily}']) {
+      // 2e1666ba Part 2 — and {yearly}, Yearly Accrual being the third earned choice the switch holds.
+      for (const p of ['{none}', '{monthly}', '{daily}', '{yearly}']) {
         expect(sub.annualLeaveSwitchHeldHelp, `${loc}: lost ${p}`).toContain(p);
       }
     }

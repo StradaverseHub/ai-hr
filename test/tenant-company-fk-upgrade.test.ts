@@ -457,6 +457,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // 15 Dec 2026 (AI-native rebuild S7, provisional 9540, renumbered from 9530) — the run's goal, Today, ended-mandate triggers and agent_skill_planning.
  // The goal's key is (tenant_id, run_id) to the run, and the one-active-mandate index is not a key, so no company/tenant key changes.
  {idx:12940,version:'7',when:1795495009540,tag:'9540_ai_agent_skill_runs',breakpoints:true},
+ // 15 Dec 2026 (f9b437f4 revision 3) — "Malaysian Permanent Resident" for SOCSO and EIS (one defaulted boolean, its backfill, the ESS insert baseline). No company or tenant key.
+ {idx:12980,version:'7',when:1795495009580,tag:'9580_socso_eis_permanent_resident',breakpoints:true},
+ // 15 Dec 2026 (2e1666ba Part 3) — Event / Lifetime Quota leave cycle (override CHECK widened, three nullable quota columns, a nullable request event date). No company or tenant key.
+ {idx:13000,version:'7',when:1795495009600,tag:'9600_leave_event_quota',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
