@@ -202,13 +202,17 @@ describe('dated import rows land on the period their date falls in',()=>{
 
  it('information correction: the Effective Date picks the period',async()=>{
   const k=await kept();
-  const book=XLSX.utils.book_new();
-  const rows=[day(-100),day(-2)].map(effective=>({'Company Code':'ACME','Employee ID':k.code,'Employment Type':'part_time','Correction Reason':'Fictional correction','Effective Date':effective}));
-  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([[...INFORMATION_HEADERS_V3],...rows.map(r=>INFORMATION_HEADERS_V3.map(h=>(r as Record<string,string>)[h]??''))]),'Corrections');
-  const preview=await previewInformationUpload(ctx(),{name:'periods.xlsx',content:XLSX.write(book,{type:'buffer',bookType:'xlsx'}) as Buffer,operationKey:randomUUID()});
-  const [earlier,recent]=preview.plan.rows;
+  // One row per file: the workbook refuses an Employee ID twice in one file before any period is chosen.
+  const upload=async(effective:string)=>{
+   const book=XLSX.utils.book_new();
+   const values:Record<string,string>={'Company Code':'ACME','Employee ID':k.code,'Employment Type':'part_time','Correction Reason':'Fictional correction','Effective Date':effective};
+   XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([[...INFORMATION_HEADERS_V3],INFORMATION_HEADERS_V3.map(h=>values[h]??'')]),'Corrections');
+   return (await previewInformationUpload(ctx(),{name:'periods.xlsx',content:XLSX.write(book,{type:'buffer',bookType:'xlsx'}) as Buffer,operationKey:randomUUID()})).plan.rows[0];
+  };
+  const recent=await upload(day(-2));
   expect(recent.errors).toEqual([]);
   expect(recent.preview?.employmentId).toBe(k.current);
+  const earlier=await upload(day(-100));
   expect(earlier.errors.filter(e=>/unknown or ambiguous/.test(e))).toEqual([]);
   if(earlier.preview)expect(earlier.preview.employmentId).toBe(k.old);
  });

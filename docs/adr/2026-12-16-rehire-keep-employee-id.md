@@ -76,20 +76,28 @@ every place that turns an Employee ID into an employment has to choose a period,
 `ADD CONSTRAINT ... EXCLUDE` and `DROP INDEX` take ACCESS EXCLUSIVE on `employment`, which almost every page reads. An
 exclusion constraint cannot be built CONCURRENTLY or attached from a prebuilt index, and drizzle-kit applies a release's
 migrations in one transaction, so the lock is held from the gist build until that transaction commits. The migration
-puts the swap last, after the function changes, and 9690 is the highest number reserved, so only the build itself (and
-the btree build, under the same lock) runs under it, plus the commit of the whole migration transaction.
+puts these statements last, after the function changes, and 9690 is the highest number reserved. The btree build runs
+just before them under SHARE (writes wait, reads continue); the gist build is the work done under ACCESS EXCLUSIVE.
 
-Measured by `test/employee-code-one-person-migration.test.ts` on the CI PostgreSQL (one tenant of 30,000 employments
-with 500 shared IDs, plus a second tenant): btree build MEASURED_BTREE ms and exclusion (gist) build MEASURED_GIST ms
-(Actions run MEASURED_RUN). Staging held 3,029 employments on 16 December 2026, an order of magnitude fewer. The
-production row count has not been read for this change. `lock_timeout` 5 s bounds the WAIT for the lock: a long
-transaction already holding `employment` makes the migration fail and roll back whole, rather than queueing every
-reader behind it.
+Measured by `test/employee-code-one-person-migration.test.ts` on the CI PostgreSQL (Actions run 49800791351, 16
+December 2026; one tenant of 30,000 employments with 500 shared IDs, plus a second tenant of 500: 30,500 rows): btree
+build 54 ms, exclusion (gist) build 1,705 ms. The gist build is roughly proportional to the row count, so staging's
+3,029 employments (16 December 2026) would hold the lock for about 0.2 s. The production row count has not been read
+for this change. With the constraint in place an Employee ID lookup was planned on the gist index
+(`employment_employee_code_person_ex`), not a sequential scan; the btree index stays as the cheaper equality path for
+the planner to choose. `lock_timeout` 5 s bounds the WAIT for the lock: a long transaction already holding `employment`
+makes the migration fail and roll back whole, rather than queueing every reader behind it.
 
-Therefore: at the measured scale the lock is held well under a second and the release can go through the ordinary
-staging window; a release that combines 9690 with other migrations holds the lock until all of them commit, so 9690
-should not share a release with a slow migration. Before production, read the installation's employment count and
-re-measure if it is far above 30,000; if the build were to exceed a few seconds, plan the release for a quiet window.
+Therefore the lock is short at staging scale but NOT negligible at larger scale: about 1.7 s per 30,000 employments,
+during which every request that reads `employment` waits (no error, a pause), plus whatever the rest of the release's
+migration transaction takes after it. Release guidance:
+
+- staging: the ordinary staging window is enough;
+- production: read the installation's employment count before scheduling. Up to about 10,000 employments (well under a
+  second) the ordinary release is acceptable; above that, plan the release for a quiet window and expect a pause of
+  roughly 1.7 s per 30,000 rows;
+- do not combine 9690 in one release with a slow migration: the lock is held until the whole migration transaction
+  commits.
 
 ## Consequences and limits
 

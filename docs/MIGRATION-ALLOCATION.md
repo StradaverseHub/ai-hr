@@ -22,8 +22,10 @@ Employee ID maintenance (all claim without a person: unchanged) and the void wri
 5695, setting NULL). No new table, column, policy or grant. Locks: `lock_timeout` 5s; `CREATE INDEX` takes SHARE and
 `ADD CONSTRAINT ... EXCLUDE` / `DROP INDEX` take ACCESS EXCLUSIVE on `employment`, held until the release's migration
 transaction commits (an exclusion constraint cannot be built CONCURRENTLY); these are the migration's last statements.
-Measured build time and release guidance: ADR `docs/adr/2026-12-16-rehire-keep-employee-id.md`, "Release". Do not
-combine 9690 with a slow migration in one release. This entry carries no deployment authority.
+Measured on CI (run 49800791351): exclusion (gist) build 1,705 ms on 30,500 employments, btree 54 ms; about 0.2 s at
+staging's 3,029. NOT negligible at scale: read the production employment count first and, above about 10,000, plan the
+release for a quiet window (ADR `docs/adr/2026-12-16-rehire-keep-employee-id.md`, "Release"). Do not combine 9690 with
+a slow migration in one release. This entry carries no deployment authority.
 
 # Leave: one rounding setting, Entitlement rounding (board a76bbe93), 16 December 2026
 
