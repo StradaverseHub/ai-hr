@@ -15,7 +15,7 @@ import {appendEvent,actorOf} from '../db/events';
 import {EMPLOYMENT_TEST_RECORD_EVENT,lockMovementImportReferenceAdmissionTx} from './movement-import-admission';
 import {movementImportRulesTx,recheckMovementManagerEvidenceTx,type MovementManagerEvidence} from './movement-import-rules';
 import {and,asc,eq,getTableName,gt,inArray,isNull,lte,ne,or,sql} from 'drizzle-orm';
-import {chooseEmployeeCodePeriod,employeeCodePeriodColumns,periodFactsOf} from './employee-code-subject';
+import {chooseEmployeeCodePeriod,EmployeeCodeIndex,employeeCodePeriodColumns,periodFactsOf} from './employee-code-subject';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {assignment,businessUnit,company,compensation,department,domainEvent,employment,jobGrade,location,person,position,profileOption,reportingLine,terminationReason} from '../db/schema';
 import {isAdmin} from '../lib/authz-model';
@@ -423,24 +423,34 @@ export async function movementImportCompaniesTx(tx:Tx,ctx:SessionContext):Promis
 /**
  * Board 0fa3eb53 — THE one place an Employee ID alone (a version 5 "New events" row) becomes an employment's company:
  * one bounded read of the employments with these codes in the companies the actor may import movements for
- * (`companyIds`, already narrowed to administered companies by movementImportCompaniesTx: no per-row access call). A code with no such
- * employment is `employee_company_unknown`; a code whose employments are in more than one company is
- * `employee_company_ambiguous` and the Correct existing events template, which names the Company ID, is the way
- * through. It counts COMPANIES, not employments: this only answers "which company", and subjectTx then decides which
- * employment in that company the rows belong to. Today an Employee ID is unique in the tenant, so the two counts agree;
- * once one person may keep an Employee ID across periods (board a1412a3d, migration 9690: Rehired, Keep existing
- * Employee ID), counting employments would refuse every such rehired employee in a New events file. Kept in this single
- * function so it can be pointed at the shared employee-code resolver (board a1412a3d) without touching its callers.
+ * (`companyIds`, already narrowed to administered companies by movementImportCompaniesTx: no per-row access call),
+ * resolved through the shared Employee ID resolver (board a1412a3d, core/employee-code-subject.ts). `days` holds each
+ * code's effective dates in the file; each date names one period of the code (the rule subjectTx applies), and the
+ * company is that period's company. So a returning employee who kept the Employee ID (migration 9690: Rehired, Keep
+ * existing Employee ID) is found in the company of the period the rows fall in, even when the two periods are in
+ * different companies. A code with no such employment is `employee_company_unknown`; a code whose dates name two
+ * people, no single period, or periods in more than one company is `employee_company_ambiguous`, never guessed, and
+ * the Correct existing events template, which names the Company ID, is the way through. This only answers "which
+ * company": subjectTx then chooses the period in that company and refuses rows that span two periods.
  */
-async function employeeCodeCompaniesTx(tx:Tx,ctx:SessionContext,codes:string[],companyIds:string[]):Promise<Map<string,{companyId:string}|{error:'employee_company_unknown'|'employee_company_ambiguous'}>>{
+async function employeeCodeCompaniesTx(tx:Tx,ctx:SessionContext,days:ReadonlyMap<string,readonly string[]>,companyIds:string[]):Promise<Map<string,{companyId:string}|{error:'employee_company_unknown'|'employee_company_ambiguous'}>>{
  const result=new Map<string,{companyId:string}|{error:'employee_company_unknown'|'employee_company_ambiguous'}>();
+ const codes=[...days.keys()];
  if(!codes.length)return result;
- // One row per code (at most 50 codes, the file limit), whatever the number of employments behind it.
- const rows=companyIds.length?await tx.select({code:employment.employeeCode,count:sql<number>`count(distinct ${employment.companyId})::int`,companyId:sql<string>`min(${employment.companyId}::text)`}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),inArray(employment.employeeCode,codes),anyUuid(employment.companyId,companyIds))).groupBy(employment.employeeCode).limit(codes.length):[];
- const byCode=new Map(rows.map(row=>[row.code,row]));
+ // One statement for the whole file (at most 50 codes, the file limit), every period of each code with its facts. A
+ // code is one person (9690) and a person has few periods; the cap is subjectTx's 50 per code, and a read that
+ // reaches it refuses every code rather than resolve among a truncated list.
+ const cap=codes.length*50;
+ const rows=companyIds.length?await tx.select({id:employment.id,personId:employment.personId,code:employment.employeeCode,companyId:employment.companyId,...employeeCodePeriodColumns()}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),inArray(employment.employeeCode,codes),anyUuid(employment.companyId,companyIds))).orderBy(asc(employment.id)).limit(cap+1):[];
+ const periods=new EmployeeCodeIndex(rows.length>cap?[]:rows,row=>row.code,periodFactsOf);
  for(const code of codes){
-  const found=byCode.get(code);
-  result.set(code,found?.count===1?{companyId:found.companyId}:{error:found?'employee_company_ambiguous':'employee_company_unknown'});
+  if(rows.length>cap){result.set(code,{error:'employee_company_ambiguous'});continue;}
+  if(!periods.has(code)){result.set(code,{error:'employee_company_unknown'});continue;}
+  const dates:readonly (string|null)[]=days.get(code)?.length?days.get(code)!:[null];
+  const chosen=dates.map(asOf=>periods.resolve(code,asOf));
+  const companies=new Set(chosen.map(pick=>pick&&pick!=='ambiguous'?pick.companyId:null));
+  const [only]=companies;
+  result.set(code,companies.size===1&&only?{companyId:only}:{error:'employee_company_ambiguous'});
  }
  return result;
 }
@@ -450,7 +460,9 @@ async function employeeCodeCompaniesTx(tx:Tx,ctx:SessionContext,codes:string[],c
 async function resolveRecordCompanies(ctx:SessionContext,records:MovementImportRecord[]){
  const names=new Map<string,string>();
  if(!records.some(r=>r.companyCode!==undefined))return{records,names};
- const derive=[...new Set(records.filter(r=>r.companyFromEmployee).map(r=>r.employeeCode))];
+ // Each New events employee's effective dates, so the resolver names the period, and so the company, the rows fall in.
+ const derive=new Map<string,string[]>();
+ for(const r of records)if(r.companyFromEmployee){const list=derive.get(r.employeeCode)??[];const asOf=recordDay(r);if(!list.includes(asOf))list.push(asOf);derive.set(r.employeeCode,list);}
  const {companies,byCode}=await withTenant(ctx,async tx=>{await limits(tx);const companies=await movementImportCompaniesTx(tx,ctx);return{companies,byCode:await employeeCodeCompaniesTx(tx,ctx,derive,companies.map(c=>c.id))};});
  for(const c of companies)names.set(c.id,`${allocationCompanyCode(c)} · ${c.name}`);
  return{names,records:records.map(record=>{
