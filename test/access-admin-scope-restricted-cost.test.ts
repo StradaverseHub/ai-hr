@@ -28,7 +28,8 @@
  *    previous bodies through the same caller, for the company administrator.
  * Negative control: 9660's bodies (one-call SQL bodies over PL/pgSQL workers, the served path's entry on every pair,
  * the owner policies through app.acting_as_owner()), restored in a rolled-back transaction from 9660's own source
- * (md5-pinned), break the step-off bound for both personas and are no cheaper than the previous bodies served.
+ * (md5-pinned). Their timing is logged; the assertion is their call path, counted (one PL/pgSQL worker call per row,
+ * the served path entered and the policy function called with the step off), against 10010's (none of these).
  * COST_RESTRICTED_10010 prints every figure. Fictional data only. */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createHash,randomUUID} from 'node:crypto';
@@ -67,7 +68,13 @@ function body9660(fn:'is_admin_for'|'can_admin_payroll_for'){
 type Persona={name:'group administrator'|'company administrator';roles:string;grants:string;repeat:number};
 type Figures={first:number;second:number};
 type Touches={first:number;later:number;unkeptLater:number;unkeptFirst:number};
-type Phase={variants:Record<string,Record<Persona['name'],Figures>>;pair:{walk:number;first:number;second:number};installed:string;touches?:Touches};
+/** One statement's call path, counted (track_functions, pg_stat_xact_user_tables): calls of the functions named, and
+ * scans of the serve decision's tables, per persona, the memo emptied first. */
+type Path={calls:Record<string,number>;servingScans:number};
+type Phase={variants:Record<string,Record<Persona['name'],Figures>>;pair:{walk:number;first:number;second:number};installed:string;touches?:Touches;path:Record<string,Record<Persona['name'],Path>>};
+/** Functions whose calls show what a statement pays for the step: the served path's entry, the policy function, 9660's
+ * PL/pgSQL workers (as copied below). */
+const PATH_FUNCTIONS=['admin_scope_descendant','acting_as_owner','cost9660_worker_is_admin_for','cost9660_worker_can_admin_payroll_for'];
 /** The walk's relations: a memo hit reads none of them. */
 const WALK_RELATIONS=['company','company_organisation_mapping','company_organisation_run'];
 /** Scans of the walk's relations so far in this transaction (pg_stat_xact_user_tables: sequential and index scans). */
@@ -132,7 +139,7 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
    return (rows[0] as unknown as {'QUERY PLAN':[{'Execution Time':number}]})['QUERY PLAN'][0]['Execution Time'];
   };
   const names=Object.keys(variants);
-  const out:Phase['variants']=Object.fromEntries(names.map(n=>[n,{}]));
+  const out=Object.fromEntries(names.map(n=>[n,{}])) as Phase['variants'];
   for(const p of personas){
    await tx`select set_config('app.roles',${p.roles},true),set_config('app.grants',${p.grants},true)`;
    const t:Record<string,{first:number[];second:number[]}>=Object.fromEntries(names.map(n=>[n,{first:[],second:[]}]));
@@ -187,7 +194,29 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
    expect(unkept.first).toBeGreaterThan(kept.first);
    touches={first:kept.first,later:kept.later,unkeptLater:unkept.later,unkeptFirst:unkept.first};
   }
-  return{variants:out,pair:{walk:Math.min(...pair.walk),first:Math.min(...pair.first),second:Math.min(...pair.second)},installed:installed.src,touches};
+  // The call path of the bodies measured (10010 as installed, or 9660's), counted; after every timing, so the counting
+  // costs no measurement.
+  await tx`reset role`;
+  await tx`set local track_functions='all'`;
+  await tx`set local role ai_hr_app`;
+  const path:Phase['path']={};
+  for(const n of names.filter(x=>!x.endsWith('replanned'))){
+   path[n]={} as Phase['path'][string];
+   for(const p of personas){
+    await tx`select set_config('app.roles',${p.roles},true),set_config('app.grants',${p.grants},true)`;
+    await tx.unsafe(CLEAR_MEMO_SQL);
+    const snap=async()=>{
+     const f=await tx<{f:string;n:string}[]>`select funcname as f,calls::text as n from pg_stat_xact_user_functions where schemaname='app' and funcname=any(${PATH_FUNCTIONS})`;
+     const[t]=await tx<{n:string}[]>`select coalesce(sum(seq_scan+coalesce(idx_scan,0)),0)::bigint::text as n from pg_stat_xact_user_tables where schemaname='public' and relname in ('admin_scope_serving','company_organisation_source_epoch')`;
+     return{calls:Object.fromEntries(f.map(r=>[r.f,Number(r.n)])) as Record<string,number>,scans:Number(t.n)};
+    };
+    const before=await snap();
+    await tx.unsafe(`select count(*) filter (where ${variants[n].expr}) from unnest($1::uuid[]) x`,[`{${ids.join(',')}}`] as never[]);
+    const after=await snap();
+    path[n][p.name]={calls:Object.fromEntries(PATH_FUNCTIONS.map(f=>[f,(after.calls[f]??0)-(before.calls[f]??0)])),servingScans:after.scans-before.scans};
+   }
+  }
+  return{variants:out,pair:{walk:Math.min(...pair.walk),first:Math.min(...pair.first),second:Math.min(...pair.second)},installed:installed.src,touches,path};
  });
 }
 
@@ -251,9 +280,29 @@ describe('administration-scope checks as staging runs them (10010)',()=>{
   expect(ratios.replanned['served|company administrator|second']).toBeLessThan(1);
   // Per pair, served with the memo warm: cheaper than the previous walk.
   expect(served.pair.second).toBeLessThan(served.pair.walk);
-  // Negative control: 9660's bodies break the step-off bound for both personas, and served are no cheaper.
-  expect(ratios.off9660.group).toBeGreaterThan(1.03);
-  expect(ratios.off9660.company).toBeGreaterThan(1.03);
-  expect(ratios.served9660.company).toBeGreaterThanOrEqual(1);
+  // Negative control, deterministic: 9660's bodies pay for the step on the paths staging measured, 10010's do not.
+  // (Their timing ratios are logged above. On Actions they measured 1.06 and 0.98 for the company administrator with
+  // the step off in two runs, so a timing bound there decides on the runner, not on the bodies: integrator's ruling,
+  // 17 December 2026, measurement made deterministic, as the memo counter is.)
+  // (app.acting_as_owner() is also the policy of company_organisation_mapping and _run, which the walk reads: both
+  // bodies pay that, so each is compared with the previous bodies' count in the same phase.)
+  const G='group administrator',C='company administrator';
+  //  - Step off, 10010: exactly the previous bodies' path, for both personas.
+  for(const persona of [G,C] as const)expect(off.path.installed[persona],`10010 off · ${persona}`).toEqual(off.path.previous[persona]);
+  expect(off.path.previous[C].calls.admin_scope_descendant).toBe(0);
+  expect(off.path.previous[C].servingScans).toBe(0);
+  //  - Step off, 9660: one PL/pgSQL worker call per row checked (1,000 rows; the payroll check runs only where the first
+  //    is false), the group administrator's regression; and every one of the company administrator's pairs enters the
+  //    served path and reads the serve decision (no row qualifies with the step off, so the policy is not evaluated).
+  for(const persona of [G,C] as const)expect(off9660.path['9660'][persona].calls.cost9660_worker_is_admin_for,persona).toBe(ids.length);
+  expect(off9660.path['9660'][C].calls.admin_scope_descendant).toBeGreaterThan(0);
+  expect(off9660.path['9660'][C].servingScans).toBe(off9660.path['9660'][C].calls.admin_scope_descendant);
+  //  - Served, both enter the served path for the same pairs, so their walks match; 9660 also calls the policy function
+  //    for every read of the serve decision, 10010 for none: the difference is at least those reads.
+  expect(served.path.installed[C].calls.admin_scope_descendant).toBe(served9660.path['9660'][C].calls.admin_scope_descendant);
+  expect(served9660.path['9660'][C].servingScans).toBeGreaterThan(0);
+  expect(served9660.path['9660'][C].calls.acting_as_owner-served.path.installed[C].calls.acting_as_owner).toBeGreaterThanOrEqual(served9660.path['9660'][C].servingScans);
+  //  - The group administrator's grant never reaches the tree: served, 10010 runs exactly the previous bodies' path.
+  expect(served.path.installed[G]).toEqual(served.path.previous[G]);
  },1_200_000);
 });

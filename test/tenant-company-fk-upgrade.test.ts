@@ -4226,10 +4226,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // 10010 restates the organisation source epoch's owner policy (2126) as app.acting_as_owner()'s predicate, a plain
   // qual: checked here, then compared as it was.
   const epochOwnerQual="pg_has_role(CURRENT_USER, ( SELECT c.relowner\n   FROM pg_class c\n  WHERE (c.oid = ('app_user'::regclass)::oid)), 'USAGE'::text)";
-  const isEpochOwner=(row:{schemaname:unknown;tablename:unknown;policyname:unknown})=>row.schemaname==='public'&&row.tablename==='company_organisation_source_epoch'&&row.policyname==='company_org_epoch_owner';
+  type PolicyRow=(typeof afterPerformancePrivileges.policies)[number];
+  const isEpochOwner=(row:PolicyRow)=>row.schemaname==='public'&&row.tablename==='company_organisation_source_epoch'&&row.policyname==='company_org_epoch_owner';
   expect(afterPerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:epochOwnerQual,with_check:epochOwnerQual}]);
   expect(beforePerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}]);
-  const restoreEpochOwner=<R extends {schemaname:unknown;tablename:unknown;policyname:unknown}>(row:R):R=>isEpochOwner(row)?{...row,qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}:row;
+  const restoreEpochOwner=(row:PolicyRow):PolicyRow=>isEpochOwner(row)?{...row,qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}:row;
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),

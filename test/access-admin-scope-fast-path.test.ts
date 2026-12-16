@@ -973,9 +973,6 @@ describe('administration-scope fast path (9660)',()=>{
   // it is planned again on every call, as under the SQL callers listed in function-authority.json). Every variant
   // runs in a transaction that is rolled back (the bodies swapped, the step switched), best of five rounds alternated.
   const LEGACY_RATIO=1.15;
-  // A group-wide grant or none costs about 1 ms per 280 calls, where timer noise alone is a tenth of that: those bounds
-  // allow 0.3 ms (about 1 microsecond a call) besides the ratio.
-  const noMore=(prev:number)=>Math.max(prev*LEGACY_RATIO,prev+0.3);
   const calls=[...allB,...allB,...allB,...allB];
   const[srcs]=await owner.client<{prev:string;prevPayroll:string;desc:string}[]>`select (select prosrc from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure) as prev,
    (select prosrc from pg_proc where oid='app.can_admin_payroll_for_legacy(uuid)'::regprocedure) as "prevPayroll",
@@ -1019,14 +1016,15 @@ describe('administration-scope fast path (9660)',()=>{
    await tx.unsafe(loop(fn,through));
    const[x]=await tx<{ms:string;first:string;visible:string}[]>`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_first_ms') as first,current_setting('aihr.loop_visible') as visible`;
    const ms=Number(x.ms)*1000,first=Number(x.first)*1000;
-   return{ms,first,rest:ms-first,visible:Number(x.visible),memo:memoUsed(await readMemo(tx))};
+   const[body]=await tx<{src:string}[]>`select prosrc as src from pg_proc where oid=${`app.${fn}(uuid)`}::regprocedure`;
+   return{ms,first,rest:ms-first,visible:Number(x.visible),memo:memoUsed(await readMemo(tx)),src:body.src};
   });
   type Key=`${Variant}${''|' served'}${''|' generic'}`;
   const keys:[Variant,boolean,boolean][]=[['previous',false,false],['installed',false,false],['installed',true,false],['installed',false,true],['installed',true,true],['unkept',true,false],
    ['subLink',false,false],['subLink',true,false]];
   const personas={'subtree administrator (A1)':actors['subtree administrator (A1)'],'two-company administrator':actors['two-company administrator'],
    'leaf administrator':actors['leaf administrator'],'group administrator':actors['group administrator'],'employee':actors['employee']};
-  type Measured={ms:number;first:number;rest:number;visible:number;memo:boolean};
+  type Measured={ms:number;first:number;rest:number;visible:number;memo:boolean;src:string};
   const results:Record<Fn,Record<string,Record<string,Partial<Record<Key,Measured>>>>>={is_admin_for:{},can_admin_payroll_for:{}};
   for(const fn of FNS)for(const through of ['direct','replanned'] as const){
    results[fn][through]={};
@@ -1135,9 +1133,12 @@ describe('administration-scope fast path (9660)',()=>{
    const at=`${fn} · ${through} · ${label}`,prev=best['previous']!.ms,p=best['previous']!;
    // The same answers whichever body runs.
    expect(new Set(Object.values(best).map(m=>m!.visible)).size,at).toBe(1);
-   // With the step off, and under generic plans, no more than the previous body.
-   expect(best['installed']!.ms,at).toBeLessThanOrEqual(noMore(prev));
-   expect(best['installed generic']!.ms,at).toBeLessThanOrEqual(noMore(prev));
+   // With the step off, and under generic plans: 10010 installs the previous body itself, byte for byte, with the same
+   // attributes (the install test): the same work as the previous body by construction. Asserted on the body that ran.
+   // (The timing bound this replaced, at most LEGACY_RATIO, compared identical code: on Actions it measured 0.81-1.41
+   // between identical bodies, so it decided on the runner; integrator's ruling, 17 December 2026: deterministic.)
+   expect(best['installed']!.src,at).toBe(prevOf(fn));
+   expect(best['installed generic']!.src,at).toBe(prevOf(fn));
    const scoped=label!=='group administrator'&&label!=='employee';
    if(scoped){
     // Served, the two 9170 bounds applied to the two kinds of call (docs/adr/2026-12-14-access-primitive-sweep.md,
@@ -1159,10 +1160,39 @@ describe('administration-scope fast path (9660)',()=>{
     // memo's negative control).
     expect(best['unkept served']!.memo,at).toBe(false);
    }else{
-    // A group-wide grant or none never reaches the tree: served costs what the previous body costs.
+    // A group-wide grant or none never reaches the tree: served runs the previous body's text with one call renamed in
+    // the branch the grant never reaches, and calls nothing past it (counted below, deterministic; the timing bound this
+    // replaced compared that same work: integrator's ruling, 17 December 2026).
     expect(best['installed served']!.memo,at).toBe(false);
-    expect(best['installed served']!.ms,at).toBeLessThanOrEqual(noMore(prev));
+    expect(best['installed served']!.src,at).toBe(prevOf(fn).replace('app.is_company_descendant(','app.admin_scope_descendant('));
    }
+  }
+  // Served, the group-wide and no-grant personas' call path, counted (track_functions, pg_stat_xact_user_tables): only
+  // the invoker itself is called, 280 times, and neither the served path, the walk nor the serve decision is read. The
+  // leaf administrator is the control: the served path is entered and the serve decision read.
+  const servedPath=(fn:Fn,ctx:SessionContext)=>rolledBack(async tx=>{
+   await tx`select app.payroll_read_access_set_mode(${STEP},'precomputed')`;
+   await tx`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at) values(${b.tenantId}::uuid,${STEP},true,now()) on conflict(tenant_id,step) do update set trusted=true,last_compared_at=now()`;
+   await tx.unsafe(caller(fn));
+   await tx`set local track_functions='all'`;
+   await claims(tx,ctx);
+   await tx`set local role ai_hr_app`;
+   const snap=async()=>({
+    calls:Object.fromEntries((await tx<{f:string;n:string}[]>`select funcname as f,calls::text as n from pg_stat_xact_user_functions where schemaname='app'`).map(r=>[r.f,Number(r.n)])) as Record<string,number>,
+    scans:Object.fromEntries((await tx<{t:string;n:string}[]>`select relname as t,(seq_scan+coalesce(idx_scan,0))::text as n from pg_stat_xact_user_tables where schemaname='public'
+     and relname in ('company','company_organisation_mapping','company_organisation_run','company_organisation_source_epoch','admin_scope_serving')`).map(r=>[r.t,Number(r.n)])) as Record<string,number>,
+   });
+   const before=await snap();
+   await tx.unsafe(loop(fn,'direct'));
+   const after=await snap();
+   const delta=(a:Record<string,number>,z:Record<string,number>)=>Object.fromEntries(Object.keys(z).map(k=>[k,z[k]-(a[k]??0)]).filter(([,n])=>n!==0));
+   return{calls:delta(before.calls,after.calls),scans:delta(before.scans,after.scans)};
+  });
+  for(const fn of FNS){
+   for(const label of ['group administrator','employee'] as const)expect(await servedPath(fn,personas[label]),`${fn} · ${label} · served path`).toEqual({calls:{[fn]:280},scans:{}});
+   const leafPath=await servedPath(fn,personas['leaf administrator']);
+   expect(leafPath.calls.admin_scope_descendant,fn).toBeGreaterThan(0);
+   expect(leafPath.scans.admin_scope_serving,fn).toBeGreaterThan(0);
   }
   // Not vacuous: the group administrator administers every call's company, the leaf administrator four of them.
   for(const fn of FNS){

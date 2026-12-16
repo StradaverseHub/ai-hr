@@ -453,6 +453,36 @@ Per descendant pair, served and warm, compared with the previous walk: 13.0 µs 
     the 9660 test.
   - No served shape is chosen for that path at the read rule's expense.
 - **Staging.** Staging stays at `shadow` until these are measured again there, with the user's go for each step.
+- **Deterministic where timing compared identical work** (ruling of 17 December 2026: diagnose, don't rerun; make
+  the measurement deterministic where its shape is the problem; never widen a bound).
+  - Diagnosis. One focused run measured the 9660 test's employee persona served at 2.24 ms against a bound of
+    2.05 ms. The employee's grants never reach the tree, so the served body runs the previous text with one call
+    renamed in a branch it never reaches. Counted on Actions, its whole path is 280 calls of the invoker: no served
+    path, no walk, no serve-decision read.
+  - Distribution on Actions, 30 iterations of best-of-5, rotated in one job (run 49859463509), in ms per 280 calls:
+    - previous body: median 1.504 (1.475–1.555);
+    - served: 1.519 (1.481–1.582);
+    - the identical served text under another route: 1.515 (1.493–1.667).
+    None was over the bound. The miss was the runner.
+  - The same runs showed the 9660 test's step-off timing between byte-identical bodies anywhere from 0.81 to 1.41
+    times, and the 9660 negative control's company step-off ratio 1.06 and then 0.98.
+  - So:
+    - **Step off.** The 9660 test asserts the body that ran is the previous body, byte for byte, with the same
+      attributes. The restricted test asserts that its counted call path (served-path entries, policy-function
+      calls, serve-decision reads) equals the previous bodies'.
+    - **Group administrator and employee, served.** The 9660 test asserts the counted path is only the invoker.
+    - **Negative control.** Counted: 9660's bodies make one PL/pgSQL worker call per row (1,000 of 1,000) and
+      enter the served path with a serve-decision read for every pair even with the step off. Served, they call the
+      policy function once per serve-decision read (7,804 locally); 10010 calls it 0 times.
+    - Timing figures are still logged. The timing bounds that measure a real difference stay: the step-off 1.03
+      and the served bounds here, and the 9660 test's served first, later and total bounds for scoped personas.
+- **Owner policies.** `test/access-admin-scope-owner-policy.test.ts` checks the plain qual against the function form.
+  - Under both forms the decisions are the same and as expected: `ai_hr_owner`, `ai_hr_app`, a role with no grants,
+    a member of the owner role, a member without inheritance, and a definer owned by the owner, in USING and WITH
+    CHECK.
+  - It fails if 0312's `app.acting_as_owner()` body stops producing the stored qual. A drifted body is the negative
+    control.
+  - A security review of 10010 (installer, mode triggers, body switch, policies) found no exploitable issue.
 
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
 
