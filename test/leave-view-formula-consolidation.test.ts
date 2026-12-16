@@ -168,8 +168,10 @@ describe('admin: ONE merged sub-form, now over the nine summary items', () => {
   it('one form posts BOTH tri-state markers — essView selections + explanations save together', () => {
     expect(panelSrc.match(/name="essView"/g)).toHaveLength(1);
     expect(panelSrc.match(/name="formula"/g)).toHaveLength(1);
-    const formStart = panelSrc.lastIndexOf('<form', panelSrc.indexOf('name="essView"'));
-    const form = panelSrc.slice(formStart, panelSrc.indexOf('</form>', formStart));
+    // 3ac01b97 — a card of tab 1's one Save: <TabCardForm>, rendering the same <form>.
+    const formStart = panelSrc.lastIndexOf('<TabCardForm', panelSrc.indexOf('name="essView"'));
+    expect(formStart).toBeGreaterThan(-1);
+    const form = panelSrc.slice(formStart, panelSrc.indexOf('</TabCardForm>', formStart));
     expect(form.includes('name="essView"')).toBe(true);
     expect(form.includes('name="formula"')).toBe(true);
     expect(form.includes('essView_${key}')).toBe(true);

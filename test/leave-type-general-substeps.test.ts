@@ -90,16 +90,17 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 const TABS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
 
 /**
- * Slice ONE tab's rendered block out of leave-type-tabs.tsx: from its own `{activeTab === 'x' && (` gate
+ * Slice ONE tab's rendered block out of leave-type-tabs.tsx: from its own `{drawn('x') && (` gate (3ac01b97: a tab is
+ * drawn while active or once left, and hidden unless active)
  * to the next tab's. This is the direct successor of the old `generalSegment()` / `customSegment()`
  * card-title slices — same technique, new container — and it is what lets every "…lives in THIS part of
  * the screen, and only there" assertion below survive the rewrite intact.
  */
 function tabSegment(key: (typeof TABS)[number]): string {
-  const start = tabsSrc.indexOf(`{activeTab === '${key}' && (`);
+  const start = tabsSrc.indexOf(`{drawn('${key}') && (`);
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
   const next = TABS.slice(TABS.indexOf(key) + 1)
-    .map((k) => tabsSrc.indexOf(`{activeTab === '${k}' && (`))
+    .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
     .find((i) => i > start);
   return tabsSrc.slice(start, next ?? tabsSrc.length);
 }
@@ -137,7 +138,8 @@ describe('e1a51aea · reusable sub-step control', () => {
       "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
     );
     for (const key of TABS) {
-      expect(tabsSrc.includes(`{activeTab === '${key}' && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `tab '${key}' hidden unless active`).toBe(true);
     }
     // NO nested bar: the sub-step walk is the thing being replaced, so re-creating one inside a tab would
     // reintroduce exactly the arrangement IA §1.2 names as the defect.
@@ -277,7 +279,7 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    expect(earningForm).toContain('<form action={action}');
+    expect(earningForm).toContain('<TabCardForm kind="rules" action={action}');
     // The reporter's vocabulary still maps onto the engine's method values; only the destination moved.
     expect(earningForm).toContain('name="method"');
     expect(earningForm).toContain('name="leaveTypeId"');

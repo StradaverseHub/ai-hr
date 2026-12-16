@@ -13,7 +13,12 @@
  *   · a record with a cancellation waiting reads "Pending Cancellation" on its card, and its panel shows the
  *     levels — requested, level 1 approved, level 2 waiting, cancelled — without repeating the pill.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+// 3ac01b97 — the tab's save bar redraws the page below the frame after a save (lib/action-navigation.ts).
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
+}));
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -119,6 +124,7 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
         archiveTypeAction={noop}
         deleteTypeAction={noop}
         setTypeRulesAction={noop}
+        saveTabAction={async () => ({ ok: true as const, saved: 0 })}
       />
     </NextIntlClientProvider>,
   );

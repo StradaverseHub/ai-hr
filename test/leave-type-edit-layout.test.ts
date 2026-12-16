@@ -38,16 +38,19 @@ const LEAVE_TYPE_SCREEN = [
 ];
 const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f), 'utf8')).join('\n');
 
-/** Isolate the identity edit <form> (keyed by the `identity` marker input). */
+/**
+ * Isolate the identity edit form (keyed by the `identity` marker input). 3ac01b97 — it is a card of tab 1's one Save,
+ * <TabCardForm kind="type" …>, which renders the same <form> with the same className.
+ */
 function identityForm(): string {
   const marker = panelSrc.indexOf('name="identity"');
   expect(marker).toBeGreaterThan(-1);
-  // The <form ...> opening tag starts before the marker.
-  const formStart = panelSrc.lastIndexOf('<form', marker);
-  const formEnd = panelSrc.indexOf('</form>', marker);
+  // The <TabCardForm ...> opening tag starts before the marker.
+  const formStart = panelSrc.lastIndexOf('<TabCardForm', marker);
+  const formEnd = panelSrc.indexOf('</TabCardForm>', marker);
   expect(formStart).toBeGreaterThan(-1);
   expect(formEnd).toBeGreaterThan(formStart);
-  return panelSrc.slice(formStart, formEnd + '</form>'.length);
+  return panelSrc.slice(formStart, formEnd + '</TabCardForm>'.length);
 }
 
 describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
@@ -127,18 +130,19 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
     expect(paidBlock).toMatch(/defaultChecked=\{paid\}/);
   });
 
-  it('keeps Save/Discard together in their own full-width cell', () => {
-    // The actions live in a col-span-full flex wrapper containing both buttons. editablecode/a7194511
-    // relabelled the outer Cancel button to Discard changes (the Save confirmation dialog now owns Cancel).
-    const saveIdx = form.indexOf("t('save')");
-    const discardIdx = form.indexOf("t('discardChanges')");
-    expect(saveIdx).toBeGreaterThan(-1);
-    expect(discardIdx).toBeGreaterThan(saveIdx);
-    // Their shared wrapper <div ...> just before Save has col-span-full.
-    const wrapStart = form.lastIndexOf('<div', saveIdx);
-    const wrapTag = form.slice(wrapStart, form.indexOf('>', wrapStart));
-    expect(wrapTag).toMatch(/col-span-full/);
-    expect(wrapTag).toMatch(/flex/);
+  it('3ac01b97 — Save and Discard changes moved together into the tab\'s one save bar, out of this form', () => {
+    // The owner-approved plan: one Save per tab, in a bar at the bottom of the tab with "Discard changes" beside it.
+    // The identity form keeps no button of its own; the bar (tab-save.tsx) holds the pair, Discard then Save.
+    expect(form).not.toContain("t('save')");
+    expect(form).not.toContain("t('discardChanges')");
+    expect(form).not.toContain('type="submit"');
+    const bar = readFileSync(resolve(here, '../app/admin/leave-config/types/tab-save.tsx'), 'utf8');
+    const barStart = bar.indexOf('export function TabSaveBar()');
+    expect(barStart).toBeGreaterThan(-1);
+    const discardIdx = bar.indexOf("{tLeave('discardChanges')}", barStart);
+    const saveIdx = bar.indexOf("tLeave('save')", barStart);
+    expect(discardIdx).toBeGreaterThan(barStart);
+    expect(saveIdx).toBeGreaterThan(discardIdx);
   });
 
   it('preserves prior chain work: Code stays surfaced (read-only for statutory, editable for custom)', () => {

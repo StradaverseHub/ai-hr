@@ -6,8 +6,9 @@
  *   · every form that carries the box also carries the `aiSensitivity=1` marker, so an unticked box posts a real "no"
  *     and a form without the box (another sub-form, a new claim item) never touches the mark;
  *   · on the leave type the box sits in its own form under the collapsed "More settings" section at the bottom of
- *     tab 1 (5dce39eb moved it there from the identity form; only its place changed), with its own marker and Save,
- *     so an identity save never touches the mark;
+ *     tab 1 (5dce39eb moved it there from the identity form; only its place changed), with its own marker, so the
+ *     identity card never touches the mark; 3ac01b97 moved every card's Save into the tab's one save bar, which sends
+ *     the AI card, exactly as its form posts it, only when the box changed;
  *   · a claim item has its own box, posted with the item's own save.
  *
  * The pay item's box is rendered in test/ai-sensitive-pay-item-form.dom.test.tsx and the AI Centre switch in
@@ -15,6 +16,11 @@
  */
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+// 3ac01b97 — the tab's save bar redraws the page below the frame after a save (lib/action-navigation.ts).
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
+}));
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -27,6 +33,7 @@ import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
 
 import { LeaveTypeTabs, type LeaveTypeTabsData } from '../app/admin/leave-config/types/leave-type-tabs';
+import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import { ClaimTypePanel } from '../components/claim-type-panel';
 
 const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
@@ -70,7 +77,8 @@ function withMessages(loc: Locale, node: ReactNode) {
   return { view, errors };
 }
 
-function mountLeave(loc: Locale, data: LeaveTypeTabsData, updateTypeAction: (fd: FormData) => void = noop) {
+const savedNothing: SaveLeaveTypeTab = async () => ({ ok: true, saved: 0 });
+function mountLeave(loc: Locale, data: LeaveTypeTabsData, saveTab: SaveLeaveTypeTab = savedNothing) {
   return withMessages(loc, (
     <LeaveTypeTabs
       type={data}
@@ -79,13 +87,17 @@ function mountLeave(loc: Locale, data: LeaveTypeTabsData, updateTypeAction: (fd:
       balanceSourceOptions={[]}
       formulaTemplate={null}
       openTab="identity"
-      updateTypeAction={updateTypeAction}
+      updateTypeAction={noop}
       archiveTypeAction={noop}
       deleteTypeAction={noop}
       setTypeRulesAction={noop}
+      saveTabAction={saveTab}
     />
   ));
 }
+/** 3ac01b97 — the tab's one Save, in the bar at the bottom of the tab. */
+const barSave = (loc: Locale) =>
+  within(screen.getByTestId('tab-save-bar')).getByRole('button', { name: leaveText(loc).save }) as HTMLButtonElement;
 
 const identityForm = (container: HTMLElement) =>
   container.querySelector('input[name="identity"][value="1"]')!.closest('form') as HTMLFormElement;
@@ -117,36 +129,49 @@ describe('S6b · the leave type\'s AI box, under More settings (5dce39eb)', () =
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
-  it('shows a stored "not sensitive" unticked, and changing it no longer makes the identity section dirty', async () => {
+  it('shows a stored "not sensitive" unticked; ticking it changes only its own card, sent without a confirmation', async () => {
     const user = userEvent.setup();
-    const { view } = mountLeave('en', leaveType({ aiSensitive: false }));
+    const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 1 }));
+    const { view } = mountLeave('en', leaveType({ aiSensitive: false }), saveTab);
     const m = leaveText('en');
     const box = within(aiForm(view.container)).getByRole('checkbox', { name: m.aiSensitiveLabel, hidden: true }) as HTMLInputElement;
-    const identitySave = within(identityForm(view.container)).getByRole('button', { name: m.save }) as HTMLButtonElement;
     expect(box.checked).toBe(false);
-    expect(identitySave.disabled).toBe(true);
+    expect(barSave('en').disabled, 'nothing changed yet').toBe(true);
+    // The identity card has no Save of its own any more.
+    expect(within(identityForm(view.container)).queryByRole('button', { name: m.save })).toBeNull();
     await user.click(box);
     expect(box.checked).toBe(true);
-    expect(identitySave.disabled).toBe(true);
+    await waitFor(() => expect(barSave('en').disabled).toBe(false));
+    await user.click(barSave('en'));
+    expect(screen.queryByRole('alertdialog'), 'only Name, Code and Paid ask first').toBeNull();
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    const { cards } = saveTab.mock.calls[0][0];
+    expect(cards, 'the identity card did not change, so it is not sent').toHaveLength(1);
+    const sent = cards[0];
+    expect(sent.kind).toBe('type');
+    const fields = 'entries' in sent ? Object.fromEntries(sent.entries) : {};
+    expect(fields).toMatchObject({ id: 'lt-hospital', aiSensitivity: '1', aiSensitive: 'on' });
+    expect(fields).not.toHaveProperty('identity');
   });
 
-  it('posts an unticked box as a real "no" (marker present, box absent) with its own Save, no identity marker', async () => {
+  it('posts an unticked box as a real "no" (marker present, box absent), no identity marker', async () => {
     const user = userEvent.setup();
-    const action = vi.fn();
-    const { view } = mountLeave('en', leaveType(), action);
+    const saveTab = vi.fn<SaveLeaveTypeTab>(async () => ({ ok: true, saved: 1 }));
+    const { view } = mountLeave('en', leaveType(), saveTab);
     const form = aiForm(view.container);
     const m = leaveText('en');
     await user.click(within(form).getByRole('checkbox', { name: m.aiSensitiveLabel, hidden: true }));
-    await user.click(within(form).getByRole('button', { name: m.save, hidden: true }));
-    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    const fd = action.mock.calls[0][0] as FormData;
-    expect(fd.get('id')).toBe('lt-hospital');
-    expect(fd.get('aiSensitivity')).toBe('1');
-    expect(fd.has('aiSensitive')).toBe(false);
-    // The stored name is re-posted (the action always writes it) and nothing else of the identity rides along.
-    expect(fd.get('name')).toBe('Hospitalisation Leave');
-    expect(fd.has('identity')).toBe(false);
-    expect(fd.has('visual')).toBe(false);
+    await waitFor(() => expect(barSave('en').disabled).toBe(false));
+    await user.click(barSave('en'));
+    await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
+    const { leaveTypeId, cards } = saveTab.mock.calls[0][0];
+    expect(leaveTypeId).toBe('lt-hospital');
+    expect(cards).toHaveLength(1);
+    const sent = cards[0];
+    const keys = 'entries' in sent ? sent.entries.map(([k]) => k).sort() : [];
+    // The stored name is re-posted (the action always writes one) and nothing else of the identity rides along.
+    expect(keys).toEqual(['aiSensitivity', 'id', 'name']);
+    expect('entries' in sent && Object.fromEntries(sent.entries).name).toBe('Hospitalisation Leave');
   });
 
   it('carries the marker in the AI form only, so another section\'s save (the identity one included) never touches the mark', () => {
