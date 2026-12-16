@@ -12,6 +12,7 @@ import messages from '../messages/en.json';
 import { PERSONNEL_FIELDS } from '../lib/personnel-field-registry';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { choiceControl } from './helpers/choice-select';
+import { effectiveMovementFieldRules } from '../lib/movement-field-rules';
 
 const { push, refresh, createAction, editAction } = vi.hoisted(() => ({
   push: vi.fn(), refresh: vi.fn(), createAction: vi.fn(), editAction: vi.fn(),
@@ -87,6 +88,13 @@ describe('ba3d0460 — saving a movement event as a record only', () => {
     const posted = createAction.mock.calls[0]![0] as FormData;
     expect(posted.has('recordOnly')).toBe(false);
     expect(posted.get('departmentId')).toBe('department-b');
+  });
+
+  it('never offers it for a type whose Field Controls require a change', async () => {
+    const rules = effectiveMovementFieldRules('transfer', [{ field: 'departmentId', included: true, editable: true, mustChange: true, document: 'none' }]).rules;
+    newEvent([{ code: 'redeployment', label: 'Redeployment', behaviourKind: 'transfer', rules }]);
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(screen.queryByTestId('movement-record-only')).toBeNull();
   });
 
   it('never offers it for Entity Transfer, which always needs a change', async () => {

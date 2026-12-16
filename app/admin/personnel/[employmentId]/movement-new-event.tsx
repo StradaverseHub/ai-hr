@@ -37,7 +37,8 @@ import { HistoryMovementPayFields } from './history-movement-pay-fields';
 import { HistoryMovementDateFields } from './history-movement-date-fields';
 import type {MovementPageContext} from '@/lib/personnel-movement-navigation';
 import {MOVEMENT_FORM_IDS, movementFormFields} from '@/lib/movement-form-contract';
-import {isComparisonKind,recordOnlyMovementKind} from '@/core/movement-kinds';
+import {isComparisonKind} from '@/core/movement-kinds';
+import {recordOnlyMovementKind} from '@/core/movement-kinds';
 import {movementFormChangesNothing,type MovementRecordOnlyCurrent} from '@/lib/movement-record-only';
 import {MOVEMENT_PENDING_INPUT_FIELDS,type MovementPendingFormValues} from '@/lib/movement-pending-input';
 import {MOVEMENT_DOCUMENT_MIME_TYPES,defaultMovementFieldRule,type MovementFieldRule,type MovementRuleField} from '@/lib/movement-field-rules';
@@ -456,14 +457,15 @@ export function MovementNewEvent({
    * nothing; it may then be saved only as a record-only event, with an explicit tick (Save waits for it). The form
    * re-reads its own values after every change (a searchable pick updates a hidden input without a change event,
    * hence the click and key captures); the service diffs again on save and honours the tick only if nothing differs.
-   * Entity Transfer and Contract Renewal never offer it, and an Edit offers it only for a record-only event.
+   * Entity Transfer and Contract Renewal never offer it, and an Edit offers it only for a record-only event. A type
+   * whose Field Controls mark a field Required to Change never offers it either: that rule asks for a change.
    */
   const formRef = useRef<HTMLFormElement | null>(null);
   const [formVersion, formChanged] = useReducer((version: number) => version + 1, 0);
   const [changesNothing, setChangesNothing] = useState(false);
   const [recordOnlyTicked, setRecordOnlyTicked] = useState(edit?.recordOnly === true);
   const recordOnlyOffered = isComparisonKind(behaviour) && recordOnlyMovementKind(behaviour) && !historyMode && !posting
-    && (!edit || edit.recordOnly === true);
+    && (!edit || edit.recordOnly === true) && !typeRules?.some((rule) => rule.mustChange);
   useEffect(() => {
     const form = formRef.current;
     if (!form || !recordOnlyOffered) { setChangesNothing(false); return; }

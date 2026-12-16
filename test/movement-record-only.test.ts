@@ -35,7 +35,7 @@ const owned=async(id:string)=>({
  employment:await owner.db.select().from(s.employment).where(eq(s.employment.id,id)),
  assignments:await owner.db.select().from(s.assignment).where(eq(s.assignment.employmentId,id)).orderBy(asc(s.assignment.id)),
  compensation:await owner.db.select().from(s.compensation).where(eq(s.compensation.employmentId,id)).orderBy(asc(s.compensation.id)),
- reportingLines:await owner.db.select().from(s.reportingLine).where(eq(s.reportingLine.employmentId,id)).orderBy(asc(s.reportingLine.id)),
+ reportingLines:await owner.db.select().from(s.reportingLine).where(eq(s.reportingLine.subordinateEmploymentId,id)).orderBy(asc(s.reportingLine.id)),
  leave:await owner.db.select().from(s.leaveLedger).where(eq(s.leaveLedger.employmentId,id)).orderBy(asc(s.leaveLedger.id)),
 });
 const events=(id:string)=>owner.db.select().from(s.domainEvent).where(eq(s.domainEvent.subjectEmploymentId,id)).orderBy(asc(s.domainEvent.sequence));
