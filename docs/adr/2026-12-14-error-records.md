@@ -58,3 +58,13 @@ error object. Administrators had nowhere to look up what a person saw.
 Support can correlate a person's Error ID with the server log line carrying the same ID. A database outage still shows
 and logs the ID, but the record may not be saved. Bulk-job failures described through `publicErrorMessage` are recorded
 against the job's creator with source `job` and route `/jobs/<kind>`.
+
+## Amendment — 16 December 2026: a caller that hangs up is not a failure
+
+Production observation after prod-2026-12-16.1: a second click on Personnel Search dropped the first request while its
+body was being read. Node destroys such a request with its own reset (ECONNRESET, no syscall), which `isDatabaseError`
+reads as a dropped database connection, so the request hook recorded a `system` failure that nobody saw and nothing
+caused. The request hook now records nothing (no Error ID, no record) when the error is Node's own reset and the request
+it belongs to is destroyed before it fully arrived, the same as framework control flow. The framework still logs its own
+line. A socket reset with a syscall (the database or another service) and any reset after the whole request arrived are
+still recorded. The check reads Node's error code and syscall and the request's own state, never the message.
