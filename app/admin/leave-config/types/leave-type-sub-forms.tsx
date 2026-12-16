@@ -692,7 +692,7 @@ export function EarningMethodForm({
       <p className="text-xs text-muted-foreground">{t('subStep.earningMappingHelp')}</p>
       {/* a76bbe93 — THE EARNED TO DATE RULE, READ-ONLY. "Rounding method" and its table are gone from this
           form; an earned (accrual) type that already has a rule keeps it, and this line says so. Shown only
-          for the method this form would store (live, like the Annual Leave notes above) and only when the
+          for the method this form would store (live, like the annual-switch notes above) and only when the
           stored rule rounds something. No input, no marker: nothing here can post `rounding_*`. */}
       {methodIsEarned && earnedRule && (
         <div
