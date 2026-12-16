@@ -1524,6 +1524,37 @@ class WorkerInternalAuthEnvironmentTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'live worker environment differs') as caught:f.drain({'previous-worker-env-sha256':f.previous_env_hash})
             self.assertEqual(f.mutations(),[]);self.assertNotIn(AUTH_SECRET,''.join(traceback.format_exception(caught.exception)))
 
+AI_SECRET='ZmljdGlvbmFsLWFpLWNvbmZpZy1zZWNyZXQtMDE='  # fictional base64 passphrase, never a real installation secret
+
+class WorkerAiConfigSecretEnvironmentTests(unittest.TestCase):
+    """Agent runs seal review envelopes in the worker: the web's exact AI_CONFIG_SECRET is a reviewed key (16 Dec 2026)."""
+    STAGING=StagingEnvironmentRebindTests.STAGING
+    staging_fixture=StagingEnvironmentRebindTests.fixture
+    def test_ai_config_secret_is_a_reviewed_key(self):
+        self.assertIn('AI_CONFIG_SECRET',install.ENV_KEYS)
+        for key in ('OPENROUTER_API_KEY','ANTHROPIC_API_KEY','OPENAI_API_KEY','AI_PROVIDER_API_KEY'):self.assertNotIn(key,install.ENV_KEYS)
+    def test_staging_rebind_accepts_an_added_ai_config_secret_without_printing_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f=self.staging_fixture(tmp,added={'AI_CONFIG_SECRET':AI_SECRET});rebind={'previous-worker-env-sha256':f.previous_env_hash}
+            f.invoke('drain',rebind);f.web=f.source;f.invoke('activate',rebind)
+            accepted=json.loads((f.app/'releases'/f.source/'worker-install-v2.json').read_text())
+            self.assertEqual(accepted['selectedEnvironmentSha256'],f.env_hash)
+            self.assertNotIn(AI_SECRET,json.dumps(accepted))
+            for record in f.operation.rglob('*.json'):self.assertNotIn(AI_SECRET,record.read_text())
+    def test_production_rebind_accepts_an_added_ai_config_secret_without_printing_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f=ProductionUpdateFixture(Path(tmp).resolve());f.previous_env_hash=f.env_hash
+            f.values={**f.values,'AI_CONFIG_SECRET':AI_SECRET};f.write_env(f.render(f.values));f.process('123',f.previous_release)
+            rebind={'previous-worker-env-sha256':f.previous_env_hash};f.drain(rebind);f.install_new_web();accepted=f.activate(rebind)
+            self.assertEqual(accepted['selectedEnvironmentSha256'],f.env_hash)
+            for text in (f.stdout,f.stderr,json.dumps(accepted)):self.assertNotIn(AI_SECRET,text)
+    def test_production_refuses_a_worker_started_before_the_secret_was_added(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f=ProductionUpdateFixture(Path(tmp).resolve());f.previous_env_hash=f.env_hash
+            f.values={**f.values,'AI_CONFIG_SECRET':AI_SECRET};f.write_env(f.render(f.values))
+            with self.assertRaisesRegex(ValueError,'live worker environment differs') as caught:f.drain({'previous-worker-env-sha256':f.previous_env_hash})
+            self.assertEqual(f.mutations(),[]);self.assertNotIn(AI_SECRET,''.join(traceback.format_exception(caught.exception)))
+
 class WorkerLaneEnvironmentTests(unittest.TestCase):
     """ADR 0181 J1.2: lanes run as children of the one unit; the unit and its exact pool setting are unchanged."""
     def test_unit_keeps_one_service_and_exactly_the_reviewed_pool(self):
