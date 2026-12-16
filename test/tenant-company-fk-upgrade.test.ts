@@ -4223,6 +4223,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const stageAfter9010=afterPerformancePrivileges.policies.filter(isStage8610);
   expect(stageAfter9010.map(row=>[row.tablename,row.permissive,row.roles])).toEqual(beforePerformancePrivileges.policies.filter(isStage8610).map(row=>[row.tablename,row.permissive,row.roles]));
   for(const row of stageAfter9010)expect(String(row.with_check),row.policyname).toContain("g.role <> 'hr_admin'::text");
+  // 10010 restates the organisation source epoch's owner policy (2126) as app.acting_as_owner()'s predicate, a plain
+  // qual: checked here, then compared as it was.
+  const epochOwnerQual="pg_has_role(CURRENT_USER, ( SELECT c.relowner\n   FROM pg_class c\n  WHERE (c.oid = ('app_user'::regclass)::oid)), 'USAGE'::text)";
+  const isEpochOwner=(row:{schemaname:unknown;tablename:unknown;policyname:unknown})=>row.schemaname==='public'&&row.tablename==='company_organisation_source_epoch'&&row.policyname==='company_org_epoch_owner';
+  expect(afterPerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:epochOwnerQual,with_check:epochOwnerQual}]);
+  expect(beforePerformancePrivileges.policies.filter(isEpochOwner).map(row=>({qual:row.qual,with_check:row.with_check}))).toEqual([{qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}]);
+  const restoreEpochOwner=<R extends {schemaname:unknown;tablename:unknown;policyname:unknown}>(row:R):R=>isEpochOwner(row)?{...row,qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}:row;
   const terminalComparable={
    relations:afterPerformancePrivileges.relations.filter(row=>row.rel!==receiptTable&&!sealTables.includes(row.rel)&&!isCombinedRelation(row.rel)&&!Object.hasOwn(boardRelations,row.rel)&&!isRecruitmentRelation(row.rel)&&!isApprovedRelation(row.rel)&&!isSixItemRelation(row.rel)&&!isAccessPilotRelation(row.rel)).map(row=>
     row.rel===clockTable?{...row,acl:beforeClockTable?.acl}:row.rel==='reward_setup_grant'?{...row,acl:beforeSetupGrant?.acl}:row),
@@ -4232,7 +4239,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
     isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
-     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row),
+     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
+     .map(restoreEpochOwner),
   };
   expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);

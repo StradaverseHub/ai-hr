@@ -33,6 +33,7 @@
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createHash,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import postgres from 'postgres';
 import {owner} from './harness';
 import {b,buildFixture,level2,teardownFixture} from './access-effective-company-fixture';
 
@@ -42,7 +43,7 @@ const HEX=[...'0123456789abcdef'].flatMap(a=>[...'0123456789abcdef'].map(c=>a+c)
 const CLEAR_MEMO_SQL=`select ${HEX.map(h=>`set_config('app.admin_scope_memo_${h}','',true)`).join(',')}`;
 const OWNER_QUAL="pg_catalog.pg_has_role(CURRENT_USER,(SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='public.app_user'::pg_catalog.regclass),'USAGE')";
 const md5=(t:string)=>createHash('md5').update(t).digest('hex');
-type Tx=Parameters<Parameters<typeof owner.client.begin>[0]>[0];
+type Tx=postgres.TransactionSql;
 class RolledBack<T> extends Error{constructor(readonly value:T){super('rolled back');}}
 async function rolledBack<T>(work:(tx:Tx)=>Promise<T>):Promise<T>{
  try{await owner.client.begin(async tx=>{throw new RolledBack(await work(tx));});}
