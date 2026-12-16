@@ -15459,7 +15459,7 @@
         "identity": "Loại nghỉ phép này tên là gì và hoạt động ra sao.",
         "eligibility": "Ai được nghỉ loại này. Để trống một trường nghĩa là không giới hạn.",
         "entitlement": "Bao nhiêu ngày, và ai áp dụng bảng định mức nào.",
-        "application": "Những điều kiện đơn xin nghỉ loại này phải đáp ứng. Mỗi thẻ lưu riêng.",
+        "application": "Những điều kiện đơn xin nghỉ loại này phải đáp ứng. Nút Lưu sẽ lưu mọi thẻ đã thay đổi trong tab này.",
         "approvers": "Ai duyệt đơn của loại nghỉ phép này: quy tắc đầu tiên phù hợp với nhân viên và độ dài đơn sẽ chọn mẫu phê duyệt. Mẫu được tạo trên màn hình Chuỗi phê duyệt."
       },
       "moreSettings": {
@@ -15468,6 +15468,19 @@
       },
       "entitlementStep": {
         "schemeExplainer": "Điều kiện (thẻ Ai đủ điều kiện) quyết định nhân viên có được nghỉ loại phép này hay không. Chế độ phúc lợi quyết định nhân viên nhận BẢNG định mức nào khi có nhiều hơn một bảng; người không được chế độ nào áp dụng sẽ nhận bảng định mức mặc định chỉ định ở đây."
+      },
+      "saveBar": {
+        "label": "Lưu tab này",
+        "changed": "{count, plural, other {Đã thay đổi # thẻ}}",
+        "saving": "Đang lưu…",
+        "saved": "Đã lưu",
+        "failed": "Chưa có gì trên tab này được lưu. Hãy sửa thẻ được đánh dấu rồi nhấn Lưu lại.",
+        "cardInvalid": "Một trường trong thẻ này đang trống hoặc nằm ngoài phạm vi.",
+        "otherTabs": "Hãy lưu trước — các tab này có thay đổi chưa lưu:",
+        "otherTabsHelp": "Thay đổi được giữ cho đến khi bạn rời loại nghỉ phép này.",
+        "invalid": "Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
+        "notFound": "Loại nghỉ phép này không còn tồn tại. Chưa có gì được lưu.",
+        "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại."
       }
     },
     "leaveConfigBalanceHealth": {

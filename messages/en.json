@@ -15459,7 +15459,7 @@
         "identity": "What this leave type is called, and how it behaves.",
         "eligibility": "Who may take this leave at all. Leave a field empty to mean anyone.",
         "entitlement": "How many days, and who receives which table.",
-        "application": "What an application for this leave type has to satisfy. Each card saves on its own.",
+        "application": "What an application for this leave type has to satisfy. Save saves every changed card on this tab.",
         "approvers": "Who approves requests for this leave type: the first rule that fits the employee and the length of the request chooses the approval template. Templates are built on the Approval chain screen."
       },
       "moreSettings": {
@@ -15468,6 +15468,19 @@
       },
       "entitlementStep": {
         "schemeExplainer": "Eligibility (the Who is eligible tab) decides whether an employee can take this leave type. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here."
+      },
+      "saveBar": {
+        "label": "Save this tab",
+        "changed": "{count, plural, one {# card changed} other {# cards changed}}",
+        "saving": "Saving…",
+        "saved": "Saved",
+        "failed": "Nothing on this tab was saved. Fix the highlighted card and press Save again.",
+        "cardInvalid": "A field in this card is missing or out of range.",
+        "otherTabs": "Save first — these tabs have unsaved changes:",
+        "otherTabsHelp": "Changes are kept until you leave this leave type.",
+        "invalid": "Nothing was saved. Reload the page and try again.",
+        "notFound": "This leave type no longer exists. Nothing was saved.",
+        "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again."
       }
     },
     "leaveConfigBalanceHealth": {
