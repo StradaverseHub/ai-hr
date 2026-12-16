@@ -68,10 +68,14 @@ describe('native provider wiring — passcode and privacy', () => {
   });
 });
 
+// Typed locally: `typeof import(...)` of the real module would pull react-native's global fetch/RequestInfo types into
+// the whole test type-check program and break unrelated fetch mocks.
+type SystemDialogModule={systemDialogActive:()=>boolean;observeSystemDialogInterruption:(listener:()=>void)=>()=>void;
+  withAndroidSystemDialog:<T>(request:()=>Promise<T>)=>Promise<T>};
 describe('Android location permission window',()=>{
   function promptFixture(window:'focused'|'interrupted'){
     const native={beginLocationPermission:vi.fn(async()=>true),locationPermissionWindow:vi.fn(async()=>window),endLocationPermission:vi.fn(async()=>{})};
-    const module={exports:{} as typeof import('../mobile/lib/android-system-dialog')};
+    const module={exports:{} as SystemDialogModule};
     const code=transpileModule(readFileSync('mobile/lib/android-system-dialog.ts','utf8'),{compilerOptions:{module:ModuleKind.CommonJS}}).outputText;
     runInNewContext(code,{module,exports:module.exports,require:(id:string)=>{
       if(id==='react-native')return {AppState:{currentState:'active'}};
