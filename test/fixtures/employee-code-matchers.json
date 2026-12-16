@@ -55,9 +55,9 @@
   "reason": "Routed: Employee ID matches resolve through chooseEmployeeCodePeriod on the leave date; email and IC matches still refuse more than one row; typeByCode is LEAVE TYPE codes."
  },
  "core/movement-import.ts": {
-  "sites": 1,
+  "sites": 3,
   "routed": true,
-  "reason": "Routed: subjectTx reads every period of the Employee ID with its facts and requires one period for all the file's dates for that employee."
+  "reason": "Routed: subjectTx reads every period of the Employee ID with its facts and requires one period for all the file's dates for that employee. The second and third sites are employeeCodeCompaniesTx (board 0fa3eb53, New events rows, which carry no Company ID) and the map of its answers: one set-based read that names the COMPANY of each code by counting distinct companies, refusing a code held in more than one (employee_company_ambiguous) and never choosing an employment; subjectTx then chooses the period."
  },
  "core/pay-components.ts": {
   "sites": 3,
