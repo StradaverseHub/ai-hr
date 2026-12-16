@@ -62,6 +62,15 @@ test('Gate 49451375100: the AI Centre catalogue, r422 profile-date and Salary-lo
   assert.ok(!files.includes('test/review/review-ui-other.dom.test.tsx'));
   assert.ok(!files.includes('test/helpers/pack-drift.test.ts'));
 });
+test('Gate 49795828995: the 3001/5054 replay joins when a migration or its predecessor helpers change', () => {
+  const replay = 'test/employment-membership-initplan.test.ts';
+  const withReplay = [...tracked, replay];
+  const joins = changed => inventorySelection(withReplay, [], changed).files.includes(replay);
+  for (const changed of [null, ['db/migrations/9660_access_admin_scope_fast_path.sql'], ['test/helpers/admin-scope-predecessor.ts'], ['test/helpers/reviewed-visibility.ts']]) {
+    assert.ok(joins(changed), JSON.stringify(changed));
+  }
+  for (const changed of [['db/schema.ts'], ['db/migrations/meta/_journal.json'], ['core/payroll.ts'], ['test/helpers/other.ts']]) assert.ok(!joins(changed), JSON.stringify(changed));
+});
 test('A file already selected runs once, in the selected batch', () => {
   const selection = inventorySelection(tracked, ['test/atelier-theme.test.ts']);
   assert.ok(!selection.files.includes('test/atelier-theme.test.ts'));

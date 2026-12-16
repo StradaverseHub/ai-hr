@@ -1,7 +1,6 @@
 import { ActionButton } from '@/components/ui/action-button';
 import Link from 'next/link';
 import { Badge } from '@/components/ui';
-import type { CompanyRegistrationStatus } from '@/lib/company-registration-readiness';
 
 /**
  * Organization → Companies: the LISTING row model (item defd4644).
@@ -25,107 +24,9 @@ import type { CompanyRegistrationStatus } from '@/lib/company-registration-readi
  * has its name disclosed here, it renders as no parent, exactly as the re-rooted tree draws it.
  */
 
-/** The subset of a `listCompanies` row this listing reads. */
-export type CompanyListInput = {
-  id: string;
-  name: string;
-  /** The company's short code / abbreviation (company.company_label) — the reporter's "code" column. */
-  companyLabel: string | null;
-  registrationNo: string | null;
-  archivedAt: Date | null;
-};
-
-export type CompanyRow = {
-  id: string;
-  code: string | null;
-  name: string;
-  registrationNo: string | null;
-  parentId: string | null;
-  parentName: string | null;
-  archived: boolean;
-  statutoryStatus?: CompanyRegistrationStatus;
-  activeEmployees?: number;
-  displayGroup?: string;
-};
-
-/** Sort keys are a CLOSED set — an unknown `?sort=` falls back to name rather than throwing or
- *  silently ordering by something nobody asked for (the /admin/notice-board convention). */
-export const COMPANY_SORT_KEYS = ['code', 'name', 'regNo', 'parent', 'status'] as const;
-export type CompanySortKey = (typeof COMPANY_SORT_KEYS)[number];
-
-export const COMPANY_STATUS_FILTERS = ['active', 'archived'] as const;
-export type CompanyStatusFilter = (typeof COMPANY_STATUS_FILTERS)[number];
-
-export function parseCompanySort(raw: string | undefined | null): CompanySortKey {
-  return COMPANY_SORT_KEYS.includes(raw as CompanySortKey) ? (raw as CompanySortKey) : 'name';
-}
-
-/** null = no status filter (show both active and archived). */
-export function parseCompanyStatus(raw: string | undefined | null): CompanyStatusFilter | null {
-  return COMPANY_STATUS_FILTERS.includes(raw as CompanyStatusFilter)
-    ? (raw as CompanyStatusFilter)
-    : null;
-}
-
-const byText = (a: string | null, b: string | null) => (a ?? '').localeCompare(b ?? '');
-
-/**
- * Resolve the visible rows from the ALREADY-SCOPED company list. This never widens anything: it takes
- * whatever `listCompanies(..., { adminOnly: true })` returned and only ever narrows it. The scope
- * boundary is the query's `app.is_admin_for`, not this function.
- */
-export function selectCompanyRows(
-  companies: readonly CompanyListInput[],
-  parentBy: ReadonlyMap<string, string | null>,
-  opts: { q?: string; status?: string; sort?: string } = {},
-): CompanyRow[] {
-  const nameById = new Map(companies.map((c) => [c.id, c.name]));
-  const needle = (opts.q ?? '').trim().toLowerCase();
-  const wanted = parseCompanyStatus(opts.status);
-  const sort = parseCompanySort(opts.sort);
-
-  const rows: CompanyRow[] = companies.map((c) => {
-    const parentId = parentBy.get(c.id) ?? null;
-    return {
-      id: c.id,
-      code: c.companyLabel,
-      name: c.name,
-      registrationNo: c.registrationNo,
-      parentId,
-      // A parent outside the administrable set is not named — `parentBy` already re-roots those to
-      // null, and this second lookup means a future caller passing a raw tree still cannot leak one.
-      parentName: parentId ? (nameById.get(parentId) ?? null) : null,
-      archived: c.archivedAt != null,
-    };
-  });
-
-  const matched = rows
-    .filter((r) =>
-      needle
-        ? (r.code ?? '').toLowerCase().includes(needle) ||
-          r.name.toLowerCase().includes(needle) ||
-          (r.registrationNo ?? '').toLowerCase().includes(needle)
-        : true,
-    )
-    .filter((r) => (wanted === null ? true : (wanted === 'archived') === r.archived));
-
-  // Name is the tiebreaker on every key, so two companies sharing a code / status / parent still come
-  // out in a stable, readable order rather than in whatever order the query happened to return.
-  return matched.sort((a, b) => {
-    switch (sort) {
-      case 'code':
-        return byText(a.code, b.code) || byText(a.name, b.name);
-      case 'regNo':
-        return byText(a.registrationNo, b.registrationNo) || byText(a.name, b.name);
-      case 'parent':
-        return byText(a.parentName, b.parentName) || byText(a.name, b.name);
-      case 'status':
-        return Number(a.archived) - Number(b.archived) || byText(a.name, b.name);
-      default:
-        return byText(a.name, b.name);
-    }
-  });
-}
+// The pure row model lives in ./listing-rows.ts (board c8fceddc) and is re-exported unchanged.
+export * from './listing-rows';
+import type { CompanyRow } from './listing-rows';
 
 /**
  * The table body. Every row's name links to that company's own page — its read-only view since

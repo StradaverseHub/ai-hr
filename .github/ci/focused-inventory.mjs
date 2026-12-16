@@ -59,6 +59,11 @@ export const CONDITIONAL_INVENTORY = Object.freeze([
     /^components\/ui\/date-field\.tsx$/, /^lib\/date-display\.ts$/, /^lib\/personnel-(field-registry|form-contract)\.ts$/]},
   // The Salary payroll loop reports the size of the payroll check registry.
   {name: 'payroll-cycle-loops', when: [/^core\/payroll-anomaly[^/]*\.ts$/, /^core\/loops\/(salary-payroll|payroll-cycle-views)\.ts$/]},
+  // Gate 49795828995 (access sweep 1.2, 9660): this test replays the actual bytes of 3001 and 5054, and 5054 refuses unless
+  // app.can_admin_payroll_for still has the body it reviewed. A migration that changes an access function's body in place
+  // breaks it, and no focused run had selected it. It joins when a migration (any can change those bodies) or the replay's
+  // reviewed-predecessor helpers change.
+  {name: 'employment-membership-initplan', when: [/^db\/migrations\/[^/]+\.sql$/, /^test\/helpers\/(admin-scope-predecessor|reviewed-visibility)\.ts$/]},
 ]);
 /** Every pack's drift guard joins without an edit, as in scripts/gate-affected-plan.ts. */
 export const INVENTORY_PATTERNS = Object.freeze([/^test\/[A-Za-z0-9_.-]*pack-drift\.test\.ts$/]);

@@ -163,7 +163,9 @@ describe('access_workforce_company fast path (9170)',()=>{
   // the two private branches stay the SQL they were reviewed as.
   for(const f of [main,legacy,fast])expect({secdef:f.secdef,vol:f.vol,cost:f.cost,rows:f.rows,par:f.par,lang:f.lang,config:f.config,strict:f.strict,leak:f.leak,owner:f.owner})
    .toEqual({secdef:true,vol:'s',cost:100,rows:0,par:'u',lang:f===main?'plpgsql':'sql',config:['search_path=pg_catalog, public, pg_temp'],strict:false,leak:false,owner:main.owner});
-  const generic=by['app.payroll_read_access_compare(text,uuid)'];
+  // 9620 (admin_scope_memo) adds its own hand-off line ahead of this one; read past it.
+  const generic={...by['app.payroll_read_access_compare(text,uuid)']};
+  generic.src=generic.src.replace(" IF p_step='admin_scope_memo' THEN RETURN app.admin_scope_compare(p_tenant); END IF;\n",'');
   expect({main:main.app,legacy:legacy.app,fast:fast.app,compare:by['app.workforce_company_access_compare(uuid)'].app,generic:generic.app})
    .toEqual({main:true,legacy:false,fast:false,compare:false,generic:false});
   // The generic comparison hands this step to its own, in one line right after BEGIN, and is otherwise 7460's.
@@ -198,7 +200,10 @@ describe('access_workforce_company fast path (9170)',()=>{
   for(const p of pinned){
    // 9170 adds one line to the generic comparison (checked in the first test); every other pin is as installed.
    if(p.fn==='app.payroll_read_access_compare(text,uuid)')continue;
-   const[row]=await owner.client<{md5:string}[]>`select md5(prosrc) as md5 from pg_proc where oid=to_regprocedure(${p.fn})`;
+   // 9620 rewrote app.has_role_for's body (same answers, checked by its own test) and kept 9170's pinned bytes as
+   // app.has_role_for_legacy.
+   const fn=p.fn==='app.has_role_for(text,uuid)'?'app.has_role_for_legacy(text,uuid)':p.fn;
+   const[row]=await owner.client<{md5:string}[]>`select md5(prosrc) as md5 from pg_proc where oid=to_regprocedure(${fn})`;
    expect(row?.md5,p.fn).toBe(p.md5);
   }
   // 7210's 36 statement triggers are present and enabled.

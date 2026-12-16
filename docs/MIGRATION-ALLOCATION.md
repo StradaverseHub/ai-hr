@@ -9,9 +9,10 @@ index `13400`, timestamp `1795495010000`.
 renumbered and never applied. But 43 of those names still sat on 55 branch tips on 16 December, and all are in
 history, so the numbers are not free. Where an entry below says "never at 9700 or above", read "never 9700–9999".
 
-Four-digit reservations keep their numbers: `9660` (PR 539), and `9680` and `9690` (BOARD 2). Each must reach every
-installation before the first five-digit migration, or be renumbered above it at admission. `9670` is only for a change
-admitted before or together with 9680. `9691`–`9699` and index `13020` (9620) stay unused.
+Four-digit reservations keep their numbers: `9660` (PR 539, on main since 16 December), and `9680` and `9690`
+(BOARD 2). Each must reach every installation before the first five-digit migration, or be renumbered above it at
+admission. `9670` is only for a change admitted before or together with 9680. `9691`–`9699` and index `13020` (9620)
+stay unused.
 
 `.github/ci/check-migration-order.mjs` now refuses, for entries appended to a numbered base:
 - a tag that is not `<number>_<snake_case_name>`;
@@ -25,6 +26,28 @@ The installer (drizzle) follows journal order and `when`, and never reads the ta
 both installations' watermarks, ordered applied hashes and every competing reservation, because a lower number
 arriving after a higher one is applied would be silently skipped. Migrations apply as the restricted owner. This entry
 reserves no number and carries no deployment authority.
+
+# Access sweep Part 1.2: administration-scope fast path, 16 December 2026
+
+Reserve `9660_access_admin_scope_fast_path`, journal index `13060`, timestamp `1795495009660`, accepted by the release
+coordinator (ORCHESTRATOR) on 16 December 2026. The index follows the number + 3400 precedent. First allocated the same
+day as `9620` (index `13020`, timestamp `1795495009620`); renumbered before any installation applied it, because the next
+staging batch carries BOARD 1's `9640` (index `13040`), and a `9620` arriving after `9640` was applied would sit below
+the watermark and be silently skipped. On renumbering, `9660` was free in this file on `origin/main`, `origin/alpha` and
+`origin/claude/board1-approved-batch`, and no migration numbered `9650`-`9990` existed on the 120 most recently updated
+origin branches (only `9640` did).
+
+- **Branch.** `claude/access-admin-scope-fast-path-e56ee1`, merged with main `7638305bc1` (batch2c, accepted on staging
+  16 December 2026), whose journal ends at BOARD 1's `9640_leave_entitlement_rounding_one_setting` (index `13040`;
+  staging ledger 1,259 rows ending 9640 by the coordinator's report). Index `13020` stays unused: `9620` was never
+  created on main or applied anywhere.
+- **Ordering.** 9660 applies after 9600 and after BOARD 1's `9640`. Admission must recheck both installations'
+  watermarks and ordered applied hashes. Nothing is reserved above it here; 9700 and up are unavailable.
+- **SHA-256.** Recorded in `test/helpers/approved-upgrade.ts`. It changes until 9660 is applied anywhere.
+- **Content.** Function bodies, triggers, one 7460 control row, and one new owner-only table, `admin_scope_serving`
+  (tenant key `ON DELETE CASCADE`, RLS enabled and forced with the 7460 owner policy, `REVOKE ALL` from PUBLIC and
+  `ai_hr_app`, empty at install). No existing table, column, key or data changes. Shipped at `legacy`, so there is no
+  behaviour change at install. Applies as the restricted owner.
 
 # Leave: one rounding setting, Entitlement rounding (board a76bbe93), 16 December 2026
 
