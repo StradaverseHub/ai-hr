@@ -539,6 +539,14 @@
       "reason": "Board 154511c4: chooses that this New Event records what the employee had before its effective date (history) instead of a change from that date; an instruction to the history writer, not a Personnel fact."
     },
     {
+      "tag": "input",
+      "context": "MovementNewEvent",
+      "name": "recordOnly",
+      "hidden": false,
+      "occurrences": 1,
+      "reason": "Board ba3d0460: confirms that this New Event records a movement with no field change (record only); shown only when nothing differs and required then. An instruction to the movement writer (createMovementEvent recordOnly), not a Personnel fact: the writer changes no Personnel field for it."
+    },
+    {
       "tag": "ChoiceSelect",
       "context": "historySelect",
       "nameExpression": "`history.${field}`",

@@ -3,6 +3,7 @@
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {PRE_7240_VISIBILITY,REVIEWED_VISIBILITY_PREDECESSOR,installPre7240} from './helpers/reviewed-visibility';
+import {PAYROLL_AUTHORITY_9660_BODY,REVIEWED_PAYROLL_AUTHORITY_PREDECESSOR} from './helpers/admin-scope-predecessor';
 import {eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
@@ -46,7 +47,7 @@ async function securitySnapshot(){
  const functions=Array.from(await owner.client`select p.oid::regprocedure::text as signature,pg_get_functiondef(p.oid) as definition,
   p.proowner::regrole::text as owner,p.proacl::text as acl,p.proconfig as settings,p.prosecdef,p.provolatile,p.proparallel
   from pg_proc p where p.oid in ('app.visible_employment_ids()'::regprocedure,'app.visible_person_ids()'::regprocedure,
-   'app.can_see_employment(uuid)'::regprocedure,'app.can_see_person(uuid)'::regprocedure) order by p.oid::regprocedure::text`);
+   'app.can_see_employment(uuid)'::regprocedure,'app.can_see_person(uuid)'::regprocedure,'app.can_admin_payroll_for(uuid)'::regprocedure) order by p.oid::regprocedure::text`);
  const grants=Array.from(await owner.client`select table_schema,table_name,grantee,privilege_type,is_grantable from information_schema.role_table_grants
   where table_schema='public' and table_name in ('employment','assignment','person') order by table_schema,table_name,grantee,privilege_type`);
  return {policies,functions,grants};
@@ -191,8 +192,17 @@ it('replays the real append on populated predecessor data with exact native befo
   expect(compact((await installedPolicy()).qual)).toBe(originalQual);
   const before=await authority(f);
   // Apply actual migration bytes, not a rewritten test replacement or fabricated ledger: 3001, then the later
-  // reviewed 5054 rewrite of the same policy.
-  await owner.client.begin(async tx=>{await tx.unsafe(REVIEWED_VISIBILITY_PREDECESSOR);await tx.unsafe(migration);await tx.unsafe(partnerMigration);await tx.unsafe(PRE_7240_VISIBILITY);});
+  // reviewed 5054 rewrite of the same policy. 5054 pins app.can_admin_payroll_for's body as 2304 wrote it, which 9660
+  // replaced in place, so the rehearsal installs that reviewed definition (md5-pinned in the helper) first and
+  // reinstalls the current one afterwards, as it does for the visibility functions.
+  await owner.client.begin(async tx=>{
+   const[current]=await tx.unsafe(`select pg_get_functiondef('app.can_admin_payroll_for(uuid)'::regprocedure) as d`) as {d:string}[];
+   await tx.unsafe(REVIEWED_PAYROLL_AUTHORITY_PREDECESSOR);await tx.unsafe(REVIEWED_VISIBILITY_PREDECESSOR);await tx.unsafe(migration);await tx.unsafe(partnerMigration);
+   await tx.unsafe(PRE_7240_VISIBILITY);await tx.unsafe(current.d);
+  });
+  // 9660's body is installed again (and the snapshot below checks its whole definition, owner and grants).
+  const[payrollAuthority]=await owner.client`select prosrc from pg_proc where oid='app.can_admin_payroll_for(uuid)'::regprocedure`;
+  expect(payrollAuthority.prosrc).toBe(PAYROLL_AUTHORITY_9660_BODY);
   expect(await installedPolicy()).toEqual(installed);
   expect(await securitySnapshot()).toEqual(metadata);
   const after=await authority(f);expect(after).toEqual(before);

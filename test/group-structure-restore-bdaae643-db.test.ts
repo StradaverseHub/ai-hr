@@ -232,6 +232,51 @@ describe('bdaae643 revision 2: upgrading a database that ran 8230',()=>{
  },300_000);
 });
 
+describe('9620 (access sweep Part 1.2): a Business Unit confirm moves the organisation source epoch',()=>{
+ it('marks a waiting Group structure preview stale, shown as stale on its page, and a preview prepared after it is fresh',async()=>{
+  // The two flows never coexist for the application (8230 took the Group structure run functions away and 8450 the
+  // Business Unit commands); the fixture grants both so the database behaviour is pinned. Before 9620 the confirm's two
+  // writes (its run to 'published', then its mapping row) left the epoch unchanged and the preview fresh.
+  const fresh=async(id:string)=>(await owner.withTenant(admin,tx=>tx.execute<{fresh:boolean}>(sql`select app.company_org_run_fresh(${id}::uuid) as fresh`)))[0].fresh;
+  const revision=async()=>Number((await owner.client<{r:string}[]>`select revision::text as r from company_organisation_source_epoch where tenant_id=${b.tenantId}::uuid`)[0]?.r??0);
+  // Business Units switched on by a first reviewed mapping, as on an installation that used them.
+  await publish(admin,[{companyId:b.companyId,businessUnitId:unitA,parentCompanyId:null}],'2024-01-01');
+  const waiting=await prepareCompanyOrganisationRun(admin,{kind:'mapping',companyIds:[b.companyId],effectiveOn:'2090-01-01',changes:[{companyId:b.companyId,businessUnitId:unitB,parentCompanyId:null}]});
+  expect((await companyOrganisationRunReport(admin,waiting)).run.state).toBe('prepared');
+  expect(await fresh(waiting)).toBe(true);
+  await as8230Installed();
+  await refreshOrganisationAdmission(admin);await refreshOrganisationAdmission(checker);
+  const [{batch}]=await withTenant(admin,tx=>tx.execute<{batch:string}>(sql`select app.request_company_business_unit(${JSON.stringify({lines:[{companyId:b.companyId,businessUnitId:unitC,effectiveOn:'2025-06-01'}],reason:'Fictional Organization page change',source:'single'})}::jsonb) as batch`));
+  expect(await fresh(waiting)).toBe(true);
+  const before=await revision();
+  await withTenant(checker,tx=>tx.execute(sql`select app.decide_company_business_unit(${batch}::uuid,true,'Checked the fictional change')`));
+  // The confirm itself changes no employee (their re-tag is a separate job, not started here).
+  const [{owed}]=await owner.client<{owed:number}[]>`select count(*)::int as owed from bulk_job where kind=${COMPANY_BUSINESS_UNIT_RETAG_JOB}`;
+  expect(owed).toBe(0);
+  expect(await revision()).toBe(before+2);
+  expect(await fresh(waiting)).toBe(false);
+  await restoreInstalledGrants();
+  // The checker's decision finds it stale: no error, the run is marked stale with its reason, and its page shows the
+  // stale state (organisationTagging.states.stale, "Stale — prepare a new preview") and that reason.
+  const digest=(await companyOrganisationRunReport(checker,waiting)).run.digest;
+  await decideCompanyOrganisationRun(checker,{id:waiting,digest,approve:true,reason:'Checked the fictional dated mapping'});
+  const {run}=await companyOrganisationRunReport(admin,waiting);
+  expect(run).toMatchObject({state:'stale',failure:'The population, mapping or source changed. Prepare a fresh preview.'});
+  state.session=admin;
+  const page=await OrganisationReviewPage({searchParams:Promise.resolve({runId:waiting})}) as {props:{children:{props:{report:{run:{id:string;state:string;failure:string|null}}}}}};
+  expect(page.props.children.props.report.run).toMatchObject({id:waiting,state:'stale',failure:run.failure});
+  const messages=JSON.parse(readFileSync('messages/en.json','utf8')) as {organisationTagging:{states:Record<string,string>}};
+  expect(messages.organisationTagging.states.stale).toBe('Stale — prepare a new preview');
+  expect(await events(waiting)).toEqual(['organisation-tag-run.prepared','organisation-tag-run.stale']);
+  // Prepared again after the confirm: fresh, and it can be checked.
+  const again=await prepareCompanyOrganisationRun(admin,{kind:'mapping',companyIds:[b.companyId],effectiveOn:'2090-01-01',changes:[{companyId:b.companyId,businessUnitId:unitB,parentCompanyId:null}]});
+  expect(await fresh(again)).toBe(true);
+  const report=await companyOrganisationRunReport(checker,again);
+  await decideCompanyOrganisationRun(checker,{id:again,digest:report.run.digest,approve:true,reason:'Checked the fictional dated mapping'});
+  expect((await companyOrganisationRunReport(admin,again)).run.state).toBe('approved');
+ },300_000);
+});
+
 describe('bdaae643 revision 2: the parent company setting',()=>{
  it('is set by an administrator of the company until the Group structure is reviewed, then only through a reviewed proposal',async()=>{
   const [child]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Child Sdn Bhd'}).returning();
