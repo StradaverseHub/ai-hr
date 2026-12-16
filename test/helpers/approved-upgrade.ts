@@ -701,6 +701,13 @@ export const APPROVED_UPGRADE_TAIL=[
  // get their Rounding method copied into it (rounding_* untouched), behind a read-only guard that refuses when a type's
  // two rules would round its credited days differently (idx 13040: 13020 is held for 9620).
  {idx:13040,when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting'},
+ // 16 Dec 2026 (access-primitive sweep Part 1.2, 9660, first allocated 9620) — app.is_admin_for, app.can_admin_payroll_for
+ // and app.has_role_for keep the company-tree walk's answers in a capped per-transaction memo behind the 7460 step
+ // admin_scope_memo, installed legacy: function bodies replaced in place (same attributes and grants), private copies of
+ // the previous bodies, statement and row triggers on company, company_organisation_mapping and company_organisation_run
+ // that move the tenant's organisation epoch, one control row, and the owner-only table admin_scope_serving (empty) with
+ // its triggers on the 7460 tables; no existing table, key or data change.
+ {idx:13060,when:1795495009660,tag:'9660_access_admin_scope_fast_path'},
  // 16 Dec 2026 (0fa3eb53 step 1) — the first five-digit migration: the movement_check job may carry replaceHistory
  // ("Remove all existing Movement events before import"), one bulk_job_kind input_shape key, a one-row UPDATE.
  {idx:13400,when:1795495010000,tag:'10000_movement_check_replace_history'},
@@ -809,6 +816,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9580_socso_eis_permanent_resident':'76d85ef96fee317f2b61b492b329ed3b1b7b65200c8a8bec4b00bf2d1d52205f',
  '9600_leave_event_quota':'96178a7f11dc39f526e7faa7e3730621f906a44d63a8b049b6fb456ca158ede4',
  '9640_leave_entitlement_rounding_one_setting':'44004b13e40bc84e48bc422fea8962c978da2420eecce5b959186c7b537c4357',
+ '9660_access_admin_scope_fast_path':'387653fae2934cbe575a1de9916bfb64e6cce4284e50f5e6b87e3e0378c51e5a',
  '10000_movement_check_replace_history':'931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
