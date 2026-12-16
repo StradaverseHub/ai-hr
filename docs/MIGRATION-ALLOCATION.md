@@ -1,3 +1,28 @@
+# Leave: one rounding setting, Entitlement rounding (board a76bbe93), 16 December 2026
+
+Reserve `9640_leave_entitlement_rounding_one_setting`, journal index `13040`, timestamp `1795495009640`, SQL SHA-256
+`fe69a8c5d1b3ffd75d3d68e7456f06090c0659061e0fd0658af3d8530741ca9f`. Number, index and timestamp given by the staging
+release coordinator on 16 December 2026. Built on `5b28bfff01` (`origin/claude/combined-board-release`), whose journal
+ends at `9600_leave_event_quota` (index `13000`). Index `13020` is left free: `9620` is reserved for another change that
+may land first, and this branch does not create it. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation: a lower number arriving after a higher one is applied would be silently
+skipped. Applies as the restricted owner.
+
+A data copy and a read-only guard on `leave_type`, nothing else. (1) Refuses if row security is forced on `leave_type`
+(the owner's copy would otherwise see no row). (2) One set-based `UPDATE`, every tenant: where
+`entitlement_rounding_method IS NULL`, `rounding_method IS NOT NULL` and `accrual_method` is not an earned method
+(`earned_monthly`, `earned_quarterly`, `earned_daily`, `earned_yearly`), copies `rounding_method`,
+`rounding_threshold` and `rounding_bands` into the three entitlement columns; `rounding_*` is untouched; idempotent (a
+copied row no longer matches); a NOTICE reports the count. (3) A read-only `DO` block refuses (55000) when any up-front
+type carrying a rule would round its credited days differently under its two rules, naming each tenant, leave type and
+both rules; it adds no constraint and updates nothing. Writers of `entitlement_rounding_*` reviewed: `setLeaveTypeRules`
+(core/admin.ts, behind its own `entitlementRoundingMethodRendered` marker) is the only application writer; 0475 added
+the columns and their CHECKs (method set, bands an array), which every copied value satisfies. No new table, column,
+constraint, grant, policy or function: the table-level grants of 0001 and the existing tenant RLS policy cover the
+columns. The 0925 rule-version trigger moves `rule_version` on each copied row. Row locks on the copied rows only, with
+`lock_timeout` 5s around the copy; no read-blocking lock. ADR:
+`docs/adr/2026-12-16-leave-entitlement-rounding-one-setting.md`. This entry carries no deployment authority.
+
 # Leave: Event / Lifetime Quota leave cycle (board 2e1666ba Part 3), 15 December 2026
 
 Reserve `9600_leave_event_quota`, journal index `13000`, timestamp `1795495009600`, SQL SHA-256
