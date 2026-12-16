@@ -35,6 +35,8 @@ import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {lockAccessConfigurationWriteTx} from './access-configuration-lock';
 import {lockLeaveDependenciesTx,lockLeaveDependencyReadConfigurationTx,LeaveDependencyUnavailable} from '../packs/leave/service';
 import { listEmployees } from './read';
+import { EmployeeCodeIndex } from './employee-code-subject';
+import { periodFactsOfEmploymentRow } from '../lib/employee-code-period';
 import {
   assertRosterDatesWritable,
   assignShiftBulk,
@@ -131,6 +133,24 @@ export function rosterImportPlan(ctx:SessionContext,p:RosterImportInput):Promise
   });
 }
 
+/**
+ * Employee number (case-folded) → the employment a roster row means, among the company's employments that are
+ * not terminated. a1412a3d: one number may name several periods of ONE person (Rehired, Keep existing Employee
+ * ID), and a resigned period is not always terminated; the row means the NEWEST period. Two different people
+ * behind one case-folded number match nobody (the row is refused as unknown), never the first one listed.
+ */
+type RosterEmployee = Awaited<ReturnType<typeof listEmployees>>[number];
+function rosterEmployeesByNumber(employees: readonly RosterEmployee[]): Map<string, RosterEmployee> {
+  const live = employees.filter((e) => !e.terminatedOn && e.employeeCode);
+  const periods = new EmployeeCodeIndex(live, (e) => norm(e.employeeCode!), periodFactsOfEmploymentRow);
+  const out = new Map<string, RosterEmployee>();
+  for (const k of periods.keys()) {
+    const e = periods.resolveOne(k);
+    if (e) out.set(k, e);
+  }
+  return out;
+}
+
 /** One canonical planner for initial nomination and same-Tx actual group revalidation. */
 async function planRosterImport(ctx:SessionContext,p:RosterImportInput,existingTx:Tx):Promise<RosterImportPlan>{
   const fileName = p.fileName ?? '';
@@ -143,11 +163,7 @@ async function planRosterImport(ctx:SessionContext,p:RosterImportInput,existingT
 
   // Employee number → active employment. Case-insensitive: HR types "a0001" as often as "A0001".
   const byCode = new Map<string, { employmentId: string; code: string }>();
-  for (const e of employees) {
-    if (e.terminatedOn || !e.employeeCode) continue;
-    const k = norm(e.employeeCode);
-    if (!byCode.has(k)) byCode.set(k, { employmentId: e.employmentId, code: e.employeeCode });
-  }
+  for (const [k, e] of rosterEmployeesByNumber(employees)) byCode.set(k, { employmentId: e.employmentId, code: e.employeeCode! });
 
   const liveShift = new Map<string, string>(); // lower(code) → shift id
   const archivedCodes = new Set<string>();
@@ -342,13 +358,9 @@ export async function rosterImportDirectoryTx(ctx:SessionContext,companyId:strin
     listEmployees(ctx, [companyId],undefined,tx),
     listShiftsForTenant(ctx, { includeArchived: true },tx),
   ]);
-  // The same two maps planRosterImport builds, with the same first-wins / last-wins rules.
+  // The same two maps planRosterImport builds, with the same rules.
   const byCode = new Map<string, string>();
-  for (const e of employees) {
-    if (e.terminatedOn || !e.employeeCode) continue;
-    const k = norm(e.employeeCode);
-    if (!byCode.has(k)) byCode.set(k, e.employmentId);
-  }
+  for (const [k, e] of rosterEmployeesByNumber(employees)) byCode.set(k, e.employmentId);
   const liveShift = new Map<string, string>();
   for (const s of allShifts) {
     if (!s.code || s.archivedAt) continue;

@@ -1,3 +1,32 @@
+# Personnel: one person per Employee ID, Rehired keeps the previous ID (board a1412a3d), 16 December 2026
+
+Reserve `9690_employee_code_one_person`, journal index `13090`, timestamp `1795495009690`, SQL SHA-256
+`23c2528f4b2f2a312ff153273f1f2357d582aa9c20841a177cbae29d2c144581`. Provisional: number, index and timestamp given by
+the staging release coordinator on 16 December 2026. Built on main `7638305bc1`, whose journal ends at
+`9640_leave_entitlement_rounding_one_setting` (index `13040`). Competing reservations: `9660` (PR 539) and `9680`
+(board 3c2cbc4e), indexes `13060` and `13080` kept for them; until they land, this branch's journal jumps from `13040`
+to `13090` (deliberate, as in the entries below). `9620` must never be used. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after a
+higher one is applied would be silently skipped. Applies as the restricted owner.
+
+Replaces `employment_employee_code_uq` (0003, UNIQUE (tenant_id, employee_code)) with
+`employment_employee_code_person_ex` (EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>);
+btree_gist from 0001) and a plain btree `employment_employee_code_idx` on the same columns; drops and re-creates
+`app.employee_code_claim` with a defaulted fifth parameter `p_same_person` (preflight pins the 5001 body,
+`12dbe678...3576`; owner, SECURITY DEFINER, search_path and the `ai_hr_app` grant restated); restates
+`app.probation_form_import` (pinned 5762 body `c7d77af6...0662`, three anchor edits: newest period, distinct people).
+Preflight refuses (55000) when btree_gist, the reviewed unique index or either pinned body is missing. Every existing
+row satisfies the new rule. Writers of `employment.employee_code` reviewed: `hireEmployee` (claim; Rehired Keep
+passes the person), the employee import and staged job, drafts, `app.access_workforce_set_employee_code`, the assistant
+Employee ID maintenance (all claim without a person: unchanged) and the void writers (0676, 5010, 5012, 5062, 5064,
+5695, setting NULL). No new table, column, policy or grant. Locks: `lock_timeout` 5s; `CREATE INDEX` takes SHARE and
+`ADD CONSTRAINT ... EXCLUDE` / `DROP INDEX` take ACCESS EXCLUSIVE on `employment`, held until the release's migration
+transaction commits (an exclusion constraint cannot be built CONCURRENTLY); these are the migration's last statements.
+Measured on CI (run 49800791351): exclusion (gist) build 1,705 ms on 30,500 employments, btree 54 ms; about 0.2 s at
+staging's 3,029. NOT negligible at scale: read the production employment count first and, above about 10,000, plan the
+release for a quiet window (ADR `docs/adr/2026-12-16-rehire-keep-employee-id.md`, "Release"). Do not combine 9690 with
+a slow migration in one release. This entry carries no deployment authority.
+
 # Statutory: the authorised signatory's one shared owner (board 3c2cbc4e), 16 December 2026 (provisional source only)
 
 Reserve `9680_statutory_signatory_officer`, journal index `13080`, timestamp `1795495009680`, SQL SHA-256

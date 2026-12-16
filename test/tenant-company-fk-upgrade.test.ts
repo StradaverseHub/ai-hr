@@ -469,6 +469,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13060,version:'7',when:1795495009660,tag:'9660_access_admin_scope_fast_path',breakpoints:true},
  // 16 Dec 2026 (board 3c2cbc4e, 9680) — the authorised signatory's shared owner: functions only. No company or tenant key.
  {idx:13080,version:'7',when:1795495009680,tag:'9680_statutory_signatory_officer',breakpoints:true},
+ // 16 Dec 2026 (board a1412a3d, 9690) — one person per Employee ID (exclusion constraint on (tenant_id, employee_code, person_id)); tenant-keyed, no company key.
+ {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2201,6 +2203,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // of the company, is the application's one entry point (PUBLIC revoked).
    {fn:'app.statutory_signatory_officer(uuid,uuid)',app:false},
    {fn:'app.statutory_signatory_officers(uuid)',app:true},
+   // 9690 (board a1412a3d): the Employee ID claim owner is re-created with the optional same-person argument; same
+   // grant as before (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.employee_code_claim(uuid,text,uuid,uuid,uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

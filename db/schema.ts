@@ -1295,7 +1295,12 @@ export const employment = pgTable(
   (t) => [
     index('employment_person_idx').on(t.personId),
     index('employment_company_idx').on(t.companyId),
-    uniqueIndex('employment_employee_code_uq').on(t.tenantId, t.employeeCode),
+    // Board a1412a3d (migration 9690) — ONE PERSON PER EMPLOYEE ID. The old UNIQUE employment_employee_code_uq is
+    // replaced by the exclusion constraint employment_employee_code_person_ex, EXCLUDE USING gist (tenant_id WITH =,
+    // employee_code WITH =, person_id WITH <>), declared in SQL only (Drizzle has no EXCLUDE builder): the same
+    // person's periods may share an ID (Rehired, Keep existing Employee ID), two people never can. This plain
+    // index keeps the (tenant, code) lookups on btree. Matchers resolve the period via core/employee-code-subject.ts.
+    index('employment_employee_code_idx').on(t.tenantId, t.employeeCode),
     // Holiday assignment is single-axis: either a bare work_state OR a holiday group, never both. (Both
     // NULL = company-default/national fallback.)
     check(
@@ -3258,7 +3263,8 @@ export const payrollPolicy = pgTable(
 // sequence. The two partial unique indexes enforce ONE ACTIVE config per scope (one global, one per company).
 // generateEmployeeCode() (core/employee-id-config.ts) resolves the applicable ACTIVE config — company-specific
 // first, else global — and atomically advances current_running_number (row-locked UPDATE ... RETURNING), then
-// formats prefix + zero-padded number. The tenant-wide employment_employee_code_uq index is the collision net.
+// formats prefix + zero-padded number. The tenant-wide employment_employee_code_person_ex constraint (one person per
+// Employee ID, migration 9690; was employment_employee_code_uq) is the collision net.
 // RLS: readable tenant-wide (so the generator resolves under the hiring session), writable only by an admin
 // (see 0209_employee_id_config.sql). Additive + backward compatible: with NO active config the legacy EMP-####
 // counter (core/comp.ts nextEmployeeCode) still runs, so seeds/tests are byte-identical.

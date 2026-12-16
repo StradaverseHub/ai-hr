@@ -174,6 +174,7 @@ import {
 import { carryAllowanceFrom, carryEnabled } from './leave-compute';
 import { earnedCycleStart, resolveLeaveYearCycle } from './leave';
 import { listLeaveTypes } from './read';
+import { employeeCodePeriodColumns, EmployeeCodeIndex, periodFactsOf } from './employee-code-subject';
 import { lockLeaveDependenciesTx, lockLeaveDependencyReadConfigurationTx } from './leave-dependency-lock';
 import { creatorOf, resolveImportActors } from './import-actor-label';
 
@@ -336,9 +337,11 @@ async function analyze(
     return tx
       .select({
         id: employment.id,
+        personId: employment.personId,
         companyId: employment.companyId,
         code: employment.employeeCode,
         terminatedOn: employment.terminatedOn,
+        ...employeeCodePeriodColumns(),
         // `hiredOn` and the company's leave cycle are what resolve WHICH DAY the entitlement year opens;
         // `fullName` is for the preview, because HR reads a name there and not an employment id.
         hiredOn: employment.hiredOn,
@@ -351,22 +354,23 @@ async function analyze(
       .where(employmentScope ? eq(employment.id, employmentScope) : undefined);
   });
 
-  const byCode = new Map<
-    string,
-    { id: string; companyId: string; terminated: boolean; hiredOn: string; leaveCycle: string | null; fullName: string }
-  >();
-  for (const e of emps) {
-    if (e.code) {
-      byCode.set(e.code.toLowerCase(), {
-        id: e.id,
-        companyId: e.companyId,
-        terminated: e.terminatedOn != null,
-        hiredOn: e.hiredOn,
-        leaveCycle: e.leaveCycle,
-        fullName: e.fullName,
-      });
-    }
-  }
+  // a1412a3d — one Employee ID may name several periods of ONE person (Rehired, Keep existing Employee ID). The
+  // figure opens Entitlement Year Y, so it belongs to the period in place when that year began (1 January of Y);
+  // two different people behind one case-folded ID are an error, never a silent pick (core/employee-code-subject.ts).
+  const periods = new EmployeeCodeIndex(emps, (e) => (e.code ? e.code.toLowerCase() : ''),
+    (e) => periodFactsOf({ id: e.id, personId: e.personId, periodEnd: e.periodEnd, periodOrder: e.periodOrder }));
+  const employeeOf = (code: string, yearRaw: string) => {
+    const found = periods.resolve(code.toLowerCase(), /^\d{4}$/.test(yearRaw) ? `${yearRaw}-01-01` : null);
+    if (found === undefined || found === 'ambiguous') return found;
+    return {
+      id: found.id,
+      companyId: found.companyId,
+      terminated: found.terminatedOn != null,
+      hiredOn: found.hiredOn,
+      leaveCycle: found.leaveCycle,
+      fullName: found.fullName,
+    };
+  };
 
   const presentColumns = new Set(records.length ? Object.keys(records[0]) : []);
   const missingColumns = LEAVE_BF_REQUIRED_KEYS.filter((c) => !presentColumns.has(c));
@@ -386,8 +390,10 @@ async function analyze(
 
     // ── Employee ────────────────────────────────────────────────────────────────────────────────
     if (!employeeId) errors.push('Employee ID is required');
-    const emp = employeeId ? byCode.get(employeeId.toLowerCase()) : undefined;
-    if (employeeId && !emp) errors.push('Employee ID not found');
+    const match = employeeId ? employeeOf(employeeId, yearRaw) : undefined;
+    const emp = match === 'ambiguous' ? undefined : match;
+    if (match === 'ambiguous') errors.push('Employee ID matches more than one employee');
+    else if (employeeId && !emp) errors.push('Employee ID not found');
     if (emp?.terminated) warnings.push('Employee is no longer active');
     // Authority HERE, not at commit, so the preview never shows a Valid row RLS would then refuse.
     if (emp && !(groupAdmin || hasGrantFor(effective, 'hr_admin', emp.companyId))) {
