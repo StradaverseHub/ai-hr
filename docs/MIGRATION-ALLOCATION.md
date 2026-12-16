@@ -9,10 +9,10 @@ index `13400`, timestamp `1795495010000`.
 renumbered and never applied. But 43 of those names still sat on 55 branch tips on 16 December, and all are in
 history, so the numbers are not free. Where an entry below says "never at 9700 or above", read "never 9700–9999".
 
-Four-digit reservations keep their numbers: `9660` (PR 539, on main since 16 December), and `9680` and `9690`
-(BOARD 2). Each must reach every installation before the first five-digit migration, or be renumbered above it at
-admission. `9670` is only for a change admitted before or together with 9680. `9691`–`9699` and index `13020` (9620)
-stay unused.
+The last four-digit migrations keep their numbers: `9660` (PR 539), `9680` (board 3c2cbc4e) and `9690` (board
+a1412a3d), all on main by 17 December. Each must reach every installation before the first five-digit migration.
+`9670` is no longer usable: an appended entry must sit above `9690`. `9691`–`9699` and index `13020` (9620) stay
+unused, so the next number is `10000`.
 
 `.github/ci/check-migration-order.mjs` now refuses, for entries appended to a numbered base:
 - a tag that is not `<number>_<snake_case_name>`;
@@ -26,6 +26,66 @@ The installer (drizzle) follows journal order and `when`, and never reads the ta
 both installations' watermarks, ordered applied hashes and every competing reservation, because a lower number
 arriving after a higher one is applied would be silently skipped. Migrations apply as the restricted owner. This entry
 reserves no number and carries no deployment authority.
+
+# Personnel: one person per Employee ID, Rehired keeps the previous ID (board a1412a3d), 16 December 2026
+
+Reserve `9690_employee_code_one_person`, journal index `13090`, timestamp `1795495009690`, SQL SHA-256
+`b37f65c009e77c75a36aebb25fe90cff5155ef53b9f2b580c1942ebe3883896a`. Provisional: number, index and timestamp given by
+the staging release coordinator on 16 December 2026. Built on main `7638305bc1`, whose journal ends at
+`9640_leave_entitlement_rounding_one_setting` (index `13040`). Competing reservations: `9660` (PR 539) and `9680`
+(board 3c2cbc4e), indexes `13060` and `13080` kept for them; until they land, this branch's journal jumps from `13040`
+to `13090` (deliberate, as in the entries below). `9620` must never be used. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after a
+higher one is applied would be silently skipped. Applies as the restricted owner.
+
+Replaces `employment_employee_code_uq` (0003, UNIQUE (tenant_id, employee_code)) with
+`employment_employee_code_person_ex` (EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>)
+WHERE (employee_code IS NOT NULL AND person_id IS NOT NULL); btree_gist from 0001) and a plain btree `employment_employee_code_idx` on the same columns; drops and re-creates
+`app.employee_code_claim` with a defaulted fifth parameter `p_same_person` (preflight pins the 5001 body,
+`12dbe678...3576`; owner, SECURITY DEFINER, search_path and the `ai_hr_app` grant restated); restates
+`app.probation_form_import` (pinned 5762 body `c7d77af6...0662`, three anchor edits: newest period, distinct people).
+Preflight refuses (55000) when btree_gist, the reviewed unique index or either pinned body is missing. Every existing
+row satisfies the new rule. Writers of `employment.employee_code` reviewed: `hireEmployee` (claim; Rehired Keep
+passes the person), the employee import and staged job, drafts, `app.access_workforce_set_employee_code`, the assistant
+Employee ID maintenance (all claim without a person: unchanged) and the void writers (0676, 5010, 5012, 5062, 5064,
+5695, setting NULL). No new table, column, policy or grant. Locks: `lock_timeout` 5s; `CREATE INDEX` takes SHARE and
+`ADD CONSTRAINT ... EXCLUDE` / `DROP INDEX` take ACCESS EXCLUSIVE on `employment`, held until the release's migration
+transaction commits (an exclusion constraint cannot be built CONCURRENTLY); these are the migration's last statements.
+Measured on CI (run 49800791351): exclusion (gist) build 1,705 ms on 30,500 employments, btree 54 ms; about 0.2 s at
+staging's 3,029. The partial predicate (17 December 2026, after the batch4 gate, run 49828604568) keeps the gist for
+enforcement only: without it person lookups planned on the gist and three read budgets broke (see the 9690 header);
+its build measured 1,791 ms against 1,831 ms for the full gist (run 49842138048). The SHA-256 above is the revised
+file; 9690 had not been applied anywhere. NOT negligible at scale: read the production employment count first and, above about 10,000, plan the
+release for a quiet window (ADR `docs/adr/2026-12-16-rehire-keep-employee-id.md`, "Release"). Do not combine 9690 with
+a slow migration in one release. This entry carries no deployment authority.
+
+# Statutory: the authorised signatory's one shared owner (board 3c2cbc4e), 16 December 2026 (provisional source only)
+
+Reserve `9680_statutory_signatory_officer`, journal index `13080`, timestamp `1795495009680`, SQL SHA-256
+`106db6ed07ff4161f98ff7fa8127697c11c03f87e64f2fe5a11a49f89ca0ed9a`. Number, index and timestamp given by the staging
+release coordinator on 16 December 2026. Built on main `7638305bc1`, whose journal ends at
+`9640_leave_entitlement_rounding_one_setting` (index `13040`). Competing numbers: PR 539's
+`9660_access_admin_scope_fast_path` (index `13060`, below this one and releasing next) and board a1412a3d's `9690`
+(above, built in parallel). `9620` is never to be used. Until `9660` lands and this branch merges main, the journal on
+this branch jumps from index `13040` to `13080`: the gap is deliberate (the journal tests require only a strictly
+ascending idx and `when`). Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation: a lower number arriving after a higher one is applied would be silently skipped. Applies as the
+restricted owner.
+
+Functions only. (1) Pins the predecessor `app.ea_signatory(uuid,uuid,text)` (0698: owner, SQL, SECURITY DEFINER,
+STABLE, set-returning record, search path, body md5 `4ab009f74b94965e01369c98687cf937`) and refuses (55000) if it
+differs or the new functions already exist. (2) Creates `app.statutory_signatory_officer(uuid,uuid)`, SQL STABLE
+SECURITY DEFINER, owner only (REVOKE ALL FROM PUBLIC, ai_hr_app): one person's name, IC, e-mail and position as one
+company's signatory (current assignment in that company first, otherwise their current active assignment anywhere,
+as of today in Malaysia), the employment that describes them and whether they are active. It calls no access
+function. (3) Creates `app.statutory_signatory_officers(uuid)`, SQL STABLE SECURITY DEFINER, REVOKE ALL FROM PUBLIC,
+GRANT EXECUTE TO ai_hr_app: one row per authority of the company with a saved signatory, only when the company is in
+`(select app.payroll_admin_company_ids())` (8210, read once per statement; `company_statutory_authority`'s own rule,
+0276). (4) Restates `app.ea_signatory` with the same signature, result, self / effective-year authorization and paying
+company rule; only the officer comes from (2). Its attributes and ACL are asserted unchanged afterwards. No table,
+column, constraint, policy, index, grant on a table or data change, so no writer is affected. Locks:
+the catalogue rows of the three functions only, with `lock_timeout` 5s; no table lock. ADR:
+`docs/adr/2026-12-16-statutory-signatory-officer.md`. This entry carries no deployment authority.
 
 # Access sweep Part 1.2: administration-scope fast path, 16 December 2026
 

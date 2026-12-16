@@ -69,7 +69,7 @@ describe('an Information corrected line',()=>{
   changesValues:true,eventId:EVENT,sequence:7,actorId:null,actorName:'SAMPLE HR USER',recordedAt:'2026-01-15T02:00:00.000Z',movementType:null};
  const labels:MovementRecordChangeLabels={title:r.kind.correction,badge:r.badge,recorded:'',noFields:r.noFields,view:en.people.detail.movement.view,changed:r.changed,
   before:en.people.detail.movement.detail.beforeChanges,after:en.people.detail.movement.detail.afterChanges,effectiveDate:en.people.informationCorrection.effectiveDate,correct:r.correct,hint:r.editHint,
-  edit:en.people.detail.movement.edit,delete:en.people.detail.movement.delete,earlierVersions:r.earlierVersions,earlierRecorded:{},deletedBadge:r.deletedBadge,deleted:'',reason:r.reason,whyNoActions:'',unavailable:''};
+  edit:en.people.detail.movement.edit,delete:en.people.detail.movement.delete,earlierVersions:r.earlierVersions,earlierRecorded:{},deletedBadge:r.deletedBadge,deleted:'',reason:r.reason,whyNoActions:'',unavailable:'',correctedValues:r.correctedValues,showBefore:r.showBefore};
  it('opens Edit on arrival from a refusal link',async()=>{
   actions.context.mockResolvedValue({correctionError:'Fictional context unavailable'});
   wrap(<MovementRecordChangeActions employmentId="fictional-subject" record={record} fieldLabels={{businessUnitId:'Business Unit'}} labels={labels} effectiveDateText="15-Jan-2026" canCorrect canEdit editOpen/>);

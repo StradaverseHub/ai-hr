@@ -8821,6 +8821,20 @@
       "when": 1795495009660,
       "tag": "9660_access_admin_scope_fast_path",
       "breakpoints": true
+    },
+    {
+      "idx": 13080,
+      "version": "7",
+      "when": 1795495009680,
+      "tag": "9680_statutory_signatory_officer",
+      "breakpoints": true
+    },
+    {
+      "idx": 13090,
+      "version": "7",
+      "when": 1795495009690,
+      "tag": "9690_employee_code_one_person",
+      "breakpoints": true
     }
   ]
 }

@@ -35,6 +35,7 @@ function refusalText(t: Translator, code: RehireRefusal, detail: Record<string, 
     case 'employee_code_not_allowed': return t('error.employeeCodeNotAllowed');
     case 'employee_code_invalid': return t('error.employeeCodeInvalid');
     case 'employee_code_taken': return t('error.employeeCodeTaken', { code: detail.code ?? '—' });
+    case 'employee_code_missing_on_previous': return t('error.employeeCodeMissingOnPrevious');
     case 'manager_invalid': return t('error.managerInvalid');
     case 'reason_required': return t('error.reasonRequired');
     case 'rollback_unavailable': return t('error.rollbackUnavailable');
@@ -65,13 +66,21 @@ async function rehireMessage(e: unknown): Promise<string> {
   return publicErrorMessage(e);
 }
 
+/** The refusals about the Employee ID choice: the form shows them under the Employee ID, not at the top (a1412a3d). */
+const EMPLOYEE_ID_REFUSALS: ReadonlySet<RehireRefusal> = new Set<RehireRefusal>([
+  'employee_code_required', 'employee_code_not_allowed', 'employee_code_invalid', 'employee_code_taken', 'employee_code_missing_on_previous',
+]);
+
+/** What a failed Save returns to the form: the sentence, and the field it belongs under (null: the whole form). */
+export type RehireActionState = { message: string; field: 'employeeCode' | null } | null;
+
 const text = (data: FormData, name: string) => {
   const v = data.get(name);
   return typeof v === 'string' && v.trim() ? v.trim() : null;
 };
 
 /** New Event → Rehired. On success the new period's Employment History opens. */
-export async function rehireEmploymentAction(_state: string | null, data: FormData): Promise<string | null> {
+export async function rehireEmploymentAction(_state: RehireActionState, data: FormData): Promise<RehireActionState> {
   let created: { employmentId: string } | null = null;
   try {
     const s = await requireAdmin();
@@ -82,7 +91,7 @@ export async function rehireEmploymentAction(_state: string | null, data: FormDa
       fromEmploymentId,
       effectiveDate: text(data, 'effectiveDate') ?? '',
       groupJoinDate: text(data, 'hiredOn'),
-      employeeIdMode: mode === 'auto' || mode === 'manual' ? mode : null,
+      employeeIdMode: mode === 'keep' || mode === 'auto' || mode === 'manual' ? mode : null,
       employeeCode: text(data, 'employeeCode'),
       companyId: text(data, 'companyId') ?? '',
       businessUnitId: text(data, 'businessUnitId'),
@@ -104,7 +113,7 @@ export async function rehireEmploymentAction(_state: string | null, data: FormDa
     revalidatePath(`/admin/personnel/${fromEmploymentId}`);
   } catch (e) {
     unstable_rethrow(e);
-    return rehireMessage(e);
+    return { message: await rehireMessage(e), field: e instanceof RehireError && EMPLOYEE_ID_REFUSALS.has(e.code) ? 'employeeCode' : null };
   }
   redirect(movementPageHref(created!.employmentId, 'history'));
 }

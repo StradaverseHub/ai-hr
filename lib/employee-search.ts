@@ -33,7 +33,7 @@ export const EMPLOYEE_SEARCH_RESULT_CAP = 8;
  * dependency-free, so the import adds nothing to any bundle.
  *
  * ⚠️ FOLDING IS LOSSY AND CALLERS MUST KNOW IT: `EMP-0008` and `EMP0008` are two DIFFERENT codes under
- * `employment_employee_code_uq` and fold to the same key. Ranking here can afford that (it offers both
+ * `employment_employee_code_person_ex` (one person per Employee ID, a1412a3d) and fold to the same key. Ranking here can afford that (it offers both
  * rows and a human picks); a resolver cannot, which is why `resolveEmploymentSelection` refuses a folded
  * collision instead of choosing one.
  */

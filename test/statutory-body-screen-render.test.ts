@@ -113,13 +113,27 @@ const base = {
   statutory: IDENTITY,
   statutoryAuthorities: [EPF_ROW],
   bankProfiles: [BANK],
-  signatories: [{ personId: 'p1', name: 'Aminah binti Ali', employeeCode: 'EMP-0001' }],
+  // Board 3c2cbc4e — each body's SAVED signatory, as the shared signatory owner describes them.
+  signatories: [
+    {
+      authority: 'socso',
+      personId: 'p1',
+      name: 'Aminah binti Ali',
+      employeeCode: 'EMP-0001',
+      position: 'Finance Manager',
+      companyName: 'Demo Sdn Bhd',
+      sameCompany: true,
+      active: true,
+      employed: true,
+    },
+  ],
   stateOptions: [{ value: 'Selangor', label: 'Selangor' }],
   backHref: '/admin/organization/c1?tab=statutory',
   actions: {
     saveStatutoryScreen: async () => ({ ok: true, saved: [] }),
     setStatutoryAuthority: noop,
     removeStatutoryAuthority: noop,
+    searchSignatories: async () => [],
   },
 };
 

@@ -12,6 +12,7 @@
  * column set and the status rule are unit-tested directly instead of pattern-matched out of a route.
  */
 import type { MovementHistoryRow } from '../core/movement';
+import { movementDisplayKind } from './movement-kind-label';
 
 /** A `people.detail` namespace translator (the same one the Movement tab uses). */
 export type MovementExportTranslator = (key: string, values?: Record<string, string | number>) => string;
@@ -36,6 +37,7 @@ export type MovementExportRow = MovementExportStatusRow &
     | 'jobTitle'
     | 'currency'
     | 'basicAmount'
+    | 'rehiredPeriod'
   >;
 
 /**
@@ -115,7 +117,8 @@ export function movementExportRows(
   { t, kindLabel }: MovementExportOptions,
 ): string[][] {
   return rows.map((r) => [
-    kindLabel(r.kind),
+    // Board ba3d0460 — the same caption as the screen: First Hired, or Rehired on a rehired period's hire row.
+    kindLabel(movementDisplayKind(r)),
     movementStatusLabel(r, t),
     r.effectiveDate,
     // Null only for the synthesized Hired row, which projects from no event at all.

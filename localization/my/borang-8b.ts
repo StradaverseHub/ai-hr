@@ -19,7 +19,8 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../../db/client';
-import { company, companyStatutoryAuthority, companyStatutoryMy, person } from '../../db/schema';
+import { company, companyStatutoryAuthority, companyStatutoryMy } from '../../db/schema';
+import { statutorySignatoryOfficerTx } from '../../core/statutory-signatory';
 import { borang8BMonth } from '../../lib/borang-8b';
 import { MY_STATUTORY_VERSION } from './statutory-tables';
 import type { ReportColumn, ReportParams, ReportResult } from './reports';
@@ -87,11 +88,9 @@ export function borang8BReport(ctx: SessionContext, params: ReportParams): Promi
       .limit(1);
     let signatoryName = '';
     if (auth?.signatoryPersonId) {
-      const [rep] = await tx
-        .select({ name: person.fullName })
-        .from(person)
-        .where(eq(person.id, auth.signatoryPersonId))
-        .limit(1);
+      // Board 3c2cbc4e — the name from the ONE shared signatory owner (core/statutory-signatory.ts), the same one
+      // Borang A, CP39, the EA, CP22A and CP21 print, wherever in the group the signatory works.
+      const rep = await statutorySignatoryOfficerTx(tx, params.companyId, 'socso');
       signatoryName = rep?.name ?? '';
     }
 
