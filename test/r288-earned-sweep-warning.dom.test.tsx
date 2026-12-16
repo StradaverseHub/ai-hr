@@ -148,21 +148,21 @@ describe('§B THE ARM A VACUOUS GUARD WOULD HIDE IN — Annual Leave may earn, a
     expect(screen.queryByTestId('earning-stranded')).toBeNull();
   });
 
-  it('switching ON enables Monthly Accrual immediately, and ONE submit carries the switch and the method', async () => {
+  it('switching ON enables Monthly Accrual immediately, and the card posts the switch and the method together', async () => {
     const user = userEvent.setup();
-    const seen: FormData[] = [];
-    wrap('en', en, <Mount rules={NOT_EARNED} sweep={facts()} action={(fd) => void seen.push(fd)} />);
+    const view = wrap('en', en, <Mount rules={NOT_EARNED} sweep={facts()} />);
     expect(optionOf('monthly').disabled).toBe(true);
     await user.click(theSwitch());
     expect(theSwitch()).toHaveAttribute('aria-checked', 'true');
     expect(optionOf('monthly').disabled).toBe(false);
     await user.selectOptions(methodSelect(), 'monthly');
     await user.type(screen.getByRole('spinbutton', { name: S.accrualDayLabel }), '1');
-    await user.click(screen.getByRole('button', { name: en.admin.leave.save }));
-    expect(seen).toHaveLength(1);
-    expect(seen[0].get('annualLeaveRendered')).toBe('1');
-    expect(seen[0].get('isAnnualLeave')).toBe('1');
-    expect(seen[0].get('method')).toBe('earned_monthly');
+    // 3ac01b97 — the card has no Save of its own: the tab's one Save sends exactly what this form posts, in one save.
+    expect(screen.queryByRole('button', { name: en.admin.leave.save })).toBeNull();
+    const fd = new FormData(view.container.querySelector('form') as HTMLFormElement);
+    expect(fd.get('annualLeaveRendered')).toBe('1');
+    expect(fd.get('isAnnualLeave')).toBe('1');
+    expect(fd.get('method')).toBe('earned_monthly');
   });
 });
 

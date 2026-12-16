@@ -107,6 +107,19 @@ describe('the Employee Visibility sub-form now has ONE checkbox', () => {
     expect(block).toContain('name="placement" value="1"');
     expect(block).toContain('ESS_PLACEMENTS.map');
   });
+
+  it('5dce39eb — the placement control sits in the More settings section BELOW the visibility switch, as the help says', () => {
+    // The help text sends the reader to Employee Tab Placement "under More settings at the bottom of this tab".
+    // That sentence is only true while the control really is inside that section and after this one.
+    const visibility = panel.indexOf("{t('visibility.sectionTitle')}");
+    const more = panel.indexOf('<details data-testid="more-settings"');
+    const placement = panel.indexOf("{t('placement.sectionTitle')}");
+    const moreEnd = panel.indexOf('</details>', more);
+    expect(visibility).toBeGreaterThan(-1);
+    expect(more).toBeGreaterThan(visibility);
+    expect(placement).toBeGreaterThan(more);
+    expect(placement).toBeLessThan(moreEnd);
+  });
 });
 
 describe('app/admin/actions.ts stops forwarding visibleToEmployee from this form (the contract between the two files)', () => {
@@ -361,5 +374,22 @@ describe('i18n across all six catalogs', () => {
     for (const loc of LOCALES) expect(load(loc).admin.leave.visibility.help, `${loc}`).toBeTruthy();
     // The old sentence described a hidden type disappearing from the Leave tab — that job moved downstairs.
     expect(load('en').admin.leave.visibility.help).toMatch(/Request Leave/i);
+  });
+
+  it('5dce39eb — the visibility help points to Employee Tab Placement under More settings, in every locale', () => {
+    // Each locale names the section the control now lives in, with the section's own title in that locale. (The
+    // control's name is inflected in some languages — Tamil puts it in the accusative — so only English is checked
+    // for it verbatim.)
+    for (const loc of LOCALES) {
+      const catalog = load(loc) as Catalog & {
+        admin: { leaveConfigTypes: { moreSettings: { title: string } } };
+      };
+      expect(catalog.admin.leave.visibility.help, `${loc} names More settings`).toContain(
+        catalog.admin.leaveConfigTypes.moreSettings.title,
+      );
+    }
+    expect(load('en').admin.leave.visibility.help).toMatch(
+      /use Employee Tab Placement under More settings at the bottom of this tab/,
+    );
   });
 });

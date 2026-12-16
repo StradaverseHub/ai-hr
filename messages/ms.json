@@ -12859,8 +12859,6 @@
       "bandAddPlus": "+",
       "payrollPerTypeTitle": "Kesan gaji mengikut jenis cuti",
       "typeMasterConfigHint": "Sunting konfigurasi penuh jenis cuti di tab Kelayakan.",
-      "reasonLabel": "Sebab perubahan (pilihan)",
-      "reasonPlaceholder": "Mengapa ini diubah?",
       "essView": {
         "sectionTitle": "Konfigurasi Paparan Cuti Pekerja",
         "help": "Pilih baris Ringkasan Baki Cuti yang dilihat pekerja untuk jenis cuti ini di Profil Saya → Cuti, dan terangkan setiap satu di tempat yang sama: tandakan item dan medan Penerangan serta Penerangan Formula akan muncul di sebelahnya — pekerja melihat teks itu apabila menuding ikon maklumat item tersebut. Item yang tidak ditandakan disembunyikan dalam layan diri sahaja; HR sentiasa melihat semuanya. Penerangan hanya mengubah perkataan, tidak pernah mengubah angka cuti. Perkataan dibawa daripada jenis cuti pertama yang anda konfigurasikan, jadi anda hanya menulisnya sekali; sunting di sini jika jenis cuti ini memerlukan perkataan berbeza, dan tiada apa disimpan sehingga anda menekan Simpan.",
@@ -12912,11 +12910,7 @@
           "grey": "Kelabu"
         }
       },
-      "leaveUnitLabel": "Unit Cuti",
-      "leaveUnitDay": "Hari",
-      "leaveUnitHour": "Jam",
       "leaveUnitSectionTitle": "Unit Cuti",
-      "leaveUnitHelp": "Sama ada jenis cuti ini diurus dan digunakan dalam hari penuh atau jam. Untuk label sahaja — ia tidak mengubah kelayakan, terakru, aliran kerja atau gaji.",
       "gradeColCode": "Kod",
       "gradeColName": "Nama Gred",
       "gradeColRank": "Pangkat",
@@ -12933,7 +12927,7 @@
         "sectionTitle": "Keterlihatan Pekerja",
         "employeeCanApply": "Pekerja boleh memohon",
         "statutoryLocked": "Ini ialah cuti berkanun — pekerja mesti sentiasa boleh memohonnya.",
-        "help": "Tandakan untuk menawarkan jenis cuti ini pada skrin Mohon Cuti pekerja — mereka boleh melihatnya di sana dan memohonnya. Nyahtandakan dan jenis cuti ini tidak ditawarkan dan tidak boleh dimohon. Untuk turut menyembunyikan jenis cuti ini daripada tab Cuti pekerja, gunakan Penempatan Tab Pekerja di bawah."
+        "help": "Tandakan untuk menawarkan jenis cuti ini pada skrin Mohon Cuti pekerja — mereka boleh melihatnya di sana dan memohonnya. Nyahtandakan dan jenis cuti ini tidak ditawarkan dan tidak boleh dimohon. Untuk turut menyembunyikan jenis cuti ini daripada tab Cuti pekerja, gunakan Penempatan Tab Pekerja dalam Tetapan lain di bahagian bawah tab ini."
       },
       "placement": {
         "sectionTitle": "Penempatan Tab Pekerja",
@@ -15467,11 +15461,28 @@
         "identity": "Nama jenis cuti ini dan cara ia berfungsi.",
         "eligibility": "Siapa yang boleh mengambil cuti ini. Medan yang dibiarkan kosong bermaksud sesiapa sahaja.",
         "entitlement": "Berapa hari, dan siapa menerima jadual yang mana.",
-        "application": "Syarat yang mesti dipenuhi oleh permohonan cuti jenis ini. Setiap kad disimpan secara berasingan.",
+        "application": "Syarat yang mesti dipenuhi oleh permohonan cuti jenis ini. Simpan menyimpan setiap kad yang diubah pada tab ini.",
         "approvers": "Siapa yang meluluskan permohonan bagi jenis cuti ini: peraturan pertama yang sepadan dengan pekerja dan tempoh permohonan memilih templat kelulusan. Templat dibina di skrin Rantaian kelulusan."
+      },
+      "moreSettings": {
+        "title": "Tetapan lain",
+        "hint": "Kedudukan jenis cuti ini pada tab Cuti pekerja, perkara yang dilihat pekerja dalam ringkasan cuti mereka, dan sama ada nama jenis ini diberitahu kepada AI."
       },
       "entitlementStep": {
         "schemeExplainer": "Kelayakan (tab Siapa yang layak) menentukan sama ada pekerja boleh mengambil jenis cuti ini. Skim faedah menentukan jadual kelayakan YANG MANA diterima oleh pekerja apabila terdapat lebih daripada satu; sesiapa yang tiada skim merangkuminya menerima jadual kelayakan lalai yang dinamakan di sini."
+      },
+      "saveBar": {
+        "label": "Simpan tab ini",
+        "changed": "{count, plural, other {# kad diubah}}",
+        "saving": "Menyimpan…",
+        "saved": "Disimpan",
+        "failed": "Tiada apa-apa pada tab ini disimpan. Betulkan kad yang ditandakan dan tekan Simpan sekali lagi.",
+        "cardInvalid": "Satu medan dalam kad ini kosong atau di luar julat.",
+        "otherTabs": "Simpan dahulu — tab ini mempunyai perubahan yang belum disimpan:",
+        "otherTabsHelp": "Perubahan dikekalkan sehingga anda meninggalkan jenis cuti ini.",
+        "invalid": "Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
+        "notFound": "Jenis cuti ini tidak lagi wujud. Tiada apa-apa disimpan.",
+        "unexpected": "Kami tidak dapat menyimpan kerana masalah yang tidak dijangka. Tiada apa-apa disimpan. Sila cuba lagi."
       }
     },
     "leaveConfigBalanceHealth": {

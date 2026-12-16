@@ -630,7 +630,8 @@ describe('b81d3c52 · UI source guard — the dropdown-rendering form posts the 
 
   it('CarryPolicyForm posts NO marker and NO hidden roundingMethod input — the writer preserves it', () => {
     const form = panelSrc.slice(panelSrc.indexOf('function CarryPolicyForm'));
-    const body = form.slice(0, form.indexOf('</form>'));
+    // 3ac01b97 — the carry form is a card of tab 3's one Save (<TabCardForm>, rendering the same <form>).
+    const body = form.slice(0, form.indexOf('</TabCardForm>'));
     // tri-state (this ticket): the fragile hidden pass-through input is gone; absent marker ⇒ preserve.
     expect(body).not.toContain('name="roundingMethod"');
     expect(body).not.toContain('name="roundingMethodRendered"');

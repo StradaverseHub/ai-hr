@@ -1,4 +1,3 @@
-import { ActionButton } from '@/components/ui/action-button';
 import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
@@ -74,6 +73,7 @@ import { inheritedConditions, type LeaveTypeEligibility } from './leave-type-con
 // r212 — the one-click "everyone" rule. A CLIENT island because it must show the reach count before it
 // lets anybody save; see its header for why a bare form was the wrong shape for this one write.
 import { EveryoneRuleForm } from './everyone-rule-form';
+import { TabCardForm } from '@/app/admin/leave-config/types/tab-save';
 // 4a1abc4a — the Entitlement Table is where day figures are TYPED, so it is the one screen where the
 // summary line and the editor cell beside it must agree digit for digit.
 import { DAY_DASH, formatDayInput, formatDays } from '@/lib/day-format';
@@ -1415,7 +1415,10 @@ export async function EntitlementTablesBlock({
           <SectionHeader title={t('defaultTableTitle')} />
           <div className="space-y-3 p-4">
             <p className="text-xs text-muted-foreground">{t('defaultTableIntro')}</p>
-            <form action={setLeaveTypeDefaultTemplateAction} className="flex flex-wrap items-end gap-3">
+            {/* 3ac01b97 — a card of the leave type's tab 3, saved by the tab's one Save with the tab's other changed
+                cards (`saveLeaveTypeTabAction`, the same service). It posts what it always posted; its own Save is
+                gone. */}
+            <TabCardForm kind="defaultTable" action={setLeaveTypeDefaultTemplateAction} className="flex flex-wrap items-end gap-3">
               {returnField}
               <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
               <Field label={t('defaultTableTitle')}>
@@ -1435,10 +1438,7 @@ export async function EntitlementTablesBlock({
                   ))}
                 </select>
               </Field>
-              <ActionButton type="submit" className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
-                {t('defaultTableSave')}
-              </ActionButton>
-            </form>
+            </TabCardForm>
             {/* Only the IN-FORCE tables are offered: a default pointing at a stopped table applies to
                 nobody, which would be a setting that reads as configured and does nothing. */}
             {templateOptions.length === 0 ? (

@@ -42,6 +42,7 @@ import {
   archiveLeaveTypeAction,
   createLeaveTypeAction,
   deleteLeaveTypeAction,
+  saveLeaveTypeTabAction,
   setLeaveTypeRulesAction,
   updateLeaveTypeAction,
 } from '../../actions';
@@ -558,6 +559,7 @@ export default async function LeaveConfigTypesPage({
                   archiveTypeAction={archiveLeaveTypeAction}
                   deleteTypeAction={deleteLeaveTypeAction}
                   setTypeRulesAction={setLeaveTypeRulesAction}
+                  saveTabAction={saveLeaveTypeTabAction}
                 />,
               ];
             }),
@@ -599,12 +601,8 @@ export default async function LeaveConfigTypesPage({
                   <option value="inactive">{t('statusInactive')}</option>
                 </select>
               </Field>
-              <Field label={t('leaveUnitLabel')}>
-                <select name="leaveUnit" defaultValue="day" className={inputCls}>
-                  <option value="day">{t('leaveUnitDay')}</option>
-                  <option value="hour">{t('leaveUnitHour')}</option>
-                </select>
-              </Field>
+              {/* 5dce39eb — no Leave Unit field: createLeaveTypeAction reads an absent leaveUnit as 'day', the
+                  column default. Status and Paid share the row the unit used to split. */}
               <Field label={t('paidLabel')}>
                 <div className="flex h-9 items-center">
                   <input

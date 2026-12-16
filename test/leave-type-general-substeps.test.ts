@@ -90,16 +90,17 @@ const LOCALES = ['en', 'ms', 'zh', 'ta', 'th', 'vi'] as const;
 const TABS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const;
 
 /**
- * Slice ONE tab's rendered block out of leave-type-tabs.tsx: from its own `{activeTab === 'x' && (` gate
+ * Slice ONE tab's rendered block out of leave-type-tabs.tsx: from its own `{drawn('x') && (` gate (3ac01b97: a tab is
+ * drawn while active or once left, and hidden unless active)
  * to the next tab's. This is the direct successor of the old `generalSegment()` / `customSegment()`
  * card-title slices — same technique, new container — and it is what lets every "…lives in THIS part of
  * the screen, and only there" assertion below survive the rewrite intact.
  */
 function tabSegment(key: (typeof TABS)[number]): string {
-  const start = tabsSrc.indexOf(`{activeTab === '${key}' && (`);
+  const start = tabsSrc.indexOf(`{drawn('${key}') && (`);
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
   const next = TABS.slice(TABS.indexOf(key) + 1)
-    .map((k) => tabsSrc.indexOf(`{activeTab === '${k}' && (`))
+    .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
     .find((i) => i > start);
   return tabsSrc.slice(start, next ?? tabsSrc.length);
 }
@@ -137,7 +138,8 @@ describe('e1a51aea · reusable sub-step control', () => {
       "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
     );
     for (const key of TABS) {
-      expect(tabsSrc.includes(`{activeTab === '${key}' && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `tab '${key}' hidden unless active`).toBe(true);
     }
     // NO nested bar: the sub-step walk is the thing being replaced, so re-creating one inside a tab would
     // reintroduce exactly the arrangement IA §1.2 names as the defect.
@@ -165,15 +167,17 @@ describe('e1a51aea · reusable sub-step control', () => {
 });
 
 describe('e1a51aea · Details keeps the existing General content — as tab 1', () => {
-  it('the identity form and the leave unit live on tab 1, which is what "the leave type" means', () => {
+  it('the identity form lives on tab 1, which is what "the leave type" means (5dce39eb removed the leave unit)', () => {
     // 73cbffa1 — the identity form is its own component (keyed so a save remounts it clean); tab 1 mounts
     // it, and the markers are asserted on that component's source.
     const identity = tabSegment('identity');
     expect(identity).toContain('<LeaveTypeIdentityForm');
     const component = tabsSrc.slice(tabsSrc.indexOf('function LeaveTypeIdentityForm('));
-    for (const needle of ['name="identity"', 'name="leaveUnit"', 'name="visual"']) {
+    for (const needle of ['name="identity"', 'name="visual"']) {
       expect(component.includes(needle), `${needle} on tab 1`).toBe(true);
     }
+    // 5dce39eb — the Leave Unit field and its marker are gone, so no save from this screen touches leave_unit.
+    expect(component.includes('name="leaveUnit"')).toBe(false);
   });
 
   it('per-date approval MOVED to tab 5, because it answers who approves it (IA §2)', () => {
@@ -275,7 +279,7 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
       panelSrc.indexOf('function EarningMethodForm'),
       panelSrc.indexOf('function CarryPolicyForm'),
     );
-    expect(earningForm).toContain('<form action={action}');
+    expect(earningForm).toContain('<TabCardForm kind="rules" action={action}');
     // The reporter's vocabulary still maps onto the engine's method values; only the destination moved.
     expect(earningForm).toContain('name="method"');
     expect(earningForm).toContain('name="leaveTypeId"');

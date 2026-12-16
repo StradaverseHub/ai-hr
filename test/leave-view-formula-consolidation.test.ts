@@ -168,11 +168,24 @@ describe('admin: ONE merged sub-form, now over the nine summary items', () => {
   it('one form posts BOTH tri-state markers — essView selections + explanations save together', () => {
     expect(panelSrc.match(/name="essView"/g)).toHaveLength(1);
     expect(panelSrc.match(/name="formula"/g)).toHaveLength(1);
-    const formStart = panelSrc.lastIndexOf('<form', panelSrc.indexOf('name="essView"'));
-    const form = panelSrc.slice(formStart, panelSrc.indexOf('</form>', formStart));
+    // 3ac01b97 — a card of tab 1's one Save: <TabCardForm>, rendering the same <form>.
+    const formStart = panelSrc.lastIndexOf('<TabCardForm', panelSrc.indexOf('name="essView"'));
+    expect(formStart).toBeGreaterThan(-1);
+    const form = panelSrc.slice(formStart, panelSrc.indexOf('</TabCardForm>', formStart));
     expect(form.includes('name="essView"')).toBe(true);
     expect(form.includes('name="formula"')).toBe(true);
     expect(form.includes('essView_${key}')).toBe(true);
+  });
+
+  it('5dce39eb — the section is mounted inside tab 1\'s collapsed More settings, its form and markers unchanged', () => {
+    const tabs = read('/app/admin/leave-config/types/leave-type-tabs.tsx');
+    const more = tabs.indexOf('<details data-testid="more-settings"');
+    const mount = tabs.indexOf('<ViewConfigSection');
+    expect(more).toBeGreaterThan(-1);
+    expect(mount).toBeGreaterThan(more);
+    expect(mount).toBeLessThan(tabs.indexOf('</details>', more));
+    // Mounted exactly once on the screen.
+    expect(tabs.match(/<ViewConfigSection/g)).toHaveLength(1);
   });
 
   it('ticking an item reveals its editor (hidden, not unmounted, when unticked)', () => {

@@ -111,12 +111,13 @@ const specialSettingSrc = readFileSync(
   'utf8',
 );
 
-/** Slice ONE tab's rendered block: from its own gate to the next tab's. */
+/** Slice ONE tab's rendered block: from its own gate to the next tab's (3ac01b97: a tab is drawn while active or
+ * once left, hidden unless active — `drawn(key)` is the gate now). */
 function tabSegment(key: (typeof TABS)[number]): string {
-  const start = tabsSrc.indexOf(`{activeTab === '${key}' && (`);
+  const start = tabsSrc.indexOf(`{drawn('${key}') && (`);
   expect(start, `tab '${key}' has no gated block`).toBeGreaterThan(-1);
   const next = TABS.slice(TABS.indexOf(key) + 1)
-    .map((k) => tabsSrc.indexOf(`{activeTab === '${k}' && (`))
+    .map((k) => tabsSrc.indexOf(`{drawn('${k}') && (`))
     .find((i) => i > start);
   return tabsSrc.slice(start, next ?? tabsSrc.length);
 }
@@ -146,7 +147,8 @@ describe('08bc6841 · the Condition step REUSES the SubStepBar (two sub-steps in
       "export const TAB_KEYS = ['identity', 'eligibility', 'entitlement', 'application', 'approvers'] as const",
     );
     for (const key of ['eligibility', 'application'] as const) {
-      expect(tabsSrc.includes(`{activeTab === '${key}' && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`{drawn('${key}') && (`), `tab '${key}' gated`).toBe(true);
+      expect(tabsSrc.includes(`hidden={activeTab !== '${key}'}`), `tab '${key}' hidden unless active`).toBe(true);
     }
     expect(tabsSrc).not.toContain('<SubStepBar');
     expect(tabsSrc).not.toContain('ESS_SUB_STEP_KEYS');
@@ -235,11 +237,14 @@ describe('165baee5 · Criteria — the configurable fields shown directly, no "E
     // has no edit-mode hop, and it now has none anywhere.
     expect(criteria.includes("t('eligibilityEdit')")).toBe(false);
     expect(panelSrc.includes("t('eligibilityEdit')")).toBe(false);
-    // One form, unconditional, on the unchanged save path with the unchanged tri-state marker.
-    expect(criteria).toContain('<form action={updateTypeAction}');
+    // One form, unconditional, on the unchanged save path with the unchanged tri-state marker. 3ac01b97 — the form is
+    // a card of its tab's one Save (TabCardForm renders the same <form action>).
+    expect(criteria).toContain('<TabCardForm kind="type" action={updateTypeAction}');
     expect(criteria).toContain('<input type="hidden" name="eligibility" value="1" />');
-    // Explicit save retained; the Cancel that only existed to leave edit mode is gone.
-    expect(criteria).toContain('<Button type="submit" size="sm">');
+    // Explicit save retained — the tab's one Save in its bar (3ac01b97), never an auto-save; the Cancel that only
+    // existed to leave edit mode is gone.
+    expect(criteria).not.toContain('type="submit"');
+    expect(criteria).toContain('<TabSaveBar />');
     expect(criteria.includes("t('cancel')")).toBe(false);
   });
 
@@ -445,7 +450,7 @@ describe('08bc6841 · Leave Application Rules — the seven rule groups as a car
     // The card carries the border + fill + padding…
     expect(rules).toContain('rounded-lg border border-border bg-background p-3');
     // …and the form inside it carries only spacing, so the fields keep the card's full width.
-    expect(rules).toContain('<form action={updateTypeAction} className="space-y-2">');
+    expect(rules).toContain('<TabCardForm kind="type" action={updateTypeAction} className="space-y-2">');
     expect(rules.includes('className="space-y-2 rounded-lg bg-background p-3"')).toBe(false);
     // No fixed-width number box stranding the rest of its row.
     expect(rules.includes('${inputCls} w-24')).toBe(false);

@@ -12859,8 +12859,6 @@
       "bandAddPlus": "+",
       "payrollPerTypeTitle": "Payroll impact by leave type",
       "typeMasterConfigHint": "Edit a leave type's full configuration on the Entitlements tab.",
-      "reasonLabel": "Reason for change (optional)",
-      "reasonPlaceholder": "Why is this being changed?",
       "essView": {
         "sectionTitle": "Employee Leave View Configuration",
         "help": "Choose which lines of the Leave Balance Summary employees see for this leave type in My Profile → Leave, and explain each one in the same place: tick an item and its Description and Formula Explanation fields appear beside it — employees see that text when they hover the item's info icon. Unticked items are hidden in self-service only; HR always sees everything. Explanations change wording only, never any leave figure. Wording is carried over from the first leave type you configured, so you only write it once; edit it here if this leave type needs different wording, and nothing is stored until you press Save.",
@@ -12912,11 +12910,7 @@
           "grey": "Grey"
         }
       },
-      "leaveUnitLabel": "Leave Unit",
-      "leaveUnitDay": "Day",
-      "leaveUnitHour": "Hour",
       "leaveUnitSectionTitle": "Leave Unit",
-      "leaveUnitHelp": "Whether this leave type is managed and applied in whole days or in hours. Labelling only — it does not change entitlement, accrual, workflow or payroll.",
       "gradeColCode": "Code",
       "gradeColName": "Grade Name",
       "gradeColRank": "Rank",
@@ -12933,7 +12927,7 @@
         "sectionTitle": "Employee Visibility",
         "employeeCanApply": "Employees can apply",
         "statutoryLocked": "This is a statutory leave — employees must always be able to apply for it.",
-        "help": "Tick to offer this leave type on the employee’s Request Leave screen — they can see it there and apply for it. Untick and it is neither offered nor available to apply for. To hide the leave type from the employee’s Leave tab as well, use Employee Tab Placement below."
+        "help": "Tick to offer this leave type on the employee’s Request Leave screen — they can see it there and apply for it. Untick and it is neither offered nor available to apply for. To hide the leave type from the employee’s Leave tab as well, use Employee Tab Placement under More settings at the bottom of this tab."
       },
       "placement": {
         "sectionTitle": "Employee Tab Placement",
@@ -15467,11 +15461,28 @@
         "identity": "What this leave type is called, and how it behaves.",
         "eligibility": "Who may take this leave at all. Leave a field empty to mean anyone.",
         "entitlement": "How many days, and who receives which table.",
-        "application": "What an application for this leave type has to satisfy. Each card saves on its own.",
+        "application": "What an application for this leave type has to satisfy. Save saves every changed card on this tab.",
         "approvers": "Who approves requests for this leave type: the first rule that fits the employee and the length of the request chooses the approval template. Templates are built on the Approval chain screen."
+      },
+      "moreSettings": {
+        "title": "More settings",
+        "hint": "Where this leave type appears on the employee’s Leave tab, what employees see in their leave summary, and whether the AI is told this type’s name."
       },
       "entitlementStep": {
         "schemeExplainer": "Eligibility (the Who is eligible tab) decides whether an employee can take this leave type. A benefit scheme decides WHICH entitlement table an employee receives where there is more than one; anyone no scheme covers receives the default entitlement table named here."
+      },
+      "saveBar": {
+        "label": "Save this tab",
+        "changed": "{count, plural, one {# card changed} other {# cards changed}}",
+        "saving": "Saving…",
+        "saved": "Saved",
+        "failed": "Nothing on this tab was saved. Fix the highlighted card and press Save again.",
+        "cardInvalid": "A field in this card is missing or out of range.",
+        "otherTabs": "Save first — these tabs have unsaved changes:",
+        "otherTabsHelp": "Changes are kept until you leave this leave type.",
+        "invalid": "Nothing was saved. Reload the page and try again.",
+        "notFound": "This leave type no longer exists. Nothing was saved.",
+        "unexpected": "We could not save because of an unexpected problem. Nothing was saved. Please try again."
       }
     },
     "leaveConfigBalanceHealth": {

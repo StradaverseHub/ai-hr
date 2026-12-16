@@ -9,6 +9,11 @@
  *     action, and shows what the event and the employee's service have used. No other type changes.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+// 3ac01b97 — the tab's save bar redraws the page below the frame after a save (lib/action-navigation.ts).
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() }),
+}));
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -102,6 +107,7 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
         archiveTypeAction={noop}
         deleteTypeAction={noop}
         setTypeRulesAction={noop}
+        saveTabAction={async () => ({ ok: true as const, saved: 0 })}
       />
     </NextIntlClientProvider>,
   );

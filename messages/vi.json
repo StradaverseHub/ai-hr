@@ -12859,8 +12859,6 @@
       "bandAddPlus": "+",
       "payrollPerTypeTitle": "Ảnh hưởng lương theo loại nghỉ phép",
       "typeMasterConfigHint": "Chỉnh sửa toàn bộ cấu hình của loại nghỉ phép trong tab Quyền lợi.",
-      "reasonLabel": "Lý do thay đổi (tùy chọn)",
-      "reasonPlaceholder": "Vì sao thực hiện thay đổi này?",
       "essView": {
         "sectionTitle": "Cấu hình hiển thị nghỉ phép cho nhân viên",
         "help": "Chọn những dòng của Tóm tắt số dư nghỉ phép mà nhân viên nhìn thấy cho loại nghỉ phép này trong Hồ sơ của tôi → Nghỉ phép, và giải thích từng dòng ngay tại đây: tích vào một mục thì ô Mô tả và Giải thích công thức sẽ hiện bên cạnh — nhân viên thấy nội dung đó khi rê chuột lên biểu tượng thông tin của mục. Mục không tích chỉ bị ẩn trong tự phục vụ; nhân sự luôn thấy đầy đủ. Phần giải thích chỉ đổi câu chữ, không bao giờ đổi con số nghỉ phép. Câu chữ được lấy từ loại nghỉ phép đầu tiên bạn đã cấu hình, nên bạn chỉ cần viết một lần; sửa tại đây nếu loại nghỉ phép này cần câu chữ khác, và không có gì được lưu cho đến khi bạn bấm Lưu.",
@@ -12912,11 +12910,7 @@
           "grey": "Xám"
         }
       },
-      "leaveUnitLabel": "Đơn vị nghỉ phép",
-      "leaveUnitDay": "Ngày",
-      "leaveUnitHour": "Giờ",
       "leaveUnitSectionTitle": "Đơn vị nghỉ phép",
-      "leaveUnitHelp": "Loại nghỉ phép này được quản lý và áp dụng theo ngày trọn hay theo giờ. Chỉ là nhãn — không thay đổi định mức, tích lũy, quy trình hay lương.",
       "gradeColCode": "Mã",
       "gradeColName": "Tên cấp bậc",
       "gradeColRank": "Thứ hạng",
@@ -12933,7 +12927,7 @@
         "sectionTitle": "Khả năng hiển thị với nhân viên",
         "employeeCanApply": "Nhân viên có thể đăng ký",
         "statutoryLocked": "Đây là loại nghỉ phép theo luật định — nhân viên phải luôn có thể đăng ký.",
-        "help": "Đánh dấu để cung cấp loại nghỉ phép này trên màn hình Đăng ký nghỉ phép của nhân viên — họ nhìn thấy ở đó và có thể đăng ký. Bỏ đánh dấu thì loại này không được cung cấp và không thể đăng ký. Để ẩn loại nghỉ phép này khỏi tab Nghỉ phép của nhân viên, hãy dùng Vị trí trên tab Nhân viên bên dưới."
+        "help": "Đánh dấu để cung cấp loại nghỉ phép này trên màn hình Đăng ký nghỉ phép của nhân viên — họ nhìn thấy ở đó và có thể đăng ký. Bỏ đánh dấu thì loại này không được cung cấp và không thể đăng ký. Để ẩn loại nghỉ phép này khỏi tab Nghỉ phép của nhân viên, hãy dùng Vị trí trên tab Nhân viên trong mục Cài đặt khác ở cuối tab này."
       },
       "placement": {
         "sectionTitle": "Vị trí trên tab Nhân viên",
@@ -15467,11 +15461,28 @@
         "identity": "Loại nghỉ phép này tên là gì và hoạt động ra sao.",
         "eligibility": "Ai được nghỉ loại này. Để trống một trường nghĩa là không giới hạn.",
         "entitlement": "Bao nhiêu ngày, và ai áp dụng bảng định mức nào.",
-        "application": "Những điều kiện đơn xin nghỉ loại này phải đáp ứng. Mỗi thẻ lưu riêng.",
+        "application": "Những điều kiện đơn xin nghỉ loại này phải đáp ứng. Nút Lưu sẽ lưu mọi thẻ đã thay đổi trong tab này.",
         "approvers": "Ai duyệt đơn của loại nghỉ phép này: quy tắc đầu tiên phù hợp với nhân viên và độ dài đơn sẽ chọn mẫu phê duyệt. Mẫu được tạo trên màn hình Chuỗi phê duyệt."
+      },
+      "moreSettings": {
+        "title": "Cài đặt khác",
+        "hint": "Vị trí loại nghỉ phép này trên tab Nghỉ phép của nhân viên, những gì nhân viên thấy trong bản tóm tắt nghỉ phép, và AI có được biết tên loại này hay không."
       },
       "entitlementStep": {
         "schemeExplainer": "Điều kiện (thẻ Ai đủ điều kiện) quyết định nhân viên có được nghỉ loại phép này hay không. Chế độ phúc lợi quyết định nhân viên nhận BẢNG định mức nào khi có nhiều hơn một bảng; người không được chế độ nào áp dụng sẽ nhận bảng định mức mặc định chỉ định ở đây."
+      },
+      "saveBar": {
+        "label": "Lưu tab này",
+        "changed": "{count, plural, other {Đã thay đổi # thẻ}}",
+        "saving": "Đang lưu…",
+        "saved": "Đã lưu",
+        "failed": "Chưa có gì trên tab này được lưu. Hãy sửa thẻ được đánh dấu rồi nhấn Lưu lại.",
+        "cardInvalid": "Một trường trong thẻ này đang trống hoặc nằm ngoài phạm vi.",
+        "otherTabs": "Hãy lưu trước — các tab này có thay đổi chưa lưu:",
+        "otherTabsHelp": "Thay đổi được giữ cho đến khi bạn rời loại nghỉ phép này.",
+        "invalid": "Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
+        "notFound": "Loại nghỉ phép này không còn tồn tại. Chưa có gì được lưu.",
+        "unexpected": "Không thể lưu do sự cố ngoài dự kiến. Chưa có gì được lưu. Vui lòng thử lại."
       }
     },
     "leaveConfigBalanceHealth": {

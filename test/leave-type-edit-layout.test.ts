@@ -9,8 +9,9 @@
  *   - container: grid, 1 col → 3 (lg) since 73cbffa1 (was 1 → 2 sm → 4 lg)
  *   - every field input goes w-full (no fixed w-40 / w-52 / w-64)
  *   - Description spans the full row and flows fluid (col-span-full + w-full, keeps resize-y)
- *   - Leave Unit and Paid sit in adjacent cells of their own row (13ec5d3b; regridded by 73cbffa1) so Paid sits immediately beside the
- *     unit select instead of wrapping onto an orphaned row
+ *   - Leave Unit and Paid sat in adjacent cells of their own row (13ec5d3b; regridded by 73cbffa1) so Paid sat immediately beside the
+ *     unit select instead of wrapping onto an orphaned row. 5dce39eb removed Leave Unit and Reason for change, so Name takes
+ *     two cells and Paid closes that row — still never orphaned, and no row is left with a gap
  *   - Save/Cancel live in their own full-width cell
  *
  * No field, name attr, marker, server action or substrate changed — so this guards the layout invariants
@@ -37,16 +38,19 @@ const LEAVE_TYPE_SCREEN = [
 ];
 const panelSrc = LEAVE_TYPE_SCREEN.map((f) => readFileSync(resolve(here, '..', f), 'utf8')).join('\n');
 
-/** Isolate the identity edit <form> (keyed by the `identity` marker input). */
+/**
+ * Isolate the identity edit form (keyed by the `identity` marker input). 3ac01b97 — it is a card of tab 1's one Save,
+ * <TabCardForm kind="type" …>, which renders the same <form> with the same className.
+ */
 function identityForm(): string {
   const marker = panelSrc.indexOf('name="identity"');
   expect(marker).toBeGreaterThan(-1);
-  // The <form ...> opening tag starts before the marker.
-  const formStart = panelSrc.lastIndexOf('<form', marker);
-  const formEnd = panelSrc.indexOf('</form>', marker);
+  // The <TabCardForm ...> opening tag starts before the marker.
+  const formStart = panelSrc.lastIndexOf('<TabCardForm', marker);
+  const formEnd = panelSrc.indexOf('</TabCardForm>', marker);
   expect(formStart).toBeGreaterThan(-1);
   expect(formEnd).toBeGreaterThan(formStart);
-  return panelSrc.slice(formStart, formEnd + '</form>'.length);
+  return panelSrc.slice(formStart, formEnd + '</TabCardForm>'.length);
 }
 
 describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
@@ -63,7 +67,7 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
     expect(classMatch, 'form container className present').not.toBeNull();
     const containerClass = classMatch![1];
     expect(containerClass).toMatch(/\bgrid\b/);
-    // 73cbffa1 — 1 column below lg, 3 at lg: Code · Icon · Colour / Name · Reason / Leave Unit · Paid.
+    // 73cbffa1 — 1 column below lg, 3 at lg. 5dce39eb: Code · Icon · Colour / Name (two cells) · Paid / Description.
     expect(containerClass).toMatch(/grid-cols-1/);
     expect(containerClass).toMatch(/lg:grid-cols-3/);
     expect(containerClass).toMatch(/items-start/);
@@ -77,9 +81,9 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
     expect(form).not.toMatch(/\bw-40\b/);
     expect(form).not.toMatch(/\bw-52\b/);
     expect(form).not.toMatch(/\bw-64\b/);
-    // Name + reason inputs are fluid.
+    // The Name input is fluid. (5dce39eb removed the Reason input.)
     expect(form).toMatch(/name="name"[\s\S]*?w-full/);
-    expect(form).toMatch(/name="reason"[\s\S]*?w-full/);
+    expect(form).not.toContain('name="reason"');
   });
 
   it('makes Description span the full row and flow fluid, keeping the vertical resize handle', () => {
@@ -98,45 +102,47 @@ describe('Leave Type edit form layout (6ef6e355) — responsive grid', () => {
     void ta;
   });
 
-  it('keeps Paid immediately beside Leave Unit on its own row (13ec5d3b, 73cbffa1)', () => {
-    // 13ec5d3b's point was that Paid must not be orphaned or squeezed between text inputs. 73cbffa1's
-    // 3-column grid gives Leave Unit and Paid adjacent cells of their own row (Leave Unit starts the row).
-    const unitLabelIdx = form.indexOf("t('leaveUnitLabel')");
+  it('closes the Name row with Paid, leaving no gap — Leave Unit and Reason are gone (13ec5d3b, 73cbffa1, 5dce39eb)', () => {
+    // 13ec5d3b's point was that Paid must not be orphaned or squeezed between text inputs. 5dce39eb removed
+    // Leave Unit (which Paid used to sit beside) and Reason for change, so Name spans two of the three cells and
+    // Paid takes the third: the row is full, and Description follows on its own full-width row.
+    expect(form).not.toContain("t('leaveUnitLabel')");
+    expect(form).not.toContain("t('reasonLabel')");
+    expect(form).not.toContain('name="leaveUnitValue"');
+    const nameLabelIdx = form.indexOf("t('nameLabel')");
     const paidLabelIdx = form.indexOf("t('paidLabel')");
     const descLabelIdx = form.indexOf("t('descriptionLabel')");
-    expect(unitLabelIdx).toBeGreaterThan(-1);
-    expect(paidLabelIdx).toBeGreaterThan(-1);
-    expect(descLabelIdx).toBeGreaterThan(-1);
-    const unitFieldStart = form.lastIndexOf('<Field', unitLabelIdx);
-    const unitFieldTag = form.slice(unitFieldStart, form.indexOf('>', unitFieldStart));
-    expect(unitFieldTag).toMatch(/lg:col-start-1/);
-    // No other field between Leave Unit and Paid.
-    const between = form.slice(unitLabelIdx, paidLabelIdx);
+    expect(nameLabelIdx).toBeGreaterThan(-1);
+    expect(paidLabelIdx).toBeGreaterThan(nameLabelIdx);
+    expect(descLabelIdx).toBeGreaterThan(paidLabelIdx);
+    const nameFieldStart = form.lastIndexOf('<Field', nameLabelIdx);
+    const nameFieldTag = form.slice(nameFieldStart, form.indexOf('>', nameFieldStart));
+    expect(nameFieldTag).toMatch(/lg:col-span-2/);
+    // No other field between Name and Paid.
+    const between = form.slice(nameLabelIdx, paidLabelIdx);
     expect(between.match(/<Field/g)?.length ?? 0).toBe(1);
-    expect(unitLabelIdx).toBeLessThan(paidLabelIdx);
-    expect(paidLabelIdx).toBeLessThan(descLabelIdx);
     const paidFieldStart = form.lastIndexOf('<Field', paidLabelIdx);
     const paidFieldTag = form.slice(paidFieldStart, form.indexOf('>', paidFieldStart));
     expect(paidFieldTag).not.toMatch(/justify-self-end/);
-    expect(form.indexOf("t('nameLabel')")).toBeLessThan(paidLabelIdx);
-    expect(form.indexOf("t('reasonLabel')")).toBeLessThan(paidLabelIdx);
+    expect(paidFieldTag).not.toMatch(/col-span/);
     const paidBlock = form.slice(form.indexOf('type="checkbox"'), form.indexOf('/>', form.indexOf('type="checkbox"')) + 2);
     expect(paidBlock).toMatch(/name="paid"/);
     expect(paidBlock).toMatch(/defaultChecked=\{paid\}/);
   });
 
-  it('keeps Save/Discard together in their own full-width cell', () => {
-    // The actions live in a col-span-full flex wrapper containing both buttons. editablecode/a7194511
-    // relabelled the outer Cancel button to Discard changes (the Save confirmation dialog now owns Cancel).
-    const saveIdx = form.indexOf("t('save')");
-    const discardIdx = form.indexOf("t('discardChanges')");
-    expect(saveIdx).toBeGreaterThan(-1);
-    expect(discardIdx).toBeGreaterThan(saveIdx);
-    // Their shared wrapper <div ...> just before Save has col-span-full.
-    const wrapStart = form.lastIndexOf('<div', saveIdx);
-    const wrapTag = form.slice(wrapStart, form.indexOf('>', wrapStart));
-    expect(wrapTag).toMatch(/col-span-full/);
-    expect(wrapTag).toMatch(/flex/);
+  it('3ac01b97 — Save and Discard changes moved together into the tab\'s one save bar, out of this form', () => {
+    // The owner-approved plan: one Save per tab, in a bar at the bottom of the tab with "Discard changes" beside it.
+    // The identity form keeps no button of its own; the bar (tab-save.tsx) holds the pair, Discard then Save.
+    expect(form).not.toContain("t('save')");
+    expect(form).not.toContain("t('discardChanges')");
+    expect(form).not.toContain('type="submit"');
+    const bar = readFileSync(resolve(here, '../app/admin/leave-config/types/tab-save.tsx'), 'utf8');
+    const barStart = bar.indexOf('export function TabSaveBar()');
+    expect(barStart).toBeGreaterThan(-1);
+    const discardIdx = bar.indexOf("{tLeave('discardChanges')}", barStart);
+    const saveIdx = bar.indexOf("tLeave('save')", barStart);
+    expect(discardIdx).toBeGreaterThan(barStart);
+    expect(saveIdx).toBeGreaterThan(discardIdx);
   });
 
   it('preserves prior chain work: Code stays surfaced (read-only for statutory, editable for custom)', () => {

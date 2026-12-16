@@ -35,6 +35,8 @@ import {
 } from '@/lib/leave-visual';
 import { Button, Field, inputCls } from '@/components/ui';
 import { AnchoredPanel, useAnchoredPanel } from '@/components/ui/anchored-panel';
+// 3ac01b97 — every card here takes part in its tab's one Save (tab-save.tsx).
+import { TabCardForm } from './tab-save';
 
 /**
  * a6fe37fc ROUND 2 — the stateful sub-forms of the NEW leave type screen
@@ -519,7 +521,7 @@ export function EarningMethodForm({
             ? t('subStep.annualLeaveSwitchOtherHelp', { names: annualNames })
             : t('subStep.annualLeaveSwitchOffHelp');
   return (
-    <form action={action} className="space-y-2 rounded-lg bg-background p-3">
+    <TabCardForm kind="rules" action={action} className="space-y-2 rounded-lg bg-background p-3">
       <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
       {/* r299 — THE SWITCH'S OWN TRI-STATE MARKER, posted only while the switch is editable. The value rides a
           hidden input rather than a checkbox's presence: a control disabled while an earned method is chosen
@@ -760,10 +762,7 @@ export function EarningMethodForm({
           })}
         </p>
       )}
-      <Button type="submit" size="sm">
-        {t('save')}
-      </Button>
-    </form>
+    </TabCardForm>
   );
 }
 
@@ -903,7 +902,7 @@ export function CarryPolicyForm({
   const carryOn = mode !== 'none';
   const cap = rules.carryForwardMax ?? 0;
   return (
-    <form action={action} className="space-y-2 rounded-lg bg-background p-3">
+    <TabCardForm kind="rules" action={action} className="space-y-2 rounded-lg bg-background p-3">
       <input type="hidden" name="leaveTypeId" value={leaveTypeId} />
       {/* Tri-state marker: the CARRY half. The earning half is a separate form. */}
       <input type="hidden" name="carryBlockRendered" value="1" />
@@ -1003,10 +1002,7 @@ export function CarryPolicyForm({
         </>
       )}
       <p className="text-xs text-muted-foreground">{t('subStep.carryHelp')}</p>
-      <Button type="submit" size="sm">
-        {t('save')}
-      </Button>
-    </form>
+    </TabCardForm>
   );
 }
 
@@ -1035,7 +1031,7 @@ export function NegativeBalanceForm({
 }) {
   const [allowed, setAllowed] = useState<boolean>(allowNegativeBalance);
   return (
-    <form action={action} className="space-y-2">
+    <TabCardForm kind="type" action={action} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       {/* preserve the name — this form does not edit it */}
       <input type="hidden" name="name" value={name} />
@@ -1080,10 +1076,7 @@ export function NegativeBalanceForm({
         // database, and posting the field blank is what makes that unreachable from this screen.
         <input type="hidden" name="maxNegativeBalance" value="" />
       )}
-      <Button type="submit" size="sm">
-        {t('save')}
-      </Button>
-    </form>
+    </TabCardForm>
   );
 }
 
@@ -1111,7 +1104,7 @@ export function BalanceSourceForm({
   return (
     <div className="space-y-1.5">
       <span className="text-xs font-medium text-muted-foreground">{t('balanceSourceSectionTitle')}</span>
-      <form action={action} className="space-y-2">
+      <TabCardForm kind="type" action={action} className="space-y-2">
         <input type="hidden" name="id" value={id} />
         {/* preserve the name — this form does not edit it */}
         <input type="hidden" name="name" value={name} />
@@ -1145,10 +1138,7 @@ export function BalanceSourceForm({
             </select>
           </Field>
         )}
-        <Button type="submit" size="sm">
-          {t('save')}
-        </Button>
-      </form>
+      </TabCardForm>
       <p className="text-xs text-muted-foreground">{t('balanceSourceHelp')}</p>
     </div>
   );
@@ -1179,7 +1169,7 @@ export function ApplicationLimitsForm({
 }) {
   const [limited, setLimited] = useState<boolean>(maxDaysPerLeaveYear != null);
   return (
-    <form action={action} className="space-y-2">
+    <TabCardForm kind="type" action={action} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       {/* preserve the name — this form does not edit it */}
       <input type="hidden" name="name" value={name} />
@@ -1245,10 +1235,7 @@ export function ApplicationLimitsForm({
           <input type="hidden" name="maxDaysPeriod" value="" />
         </>
       )}
-      <Button type="submit" size="sm">
-        {t('save')}
-      </Button>
-    </form>
+    </TabCardForm>
   );
 }
 
@@ -1273,7 +1260,7 @@ export function MaxConsecutiveForm({
 }) {
   const [limited, setLimited] = useState<boolean>(maxConsecutiveDays != null);
   return (
-    <form action={action} className="space-y-2">
+    <TabCardForm kind="type" action={action} className="space-y-2">
       <input type="hidden" name="id" value={id} />
       {/* preserve the name — this form does not edit it */}
       <input type="hidden" name="name" value={name} />
@@ -1334,10 +1321,7 @@ export function MaxConsecutiveForm({
         // maximum as a clear of BOTH columns, which is the only state the DB's CHECK allows.
         <input type="hidden" name="maxConsecutiveDays" value="" />
       )}
-      <Button type="submit" size="sm">
-        {t('save')}
-      </Button>
-    </form>
+    </TabCardForm>
   );
 }
 
@@ -1708,7 +1692,7 @@ export function ViewConfigSection({
   return (
     <div className="space-y-1.5">
       <span className="text-xs font-medium text-muted-foreground">{t('essView.sectionTitle')}</span>
-      <form action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
+      <TabCardForm kind="type" action={updateTypeAction} className="space-y-2 rounded-lg bg-background p-3">
         <input type="hidden" name="id" value={id} />
         {/* preserve the name — this form does not edit it */}
         <input type="hidden" name="name" value={name} />
@@ -1770,10 +1754,7 @@ export function ViewConfigSection({
             </fieldset>
           ))}
         </div>
-        <Button type="submit" size="sm">
-          {t('save')}
-        </Button>
-      </form>
+      </TabCardForm>
       <p className="text-xs text-muted-foreground">{t('essView.help')}</p>
     </div>
   );
