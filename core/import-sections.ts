@@ -92,6 +92,7 @@ import { primaryEmergencyContactSql } from './emergency-contacts';
 import { addDependentTx, syncChildReliefFromFamily, assertDependentsValid, type DependentInput, DEPENDENT_GENDERS, DEPENDENT_RELATIONSHIPS } from './dependents';
 import { requirePackFor, type CountryPack } from '../localization/registry';
 import { normalizeEmployeeCode } from '../lib/employee-code';
+import { choosePeriodRowsTx, employeeCodePeriodColumns, EmployeeCodeIndex, periodFactsOf } from './employee-code-subject';
 import { IMPORT_RUN_ERROR_CAP, type ImportRecord, type ImportRunError } from './import';
 import type { ImportIssue } from '../lib/import-schema';
 import { excelRowOf, isHiddenImportColumn, sanitizeImportSourceRows } from '../lib/import-problem-common';
@@ -446,6 +447,7 @@ async function loadSubjects(ctx: SessionContext, codes: Set<string>, section: Im
         companyId: employment.companyId,
         employeeCode: employment.employeeCode,
         hiredOn: employment.hiredOn,
+        ...employeeCodePeriodColumns(),
         cardId:employment.cardId,attendancePhotoSetting:employment.attendancePhotoSetting,paymentMethod:employmentPaymentMethodOnSql(sql`${employment.id}`),
         fullName: person.fullName,
         primaryEmail: person.primaryEmail,
@@ -477,10 +479,15 @@ async function loadSubjects(ctx: SessionContext, codes: Set<string>, section: Im
       .where(and(eq(employment.tenantId,ctx.tenantId),codes.size?inArray(employment.employeeCode,[...codes]):sql`false`));
 
     const byCode = new Map<string, Subject>();
+    // a1412a3d — one Employee ID may name several periods of ONE person (Rehired, Keep existing Employee ID). A
+    // section row carries no date, so it updates the person's NEWEST period (core/employee-code-subject.ts).
+    const index = new EmployeeCodeIndex(rows, (r) => r.employeeCode ? normalizeEmployeeCode(r.employeeCode) : '',
+      (r) => periodFactsOf({ id: r.employmentId, personId: r.personId, periodEnd: r.periodEnd, periodOrder: r.periodOrder }));
     const wanted: typeof rows = [];
-    for (const r of rows) {
-      const code = r.employeeCode ? normalizeEmployeeCode(r.employeeCode) : '';
-      if (code && codes.has(code)) wanted.push(r);
+    for (const code of index.keys()) {
+      if (!codes.has(code)) continue;
+      const r = index.resolveOne(code);
+      if (r) wanted.push(r);
     }
     const personIds = wanted.map((r) => r.personId);
 
@@ -592,7 +599,8 @@ async function loadBankImportSubjects(tx:Tx,ctx:SessionContext,codes:Set<string>
  for(let offset=0;offset<wanted.length;offset+=1000){
   const rows=await tx.execute<Row>(sql`select * from app.bank_import_subjects(${JSON.stringify(wanted.slice(offset,offset+1000))}::jsonb)`);
   const loaded:{subject:Subject;statutory:Record<string,unknown>|null;paymentMethod:string|null;needsResidency:boolean}[]=[];
-  for(const row of rows){
+  // a1412a3d — an Employee ID kept on Rehired names several periods of one person: the undated row updates the newest.
+  for(const row of await choosePeriodRowsTx(tx,[...rows],r=>normalizeEmployeeCode(r.employee_code),r=>r.employment_id)){
    const statutory=row.statutory?Object.fromEntries(Object.entries(columns).map(([key,column])=>[key,row.statutory![column.name]])):null;
    const subject:Subject={employmentId:row.employment_id,personId:row.person_id,companyId:row.company_id,employeeCode:normalizeEmployeeCode(row.employee_code),fullName:row.full_name,primaryEmail:row.primary_email,phone:row.phone,hiredOn:String(row.hired_on),country:row.country,pack:requirePackFor(row.country),personRow:{},statutory,familyMembers:[],operations:{cardId:row.card_id,attendancePhotoSetting:row.attendance_photo_setting,paymentMethod:row.payment_method}};
    const needsResidency=scope.residencyCodes?.has(subject.employeeCode)===true&&(!scope.focusCode||scope.focusCode===subject.employeeCode);

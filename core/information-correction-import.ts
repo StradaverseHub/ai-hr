@@ -2,6 +2,7 @@ import {organisationImportWarningsTx} from './derived-organisation-display';
 import {and,eq,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {employment,company} from '../db/schema';
+import {chooseEmployeeCodePeriod,employeeCodePeriodColumns,periodFactsOf} from './employee-code-subject';
 import {workforceEmploymentPredicate} from './workforce-access';
 import {allocationCompanyCode} from './cost-allocation-import';
 import {informationCorrectionOptions,previewInformationCorrection,correctInformationTx,informationChangesUseOwners,InformationCorrectionError} from './information-correction';
@@ -16,23 +17,28 @@ const rowError=(error:unknown)=>error instanceof InformationCorrectionError?erro
 /** Every employment the user can view whose Employee ID is one of `codes`, in any company, keyed by code. A Direct
  * Superior may work for another company of the group (owner decision, 15 Nov 2026), as the Personnel record's
  * Direct Superior field already allows. One statement for the whole file. */
+// a1412a3d: one Employee ID may name several periods of ONE person (Rehired, Keep existing Employee ID). Both reads
+// return every candidate period with its facts; each row resolves the period current on its Effective Date (blank:
+// the newest) through core/employee-code-subject.ts, and two people behind one key are refused, never picked.
+type CodeCandidate={id:string;companyId:string;personId:string;periodEnd:string|null;periodOrder:string};
 async function visibleEmploymentsByCodeTx(tx:Tx,ctx:SessionContext,codes:string[]){
- const found=new Map<string,{id:string;companyId:string}[]>(),unique=[...new Set(codes)];
+ const found=new Map<string,CodeCandidate[]>(),unique=[...new Set(codes)];
  if(!unique.length)return found;
- const rows=await tx.select({id:employment.id,companyId:employment.companyId,code:employment.employeeCode}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),
+ const rows=await tx.select({id:employment.id,companyId:employment.companyId,personId:employment.personId,code:employment.employeeCode,...employeeCodePeriodColumns()}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),
   sql`${employment.employeeCode} in (${sql.join(unique.map(code=>sql`${code}`),sql`,`)})`,workforceEmploymentPredicate(sql`${employment.id}`,'view')));
- for(const row of rows){const key=row.code!;found.set(key,[...(found.get(key)??[]),{id:row.id,companyId:row.companyId}]);}
+ for(const {code,...row} of rows){const key=code!;found.set(key,[...(found.get(key)??[]),row]);}
  return found;
 }
 async function employmentsByCodeTx(tx:Tx,ctx:SessionContext,keys:{companyId:string;code:string}[],view:boolean){
- const found=new Map<string,string[]>(),unique=[...new Map(keys.map(key=>[key.companyId+'|'+key.code,key])).values()];
+ const found=new Map<string,CodeCandidate[]>(),unique=[...new Map(keys.map(key=>[key.companyId+'|'+key.code,key])).values()];
  if(!unique.length)return found;
- const rows=await tx.select({id:employment.id,companyId:employment.companyId,code:employment.employeeCode}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),
+ const rows=await tx.select({id:employment.id,companyId:employment.companyId,personId:employment.personId,code:employment.employeeCode,...employeeCodePeriodColumns()}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),
   sql`(${employment.companyId},${employment.employeeCode}) in (${sql.join(unique.map(key=>sql`(${key.companyId}::uuid,${key.code})`),sql`,`)})`,
   view?workforceEmploymentPredicate(sql`${employment.id}`,'view'):undefined));
- for(const row of rows){const key=row.companyId+'|'+row.code;found.set(key,[...(found.get(key)??[]),row.id]);}
+ for(const {code,...row} of rows){const key=row.companyId+'|'+code;found.set(key,[...(found.get(key)??[]),row]);}
  return found;
 }
+const periodMeant=(candidates:CodeCandidate[],asOf:string|null)=>{const pick=chooseEmployeeCodePeriod(candidates,asOf,periodFactsOf);return pick&&pick!=='ambiguous'?[pick]:[];};
 export async function previewInformationUpload(ctx:SessionContext,input:{name:string;content:Buffer;operationKey:string}){
  if(!input.name.toLowerCase().endsWith('.xlsx'))throw new InformationCorrectionError('Choose the .xlsx Information-Only Correction template.');
  const {version,rows}=parseInformationWorkbookVersioned(input.content),options=await informationCorrectionOptions(ctx);
@@ -48,14 +54,15 @@ export async function previewInformationUpload(ctx:SessionContext,input:{name:st
   const superior=version!==1?row.values['Direct Superior']:undefined;
   if(superior)superiorCodes.push(superior);
  }
- const {employees,superiors}=employeeKeys.length?await withTenant(ctx,async tx=>({employees:await employmentsByCodeTx(tx,ctx,employeeKeys,false),superiors:await visibleEmploymentsByCodeTx(tx,ctx,superiorCodes)})):{employees:new Map<string,string[]>(),superiors:new Map<string,{id:string;companyId:string}[]>()};
+ const {employees,superiors}=employeeKeys.length?await withTenant(ctx,async tx=>({employees:await employmentsByCodeTx(tx,ctx,employeeKeys,false),superiors:await visibleEmploymentsByCodeTx(tx,ctx,superiorCodes)})):{employees:new Map<string,CodeCandidate[]>(),superiors:new Map<string,CodeCandidate[]>()};
  for(const row of rows){
   const co=companyOf(row.companyCode);
   if(!co){row.errors.push('Company Code is unknown, ambiguous or outside your permission.');continue;}
   companyIds.add(co.id);
   if(row.errors.length)continue;
   try{
-   const matches=employees.get(co.id+'|'+row.employeeCode)??[];
+   const asOf=row.values['Effective Date']||null;
+   const matches=periodMeant(employees.get(co.id+'|'+row.employeeCode)??[],asOf).map(match=>match.id);
    if(matches.length!==1)throw new InformationCorrectionError('Employee ID is unknown or ambiguous within the existing company.');
    targets.set(matches[0],[...(targets.get(matches[0])??[]),row.row]);
    const changes:InformationChanges={};
@@ -66,7 +73,7 @@ export async function previewInformationUpload(ctx:SessionContext,input:{name:st
    if(row.values['Employment Type'])changes.employmentType=row.values['Employment Type'];
    if(row.values['Contract End Date'])changes.contractEndDate=row.values['Contract End Date'];
    if(row.values['Internship End Date'])changes.internshipEndDate=row.values['Internship End Date'];
-   if(version!==1)extendedChanges(options,row.values,changes.companyId??co.id,changes,superiors);
+   if(version!==1)extendedChanges(options,row.values,changes.companyId??co.id,changes,superiors,asOf);
    // Board 4604dccc — version 3's Effective Date; blank (and every version 1 or 2 file) means today.
    row.preview=await previewInformationCorrection(ctx,{employmentId:matches[0],changes,reason:row.values['Correction Reason']!,...(row.values['Effective Date']?{effectiveOn:row.values['Effective Date']}:{})},{extended:true});
   }catch(error){row.errors.push(rowError(error));}
@@ -137,7 +144,7 @@ const LABEL_COLUMNS=INFORMATION_LABEL_FIELDS.map(field=>[INFORMATION_FIELD_CAPTI
 const PLAIN_COLUMNS=(['probationValue','probationUnit','extendedProbationValue','extendedProbationUnit','confirmationDate','noticeBeforeConfirmationValue','noticeBeforeConfirmationUnit','noticeAfterConfirmationValue','noticeAfterConfirmationUnit'] as const).map(field=>[INFORMATION_FIELD_CAPTIONS[field],field] as const);
 /** ccd3a65c — version 2 cells resolved against the resulting company's options. Labels, periods and dates are
  * passed as typed; the correction command validates them and names the column. */
-function extendedChanges(options:Awaited<ReturnType<typeof informationCorrectionOptions>>,values:Partial<Record<InformationHeader,string>>,companyId:string,changes:InformationChanges,superiors:Map<string,{id:string;companyId:string}[]>){
+function extendedChanges(options:Awaited<ReturnType<typeof informationCorrectionOptions>>,values:Partial<Record<InformationHeader,string>>,companyId:string,changes:InformationChanges,superiors:Map<string,CodeCandidate[]>,asOf:string|null){
  for(const [header,kind,field,sheet] of ORGANISATION_COLUMNS){
   const value=values[header];if(!value)continue;
   const found=options.organisation.filter(row=>row.companyId===companyId&&row.kind===kind&&row.code.toUpperCase()===value.toUpperCase());
@@ -147,9 +154,10 @@ function extendedChanges(options:Awaited<ReturnType<typeof informationCorrection
  for(const [header,field] of [...LABEL_COLUMNS,...PLAIN_COLUMNS]){const value=values[header];if(value)changes[field]=value;}
  const superior=values['Direct Superior'];
  if(superior){
-  // View-scoped: a superior the user cannot view reads exactly like an unknown Employee ID. Employee IDs are unique
-  // per tenant (employment_employee_code_uq), so a visible match names one employee in whichever company employs them.
-  const managers=superiors.get(superior)??[];
+  // View-scoped: a superior the user cannot view reads exactly like an unknown Employee ID. An Employee ID names one
+  // PERSON per tenant (employment_employee_code_person_ex, a1412a3d), so a visible match names one employee in
+  // whichever company employs them; of several periods, the one current on the row's Effective Date.
+  const managers=periodMeant(superiors.get(superior)??[],asOf);
   if(managers.length!==1)throw new InformationCorrectionError('Direct Superior: the Employee ID is unknown or not visible to you.');
   changes.managerEmploymentId=managers[0].id;
  }

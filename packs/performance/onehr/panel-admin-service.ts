@@ -63,7 +63,9 @@ export async function importAssessmentPanels(ctx:SessionContext,cycleId:string,c
   const cycle=await loadAssessmentAdminCycleTx(tx,cycleId);if(!cycle.policy.modules.tm)throw Error('Talent assessment is disabled.');
   if(cycle.cycle.status==='draft')throw Error('Open the cycle before assigning panels.');
   const people=await population(tx,cycleId),current=await state(tx,cycleId);
-  const resolve=(key:string)=>{const exact=people.find(p=>p.code===key);if(exact)return exact;const named=people.filter(p=>p.name===key);if(named.length!==1)throw Error(`Employee ${key} is unavailable or ambiguous in your scope. Use the exact Employee ID.`);return named[0];};
+  // a1412a3d: one Employee ID may name several employment periods of one person (Rehired, Keep existing Employee
+  // ID). An exact ID means the period taking part in this cycle; two such periods are refused, never the first one.
+  const resolve=(key:string)=>{const exactAll=people.filter(p=>p.code===key),exactLive=exactAll.length>1?exactAll.filter(p=>p.participates):exactAll;if(exactLive.length>1||(exactAll.length>1&&!exactLive.length))throw Error(`Employee ${key} names more than one employment period in this cycle. Review the cycle population before importing panels.`);const exact=exactLive[0];if(exact)return exact;const named=people.filter(p=>p.name===key);if(named.length!==1)throw Error(`Employee ${key} is unavailable or ambiguous in your scope. Use the exact Employee ID.`);return named[0];};
   const incoming=new Map<string,Map<string,PanelRelationship>>();
   for(const row of parsed){
    const subject=resolve(row.subject),assessor=resolve(row.assessor),review=current.reviews.find(r=>r.employmentId===subject.id);
