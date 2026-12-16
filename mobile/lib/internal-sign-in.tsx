@@ -20,6 +20,7 @@ import authCopy from './internal-auth-copy.json';
 
 export function InternalSignIn() {
   const company = useCompanyConnection(), session = useSession();
+  const passwordField = useRef<TextInput>(null);
   const workplaceOrganization = company?.organization ?? '';
   const copy = authCopy[appLocale()];
   const rememberedCopy = rememberedMfaCopy(appLocale());
@@ -74,7 +75,7 @@ export function InternalSignIn() {
   const errorText = copy.errors[error as keyof typeof copy.errors] || copy.errors.unavailable;
   const state = step?.step || 'login';
   const hasRecoveryCodes = Boolean(step?.recoveryCodes?.length);
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.wrap}>
+  return <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.wrap}>
     <Text style={styles.brand}>AI HR</Text><Text accessibilityRole="header" style={styles.title}>{state === 'complete' && hasRecoveryCodes ? copy.codesTitle : state === 'password' ? copy.passwordTitle : state === 'enroll' ? copy.enrollTitle : state === 'mfa' ? copy.mfaTitle : copy.loginTitle}</Text>
     {company && <Text style={styles.body}>{company.name} · {new URL(company.apiOrigin).hostname}</Text>}
     {microsoftFailed&&<Text accessibilityRole="alert" style={styles.error}>{copy.microsoftError}</Text>}
@@ -91,10 +92,10 @@ export function InternalSignIn() {
         <Text style={styles.body}>{workplaceOrganization ? copy.workplaceLoginHelp : copy.loginHelp}</Text>
         {workplaceOrganization ? <Text style={styles.body}>{copy.organization}: {workplaceOrganization}</Text> :
           <><Text>{copy.organization}</Text><TextInput accessibilityLabel={copy.organization} autoCapitalize="none" autoCorrect={false} maxLength={64} value={organization} onChangeText={setOrganization} style={styles.input} editable={!busy}/></>}
-        <Text>{copy.username}</Text><TextInput accessibilityLabel={copy.username} autoCapitalize="none" autoCorrect={false} autoComplete="username" maxLength={64} value={username} onChangeText={setUsername} style={styles.input} editable={!busy}/>
+        <Text>{copy.username}</Text><TextInput accessibilityLabel={copy.username} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordField.current?.focus()} autoCapitalize="none" autoCorrect={false} autoComplete="username" maxLength={64} value={username} onChangeText={setUsername} style={styles.input} editable={!busy}/>
       </>}
       {(state === 'login' || state === 'password') && <>
-        <Text>{state === 'login' ? copy.password : copy.newPassword}</Text><TextInput accessibilityLabel={state === 'login' ? copy.password : copy.newPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} maxLength={128} autoComplete={state === 'login' ? 'current-password' : 'new-password'} value={password} onChangeText={setPassword} style={styles.input} editable={!busy}/>
+        <Text>{state === 'login' ? copy.password : copy.newPassword}</Text><TextInput ref={passwordField} accessibilityLabel={state === 'login' ? copy.password : copy.newPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} maxLength={128} autoComplete={state === 'login' ? 'current-password' : 'new-password'} value={password} onChangeText={setPassword} style={styles.input} editable={!busy}/>
         {state === 'password' && <><Text style={styles.body}>{copy.passwordHelp}</Text><Text>{copy.confirmation}</Text><TextInput accessibilityLabel={copy.confirmation} secureTextEntry autoCapitalize="none" autoCorrect={false} maxLength={128} value={confirmation} onChangeText={setConfirmation} style={styles.input} editable={!busy}/></>}
       </>}
       {state === 'enroll' && <>

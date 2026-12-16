@@ -9,7 +9,7 @@
  * lost, "Try again" resends the SAME reference. Nothing is queued or persisted (D10).
  */
 import { useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
@@ -19,6 +19,7 @@ import { assertAuthGeneration, authGeneration } from './auth';
 import { RequestRejectedError, SignInRequiredError } from './errors';
 import { appLocale, t, type MessageKey } from './i18n';
 import { PagedList, usePagedResource } from './paged-list';
+import { confirmCommand } from './confirm-command';
 import { useSession } from './session';
 import { Button, Card, HeaderBack, LoadState, Muted, Row, Screen, Title } from './ui';
 import { APPLICATION_STATUS, applicationKindText, askedText, attendanceApplicationPath, fmtCalendarDate, fmtInstant } from './attendance-format';
@@ -79,7 +80,6 @@ export function AttendanceApplicationsScreen() {
               kind={f === status ? 'primary' : 'quiet'} onPress={() => setStatus(f)} />;
           })}
         </View>
-        <Muted>{t('attOvertimeOnWeb')}</Muted>
       </View>}
       renderItem={(item) => <ApplicationRow item={item} onPress={() => router.push({ pathname: '/attendance/request/[id]', params: { id: item.id } })} />} />
   </SafeAreaView>;
@@ -99,7 +99,7 @@ function levelLine(l: AttendanceApplicationLevelV2, zone: string): string {
   }
 }
 
-type Command = { requestId: string; body: { requestId: string } };
+type Command = { applicationId: string; employmentId?: string; body: { requestId: string } };
 
 /** One application: what was asked, the clock pair on record then, the recorded route and decision, and Withdraw when offered. */
 export function AttendanceApplicationScreen({ id }: { id: string }) {
@@ -118,11 +118,11 @@ export function AttendanceApplicationScreen({ id }: { id: string }) {
   const busy = command?.phase === 'sending';
 
   async function send(value: Command) {
-    if (flight.current || !employmentId || !a) return;
+    if (flight.current) return;
     flight.current = true; const owner = authGeneration();
     setCommand({ value, phase: 'sending' }); setNotice(null);
     try {
-      const result = await apiPostV2(attendanceApplicationPath(a.id, 'withdraw'), AttendanceWithdrawResult, value.body, { employmentId });
+      const result = await apiPostV2(attendanceApplicationPath(value.applicationId, 'withdraw'), AttendanceWithdrawResult, value.body, { employmentId: value.employmentId });
       assertAuthGeneration(owner);
       setCommand(null);
       setNotice(result.outcome === 'refused' ? attendanceRefusalText(result) : t('attWithdrawn'));
@@ -134,13 +134,12 @@ export function AttendanceApplicationScreen({ id }: { id: string }) {
       else setCommand({ value, phase: 'uncertain' });
     } finally { flight.current = false; }
   }
-  function confirmWithdraw() {
+  async function confirmWithdraw() {
     if (!a) return;
     const requestId = randomUUID();
-    Alert.alert(t('attWithdrawConfirmTitle'), t('attWithdrawConfirm', { date: fmtCalendarDate(a.date) }), [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('attWithdraw'), style: 'destructive', onPress: () => void send({ requestId, body: { requestId } }) },
-    ]);
+    if (await confirmCommand(t('attWithdrawConfirmTitle'), t('attWithdrawConfirm', { date: fmtCalendarDate(a.date) }), t('attWithdraw'), true)) {
+      await send({ applicationId: a.id, employmentId: employmentId ?? undefined, body: { requestId } });
+    }
   }
 
   return <Screen back onRefresh={detail.reload}>
