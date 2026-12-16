@@ -60,7 +60,9 @@ export type PayRuleErrorCode =
   | 'CYCLE' //              two or more pay items reference each other, directly or transitively
   | 'UNKNOWN_COMPONENT' //  the rule names a pay code that is not an active item in this tenant's catalog
   | 'STATUTORY_FORBIDDEN' // a formula was placed on, or points at, a legislated statutory component
-  | 'UNSAFE_DIVISION'; //   `/` by anything other than a non-zero fixed number
+  | 'UNSAFE_DIVISION' //   `/` by anything other than a non-zero fixed number
+  // ── 7fbcc1e0 ──
+  | 'EMPLOYEE_DAILY_RATE_UNAVAILABLE'; // the preview employee is not paid by the day, or has no daily rate saved
 
 export type PayRuleValidation = { ok: true } | { ok: false; code: PayRuleErrorCode };
 
@@ -70,6 +72,84 @@ export class PayRuleEvalError extends Error {
   constructor(message = 'pay-rule resolved to a non-finite value') {
     super(message);
     this.name = 'PayRuleEvalError';
+  }
+}
+
+/**
+ * 7fbcc1e0 — where a `per_day` rule's day rate comes from. `fixed` is the rate stored on the rule, the same for
+ * everyone, and it is what every rule saved before this change reads as (the key is simply absent).
+ * `employee_daily_rate` stores no rate: a one-off Individual Transaction is priced at the employee's own Daily Rate
+ * (compensation.rate_amount on a `daily` pay mode, ADR-0078) in force on the transaction's Effective Date.
+ */
+export const PER_DAY_RATE_SOURCES = ['fixed', 'employee_daily_rate'] as const;
+export type PerDayRateSource = (typeof PER_DAY_RATE_SOURCES)[number];
+
+/** The rate source of a `per_day` rule (absent ⇒ `fixed`), or null for any other rule. */
+export function perDayRateSource(rule: PayRule | null | undefined): PerDayRateSource | null {
+  if (rule?.kind !== 'per_day') return null;
+  return rule.rateSource === 'employee_daily_rate' ? 'employee_daily_rate' : 'fixed';
+}
+
+/** Is this a `per_day` rule priced at the employee's own daily rate? */
+export function isEmployeeDailyRateRule(rule: PayRule | null | undefined): boolean {
+  return perDayRateSource(rule) === 'employee_daily_rate';
+}
+
+/**
+ * 7fbcc1e0 — an `employee_daily_rate` per-day pay item reached a resolution that has no employee daily rate for it: a
+ * RECURRING item on an employee's pay structure, or a batch item, in the payroll run (and the previews that share its
+ * resolver). Refused by name rather than paid, because the monthly payroll already pays a daily-rate employee their
+ * rate × the month's working days automatically; a recurring item at the same rate would pay those days twice. The
+ * one place this rule prices is a one-off Individual Transaction (deriveIndividualTxnAmountTx), which supplies the
+ * rate in force on the transaction's own date.
+ */
+export class PayRuleOneOffOnlyError extends Error {
+  constructor(public readonly code: string) {
+    super(
+      `Pay item ${code ? code + ' ' : ''}is priced at the employee's own daily rate, so it can only be used on Individual Transactions. ` +
+        `Remove it from the employee's recurring pay items or the payroll run's items.`,
+    );
+    this.name = 'PayRuleOneOffOnlyError';
+  }
+}
+
+/**
+ * 7fbcc1e0 — the same rule, refused WHEN THE ITEM IS ASSIGNED rather than when payroll runs. An item priced at the
+ * employee's own daily rate is never written as a recurring pay item (a Fixed Transaction on the employee's pay
+ * structure), a payroll run's item, or a payroll policy's pay item. Raised before anything is written and naming the
+ * pay item, so one mis-set item cannot reach the payroll run and stop it (the kernel's PayRuleOneOffOnlyError stays as
+ * the last line of defence).
+ */
+export class EmployeeDailyRateRecurringError extends Error {
+  constructor(public readonly code: string) {
+    super(
+      `Pay item ${code} uses the employee's own daily rate, so it can only be entered as an Individual Transaction. ` +
+        `It cannot be a recurring (Fixed Transaction) pay item, a payroll run item or a payroll policy's pay item.`,
+    );
+    this.name = 'EmployeeDailyRateRecurringError';
+  }
+}
+
+/** 7fbcc1e0 — the write-time check every recurring / run / policy assignment writer runs on the item it is assigning. */
+export function assertNotEmployeeDailyRateAssignment(item: { code: string; rule: unknown }): void {
+  if (isEmployeeDailyRateRule(item.rule as PayRule | null)) throw new EmployeeDailyRateRecurringError(item.code);
+}
+
+/**
+ * 7fbcc1e0 — refused at the Pay Item save: the item would be priced at the employee's own daily rate while it is still
+ * a recurring or payroll run item for `employees` employees. Switching it would make every one of those assignments a
+ * payroll-run refusal, so the save is refused and names how many employees still hold it.
+ */
+export class EmployeeDailyRateRuleInUseError extends Error {
+  constructor(
+    public readonly code: string,
+    public readonly employees: number,
+  ) {
+    super(
+      `Pay item ${code} is still a recurring or payroll run item for ${employees} ${employees === 1 ? 'employee' : 'employees'}, ` +
+        `so it cannot use the employee's own daily rate. Remove it from those employees first, or create a separate pay item for daily-rate days.`,
+    );
+    this.name = 'EmployeeDailyRateRuleInUseError';
   }
 }
 
@@ -210,12 +290,19 @@ export function validatePayRule(rule: PayRule | null, componentProrates: boolean
       if (rule.base !== 'basic' && rule.base !== 'component') return { ok: false, code: 'BAD_KIND' };
       if (rule.base === 'component' && normCode(rule.componentCode) === '') return { ok: false, code: 'UNKNOWN_COMPONENT' };
       return inPct(rule.pct) ? { ok: true } : { ok: false, code: 'OUT_OF_RANGE' };
-    case 'per_day':
-      if (!inMoney(rule.rate)) return { ok: false, code: 'OUT_OF_RANGE' };
+    case 'per_day': {
+      // 7fbcc1e0 — the rate source. Absent (every rule saved before it) is `fixed`; an unknown value is a corrupted
+      // rule. An employee-rate rule carries NO rate of its own — a stray one would be a second figure nobody reads.
+      const source = (rule as { rateSource?: unknown }).rateSource;
+      if (source !== undefined && !PER_DAY_RATE_SOURCES.includes(source as PerDayRateSource)) return { ok: false, code: 'BAD_KIND' };
+      if (source === 'employee_daily_rate') {
+        if ((rule as { rate?: unknown }).rate !== undefined) return { ok: false, code: 'BAD_KIND' };
+      } else if (!inMoney(rule.rate)) return { ok: false, code: 'OUT_OF_RANGE' };
       // A per-period rule already reflects the partial period via days_worked / hours — the component must
       // NOT also prorate, or a mid-period joiner is scaled twice.
       if (componentProrates) return { ok: false, code: 'PRORATION_CONFLICT' };
       return { ok: true };
+    }
     case 'per_hour':
       if (!inMoney(rule.rate)) return { ok: false, code: 'OUT_OF_RANGE' };
       if (componentProrates) return { ok: false, code: 'PRORATION_CONFLICT' };
@@ -436,7 +523,11 @@ export function payRuleQuantityAndRate(
   if (rule == null) return null;
   if (rule.kind === 'qty_rate') return { qty: rule.qty, rate: rule.rate, unit: null };
   if (rule.kind === 'per_hour') return { qty: scope.hours, rate: rule.rate, unit: 'hours' };
-  if (rule.kind === 'per_day') return { qty: scope.daysWorked, rate: rule.rate, unit: 'days' };
+  if (rule.kind === 'per_day') {
+    // 7fbcc1e0 — an employee-rate rule multiplied the employee's own daily rate, when the caller supplied one.
+    const rate = rule.rateSource === 'employee_daily_rate' ? scope.employeeDailyRate : rule.rate;
+    return rate == null ? null : { qty: scope.daysWorked, rate, unit: 'days' };
+  }
   return null;
 }
 
@@ -790,6 +881,14 @@ export type PayRuleScope = {
    * guaranteed to agree. Absent ⇒ 0.
    */
   proratedBasic?: number;
+  /**
+   * 7fbcc1e0 — the employee's own Daily Rate (compensation.rate_amount on a `daily` pay mode) in force on the
+   * transaction's Effective Date, read by an `employee_daily_rate` per-day rule and by nothing else. Supplied ONLY by
+   * the one-off Individual Transaction pricing owner (deriveIndividualTxnAmountTx), after it has refused an employee
+   * who is not paid by the day or has no rate. Absent everywhere else, which is what makes the payroll run's recurring
+   * resolution refuse such an item (PayRuleOneOffOnlyError) instead of paying it.
+   */
+  employeeDailyRate?: number | null;
 };
 
 /** Read one formula operand against the scope. The ONLY place a named input becomes a number. */
@@ -892,7 +991,13 @@ export function resolvePayRule(
         break;
       }
       case 'per_day':
-        out = rule.rate * scope.daysWorked;
+        if (rule.rateSource === 'employee_daily_rate') {
+          // 7fbcc1e0 — the employee's own rate, supplied only by the one-off pricing owner. Without it there is no
+          // honest figure: refuse rather than pay 0 or a stale rate (resolvePayComponentSet names the pay item).
+          const rate = scope.employeeDailyRate;
+          if (rate == null || !Number.isFinite(rate) || !(rate > 0)) throw new PayRuleOneOffOnlyError('');
+          out = rate * scope.daysWorked;
+        } else out = rule.rate * scope.daysWorked;
         break;
       case 'per_hour':
         out = rule.rate * scope.hours;
@@ -1036,6 +1141,10 @@ export function resolvePayComponentSet(
    */
   traceFor?: { index: number; steps: PayRuleTraceStep[] },
 ): number[] {
+  // 7fbcc1e0 — a per-day item priced at the employee's own daily rate is a ONE-OFF Individual Transaction item. This
+  // set is a recurring/batch resolution (the payroll run, back pay, the previews that share it), where it would pay the
+  // days the automatic daily basic already pays. Refused by pay code before anything resolves.
+  for (const c of comps) if (isEmployeeDailyRateRule(c.rule)) throw new PayRuleOneOffOnlyError(normCode(c.code));
   const out = new Array<number>(comps.length).fill(0);
   const components: Record<string, number> = { ...(scope.components ?? {}) };
   const pinned = new Set(Object.keys(components));

@@ -36,6 +36,8 @@ export const FIXED_ERROR_KEYS: ReadonlySet<string> = new Set([
   // line for the same pay item starts.
   'endClosedMonth',
   'endSameMonth',
+  // 7fbcc1e0 — the pay item is priced at the employee's own daily rate, so it is never a recurring item.
+  'employeeDailyRateRecurring',
 ]);
 
 /** The ICU arguments a refusal can carry. Built only from a TYPED error's own fields, never from input. */

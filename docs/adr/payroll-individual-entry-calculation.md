@@ -127,3 +127,61 @@ the method for formula Pay Items, as Add new transaction does (aac17dd0); other 
   method-NULL Formula Builder lines with unit `amount` or blank, showing what each pays now and as an Amount, for HR to
   correct with Edit. Covered by individual-txn-import-input-type-7b5b1665.test.ts and
   individual-import-log-input-type-7b5b1665.dom.test.tsx.
+
+## Amendment 7fbcc1e0 — a per-day Pay Item priced at the employee's own daily rate (15 December 2026)
+
+Board 7fbcc1e0 (approved plan, revision 1): HR keys only the days for a daily-rate employee on Individual Transaction,
+and the amount is that employee's own daily rate × the days. Before this, a `per_day` rule carried one fixed `rate` for
+everyone, and no rule read `compensation.rate_amount`. No migration: the rule is jsonb and no CHECK constraint or JSON
+schema constrains its keys.
+
+- **Rate source.** A `per_day` rule gains an optional `rateSource`: `fixed` (the default, and how every existing rule
+  reads, since an absent key is `fixed`) or `employee_daily_rate`, which carries no `rate` (a stray one is `BAD_KIND`).
+  A fixed rule is saved exactly as before, without the key. `PRORATION_CONFLICT` is unchanged. `payRuleDerivesAmount`,
+  `payRuleInputUnit` (`days`) and `payRuleAllowsDayByDay` answer the same for both sources.
+- **Who owns the rate.** `employeeDailyRateFactsTx` (core/pay-components.ts) reads `pay_mode` and `rate_amount` from the
+  compensation row in force on a date (not superseded, `valid_from <= d < valid_to`, the ADR-0078 selection), for any
+  number of (employment, date) pairs in one statement. `deriveIndividualTxnAmountTx` prices the rule as rate × days
+  through `resolvePayRule`, rounded by `payrollRoundAmount`. Preview, save, the day-by-day grid, both import passes and
+  open-run re-pricing all go through it, and callers pricing many rows pass one preloaded map rather than reading per
+  row. The screen does no arithmetic.
+- **Which date's rate (decided 15 December 2026).** The rate is the one in force on the row's own Effective Date. If the
+  row has no Effective Date, the rate is the one in force on the last day of the Payroll Month. This is the same rule
+  for One total and Day by day, for the preview, the save, both import passes and open-run re-pricing. The coordinator
+  accepted it in place of the plan's "period end for One total" because the ledger stores no entry style and re-pricing
+  (792053e5) sees only `txn_date`, so one date rule is what keeps all of them in agreement. The two rules differ only
+  when One total is keyed with an Effective Date before a mid-month rate change.
+- **Refusals.** `EmployeeDailyRateUnavailableError` names the employee and the date: `not_daily` when the compensation in
+  force is not `daily` (monthly or hourly), `no_rate` when there is no compensation row, or its rate is missing or 0.
+  The entry is refused before anything is saved (`dailyRateNotDaily` / `dailyRateMissing` on screen and in the import).
+  A correction of the rate before the payroll is closed re-prices open-run rows on the next process, as for other
+  `pay_item_rule` rows; a re-price that is refused fails that row with `formula_failed`.
+- **One-off only, refused when assigned.** The automatic daily basic (`payrollRateBasic(rate, eligibleWorkingDays(...))`)
+  is unchanged, and the keyed days are paid in addition to it. So that those days cannot be paid twice through a
+  recurring item, every writer that creates or changes a recurring assignment refuses an `employee_daily_rate` item
+  with `EmployeeDailyRateRecurringError` (core/pay-rule.ts), naming the Pay Item, before anything is written:
+  - the one writer of `employment_pay_component` rows (`writeEmploymentPayComponent`: set, add, edit/re-version, the
+    Fixed Transaction screen and import, hire drafts, movements and the personnel screen all arrive there);
+  - an end-date change that lengthens such a row (`endEmploymentPayComponent`, the pop-up's in-place change). Ending it
+    earlier and removing it stay allowed, so a row written before this guard can be cleaned up;
+  - a payroll run's item (`setPayrollBatchComponent`, and the run's CSV import names the row at preview), and the
+    attendance allowance transfer;
+  - a payroll policy's converted-overtime pay item. The policy validator also refuses the rate source on a daily
+    policy's own rule, which must keep its own rate.
+
+  The Pay Item save refuses switching an item to `employee_daily_rate` while employees still hold it as a recurring
+  (`employment_pay_component`, not superseded, any window, because back pay and reprocessing re-read past windows) or
+  payroll run item, with `EmployeeDailyRateRuleInUseError` naming the number of employees. The count is read under the
+  saving administrator's row security, like `deletePayComponent`'s in-use guard.
+
+  The kernel's recurring resolution (`resolvePayComponentSet`) still refuses the rule with `PayRuleOneOffOnlyError` as
+  the last line of defence. As built, that refusal behaves like `UnsupportedPayComponentError`: it stops the company's
+  whole run (nothing is written) rather than becoming one employee's outcome. Making it a per-employee outcome is a
+  separate decision.
+- **Screens.** The Pay Item editor offers "Per day" with the rate source. The fixed-rate card appears only on an item
+  already set that way (or an imported item waiting for a per-day rule); the assistant's catalogue-only panel keeps its
+  three input types. Individual Transaction shows, from the server preview, the pay basis, the daily rate used, the
+  working days the monthly payroll already pays automatically that month (`eligibleWorkingDays` over the period, the
+  employee's tenure and holidays, as the engine counts them), "rate × days", and the in-addition note. Day by day says
+  each line uses the rate in force on its own date. The working-day count is an explanation; it does not narrow for a
+  company move or a Payroll Exclusion within the month.

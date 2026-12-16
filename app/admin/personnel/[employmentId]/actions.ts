@@ -69,6 +69,7 @@ import { setEmploymentScheduleGroup } from '@/core/roster';
 import { setClockingControl, ClockingLocationRequiredError, ClockingLocationNotAvailableError, setAttendancePhotoSetting, type AttendancePhotoSetting } from '@/packs/attendance/service';
 import { recordLocationSource } from '@/core/location';
 import { FixedTransactionAmountError, FixedTransactionBackwardsError, FixedTransactionDateError, FixedTransactionMidMonthError, FixedTransactionOverlapError, FixedTransactionPaidError, setEmploymentPayComponent, UnsupportedFixedCurrencyError } from '@/core/pay-components';
+import { EmployeeDailyRateRecurringError } from '@/core/pay-rule';
 import {
   addEmployeeDocument,
   deleteEmployeeDocument,
@@ -293,7 +294,11 @@ export async function setEmploymentComponentAction(formData: FormData) {
                   ? t('payComponentMidMonth', { code: e.code, nextFirst: e.nextFirstOfMonth })
                   : e instanceof FixedTransactionPaidError
                     ? t('payComponentClosedRun', { code: e.code, period: e.payPeriod })
-                    : publicErrorMessage(e);
+                    : // 7fbcc1e0 — an employee-daily-rate pay item is one-off only; the core write guard
+                      // refuses it here as on the Fixed Transaction screen, worded from payRule.errors.
+                      e instanceof EmployeeDailyRateRecurringError
+                      ? (await getTranslations('payRule.errors'))('EMPLOYEE_DAILY_RATE_RECURRING', { code: e.code })
+                      : publicErrorMessage(e);
     redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(msg)}`));
   }
   revalidatePath(`/admin/personnel/${employmentId}`);
@@ -1834,6 +1839,10 @@ async function applyStatutorySection(
     // Board f9b437f4 — "Date first registered with PERKESO" (beside the number). Blank clears it; a form without the
     // input sends nothing, so the stored date is kept. The setter refuses a date that is not real or after today.
     perkesoFirstRegisteredOn: formData.has('perkesoFirstRegisteredOn') ? (String(formData.get('perkesoFirstRegisteredOn') ?? '').trim() || null) : undefined,
+    // Board f9b437f4 revision 3 — "Malaysian Permanent Resident". The card renders it (with a `__present` marker) only
+    // while the Nationality is filled in and not Malaysian: then an unticked box clears it; without it, the stored tick
+    // is kept.
+    socsoEisPermanentResident: formData.has('socsoEisPermanentResident__present') ? formData.get('socsoEisPermanentResident') === 'on' : undefined,
     // Item 5a461b99 — "Subject to SKBBK" stays its own switch (SKBBK is not part of the SOCSO category).
     subjectToSkbbk: formData.get('subjectToSkbbk') === 'on',
     employerBearsSocso: formData.get('employerBearsSocso') === 'on',

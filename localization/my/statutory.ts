@@ -199,6 +199,10 @@ export type StatutoryInput = {
    *  on this date picks the SOCSO category). UNDEFINED KEEPS THE STORED VALUE (this setter is a full-row overwrite, and
    *  most callers have no such field); null or blank clears it. A date after today is refused. */
   perkesoFirstRegisteredOn?: string | null;
+  /** Board f9b437f4 revision 3 — "Malaysian Permanent Resident" on the SOCSO & EIS card: with a Nationality that is filled
+   *  in and not Malaysian, SOCSO and EIS on Auto are calculated as for a Malaysian. Never read for EPF. UNDEFINED KEEPS THE
+   *  STORED VALUE (a full-row setter, and most callers have no such field); a new row without it is false. */
+  socsoEisPermanentResident?: boolean | null;
   /** SOCSO & EIS statutory controls (item 5a461b99). `subjectToSocso`/`subjectToSkbbk` gate whether that
    *  scheme is contributed at all (unchecked ⇒ zero). `employerBears*` keep the scheme computed + reported in
    *  full but fund the employee's share from employer cost instead of deducting it from net (payroll wiring). */
@@ -282,6 +286,8 @@ function normalizeStatutoryInputMY(p:StatutoryInput){
   const eisEligible = eisCategory !== 'none';
   // Board f9b437f4 — undefined (not sent) is resolved to the stored value by the preparers below.
   const perkesoFirstRegisteredOn = readPerkesoRegistrationDateMY(p.perkesoFirstRegisteredOn);
+  // Board f9b437f4 revision 3 — likewise: undefined (not sent) keeps the stored tick; a new row without it is false.
+  const socsoEisPermanentResident = p.socsoEisPermanentResident == null ? undefined : p.socsoEisPermanentResident === true;
   const values = {
     icNumber,
     epfNumber: p.epfNumber ?? null,
@@ -295,6 +301,7 @@ function normalizeStatutoryInputMY(p:StatutoryInput){
     socsoCategory,
     eisCategory,
     perkesoFirstRegisteredOn: perkesoFirstRegisteredOn ?? null,
+    socsoEisPermanentResident: socsoEisPermanentResident ?? false,
     // SOCSO & EIS statutory controls (item 5a461b99). Defaults preserve existing behaviour: subject_to_socso
     // on, employer_bears_* off. subject_to_skbbk defaults to false (reporter-approved for new employees;
     // migration 0198 backfilled pre-existing rows to true) — but on the setter path we default an
@@ -335,10 +342,11 @@ function normalizeStatutoryInputMY(p:StatutoryInput){
     zakatEffectiveFrom: zakat.zakatEffectiveFrom,
     zakatEffectiveTo: zakat.zakatEffectiveTo,
   };
-  return {values,epf,zakat,keepPerkesoFirstRegisteredOn:perkesoFirstRegisteredOn===undefined};
+  return {values,epf,zakat,keepPerkesoFirstRegisteredOn:perkesoFirstRegisteredOn===undefined,
+    keepSocsoEisPermanentResident:socsoEisPermanentResident===undefined};
 }
 async function prepareStatutoryProfileMYTx(tx:Tx,p:StatutoryInput,normalized=normalizeStatutoryInputMY(p)){
-  const {values,epf,zakat,keepPerkesoFirstRegisteredOn}=normalized;
+  const {values,epf,zakat,keepPerkesoFirstRegisteredOn,keepSocsoEisPermanentResident}=normalized;
     const [existing] = await tx
       .select({
         id: employeeStatutoryMy.id,
@@ -360,6 +368,9 @@ async function prepareStatutoryProfileMYTx(tx:Tx,p:StatutoryInput,normalized=nor
         // either marks the processed runs it makes stale; the entry date is also kept when a caller does not send it.
         epfCitizenship: employeeStatutoryMy.epfCitizenship,
         perkesoFirstRegisteredOn: employeeStatutoryMy.perkesoFirstRegisteredOn,
+        // Board f9b437f4 revision 3 — the Permanent Resident tick decides SOCSO and EIS residency with the Nationality;
+        // a change marks processed runs, and a caller that does not send it keeps it.
+        socsoEisPermanentResident: employeeStatutoryMy.socsoEisPermanentResident,
         // Item 70b14723 — the EPF election's BEFORE side. Read here (not derived, not guessed) so the event
         // below can carry a before/after for the mode, the rates and the typed amounts together.
         epfMode: employeeStatutoryMy.epfMode,
@@ -394,6 +405,8 @@ async function prepareStatutoryProfileMYTx(tx:Tx,p:StatutoryInput,normalized=nor
     Object.assign(values,circumstance);
     // Board f9b437f4 — a caller that did not send the PERKESO entry date keeps the stored one.
     if(keepPerkesoFirstRegisteredOn&&existing)values.perkesoFirstRegisteredOn=existing.perkesoFirstRegisteredOn;
+    // Board f9b437f4 revision 3 — the same for the Permanent Resident tick.
+    if(keepSocsoEisPermanentResident&&existing)values.socsoEisPermanentResident=existing.socsoEisPermanentResident;
     return {values,epf,zakat,existing};
 }
 /** prepareStatutoryProfileMYTx for a person known to have no statutory row yet (the employee import's set path,
@@ -500,6 +513,8 @@ export function statutoryProfileEventPayloadMY(personId: string, {values, epf, z
                 employerBearsEpf: existing.employerBearsEpf,
                 // Board f9b437f4 — the PERKESO entry date that picks a non-citizen's Auto category.
                 perkesoFirstRegisteredOn: existing.perkesoFirstRegisteredOn,
+                // Board f9b437f4 revision 3 — "Malaysian Permanent Resident" (SOCSO and EIS residency).
+                socsoEisPermanentResident: existing.socsoEisPermanentResident,
               }
             : null,
           after: {
@@ -513,6 +528,7 @@ export function statutoryProfileEventPayloadMY(personId: string, {values, epf, z
             employerBearsSkbbk: values.employerBearsSkbbk,
             employerBearsEpf: values.employerBearsEpf,
             perkesoFirstRegisteredOn: values.perkesoFirstRegisteredOn,
+            socsoEisPermanentResident: values.socsoEisPermanentResident,
           },
         },
   };
@@ -543,10 +559,12 @@ async function finishStatutoryProfileWriteMYTx(tx:Tx,ctx:SessionContext,p:Statut
 }
 
 /** 3244584c — the statutory-profile columns the payroll engine reads (read on the `existing` projection). Board f9b437f4
- *  adds the EPF citizenship status (EPF rule, EIS and the Auto SOCSO category) and the PERKESO entry date. */
+ *  adds the EPF citizenship status (the EPF rule) and the PERKESO entry date; revision 3 the Permanent Resident tick
+ *  (SOCSO and EIS residency, with the Nationality, whose own change is marked by the profile writer, core/org.ts). */
 export const STATUTORY_RECALC_FIELDS_MY = ['subjectToSocso','socsoCategory','eisCategory','eisEligible','subjectToSkbbk',
   'employerBearsSocso','employerBearsEis','employerBearsSkbbk','employerBearsEpf','epfMode','epfEmployeeRate',
-  'epfEmployerRate','epfEmployeeAmount','epfEmployerAmount','epfCitizenship','perkesoFirstRegisteredOn'] as const;
+  'epfEmployerRate','epfEmployeeAmount','epfEmployerAmount','epfCitizenship','perkesoFirstRegisteredOn',
+  'socsoEisPermanentResident'] as const;
 /** 124a979e — every Zakat election column (the approved plan: any Zakat column change flags the employee). */
 const ZAKAT_RECALC_FIELDS_MY = ['zakatActive','zakatState','zakatMethod','zakatPercent','zakatFixed',
   'zakatEffectiveFrom','zakatEffectiveTo'] as const;

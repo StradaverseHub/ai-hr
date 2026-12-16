@@ -90,7 +90,8 @@ describe('Bank card — source layout (ef720d3a)', () => {
     expect(FIELDS).toContain('defaultValue: accountNo');
     expect(FIELDS).toContain('defaultValue: current');
     expect(personnelInput('bank_statutory.bank_information.bankaccountno', 'edit')).toMatchObject({ name: 'bankAccountNo', type: 'text' });
-    expect(FIELDS.includes('<select')).toBe(true);
+    // 9d152a92 — the bank picker is a ChoiceSelect (30 Malaysian banks, so it opens with a search box).
+    expect(FIELDS.includes('<ChoiceSelect')).toBe(true);
     // r393 (685d2380 step 3a) — the four custom-holder inputs moved one file further, into
     // components/custom-holder-fields.tsx, so the draft employee's Bank & Statutory tab renders the same
     // ticks and boxes. The card composes the group in FORM mode, which is what still posts these names;

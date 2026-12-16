@@ -20,13 +20,14 @@ import {PERSONNEL_REGISTER_KINDS,PERSONNEL_REGISTER_SHEETS,personnelRegisterColu
 import type {PersonnelImportSheet} from '@/lib/personnel-import-contract';
 import { PersonnelImportValues } from '@/components/personnel-import-values';
 
-import { Fragment, useEffect, useRef, useState, useTransition } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { employeeUploadErrorMessage } from '@/lib/employee-import-upload-errors';
 import { UploadCloud } from 'lucide-react';
 import { Button, Card, Field, inputCls } from '@/components/ui';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import { DownloadTemplate } from '@/components/download-template';
 import { employeeTemplate } from '@/lib/import-template';
 import { IMPORT_COLUMNS, type ImportPreview, type ImportResult } from '@/lib/import-schema';
@@ -121,6 +122,9 @@ unknownSheet:t('headerAssistance.unknownSheet'),aiTitle:t('headerAssistance.aiTi
   const ta=useTranslations('costAllocations');
   const personnelLabels = useTranslations();
   const employeeColumnLabel=(key:string)=>descriptorColumnLabel(key,'employee',(labelKey,fallback)=>personnelLabels.has(labelKey)?personnelLabels(labelKey):fallback);
+  // 9d152a92 — the header review gives every column the same destination list; build it once per label catalogue so
+  // each column's picker keeps the same options array (and re-renders only when its own choice changes).
+  const headerChoices=useMemo(()=>employeeTemplate.columns.map(column=>({key:column.key,label:descriptorColumnLabel(column.key,'employee',(labelKey,fallback)=>personnelLabels.has(labelKey)?personnelLabels(labelKey):fallback)})),[personnelLabels]);
   const guidance=(key:string,sheet:PersonnelImportSheet,mode:'create'|'update')=>[key==='ic_number'?nricGuidance:'',personnelColumnGuidance(key,sheet,mode,{required:t('required'),optional:t('optional'),reference:t('instructionReference'),blankRetains:t('sectionInstructionBlank')})].filter(Boolean).join(' · ');
   const resolveReferenceLabel=(key:string,fallback:string)=>personnelLabels.has(key)?personnelLabels(key):fallback;
   const employeeChoices=personnelTemplateReferenceLists('employee',employeeTemplate.columns.map(column=>column.key),reference,employeeColumnLabel,resolveReferenceLabel);
@@ -557,21 +561,17 @@ unknownSheet:t('headerAssistance.unknownSheet'),aiTitle:t('headerAssistance.aiTi
         <fieldset disabled={committing||evaluationStatus.blocked} className="min-w-0 space-y-4">
         <div className="sm:max-w-[260px]">
           <Field label={t('targetCompany')}>
-            <select
+            {/* 9d152a92 — the 5-choice rule: a search box once 5 or more companies are offered. */}
+            <ChoiceSelect
               className={inputCls}
               value={companyId}
-              onChange={(e) => {
+              onChange={(next) => {
                 if (commitPending.current) return;
-                setCompanyId(e.target.value);setSourceEpoch(value=>value+1);setGuidedUsed(false);manualCorrection.current=false;originalSourceFingerprint.current=null;headerAssistanceAnnotation.current=null;setWorkbookReview(null);setPreparationReview(null);setLocalEvidence([]);
+                setCompanyId(next);setSourceEpoch(value=>value+1);setGuidedUsed(false);manualCorrection.current=false;originalSourceFingerprint.current=null;headerAssistanceAnnotation.current=null;setWorkbookReview(null);setPreparationReview(null);setLocalEvidence([]);
                 reset();
               }}
-            >
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              options={companies.map((c) => ({ value: c.id, label: c.name }))}
+            />
           </Field>
         </div>
 
@@ -730,7 +730,7 @@ unknownSheet:t('headerAssistance.unknownSheet'),aiTitle:t('headerAssistance.aiTi
           {headerNotice&&<p role="status" className="text-sm text-muted-foreground">{headerNotice}</p>}
           {!baseline&&reviewHeaders&&importSource&&<PersonnelImportHeaderReview key={importSource.revisionId} source={importSource} companyId={companyId}
             options={{columns:employeeTemplate.columns.map(column=>column.key),sheet:'employee',resolvers:[resolveReferenceLabel]}}
-            choices={employeeTemplate.columns.map(column=>({key:column.key,label:employeeColumnLabel(column.key)}))}
+            choices={headerChoices}
             messages={headerMessages} evaluationBinding={evaluation.current?.binding()} allowAi={!baseline&&!evaluationStatus.blocked} disabled={pending||reading||committing}
             onCancel={()=>setReviewHeaders(false)} onApply={(destinations,revision,assistance)=>{
               if(commitPending.current)return;

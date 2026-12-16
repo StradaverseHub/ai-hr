@@ -1,15 +1,17 @@
 import {afterAll,beforeAll,beforeEach,describe,it,expect} from 'vitest';
-import {and,eq,sql} from 'drizzle-orm';
+import {and,asc,eq,sql} from 'drizzle-orm';
 import {withTenant} from '../db/client';
 import * as XLSX from 'xlsx';
 import JSZip from 'jszip';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import * as s from '../db/schema';
 import {downloadSystemLabelsWithData,previewSystemLabelImport,applySystemLabelImport} from '../core/system-label-import';
-import {createCompany,createDepartment,bulkSaveLabels} from '../core/admin';
+import {createCompany,createDepartment,bulkSaveLabels,createJobGrade,listDepartmentsForLabels,listPositionsForLabels} from '../core/admin';
 import {setLabelGlobal,setLabelCriteriaBatch} from '../core/system-labels';
 import {LABEL_IMPORT_DEFINITIONS} from '../lib/system-label-definition';
-import {createProfileOption,updateProfileOption,setProfileOptionActive} from '../core/profile-options';
+import {createProfileOption,updateProfileOption,setProfileOptionActive,listAllProfileOptions} from '../core/profile-options';
+import {listJobGrades} from '../core/read';
+import {applyGradeLabelView,applyOrganisationLabelView,applyProfileOptionView,type LabelView} from '../lib/system-label-view';
 import {buildSystemLabelWorkbook,readSystemLabelWorkbook,systemLabelExportId} from '../lib/system-label-workbook';
 let b:Base;
 beforeAll(migrateTestDb);afterAll(closeAll);beforeEach(async()=>{await resetDb();b=await seedBase();});
@@ -143,3 +145,98 @@ describe('System Labels populated workbook round trip',()=>{
   await expect(buildSystemLabelWorkbook({kinds:['division'],references:{companies:[],grades:[],employees:[]},rows:{division:Array.from({length:7001},(_,i)=>({Code:String(i),Label:'X'}))}})).rejects.toThrow(/Narrow/);
  });
 });
+
+/**
+ * Board c1deede9 — Export gives exactly the rows on screen: the same list, search, Active / Archived or Inactive
+ * choice, Global / Company choice and order. Expected codes below are written out by hand; the last case runs the
+ * screens' own page reads through the grids' view function and compares them with the file.
+ */
+describe('c1deede9 — a filtered export holds exactly the rows on screen',()=>{
+ const codes=(bytes:Buffer,sheet:string)=>readSystemLabelWorkbook(bytes).filter(row=>row.sheet===sheet).map(row=>row.values.Code);
+ const exportView=(kind:string,view?:LabelView)=>downloadSystemLabelsWithData(adminCtx(b),{companyIds:[b.companyId],kinds:[kind],includeInactive:true,...(view?{view}:{})});
+ const header=(bytes:Buffer,sheet:string)=>(XLSX.utils.sheet_to_json(XLSX.read(bytes,{type:'buffer'}).Sheets[sheet],{header:1}) as string[][])[0];
+ /** Five departments beside the two the base seed creates (Finance, Operations). */
+ async function departments(){
+  const admin=adminCtx(b);
+  const make=async(name:string,p:{label?:string;description?:string;archived?:boolean;global?:boolean})=>{
+   const id=(await createDepartment(admin,{companyId:b.companyId,name})).id;
+   await owner.db.update(s.department).set({label:p.label??null,description:p.description??null,archivedAt:p.archived?new Date():null}).where(eq(s.department.id,id));
+   if(p.global)await setLabelGlobal(admin,{kind:'department',labelId:id,isGlobal:true});
+  };
+  await make('OPS_NORTH',{label:'Ops North'});
+  await make('OPS_SOUTH',{label:'Ops South',archived:true});
+  await make('OPS_GLOBAL',{label:'Ops Global',global:true});
+  await make('FINANCE_OPS',{label:'Money',description:'Ops support'});
+  await make('HR_DESK',{label:'People'});
+ }
+ async function divisions(){
+  const admin=adminCtx(b);
+  for(const [value,label,sortOrder,isActive] of [['ISM_HINDU','Hinduism',3,true],['ISM_BUDDHA','Buddhism',3,true],['ISM_OLD','Animism (old)',9,false],
+   ['OLD_TWO','Zoroaster (old)',3,false],['ISLAM','Islam',1,true]] as const)await createProfileOption(admin,{category:'division',value,label,sortOrder,isActive});
+ }
+
+ it('narrows by search, status and scope, orders by the chosen column, and keeps every column and heading',async()=>{
+  await departments();
+  const bytes=await exportView('department',{search:'ops',status:'active',scope:'company',sort:'label',dir:'desc',locale:'en'});
+  expect(codes(bytes,'department')).toEqual(['OPS_NORTH','FINANCE_OPS']);
+  expect(readSystemLabelWorkbook(bytes).filter(row=>row.sheet==='department').map(row=>row.values.Label)).toEqual(['Ops North','Money']);
+  expect(header(bytes,'department')).toEqual([...LABEL_IMPORT_DEFINITIONS.find(d=>d.kind==='department')!.columns,'Status']);
+  // The export history records exactly the rows in the file.
+  const [event]=await owner.db.select({payload:s.domainEvent.payload}).from(s.domainEvent).where(eq(s.domainEvent.aggregateId,systemLabelExportId(bytes)!));
+  expect((event.payload as {count:number}).count).toBe(2);
+  expect(codes(await exportView('department',{search:'ops',status:'archived'}),'department')).toEqual(['OPS_SOUTH']);
+  expect(codes(await exportView('department',{scope:'global'}),'department')).toEqual(['OPS_GLOBAL']);
+  // No column sort: the order the screen reads its rows in (Code), not the internal record order.
+  expect(codes(await exportView('department',{search:'ops',status:'active'}),'department')).toEqual(['FINANCE_OPS','OPS_GLOBAL','OPS_NORTH']);
+  // A filtered file imports back exactly as before: every existing code is blocked and nothing is written.
+  const preview=await previewSystemLabelImport(adminCtx(b),bytes,'add');
+  expect(preview.rows.map(row=>row.reason)).toEqual(['existing','existing']);
+ });
+
+ it('Profile Options: search, Active or Inactive, and the on-screen Sort Order with equal sort orders in Code order',async()=>{
+  await divisions();
+  expect(codes(await exportView('division',{search:'ism',status:'active',sort:'sortOrder',dir:'asc'}),'division')).toEqual(['ISM_BUDDHA','ISM_HINDU']);
+  expect(codes(await exportView('division',{search:'ism',status:'inactive',sort:'sortOrder',dir:'asc'}),'division')).toEqual(['ISM_OLD']);
+  expect(codes(await exportView('division',{search:'ism',sort:'sortOrder',dir:'desc'}),'division')).toEqual(['ISM_OLD','ISM_BUDDHA','ISM_HINDU']);
+  expect(codes(await exportView('division',{search:'Zoro'}),'division')).toEqual(['OLD_TWO']);
+ });
+
+ it('without a view the export is today\'s: every row, archived included, in the same order as before',async()=>{
+  await departments();
+  const expected=(await owner.db.select({name:s.department.name}).from(s.department).where(eq(s.department.companyId,b.companyId)).orderBy(asc(s.department.id))).map(row=>row.name);
+  expect(expected).toHaveLength(7);
+  expect(codes(await exportView('department'),'department')).toEqual(expected);
+ });
+
+ it('the grid and the file give the same rows in the same order for the same view',async()=>{
+  const admin=adminCtx(b);
+  await departments();await divisions();
+  await owner.db.insert(s.position).values([{tenantId:b.tenantId,companyId:b.companyId,title:'Ops Driver',jobFamily:'Logistics'},
+   {tenantId:b.tenantId,companyId:b.companyId,title:'Clerk',label:'OPS',jobFamily:'Admin'},{tenantId:b.tenantId,companyId:b.companyId,title:'Analyst',jobFamily:'Ops',archivedAt:new Date()}]);
+  for(const [code,name,rank] of [['G_A','Alpha',2],['G_B','beta',2],['G_C','Gamma',10],['G_D','Delta',1]] as const)await createJobGrade(admin,{code,name,rank});
+  await owner.db.update(s.jobGrade).set({archivedAt:new Date()}).where(and(eq(s.jobGrade.tenantId,b.tenantId),eq(s.jobGrade.code,'G_D')));
+  type OrgRead={id:string;code?:string;name?:string;title?:string;jobFamily?:string|null;label?:string|null;description?:string|null;isGlobal:boolean;archivedAt:Date|null};
+  // The page maps each read the same way (app/admin/settings/system-labels/page.tsx norm).
+  const norm=(r:OrgRead)=>({id:r.id,code:r.code??'',name:r.name??'',title:r.title??'',jobFamily:r.jobFamily??'',label:r.label??'',description:r.description??'',isGlobal:r.isGlobal,archived:!!r.archivedAt});
+  const orgCases:[('department'|'position'),LabelView][]=[['department',{status:'active'}],['department',{sort:'label',dir:'asc',locale:'en'}],
+   ['department',{search:'o',scope:'company',sort:'archived',dir:'desc',locale:'en'}],['position',{search:'ops'}],['position',{sort:'label',dir:'desc',locale:'en'}]];
+  for(const [kind,view] of orgCases){
+   const read:OrgRead[]=kind==='department'?await listDepartmentsForLabels(admin):await listPositionsForLabels(admin);
+   const screen=applyOrganisationLabelView(read.map(norm),view).map(row=>kind==='department'?row.name:row.title);
+   expect(screen.length).toBeGreaterThan(1);
+   expect(codes(await exportView(kind,view),kind)).toEqual(screen);
+  }
+  for(const view of [{sort:'sortOrder',dir:'asc'},{status:'inactive',sort:'label',dir:'desc',locale:'en'},{search:'ism',sort:'isActive',dir:'asc'}] as LabelView[]){
+   const screen=applyProfileOptionView((await listAllProfileOptions(admin,{activeOnly:false})).division,view).map(row=>row.value);
+   expect(screen.length).toBeGreaterThan(1);
+   expect(codes(await exportView('division',view),'division')).toEqual(screen);
+  }
+  for(const view of [{status:'active',sort:'rank',dir:'asc'},{sort:'name',dir:'desc',locale:'en'},{search:'g_',sort:'archived',dir:'asc'}] as LabelView[]){
+   const grades=(await listJobGrades(admin,{includeArchived:true})).map(g=>({code:g.code,name:g.name,rank:g.rank,archived:g.archivedAt!=null}));
+   const screen=applyGradeLabelView(grades,view).map(row=>row.code);
+   expect(screen.length).toBeGreaterThan(1);
+   expect(codes(await exportView('grades',view),'grades')).toEqual(screen);
+  }
+ });
+});
+

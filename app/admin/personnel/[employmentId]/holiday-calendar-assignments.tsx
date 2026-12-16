@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Button, Card, inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
 import { personnelControl, personnelInput } from '@/lib/personnel-form-contract';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import { saveHolidayCalendarAssignmentAction } from './holiday-calendar-actions';
 
 type Row={id:string;startDate:string;endDate:string|null;choice:string;superseded:boolean};
@@ -45,11 +46,16 @@ export function HolidayCalendarAssignments({employmentId,joinDate,employmentStar
    {draft&&<form data-tab-save-independent="true" onSubmit={submit} className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-3" aria-label={draft.id?t('edit'):t('add')}>
     <input type="hidden" name="employmentId" value={employmentId}/><input type="hidden" name="replacesId" value={draft.id??''}/>
     <PersonnelField fieldId="attendance.dated_holiday_calendar.calendar" className="space-y-1 text-sm">
-     <select {...personnelControl('attendance.dated_holiday_calendar.calendar')} id={`${formId}-calendar`} value={draft.choice} disabled={pending} onChange={e=>setDraft({...draft,choice:e.target.value})} className={inputCls}>
-      <option value="">{t('companyDefault')}</option>
-      <optgroup label={t('groups')}>{groups.filter(g=>g.active||draft.choice===`group:${g.id}`).map(g=><option key={g.id} value={`group:${g.id}`}>{g.name}{!g.active?` · ${t('inactive')}`:''}</option>)}</optgroup>
-      <optgroup label={t('states')}>{states.map(state=><option key={state} value={`state:${state}`}>{state}</option>)}</optgroup>
-     </select>
+     {/* 9d152a92 — the 5-choice rule over the groups and states together; the Company default row and a stored
+         group kept after it was deactivated are not counted. Rows keep their Groups / States headings (an
+         <optgroup> on the plain select, the row's second line in the search box); a heading with no rows is
+         not drawn. */}
+     <ChoiceSelect {...personnelControl('attendance.dated_holiday_calendar.calendar')} id={`${formId}-calendar`} value={draft.choice} disabled={pending} onChange={choice=>setDraft({...draft,choice})} className={inputCls}
+      blank={t('companyDefault')}
+      options={[
+       ...groups.filter(g=>g.active||draft.choice===`group:${g.id}`).map(g=>({value:`group:${g.id}`,label:`${g.name}${!g.active?` · ${t('inactive')}`:''}`,group:t('groups'),uncounted:!g.active})),
+       ...states.map(state=>({value:`state:${state}`,label:state,group:t('states')})),
+      ]}/>
     </PersonnelField>
     <PersonnelField fieldId="attendance.dated_holiday_calendar.startdate" className="space-y-1 text-sm"><input {...personnelInput('attendance.dated_holiday_calendar.startdate','edit',{employmentStartDate})} id={`${formId}-start`} value={draft.startDate} disabled={pending} onChange={e=>setDraft({...draft,startDate:e.target.value})} className={inputCls}/></PersonnelField>
     <PersonnelField fieldId="attendance.dated_holiday_calendar.enddate" className="space-y-1 text-sm"><input {...personnelInput('attendance.dated_holiday_calendar.enddate','edit',{calendarAssignmentStartDate:draft.startDate||joinDate})} id={`${formId}-end`} aria-label={t('end')} aria-describedby={`${formId}-end-help`} value={draft.endDate} disabled={pending} onChange={e=>setDraft({...draft,endDate:e.target.value})} className={inputCls}/><span id={`${formId}-end-help`} className="block text-xs text-muted-foreground">{t('endHelp')}</span></PersonnelField>

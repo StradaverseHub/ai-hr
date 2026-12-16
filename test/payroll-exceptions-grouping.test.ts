@@ -34,6 +34,7 @@ describe('three buckets, from the check and its severity only', () => {
       'socso-entry-date-estimated': ['missing', 'missing'],
       'socso-entry-age-unknown': ['missing', 'missing'],
       'citizenship-nationality-mismatch': ['check', 'check'],
+      'nationality-not-recorded': ['missing', 'missing'],
       hypothesis: ['check', 'check'],
     });
   });

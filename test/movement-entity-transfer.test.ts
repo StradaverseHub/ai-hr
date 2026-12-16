@@ -742,14 +742,15 @@ describe('SOURCE GUARDS — the New Event form', () => {
     expect(end).toBeGreaterThan(from);
     const company = NEW_EVENT.slice(from, end);
     expect(company.length).toBeGreaterThan(100);
-    expect(company).toMatch(/isEntityTransfer\s*\?\s*\(\s*<select/);
+    // 9d152a92 — the editor is the 5-choice ChoiceSelect (a plain select below 5 companies, a search box at 5+).
+    expect(company).toMatch(/isEntityTransfer\s*\?\s*\([\s\S]*?<ChoiceSelect/);
     expect(company).toContain("...personnelWorkflowControl(movementField('companyId'), 'movement', 'edit')");
     expect(personnelWorkflowControl('employment.organisation_assignment.companyname', 'movement', 'edit').name).toBe('companyId');
     expect(company).toContain('value={destCompanyId}');
-    expect(company).toContain('setDestCompanyId(e.target.value)');
+    expect(company).toContain("onChange={touchedPick('companyId', setDestCompanyId)}");
     expect(company).not.toMatch(/\b(disabled|readOnly)=/);
     // The same conditional's other branch must show the note, never a company editor.
-    expect(company).toMatch(/<\/select>\s*\)\s*:\s*\(\s*<span[^>]*>\{t\('form.companyReadOnly'\)\}<\/span>/);
+    expect(company).toMatch(/<ChoiceSelect[^]*?\/>\s*\)\s*:\s*\(\s*<span[^>]*>\{t\('form.companyReadOnly'\)\}<\/span>/);
   });
 
   it('re-scopes the org pickers to the destination company', () => {

@@ -77,6 +77,12 @@ const socsoTrace = z.object({ ...scheduleShape, category: z.union([z.literal(1),
   categoryBasis: socsoCategoryBasis.optional() });
 const skbbkTrace = z.object({ ...scheduleShape, notApplicable: z.enum(['not_subject', 'not_in_ruleset']).optional() });
 const eisTrace = z.object({ ...scheduleShape, notApplicable: z.enum(['age_60_plus', 'non_citizen', 'category_none', 'not_eligible']).optional() });
+// Board f9b437f4 revision 3 — who SOCSO and EIS treated as Malaysian, and why. Optional: every trace written before
+// revision 3 has none (those followed EPF citizenship, and the explanation says so from `epf.citizenship`).
+const socsoEisResidency = z.object({
+  residency: z.enum(['malaysian', 'permanent_resident', 'foreign']),
+  basis: z.enum(['nationality', 'nationality_blank', 'pr_tick']),
+});
 const amounts = z.object({
   epfEmployee: nonneg, epfEmployer: nonneg, socsoEmployee: nonneg, socsoEmployer: nonneg,
   socsoSkbbk: nonneg, eisEmployee: nonneg, eisEmployer: nonneg,
@@ -101,6 +107,7 @@ const traceSchema = z.object({
   socso: socsoTrace,
   skbbk: skbbkTrace,
   eis: eisTrace,
+  socsoEisResidency: socsoEisResidency.optional(),
   items: z.array(line),
   run: z.object({
     kind: z.enum(['single', 'additional', 'restate', 'post_employment']),

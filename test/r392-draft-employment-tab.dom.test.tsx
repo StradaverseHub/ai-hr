@@ -52,10 +52,13 @@ const OPTIONS = {
   costCenters: [],
   grades: [],
   // The label shape page.tsx now builds: CODE – name, the Personnel record's Direct Superior label.
+  // 9d152a92 — five candidates, so Direct Superior is the search box under the 5-choice rule.
   managers: [
     { id: 'mg-1', label: 'E0001 – Aisha Rahman' },
     { id: 'mg-2', label: 'E0002 – Bala Krishnan' },
     { id: 'mg-3', label: 'E0013 – Aisha Tan' },
+    { id: 'mg-4', label: 'E0021 – Chong Wei' },
+    { id: 'mg-5', label: 'E0034 – Devi Nair' },
   ],
   nationalityOptions: [],
   profileOptions: { salutation: [], religion: [], race: [] },
@@ -71,7 +74,7 @@ const draftOf = (employment: NonNullable<EmployeeDraftData['employment']>): Empl
   employment: { companyId: 'co-1', departmentId: 'dp-1', hiredOn: today, ...employment },
 });
 
-const wrap = (data: EmployeeDraftData, messages: Msgs = en, locale = 'en') =>
+const wrap = (data: EmployeeDraftData, messages: Msgs = en, locale = 'en', options: Partial<typeof OPTIONS> = {}) =>
   render(
     <NextIntlClientProvider locale={locale} messages={messages}>
       <EmployeeWizard
@@ -82,6 +85,7 @@ const wrap = (data: EmployeeDraftData, messages: Msgs = en, locale = 'en') =>
         initialStep={2}
         initialTab="job"
         {...OPTIONS}
+        {...options}
       />
     </NextIntlClientProvider>,
   );
@@ -125,7 +129,7 @@ describe('the relabelled fields, in all six locales', () => {
   }
 });
 
-describe('Direct Superior is a search box', () => {
+describe('Direct Superior is a search box with 5 or more candidates (9d152a92)', () => {
   it('typing an Employee ID narrows the list to the one match, and the pick is written to the stored key', async () => {
     wrap(draftOf({ employmentType: 'full_time' }));
     const panel = within(shownPanel());
@@ -155,6 +159,17 @@ describe('Direct Superior is a search box', () => {
     wrap(draftOf({ employmentType: 'full_time', reportingManagerEmploymentId: 'mg-1' }));
     expect(shownPanel().querySelector('input[type="hidden"]'), 'no hidden input on the Employment tab').toBeNull();
     expect(within(shownPanel()).getByText('E0001 – Aisha Rahman'), 'the stored pick is shown').toBeTruthy();
+  });
+
+  it('with fewer than 5 candidates it is a plain select, still unnamed, still writing the stored key', async () => {
+    wrap(draftOf({ employmentType: 'full_time' }), en, 'en', { managers: OPTIONS.managers.slice(0, 3) });
+    const superior = shownPanel().querySelector('select[data-personnel-field="employment.direct_superior_and_history.superioremploymentid"]') as HTMLSelectElement;
+    expect(superior, 'a native select below the threshold').toBeTruthy();
+    expect(superior.name, 'no name: the draft posts its JSON, never FormData').toBe('');
+    expect(Array.from(superior.options).map((o) => o.textContent)).toEqual([en.people.wizard.directSuperiorNone, 'E0001 – Aisha Rahman', 'E0002 – Bala Krishnan', 'E0013 – Aisha Tan']);
+    await userEvent.selectOptions(superior, 'mg-3');
+    await userEvent.click(screen.getByRole('button', { name: en.people.wizard.saveDraft }));
+    expect(savedData().employment?.reportingManagerEmploymentId).toBe('mg-3');
   });
 });
 

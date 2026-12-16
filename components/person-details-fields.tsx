@@ -42,6 +42,7 @@ import { PersonnelField } from '@/components/personnel-field';
 import { personnelControl } from '@/lib/personnel-form-contract';
 import { PERSONNEL_FIELDS } from '@/lib/personnel-field-registry';
 import { personnelFieldChoices } from '@/lib/personnel-import-contract';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 
 type Mode =
   | { mode: 'form' }
@@ -86,20 +87,20 @@ export function PersonDetailsFields(props: PersonDetailsFieldsProps) {
         </select>
       </PersonnelField>
       <PersonnelField fieldId="profile.personal_details.maritalstatus" mode={mode} className={props.fieldClassName}>
-        <select
+        {/* 9d152a92 — six statuses, so under the 5-choice rule this one opens with a search box; Gender (3)
+            above stays the plain select. */}
+        <ChoiceSelect
           {...personnelControl(field('maritalStatus').id,mode)}
           className={inputCls}
           {...(props.mode === 'form'
             ? { defaultValue: maritalStatus }
-            : { value: maritalStatus, onChange: (e) => props.onMaritalStatusChange(e.target.value) })}
-        >
-          <option value="">{t('maritalNotSet')}</option>
-          {personnelFieldChoices(field('maritalStatus')).map((option) => (
-            <option key={option.value} value={option.value}>
-              {t(option.labelKey.replace(/^people\.detail\./,''))}
-            </option>
-          ))}
-        </select>
+            : { value: maritalStatus, onChange: props.onMaritalStatusChange })}
+          blank={t('maritalNotSet')}
+          options={personnelFieldChoices(field('maritalStatus')).map((option) => ({
+            value: option.value,
+            label: t(option.labelKey.replace(/^people\.detail\./,'')),
+          }))}
+        />
       </PersonnelField>
     </>
   );

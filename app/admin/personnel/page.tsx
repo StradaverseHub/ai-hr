@@ -368,7 +368,8 @@ async function renderPersonnelPage(sp: PersonnelSearchParams) {
               resetAction={resetEmployeeColumnsAction}
             />
             <PersonnelExportOptions pageHref={pageExportHref} allHref={allExportHref} allParams={allExportParams}
-              startAll={startPersonnelDetailsExportAction} hasPage={employees.length + drafts.length > 0} hasEmployees={total > 0}/>
+              startAll={startPersonnelDetailsExportAction} hasPage={employees.length + drafts.length > 0} hasEmployees={total > 0}
+              pageCount={employees.length + drafts.length} allCount={total}/>
             </ResponsiveActions>
           </div>
         }

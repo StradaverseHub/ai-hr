@@ -133,7 +133,8 @@ import {
   DisabledReliefHints,
   HrdfSubjectField,
 } from '@/components/tax-relief-fields';
-import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import { type ComboboxOption } from '@/components/ui/combobox';
+import { ChoiceSelect, legacyChoice } from '@/components/ui/choice-select';
 // r393 (685d2380 step 2) — Payment Method and Payroll Policy, the SAME field groups the Personnel record's
 // Payroll tab renders (form mode there, controlled here), so the two screens offer the same answers in the
 // same words.
@@ -801,70 +802,52 @@ export function EmployeeWizard({
                 numbering rule, so changing it would orphan the number. */}
             <DerivedOrganisationFields state={derivedOrganisation}/>
             {derivedOrganisation.data?.status==='legacy'&&!derivedOrganisation.data.managed&&<PersonnelField fieldId={"employment.organisation_assignment.businessunitname"} mode="draft">
-              <select {...personnelControl("employment.organisation_assignment.businessunitname", 'draft')}
+              {/* 9d152a92 — every list on these steps follows the 5-choice rule: fewer than 5 choices is a plain
+                  select, 5 or more opens with a search box (decided when the step opens). */}
+              <ChoiceSelect {...personnelControl("employment.organisation_assignment.businessunitname", 'draft')}
                 className={inputCls}
                 value={businessUnitId}
-                onChange={(e) => setBusinessUnitId(e.target.value)}
-              >
-                <option value="">{t('none')}</option>
-                {businessUnits.filter((b) => visible(b, false)).map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setBusinessUnitId}
+                blank={t('none')}
+                options={businessUnits.filter((b) => visible(b, false)).map((b) => ({ value: b.id, label: b.label }))}
+              />
               {orgEmpty(businessUnits) && (
                 <p className="mt-1 text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>
               )}
               <p className="mt-1 text-xs text-muted-foreground">{t('hints.businessUnit')}</p>
             </PersonnelField>}
             <PersonnelField fieldId={"employment.organisation_assignment.departmentname"} mode="draft">
-              <select {...personnelControl("employment.organisation_assignment.departmentname", 'draft')}
+              <ChoiceSelect {...personnelControl("employment.organisation_assignment.departmentname", 'draft')}
                 className={inputCls}
                 value={data.employment?.departmentId ?? ''}
-                onChange={(e) => set('employment', { departmentId: e.target.value })}
-              >
-                <option value="">{t('selectPrompt')}</option>
-                {departments.filter((d) => visible(d, true)).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(next) => set('employment', { departmentId: next })}
+                blank={t('selectPrompt')}
+                options={departments.filter((d) => visible(d, true)).map((d) => ({ value: d.id, label: d.label }))}
+              />
               {orgEmpty(departments) && (
                 <p className="mt-1 text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>
               )}
             </PersonnelField>
             <PersonnelField fieldId={"employment.organisation_assignment.positionname"} mode="draft">
-              <select {...personnelControl("employment.organisation_assignment.positionname", 'draft')}
+              <ChoiceSelect {...personnelControl("employment.organisation_assignment.positionname", 'draft')}
                 className={inputCls}
                 value={data.employment?.positionId ?? ''}
-                onChange={(e) => set('employment', { positionId: e.target.value })}
-              >
-                <option value="">{t('none')}</option>
-                {positions.filter((p) => visible(p, false)).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(next) => set('employment', { positionId: next })}
+                blank={t('none')}
+                options={positions.filter((p) => visible(p, false)).map((p) => ({ value: p.id, label: p.label }))}
+              />
               {orgEmpty(positions) && (
                 <p className="mt-1 text-xs text-muted-foreground">{t('orgLabelsEmptyForCompany')}</p>
               )}
             </PersonnelField>
             <PersonnelField fieldId={"employment.organisation_assignment.gradename"} mode="draft">
-              <select {...personnelControl("employment.organisation_assignment.gradename", 'draft')}
+              <ChoiceSelect {...personnelControl("employment.organisation_assignment.gradename", 'draft')}
                 className={inputCls}
                 value={data.employment?.gradeId ?? ''}
-                onChange={(e) => set('employment', { gradeId: e.target.value })}
-              >
-                <option value="">{t('none')}</option>
-                {grades.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(next) => set('employment', { gradeId: next })}
+                blank={t('none')}
+                options={grades.map((g) => ({ value: g.id, label: g.label }))}
+              />
             </PersonnelField>
             {/* a72610af — THE `??` BELOW IS NO LONGER A DEFAULT, IT IS A GUARD, and the difference is the
                 whole of the defect this item fixed. It used to be the only statement of "Full Time" on
@@ -875,13 +858,12 @@ export function EmployeeWizard({
                 if that seed is somehow skipped. It reads the SHARED constant rather than a second literal
                 so the two can never disagree again. */}
             <PersonnelField fieldId={"employment.organisation_assignment.employmenttype"} mode="draft">
-              <select {...personnelControl("employment.organisation_assignment.employmenttype", 'draft')}
+              <ChoiceSelect {...personnelControl("employment.organisation_assignment.employmenttype", 'draft')}
                 className={inputCls}
                 value={data.employment?.employmentType ?? DEFAULT_EMPLOYMENT_TYPE}
-                onChange={(e) => set('employment', { employmentType: e.target.value })}
-              >
-                {personnelFormChoices('employment.organisation_assignment.employmenttype').map(choice=><option key={choice.value} value={choice.value}>{tRoot(choice.labelKey)}</option>)}
-              </select>
+                onChange={(next) => set('employment', { employmentType: next })}
+                options={personnelFormChoices('employment.organisation_assignment.employmenttype').map(choice=>({value:choice.value,label:tRoot(choice.labelKey)}))}
+              />
             </PersonnelField>
           </div>
           {/* Board 2c1b2fba — THE EIGHT ORGANISATION LABELS the record's Organisation card carries (Division,
@@ -921,21 +903,29 @@ export function EmployeeWizard({
             <SectionHeader title={t('sections.directSuperior')} />
             <div className="grid grid-cols-1 gap-4 p-4">
               {/* r392 (685d2380 step 1) — "Direct Superior", the Personnel record's word for it, found by
-                  SEARCHING (Employee ID or part of a name) with the same Combobox that record uses. CONTROLLED
-                  MODE: no `name`, so nothing is posted by a hidden input — the pick is written into the draft
-                  state under the STORED key it has always had (`reportingManagerEmploymentId`), which
-                  `completeEmployeeDraft` hands `hireEmployee` unchanged. The people offered are unchanged
-                  too: page.tsx still reads `listManagerCandidates(session, { companyIds: scopeIds })`. */}
+                  SEARCHING (Employee ID or part of a name). No `name`, so nothing is posted by a hidden input — the
+                  pick is written into the draft state under the STORED key it has always had
+                  (`reportingManagerEmploymentId`), which `completeEmployeeDraft` hands `hireEmployee` unchanged.
+                  The people offered are unchanged too: page.tsx still reads
+                  `listManagerCandidates(session, { companyIds: scopeIds })`. 9d152a92 — the 5-choice rule: with
+                  fewer than 5 candidates it is a plain select; a stored id no longer offered still shows. */}
               <PersonnelField fieldId={"employment.direct_superior_and_history.superioremploymentid"} mode="draft">
-                <Combobox {...personnelControl("employment.direct_superior_and_history.superioremploymentid", 'draft')}
-                  value={data.employment?.reportingManagerEmploymentId ?? ''}
-                  options={managers.map((m) => ({ value: m.id, label: m.label }))}
-                  placeholder={t('directSuperiorNone')}
-                  searchPlaceholder={t('directSuperiorSearch')}
-                  noResultsLabel={t('directSuperiorNoResults')}
-                  legacySuffix=""
-                  onValueChange={(v) => set('employment', { reportingManagerEmploymentId: v })}
-                />
+                {(() => {
+                  const superiorOptions = managers.map((m) => ({ value: m.id, label: m.label }));
+                  const superior = data.employment?.reportingManagerEmploymentId ?? '';
+                  return (
+                    <ChoiceSelect {...personnelControl("employment.direct_superior_and_history.superioremploymentid", 'draft')}
+                      className={inputCls}
+                      value={superior}
+                      options={superiorOptions}
+                      blank={t('directSuperiorNone')}
+                      legacy={legacyChoice(superior, superiorOptions, (stored) => `${stored} `)}
+                      searchPlaceholder={t('directSuperiorSearch')}
+                      noResultsLabel={t('directSuperiorNoResults')}
+                      onChange={(v) => set('employment', { reportingManagerEmploymentId: v })}
+                    />
+                  );
+                })()}
               </PersonnelField>
             </div>
           </Card>
@@ -1127,14 +1117,15 @@ export function EmployeeWizard({
               Lands through `pack.statutory.setBank` at Activate; never inferred from tax residency. */}
           <div className="px-4 pb-4" data-bank-payee-residency>
             <PersonnelField fieldId="bank_statutory.bank_information.bankpayeeresidency" mode="draft">
-              <select {...personnelControl('bank_statutory.bank_information.bankpayeeresidency', 'draft')}
+              <ChoiceSelect {...personnelControl('bank_statutory.bank_information.bankpayeeresidency', 'draft')}
                 aria-label={tRoot('maybankPayment.payeeResidency')} className={inputCls}
                 value={data.statutory?.bankPayeeResidency ?? ''}
-                onChange={(e) => set('statutory', { bankPayeeResidency: e.target.value })}>
-                <option value="">{tRoot('maybankPayment.notRecorded')}</option>
-                <option value="resident">{tRoot('maybankPayment.resident')}</option>
-                <option value="non_resident">{tRoot('maybankPayment.nonResident')}</option>
-              </select>
+                onChange={(next) => set('statutory', { bankPayeeResidency: next })}
+                blank={tRoot('maybankPayment.notRecorded')}
+                options={[
+                  { value: 'resident', label: tRoot('maybankPayment.resident') },
+                  { value: 'non_resident', label: tRoot('maybankPayment.nonResident') },
+                ]} />
               <p className="mt-1 text-xs text-muted-foreground">{tRoot('maybankPayment.residencyHelp')}</p>
             </PersonnelField>
           </div>
@@ -1258,9 +1249,13 @@ export function EmployeeWizard({
                     socsoCategory: data.statutory?.socsoCategory,
                     eisCategory: data.statutory?.eisCategory,
                     perkesoFirstRegisteredOn: data.statutory?.perkesoFirstRegisteredOn,
+                    socsoEisPermanentResident: data.statutory?.socsoEisPermanentResident,
                   }}
                   // Board f9b437f4 — the PERKESO entry date that decides a foreign worker's Auto SOCSO category.
                   perkesoFirstRegistered
+                  // Board f9b437f4 revision 3 — the Permanent Resident tick and the "Auto: ..." lines, from the Profile
+                  // step's date of birth and Nationality and the Group Join Date this hire will have.
+                  autoExplain={{ dateOfBirth: data.profile?.dateOfBirth, groupJoinDate: data.employment?.hiredOn ?? today, asOf: today }}
                   icNumber={data.profile?.icNumber}
                   // 35b7af0a group 8 — the wizard now ASKS for the nationality (Profile step), so the
                   // IC-derived number default fires here exactly as it does on the Personnel card. It had to

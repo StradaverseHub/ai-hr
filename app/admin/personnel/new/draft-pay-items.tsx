@@ -24,6 +24,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, Card, SectionHeader, inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import { personnelControl, personnelInput } from '@/lib/personnel-form-contract';
 import type { EmployeeDraftPayItem } from '@/lib/employee-draft-schema';
 import { RegisterDialog, RegisterRowActions, newRowKey, type RegisterEditing } from './draft-register';
@@ -153,32 +154,31 @@ export function DraftPayItems({
         {it && (
           <>
             <PersonnelField fieldId="payroll.pay_items.componentname" mode="draft">
-              <select {...personnelControl('payroll.pay_items.componentname', 'draft')} className={inputCls}
-                value={it.componentId ?? ''} onChange={(e) => patch({ componentId: e.target.value })}>
-                {offCatalogue && <option value={storedComponent}>{storedComponent} {t('detail.optionLegacySuffix')}</option>}
-                {components.map((c) => (
-                  <option key={c.id} value={c.id}>{c.code} — {c.name}</option>
-                ))}
-              </select>
+              {/* 9d152a92 — the 5-choice rule: fewer than 5 pay items is a plain select, 5 or more opens with a
+                  search box. The off-catalogue row is shown first, as before, and not counted. */}
+              <ChoiceSelect {...personnelControl('payroll.pay_items.componentname', 'draft')} className={inputCls}
+                value={it.componentId ?? ''} onChange={(next) => patch({ componentId: next })}
+                legacy={offCatalogue ? { value: storedComponent, label: `${storedComponent} ${t('detail.optionLegacySuffix')}` } : null}
+                options={components.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))} />
             </PersonnelField>
             <PersonnelField fieldId="payroll.pay_items.amount" mode="draft">
               <input {...personnelInput('payroll.pay_items.amount', 'draft')} className={inputCls}
                 value={it.amount ?? ''} onChange={(e) => patch({ amount: e.target.value })} />
             </PersonnelField>
             <PersonnelField fieldId="payroll.pay_items.currency" mode="draft">
-              <select {...personnelControl('payroll.pay_items.currency', 'draft')} className={inputCls}
-                value="MYR" onChange={() => patch({ currency: 'MYR' })}>
-                <option value="MYR">MYR</option>
-              </select>
+              <ChoiceSelect {...personnelControl('payroll.pay_items.currency', 'draft')} className={inputCls}
+                value="MYR" onChange={() => patch({ currency: 'MYR' })}
+                options={[{ value: 'MYR', label: 'MYR' }]} />
             </PersonnelField>
             <PersonnelField fieldId="payroll.pay_items.prorate" mode="draft">
-              <select {...personnelControl('payroll.pay_items.prorate', 'draft')} className={inputCls}
+              <ChoiceSelect {...personnelControl('payroll.pay_items.prorate', 'draft')} className={inputCls}
                 value={it.prorate === true ? 'yes' : it.prorate === false ? 'no' : 'inherit'}
-                onChange={(e) => patch({ prorate: e.target.value === 'yes' ? true : e.target.value === 'no' ? false : undefined })}>
-                <option value="inherit">{t('detail.prorateInherit')}</option>
-                <option value="yes">{t('detail.prorateYes')}</option>
-                <option value="no">{t('detail.prorateNo')}</option>
-              </select>
+                onChange={(next) => patch({ prorate: next === 'yes' ? true : next === 'no' ? false : undefined })}
+                options={[
+                  { value: 'inherit', label: t('detail.prorateInherit') },
+                  { value: 'yes', label: t('detail.prorateYes') },
+                  { value: 'no', label: t('detail.prorateNo') },
+                ]} />
             </PersonnelField>
             <PersonnelField fieldId="payroll.pay_items.validfrom" mode="draft">
               <input {...personnelInput('payroll.pay_items.validfrom', 'draft')} className={inputCls}

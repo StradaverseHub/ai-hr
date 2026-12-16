@@ -14,6 +14,10 @@
  *  - a change to the EPF citizenship status, the entry date or the date of birth marks the processed run Reprocess
  *    Required (category statutory), and reprocessing applies the new category; a closed run is never marked.
  * Every ringgit figure is read by hand from the PERKESO tables (see test/socso-non-citizen-entry-age-f9b437f4.test.ts).
+ *
+ * Revision 3 (15 December 2026): "foreign" for SOCSO and EIS is a filled-in Nationality that is not Malaysian (without the
+ * Permanent Resident tick), not EPF citizenship, so every foreign fixture here names its Nationality and the PR fixture
+ * carries the tick. The revision 3 cases themselves are in test/socso-eis-residency-f9b437f4-r3-db.test.ts.
  */
 import { randomUUID } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -110,18 +114,19 @@ describe('f9b437f4 — a foreign worker\'s SOCSO category on a real payroll run'
       if (!socsoChecks.has(r.detectorId)) continue;
       out.set(r.employmentId, [...(out.get(r.employmentId) ?? []), { detectorId: r.detectorId, severity: r.severity, facts: r.facts }]);
     }
-    return (employmentId: string) => out.get(employmentId) ?? [];
+    // In check order, so a person with two checks reads the same every run.
+    return (employmentId: string) => [...(out.get(employmentId) ?? [])].sort((x, y) => x.detectorId.localeCompare(y.detectorId));
   }
 
   it('one run: entry at 30, exactly 55, the day before 55, 60+ entered at 40, an estimate, no date of birth', async () => {
     const at30 = await hire('Entered Thirty', { epfCitizenship: 'non_citizen', dateOfBirth: '1990-06-01', perkesoFirstRegisteredOn: '2020-07-01', nationality: 'Indonesian' });
     const at55 = await hire('Entered Fifty Five', { epfCitizenship: 'non_citizen', dateOfBirth: '1968-03-10', perkesoFirstRegisteredOn: '2023-03-10', nationality: 'Nepalese' });
     const at54 = await hire('Entered Day Before', { epfCitizenship: 'non_citizen', dateOfBirth: '1968-03-10', perkesoFirstRegisteredOn: '2023-03-09', nationality: 'Nepalese' });
-    const over60 = await hire('Over Sixty', { epfCitizenship: 'non_citizen', dateOfBirth: '1964-05-01', perkesoFirstRegisteredOn: '2004-06-01' });
+    const over60 = await hire('Over Sixty', { epfCitizenship: 'non_citizen', dateOfBirth: '1964-05-01', perkesoFirstRegisteredOn: '2004-06-01', nationality: 'Bangladeshi' });
     // No recorded date. Group Join Date 2020-01-01 (entered at 50 ⇒ First); the current-company Join Date 2026-01-01
     // would say 56 (⇒ Second), so the category proves which date was read.
-    const estimated = await hire('Estimated Entry', { epfCitizenship: 'non_citizen', dateOfBirth: '1970-01-01', hiredOn: '2020-01-01', joinDate: '2026-01-01' });
-    const noDob = await hire('No Birth Date', { epfCitizenship: 'non_citizen', dateOfBirth: null, perkesoFirstRegisteredOn: '2020-01-01' });
+    const estimated = await hire('Estimated Entry', { epfCitizenship: 'non_citizen', dateOfBirth: '1970-01-01', hiredOn: '2020-01-01', joinDate: '2026-01-01', nationality: 'Indonesian' });
+    const noDob = await hire('No Birth Date', { epfCitizenship: 'non_citizen', dateOfBirth: null, perkesoFirstRegisteredOn: '2020-01-01', nationality: 'Myanmar' });
     const batchId = await processed('2026-11');
 
     const expectSlip = async (who: { employmentId: string }, category: 1 | 2, basis: unknown, money: typeof FIRST) => {
@@ -153,17 +158,19 @@ describe('f9b437f4 — a foreign worker\'s SOCSO category on a real payroll run'
     for (const quiet of [at30, at55, at54, over60]) expect(checks(quiet.employmentId), quiet.employmentId).toEqual([]);
   });
 
-  it('citizens, PRs and every manual category are unchanged and record no basis; the nationality conflict is a check', async () => {
+  it('Malaysians, ticked PRs and every manual category are unchanged and record no basis; the nationality conflict is a check', async () => {
     const citizen = await hire('Citizen Thirty', { epfCitizenship: 'citizen', dateOfBirth: '1990-06-01', nationality: 'Malaysian' });
-    const pr = await hire('Resident Thirty', { epfCitizenship: 'pr', dateOfBirth: '1990-06-01', nationality: 'Indonesian' });
+    // Revision 3 — a Permanent Resident of another nationality is recognised by the tick (the migration ticks every
+    // existing pr row with a non-Malaysian Nationality), not by the EPF status.
+    const pr = await hire('Resident Thirty', { epfCitizenship: 'pr', dateOfBirth: '1990-06-01', nationality: 'Indonesian', socsoEisPermanentResident: true });
     const conflict = await hire('Citizen Foreign Nationality', { epfCitizenship: 'citizen', dateOfBirth: '1990-06-01', nationality: 'Indonesian' });
     const blankNationality = await hire('Citizen No Nationality', { epfCitizenship: 'citizen', dateOfBirth: '1990-06-01', nationality: null });
-    const forcedSecond = await hire('Forced Second', { epfCitizenship: 'non_citizen', dateOfBirth: '1990-06-01', perkesoFirstRegisteredOn: '2020-07-01', socsoCategory: 'second' });
-    const forcedFirst = await hire('Forced First', { epfCitizenship: 'non_citizen', dateOfBirth: '1960-01-01', perkesoFirstRegisteredOn: '2020-07-01', socsoCategory: 'first' });
-    const none = await hire('No Contribution', { epfCitizenship: 'non_citizen', dateOfBirth: '1990-06-01', socsoCategory: 'none' });
+    const forcedSecond = await hire('Forced Second', { epfCitizenship: 'non_citizen', dateOfBirth: '1990-06-01', perkesoFirstRegisteredOn: '2020-07-01', socsoCategory: 'second', nationality: 'Indonesian' });
+    const forcedFirst = await hire('Forced First', { epfCitizenship: 'non_citizen', dateOfBirth: '1960-01-01', perkesoFirstRegisteredOn: '2020-07-01', socsoCategory: 'first', nationality: 'Indonesian' });
+    const none = await hire('No Contribution', { epfCitizenship: 'non_citizen', dateOfBirth: '1990-06-01', socsoCategory: 'none', nationality: 'Indonesian' });
     const batchId = await processed('2026-11');
 
-    for (const who of [citizen, pr, conflict, blankNationality]) {
+    for (const who of [citizen, pr, blankNationality]) {
       const st = await statOf(batchId, who.employmentId);
       expect(st.statutoryTrace?.socso.category, who.employmentId).toBe(1);
       expect('categoryBasis' in (st.statutoryTrace?.socso ?? {}), who.employmentId).toBe(false);
@@ -179,13 +186,24 @@ describe('f9b437f4 — a foreign worker\'s SOCSO category on a real payroll run'
     expect([off.socsoEmployer, off.socsoEmployee]).toEqual([0, 0]);
     expect('categoryBasis' in (off.statutoryTrace?.socso ?? {})).toBe(false);
 
+    // Revision 3 — the EPF citizen with an Indonesian Nationality is foreign for SOCSO and EIS: SOCSO by the entry age
+    // (estimated from the Group Join Date: 35 ⇒ First), no EIS; EPF stays the citizen's.
+    const foreign = await statOf(batchId, conflict.employmentId);
+    expect(foreign.statutoryTrace?.socso.category).toBe(1);
+    expect(foreign.statutoryTrace?.socso.categoryBasis).toEqual({ rule: 'non_citizen_entry_age', entrySource: 'estimated_from_hire', entryDate: '2026-01-01', entryAge: 35 });
+    expect(socsoOf(foreign)).toEqual(FIRST);
+    expect([foreign.eisEmployee, foreign.eisEmployer]).toEqual([0, 0]);
+
     const checks = await checksOf(batchId);
-    expect(checks(conflict.employmentId)).toEqual([{ detectorId: 'citizenship-nationality-mismatch', severity: 'review', facts: { eisEmployee: expect.any(Number), socsoEmployee: FIRST.socsoEmployee } }]);
+    expect(checks(conflict.employmentId)).toEqual([
+      { detectorId: 'socso-entry-date-estimated', severity: 'review', facts: { entryAge: 35, socsoCategory: 1, entryDate: '2026-01-01' } },
+      { detectorId: 'citizenship-nationality-mismatch', severity: 'review', facts: { eisEmployee: 0, socsoEmployee: FIRST.socsoEmployee } },
+    ].sort((x, y) => x.detectorId.localeCompare(y.detectorId)));
     for (const quiet of [citizen, pr, blankNationality, forcedSecond, forcedFirst, none]) expect(checks(quiet.employmentId), quiet.employmentId).toEqual([]);
   });
 
   it('a change to citizenship, the entry date or the date of birth marks the processed run; reprocessing applies it', async () => {
-    const e = await hire('Changes Later', { epfCitizenship: 'non_citizen', dateOfBirth: '1968-03-10', perkesoFirstRegisteredOn: '2024-01-01' });
+    const e = await hire('Changes Later', { epfCitizenship: 'non_citizen', dateOfBirth: '1968-03-10', perkesoFirstRegisteredOn: '2024-01-01', nationality: 'Nepalese' });
     const batchId = await processed('2026-11');
     expect((await statOf(batchId, e.employmentId)).statutoryTrace?.socso.category).toBe(2); // entered at 55
     expect((await batchRow(batchId)).needsRecalcAt).toBeNull();
@@ -226,7 +244,7 @@ describe('f9b437f4 — a foreign worker\'s SOCSO category on a real payroll run'
   });
 
   it('a closed run is never marked by any of the three changes', async () => {
-    const e = await hire('Closed Month', { epfCitizenship: 'non_citizen', dateOfBirth: '1990-06-01', perkesoFirstRegisteredOn: '2020-07-01' });
+    const e = await hire('Closed Month', { epfCitizenship: 'non_citizen', dateOfBirth: '1990-06-01', perkesoFirstRegisteredOn: '2020-07-01', nationality: 'Nepalese' });
     const batchId = await processed('2026-10');
     await closeBatch(ctx, { batchId });
     expect((await batchRow(batchId)).status).toBe('closed');

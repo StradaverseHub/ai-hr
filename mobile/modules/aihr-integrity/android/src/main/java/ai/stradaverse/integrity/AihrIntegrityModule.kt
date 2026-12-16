@@ -1,5 +1,9 @@
 package ai.stradaverse.integrity
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import expo.modules.kotlin.functions.Queues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -34,8 +38,43 @@ class AihrIntegrityModule : Module() {
   private var providerGeneration = 0L
   private val providerLock = Any()
 
+  // Android's translucent permission activity pauses the host. Home, screen lock or
+  // leaving the app stops it. Remember even a stop followed immediately by a resume.
+  private var permissionHost: LifecycleOwner? = null
+  private var permissionInterrupted = false
+  private val permissionObserver = LifecycleEventObserver { _, event ->
+    if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_DESTROY) permissionInterrupted = true
+  }
+
   override fun definition() = ModuleDefinition {
     Name("AihrIntegrity")
+
+    AsyncFunction("beginLocationPermission") {
+      val activity = appContext.currentActivity
+      val host = activity as? LifecycleOwner
+      if (host == null || permissionHost != null || activity?.hasWindowFocus() != true ||
+          !host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) false
+      else {
+        permissionHost = host
+        permissionInterrupted = false
+        host.lifecycle.addObserver(permissionObserver)
+        true
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("locationPermissionWindow") {
+      val activity = appContext.currentActivity
+      when {
+        permissionInterrupted || activity == null || permissionHost !== activity -> "interrupted"
+        activity.hasWindowFocus() -> "focused"
+        else -> "waiting"
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("endLocationPermission") {
+      permissionHost?.lifecycle?.removeObserver(permissionObserver)
+      permissionHost = null
+    }.runOnQueue(Queues.MAIN)
 
     Function("capabilities") {
       val context = context()

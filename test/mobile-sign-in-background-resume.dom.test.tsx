@@ -19,6 +19,7 @@ function rootLayout() {
   const companyStore = { get: () => company };
   const replace = vi.fn();
   let signInMounts = 0, privateMounts = 0;
+  let route = 'sign-in'; // the signed-out route the fake Stack shows (store branch guard: private routes redirect)
   // Stands in for the sign-in screen: its step lives in component state, exactly like InternalSignIn's `step`.
   function SignInScreen() {
     const [step, setStep] = React.useState<'login' | 'mfa'>('login');
@@ -39,8 +40,15 @@ function rootLayout() {
     'react-native-safe-area-context': { SafeAreaProvider: Pass },
     'expo-status-bar': { StatusBar: () => null },
     'expo-router': { router: { replace, push: vi.fn() },
-      // The signed-out Stack renders the sign-in screen; the signed-in one (inside ThemedStack) the private screen.
-      Stack: () => (React.useContext(SignedIn) ? <PrivateScreen /> : <SignInScreen />) },
+      Redirect: ({ href }: { href: string }) => <p>Redirect to {href}</p>,
+      // The signed-out Stack renders the current route through the layout's screenLayout guard; the signed-in one
+      // (inside ThemedStack) renders the private screen.
+      Stack: ({ screenLayout }: { screenLayout?: (p: { route: { name: string }; children: React.ReactNode }) => React.ReactNode }) => {
+        if (React.useContext(SignedIn)) return <PrivateScreen />;
+        const children = route === 'sign-in' ? <SignInScreen /> : <PrivateScreen />;
+        return <>{screenLayout ? screenLayout({ route: { name: route }, children }) : children}</>;
+      } },
+    '../lib/android-system-dialog': { observeSystemDialog: () => () => {}, systemDialogActive: () => false },
     '../lib/journey-drafts': { JourneyDraftProvider: Pass },
     '../lib/company-connection': { CompanyConnectionProvider: Pass, WorkplaceReviewBoundary: Pass,
       useCompanyConnection: () => React.useSyncExternalStore(store.subscribe, companyStore.get, companyStore.get) },
@@ -69,6 +77,7 @@ function rootLayout() {
     mounts: () => ({ signIn: signInMounts, private: privateMounts }),
     set(next: Partial<Session>) { act(() => { session = { ...session, ...next }; emit(); }); },
     choose(next: object) { act(() => { company = next; emit(); }); },
+    open(name: string) { route = name; },
   };
 }
 afterEach(cleanup);
@@ -122,6 +131,15 @@ describe('root gate — leaving the app during sign-in', () => {
     f.set({ visible: true });
     expect(screen.queryByText('Private screen')).toBeNull(); // the lock screen, never the old private screen
     expect(screen.getByText('unlockTitle')).toBeInTheDocument();
+  });
+
+  it('signed out, a link to a private screen lands on sign-in and never mounts the private screen', () => {
+    const f = rootLayout();
+    f.open('(tabs)');
+    render(<f.Root />);
+    expect(screen.getByText('Redirect to /sign-in')).toBeInTheDocument();
+    expect(screen.queryByText('Private screen')).toBeNull();
+    expect(f.mounts().private).toBe(0);
   });
 
   it('a new sign-out after a signed-in session routes to sign-in again', () => {

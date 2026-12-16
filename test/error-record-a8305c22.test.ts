@@ -1,16 +1,20 @@
 /** Board a8305c22 — Error IDs without a database: the ID format and search normalisation, the deterministic derivation
  * (the shown ID is the stored ID), the per-process limits that keep an error storm from becoming a database storm, the
  * closed-value rule (ADR-0146: no message, stack, parameter or query text is logged or recorded), the request hook's
- * classification, the explanation catalogue in all six languages, and the list filters. All values are invented. */
+ * classification (with a real Node server for a caller that hangs up), the explanation catalogue in all six languages,
+ * and the list filters. All values are invented. */
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {
  __resetErrorRecorderForTests,__setErrorRecordWriterForTests,deriveErrorId,errorFingerprint,errorRecordWritesSettled,issueErrorId,legacyHexOf,
  moduleOfRoute,storedRoute,ERROR_KINDS,type CaptureRow,
 } from '../core/error-record';
-import {requestErrorKind} from '../core/error-record-request';
+import {createServer,request as httpRequest} from 'node:http';
+import type {AddressInfo} from 'node:net';
+import {Readable} from 'node:stream';
+import {recordRequestError,requestErrorKind} from '../core/error-record-request';
 import {formatErrorId,normalizeErrorSearch,parseErrorId} from '../lib/error-id';
 import {ERROR_EXPLANATION_KEYS,explainError} from '../lib/error-explanations';
-import {runWithErrorContext} from '../lib/error-record-context';
+import {installErrorRecordContext,noteErrorSubject,runWithErrorContext} from '../lib/error-record-context';
 import {publicErrorMessage,publicUnexpectedErrorMessage} from '../lib/public-error';
 import {DATABASE_ERROR_REASONS} from '../lib/database-error-token';
 import {errorFiltersFromParams} from '../app/admin/security-center/errors/filters';
@@ -118,6 +122,31 @@ describe('a8305c22: no private value reaches the log or the record (ADR-0146)',(
  });
 });
 
+/** Runs a real Node server: the handler reads the body as Next.js does (a web stream) and reports what it caught, then
+ *  records each failure inside the request. 'part' sends a fraction of a promised body and hangs up; 'whole' sends it. */
+async function failInsideRequest(send:'part'|'whole',failures:(caught:unknown)=>unknown[]):Promise<{caught:unknown;ids:(string|undefined)[]}>{
+ installErrorRecordContext();
+ let started!:()=>void,done!:(value:{caught:unknown;ids:(string|undefined)[]})=>void;
+ const reading=new Promise<void>(resolve=>{started=resolve;});
+ const result=new Promise<{caught:unknown;ids:(string|undefined)[]}>(resolve=>{done=resolve;});
+ const server=createServer(async(req,res)=>{
+  noteErrorSubject(subject);
+  let caught:unknown;
+  try{const reader=Readable.toWeb(req).getReader();started();for(;;){if((await reader.read()).done)break;}}catch(error){caught=error;}
+  done({caught,ids:failures(caught).map(error=>recordRequestError(error,'route'))});
+  res.end();
+ });
+ await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const body='term=fictional';
+ const client=httpRequest({host:'127.0.0.1',port:(server.address() as AddressInfo).port,method:'POST',path:'/admin/personnel/search',
+  headers:{'content-type':'application/x-www-form-urlencoded','content-length':String(send==='part'?100_000:body.length)}});
+ client.on('error',()=>{});
+ client.on('response',response=>response.resume());
+ client.write(body);
+ if(send==='part')void reading.then(()=>client.destroy());else client.end();
+ try{return await result;}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+}
+
 describe('a8305c22: the request hook',()=>{
  it('records failures and leaves Next.js control flow and sign-in redirects alone',()=>{
   expect(requestErrorKind(Object.assign(new Error('x'),{digest:'NEXT_REDIRECT;replace;/x'}))).toBeNull();
@@ -126,6 +155,32 @@ describe('a8305c22: the request hook',()=>{
   expect(requestErrorKind(Object.assign(new Error('aborted'),{name:'AbortError'}))).toBe('timeout');
   expect(requestErrorKind(Object.assign(new Error('x'),{code:'42501'}))).toBe('permission');
   expect(requestErrorKind(new TypeError('boom'))).toBe('unexpected');
+  // Outside a request nothing says a caller left, so a reset still reads as a dropped database connection.
+  expect(requestErrorKind(Object.assign(new Error('aborted'),{code:'ECONNRESET'}))).toBe('system');
+ });
+ // 16 Dec 2026, production after prod-2026-12-16.1: a second click on Personnel Search dropped the first request while
+ // its body was being read, and Node's own reset (ECONNRESET, no syscall) was recorded as a database "system" failure.
+ it('records nothing when the caller hangs up before its request has arrived, but still records real resets',async()=>{
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+  const databaseReset=()=>Object.assign(new Error('read ECONNRESET'),{code:'ECONNRESET',errno:-104,syscall:'read'});
+  const hungUp=await failInsideRequest('part',caught=>[caught,databaseReset()]);
+  expect(hungUp.caught).toBeInstanceOf(Error);
+  expect(hungUp.caught).toMatchObject({code:'ECONNRESET'});
+  expect('syscall' in (hungUp.caught as Error)).toBe(false);
+  expect(hungUp.ids[0]).toBeUndefined();
+  expect(hungUp.ids[1]).toMatch(ID);
+  await errorRecordWritesSettled();
+  expect(writes.map(w=>[w.row.errorId,w.row.kind,w.row.route])).toEqual([[hungUp.ids[1],'system','/admin/personnel/search']]);
+  expect(log.mock.calls.filter(c=>String(c[0]).startsWith('[error-record'))).toHaveLength(1);
+  writes=[];__resetErrorRecorderForTests();log.mockClear();
+  // After the whole request arrived, neither reset is the caller's: both get an Error ID (one record, the repeat counted later).
+  const arrived=await failInsideRequest('whole',()=>[databaseReset(),Object.assign(new Error('aborted'),{code:'ECONNRESET'})]);
+  expect(arrived.caught).toBeUndefined();
+  expect(arrived.ids).toHaveLength(2);
+  for(const id of arrived.ids)expect(id).toMatch(ID);
+  await errorRecordWritesSettled();
+  expect(writes.map(w=>w.row.kind)).toEqual(['system']);
+  expect(log.mock.calls.filter(c=>String(c[0]).startsWith('[error-record'))).toHaveLength(2);
  });
  it('names modules by area',()=>{
   expect(moduleOfRoute('/admin/payroll/runs/[id]')).toBe('payroll');

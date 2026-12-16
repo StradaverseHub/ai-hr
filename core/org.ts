@@ -48,7 +48,7 @@ import { generateEmployeeCode } from './employee-id-config';
 // so the rule cannot live there without a cycle — and two copies of it would let an ID be issued twice.
 import { findEmployeeCodeClaim } from './employee-code-claims';
 import { requireEmployeeCode } from '../lib/employee-code';
-import { applyMaxBalance, applyRounding, composeEntitlement, hireYearGrantDays, isAccrualUnconfigured, isEarnedMethod, leaveTypeRuleColumns } from './leave';
+import { applyMaxBalance, applyRounding, composeEntitlement, EVENT_CYCLE_OVERRIDE, hireYearGrantDays, isAccrualUnconfigured, isEarnedMethod, leaveTypeRuleColumns } from './leave';
 // 6e9a126e RELEASE TWO — the entitlement TEMPLATE resolver. Imported from its own module rather than
 // re-exported through core/leave, which core/org.ts already imports: one hop, no cycle either way.
 import { buildTemplateEntitlementResolver } from './entitlement-template';
@@ -607,11 +607,14 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
         // parameter is built by three separate callers (the admin hire action, the bulk importer, tests)
         // and a caller that forgot to populate them would silently fall back to the policy's rules.
         const typeRuleRows = await tx
-          .select({ id: leaveType.id, ...leaveTypeRuleColumns })
+          // 2e1666ba Part 3 — `yearCycleOverride` rides along so an Event / Lifetime Quota type is skipped below.
+          .select({ id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, ...leaveTypeRuleColumns })
           .from(leaveType)
           .where(inArray(leaveType.id, p.grantLeaveTypes.map((t) => t.id)));
         const typeRulesById = new Map(typeRuleRows.map((r) => [r.id, r]));
         for (const lt of p.grantLeaveTypes) {
+          // 2e1666ba Part 3 — an Event / Lifetime Quota type is never granted at hire: its days come per event.
+          if (typeRulesById.get(lt.id)?.yearCycleOverride === EVENT_CYCLE_OVERRIDE) continue;
           const grant = hireOpeningGrantDays({ pack, leaveType: lt, templateBand: templates.bandFor(emp.id, lt.id, 0), rules: typeRulesById.get(lt.id), hiredOn: p.hiredOn });
           if (grant === null) continue;
           await tx.insert(leaveLedger).values({
@@ -2070,6 +2073,15 @@ async function writePersonProfile(
       }
     }
     await tx.update(person).set({ ...after, ...profileSet }).where(eq(person.id, p.personId));
+    // Board f9b437f4 revision 3 — SOCSO and EIS on Auto decide Malaysian or Non-Malaysian from the Nationality, so a
+    // changed Nationality marks every processed run of the person that is not closed Reprocess Required (category
+    // statutory), as a changed Permanent Resident tick does on the statutory row. Every Nationality writer comes through
+    // here (Personnel, ESS direct and approved changes, the section and employee imports, Lifecycle). Closed runs are
+    // never marked; a saver who cannot administer the run's payroll leaves it pending for the next payroll refresh.
+    if ('nationality' in profileSet && (profileSet.nationality ?? '') !== (before.nationality ?? '').trim()) {
+      const { markRunsAffectedByEmploymentChangeTx } = await import('../packs/payroll/service');
+      await markRunsAffectedByEmploymentChangeTx(tx, ctx, { personId: p.personId, category: 'statutory', from: null });
+    }
     // 23ad620e — the emergency block routes into the per-person register (highest-priority row), in this
     // same transaction so the profile save and the contact can never half-apply. Presence semantics are
     // unchanged: a form that omits the block passes nothing and the contact is left alone.

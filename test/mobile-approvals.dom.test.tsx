@@ -37,7 +37,7 @@ const leaveTask = (over: Record<string, unknown> = {}) => ({ outcome: 'found', t
 const perDate = () => leaveTask({ expected: { stepIndex: null }, dates: [
   { date: '2026-11-02', days: 1, status: 'pending' }, { date: '2026-11-03', days: 1, status: 'pending' }, { date: '2026-11-04', days: 1, status: 'pending' }] });
 
-function fixture(copy: { t?: (k: string, v?: Record<string, unknown>) => string; fmtDays?: (n: number | null) => string } = {}) {
+function fixture(copy: { platform?: 'ios' | 'android'; t?: (k: string, v?: Record<string, unknown>) => string; fmtDays?: (n: number | null) => string } = {}) {
   let seq = 0;
   const apiGetPage = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({ items: [item()], nextCursor: null }));
   const apiGetV2 = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => leaveTask());
@@ -46,7 +46,7 @@ function fixture(copy: { t?: (k: string, v?: Record<string, unknown>) => string;
   const View = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
   const Text = ({ children, accessibilityRole }: { children?: React.ReactNode; accessibilityRole?: string }) => <span role={accessibilityRole === 'alert' ? 'alert' : undefined}>{children}</span>;
   const native = {
-    View, Text, Alert: { alert }, Linking: { openURL },
+    View, Text, Platform: { OS: copy.platform ?? 'ios' }, Alert: { alert }, Linking: { openURL },
     Pressable: (p: { disabled?: boolean; accessibilityRole?: string; accessibilityLabel?: string; accessibilityState?: { checked?: boolean }; onPress?: () => void; children?: React.ReactNode }) =>
       <button disabled={p.disabled} role={p.accessibilityRole ?? 'button'} aria-label={p.accessibilityLabel} aria-checked={p.accessibilityState?.checked} onClick={p.onPress}>{p.children}</button>,
     TextInput: (p: { accessibilityLabel?: string; value: string; onChangeText: (v: string) => void }) => <input aria-label={p.accessibilityLabel} value={p.value} onChange={(e) => p.onChangeText(e.target.value)} />,
@@ -161,6 +161,21 @@ describe('approvals list', () => {
 });
 
 describe('approval detail', () => {
+  it('confirms inside the Android activity and keeps the final receipt visible', async () => {
+    const f = fixture({ platform: 'android' });
+    render(<f.ApprovalDetailScreen kind="leave" id={ID} />);
+    fireEvent.click(await screen.findByText('approvalApprove'));
+    expect(screen.getByText(/approvalConfirmApprove Aisyah/)).toBeTruthy();
+    fireEvent.click(screen.getByText('cancel'));
+    expect(f.apiPostV2).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('approvalApprove'));
+    f.apiPostV2.mockResolvedValueOnce({ outcome: 'accepted', status: 'approved' });
+    fireEvent.click(screen.getByText('approvalApprove'));
+    await screen.findByText('approvalDoneApproved');
+    expect(f.alert).not.toHaveBeenCalled();
+    expect(f.apiPostV2).toHaveBeenCalledTimes(1);
+  });
+
   it('shows who and what, the team cover and the confirm hint; approve runs only after a confirmation that repeats it', async () => {
     const f = fixture();
     render(<f.ApprovalDetailScreen kind="leave" id={ID} />);

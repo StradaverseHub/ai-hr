@@ -245,7 +245,8 @@ describe('Identification & Tax card (item 8b5334db): IC relocated to Profile, ta
     expect(personnelCarry('bank_statutory.income_tax_pcb.taxcategory')).toMatchObject({name:'taxCategory', type:'hidden'});
     expect(field).toContain("props.mode==='form'&&<input {...personnelCarry('bank_statutory.income_tax_pcb.taxcategory')} value={numeric}");
     expect(field).toContain("const fieldId='bank_statutory.income_tax_pcb.taxcircumstance'");
-    expect(field).toContain('<select {...personnelControl(fieldId,mode)}');
+    // 9d152a92 — five circumstances, so the control is a ChoiceSelect (it opens with a search box).
+    expect(field).toContain('<ChoiceSelect {...personnelControl(fieldId,mode)}');
     expect(personnelControl('bank_statutory.income_tax_pcb.taxcircumstance').name).toBe('taxCircumstance');
     expect(identityTaxCard.includes('<TaxCategoryField'), '② the card renders the component').toBe(true);
     const call = identityTaxCard.match(/<TaxCategoryField[\s\S]*?\/>/);
@@ -260,7 +261,8 @@ describe('Identification & Tax card (item 8b5334db): IC relocated to Profile, ta
     const residency = read('components/tax-residency-field.tsx');
     expect(identityTaxCard).toContain('<TaxResidencySelect key={taxContextKey} mode="form"');
     expect(residency).toContain("personnelFormChoices('bank_statutory.income_tax_pcb.taxresidency').map");
-    expect(residency).toContain('<option key={value} value={value}>');
+    // 9d152a92 — the five residencies are ChoiceSelect rows (searchable: 5 choices, 7 with the custom PCB ones).
+    expect(residency).toContain('.map(({value,labelKey})=>({value,label:t(labelKey.slice(14))}))');
     expect(personnelFormChoices('bank_statutory.income_tax_pcb.taxresidency').map(choice=>choice.value)).toEqual(['resident','non_resident','rep','knowledge_worker','c_suite']);
     expect(residency).toContain("const fieldId='bank_statutory.income_tax_pcb.taxresidency'");
     expect(residency).toContain("personnelControl(fieldId,'edit',{activeTaxSelection:!none})");

@@ -8788,6 +8788,27 @@
       "breakpoints": true
     },
     {
+      "idx": 12960,
+      "version": "7",
+      "when": 1795495009560,
+      "tag": "9560_bank_payment_export_bytes",
+      "breakpoints": true
+    },
+    {
+      "idx": 12980,
+      "version": "7",
+      "when": 1795495009580,
+      "tag": "9580_socso_eis_permanent_resident",
+      "breakpoints": true
+    },
+    {
+      "idx": 13000,
+      "version": "7",
+      "when": 1795495009600,
+      "tag": "9600_leave_event_quota",
+        "breakpoints": true
+      },
+      {
       "idx": 13020,
       "version": "7",
       "when": 1795495009620,

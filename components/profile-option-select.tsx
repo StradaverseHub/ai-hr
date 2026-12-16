@@ -1,5 +1,7 @@
 import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
 import { inputCls } from '@/components/ui';
+import { ChoiceSelect, legacyChoice, type ChoiceSelectOption } from '@/components/ui/choice-select';
+import { CoordinatedChoiceSelect } from '@/components/coordinated-choice-select';
 
 /**
  * The narrow shape either rendering needs: a value, its label, and a stable React key.
@@ -18,6 +20,11 @@ export type ProfileOptionChoice = { id?: string; value: string; label: string };
  * option that was renamed, deactivated, deleted, or imported as free text before this feature existed), it
  * is rendered as an extra, PRE-SELECTED option so the form's defaultValue matches and a Save does NOT blank
  * it. The extra option is labelled with `legacySuffix` so HR sees it is off-catalog.
+ *
+ * 9d152a92 — the 5-choice rule. Both renderings are a ChoiceSelect: a catalog of fewer than 5 choices is the
+ * same native <select> as before, 5 or more opens with a search box. The placeholder and legacy rows are not
+ * counted. With an `id`, the field stays addressable by the DOM-id islands that coordinate it (see
+ * components/coordinated-choice-select.tsx) in either mode.
  */
 export function ProfileOptionSelect({
   name,
@@ -43,11 +50,15 @@ export function ProfileOptionSelect({
   id?: string;
 }) {
   const current = value ?? '';
-  return (
-    <select data-personnel-field={personnelFieldId} id={id} name={name} defaultValue={current} className={className ?? inputCls}>
-      {profileOptionChoices(current, options, placeholder, legacySuffix)}
-    </select>
-  );
+  const field = {
+    'data-personnel-field': personnelFieldId,
+    id,
+    name,
+    defaultValue: current,
+    className: className ?? inputCls,
+    ...profileOptionChoices(current, options, placeholder, legacySuffix),
+  };
+  return id ? <CoordinatedChoiceSelect {...field} /> : <ChoiceSelect {...field} />;
 }
 
 /**
@@ -64,24 +75,14 @@ function profileOptionChoices(
   options: ProfileOptionChoice[],
   placeholder: string,
   legacySuffix: string,
-) {
-  const known = options.some((o) => o.value === current);
-  const showLegacy = current !== '' && !known;
-  return (
-    <>
-      <option value="">{placeholder}</option>
-      {showLegacy && (
-        <option value={current}>
-          {current} {legacySuffix}
-        </option>
-      )}
-      {organisationChoiceLabels(options).map((o) => (
-        <option key={o.id ?? o.value} value={o.value}>
-          {o.displayLabel}
-        </option>
-      ))}
-    </>
-  );
+): { blank: string; legacy: ChoiceSelectOption | null; options: ChoiceSelectOption[] } {
+  const rows = organisationChoiceLabels(options).map((o) => ({ value: o.value, label: o.displayLabel }));
+  return {
+    blank: placeholder,
+    // Checked against the catalog values, exactly as before (the display label may be qualified).
+    legacy: legacyChoice(current, options, (stored) => `${stored} ${legacySuffix}`),
+    options: rows,
+  };
 }
 
 /**
@@ -119,15 +120,14 @@ export function ProfileOptionSelectControlled({
 }) {
   const current = value ?? '';
   return (
-    <select
+    <ChoiceSelect
       data-personnel-field={personnelFieldId}
       id={id}
       value={current}
       disabled={disabled}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={onChange}
       className={className ?? inputCls}
-    >
-      {profileOptionChoices(current, options, placeholder, legacySuffix)}
-    </select>
+      {...profileOptionChoices(current, options, placeholder, legacySuffix)}
+    />
   );
 }

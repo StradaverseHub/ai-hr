@@ -1,6 +1,6 @@
 import { isTxnUnit } from '../lib/payroll-transaction-units';
 import {lockPayComponentCatalogReadTx} from './pay-component-catalog-lock';
-import {individualTxnPricingMarkerTx,priceIndividualTxnInputTx,type IndividualCalculationMethod} from '../packs/payroll/individual-calculation';
+import {individualTxnPricingMarkerTx,preloadIndividualTxnPricingTx,priceIndividualTxnInputTx,type IndividualCalculationMethod} from '../packs/payroll/individual-calculation';
 import { assertPayComponentCompaniesTx } from './pay-component-company';
 import {payrollEmploymentEnd,payrollEmploymentPredicate,type PayrollEligibilityRun} from './payroll-employment-eligibility';
 /**
@@ -1291,6 +1291,10 @@ export async function createIndividualTxnsBulkTx(
     // each row's subjectEmploymentId / payload employmentId names the right payee.
     const ids: string[] = [];
     const pricingRules:Parameters<typeof individualTxnPricingMarkerTx>[3]=new Map();
+    // 7fbcc1e0 — the marker's Pay Item rules in one read (it read them per item before) and, for an item priced at the
+    // employee's own daily rate, those employees' rates on the lines' dates in one more, so no line reads its own.
+    const dailyRates=await preloadIndividualTxnPricingTx(tx,ctx,employmentIds.flatMap(eid=>validated.filter(r=>r.calculationMethod===undefined&&r.componentId)
+      .map(r=>({componentId:r.componentId??null,employmentId:eid,txnDate:r.txnDate}))),pricingRules);
     for (const eid of employmentIds) {
       for (const r of validated) {
         const priced=r.calculationMethod===undefined?null:await priceIndividualTxnInputTx(tx,ctx,{
@@ -1303,7 +1307,7 @@ export async function createIndividualTxnsBulkTx(
         // saved formula. A typed amount is never marked; see individualTxnPricingMarkerTx.
         const marker=await individualTxnPricingMarkerTx(tx,ctx,{componentId:r.componentId??null,employmentId:eid,companyId:targetCompanyId,payPeriod,txnDate:r.txnDate,
           quantity:r.quantity??null,unit:r.unit??null,amount:priced?.amount??r.amount,calculationMethod:priced?.calculationMethod??null,
-          formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null},pricingRules);
+          formulaRevisionId:priced&&'formulaRevisionId' in priced?priced.formulaRevisionId:null},pricingRules,dailyRates);
         const [row] = await tx
           .insert(payrollIndividualTxn)
           .values({

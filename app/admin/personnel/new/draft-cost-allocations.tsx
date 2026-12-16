@@ -22,6 +22,7 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, Card, SectionHeader, inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import { personnelControl, personnelDisplay, personnelInput } from '@/lib/personnel-form-contract';
 import { formatAllocationPercent, percentageHundredths } from '@/lib/employment-cost-allocation';
 import { DRAFT_LIST_LIMITS, type EmployeeDraftCostAllocation } from '@/lib/employee-draft-schema';
@@ -84,17 +85,14 @@ export function DraftCostAllocations({
             <div key={row.key ?? index} className="flex flex-wrap items-end gap-3" data-allocation-row>
               <div className="min-w-56 flex-1">
                 <PersonnelField fieldId="employment.cost_center_allocation.cost_center_id" mode="draft">
-                  <select {...personnelControl('employment.cost_center_allocation.cost_center_id', 'draft')}
+                  {/* 9d152a92 — the 5-choice rule: fewer than 5 cost centres is a plain select, 5 or more opens with
+                      a search box. A stored cost centre no longer offered is shown, not counted. */}
+                  <ChoiceSelect {...personnelControl('employment.cost_center_allocation.cost_center_id', 'draft')}
                     aria-label={`${t('costCenter')} ${index + 1}`}
-                    className={inputCls} value={id} onChange={(e) => update(index, { costCenterId: e.target.value })}>
-                    <option value="">{t('choose')}</option>
-                    {stale && (
-                      <option value={id}>{allCostCenters.find((c) => c.id === id)?.label ?? t('unavailable')}</option>
-                    )}
-                    {choices.map((c) => (
-                      <option key={c.id} value={c.id}>{c.label}</option>
-                    ))}
-                  </select>
+                    className={inputCls} value={id} onChange={(next) => update(index, { costCenterId: next })}
+                    blank={t('choose')}
+                    legacy={stale ? { value: id, label: allCostCenters.find((c) => c.id === id)?.label ?? t('unavailable') } : null}
+                    options={choices.map((c) => ({ value: c.id, label: c.label }))} />
                 </PersonnelField>
               </div>
               <div className="w-36">
