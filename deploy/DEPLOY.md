@@ -575,7 +575,13 @@ and counts only until an operator fixes the cause and runs `select app.payroll_r
 id>')` as the owner (which compares again and trusts only a clean result). Each step is switched on its own with
 `select app.payroll_read_access_set_mode('<step>', 'shadow' | 'precomputed' | 'legacy')` (the swap takes the payroll
 tables' locks for a moment; it waits at most five seconds). `shadow` keeps the old policy text and turns on the nightly
-comparison. Every step is `legacy` until a separate owner request switches it on staging, and production needs its own.
+comparison. **The `admin_scope_memo` step (migration 9660) must be switched, including its rollback
+`select app.payroll_read_access_set_mode('admin_scope_memo', 'legacy')`, at READ COMMITTED**: plain `psql` in autocommit,
+or a transaction opened with a bare `BEGIN`, is fine. Inside a `REPEATABLE READ` or `SERIALIZABLE` transaction it is
+refused with SQLSTATE `25001` and "Change the admin_scope_memo mode under READ COMMITTED"; nothing has changed, so run the
+same statement again outside that transaction. The refusal exists because an older snapshot would miss a tenant's
+serving row committed after it began, and that tenant would keep being served. A `TRUNCATE` of
+`payroll_read_access_tenant` or `payroll_read_access_control` is refused the same way. Other steps are not affected. Every step is `legacy` until a separate owner request switches it on staging, and production needs its own.
 
 The last line is **readiness 2.1 (r296) and it is a DETECTOR, not a sweep** — it changes nothing, and
 every transaction it opens is `SET TRANSACTION READ ONLY`, so the server refuses a write from it. It is

@@ -293,6 +293,13 @@ counter, not the Access generation):
   - The trust trigger reads the mode `FOR SHARE`, so a trust write racing a mode change copies the change's result.
     An insert waits anyway (its foreign-key check). An update of the trust does not, so the test races one against a
     rollback: with the lock the copy is `legacy`; without it (negative control) the copy keeps `precomputed`.
+  - A change of this step's mode, and a TRUNCATE of either 7460 table, is refused outside READ COMMITTED (SQLSTATE
+    `25001`, "Change the admin_scope_memo mode under READ COMMITTED"): under an older snapshot the mode trigger would
+    miss a serving row another transaction committed after it began, and that tenant would keep serving. Other steps'
+    modes, trust writes and comparisons are never refused. No existing caller runs at a higher level (the nightly
+    comparison, the documented `psql` commands, the test helpers). The rollback in `deploy/DEPLOY.md` and in every
+    window runbook for this step says to run it at READ COMMITTED (plain `psql` autocommit), and what `25001` means.
+    From the security review (16 December 2026, medium, fixed).
   - Measured locally at 5,000 companies, root grant, first calls: 31.9 µs against the previous body's 37.7 µs (0.85),
     from 0.90 before. CI ranges below.
 - **Tenant moves and TRUNCATE.** 2126's company trigger moves the revision of the tenant a company joins. 9660 also
