@@ -237,7 +237,97 @@ afterAll(async()=>{try{
  await second?.end();
 }finally{await teardownFixture();}});
 
+// ---- Diagnostic only (claude/diag-10010-employee, never on the candidate): dead row versions on the served path's
+// per-call reads (integrator, 17 December 2026). The 5,000-company first-call case is run three ways in one job: first
+// in the file, as is at the cost test, and after VACUUM of the tables it reads; each preceded by the tables' state and
+// the buffers of one serve-decision read and one epoch read.
+const DIAG_TABLES=['admin_scope_serving','company_organisation_source_epoch','company','company_organisation_mapping','payroll_read_access_tenant','payroll_read_access_control'];
+async function diagState(tag:string,tenant:string){
+ const stats=await owner.client<Record<string,unknown>[]>`select relname,pg_stat_get_live_tuples(relid)::int as live,pg_stat_get_dead_tuples(relid)::int as dead,
+  n_tup_ins::int as ins,n_tup_upd::int as upd,n_tup_hot_upd::int as hot_upd,n_tup_del::int as del,(pg_relation_size(relid)/8192)::int as pages,
+  coalesce(last_autovacuum::text,'')||'|'||coalesce(last_vacuum::text,'') as vacuumed
+  from pg_stat_user_tables where schemaname='public' and relname=any(${DIAG_TABLES}) order by relname`;
+ let tuples:Record<string,unknown>[]=[];
+ try{
+  await owner.client`create extension if not exists pgstattuple`;
+  tuples=await owner.client<Record<string,unknown>[]>`select t.relname,(pgstattuple(t.oid)).tuple_count::int as tuples,(pgstattuple(t.oid)).dead_tuple_count::int as dead_tuples,
+   (pgstattuple(t.oid)).table_len::int as bytes from pg_class t join pg_namespace n on n.oid=t.relnamespace where n.nspname='public' and t.relname=any(${DIAG_TABLES}) order by t.relname`;
+ }catch(e){tuples=[{error:String(e).slice(0,160)}];}
+ const[counts]=await owner.client<{serving_rows:number;tenants:number}[]>`select (select count(*)::int from admin_scope_serving) as serving_rows,(select count(*)::int from tenant) as tenants`;
+ const reads=await rolledBack(async tx=>{
+  await tx`select app.payroll_read_access_set_mode(${STEP},'precomputed')`;
+  await tx`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at) values(${tenant}::uuid,${STEP},true,now()) on conflict(tenant_id,step) do update set trusted=true,last_compared_at=now()`;
+  await claims(tx,{tenantId:tenant,userId:b.adminUserId,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]} as unknown as SessionContext);
+  // As the served path reads them: inside the SECURITY DEFINER descendant, as the tables' owner, under their policy.
+  const[o]=await tx<{owner:string}[]>`select tableowner as owner from pg_tables where schemaname='public' and tablename='admin_scope_serving'`;
+  await tx.unsafe(`set local role ${o.owner}`);
+  const plan=async(q:string)=>{
+   await tx.unsafe(`explain (analyze,buffers,format json) ${q}`);
+   const[r]=await tx.unsafe(`explain (analyze,buffers,format json) ${q}`) as unknown as {'QUERY PLAN':[{Plan:Record<string,number>;'Execution Time':number}]}[];
+   const p=r['QUERY PLAN'][0];
+   return{hit:p.Plan['Shared Hit Blocks'],read:p.Plan['Shared Read Blocks'],us:Math.round(p['Execution Time']*1000)};
+  };
+  return{
+   serve:await plan(`select true,(select e.revision from public.company_organisation_source_epoch e where e.tenant_id=s.tenant_id) from public.admin_scope_serving s where s.tenant_id=app.current_tenant_id() and s.mode='precomputed' and s.trusted and s.last_compared_at>now()-interval '2 days'`),
+   epoch:await plan(`select e.revision from public.company_organisation_source_epoch e where e.tenant_id=app.current_tenant_id()`),
+  };
+ });
+ console.log(`DIAG_DEAD_STATE ${JSON.stringify({tag,counts,stats,tuples,reads})}`);
+}
+async function diagScale(tag:string){
+ const[src]=await owner.client<{prev:string}[]>`select prosrc as prev from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure`;
+ const tenant=randomUUID();
+ await owner.client`insert into tenant(id,workos_org_id,name) values(${tenant}::uuid,${'fixture_scale_'+tenant},'Fictional scale tenant diag')`;
+ const results:Record<string,{previous:number;served:number;ratio:number}>={};
+ try{
+  const[rootRow]=await owner.client<{id:string}[]>`insert into company(tenant_id,legal_name) values(${tenant}::uuid,'Fictional Scale Root Bhd') returning id::text as id`;
+  const groups=(await owner.client<{id:string}[]>`insert into company(tenant_id,legal_name,parent_company_id)
+   select ${tenant}::uuid,'Fictional Scale Group '||g||' Sdn Bhd',${rootRow.id}::uuid from generate_series(1,50) g returning id::text as id`).map(x=>x.id);
+  await owner.client`insert into company(tenant_id,legal_name,parent_company_id)
+   select ${tenant}::uuid,'Fictional Scale Company '||g||' Sdn Bhd',(${groups}::uuid[])[1+g%50] from generate_series(1,4949) g`;
+  await owner.client`analyze company`;
+  const ids=(await owner.client<{id:string}[]>`select id::text as id from company where tenant_id=${tenant}::uuid order by md5(id::text) limit 1000`).map(x=>x.id);
+  await diagState(tag,tenant);
+  const loop=(through:'direct'|'replanned')=>`do $loop$ declare t0 timestamptz; v int:=0; r uuid; begin
+    perform ${CLEAR_MEMO_SQL}; t0:=clock_timestamp();
+    foreach r in array '${pgArray(ids)}'::uuid[] loop if ${through==='direct'?'app.is_admin_for(r)':'app.zz_admin_scope_cost_caller(r)'} then v:=v+1; end if; end loop;
+    perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true); end $loop$`;
+  const measure=(grant:string,variant:'previous'|'installed',through:'direct'|'replanned')=>rolledBack(async tx=>{
+   if(variant==='previous')await tx.unsafe(`CREATE OR REPLACE FUNCTION app.is_admin_for(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS $v$${src.prev}$v$`);
+   await tx.unsafe(`CREATE FUNCTION app.zz_admin_scope_cost_caller(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT app.is_admin_for(p) $c$`);
+   await tx.unsafe('GRANT EXECUTE ON FUNCTION app.zz_admin_scope_cost_caller(uuid) TO ai_hr_app');
+   if(variant==='installed'){
+    await tx`select app.payroll_read_access_set_mode(${STEP},'precomputed')`;
+    await tx`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at) values(${tenant}::uuid,${STEP},true,now()) on conflict(tenant_id,step) do update set trusted=true,last_compared_at=now()`;
+   }
+   await claims(tx,{tenantId:tenant,userId:b.adminUserId,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:grant}]} as SessionContext);
+   await tx`set local role ai_hr_app`;
+   await tx.unsafe(loop(through));await tx.unsafe(loop(through));
+   const[x]=await tx<{ms:string}[]>`select current_setting('aihr.loop_ms') as ms`;
+   return Number(x.ms)*1000;
+  });
+  for(const[grantLabel,grant]of [['root',rootRow.id],['group',groups[0]]] as const)for(const through of ['direct','replanned'] as const){
+   let prev=Infinity,served=Infinity;
+   for(let round=0;round<5;round++){
+    const order=round%2===0?(['previous','installed'] as const):(['installed','previous'] as const);
+    for(const v of order){const ms=await measure(grant,v,through);if(v==='previous')prev=Math.min(prev,ms);else served=Math.min(served,ms);}
+   }
+   results[`${through}|${grantLabel}`]={previous:Math.round(prev*1000)/1000,served:Math.round(served*1000)/1000,ratio:Math.round(served/prev*1000)/1000};
+  }
+ }finally{
+  await owner.client`delete from payroll_read_access_tenant where tenant_id=${tenant}::uuid`;
+  await owner.client`delete from company where tenant_id=${tenant}::uuid and parent_company_id is not null and id not in (select parent_company_id from company where tenant_id=${tenant}::uuid and parent_company_id is not null)`;
+  await owner.client`delete from company where tenant_id=${tenant}::uuid and parent_company_id is not null`;
+  await owner.client`delete from company where tenant_id=${tenant}::uuid`;
+  await owner.client.unsafe('vacuum (analyze) public.company').simple();
+  await owner.client.unsafe('reindex table public.company').simple();
+ }
+ console.log(`DIAG_DEAD_SCALE ${JSON.stringify({tag,results})}`);
+}
+const diagVacuum=async()=>{for(const t of DIAG_TABLES)await owner.client.unsafe(`vacuum (analyze) public.${t}`).simple();};
+// ---- end diagnostic helpers
 describe('administration-scope fast path (9660)',()=>{
+ it('DIAG: the 5,000-company case first in the file',async()=>{await diagScale('first');},1_800_000);
  it('installs inert, keeps every attribute callers and the planner see, and assembles the bodies from the reviewed sources',async()=>{
   const[step]=await owner.client<{mode:string}[]>`select mode from payroll_read_access_control where step=${STEP}`;
   expect(step.mode).toBe('legacy');
@@ -973,6 +1063,7 @@ describe('administration-scope fast path (9660)',()=>{
   // it is planned again on every call, as under the SQL callers listed in function-authority.json). Every variant
   // runs in a transaction that is rolled back (the bodies swapped, the step switched), best of five rounds alternated.
   const LEGACY_RATIO=1.15;
+  await diagState('cost-test-start',b.tenantId);
   const calls=[...allB,...allB,...allB,...allB];
   const[srcs]=await owner.client<{prev:string;prevPayroll:string;desc:string}[]>`select (select prosrc from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure) as prev,
    (select prosrc from pg_proc where oid='app.can_admin_payroll_for_legacy(uuid)'::regprocedure) as "prevPayroll",
@@ -1044,6 +1135,9 @@ describe('administration-scope fast path (9660)',()=>{
   // groups, 4,949 companies under them), 1,000 of them each asked once in one transaction (a screen whose rows spread
   // over many companies: every call is a pair's first, so the memo only costs), for a grant at the root (every walk
   // climbs to it) and at one group; previous body against served, best of five rounds alternated.
+  await diagScale('as-is');
+  await diagVacuum();
+  await diagScale('vacuumed');
   const scaleTenant=randomUUID();
   // The company table and its indexes, as later files in this worker's database will find them: the cleanup below must
   // leave them no larger (a deeper index or dead pages would change their plans and buffer counts).
