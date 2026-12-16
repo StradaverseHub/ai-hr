@@ -15,6 +15,7 @@
  * Then the component is rendered with react-dom/server, as the page renders it, for each server path.
  */
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -49,7 +50,10 @@ vi.mock('../components/coordinated-choice-select', async (importOriginal) =>
 
 const { ProfileOptionSelect } = await import('../components/profile-option-select');
 
-const directive = (file: string) => /^\s*['"]use client['"]/.test(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
+// Repository-relative, as the other DOM tests read sources: under jsdom `new URL(…, import.meta.url)` is jsdom's URL,
+// which node:fs does not accept.
+const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
+const directive = (file: string) => /^\s*['"]use client['"]/.test(read(file));
 
 /** React refuses to send anything but plain data to a client component. */
 function unserialisable(value: unknown, path: string): string[] {
@@ -85,7 +89,7 @@ describe('ProfileOptionSelect renders on the server without calling into a clien
     expect(directive('components/coordinated-choice-select.tsx')).toBe(true);
     expect(directive('components/ui/choice-options.ts'), 'the pure helpers must stay callable on the server').toBe(false);
     // The record page renders it for both fields named in the report.
-    const page = readFileSync(new URL('../app/admin/personnel/[employmentId]/page.tsx', import.meta.url), 'utf8');
+    const page = read('app/admin/personnel/[employmentId]/page.tsx');
     expect(directive('app/admin/personnel/[employmentId]/page.tsx')).toBe(false);
     expect(page).toMatch(/<ProfileOptionSelect name=\{personnelFormName\('profile\.emergency_contact\.relationship'\)\}/);
     expect(page).toMatch(/<ProfileOptionSelect name=\{personnelFormName\('family\.family_and_dependents\.studycountry'\)\}/);
@@ -149,7 +153,7 @@ describe('ProfileOptionSelect renders on the server without calling into a clien
   });
 
   it('the client module exports only its component, so no server file can call a helper from it again', () => {
-    const src = readFileSync(new URL('../components/ui/choice-select.tsx', import.meta.url), 'utf8');
+    const src = read('components/ui/choice-select.tsx');
     const values = [...src.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+(\w+)/gm)].map((m) => m[1]);
     expect(values).toEqual(['ChoiceSelect']);
   });
