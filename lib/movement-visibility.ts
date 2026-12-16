@@ -41,8 +41,9 @@ export type MovementVisibility<T> = {
    *  replacing import's line (`replaced`) are not counted here: that line names them. */
   hiddenCount: number;
   /** Board 0fa3eb53 step 1 — per replacing movement import, newest first, the rows it rolled back. Only rows its marker
-   *  names are folded; empty whenever `showCorrected` is true (every row is then drawn, as before). */
-  replaced: MovementReplacedGroup[];
+   *  names are folded. Present only when there is at least one such import and `showCorrected` is false (every row is
+   *  then drawn, as before), so a history without a replacing import partitions exactly as it always did. */
+  replaced?: MovementReplacedGroup[];
 };
 
 /**
@@ -56,7 +57,7 @@ export function partitionMovementRows<T extends MovementVisibilityRow>(
   rows: readonly T[],
   showCorrected: boolean,
 ): MovementVisibility<T> {
-  if (showCorrected) return { visible: [...rows], hiddenCount: 0, replaced: [] };
+  if (showCorrected) return { visible: [...rows], hiddenCount: 0 };
   const visible = rows.filter((r) => !isCorrectedMovementRow(r));
   const groups = new Map<string, MovementReplacedGroup>();
   for (const r of rows) {
@@ -67,5 +68,5 @@ export function partitionMovementRows<T extends MovementVisibilityRow>(
   }
   const replaced = [...groups.values()].sort((a, b) => b.at.localeCompare(a.at));
   const folded = replaced.reduce((n, group) => n + group.count, 0);
-  return { visible, hiddenCount: rows.length - visible.length - folded, replaced };
+  return { visible, hiddenCount: rows.length - visible.length - folded, ...(replaced.length ? { replaced } : {}) };
 }

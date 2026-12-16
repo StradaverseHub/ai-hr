@@ -82,9 +82,11 @@ describe('Employment History folds one replacing import into one line',()=>{
   expect(view.replaced).toEqual([{attemptId:'att-1',at:'2026-12-16T02:00:00.000Z',count:2},{attemptId:'att-0',at:'2026-12-01T02:00:00.000Z',count:1}]);
   expect(view.hiddenCount).toBe(1);
  });
- it('Show draws every row again and folds nothing',()=>{
+ it('Show draws every row again and folds nothing; a history without a replacing import partitions as before',()=>{
   const view=partitionMovementRows(rows,true);
   expect(view.visible.map(r=>r.id)).toEqual(rows.map(r=>r.id));
-  expect(view).toMatchObject({hiddenCount:0,replaced:[]});
+  expect(partitionMovementRows([row('only'),row('gone',{reversed})],false)).toEqual({visible:[row('only')],hiddenCount:1});
+  expect(view.hiddenCount).toBe(0);
+  expect(view).not.toHaveProperty('replaced');
  });
 });

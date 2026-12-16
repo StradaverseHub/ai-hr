@@ -81,8 +81,11 @@ Two facts constrain what "remove" can mean:
 
 9. **Permissions.** The same as the actions composed: Movement import, Roll Back (movement maintain and delete
    correction), and Correct hire details (HR Admin or Super Admin, workforce maintain on the employee). A Basic Salary
-   on the Hired row goes through the hire salary owner, which refuses a salary payroll already used, as the screen
-   does. No new server action or route: the import route and its permission are unchanged.
+   or company on the Hired row goes through Correct hire details, which keeps closed payroll as issued and records the
+   closed months for payroll adjustment review, as the screen does. The import asks for the closed-payroll confirmation
+   for those months and the rolled-back ones, at the check and again at save: a month that closed after the check
+   fails that employee until it is confirmed. No new server action or route: the import route and its permission are
+   unchanged.
 
 ## Consequences
 

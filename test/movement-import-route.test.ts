@@ -55,7 +55,16 @@ describe('single-template Movement transport (ac6645ec)',()=>{
   const response=await POST(request('apply',{attemptId:'attempt',previewHash:'hash',employees:'["company|E1"]',acknowledgeExcluded:'true',fingerprints:'{"E1":"forged"}',records:'[{"row":1}]',inputHash:'forged',operationKey:'op-key'}));
   // The request only enqueues the background job; the worker saves the employees.
   expect(response.status).toBe(202);expect(await response.json()).toEqual({ok:true,job:{id:'job',state:'queued'},existing:false});const input=mocks.start.mock.calls[0][1];
-  expect(input).toMatchObject({attemptId:'attempt',previewHash:'hash',employees:['company|E1'],acknowledgeExcluded:true,locale:'ms',operationKey:'op-key'});expect(Object.keys(input).sort()).toEqual(['acknowledgeClosedPayroll','acknowledgeExcluded','attemptId','employees','locale','operationKey','previewHash']);expect(input.acknowledgeClosedPayroll).toBe(false); // 646355e5 — only an explicit 'true' acknowledges closed payroll
+  expect(input).toMatchObject({attemptId:'attempt',previewHash:'hash',employees:['company|E1'],acknowledgeExcluded:true,locale:'ms',operationKey:'op-key'});expect(Object.keys(input).sort()).toEqual(['acknowledgeClosedPayroll','acknowledgeExcluded','attemptId','confirmReplace','employees','locale','operationKey','previewHash']);expect(input.confirmReplace).toBe('');expect(input.acknowledgeClosedPayroll).toBe(false); // 646355e5 — only an explicit 'true' acknowledges closed payroll
+ });
+ it('0fa3eb53 step 1 — the replace option travels only with the check; the save forwards the typed word, never the option',async()=>{
+  const file=new File(['exact fictional bytes'],'movements.xlsx');
+  expect((await POST(request('preview',{file,operationKey:'op',replaceHistory:'true'}))).status).toBe(202);
+  expect(mocks.check.mock.calls.at(-1)![1]).toMatchObject({replaceHistory:true});
+  expect((await POST(request('preview',{file,operationKey:'op2',replaceHistory:'false'}))).status).toBe(202);
+  expect(mocks.check.mock.calls.at(-1)![1]).not.toHaveProperty('replaceHistory');
+  expect((await POST(request('apply',{attemptId:'attempt',previewHash:'hash',employees:'["company|E1"]',confirmReplace:'REPLACE',replaceHistory:'true'}))).status).toBe(202);
+  const input=mocks.start.mock.calls.at(-1)![1];expect(input.confirmReplace).toBe('REPLACE');expect(input).not.toHaveProperty('replaceHistory');
  });
  it('answers an attempt that was already confirmed with its recorded result, and names another running import by its code',async()=>{
   mocks.start.mockResolvedValueOnce({already:{attemptId:'attempt',alreadyCommitted:true,imported:2,failed:1,excluded:0,employees:[],byEventType:[]}});

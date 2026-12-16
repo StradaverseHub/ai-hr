@@ -63,7 +63,7 @@ Nothing is erased. The rolled-back events stay in the record and in the audit tr
 
 **Check file** shows, for each employee, the events to remove, the corrections to withdraw, what Hired becomes (or **Hired kept: no Hired row in file**) and the new events. An employee with a Rehired event or a Contract Personnel posting, or with an event that cannot be rolled back, is excluded with the reason and is not changed. Update and Delete rows cannot be used with this option. Hired rows are accepted only with this option ticked; to change only the hire, use **Correct hire details** on the employee's Movement tab.
 
-To save, type **REPLACE** in the confirmation window, and confirm closed payroll when the window lists closed months. Each employee is done completely or not at all. Reverting the import from Import History rolls back only the events the import created: it does not bring back the removed events or the original hire details. If the result says the check did not include the removal, the file was checked without it: check the file again before saving.
+To save, type **REPLACE** in the confirmation window, and confirm closed payroll when the window lists closed months. If payroll closes for one of an employee's months after the check, that employee is not saved until closed payroll is confirmed. Each employee is done completely or not at all. Reverting the import from Import History rolls back only the events the import created: it does not bring back the removed events or the original hire details. If the result says the check did not include the removal, the file was checked without it: check the file again before saving.
 
 ## Malaysian tax and payroll details
 

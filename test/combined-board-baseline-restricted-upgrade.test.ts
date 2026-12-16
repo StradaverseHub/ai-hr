@@ -641,6 +641,16 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     // the moved setup row off (company-scoped rows are untouched); test/reward-group-grant-move-upgrade.test.ts proves
     // the move field by field. Here every original setup row must still exist (none deleted, none added).
     if(table==='public.reward_setup_grant'){expect(retained[table].rows,table+' keeps every setup grant row').toHaveLength(original.rows.length);continue;}
+    // 10000 (0fa3eb53 step 1) is a one-row UPDATE: the movement_check kind's input_shape gains the optional key
+    // replaceHistory. Every original kind row is still there, and nothing else in any of them changes.
+    if(table==='public.bulk_job_kind'){
+     type KindRow={kind:string;input_shape:Record<string,string>|null};
+     const byKind=(rows:string[])=>new Map(rows.map(row=>{const value=JSON.parse(row) as KindRow;return [value.kind,value] as const;}));
+     const before=byKind(original.rows),after=byKind(retained[table].rows);
+     expect(before.size,table+' has one row per kind').toBe(original.rows.length);expect(before.has('movement_check'),table+' has the movement_check kind').toBe(true);
+     for(const [kind,row]of before)expect(after.get(kind),table+' keeps '+kind).toEqual(kind==='movement_check'?{...row,input_shape:{...row.input_shape,replaceHistory:'boolean?'}}:row);
+     continue;
+    }
     const counts=new Map<string,number>();for(const row of retained[table].rows)counts.set(row,(counts.get(row)??0)+1);
     for(const row of original.rows){expect(counts.get(row)??0,table+' retains each1069 PostgreSQL row image with multiplicity').toBeGreaterThan(0);counts.set(row,counts.get(row)!-1);}
    }

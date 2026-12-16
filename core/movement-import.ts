@@ -1111,6 +1111,9 @@ async function commitEmployeeTx(tx:Tx,ctx:SessionContext,p:MovementCommitEmploye
      const hired=replaceAdmission(records,selection);
      await tx.execute(sql`select app.access_configuration_write_lock()`);await lockLeaveDependencyConfigurationTx(tx,ctx.tenantId);
      replaced=await tx.transaction(replaceTx=>replaceEmployeeHistoryTx(replaceTx,ctx,{employmentId:subject.id,hired,attemptId,budget:()=>budget(employeeDeadline)}));
+     // Closed payroll the removal or the hire correction reaches is confirmed at save as at the check: a month that
+     // closed after the check fails this employee (its removal and hire correction roll back) until it is confirmed.
+     if(replaced.summary.closedPayrollPeriods.length&&p.acknowledgeClosedPayroll!==true)throw new Error('closed_payroll_acknowledgement_required:'+replaced.summary.closedPayrollPeriods.join(', '));
     }else if(records.some(row=>row.hired&&selection.includes(row.row)))throw new Error('movement_hire_not_supported');
     // Corrections act on recorded movements first, under the same lock order the create rehearsal takes.
     const corrections=employeeOrder(records).filter(isCorrection),corrected:CorrectedRow[]=[];

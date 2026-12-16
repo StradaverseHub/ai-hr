@@ -165,7 +165,7 @@ describe('Movement import: remove all existing Movement events before import (0f
   const view2=partitionMovementRows(history,false);
   expect(view2.replaced).toEqual([{attemptId,at:expect.any(String),count:2}]);
   expect(view2.hiddenCount).toBe(1);
-  expect(partitionMovementRows(history,true).replaced).toEqual([]);
+  expect(partitionMovementRows(history,true)).not.toHaveProperty('replaced');
 
   // Import History records the whole operation.
   const detail=(await getImportAttempt(a,attemptId))!;
@@ -240,20 +240,22 @@ describe('Movement import: remove all existing Movement events before import (0f
   expect(await liveDates(ac1)).toEqual([['transfer',day(-30)]]);
  },120_000);
 
- it('a refusal inside Correct hire details at save rolls back that employee only, its removal included',async()=>{
+ it('a payroll month closed after the check refuses that employee at save without the confirmation, its removal and hire correction rolled back',async()=>{
   for(const id of [ac1,ac2])await createMovementEvent(a,{employmentId:id,kind:'transfer',effectiveDate:day(-300),departmentId:b.deptB});
   const checked=await upload([create('AC001',day(-400),'Hired','basicSalary','3300'),create('AC002',day(-30),'Transfer','departmentId','Finance')]);
   expect(keysOf(checked.preview)).toHaveLength(2);
-  // After the check, payroll uses AC001's salary at hire: the hire salary owner now refuses the correction.
-  await closedPayrollFor(ac1,day(-200).slice(0,7));
+  expect(employeeOf(checked.preview,'AC001').replace?.closedPayrollPeriods).toEqual([]);
+  // After the check, payroll closes a month that AC001's rolled-back transfer and corrected hire salary both reach.
+  const period=day(-200).slice(0,7);await closedPayrollFor(ac1,period);
   const result=await confirm(checked,{confirmReplace:'REPLACE'});
   expect(result.failed).toBe(1);
   const failed=result.employees.find(e=>e.employeeCode==='AC001')!;
-  expect(failed.rows.flatMap(row=>row.errors)).toEqual([expect.stringMatching(/^movement_hire_refused:Payroll already used this salary/)]);
+  expect(failed.rows.flatMap(row=>row.errors)).toEqual(['closed_payroll_acknowledgement_required:'+period]);
   expect(await liveDates(ac1)).toEqual([['transfer',day(-300)]]);
   expect(await state(ac1)).toMatchObject({departmentId:b.deptB,basicSalary:'3000.00'});
   expect(await eventsOf(ac1,MOVEMENT_HISTORY_REPLACED_EVENT)).toEqual([]);
   expect(await eventsOf(ac1,HIRE_CORRECTED_EVENT)).toEqual([]);
+  expect(await eventsOf(ac1,'employment.movement.reversed')).toEqual([]);
   expect(await liveDates(ac2)).toEqual([['transfer',day(-30)]]);
   expect(await eventsOf(ac2,MOVEMENT_HISTORY_REPLACED_EVENT)).toHaveLength(1);
  },120_000);

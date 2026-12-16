@@ -652,7 +652,7 @@ export default async function EmployeePage({
   // projection above is untouched: `movements` stays the complete history and is what the Edit lookup,
   // the pending-movement banner and the detail view keep reading. Only the TABLE draws `visibleMovements`.
   const showCorrectedMovements = spShowCorrected === '1';
-  const { visible: visibleMovements, hiddenCount: correctedMovementCount, replaced: replacedMovementGroups } = partitionMovementRows(
+  const { visible: visibleMovements, hiddenCount: correctedMovementCount, replaced: replacedMovementGroups = [] } = partitionMovementRows(
     latestPersonnelHistory([...movements, ...recordChanges]),
     showCorrectedMovements,
   );
