@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { ChoiceSelect, legacyChoice } from './ui/choice-select';
+import { ChoiceSelect } from './ui/choice-select';
+import { legacyChoice } from './ui/choice-options';
 import { CURRENCY_OPTIONS } from '@/lib/currencies';
 
 /**

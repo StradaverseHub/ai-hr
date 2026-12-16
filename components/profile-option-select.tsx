@@ -1,6 +1,8 @@
 import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
 import { inputCls } from '@/components/ui';
-import { ChoiceSelect, legacyChoice, type ChoiceSelectOption } from '@/components/ui/choice-select';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+// The legacy row is built HERE, on the server: it must come from the directive-free module (see its header).
+import { legacyChoice, type ChoiceSelectOption } from '@/components/ui/choice-options';
 import { CoordinatedChoiceSelect } from '@/components/coordinated-choice-select';
 
 /**

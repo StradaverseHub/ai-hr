@@ -3,6 +3,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Combobox, type ComboboxDataAttributes } from '@/components/ui/combobox';
+import { choiceSearchable, type ChoiceSelectOption } from '@/components/ui/choice-options';
 
 /**
  * ChoiceSelect (9d152a92) — ONE RULE FOR EVERY PERSONNEL DROPDOWN: fewer than SEARCH_MIN_CHOICES choices is a
@@ -29,43 +30,11 @@ import { Combobox, type ComboboxDataAttributes } from '@/components/ui/combobox'
  *  · `onChange(value)` fires only when the value actually changes, as a native change event does.
  * Option order is never touched: a caller that sorted before still sorts, one that did not still does not.
  */
-export const SEARCH_MIN_CHOICES = 5;
-
-export type ChoiceSelectOption = {
-  value: string;
-  label: string;
-  disabled?: boolean;
-  /** A row that is offered but is not a choice — a "None" that clears the field. Shown, never counted. */
-  uncounted?: boolean;
-  /**
-   * The heading of the group this row belongs to. Natively, each run of consecutive rows with the same group
-   * is an <optgroup label={group}> (pass rows already in group order); in the search box the group is the
-   * row's muted second line, and searchable. Counted like any row.
-   */
-  group?: string;
-};
-
-/** The number of real choices a list offers (the count the 5-choice rule reads). */
-export function countChoices(options: readonly ChoiceSelectOption[]): number {
-  return options.reduce((count, option) => (option.uncounted ? count : count + 1), 0);
-}
-
-/** Whether a list of this size gets the search box. */
-export function choiceSearchable(options: readonly ChoiceSelectOption[]): boolean {
-  return countChoices(options) >= SEARCH_MIN_CHOICES;
-}
-
-/**
- * The legacy row a call site shows for a stored value that is no longer offered, or null when the value is
- * empty or offered. `label` is the caller's own wording (for example "<value> (existing value)").
- */
-export function legacyChoice(
-  value: string | null | undefined,
-  options: readonly ChoiceSelectOption[],
-  label: (value: string) => string,
-): ChoiceSelectOption | null {
-  return value && !options.some((option) => option.value === value) ? { value, label: label(value) } : null;
-}
+// The threshold, the option shape and the pure helpers (count, searchable, legacy row) live in the
+// directive-free ./choice-options: a server component calls them, and a function exported from THIS client
+// module reaches the server only as a client reference, which throws when called. This module exports the
+// component and types only (the option type is re-exported so existing type imports keep working).
+export type { ChoiceSelectOption } from './choice-options';
 
 export type ChoiceSelectProps = {
   options: readonly ChoiceSelectOption[];

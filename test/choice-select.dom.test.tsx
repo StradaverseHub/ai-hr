@@ -20,7 +20,8 @@ import { useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import messages from '../messages/en.json';
 import ms from '../messages/ms.json';
-import { ChoiceSelect, SEARCH_MIN_CHOICES, countChoices, choiceSearchable, legacyChoice, type ChoiceSelectOption } from '../components/ui/choice-select';
+import { ChoiceSelect, type ChoiceSelectOption } from '../components/ui/choice-select';
+import { SEARCH_MIN_CHOICES, countChoices, choiceSearchable, legacyChoice } from '../components/ui/choice-options';
 import { choiceControl, choiceLabels, choiceValue, isSearchableChoice, pickOption } from './helpers/choice-select';
 
 afterEach(() => cleanup());

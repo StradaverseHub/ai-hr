@@ -3,7 +3,8 @@ import { HR_LOCAL_TZ } from '@/lib/hr-date';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { inputCls } from './ui';
-import { ChoiceSelect, choiceSearchable } from './ui/choice-select';
+import { ChoiceSelect } from './ui/choice-select';
+import { choiceSearchable } from './ui/choice-options';
 import { EmployeeImportEvaluationReceiptSchema } from '@/lib/personnel-import-evaluation';
 import { summarizePersonnelImportEvaluations, type ImportLatencySummary, type ImportReportedMetric } from '@/lib/personnel-import-evaluation-summary';
 /** Current browser's finite validated metadata window, not a production benchmark dataset. */
