@@ -19,7 +19,7 @@ import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/der
 //
 // Every option list is pre-loaded and pre-translated by the server page; this island owns only the form
 // state. The tab shell injects the hidden `tab` field on submit, so the save lands back on the Movement tab.
-import { startTransition, useRef, useState, useActionState } from 'react';
+import { startTransition, useEffect, useReducer, useRef, useState, useActionState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChoiceSelect } from '@/components/ui/choice-select';
 import { legacyChoice } from '@/components/ui/choice-options';
@@ -37,7 +37,8 @@ import { HistoryMovementPayFields } from './history-movement-pay-fields';
 import { HistoryMovementDateFields } from './history-movement-date-fields';
 import type {MovementPageContext} from '@/lib/personnel-movement-navigation';
 import {MOVEMENT_FORM_IDS, movementFormFields} from '@/lib/movement-form-contract';
-import {isComparisonKind} from '@/core/movement-kinds';
+import {isComparisonKind,recordOnlyMovementKind} from '@/core/movement-kinds';
+import {movementFormChangesNothing,type MovementRecordOnlyCurrent} from '@/lib/movement-record-only';
 import {MOVEMENT_PENDING_INPUT_FIELDS,type MovementPendingFormValues} from '@/lib/movement-pending-input';
 import {MOVEMENT_DOCUMENT_MIME_TYPES,defaultMovementFieldRule,type MovementFieldRule,type MovementRuleField} from '@/lib/movement-field-rules';
 import {RehireEventForm,type RehireFormProps} from './rehire-form';
@@ -167,6 +168,8 @@ export type MovementEditTarget = {
   /** Present only for an authorized pending intent; omission must not become today's default. */
   pendingInput?: MovementPendingFormValues;
   pendingUnavailable?: boolean;
+  /** Board ba3d0460 — the event being corrected was saved as a record only. */
+  recordOnly?: boolean;
 };
 
 /**
@@ -448,6 +451,30 @@ export function MovementNewEvent({
   const historyScope = orgByCompany?.[historyCompany || current.companyId] ?? { departments, positions, businessUnits, locations };
   const historyOrganisation = useDerivedOrganisation({ companyId: historyCompany || current.companyId, asOf: correctionDate });
 
+  /**
+   * Board ba3d0460 — RECORD ONLY. When the After column still matches the employee's record, the event would change
+   * nothing; it may then be saved only as a record-only event, with an explicit tick (Save waits for it). The form
+   * re-reads its own values after every change (a searchable pick updates a hidden input without a change event,
+   * hence the click and key captures); the service diffs again on save and honours the tick only if nothing differs.
+   * Entity Transfer and Contract Renewal never offer it, and an Edit offers it only for a record-only event.
+   */
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const [formVersion, formChanged] = useReducer((version: number) => version + 1, 0);
+  const [changesNothing, setChangesNothing] = useState(false);
+  const [recordOnlyTicked, setRecordOnlyTicked] = useState(edit?.recordOnly === true);
+  const recordOnlyOffered = isComparisonKind(behaviour) && recordOnlyMovementKind(behaviour) && !historyMode && !posting
+    && (!edit || edit.recordOnly === true);
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form || !recordOnlyOffered) { setChangesNothing(false); return; }
+    const data = new FormData(form);
+    setChangesNothing(movementFormChangesNothing((name) => {
+      const value = data.get(name);
+      return typeof value === 'string' ? value : null;
+    }, current as MovementRecordOnlyCurrent, behaviour, correctionDate));
+  }, [formVersion, recordOnlyOffered, behaviour, correctionDate, current, afterType, destCompanyId]);
+  const recordOnlyShown = recordOnlyOffered && changesNothing;
+
   /** One comparison row: the field label, the read-only current value, and the editable new value. */
   const row = (field: MovementRuleField, key: string, label: string, currentDisplay: string | null, control: React.ReactNode) => {
     const rule = ruleFor(field);
@@ -522,12 +549,14 @@ export function MovementNewEvent({
   const [picks, setPicks] = useState<Record<string, string>>({});
   const pick = (slot: string, field: keyof typeof MOVEMENT_FORM_IDS | null) => (next: string) => {
     setPicks((previous) => ({ ...previous, [slot]: next }));
+    formChanged();
     if (field) touched.current.add(personnelWorkflowControl(movementField(field),'movement').name);
   };
   /** 9d152a92 — the same for every other counted list (any of them is the search box at 5 or more choices): record
    *  the field as touched, as the bubbling change event of the native select did, then act. */
   const touchedPick = (field: keyof typeof MOVEMENT_FORM_IDS, then?: (next: string) => void) => (next: string) => {
     touched.current.add(personnelWorkflowControl(movementField(field),'movement').name);
+    formChanged();
     then?.(next);
   };
   const select = (
@@ -776,7 +805,9 @@ export function MovementNewEvent({
     // today's date beside an error about the 2024 date they had typed). onSubmit below hands the data to
     // pageAction itself, which keeps what the user entered on screen next to the explanation.
     <form aria-busy={pagePending||postingPending} action={posting && postingAction ? postingFormAction : pageContext ? undefined : saved ? submitPendingCorrection : edit ? editMovementEventAction : createMovementEventAction}
-      ref={form=>{if(saved&&form&&!initialFields.current)initialFields.current=new Map(Array.from(new FormData(form).entries()).filter((entry):entry is [string,string]=>typeof entry[1]==='string'));}}
+      ref={form=>{formRef.current=form;if(saved&&form&&!initialFields.current)initialFields.current=new Map(Array.from(new FormData(form).entries()).filter((entry):entry is [string,string]=>typeof entry[1]==='string'));}}
+      onClickCapture={formChanged}
+      onKeyUpCapture={formChanged}
       onSubmit={event=>{
         if(pagePending||postingPending){event.preventDefault();return;}
         // Every path that ends without preventDefault must go through here: with no `action` on a page form,
@@ -812,6 +843,7 @@ export function MovementNewEvent({
         }
       }}
       onChangeCapture={event=>{
+        formChanged();
         const target: EventTarget = event.target;
         if(target instanceof HTMLInputElement&&['tenderResignationDate','resignationEffectiveDate','resignationDate','endDate','lastWorkingDate'].includes(target.name))setLifecycleTargets(previous=>({...previous,[target.name]:target.value}));
         if (!saved) return;
@@ -1063,6 +1095,17 @@ export function MovementNewEvent({
         </fieldset>
       ))}
 
+      {recordOnlyShown && (
+        <label data-testid="movement-record-only"
+          className="mx-4 mt-4 flex items-start gap-3 rounded-md border border-primary/40 bg-primary/5 px-3 py-2.5 text-sm">
+          <input type="checkbox" name="recordOnly" value="1" className="mt-0.5 h-4 w-4 accent-primary"
+            checked={recordOnlyTicked} onChange={(event) => setRecordOnlyTicked(event.target.checked)} />
+          <span>
+            <span className="font-medium text-foreground">{t('form.recordOnly')}</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">{t('form.recordOnlyHint')}</span>
+          </span>
+        </label>
+      )}
       <div className="flex items-center justify-end gap-2 border-t border-border p-4">
         <a href={cancelHref} className={btnGhost}>
           {t('form.cancel')}
@@ -1081,7 +1124,7 @@ export function MovementNewEvent({
             {t('form.save')}
           </ConfirmSubmit>
         ) : (
-          <ActionButton actionKind="saving" className={btnPrimary}>{edit ? t('form.saveCorrection') : t('form.save')}</ActionButton>
+          <ActionButton actionKind="saving" className={btnPrimary} disabled={recordOnlyShown && !recordOnlyTicked}>{edit ? t('form.saveCorrection') : t('form.save')}</ActionButton>
         )}
       </div>
     </form>

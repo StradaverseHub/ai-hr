@@ -1872,7 +1872,7 @@
           "beforeChanges": "Trước thay đổi",
           "afterChanges": "Sau thay đổi",
           "field": "Trường",
-          "firstRecord": "Bản ghi đầu tiên",
+          "initialDetails": "Thông tin ban đầu",
           "backToHistory": "Quay lại lịch sử",
           "recordedBy": "Người ghi nhận",
           "recordedAt": "Thời điểm ghi nhận",
@@ -1911,7 +1911,7 @@
           "resignationEffectiveDate": "Ngày từ chức"
         },
         "eventType": {
-          "hired": "Tuyển dụng",
+          "hired": "Tuyển dụng lần đầu",
           "transfer": "Thuyên chuyển",
           "entityTransfer": "Điều chuyển pháp nhân",
           "promotion": "Thăng chức",
@@ -2000,7 +2000,9 @@
           "documentRequired": "Tài liệu hỗ trợ (bắt buộc khi trường này thay đổi)",
           "recordHistory": "Ghi lịch sử: nhập những gì nhân viên có trước ngày hiệu lực. Hồ sơ từ ngày hiệu lực trở đi không thay đổi.",
           "recordHistoryHint": "Chỉ chọn những gì khác trước ngày hiệu lực; để trống phần còn lại. Giai đoạn trước đó, đến ngày gia nhập, sẽ nhận các giá trị này.",
-          "historyUnchanged": "Không ghi nhận"
+          "historyUnchanged": "Không ghi nhận",
+          "recordOnly": "Không thay đổi thông tin việc làm. Lưu sự kiện này chỉ như một bản ghi.",
+          "recordOnlyHint": "Sự kiện xuất hiện trong Lịch sử việc làm thành một dòng riêng và không thay đổi gì khác: không thay đổi phòng ban, vị trí, lương, bảng lương hay thông tin nghỉ phép."
         },
         "edit": "Sửa",
         "delete": "Xóa",
@@ -2114,6 +2116,9 @@
         "payrollAdjustmentReview": "Kiểm tra việc điều chỉnh lương cần thiết sau khi sửa [[legalEntity.oneLower]] hoặc mức lương. Kỳ lương đã khóa và chứng từ đã phát hành không thay đổi.",
         "informationNeedsReview": "Cần xem xét bản sửa đổi",
         "historyBadge": "Lịch sử",
+        "recordOnlyBadge": "Chỉ ghi nhận",
+        "recordOnlyNoChanges": "Không có thay đổi",
+        "recordOnlyDetail": "Đã lưu chỉ như một bản ghi. Không có thông tin việc làm nào thay đổi, nên giá trị Trước và Sau giống nhau.",
         "recordChange": {
           "conflictEdit": "Sửa lần hiệu chỉnh đó",
           "conflictDelete": "Xóa lần hiệu chỉnh đó",
@@ -2137,6 +2142,8 @@
           "untaggedHint": "Bản ghi này được lưu mà không có sự kiện biến động. Sửa sẽ sửa các giá trị kể từ Ngày hiệu lực của nó.",
           "editHint": "Sửa thay đổi lần hiệu chỉnh này từ Ngày hiệu lực của nó; danh sách vẫn giữ một dòng. Xóa sẽ loại bỏ nó, và hồ sơ nhân viên được xác định lại từ lịch sử còn lại.",
           "earlierVersions": "Các phiên bản trước",
+          "correctedValues": "Giá trị đã sửa",
+          "showBefore": "Hiện giá trị trước lần sửa này",
           "deletedBadge": "Đã xóa",
           "deletedBy": "Đã xóa bởi {name} vào {date} · {reason}",
           "deletedOn": "Đã xóa vào {date} · {reason}",
@@ -2784,6 +2791,7 @@
           "preview_stale_revalidate": "Nhân viên, lựa chọn hoặc dữ liệu tham chiếu đã đổi. Hãy kiểm tra lại chuỗi đã chọn.",
           "movement_import_timeout": "Kiểm tra vượt thời gian cho phép. Hãy chia tệp và thử lại.",
           "movement_has_no_changes": "Sự kiện này không thay đổi nhân viên.",
+          "movement_record_only": "Không có thay đổi - sẽ chỉ được ghi nhận.",
           "event_before_hire": "Ngày này trước Ngày gia nhập tập đoàn của nhân viên (%date%). Nếu nhân viên gia nhập sớm hơn, hãy sửa Ngày gia nhập tập đoàn trước (dòng Sửa ngày gia nhập tập đoàn trong tệp này cũng được tính), hoặc dùng ngày muộn hơn.",
           "event_after_exit": "Sự kiện thông thường không được sau ngày kết thúc việc làm đã ghi.",
           "same_date_conflicting_changes": "Hai sự kiện đã chọn thay đổi cùng trường vào cùng ngày. Hãy giải quyết xung đột trước.",

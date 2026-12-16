@@ -242,4 +242,14 @@ describe('e6a144d4 — the event-type caption, shared by the screen and the file
   it('humanizes an unknown/future kind rather than printing a raw key', () => {
     expect(movementKindLabel('someFutureKind', null, t)).toBe('Some Future Kind');
   });
+
+  // Board ba3d0460 — the file reads like the screen: First Hired for the first employment, Rehired for a later one.
+  it('prints First Hired on the first employment and Rehired on a rehired period\'s first row', () => {
+    const [first, rehired] = movementExportRows(
+      [row({ kind: 'hired' }), row({ kind: 'hired', rehiredPeriod: true })],
+      { t, kindLabel },
+    );
+    expect(first![0]).toBe('First Hired');
+    expect(rehired![0]).toBe('Rehired');
+  });
 });

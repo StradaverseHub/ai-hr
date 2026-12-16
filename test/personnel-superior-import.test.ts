@@ -20,12 +20,17 @@ const preview=(text:string)=>previewMovementImport(adminCtx(b),{companyId:b.comp
 const commit=(csv:string,value:MovementImportPreview)=>commitMovementImport(adminCtx(b),{companyId:b.companyId,csv,selection:value.selection,inputHash:value.inputHash,fingerprints:Object.fromEntries(value.employees.filter(row=>row.fingerprint).map(row=>[row.employeeCode,row.fingerprint!])),acknowledgeExcluded:true});
 beforeAll(migrateTestDb);beforeEach(async()=>{await resetDb();b=await seedBase();});afterAll(closeAll);
 describe('Movement Direct Superior uses the canonical dated edge',()=>{
- it('refuses an unchanged manager without changing edge identity, dates or reporting events',async()=>{
+ // Board ba3d0460 — an unchanged manager is no longer refused: Check file shows the row as a record only, and the
+ // commit saves that line alone, without changing edge identity, dates or reporting events.
+ it('records an unchanged manager as a record only without changing edge identity, dates or reporting events',async()=>{
   const employee=await hire('NOP001'),manager=await hire('NOP002'),ctx=adminCtx(b);
   await setReportingLine(ctx,{subordinateEmploymentId:employee.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:dateOffset(-10)});
   const before=await lines(employee.employmentId),audit=await events(employee.employmentId),text=file('NOP001','NOP002');
-  const value=await preview(text);expect(value.valid).toBe(0);expect(value.employees[0].rows[0].status).toBe('invalid');
-  expect((await commit(text,value)).imported).toBe(0);expect(await lines(employee.employmentId)).toEqual(before);expect(await events(employee.employmentId)).toEqual(audit);
+  const value=await preview(text);expect(value.valid).toBe(1);expect(value.employees[0].rows[0].warnings).toContain('movement_record_only');
+  expect((await commit(text,value)).imported).toBe(1);expect(await lines(employee.employmentId)).toEqual(before);expect(await events(employee.employmentId)).toEqual(audit);
+  expect((await movementHistory(ctx,employee.employmentId)).find(row=>row.kind==='reportingLineChange')).toMatchObject({recordOnly:true,status:'applied'});
+  // The same file again is refused rather than adding a second identical line.
+  expect((await preview(text)).valid).toBe(0);
  });
  it('changes a genuine manager via the canonical owner exactly once; a fresh retry is a no-op refusal',async()=>{
   const employee=await hire('NOP011'),first=await hire('NOP012'),second=await hire('NOP013'),ctx=adminCtx(b);

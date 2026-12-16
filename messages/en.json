@@ -1872,7 +1872,7 @@
           "beforeChanges": "Before Changes",
           "afterChanges": "After Changes",
           "field": "Field",
-          "firstRecord": "First record",
+          "initialDetails": "Initial details",
           "backToHistory": "Back to history",
           "recordedBy": "Recorded by",
           "recordedAt": "Recorded at",
@@ -1911,7 +1911,7 @@
           "resignationEffectiveDate": "Resignation Date"
         },
         "eventType": {
-          "hired": "Hired",
+          "hired": "First Hired",
           "transfer": "Transfer",
           "entityTransfer": "Entity Transfer",
           "promotion": "Promotion",
@@ -2000,7 +2000,9 @@
           "documentRequired": "Supporting document (required when this changes)",
           "recordHistory": "Record history: enter what the employee had before the effective date. The record from the effective date onward does not change.",
           "recordHistoryHint": "Choose only what was different before the effective date; leave the rest blank. The earlier period, back to the join date, takes these values.",
-          "historyUnchanged": "Not recorded"
+          "historyUnchanged": "Not recorded",
+          "recordOnly": "No employment details change. Save this event as a record only.",
+          "recordOnlyHint": "It appears in Employment History as its own line and changes nothing else: no department, position, salary, payroll or leave details."
         },
         "edit": "Edit",
         "delete": "Delete",
@@ -2114,6 +2116,9 @@
         "payrollAdjustmentReview": "Review any payroll adjustment needed for the corrected [[legalEntity.oneLower]] or salary. Closed payroll and issued documents are unchanged.",
         "informationNeedsReview": "Correction needs review",
         "historyBadge": "History",
+        "recordOnlyBadge": "Record only",
+        "recordOnlyNoChanges": "No changes",
+        "recordOnlyDetail": "Saved as a record only. No employment details changed, so the Before and After values are the same.",
         "recordChange": {
           "conflictEdit": "Edit that correction",
           "conflictDelete": "Delete that correction",
@@ -2137,6 +2142,8 @@
           "untaggedHint": "This record was saved without a movement event. Correct corrects its values from its Effective Date.",
           "editHint": "Edit changes this correction from its Effective Date; the list keeps one line. Delete removes it, and the employee’s record is worked out again from the remaining history.",
           "earlierVersions": "Earlier versions",
+          "correctedValues": "Corrected values",
+          "showBefore": "Show values before this correction",
           "deletedBadge": "Deleted",
           "deletedBy": "Deleted by {name} on {date} · {reason}",
           "deletedOn": "Deleted on {date} · {reason}",
@@ -2784,6 +2791,7 @@
           "preview_stale_revalidate": "The employee, selection or reference data changed. Check the selected sequence again.",
           "movement_import_timeout": "The check exceeded its time limit. Split the file and retry.",
           "movement_has_no_changes": "This event would not change the employee.",
+          "movement_record_only": "No change - will be recorded only.",
           "event_before_hire": "This date is before the employee’s Group Join Date (%date%). If the employee joined earlier, correct the Group Join Date first (a Group Join Date Correction row in this file counts), or use a later date.",
           "event_after_exit": "An ordinary event cannot follow the recorded employment end.",
           "same_date_conflicting_changes": "Two selected events change the same field on the same date. Resolve the conflict first.",

@@ -16,6 +16,14 @@ Use the relevant dated change action for salary and assignment changes. Check th
 
 Use the movement or termination workflow for employment changes. A resignation request, an offboarding checklist, an employment end date and account access are separate records; completing one is not proof that the others are complete.
 
+### Employment History
+
+Open the employee's profile, then **Movement**, to review Employment History. The employee's first event is **First Hired**; its detail shows one **Initial details** column with the starting record. A returning employee's new period starts with **Rehired** instead.
+
+To record an event in which nothing about the job changes, such as a yearly review, choose **New Event**, select the event type and Effective Date, and leave every After value as it is. A box appears above Save: tick **No employment details change. Save this event as a record only.** Save stays unavailable until you tick it. The event is listed with a **Record only** badge and changes no department, position, salary, payroll, leave or payment details. Required fields, permissions and Effective Date rules still apply, and you can edit or roll back the event like any other. Entity Transfer and Contract Renewal always need a change. In the Movement import, a row that matches the employee's current details is shown in Check file as **No change - will be recorded only**; untick that employee before confirming if it was a mistake.
+
+Opening an **Information corrected** line, or a Group Join Date Correction, shows the **Corrected values** first, with the Effective Date, the reason and who recorded it. Choose **Show values before this correction** to see what was there before. The earlier values remain in the audit history.
+
 ## Malaysian tax and payroll details
 
 Review tax circumstances, dependants and the employee's employment-specific statutory selections. Use the structured TP1, TP3 and zakat screens where appropriate. Prior-employer TP3 figures and imported payroll history are different inputs; do not enter the same earnings in both without reviewing the migration treatment. Use payroll's calculation detail to verify the resulting treatment.

@@ -1872,7 +1872,7 @@
           "beforeChanges": "变更前",
           "afterChanges": "变更后",
           "field": "字段",
-          "firstRecord": "首条记录",
+          "initialDetails": "初始资料",
           "backToHistory": "返回历史",
           "recordedBy": "记录人",
           "recordedAt": "记录时间",
@@ -1911,7 +1911,7 @@
           "resignationEffectiveDate": "离职日期"
         },
         "eventType": {
-          "hired": "入职",
+          "hired": "首次入职",
           "transfer": "调动",
           "entityTransfer": "法人实体调动",
           "promotion": "晋升",
@@ -2000,7 +2000,9 @@
           "documentRequired": "证明文件（更改此项时必需）",
           "recordHistory": "记录历史：填写员工在生效日期之前的情况。生效日期起的记录不变。",
           "recordHistoryHint": "只选择生效日期之前不同的项目，其余留空。之前的期间（直至入职日期）将采用这些值。",
-          "historyUnchanged": "不记录"
+          "historyUnchanged": "不记录",
+          "recordOnly": "雇佣资料没有变更。将此事件仅作为记录保存。",
+          "recordOnlyHint": "它在雇佣历史中显示为单独一行，不会更改其他任何内容：部门、职位、薪资、薪资计算和休假资料都不变。"
         },
         "edit": "编辑",
         "delete": "删除",
@@ -2114,6 +2116,9 @@
         "payrollAdjustmentReview": "请核对更正[[legalEntity.oneLower]]或薪资后是否需要工资调整。已结算工资及已发出的文件保持不变。",
         "informationNeedsReview": "更正需要审核",
         "historyBadge": "历史",
+        "recordOnlyBadge": "仅记录",
+        "recordOnlyNoChanges": "无变更",
+        "recordOnlyDetail": "已仅作为记录保存。雇佣资料没有变更，因此变更前与变更后的值相同。",
         "recordChange": {
           "conflictEdit": "编辑该更正",
           "conflictDelete": "删除该更正",
@@ -2137,6 +2142,8 @@
           "untaggedHint": "此记录保存时没有异动事件。“更正”会从其生效日期起更正其值。",
           "editHint": "编辑会从生效日期起修改此更正；列表仍只保留一行。删除会移除此更正，员工记录将根据剩余历史重新得出。",
           "earlierVersions": "较早版本",
+          "correctedValues": "更正后的值",
+          "showBefore": "显示此次更正前的值",
           "deletedBadge": "已删除",
           "deletedBy": "由 {name} 于 {date} 删除 · {reason}",
           "deletedOn": "于 {date} 删除 · {reason}",
@@ -2784,6 +2791,7 @@
           "preview_stale_revalidate": "员工、选择或参考资料已变更，请重新检查所选顺序。",
           "movement_import_timeout": "检查超时，请分拆文件后重试。",
           "movement_has_no_changes": "此事件不会更改员工资料。",
+          "movement_record_only": "无变更 - 将仅作为记录保存。",
           "event_before_hire": "此日期早于员工的集团入职日期（%date%）。如果员工更早入职，请先更正集团入职日期（本文件中的集团入职日期更正行同样有效），或使用较晚的日期。",
           "event_after_exit": "普通事件不能晚于已记录的雇佣结束日期。",
           "same_date_conflicting_changes": "两个所选事件在同一天更改同一字段，请先解决冲突。",
