@@ -97,6 +97,16 @@ export default defineConfig({
     name: 'browser',
     include: ['test/**/*.browser.test.tsx'],
     setupFiles: ['./test/browser-setup.ts'],
+    /**
+     * FIREFOX RUNS ONE TEST FILE AT A TIME. Vitest gives each parallel worker its own page. Playwright's Firefox
+     * puts every page in its own window and raises that window before each mouse event it sends (Juggler's
+     * `activateAndRun`). Raising one window lowers the others, and lowering a window blurs whatever is focused in
+     * it. So a click in one test file closed an open list in another: a Combobox or the Personnel search closes
+     * when focus leaves it, as a native select does (approved-payroll-display, choice-list-save-bar and
+     * personnel-search-dropdown-topmost all failed this way, in Firefox only). Chromium and WebKit keep every page
+     * focused and still run files in parallel. CI names the engine in AIHR_BROWSER_ENGINE (.github/ci/run-unit.mjs).
+     */
+    fileParallelism: process.env.AIHR_BROWSER_ENGINE !== 'firefox',
     browser: {
       enabled: true,
       provider: playwright(),
