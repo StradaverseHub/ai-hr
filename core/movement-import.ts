@@ -14,7 +14,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {appendEvent,actorOf} from '../db/events';
 import {EMPLOYMENT_TEST_RECORD_EVENT,lockMovementImportReferenceAdmissionTx} from './movement-import-admission';
 import {movementImportRulesTx,recheckMovementManagerEvidenceTx,type MovementManagerEvidence} from './movement-import-rules';
-import {and,asc,eq,gt,inArray,isNull,lte,ne,or,sql} from 'drizzle-orm';
+import {and,asc,eq,getTableName,gt,inArray,isNull,lte,ne,or,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {assignment,businessUnit,company,compensation,department,domainEvent,employment,jobGrade,location,person,position,profileOption,reportingLine,terminationReason} from '../db/schema';
 import {isAdmin} from '../lib/authz-model';
@@ -113,7 +113,9 @@ type CompanyCatalogRows=Awaited<ReturnType<typeof companyCatalogRowsTx>>;
  */
 async function templateCompanyRowsTx(tx:Tx,ctx:SessionContext,companyIds:string[]){
  const ids=uuidArrayParam(companyIds),limit=MOVEMENT_IMPORT_LIMITS.referenceRows;
- const assigned=(table:typeof department|typeof position|typeof businessUnit,kind:'department'|'position'|'business_unit')=>sql<string[]>`array(select lca.company_id::text from label_company_assignment lca where lca.tenant_id=${table.tenantId} and lca.label_kind=${kind} and lca.label_id=${table.id} and lca.company_id = any(${ids}) order by lca.company_id)`;
+ // Qualified by the table's own name: a single-table selection renders its columns unqualified, which inside this
+ // sub-select would bind to label_company_assignment's own columns instead of the outer label row.
+ const assigned=(table:typeof department|typeof position|typeof businessUnit,kind:'department'|'position'|'business_unit')=>{const outer=sql.identifier(getTableName(table));return sql<string[]>`array(select lca.company_id::text from label_company_assignment lca where lca.tenant_id=${outer}.tenant_id and lca.label_kind=${kind} and lca.label_id=${outer}.id and lca.company_id = any(${ids}) order by lca.company_id)`;};
  const departments=await tx.select({value:department.id,label:department.label,code:department.name,isGlobal:department.isGlobal,assigned:assigned(department,'department')}).from(department).where(and(eq(department.tenantId,ctx.tenantId),isNull(department.archivedAt),visibleLabelIdsCondition(department,'department',companyIds))).orderBy(asc(department.name),asc(department.id)).limit(limit+1);
  const positions=await tx.select({value:position.id,label:position.label,code:position.title,isGlobal:position.isGlobal,assigned:assigned(position,'position')}).from(position).where(and(eq(position.tenantId,ctx.tenantId),isNull(position.archivedAt),visibleLabelIdsCondition(position,'position',companyIds))).orderBy(asc(position.title),asc(position.id)).limit(limit+1);
  const units=await tx.select({value:businessUnit.id,label:businessUnit.label,code:businessUnit.code,name:businessUnit.name,isGlobal:businessUnit.isGlobal,assigned:assigned(businessUnit,'business_unit')}).from(businessUnit).where(and(eq(businessUnit.tenantId,ctx.tenantId),isNull(businessUnit.archivedAt),visibleLabelIdsCondition(businessUnit,'business_unit',companyIds))).orderBy(asc(businessUnit.name),asc(businessUnit.id)).limit(limit+1);
@@ -409,8 +411,8 @@ export async function movementImportCompaniesTx(tx:Tx,ctx:SessionContext):Promis
 }
 /**
  * Board 0fa3eb53 — THE one place an Employee ID alone (a version 5 "New events" row) becomes an employment's company:
- * one bounded read of the employments with these codes in the companies the actor may import movements for, under the
- * same conditions subjectTx later applies to the company and code (tenant, administered company). A code with no such
+ * one bounded read of the employments with these codes in the companies the actor may import movements for
+ * (`companyIds`, already narrowed to administered companies by movementImportCompaniesTx: no per-row access call). A code with no such
  * employment is `employee_company_unknown`; with more than one (the same code in two companies, or twice in one) it
  * is `employee_company_ambiguous` and the Correct existing events template, which names the Company ID, is the way
  * through. Kept in this single function so it can be pointed at the shared employee-code resolver (board a1412a3d)
@@ -420,7 +422,7 @@ async function employeeCodeCompaniesTx(tx:Tx,ctx:SessionContext,codes:string[],c
  const result=new Map<string,{companyId:string}|{error:'employee_company_unknown'|'employee_company_ambiguous'}>();
  if(!codes.length)return result;
  // One row per code (at most 50 codes, the file limit), whatever the number of employments behind it.
- const rows=companyIds.length?await tx.select({code:employment.employeeCode,count:sql<number>`count(*)::int`,companyId:sql<string>`min(${employment.companyId}::text)`}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),inArray(employment.employeeCode,codes),anyUuid(employment.companyId,companyIds),sql`app.is_admin_for(${employment.companyId})`)).groupBy(employment.employeeCode).limit(codes.length):[];
+ const rows=companyIds.length?await tx.select({code:employment.employeeCode,count:sql<number>`count(*)::int`,companyId:sql<string>`min(${employment.companyId}::text)`}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),inArray(employment.employeeCode,codes),anyUuid(employment.companyId,companyIds))).groupBy(employment.employeeCode).limit(codes.length):[];
  const byCode=new Map(rows.map(row=>[row.code,row]));
  for(const code of codes){
   const found=byCode.get(code);
