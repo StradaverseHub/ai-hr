@@ -12,18 +12,18 @@ vi.mock('../lib/ai/provider-privacy-request', async importActual => {
 /** Authored UNRUN. Actual app-role admission/settlement, no provider request or reported capability proof. */
 import {randomUUID} from 'node:crypto';
 import {eq,sql} from 'drizzle-orm';
-import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
-import {aiModelRun,aiProviderConfig} from '../db/schema';
+import {aiModelRun} from '../db/schema';
 import {resolveActiveAiConfig} from '../core/ai-config';
-import {encryptSecret} from '../lib/ai/crypto';
 import {generateDraft,converse} from '../lib/ai';
 import {openrouterAdapter} from '../lib/ai/providers/openrouter';
-import {readOpenRouterOptions} from '../lib/ai/providers/openrouter-configuration';
 import {hireEmployee} from '../core/org';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 let b:Base;
-beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-accounting-secret-01234567890123456789');await migrateTestDb();});beforeEach(async()=>{await resetDb();b=await seedBase();});afterAll(async()=>{await closeAll();vi.unstubAllEnvs();});
+beforeAll(migrateTestDb);beforeEach(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-accounting-secret-01234567890123456789');await resetDb();b=await seedBase();});afterEach(()=>{vi.unstubAllEnvs();});afterAll(async()=>{await closeAll();vi.unstubAllEnvs();});
+const operatorAccount=()=>stubOperatorAiAccount({provider:'openrouter',model:'fictional/model',apiKey:'fictional-accounting-key',allowedProviders:['approved-a']});
 const group=():SessionContext=>({...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]});
 async function admit(provider='openrouter'){return withTenant(group(),async tx=>{const [row]=await tx.execute<{run_id:string;allowed:boolean}>(sql`select * from app.ai_admit('hr_assistant','draft',${provider},'fictional/model',100,false)`);expect(row.allowed).toBe(true);return row.run_id;});}
 const snapshot=async(id:string)=>(await owner.db.select().from(aiModelRun).where(eq(aiModelRun.id,id)))[0];
@@ -37,8 +37,8 @@ describe('atomic actual model-run accounting settlement',()=>{
  it('rolls canonical settlement and all observation fields back together on an outer transaction failure, then permits one retry',async()=>{const id=await admit(),before=await snapshot(id);await expect(withTenant(group(),async tx=>{await settle(tx,id,{tokens:13,status:'reported',input:8,output:3,cached:2,cost:0.125,elapsed:2});throw Error('owned accounting rollback');})).rejects.toThrow('owned accounting rollback');expect(await snapshot(id)).toEqual(before);await withTenant(group(),tx=>settle(tx,id,{tokens:13,status:'reported',input:8,output:3,cached:2,cost:0.125,elapsed:2}));expect((await snapshot(id)).state).toBe('completed');});
  it('adds no direct app-role write privilege and enforces NULL/status constraints for storage owner fixtures',async()=>{const id=await admit(),before=await snapshot(id);await expect(withTenant(group(),tx=>tx.update(aiModelRun).set({openrouterAccountCostCredits:'123'}).where(eq(aiModelRun.id,id)))).rejects.toThrow();expect(await snapshot(id)).toEqual(before);await expect(owner.db.update(aiModelRun).set({openrouterAccountCostCredits:'123',providerObservationStatus:null}).where(eq(aiModelRun.id,id))).rejects.toThrow();expect(await snapshot(id)).toEqual(before);});
  it.each(['completed','charged-failure','unreported-failure'] as const)('wires trusted adapter observation through actual gateway admission and atomic %s settlement',async kind=>{
-  // Fictional owner-only stored configuration fixture, not a live key or readiness/activation proof.
-  await owner.db.insert(aiProviderConfig).values({tenantId:b.tenantId,provider:'openrouter',model:'fictional/model',providerOptions:readOpenRouterOptions({version:1,routing:{allowedProviders:['approved-a']}}) as unknown as Record<string,unknown>,apiKeyCiphertext:encryptSecret('fictional-accounting-key',b.tenantId),keyLast4:'-key',isActive:true});
+  // AI-native S8: a fictional operator account (server configuration), not a live key or a stored company key.
+  operatorAccount();
   const current=await withTenant(group(),tx=>resolveActiveAiConfig(tx,group(),'pay_rule_draft'));expect(current).not.toBeNull();const caller=vi.fn(),adapter=vi.spyOn(openrouterAdapter,'generate').mockImplementation(async(_cfg,args)=>{
    if(kind==='unreported-failure')throw Error('fictional interruption before terminal response');
    const usage={inputTokens:8,outputTokens:3,cachedInputTokens:2};args.onUsage?.(usage);args.onUsage?.(usage);
@@ -50,7 +50,7 @@ describe('atomic actual model-run accounting settlement',()=>{
  });
 
  it('attaches a trusted conversation observation after strict input capture, never accepts a caller-supplied observation',async()=>{
-  await owner.db.insert(aiProviderConfig).values({tenantId:b.tenantId,provider:'openrouter',model:'fictional/model',providerOptions:readOpenRouterOptions({version:1,routing:{allowedProviders:['approved-a']}}) as unknown as Record<string,unknown>,apiKeyCiphertext:encryptSecret('fictional-accounting-key',b.tenantId),keyLast4:'-key',isActive:true});const current=await withTenant(group(),tx=>resolveActiveAiConfig(tx,group(),'pay_rule_draft'));const caller=vi.fn();const adapter=vi.spyOn(openrouterAdapter,'converse').mockImplementation(async(_cfg,args)=>{args.onObservation?.({version:1,provider:'openrouter',accountCostUnit:'openrouter_account_credits',usage:{inputTokens:8,outputTokens:3,cachedInputTokens:2},accountCostCredits:0.25,elapsedMs:4});return{text:'Fictional conversation',toolCalls:[],stop:'end',usage:{inputTokens:8,outputTokens:3,cachedInputTokens:2},usageReported:true};});
+  operatorAccount();const current=await withTenant(group(),tx=>resolveActiveAiConfig(tx,group(),'pay_rule_draft'));const caller=vi.fn();const adapter=vi.spyOn(openrouterAdapter,'converse').mockImplementation(async(_cfg,args)=>{args.onObservation?.({version:1,provider:'openrouter',accountCostUnit:'openrouter_account_credits',usage:{inputTokens:8,outputTokens:3,cachedInputTokens:2},accountCostCredits:0.25,elapsedMs:4});return{text:'Fictional conversation',toolCalls:[],stop:'end',usage:{inputTokens:8,outputTokens:3,cachedInputTokens:2},usageReported:true};});
   try{await expect(converse(current!,{system:['Synthetic instruction'],turns:[{role:'user',content:'Synthetic text'}],tools:[],onObservation:caller})).rejects.toThrow();expect(adapter).not.toHaveBeenCalled();await expect(converse(current!,{system:['Synthetic instruction'],turns:[{role:'user',content:'Synthetic text'}],tools:[]})).resolves.toMatchObject({text:'Fictional conversation'});}finally{adapter.mockRestore();}expect(caller).not.toHaveBeenCalled();const rows=await owner.db.select().from(aiModelRun).where(eq(aiModelRun.tenantId,b.tenantId));expect(rows).toHaveLength(1);expect(rows[0]).toMatchObject({operation:'conversation',state:'completed',actualTokens:13,reportedInputTokens:8,reportedOutputTokens:3,reportedCachedInputTokens:2,openrouterAccountCostCredits:'0.25',observedRoundTripMs:4,providerObservationStatus:'reported'});
  });
 

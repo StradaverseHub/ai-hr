@@ -5,7 +5,7 @@ import {afterAll,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {AiControlError,setAiFeature,setAiFeatureCap} from '../core/ai-management';
-import {saveAiProviderConfig,setActiveProvider,getAiConfigView} from '../core/ai-config';
+import {saveAiProviderConfig,setActiveProvider} from '../core/ai-config';
 import {adminCtx,closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 let base:Base;
 beforeAll(migrateTestDb);beforeEach(async()=>{await resetDb();base=await seedBase();});afterAll(closeAll);
@@ -68,8 +68,9 @@ it('keeps company HR administrators out of provider changes and feature caps',as
  const [user]=await owner.db.insert(schema.appUser).values({tenantId:base.tenantId,workosUserId:'fixture-company-hr-'+randomUUID(),personId:null}).returning();
  await owner.db.insert(schema.roleAssignment).values({tenantId:base.tenantId,appUserId:user.id,companyId:base.companyId,role:'hr_admin'});
  const hr={...adminCtx(base),userId:user.id,grants:[{role:'hr_admin',companyId:base.companyId}]} as SessionContext;
- await expect(saveAiProviderConfig(hr,{provider:'openai',model:'gpt-5.5',apiKey:'fixture-hr-key'})).rejects.toThrow();
- await expect(setActiveProvider(hr,{provider:'anthropic'})).rejects.toThrow();
+ // AI-native S8: a company key is refused for every administrator; the account is AI HR's.
+ await expect(saveAiProviderConfig(hr,{provider:'openai',model:'gpt-5.5',apiKey:'fixture-hr-key'})).rejects.toMatchObject({reason:'operator_account'});
+ await expect(setActiveProvider(hr,{provider:'anthropic'})).rejects.toMatchObject({reason:'operator_account'});
  await expect(setAiFeatureCap(hr,{feature:'pay_rule_draft',dailyRequests:1,monthlyTokens:null})).rejects.toBeInstanceOf(AiControlError);
  expect(await owner.db.select().from(schema.aiControlPolicy).where(eq(schema.aiControlPolicy.tenantId,base.tenantId))).toEqual([]);
  expect(await owner.db.select().from(schema.aiProviderConfig).where(eq(schema.aiProviderConfig.tenantId,base.tenantId))).toEqual([]);

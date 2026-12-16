@@ -9,8 +9,19 @@
 import {provenanceField} from './entities-explain';
 import type {DisclosureClass,FieldType,SemanticEntity,SemanticField,SemanticRead} from './types';
 
-const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<SemanticField,'values'|'of'>>={}):SemanticField=>({name,type,disclosure,meaning,...extra});
+const f=(name:string,type:FieldType,disclosure:DisclosureClass,meaning:string,extra:Partial<Pick<SemanticField,'values'|'of'|'screen'>>={}):SemanticField=>({name,type,disclosure,meaning,...extra});
 const freeze=<T>(value:T):T=>{if(value&&typeof value==='object'){for(const child of Object.values(value))freeze(child);Object.freeze(value);}return value;};
+
+/** AI-native S6b part B review (blocker 1): the context tools have no entity (their product vocabulary passes, swept for
+ * identifiers), but two of them return type names, and these paths are screened as type names in the harness disclosure
+ * step exactly like a field marked `screen`. `[]` is any list index. A path a context tool adds that names a type must be
+ * listed here (test/harness-type-name-catalogue.test.ts pins the paths against the owners; test/harness-type-marks.test.ts
+ * discloses both tools over a marked fictional type). */
+export const CONTEXT_TYPE_NAME_PATHS:Readonly<Record<string,readonly string[]>>=freeze({
+ // core/product-context/company-setup.ts: every active leave type's code and name.
+ company_setup:['leaveTypes[].code','leaveTypes[].name'],
+ // core/product-context/module-readiness.ts: each leave type's entitlement health, by name.
+ setup_readiness:['modules.leave.types[].name']});
 
 /** From an empty company to the first payroll, in the order an administrator works through them. */
 export const SETUP_STAGES=['company_payroll_setup','employee_records','employee_logins','leave_setup','attendance_setup','onboarding_setup','letters_setup','claims_setup','first_payroll'] as const;
@@ -28,7 +39,7 @@ export const SETUP_ENTITIES:readonly SemanticEntity[]=freeze([
    f('next','object','full','The first stage still to do, and its page.',{of:[stage,status,f('page','label','full','Where to fix it.')]}),
    f('stages','list','full','Every stage in order.',{of:[stage,status,f('page','label','full','Where the stage is set up.'),
     f('blockers','list','minimum','What holds the stage back.',{of:[f('check','label','full','The owner\'s check or finding key.'),f('severity','enum','full','Blocks the stage, or a warning.',{values:['blocker','warning']}),
-     f('subject','label','minimum','A configuration name (a leave type, a stage), never a person.'),f('count','integer','bands','How many records are affected, when the owner counts them.'),
+     f('subject','label','minimum','A configuration name (a leave type, a year or a stage), never a person. Screened as a type name: anything the turn\'s marks do not release, a year or a stage included, leaves as a placeholder.',{screen:'sensitive_label'}),f('count','integer','bands','How many records are affected, when the owner counts them.'),
      f('page','label','full','Where to fix it.')]})]}),
    f('gaps','list','full','Setup areas no readiness owner checks yet.',{of:[f('area','label','full','The area.'),f('note','label','full','What is missing.')]}),
    provenanceField]},

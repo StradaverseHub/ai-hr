@@ -671,6 +671,9 @@
       "mandates": "{total} 项委托任务中有 {active} 项有效",
       "on": "开",
       "off": "关",
+      "chatHeld": "AI HR 尚未开启聊天",
+      "chatHeldOn": "您的开关已开启，但 AI HR 尚未为此安装开启 AI 中心聊天，因此聊天不会运行。AI HR 开启聊天后即会开始。",
+      "chatHeldOff": "AI HR 尚未为此安装开启 AI 中心聊天。您开启开关后，将在 AI HR 开启聊天时生效。",
       "stopped": "已被[[legalEntity.oneLower]]总停开关停止",
       "unattributed": "已开启，但未归属于任何管理员，因此不会运行",
       "stopPending": "暂时无法检查[[legalEntity.oneLower]]总停开关",
@@ -753,7 +756,6 @@
       "switchInvalid": "此开关无法在这里更改。",
       "switchRefused": "只有集团管理员可以更改此开关。",
       "switchModuleOff": "此代理所属的模块未启用。",
-      "conversationAttest": "当前直连的服务商账户（Anthropic、OpenAI 或 Google）不保留数据且不用于训练。使用 OpenRouter 时无需确认。",
       "switchAttestation": "此确认仅在启用直连服务商（Anthropic、OpenAI 或 Google）时适用。"
     },
     "recommendation": {
@@ -971,7 +973,8 @@
         "hr_approval_required": "发送给人事部；人事部批准后才会更改",
         "hr_verification_required": "人事部核实新的银行资料后才会使用",
         "attendance_decision_if_checks_pass": "若检查仍通过，则记录在您的审批层级",
-        "letter_requested_hr_prepares": "已发送给人力资源部，由其准备并签发信函"
+        "letter_requested_hr_prepares": "已发送给人力资源部，由其准备并签发信函",
+        "decision_if_confirmed": "确认后即记录"
       },
       "reads": {
         "my_leave_balances": "您的假期余额",
@@ -1002,15 +1005,84 @@
       "errors": {
         "invalid_question": "请提出不超过 2,000 个字符的问题。",
         "continuation_invalid": "此对话无法继续。请开始新的对话。",
-        "not_configured": "贵[[legalEntity.oneLower]]尚未设置 AI 服务商。请联系管理员。",
-        "provider_not_compliant": "贵[[legalEntity.oneLower]]的 AI 服务商未设置为不保留数据且不用于训练，因此 AI 中心无法回答。请联系管理员。",
+        "not_configured": "AI 暂时不可用。AI HR 尚未为此安装完成 AI 服务设置。",
+        "provider_not_compliant": "AI HR 尚未为此安装开启 AI 中心聊天。",
         "budget_daily": "您已达到今天的提问上限。请明天再试。",
         "budget_monthly": "贵[[legalEntity.oneLower]]已达到本月的 AI 上限。",
         "ai_control": "目前您或贵[[legalEntity.oneLower]]的 AI 已暂停或受限。",
         "protected_input": "此问题无法安全发送。请换一种方式提问。",
         "provider_error": "AI 中心暂时无法回答。请重试。"
       },
-      "letterRequestTitle": "{letterType}申请"
+      "letterRequestTitle": "{letterType}申请",
+      "privacy": {
+        "strict": "“不向 AI 发送任何名称”已开启，因此本次回答没有向 AI 发送任何名称：人员姓名以及休假、报销和薪资项目类型的名称均已替换为占位符。此处显示的名称仅在本屏幕上填回。",
+        "unavailable": "无法检查隐私设置，因此本次回答没有向 AI 发送任何名称：人员姓名以及休假、报销和薪资项目类型的名称均已替换为占位符。此处显示的名称仅在本屏幕上填回。"
+      },
+      "stream": {
+        "progress": {
+          "reading": "正在阅读您的问题",
+          "looking_up": "正在查找记录",
+          "checking": "正在查看指南",
+          "preparing": "正在准备申请",
+          "writing": "正在撰写回答"
+        },
+        "retracted": "正在重新检查回答…",
+        "interrupted": "连接已中断。请再问一次。"
+      },
+      "change": {
+        "titles": {
+          "leave": "休假",
+          "apply": "{leaveType}，{dates}",
+          "withdraw": "撤回{leaveType}，{dates}",
+          "giveBack": "退还{leaveType}，{dates}",
+          "decide": "审批：{leaveType}，{dates}"
+        },
+        "balanceAfter": "之后余额：{count, plural, other {# 天}}",
+        "balanceNow": "当前余额：{count, plural, other {# 天}}",
+        "othersAway": "{count, plural, =0 {当时没有其他人休假} other {当时另有 # 人休假}}",
+        "giveBackDays": "{count, plural, other {退还 # 天}}",
+        "confirm": {
+          "apply": "确认并提交",
+          "withdraw": "确认并撤回",
+          "giveBack": "确认并发送",
+          "decide": "确认决定"
+        },
+        "confirming": "正在检查并保存…",
+        "openPage": "打开其页面",
+        "reasonLabel": "原因（可选）",
+        "remarkLabel": "给审批人的备注（必填）",
+        "decisionLegend": "您的决定",
+        "approve": "批准",
+        "reject": "拒绝",
+        "rejectReasonLabel": "您拒绝的原因（必填）",
+        "confirmOnValue": "就在这里，当您按下“确认”时。所有内容都会先重新检查；如有任何变化，则不会作出更改。",
+        "pageOnly": {
+          "apply": "已为您填好请假表单。请在那里检查并提交。",
+          "giveBack": "此假期类型会立即退还日期，请在休假页面上操作。",
+          "decide": "请在审批页面上审批此申请。",
+          "other": "请在其页面上操作。"
+        },
+        "done": {
+          "leaveSubmitted": "已提交审批，尚未批准。",
+          "leaveWithdrawn": "已撤回。该申请已取消。",
+          "cancellationRequested": "已提交审批。获批前这些日期仍保留。",
+          "decisionRecorded": "您的批准已记录。",
+          "decisionRejected": "已拒绝，并附上您的理由。您的决定已记录。"
+        },
+        "refused": {
+          "expired": "此卡片已过期。请重新提问以获取新卡片。",
+          "invalid": "此卡片已无法使用。请重新提问以获取新卡片。",
+          "access": "此卡片与您当前的权限不再相符。请重新提问以获取新卡片。",
+          "retired": "此卡片已被使用或关闭。请在其页面上查看该申请。",
+          "changed": "此卡片准备后情况已有变化，因此未保存任何内容。请重新提问以获取新卡片。",
+          "aiStopped": "AI 中心目前已暂停或受限，因此未保存任何内容。请改用页面操作。",
+          "ownerRefused": "休假规则目前不允许此操作，因此未保存任何内容。请在其页面上查看。",
+          "busy": "相关更改正在保存中。请稍后再试。",
+          "reasonRequired": "请输入您拒绝的原因。",
+          "decisionRequired": "请选择“批准”或“拒绝”。",
+          "unavailable": "目前无法检查。请稍后再试。"
+        }
+      }
     },
     "autonomy": {
       "levels": {
@@ -2360,7 +2432,14 @@
       "parentHelp": "允许功能并不授予访问权限。全部停止、上级开关、[[legalEntity.oneLower]]范围、权限和限额仍然适用。此处不能关闭必要服务。",
       "jobsTitle": "定期工作类型",
       "jobsHelp": "启用一种定期工作。运行前仍须由用户授予有效的委托。",
-      "saveFailed": "无法保存更改。请刷新当前设置后重试。"
+      "saveFailed": "无法保存更改。请刷新当前设置后重试。",
+      "strictTitle": "不向 AI 发送任何名称",
+      "strictOn": "已开启。不会向 AI 发送任何名称：既不发送人员姓名，也不发送休假类型、报销类型或薪资项目的名称。名称被隐藏时，聊天会告知用户。",
+      "strictOff": "已关闭。名称按常规数据规则处理，已标记为不向 AI 透露名称的休假、报销或薪资项目类型仍会被隐藏。",
+      "strictHelp": "按[[legalEntity.oneLower]]分别设置。在已开启该设置的[[legalEntity.oneLower]]中进行的对话不会发送任何名称；可以显示此类[[legalEntity.oneLower]]人员的管理员对话也不会发送。AI 仍可提供帮助，但会以笼统的方式提及人员和类型。",
+      "strictNoCompanies": "没有可设置的在用[[legalEntity.otherLower]]。",
+      "strictTurnOn": "开启",
+      "strictTurnOff": "关闭"
     }
   },
   "today": {

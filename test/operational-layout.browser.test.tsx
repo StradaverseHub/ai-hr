@@ -4,7 +4,11 @@ import {NextIntlClientProvider} from 'next-intl';
 import {enWithAiCentre as en} from './helpers/ai-centre-messages';
 vi.mock('next/navigation',()=>({usePathname:()=>'/admin/settings/system-labels',useSearchParams:()=>new URLSearchParams(),useRouter:()=>({push:vi.fn(),replace:vi.fn(),refresh:vi.fn()})}));
 vi.mock('../app/assistant/actions',()=>({askAssistantAction:vi.fn()}));
-vi.mock('../app/assistant/launcher-actions',()=>({askFromLauncherAction:vi.fn()}));
+// Browser mode refuses a mocked module that lacks a named export the rendered tree imports (jsdom does not), so the mock
+// carries every action app/assistant/launcher-actions.ts exports: the launcher imports askFromLauncherAction and, through
+// components/assistant/streamed-turn.tsx, renderStreamedTurnAction.
+vi.mock('../app/assistant/launcher-actions',()=>({askFromLauncherAction:vi.fn(),renderStreamedTurnAction:vi.fn(),openStoredChatAction:vi.fn(),
+ chatImportOfferedAction:vi.fn(),askFromWorkspaceAction:vi.fn(),loadEarlierChatAction:vi.fn(),loadMoreChatsAction:vi.fn()}));
 const {AssistantLauncher}=await import('../components/assistant/assistant-launcher');
 import {cleanup,render} from '@testing-library/react';
 import {EmployeeName,Field,inputCls} from '../components/ui';

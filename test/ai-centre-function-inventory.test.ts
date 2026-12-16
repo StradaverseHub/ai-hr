@@ -44,7 +44,7 @@ describe('complete AI centre function inventory',()=>{
 });
 
 const gatewaySeeds=new Map<string,ReadonlySet<string>>([
- ['lib/ai',new Set(['generateDraft','readImage','converse'])],
+ ['lib/ai',new Set(['generateDraft','readImage','converse','converseStream'])],
  ['core/ai-governance',new Set(['generatePrivateAiAnalysis','generatePrivateAiTaskAnalysis'])],
  ['packs/performance/onehr/provider-source-draft',new Set(['generatePerformanceNativeOutline','generatePerformanceSourceDraft'])],
  ['core/module-agent-prompt-harness',new Set(['executePromptHoldout'])],
@@ -128,6 +128,9 @@ const internalGatewayCarriers:Readonly<Record<string,string>>={
  'core/personnel-import-assistance.ts#reopenPersonnelImportHeaders':'explicit retained-result viewer; execute(ctx,value,true) never dispatches',
  // The background budget of the registered pay_formula_draft operation: same governedDraft path and read:operation_pay_formula_draft control.
  'core/pay-formula-ai.ts#draftPayFormulaInBackground':'core/pay-formula-ai-job.ts#startPayFormulaDraftJob',
+ // AI-native S7: the agent planner's gateway client, admitted under feature agent_skill_planning (its AI Centre switch) and
+ // used only by the agent run handler's planner for a running run of the caller's own grant.
+ 'core/agent-run/planner-gateway.ts#gatewayModelPlannerFor':'core/agent-run/handler.ts planner (S7 runner); feature:agent_skill_planning',
 };
 
 describe('discovered AI execution entry points',()=>{

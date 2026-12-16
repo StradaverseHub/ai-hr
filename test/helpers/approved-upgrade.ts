@@ -8,6 +8,7 @@ import {copyFileSync,mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync} fr
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import type {createDb} from '../../db/client';
+import {AI_SENSITIVE_TABLES,legacyAiSensitive,legacyTypeNames,type AiSensitiveTable} from './ai-sensitive-legacy';
 type Database=ReturnType<typeof createDb>;
 type Row=Record<string,unknown>;
 export const APPROVED_UPGRADE_TAIL=[
@@ -670,6 +671,23 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12860,when:1795495009460,tag:'9460_spend_source_payroll_employer_once'},
  // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (function body only; no data change).
  {idx:12870,when:1795495009470,tag:'9470_contract_list_candidate_rows'},
+ // 14 Dec 2026 (AI-native S6b, PROVISIONAL number) — whether a type's name is kept from the AI: one NOT NULL column on
+ // each of four type tables, derived from each existing type's names; one private strict-setting table and two definers.
+ {idx:12900,when:1795495009500,tag:'9500_ai_sensitive_type_mark'},
+ // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record: three new forced-RLS tables with no
+ // application grant, their definers and a retention tick (additive and dormant; no existing object changes).
+ {idx:12910,when:1795495009510,tag:'9510_ai_change_review'},
+ // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — named agents, agent mandates, the runner's run and step records,
+ // the acting session, its event attribution and the person-only refusals (dormant: the release gate is off).
+ {idx:12920,when:1795495009520,tag:'9520_ai_agent_runs'},
+ // 15 Dec 2026 (AI-native follow-up, provisional 9530) — the AI control context's company scope checks each
+ // navigation-visible employment once: one owner-only function body replaced in place (no table, policy or grant change).
+ {idx:12930,when:1795495009530,tag:'9530_control_context_visible_check_once'},
+ // 15 Dec 2026 (AI-native rebuild S7, provisional 9540, renumbered from 9530) — one Leave skill end to end: the agent run kind, the run's goal
+ // (a new forced-RLS table with no application grant) and Today reader, ended-mandate triggers on teras_mandate and
+ // ai_agent, one active agent mandate per grantor and agent, and the AI feature agent_skill_planning (five restated
+ // functions, each with one addition).
+ {idx:12940,when:1795495009540,tag:'9540_ai_agent_skill_runs'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -766,6 +784,11 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9450_my_team_role_check_per_company':'6978763ea5b12fec3a10cf409d68e308e17879f5bee4984d67eaa11a0fde54a7',
  '9460_spend_source_payroll_employer_once':'96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666',
  '9470_contract_list_candidate_rows':'51ff468cb28342bad48cbce75e96b143f58f79ae118088746f330efb69dc12bc',
+ '9500_ai_sensitive_type_mark':'4031e259b9dea37261492bb5f3f76dceb2a01bed776798a46695b0c3e588e872',
+ '9510_ai_change_review':'43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884',
+ '9520_ai_agent_runs':'ce20b74900f36b6a1e44af41b6b40e56e08c8c9a07520e7485dfaa0ee29dfae9',
+ '9530_control_context_visible_check_once':'8b896b22458d8376e3fb86ac612a249d82fba7298372d44081d6c16d2d12c8bf',
+ '9540_ai_agent_skill_runs':'4f7136559fcdff39183e8a5da86258f7ca51268abed68878f9a85ac418ab272a',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1299,6 +1322,15 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
   .map(table=>({tag:'5070_system_label_import_staged_job',table,columns:['import_pending_attempt_id']})),
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false}] as const);
+/** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
+ * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
+ * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same
+ * on every row once the migration is applied. */
+export const COMBINED_RELEASE_DERIVED_COLUMNS:readonly {tag:string;table:AiSensitiveTable;column:string;reads:readonly string[];derive:(row:Row)=>unknown}[]=Object.freeze(
+ // 9500 (AI-native S6b): a type existing before 9500 is marked sensitive exactly when today's word list matches one of
+ // its shown names (coordinator ruling 1, 14 Dec 2026), frozen in test/helpers/ai-sensitive-legacy.ts.
+ AI_SENSITIVE_TABLES.map(table=>({tag:'9500_ai_sensitive_type_mark',table,column:'ai_sensitive',
+  reads:table==='leave_type'?['name','i18n']:table==='pay_component'?['name','label']:['name'],derive:(row:Row)=>legacyAiSensitive(table,row)})));
 // Snapshot keys that name a widened table by another word.
 const SNAPSHOT_TABLE_ALIASES:Readonly<Record<string,string>>={audit:'domain_event',people:'person'};
 /** A retained row of a widened table, compared without the combined release's columns. Each one the row carries
@@ -1307,6 +1339,11 @@ export function withoutCombinedReleaseNulls(name:string,row:Row):Row{
  const tableName=name.replace(/^public\./,''),target=SNAPSHOT_TABLE_ALIASES[tableName]??tableName;
  let normalized=row;
  for(const entry of COMBINED_RELEASE_DEFAULT_COLUMNS)if(entry.table===target&&Object.hasOwn(normalized,entry.column)){expect(normalized[entry.column],tableName+'.'+entry.column+' ('+entry.tag+') on a retained row').toBe(entry.value);const {[entry.column]:_added,...original}=normalized;normalized=original;}
+ for(const entry of COMBINED_RELEASE_DERIVED_COLUMNS)if(entry.table===target&&Object.hasOwn(normalized,entry.column)){
+  for(const read of entry.reads)expect(Object.hasOwn(normalized,read),tableName+'.'+entry.column+' ('+entry.tag+') is checked against '+read).toBe(true);
+  expect(normalized[entry.column],tableName+'.'+entry.column+' ('+entry.tag+') derived on a retained row').toBe(entry.derive(normalized));
+  const {[entry.column]:_added,...original}=normalized;normalized=original;
+ }
  for(const entry of COMBINED_RELEASE_NULL_COLUMNS)if(entry.table===target)for(const column of entry.columns){
   if(!Object.hasOwn(normalized,column))continue;
   expect(normalized[column],tableName+'.'+column+' ('+entry.tag+') on a retained row').toBeNull();
@@ -1321,6 +1358,12 @@ async function assertCombinedReleaseNulls(db:Database,migrationsFolder:string){
   if(!applied.has(entry.tag))continue;
   expect(await db.client`select 1 as present from information_schema.columns where table_schema='public' and table_name=${entry.table} and column_name=${entry.column}`,entry.table+'.'+entry.column+' added by '+entry.tag).toEqual([{present:1}]);
   expect(await db.client.unsafe('select count(*)::int as held from public."'+entry.table+'" where "'+entry.column+'" is distinct from $1',[entry.value]),entry.table+'.'+entry.column+' has its default on every upgraded row').toEqual([{held:0}]);
+ }
+ for(const entry of COMBINED_RELEASE_DERIVED_COLUMNS){
+  if(!applied.has(entry.tag))continue;
+  expect(await db.client`select 1 as present from information_schema.columns where table_schema='public' and table_name=${entry.table} and column_name=${entry.column} and is_nullable='NO'`,entry.table+'.'+entry.column+' added by '+entry.tag).toEqual([{present:1}]);
+  const rows=(await db.client.unsafe('select to_jsonb(t) as value from public."'+entry.table+'" t')).map(row=>row.value as Row);
+  for(const value of rows)expect(value[entry.column],entry.table+'.'+entry.column+' derived on '+JSON.stringify(legacyTypeNames(entry.table,value))).toBe(entry.derive(value));
  }
  for(const entry of COMBINED_RELEASE_NULL_COLUMNS){
   if(!applied.has(entry.tag))continue;

@@ -16,6 +16,7 @@ import {TERAS_READS} from '../core/semantic-model/generate';
 import {HARNESS_TEST_ONLY,runTurn} from '../core/harness/runner';
 import {InMemoryTaskMemoryStore} from '../core/harness/memory';
 import {scriptedModel} from './harness-ratchet/scripted-model';
+import {openDisclosure} from './helpers/turn-disclosure';
 
 const admin:SessionContext={tenantId:'00000000-0000-4000-8000-0000000000aa',userId:'00000000-0000-4000-8000-0000000000bb',personId:'00000000-0000-4000-8000-0000000000cc',
  roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]};
@@ -122,7 +123,7 @@ describe('disclosure through a turn',()=>{
   const model=scriptedModel([{calls:[{name:'explain_why',args:{topic:'pay_difference'}}]},{calls:[{name:'explain_why',args:{topic:'loops'}}]},
    {final:{reply:'Your net pay was {{F1}}.'}}]);
   const result=await runTurn({enabled:HARNESS_TEST_ONLY,ctx:admin,conversationId:'conversation-topic',question:'Why is my pay different from last month?',scope:SCOPE,model,
-   memory:new InMemoryTaskMemoryStore(),tools:async()=>Object.freeze({bindings:Object.freeze(bindings),reviewRoutes:[],destinations:[]})});
+   memory:new InMemoryTaskMemoryStore(),tools:async()=>Object.freeze({bindings:Object.freeze(bindings),reviewRoutes:[],destinations:[],disclosure:openDisclosure()})});
   expect(result.trace.offered).toContain('explain_why');
   expect(result.trace.calls.map(call=>[call.tool,call.status])).toEqual([['explain_why','ok'],['explain_why','invalid_input']]);
   expect(result.trace.disclosure).toHaveLength(1);

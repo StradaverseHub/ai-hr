@@ -15,7 +15,11 @@
  *    the proposal's digest binds what the card showed but the /leave form does not check it; the person
  *    re-selects the dates there.
  * Inputs come from the person's own selection (a request, optional dates), never from a model. Nothing here
- * writes leave. Not imported by the production Assistant. */
+ * writes leave. Not imported by the production Assistant.
+ *
+ * AI-native S3b: the chat no longer issues this proposal; leave.cancel is prepared through the checkpoint
+ * (leave.cancel_own_request or leave.request_cancellation, core/change-cards). This preparer and its packets stay so a
+ * proposal issued before the release can still be confirmed until it expires. */
 import {createHash} from 'node:crypto';
 import {withTenant,type SessionContext} from '../../db/client';
 import {employeeCancelOffers,listLeaveRequests,readCancelApprovedSettingTx} from '../read';

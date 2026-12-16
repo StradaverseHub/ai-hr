@@ -6439,10 +6439,15 @@ async function reviewedLeaveDecisionPreflightTx(tx: Tx, supplied: SessionContext
 export async function prepareReviewedLeaveDecisionTx(tx: Tx, ctx: SessionContext, p: ReviewedLeaveDecisionSelection) {
  return (await reviewedLeaveDecisionPreflightTx(tx, ctx, p)).review;
 }
-export async function decideReviewedLeaveTx(tx: Tx, ctx: SessionContext, p: ReviewedLeaveDecisionSelection, reviewedDigest: string) {
+/** `deciderEmploymentId` is the employment the confirming approver or delegate decides through, resolved by the caller
+ * as /approvals and mobile approvals resolve it (core/read.ts myEmployment). It is stamped as decided_by_employment_id
+ * on the step and, at the final decision, the request, so "Approved by", the approver filter and the employee's own
+ * trail name the person. It is not part of the reviewed digest. */
+export async function decideReviewedLeaveTx(tx: Tx, ctx: SessionContext, p: ReviewedLeaveDecisionSelection, reviewedDigest: string,
+ deciderEmploymentId?: string | null) {
  const prepared = await reviewedLeaveDecisionPreflightTx(tx, ctx, p);
  if (prepared.review.reviewedDigest !== reviewedDigest) throw new Error('Leave decision review changed');
- const effect = await decideLeaveEffectTx(tx, prepared.ctx, { decision: prepared.p.decision }, prepared.p.rejectReason,
+ const effect = await decideLeaveEffectTx(tx, prepared.ctx, { decision: prepared.p.decision, ...(deciderEmploymentId ? { deciderEmploymentId } : {}) }, prepared.p.rejectReason,
   prepared.req, prepared.steps, true);
  if (!effect.eventId) throw new Error('Leave decision event unavailable');
  const reference = await readReviewedLeaveDecisionReferenceTx(tx, prepared.ctx, { leaveRequestId: prepared.req.id, decisionEventId: effect.eventId, decisionStepId: effect.stepId ?? null });

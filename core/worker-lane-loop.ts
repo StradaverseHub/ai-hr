@@ -25,15 +25,21 @@ export type WorkerLaneProcess={
  handlers:BulkJobWorkerOptions['handlers'];
  workerId?:string;
  ticks:WorkerSingletonTicks;
+ /** AI-native S7: the agent tick (core/agent-run/resume-tick.ts agentResumeWorkerTick), a singleton tick like the
+  * others: it closes the runs of ended agent mandates and admits woken runs again, throttled to once every 10 seconds
+  * per process. Optional and outside `ticks`, so a process without it (and the kernel test) runs exactly as before. */
+ agentResume?(owner:postgres.Sql):Promise<boolean>;
  /** The stall watchdog's phase marker (lib/import-worker-watchdog.ts). */
  enter?(phase:ImportWorkerPhase):void;
 };
-export type WorkerLaneIteration={bank:boolean;individual:boolean;bulk:boolean;rewardPlans:boolean;probation:boolean;payrollSummaries:boolean};
+export type WorkerLaneIteration={bank:boolean;individual:boolean;bulk:boolean;rewardPlans:boolean;probation:boolean;payrollSummaries:boolean;
+ agentResume:boolean};
 
 export async function runWorkerLaneIteration(p:WorkerLaneProcess):Promise<WorkerLaneIteration>{
  const enter=p.enter??(()=>undefined);
  const singletons=lanesRunSingletonTicks(p.lanes)&&p.probationOwner!==null;
- const out:WorkerLaneIteration={bank:false,individual:false,bulk:false,rewardPlans:false,probation:false,payrollSummaries:false};
+ const out:WorkerLaneIteration={bank:false,individual:false,bulk:false,rewardPlans:false,probation:false,payrollSummaries:false,
+  agentResume:false};
  if(singletons){
   enter('bank');out.bank=await p.ticks.bank(p.owner);
   enter('individual');out.individual=await p.ticks.individual(p.owner);
@@ -43,6 +49,8 @@ export async function runWorkerLaneIteration(p:WorkerLaneProcess):Promise<Worker
   enter('reward-plan-companies');out.rewardPlans=await p.ticks.rewardPlans(p.owner);
   enter('probation-personnel');out.probation=await p.ticks.probation(p.owner,p.probationOwner!);
   if(p.ticks.payrollSummaries){enter('payroll-summaries');out.payrollSummaries=await p.ticks.payrollSummaries(p.owner);}
+  // The watchdog has no phase of its own for it: it admits bulk jobs, so it is marked as the bulk phase.
+  if(p.agentResume){enter('bulk');out.agentResume=await p.agentResume(p.owner);}
  }
  return out;
 }

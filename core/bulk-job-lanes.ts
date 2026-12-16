@@ -47,7 +47,9 @@ export const BULK_JOB_LANES:Readonly<Record<WorkerLane,readonly string[]>>=Objec
   // bdaae643 (8230; retired by 8450, board bdaae643 revision 2) — the installed re-tag kind; its handler finishes with nothing to do.
   'company_business_unit_retag',
   // 87757bca — Group structure publication (8630): user-started, employee steps of about 100 ms.
-  'company_organisation_publication']),
+  'company_organisation_publication',
+  // AI-native S7 — an agent skill run (9540): one bounded unit per finalize call, a few steps per run.
+  'ai_agent_run']),
 });
 
 export const WORKER_LANE_ENV='AIHR_WORKER_LANE';

@@ -16,6 +16,7 @@ import * as schema from '../db/schema';
 import {setLeaveApprovalPolicy} from '../packs/leave/service';
 import {adminCtx,closeAll,owner,resetDb,seedBase} from './harness';
 import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
+import {legacyAiSensitive} from './helpers/ai-sensitive-legacy';
 beforeAll(async()=>{await resetDb();});afterAll(closeAll);
 
 const TAIL=[['0924_teras_outcome_record_mandates','1793330000324'],['0925_teras_rule_version_labels','1793330000325']] as const;
@@ -63,11 +64,14 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
 
   await migrate(target.db,{migrationsFolder:'db/migrations'});
   // 5036 appends one nullable column to leave_type, the pending A2C year-cycle job. It must be present and null on
-  // every retained type, and only then is the row compared without it; any other change still fails.
+  // every retained type, and only then is the row compared without it; any other change still fails. 9500 (AI-native
+  // S6b) appends the AI sensitivity mark, derived from the type's names: it must be present and equal that derivation.
   const withoutPendingYearCycle=(out:Record<string,unknown>)=>({...out,leave_type:(out.leave_type as {value:Record<string,unknown>}[]).map(({value})=>{
    expect(Object.hasOwn(value,'pending_year_cycle_job_id'),'leave_type.pending_year_cycle_job_id added by the tail').toBe(true);
    expect(value.pending_year_cycle_job_id,'leave_type.pending_year_cycle_job_id').toBeNull();
-   const original={...value};delete original.pending_year_cycle_job_id;return {value:original};
+   expect(Object.hasOwn(value,'ai_sensitive'),'leave_type.ai_sensitive added by the tail').toBe(true);
+   expect(value.ai_sensitive,'leave_type.ai_sensitive derived from '+JSON.stringify(value.name)).toBe(legacyAiSensitive('leave_type',value));
+   const original={...value};delete original.pending_year_cycle_job_id;delete original.ai_sensitive;return {value:original};
   })});
   // 8970 (d2736b4c) appends leave_approval_template.cc, NOT NULL default '[]': present and empty on every retained
   // template, and only then compared without it.

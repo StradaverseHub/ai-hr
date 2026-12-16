@@ -139,6 +139,9 @@ const MARKERS = [
   'visibility',
   'placement',
   'visual',
+  // AI-native S6b — "Keep this type's name from the AI", on the identity form. Its OWN marker: a form that ever
+  // renders the identity fields without the box must leave the mark alone, not clear it.
+  'aiSensitivity',
   'essView',
   'formula',
   'payrollImpact',
@@ -282,6 +285,7 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   visibility: [posted('employeeCanApply')],
   placement: [posted('placementValue')],
   visual: [posted('color'), posted('icon')],
+  aiSensitivity: [posted('aiSensitive')],
   essView: [postedPerKey('essView_')],
   formula: [postedPerKey('formula_', '_description'), postedPerKey('formula_', '_formula')],
   payrollImpact: [posted('sendToPayroll')],
@@ -662,10 +666,13 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     const formOpen = tabsSrc.indexOf('<form', start);
     const formClose = tabsSrc.indexOf('</form>', formOpen);
     const identityForm = tabsSrc.slice(formOpen, formClose);
-    // THREE markers on ONE submit: identity, leaveUnit and visual — plus the id and the name.
+    // FOUR markers on ONE submit: identity, leaveUnit, visual and (AI-native S6b) aiSensitivity — plus the id and the name.
     expect(identityForm).toContain('<input type="hidden" name="identity" value="1" />');
     expect(identityForm).toContain('<input type="hidden" name="leaveUnit" value="1" />');
     expect(identityForm).toContain('<input type="hidden" name="visual" value="1" />');
+    // AI-native S6b — the fourth marker on the same submit, with the box it guards.
+    expect(identityForm).toContain('<input type="hidden" name="aiSensitivity" value="1" />');
+    expect(identityForm).toContain('name="aiSensitive" defaultChecked={aiSensitive}');
     expect(identityForm).toContain('name="id" value={id}');
     expect(identityForm).toContain('name="name" defaultValue={name}');
     // The pickers live inside the form (they post `icon` / `color`).
