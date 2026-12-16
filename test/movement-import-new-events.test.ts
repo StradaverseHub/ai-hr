@@ -11,6 +11,7 @@ import * as schema from '../db/schema';
 import {hireEmployee} from '../core/org';
 import {setCompensation} from '../core/comp';
 import {createMovementEvent,movementCurrentState} from '../core/movement';
+import {rehireEmployment} from '../core/rehire';
 import {commitMovementImport,movementImportCatalog,movementImportTemplateData,previewMovementImport} from '../core/movement-import';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import type {MovementImportPreview,MovementImportRecord} from '../lib/movement-import-contract';
@@ -112,3 +113,37 @@ describe('Payroll effect in the check (0fa3eb53 step 3)',()=>{
  });
 });
 
+describe('New events rows for a rehired employee who kept the Employee ID (0fa3eb53 with a1412a3d, migration 9690)',()=>{
+ /** One person, two periods of one company sharing NE-KEEP: the first ended 30 days ago, the second started 5 days ago. */
+ async function kept(){
+  const old=await hire('NE-KEEP');
+  await createMovementEvent(ctx(),{employmentId:old,kind:'termination',effectiveDate:day(-30),endDate:day(-30),terminationReasonCode:'resignation',resignationDate:day(-30)});
+  const rehired=await rehireEmployment(ctx(),{fromEmploymentId:old,effectiveDate:day(-5),employeeIdMode:'keep',employeeCode:null,companyId:b.companyId,departmentId:b.deptB,positionId:b.positionId,employmentType:'full_time',basicSalary:4100,currency:'MYR',remarks:'Fictional returning employee'});
+  return {old,current:rehired.employmentId as string};
+ }
+ const eventsOf=async(id:string)=>(await owner.db.select({id:schema.domainEvent.id}).from(schema.domainEvent).where(eq(schema.domainEvent.subjectEmploymentId,id))).length;
+
+ it('derives the one company from the shared Employee ID and imports into the period the date falls in',async()=>{
+  const k=await kept();
+  const shared=await owner.db.select({id:schema.employment.id}).from(schema.employment).where(and(eq(schema.employment.tenantId,b.tenantId),eq(schema.employment.employeeCode,'NE-KEEP')));
+  expect(shared).toHaveLength(2);
+  const oldEvents=await eventsOf(k.old);
+  const records=[fresh(2,'NE-KEEP',{kind:'transfer',effectiveDate:day(-1),departmentId:b.deptA,remarks:'Moved back after returning'})];
+  const p=await check(records);
+  // Two employments, one company: counting employments would call this code ambiguous and refuse the returning
+  // employee; the company is the one company, and the date picks the current period.
+  expect(p.employees).toHaveLength(1);
+  expect(p.employees[0]).toMatchObject({companyId:b.companyId,employmentId:k.current,key:`${b.companyId}|NE-KEEP`});
+  expect(p.employees[0].rows[0]).toMatchObject({status:'valid',errors:[]});
+  expect((await confirm(records,p)).imported).toBe(1);
+  expect((await movementCurrentState(ctx(),k.current)).departmentId).toBe(b.deptA);
+  expect(await eventsOf(k.old)).toBe(oldEvents);
+ });
+
+ it('a row dated in the earlier period resolves to that period, never the current one',async()=>{
+  const k=await kept();
+  const p=await check([fresh(2,'NE-KEEP',{kind:'transfer',effectiveDate:day(-60),departmentId:b.deptB,remarks:'Earlier period'})]);
+  expect(p.employees.map(e=>[e.companyId,e.employmentId])).toEqual([[b.companyId,k.old]]);
+  expect(p.employees[0].rows[0].errors).not.toContain('employee_company_ambiguous');
+ });
+});
