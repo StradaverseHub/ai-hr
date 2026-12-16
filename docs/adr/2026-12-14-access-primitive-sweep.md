@@ -191,6 +191,201 @@ over five runs), so the bound sat inside a shared runner's noise and failed once
 application's prepared reads force generic plans, so "forced generic meets the same bound as auto against the previous
 body" is the guarantee that matters in production. The generic/auto ratio is still logged.
 
+### Amendment, 16 December 2026: Part 1.2's memo is keyed on the organisation source epoch (migration 9660, first allocated 9620)
+
+Part 1 item 2 keyed the administration-scope memo on "the access-write generation". A source check before building
+(16 December 2026) found that the only Access generation, `app.access_profile_write_generation` (0579), is moved only by
+writes to `access_configuration` and four ESS profile settings. No company, mapping or run write moves it. A memo keyed
+on it would deny a company created under an administered parent, and allow a company moved out of the subtree, until
+the transaction ended. Moving it from tree writes would take the tenant's access-configuration advisory lock and a row
+lock on every company write. The build coordinator chose instead (16 December 2026; not a new transaction-local
+counter, not the Access generation):
+
+- **Key.** The memo is keyed on the tenant, the session's full claims (user, roles, grants, agent principal) and
+  `company_organisation_source_epoch.revision`. Each value is written by `quote_nullable` (NULL, or one quoted literal
+  with its quotes doubled) and joined by `|`, so the text names one tuple. It is hashed only when it changes. The
+  revision is read by primary key on every call. The memo is transaction-local, so the transaction's `now()` (which fixes the mapping's effective
+  date) is the same for its whole life.
+- **What the memo holds (revised after the security review, 16 December 2026).** Only the walk's own answers. The
+  first call for a (company, grant company) pair walks and keeps its true or false; a later call for the same pair
+  under the same key reads it back. A raise and NULL arguments are never kept.
+  - The memo is split into 256 transaction-local settings by the company id's first two hex digits, so a lookup reads
+    one small part.
+  - Each part stops growing past 512 bytes: about 7 answers, about 1,700 in all. Beyond that a pair walks every time.
+  - The miss path writes the walk out with one query a level, so a pair's first call costs no more than the previous
+    walk. Each level's company probe and `app.company_org_parent_for_tenant`'s parent rule are read together, for the
+    same companies in the same order, with the same stops (a company outside the tenant, the ancestor, a cycle).
+    `app.is_company_descendant`, `app.company_org_descendant_for_tenant` and `app.company_org_parent_for_tenant` are
+    md5-pinned by the migration and by the test, and the nightly comparison checks every answer against
+    `app.is_company_descendant`.
+  - Why the memo changed (the review's scale finding). The first design copied each claimed grant company's whole
+    subtree in one set-based read. At 5,000 companies that memo reached 370 KB and was copied on every call: 218 µs a
+    call against the walk's 37 µs, so `app.admin_company_ids` went quadratic. It was also rebuilt on every call
+    whenever the revision moved between calls, as bulk employment writes move it: 9.3 ms a call.
+  - The part size was measured. A transaction-local setting is copied on every write, so 2 KB parts added about 2 µs
+    to each miss at 5,000 companies (1.14 times the walk for a root grant). 512-byte parts cost the same as keeping
+    nothing.
+  - What a transaction pays. A transaction that asks about each company once, such as a screen whose rows spread over
+    many companies, pays the walk plus the memo's upkeep on every call. Before the walk was written out, that cost
+    about 9-15% more than the previous body (1.08-1.28 times at 70 companies, 1.14-1.2 times at 5,000). With it,
+    first calls measure 0.76-0.80 times the previous body at 70 companies and 0.92-1.07 times at 5,000 (direct
+    calls, local; CI ranges below).
+    The gain comes only from repeated pairs: a per-row reader over 1,000 employments in 70 companies runs in about
+    half the time (`POLICY_TIMING_9660` below).
+- **Every tree write moves the revision.** It is per tenant. 2126 already moves it on every company insert, update and
+  delete (row trigger), and on 2126 and 8630 publications. 9660 adds row triggers:
+  - on `company_organisation_mapping`, for writes into a published run or a missing one (prepared runs' mapping rows
+    stay out, so preparation and publication freshness are unchanged);
+  - on `company_organisation_run`, for a run that is or becomes published, when its state, effective date, publication
+    time, id or tenant changes;
+  - a revision bump for every tenant on TRUNCATE.
+
+  That covers 8230's Business Unit decision, which published a run and inserted its mapping without a bump.
+- **Visible behaviour change (recorded for the release note).** A Business Unit confirm (8230) now makes a waiting
+  Group structure preview stale. The checker's decision then marks the run stale, and its page shows "Stale — prepare
+  a new preview" with the reason "The population, mapping or source changed. Prepare a fresh preview." A preview
+  prepared again is fresh.
+  - Nothing is blocked and nothing raises an error. The only reader of the revision is `app.company_org_run_fresh`,
+    and only the Group structure run workflow calls it (decide, process, 8630's publication start). Each marks its own
+    run stale and returns.
+  - Imports and payroll only move the revision; they never read it.
+  - Before 9660, the 2126 triggers already moved the same revision on every write to company, role, user, employment,
+    assignment, person and Business Unit rows. A confirm joins those writes.
+  - No application user can reach this today. 8450 took the Business Unit commands away from the application, and
+    before that 8230 had taken the run functions away. So the two flows never meet outside an owner's hand-run SQL.
+  - Pinned in `test/group-structure-restore-bdaae643-db.test.ts`.
+  - **Owner-confirmed, 16 December 2026** ("Yes, keep it"): a Business Unit confirm that changes no employee may mark
+    a pending Group structure preview stale. No application path reaches it today, since 8450 removed the
+    application's access to the 8230 commands.
+- **No new lock class.** The new bumps take the epoch row lock that `app.company_org_source_changed` takes, in the
+  same advisory-then-epoch order.
+- **Inside a writing statement nothing is served.** Statement-level BEFORE/AFTER triggers on the three tables hold a
+  depth counter in a transaction-local setting. While a write statement runs (its own row triggers and policy checks
+  included), the functions walk the tree. A savepoint rolled back reverts the tree, the revision and the memo setting
+  together.
+- **Serving conditions.** The memo serves only when all of these hold:
+  - the step is `precomputed`;
+  - the tenant compared clean within two days;
+  - a user is present;
+  - no tree write is running.
+
+  Otherwise each function runs the previous body's walk. A memo the session wrote itself under another key is
+  replaced, never read. Forging one under the right key needs the claims the session already asserts through
+  `app.grants`. A memo holds nothing beyond the answers to pairs the session itself asked about.
+- **The serve decision is one row (revised 16 December 2026, coordinator's option D).** The first build read the
+  decision on every call by joining the tenant's trust row (`payroll_read_access_tenant`) to the step's mode
+  (`payroll_read_access_control`), with the epoch revision in a sub-query. On Actions that check was most of what kept
+  the 5,000-company first calls for a root grant at 1.08–1.16 times the previous body (repeat 4 failed the 1.15 bound
+  at 1.156, run 49750708392, kept failed). Locally, per first call: walk 24.8 µs, serve check 5.8 µs, key and memo
+  2.8 µs; previous body 39 µs.
+  - Now an owner-only table `admin_scope_serving` holds, per tenant compared for the step, the step's mode, the trust
+    and the last comparison time. Row triggers on the two 7460 tables copy them in the writing transaction, and
+    TRUNCATE of either is covered. Each call reads that row by primary key and, only when it serves, the revision by
+    primary key, in the calling statement's snapshot, and compares the time with `now()`. Freshness is unchanged: a
+    rollback to legacy or a withdrawn trust committed by another connection stops serving from the next statement,
+    including an inner statement of a running PL/pgSQL job, and a change earlier in the same DO block reaches its next
+    call. Both are tested, with a job that waits mid-statement while another connection commits.
+  - Not a cache per top-level statement (proposed first, declined): a long batch, import or payroll step runs as one
+    top-level statement, so a rollback or a distrust would have waited for it to end.
+  - The revision stays on the epoch row and is not copied. That row is locked until commit by every writer of the
+    company tree, employment, person and grants (2126's bump triggers, `company_org_lock`), so a mode kept on it, or on
+    a row its bump also wrote, would make a rollback to legacy wait for running imports.
+  - The trust trigger reads the mode `FOR SHARE`, so a trust write racing a mode change copies the change's result.
+    An insert waits anyway (its foreign-key check). An update of the trust does not, so the test races one against a
+    rollback: with the lock the copy is `legacy`; without it (negative control) the copy keeps `precomputed`.
+  - A change of this step's mode, and a TRUNCATE of either 7460 table, is refused outside READ COMMITTED (SQLSTATE
+    `25001`, "Change the admin_scope_memo mode under READ COMMITTED"): under an older snapshot the mode trigger would
+    miss a serving row another transaction committed after it began, and that tenant would keep serving. Other steps'
+    modes, trust writes and comparisons are never refused. No existing caller runs at a higher level (the nightly
+    comparison, the documented `psql` commands, the test helpers). The rollback in `deploy/DEPLOY.md` and in every
+    window runbook for this step says to run it at READ COMMITTED (plain `psql` autocommit), and what `25001` means.
+    From the security review (16 December 2026, medium, fixed).
+  - Measured locally at 5,000 companies, root grant, first calls: 31.9 µs against the previous body's 37.7 µs (0.85),
+    from 0.90 before. CI ranges below.
+- **Tenant moves and TRUNCATE.** 2126's company trigger moves the revision of the tenant a company joins. 9660 also
+  moves the revision of the tenant it leaves (owner only; the application's tenant isolation refuses the write). A
+  TRUNCATE of any of the three tables moves every tenant's revision and creates the row of a tenant that has none.
+- **What the comparison cannot see.** The comparison runs in one transaction. It checks answers read back from the
+  memo against the walk, every claim set's administered-company set (also when one side raised), and, up to 300
+  companies, every company of the tenant as a grant company. It cannot see an invalidation defect across writes.
+  The tests cover those.
+- **The two invokers stay SQL, one inlined call each (revised 16 December 2026).** The first build made
+  `app.is_admin_for` and `app.can_admin_payroll_for` PL/pgSQL, as 9170 did for `access_workforce_company`. That added
+  every row-security policy calling them to `test/read-cost-policy-authority.test.ts`'s per-row authority calls (focused
+  runs 49735090569 and 49738353803; the allowlist only shrinks), because the ratchet lists SECURITY DEFINER and
+  procedural functions, and the two were SQL invokers. They stay SQL invokers without settings, and their whole body
+  is one call of a PL/pgSQL worker, `app.admin_scope_is_admin_for(uuid)` and
+  `app.admin_scope_can_admin_payroll_for(uuid)` (invoker, STABLE, executable as the invokers are). The body has no
+  sub-query, so the planner inlines it into the caller.
+  - The previous `SELECT EXISTS (…)` bodies were never inlined (`hasSubLinks`). Under a caller that re-plans per row
+    they were planned again on every call: the Part 1.1 failure mode (contract-posting-scale-db).
+  - The worker keeps its plans for the session, so that caller now plans one function call.
+  - `app.has_role_for` was already SECURITY DEFINER (never inlined, already listed by the ratchet) and becomes the
+    PL/pgSQL body itself.
+  - `function-authority.json`, `policy-authority.json` and `test/helpers/read-cost-ratchet.ts` are unchanged from
+    main.
+  - The ratchet reads policies as stored, so it lists neither the previous sub-query bodies nor the workers' calls. The
+    number of per-row calls per policy row is one before and after.
+  - Pinned: each invoker's source is exactly ` SELECT app.admin_scope_<name>(p_company) `, and `EXPLAIN VERBOSE` of a
+    per-row call as the application role shows the worker's call. Negative control: the same function with the
+    previous `EXISTS` form is not inlined.
+- **Tests.** `test/access-admin-scope-fast-path.test.ts` covers:
+  - a company move by a second connection, under READ COMMITTED and REPEATABLE READ;
+  - a savepoint rollback;
+  - 8230's two writes;
+  - a grant given and claimed in one transaction;
+  - a restructure published for tomorrow, then today;
+  - as negative controls, the move and the Business Unit writes with their bumps taken back. The memo then answers
+    stale.
+
+Per call, µs, test fixture (70 companies), PostgreSQL 16, local; best of five. "Cached" is a loop calling the function
+(the function keeps its plans). "Re-planned" calls it through a SQL function whose executor is rebuilt on every call,
+as under the SQL callers. Each memo was built inside the measurement:
+
+| Persona | Previous body (cached / re-planned) | 9660, step off | 9660, served | Memo rebuilt per call (negative control) |
+|---|---|---|---|---|
+| Company administrator (A1, 8 companies) | 35 / 69 | 35 / 45 | 16 / 19 | 92 / 109 |
+| Two-company administrator | 60 / 99 | 64 / 78 | 26 / 29 | 200 / 200 |
+| Leaf administrator | 45 / 70 | 44 / 46 | 17 / 19 | 104 / 105 |
+| Group administrator | 4 / 28 | 4 / 6 | 4 / 5 | 4 / 6 |
+| Employee | 4 / 28 | 4 / 6 | 4 / 6 | 4 / 5 |
+
+Forced generic plans measure the same within 1 µs. On a reader that calls `app.is_admin_for` once per row over 1,000
+employments joined to their people (`POLICY_TIMING_9660`):
+
+- A1 administrator: 96 ms (25,421 buffers) before, 42 ms (13,845) served.
+- Two-company administrator: 163 ms → 61 ms.
+- Group administrator: unchanged, 6 ms.
+
+**Cost bounds.** These are 9170's two ratios, applied to the two kinds of call. Each is checked for both invokers,
+`app.is_admin_for` and `app.can_admin_payroll_for`. Each is relative to the function's previous body (its `_legacy`
+body restated under its name) on the same calls in the same run, best of five rounds. They hold under
+`plan_cache_mode` auto and forced generic plans, called directly and through a re-planned SQL caller (one whose
+executor is rebuilt per call, as under RLS):
+
+- Step off: at most 1.15 times (with 0.3 ms allowed for the group-wide and no-grant personas, which cost about 1 ms
+  per 280 calls).
+- Served, company-scoped personas, 280 calls (70 companies four times):
+  - a pair's first call (the first 70, a walk): at most 1.15 times, no absolute allowance;
+  - later calls (the other 210, read back): at most 0.6 times;
+  - all 280: strictly less than the previous body.
+- Served at installation scale: a fictional tenant of 5,000 companies, 1,000 of them each asked once in one
+  transaction, every call a first call, for a grant at the root and at one group. At most 1.15 times.
+- Negative controls:
+  - A memo that keeps nothing fails the later-calls bound when called directly.
+  - Through the re-planned caller it cannot. The previous body is re-planned on every call there, and the
+    written-out walk alone costs about half of it, so that bound checks cost there, not the memo.
+  - For the re-planned path the control is structural, as described under the two invokers above: the `EXISTS`
+    form of the same body is not inlined.
+  - That form is also measured and logged as `subLink`. It costs about what the previous body costs (1.00–1.11
+    locally, step off) because it is the previous form, so no timing bound separates it.
+  - The one-call invoker measures 0.70–0.87 there, step off.
+  - 9130's single-statement body, which 1.1 measured at 1.46–1.70, was a different, larger body.
+
+The first form bounded the served total at 0.6 times. That bound fitted the whole-subtree memo, which built every
+answer in one read. With an answer cache the total depends on how often the workload repeats a pair, so each kind of
+call is bounded by what it does instead. Staging measurements per tenant follow the release.
+
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
 
 The `label_selection_guard` trigger (3400) on `person`, `person_emergency_contact`, `employee_dependent` and
