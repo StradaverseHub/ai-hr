@@ -77,6 +77,12 @@ const CARD_SRC = screen.slice(
   screen.indexOf('function StatutoryBodyCard'),
   screen.indexOf('export function StatutorySetupScreen'),
 );
+/**
+ * Board 3c2cbc4e — the card's authorised-signatory field and its inactive-signatory warning, mounted by the card as
+ * `<StatutorySignatoryField>`. Its own file because it holds the one selection the warning follows; the card keeps
+ * no client state (below).
+ */
+const SIGNATORY_SRC = read('components/statutory-signatory-field.tsx');
 /** The read-only identity card at the top of the same screen — NOT part of any body's card. */
 const IDENTITY_SRC = screen.slice(screen.indexOf('function IdentityCard'), screen.indexOf('function StatutoryBodyCard'));
 
@@ -485,7 +491,10 @@ describe('Statutory tab: per-authority payment setup', () => {
     'name="signatoryPersonId"',
   ]) {
     it(`${input} is present in the authority form on the dedicated screen`, () => {
-      expect(CARD_SRC.includes(input), input).toBe(true);
+      // The signatory's hidden input is rendered by the field the card mounts (board 3c2cbc4e).
+      const src = input === 'name="signatoryPersonId"' ? SIGNATORY_SRC : CARD_SRC;
+      if (src === SIGNATORY_SRC) expect(CARD_SRC).toContain('<StatutorySignatoryField');
+      expect(src.includes(input), input).toBe(true);
     });
   }
 
@@ -603,10 +612,12 @@ describe('Statutory tab: one body, one card, both of its numbers (r226)', () => 
 
     // NOT DORMANT: the screen's route binds it, by reference, from the `'use server'` module.
     const listPage = read('app/admin/organization/[companyId]/statutory/page.tsx');
+    // Board 3c2cbc4e — the same module also serves the signatory search, bound beside it.
     expect(stripComments(listPage), 'the screen reaches it').toContain(
-      "import { saveCompanyStatutoryTabAction } from '../../statutory-tab-actions';",
+      "import { saveCompanyStatutoryTabAction, searchStatutorySignatoriesAction } from '../../statutory-tab-actions';",
     );
     expect(stripComments(listPage)).toContain('saveStatutoryScreen: saveCompanyStatutoryTabAction,');
+    expect(stripComments(listPage)).toContain('searchSignatories: searchStatutorySignatoriesAction,');
     // ADR-0080 D9/D11 — through the PACK FACADE, so no pack-drift allowlist entry is needed or added.
     expect(TAB_ACTION, 'the facade, not core/statutory-authority').toContain(
       "import { upsertCompanyStatutoryAuthority } from '@/packs/payroll/service';",
@@ -1343,60 +1354,67 @@ describe('Statutory tab: each body is a row (3c2f55d7 rev 2, relaid out by efe42
 });
 
 /**
- * Item 3c2f55d7 rev 2 — the authorised signatory is SEARCHABLE, and the company scope is unchanged.
+ * Item 3c2f55d7 rev 2 — the authorised signatory is SEARCHABLE. Board 3c2cbc4e widened who can be chosen.
  *
- * The reporter asked for a searchable employee dropdown (by Employee ID or name) and, in passing, for
- * "the complete employee list". The approved plan keeps the list COMPANY-SCOPED: the service refuses to
- * newly appoint anyone who is not an active employee of this company (core/statutory-authority.ts), so a
- * tenant-wide picker would only offer choices that fail on save. Widening it is a rule change, not a UI
- * change, and is deliberately not done here.
+ * 3c2f55d7 kept the picker COMPANY-SCOPED, filtering a list of this company's active employees in the browser,
+ * because the service refused anyone else. Board 3c2cbc4e (plan revision 1) changed that rule deliberately: a
+ * signatory may be an active employee of any company the administrator manages, and the picker asks the server as
+ * the administrator types (components/signatory-search-field.tsx, a sibling of the shared EmployeeSearchField, which
+ * keeps its other consumers). The scope is enforced by the server on the search AND on every save, never by the
+ * list the browser was given.
  */
 describe('Statutory tab: the signatory picker', () => {
-  it('is the shared searchable employee field, not a plain select', () => {
+  it('is the server-searched signatory field, not a plain select and not a list held in the browser', () => {
     // ⚠️ ON THE BODY CARD (r353 moved it off the panel; r355 onto the per-body page; r372 back onto the
     // one screen with that page's deletion). The PANEL is still asserted not to have it, rather than
     // assumed: a leftover control there would be a second signatory picker over one column.
-    expect(SCREEN).toContain("from './employee-search-field'");
-    expect(CARD_SRC).toContain('<EmployeeSearchField');
-    expect(CARD_SRC).toContain('name="signatoryPersonId"');
+    expect(SCREEN).toContain("from './statutory-signatory-field'");
+    expect(CARD_SRC).toContain('<StatutorySignatoryField');
+    expect(SIGNATORY_SRC).toContain("from './signatory-search-field'");
+    expect(SIGNATORY_SRC).toContain('<SignatorySearchField');
+    expect(SIGNATORY_SRC).toContain('name="signatoryPersonId"');
+    expect(CARD_SRC, 'the search is the server action passed in').toContain('search={actions.searchSignatories}');
+    expect(SIGNATORY_SRC, 'and the field asks it').toContain('search={search}');
+    expect(CARD_SRC + SIGNATORY_SRC, 'no candidate list is mapped into options any more').not.toContain('signatoryOptions');
     // The old control, gone: a bare <select> over every candidate.
-    expect(CARD_SRC).not.toMatch(/<select name="signatoryPersonId"/);
-    expect(panel, 'the panel has no signatory control at all').not.toContain('EmployeeSearchField');
+    expect(CARD_SRC + SIGNATORY_SRC).not.toMatch(/<select name="signatoryPersonId"/);
+    expect(panel, 'the panel has no signatory control at all').not.toContain('SignatorySearchField');
+    expect(panel).not.toContain('EmployeeSearchField');
     /**
      * `fieldLabel` IS ON THE PROP, and as of rev 4 (r372) the reason is live again rather than defensive.
-     * r353 and r355 kept it while the form sat OUTSIDE any `TabSaveScope`, on the grounds that
-     * lib/tab-save-dom.ts `hiddenInputIsUserFacing` and `controlDisplay` need it. This screen has a
-     * consolidated Save, so the walker really does read this control: without the pair, a
-     * signatory-only edit on any of eight cards leaves the bar reading "No unsaved changes", Save
-     * disabled, and the admin's pick thrown away on the next navigation — silently, which is exactly the
-     * defect r352 found. §4 of test/15e5bd93-statutory-screen.dom.test.tsx is its only direct coverage.
+     * This screen has a consolidated Save, so the walker (lib/tab-save-dom.ts `hiddenInputIsUserFacing` and
+     * `controlDisplay`) really does read this control: without the pair, a signatory-only edit on any of
+     * eight cards leaves the bar reading "No unsaved changes", Save disabled, and the admin's pick thrown
+     * away on the next navigation — silently, which is exactly the defect r352 found. §4 of
+     * test/15e5bd93-statutory-screen.dom.test.tsx covers it on the rendered screen.
      */
-    expect(CARD_SRC, 'the searchable field still declares its caption').toContain(
+    expect(SIGNATORY_SRC, 'the searchable field still declares its caption').toContain(
       "fieldLabel={t('authoritySignatory')}",
     );
+    expect(read('components/signatory-search-field.tsx')).toContain('data-field-label={fieldLabel}');
     expect(read('components/employee-search-field.tsx')).toContain('data-field-label={fieldLabel}');
     expect(read('lib/tab-save-dom.ts')).toContain('export function hiddenInputIsUserFacing');
   });
 
-  it('keeps a signatory who has since LEFT selectable, so an unrelated save cannot wipe them', () => {
-    // EmployeeSearchField treats a value that is not in its option list as "no selection" — it would post
-    // an empty string and clear the column. The former employee is therefore injected into the list.
-    expect(CARD_SRC).toContain("t('authoritySignatoryFormer')");
-    expect(CARD_SRC).toContain('signatoryOptions.unshift');
-    // ⚠️ THE VIEW-MODE HALF OF THIS CLAIM IS RETIRED WITH VIEW MODE (rev 4, r372). r355 asserted
-    // `signatories.find(...)?.name ?? t('authoritySignatoryFormer')` on the read-only `<dl>`, so a
-    // departed signatory was NAMED rather than shown as "Not set" or as a bare person id. There is no
-    // `<dl>`; the same tolerance now lives in the picker itself, where it is stronger — the injected
-    // option is what the operator SEES in the combobox and what the hidden input keeps posting.
-    expect(CARD_SRC, 'the departed person is injected as a real option').toContain(
-      "signatoryOptions.unshift({ value: r.signatoryPersonId, name: t('authoritySignatoryFormer')",
+  it('keeps a saved signatory posted and named, so an unrelated save cannot wipe them', () => {
+    // The saved signatory is the field's INITIAL selection, described by the shared owner wherever they work;
+    // only an id that owner could not describe falls back to "Former employee (kept on record)".
+    expect(CARD_SRC, 'the card passes the id on record and its description').toContain(
+      'savedPersonId={r?.signatoryPersonId ?? null}',
     );
-    expect(CARD_SRC, 'and the condition is that they are no longer a candidate').toContain(
-      '!signatories.some((sg) => sg.personId === r.signatoryPersonId)',
+    expect(CARD_SRC).toContain('saved={saved}');
+    expect(SIGNATORY_SRC).toContain("t('authoritySignatoryFormer')");
+    expect(SIGNATORY_SRC).toContain('selectionFromSaved(saved)');
+    expect(SIGNATORY_SRC, 'the fallback keeps the id on record').toContain(
+      "{ personId: savedPersonId, name: t('authoritySignatoryFormer')",
     );
+    // A saved signatory who has LEFT is never replaced for the administrator: warned, and kept only on a tick.
+    expect(SIGNATORY_SRC).toContain('name="keepInactiveSignatory"');
+    expect(SIGNATORY_SRC).toContain("t('signatoryInactiveWarningTitle'");
+    expect(CARD_SRC, 'and the card header flags them').toContain("t('signatoryReviewBadge')");
   });
 
-  it('carries the five search captions in all six locales', () => {
+  it('carries the search and warning captions in all six locales', () => {
     for (const loc of LOCALES) {
       const org = orgOf(loc);
       for (const k of [
@@ -1405,6 +1423,20 @@ describe('Statutory tab: the signatory picker', () => {
         'signatorySearchResults',
         'signatoryNoMatches',
         'signatoryClear',
+        // Board 3c2cbc4e — the server search, its groups and the inactive-signatory warning.
+        'signatorySearching',
+        'signatoryGroupThisCompany',
+        'signatoryGroupOtherCompanies',
+        'signatoryOtherCompany',
+        'signatoryLast',
+        'signatoryNotEmployee',
+        'signatoryReviewBadge',
+        'signatoryInactiveWarningTitle',
+        'signatoryInactiveWarningBody',
+        'signatoryKeep',
+        'signatoryKeepHint',
+        'signatoryKeepValue',
+        'authoritySignatoryInactive',
       ]) {
         expect(org[k], `${loc}: ${k}`).toBeTruthy();
       }

@@ -27,6 +27,56 @@ staging's 3,029. NOT negligible at scale: read the production employment count f
 release for a quiet window (ADR `docs/adr/2026-12-16-rehire-keep-employee-id.md`, "Release"). Do not combine 9690 with
 a slow migration in one release. This entry carries no deployment authority.
 
+# Statutory: the authorised signatory's one shared owner (board 3c2cbc4e), 16 December 2026 (provisional source only)
+
+Reserve `9680_statutory_signatory_officer`, journal index `13080`, timestamp `1795495009680`, SQL SHA-256
+`106db6ed07ff4161f98ff7fa8127697c11c03f87e64f2fe5a11a49f89ca0ed9a`. Number, index and timestamp given by the staging
+release coordinator on 16 December 2026. Built on main `7638305bc1`, whose journal ends at
+`9640_leave_entitlement_rounding_one_setting` (index `13040`). Competing numbers: PR 539's
+`9660_access_admin_scope_fast_path` (index `13060`, below this one and releasing next) and board a1412a3d's `9690`
+(above, built in parallel). `9620` is never to be used. Until `9660` lands and this branch merges main, the journal on
+this branch jumps from index `13040` to `13080`: the gap is deliberate (the journal tests require only a strictly
+ascending idx and `when`). Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation: a lower number arriving after a higher one is applied would be silently skipped. Applies as the
+restricted owner.
+
+Functions only. (1) Pins the predecessor `app.ea_signatory(uuid,uuid,text)` (0698: owner, SQL, SECURITY DEFINER,
+STABLE, set-returning record, search path, body md5 `4ab009f74b94965e01369c98687cf937`) and refuses (55000) if it
+differs or the new functions already exist. (2) Creates `app.statutory_signatory_officer(uuid,uuid)`, SQL STABLE
+SECURITY DEFINER, owner only (REVOKE ALL FROM PUBLIC, ai_hr_app): one person's name, IC, e-mail and position as one
+company's signatory (current assignment in that company first, otherwise their current active assignment anywhere,
+as of today in Malaysia), the employment that describes them and whether they are active. It calls no access
+function. (3) Creates `app.statutory_signatory_officers(uuid)`, SQL STABLE SECURITY DEFINER, REVOKE ALL FROM PUBLIC,
+GRANT EXECUTE TO ai_hr_app: one row per authority of the company with a saved signatory, only when the company is in
+`(select app.payroll_admin_company_ids())` (8210, read once per statement; `company_statutory_authority`'s own rule,
+0276). (4) Restates `app.ea_signatory` with the same signature, result, self / effective-year authorization and paying
+company rule; only the officer comes from (2). Its attributes and ACL are asserted unchanged afterwards. No table,
+column, constraint, policy, index, grant on a table or data change, so no writer is affected. Locks:
+the catalogue rows of the three functions only, with `lock_timeout` 5s; no table lock. ADR:
+`docs/adr/2026-12-16-statutory-signatory-officer.md`. This entry carries no deployment authority.
+
+# Access sweep Part 1.2: administration-scope fast path, 16 December 2026
+
+Reserve `9660_access_admin_scope_fast_path`, journal index `13060`, timestamp `1795495009660`, accepted by the release
+coordinator (ORCHESTRATOR) on 16 December 2026. The index follows the number + 3400 precedent. First allocated the same
+day as `9620` (index `13020`, timestamp `1795495009620`); renumbered before any installation applied it, because the next
+staging batch carries BOARD 1's `9640` (index `13040`), and a `9620` arriving after `9640` was applied would sit below
+the watermark and be silently skipped. On renumbering, `9660` was free in this file on `origin/main`, `origin/alpha` and
+`origin/claude/board1-approved-batch`, and no migration numbered `9650`-`9990` existed on the 120 most recently updated
+origin branches (only `9640` did).
+
+- **Branch.** `claude/access-admin-scope-fast-path-e56ee1`, merged with main `7638305bc1` (batch2c, accepted on staging
+  16 December 2026), whose journal ends at BOARD 1's `9640_leave_entitlement_rounding_one_setting` (index `13040`;
+  staging ledger 1,259 rows ending 9640 by the coordinator's report). Index `13020` stays unused: `9620` was never
+  created on main or applied anywhere.
+- **Ordering.** 9660 applies after 9600 and after BOARD 1's `9640`. Admission must recheck both installations'
+  watermarks and ordered applied hashes. Nothing is reserved above it here; 9700 and up are unavailable.
+- **SHA-256.** Recorded in `test/helpers/approved-upgrade.ts`. It changes until 9660 is applied anywhere.
+- **Content.** Function bodies, triggers, one 7460 control row, and one new owner-only table, `admin_scope_serving`
+  (tenant key `ON DELETE CASCADE`, RLS enabled and forced with the 7460 owner policy, `REVOKE ALL` from PUBLIC and
+  `ai_hr_app`, empty at install). No existing table, column, key or data changes. Shipped at `legacy`, so there is no
+  behaviour change at install. Applies as the restricted owner.
+
 # Leave: one rounding setting, Entitlement rounding (board a76bbe93), 16 December 2026
 
 Reserve `9640_leave_entitlement_rounding_one_setting`, journal index `13040`, timestamp `1795495009640`, SQL SHA-256

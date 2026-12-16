@@ -78,6 +78,12 @@ Statutory calculations depend on the effective country configuration, employee c
 
 Use [Payment submission](/payroll/payment-submission) and [Statutory forms](/payroll/statutory-forms). A downloaded file is not evidence that a bank or agency accepted a submission. Keep the external acknowledgement and use available receipt/status fields.
 
+### Authorised signatory
+
+Each statutory body's card on the company's Statutory page in [Organization](/admin/organization) names the authorised signatory whose name, identity number and position print on that body's forms. Type part of a name or Employee ID in **Authorised signatory**: the list shows up to ten active employees of the companies whose payroll you manage, this company's employees first, each with position, department, company and Employee Status. A person employed by another company carries an **Other company** tag. Choose a person from the list, then save the card.
+
+If the saved signatory is no longer an active employee, the card shows **Review signatory** and the company's Statutory tab shows **Signatory inactive – review**. Nothing is changed for you. Choose a new signatory, or tick **Keep this signatory for now** to save the card while keeping them; the card cannot be saved without one or the other. Forms keep printing the saved signatory's name until you change it.
+
 ### PERKESO forms and their Detail Listings
 
 Under Statutory forms, the SOCSO / EIS (PERKESO) shelf opens each form after you choose the company, year and month (and, for Borang 8A and the EIS (SIP) schedule, the payroll cycles). Every form preview has **Back** at the top left, which returns to that selection with your choices kept.

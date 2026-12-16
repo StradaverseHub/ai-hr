@@ -26,6 +26,7 @@ import { uuidArrayParam } from '../../db/sql-arrays';
 import { formDate } from '../../lib/borang-8a';
 import { statutoryIdentityFor, type StatutoryIdentity } from './statutory-identity';
 import { monthWageFor, monthWagesFrom } from './statutory-month-wage';
+import { statutorySignatoryOfficerTx } from '../../core/statutory-signatory';
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -195,31 +196,17 @@ export async function sipEmployerHeader(tx: Tx, p: { companyId: string; periodKe
       select phone, email, signatory_person_id as signatory from company_statutory_authority
       where company_id = ${p.companyId}::uuid and authority = 'socso' limit 1`),
   );
-  let rep: { name: string | null; ic: string | null; title: string | null } | undefined;
-  if (auth?.signatory) {
-    // The signatory's CURRENT assignment (valid_to null) in THIS company gives Jawatan — Borang A's own read. LEFT
-    // joined throughout: a signatory who is not an employee here still prints their name.
-    [rep] = Array.from(
-      await tx.execute<{ name: string | null; ic: string | null; title: string | null }>(sql`
-        select person.full_name as name, employee_statutory_my.ic_number as ic, position.title
-        from ${informationReportRelation('person', p.companyId, p.periodKey)}
-        left join ${informationReportRelation('employee_statutory_my', p.companyId, p.periodKey)}
-          on employee_statutory_my.person_id = person.id
-        left join employment on employment.person_id = person.id and employment.company_id = ${p.companyId}::uuid
-        left join assignment on assignment.employment_id = employment.id and assignment.valid_to is null
-          and assignment.superseded_at is null
-        left join position on position.id = assignment.position_id
-        where person.id = ${auth.signatory}::uuid
-        limit 1`),
-    );
-  }
+  // Board 3c2cbc4e — name, IC (No. KPPN) and Jawatan from the ONE shared signatory owner (core/statutory-signatory.ts),
+  // the same one Borang A reads: the position of their current job in this company first, otherwise of their current
+  // job in any company of the group. A signatory with no current job still prints their name.
+  const rep = auth?.signatory ? await statutorySignatoryOfficerTx(tx, p.companyId, 'socso') : null;
   return {
     employerCode: co?.code ?? '',
     mycoid: co?.ssm ?? '',
     companyName: co?.name ?? '',
     signatoryName: rep?.name ?? '',
     signatoryIc: rep?.ic ?? '',
-    signatoryPosition: rep?.title ?? '',
+    signatoryPosition: rep?.position ?? '',
     phone: auth?.phone ?? '',
     email: auth?.email ?? '',
     periodKey: p.periodKey,

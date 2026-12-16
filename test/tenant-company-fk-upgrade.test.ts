@@ -465,6 +465,12 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13000,version:'7',when:1795495009600,tag:'9600_leave_event_quota',breakpoints:true},
  // 16 Dec 2026 (a76bbe93) — one Entitlement rounding setting (a data copy into the 0475 columns of up-front leave types, and a read-only guard). No company or tenant key.
  {idx:13040,version:'7',when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting',breakpoints:true},
+ // 16 Dec 2026 (access sweep Part 1.2, 9660, first allocated 9620) — the administration-scope fast path, installed legacy; its owner-only admin_scope_serving is keyed by tenant (ON DELETE CASCADE), no company key.
+ {idx:13060,version:'7',when:1795495009660,tag:'9660_access_admin_scope_fast_path',breakpoints:true},
+ // 16 Dec 2026 (board 3c2cbc4e, 9680) — the authorised signatory's shared owner: functions only. No company or tenant key.
+ {idx:13080,version:'7',when:1795495009680,tag:'9680_statutory_signatory_officer',breakpoints:true},
+ // 16 Dec 2026 (board a1412a3d, 9690) — one person per Employee ID (exclusion constraint on (tenant_id, employee_code, person_id)); tenant-keyed, no company key.
+ {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -937,6 +943,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // 5850–5877: Recruitment's SECURITY INVOKER predicates and normalisers keep the default PUBLIC EXECUTE (they run with the
   // caller's own privileges).
   const publicFunctions:string[]=[
+   // 9660: the administration-scope memo's served path keeps the default PUBLIC EXECUTE, as app.is_company_descendant
+   // (the question it answers) does: the invoker functions app.is_admin_for and app.can_admin_payroll_for call it as
+   // whichever role evaluates them. Their workers likewise, as the two invokers themselves are: each invoker's whole
+   // body is one call of its worker, inlined into the caller.
+   'app.admin_scope_can_admin_payroll_for(uuid)',
+   'app.admin_scope_descendant(uuid,uuid)',
+   'app.admin_scope_is_admin_for(uuid)',
    // 8050: the full set-up rights predicate is executable by every role (row-security predicates call it).
    'app.reward_full_config_admin()',
    // 8070: the full set-up rights rows list is IMMUTABLE and executable by every role, like the predicate.
@@ -2163,6 +2176,36 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.ai_agent_run_end_on_mandate_revoked()',app:false},
    {fn:'app.ai_agent_run_end_on_agent_retired()',app:false},
    {fn:'app.ai_agent_run_close_ended(integer)',app:false},
+   // 9660 (access-primitive sweep Part 1.2): the memo's served path, callable as app.is_company_descendant is (the two
+   // invoker functions call it as their caller); the previous bodies, the reviewed fast sources the installed bodies are
+   // assembled from, the step's own comparison and the invalidation trigger functions are owner only.
+   {fn:'app.admin_scope_descendant(uuid,uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
+   {fn:'app.admin_scope_descendant_fast(uuid,uuid)',app:false},
+   {fn:'app.admin_scope_is_admin_for(uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
+   {fn:'app.admin_scope_can_admin_payroll_for(uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
+   {fn:'app.is_admin_for_legacy(uuid)',app:false},
+   {fn:'app.is_admin_for_fast(uuid)',app:false},
+   {fn:'app.can_admin_payroll_for_legacy(uuid)',app:false},
+   {fn:'app.can_admin_payroll_for_fast(uuid)',app:false},
+   {fn:'app.has_role_for_legacy(text,uuid)',app:false},
+   {fn:'app.has_role_for_fast(text,uuid)',app:false},
+   {fn:'app.admin_scope_compare(uuid)',app:false},
+   {fn:'app.admin_scope_tree_write_begin()',app:false},
+   {fn:'app.admin_scope_tree_write_end()',app:false},
+   {fn:'app.admin_scope_mapping_epoch()',app:false},
+   {fn:'app.admin_scope_run_epoch()',app:false},
+   {fn:'app.admin_scope_company_tenant_moved()',app:false},
+   {fn:'app.admin_scope_tree_truncated()',app:false},
+   {fn:'app.admin_scope_serving_trust()',app:false},
+   {fn:'app.admin_scope_serving_mode()',app:false},
+   {fn:'app.admin_scope_serving_truncated()',app:false},
+   // 9680 (board 3c2cbc4e): the signatory officer owner is owner only; its projection, bounded to payroll administrators
+   // of the company, is the application's one entry point (PUBLIC revoked).
+   {fn:'app.statutory_signatory_officer(uuid,uuid)',app:false},
+   {fn:'app.statutory_signatory_officers(uuid)',app:true},
+   // 9690 (board a1412a3d): the Employee ID claim owner is re-created with the optional same-person argument; same
+   // grant as before (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.employee_code_claim(uuid,text,uuid,uuid,uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2180,6 +2223,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(new Set(addedFunctions).size).toBe(addedFunctions.length);
   addedFunctions.sort();
   const beforeFunctions=new Set(beforePerformancePrivileges.functions.map(row=>row.fn));
+  // 9690 (board a1412a3d) deliberately drops the four-argument Employee ID claim and re-creates it with the optional
+  // same-person argument (listed in approvedFunctions with the same grant). The one reviewed removal: it was there before,
+  // it is gone after, and the terminal comparison below leaves it out of the before side.
+  const droppedFunctions=['app.employee_code_claim(uuid,text,uuid,uuid)'];
+  for(const fn of droppedFunctions){
+   expect(beforeFunctions.has(fn),fn).toBe(true);
+   expect(afterPerformancePrivileges.functions.some(row=>row.fn===fn),fn).toBe(false);
+  }
+  expect(afterPerformancePrivileges.functions.find(row=>row.fn==='app.employee_code_claim(uuid,text,uuid,uuid,uuid)')?.acl)
+   .toBe(beforePerformancePrivileges.functions.find(row=>row.fn==='app.employee_code_claim(uuid,text,uuid,uuid)')?.acl);
   expect(afterPerformancePrivileges.functions.filter(row=>!beforeFunctions.has(row.fn)).map(row=>row.fn).sort()).toEqual(addedFunctions);
   for(const fn of addedFunctions){
    const [permission]=await storage.client`select has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app_execute,
@@ -4038,12 +4091,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // policies restated once per statement (job_document_read, job_document_revision_read and the FOR ALL
   // job_document_revision_write). Each expected text is normalised by PostgreSQL under a temporary name.
   // 7240 adds four more owner-only tables with the same owner policy; 7330 adds queue_read_control (ADR 0181 live work
-  // queues), owner only with the same owner policy shape; 7460 adds the payroll read switch's three owner-only tables.
+  // queues), owner only with the same owner policy shape; 7460 adds the payroll read switch's three owner-only tables;
+  // 9660 adds admin_scope_serving (the admin_scope_memo step's serve decision), owner only with the same policy.
   const accessPilotTables=['access_company_closure','access_company_state','access_effective_company','access_precompute_control',
    'access_department_closure','access_employment_precompute_control','access_employment_state','access_reporting_reach','queue_read_control',
    'payroll_read_access_control','payroll_read_access_fragment','payroll_read_access_tenant','payroll_history_ineffective_state',
    'payroll_history_ineffective_payslip','payroll_history_ineffective_commit',
-   'payroll_batch_summary_state','payroll_batch_summary','payroll_read_access_view'];
+   'payroll_batch_summary_state','payroll_batch_summary','payroll_read_access_view','admin_scope_serving'];
   const accessPilotOwner='for all using(app.acting_as_owner()) with check(app.acting_as_owner())';
   const accessPilotView="j.company_id=ANY((SELECT app.access_workforce_companies('workforce.view'))::uuid[])";
   const accessPilotRevision=(extra:string)=>`tenant_id=app.current_tenant_id() AND EXISTS(SELECT 1 FROM public.job_document j WHERE j.tenant_id=job_document_revision.tenant_id AND j.id=job_document_revision.job_id AND ${accessPilotView}${extra})`;
@@ -4069,7 +4123,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {table:'job_document_revision',name:'job_document_revision_read',sql:'for select to ai_hr_app using(app.job_document_scope(tenant_id,job_id))'},
    {table:'job_document_revision',name:'job_document_revision_write',sql:`for all to ai_hr_app using(${accessPilotOldWrite}) with check(${accessPilotOldWrite})`},
   ]));
-  expect(accessPilotAfter).toHaveLength(21);expect(accessPilotBefore).toHaveLength(3);
+  expect(accessPilotAfter).toHaveLength(22);expect(accessPilotBefore).toHaveLength(3);
   const isAccessPilotPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>row.schemaname==='public'&&accessPilotAfter.some(expected=>accessPilotKey(expected)===accessPilotKey(row));
   const isAccessPilotReplaced=(row:(typeof beforePerformancePrivileges.policies)[number])=>row.schemaname==='public'&&accessPilotBefore.some(expected=>accessPilotKey(expected)===accessPilotKey(row));
   const isAccessPilotRelation=(rel:string)=>accessPilotTables.includes(rel);
@@ -4199,7 +4253,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row),
   };
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));
