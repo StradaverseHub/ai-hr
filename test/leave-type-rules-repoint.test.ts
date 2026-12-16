@@ -237,6 +237,13 @@ describe('applyLeaveTypeRules — the pure overlay', () => {
       // here: it decides whether a type is granted AT ALL, upstream of what its rules say, and letting it
       // leak into the resolved policy would invite an engine to read it as one more accrual method.
       accrualDay: null,
+      // a76bbe93 (migration 9640) — the Entitlement rounding trio (0475) is an engine rule now: leave given up
+      // front is credited through it (`creditRoundingFor`). Carried on the overlay unconditionally, through the
+      // same three filters as the trio above: method undefined (absent ⇒ no rounding, which toEqual reads as
+      // absent), threshold and table null because this fixture sets neither. This type is earned, so its
+      // credit still reads `roundingMethod`; the trio cannot move its figure.
+      entitlementRoundingThreshold: null,
+      entitlementRoundingBands: null,
     });
   });
 
@@ -327,9 +334,11 @@ describe('the engines resolve each rule from the type — asserted on produced d
   });
 
   it('ROUNDING from the type tidies the calculated entitlement', async () => {
+    // a76bbe93 — leave given up front is credited through the type's ENTITLEMENT rounding, the one rounding
+    // setting the screen edits; `rounding_*` is now the Earned to Date rule of earned types only.
     const { baseline, repointed } = await baselineAndRepointed(
       { fromYears: 0, toYears: null, days: 12.4, carryForwardDays: 5 },
-      { accrualMethod: 'grant_on_hire_prorated', roundingMethod: 'up' },
+      { accrualMethod: 'grant_on_hire_prorated', entitlementRoundingMethod: 'up' },
     );
     expect(baseline.afterHire).toBe(12.4); // nothing states a rounding rule ⇒ the raw figure
     expect(repointed.afterHire).toBe(13); // 12.4 lifted to the next whole day

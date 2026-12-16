@@ -152,11 +152,12 @@ const MARKERS = [
   // the switch is its own tri-state (the role column), posted only while the switch is editable.
   'annualLeaveRendered',
   'earningRendered',
-  'roundingMethodRendered',
-  // 845903a3 (r313) — ENTITLEMENT rounding: a SECOND rounding rule with its OWN marker, deliberately not
-  // riding `roundingMethodRendered`. The two are rendered by the same form today, but a form that ever
-  // renders one without the other must PRESERVE the one it did not show, and a shared marker would
-  // silently clear it — the tri-state footgun this whole rule exists to prevent.
+  // a76bbe93 — `roundingMethodRendered` is GONE, deliberately: the Rounding method and its table left the
+  // earning form, which now shows the stored Earned to Date rule read-only. With no form posting the marker,
+  // the action leaves `rounding_*` exactly as stored on every save — the tri-state's PRESERVE branch, which
+  // is the point. Pinned as absent below.
+  // 845903a3 (r313) — ENTITLEMENT rounding, with its OWN marker: a form that ever renders the rule must be
+  // the only thing that can clear it. a76bbe93: the one rounding setting on the screen.
   'entitlementRoundingMethodRendered',
   'carryBlockRendered',
   'negativeBalance',
@@ -184,7 +185,7 @@ describe('a6fe37fc R2 · rule 1 — every sub-form keeps its tri-state marker an
     expect(newScreen).toContain(`<input type="hidden" name="${marker}" value="1" />`);
   });
 
-  it('renders 30 markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered)', () => {
+  it('renders 29 markers and no more — nothing was merged into a neighbour (r299 added annualLeaveRendered, r301 cancelApproved, r313 entitlementRoundingMethodRendered; a76bbe93 removed roundingMethodRendered)', () => {
     const count = [...newScreen.matchAll(/name="[a-zA-Z]+" value="1"/g)].length;
     expect(count, 'a marker was added, dropped or merged').toBe(MARKERS.length);
   });
@@ -301,7 +302,6 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   // r299 — and the Annual Leave switch rides a third, on the same form: its value is a hidden '1'/'0'.
   annualLeaveRendered: [posted('isAnnualLeave')],
   earningRendered: [posted('method'), posted('accrualDay')],
-  roundingMethodRendered: [posted('roundingMethod'), postedAs('roundingBands', /fieldName = 'roundingBands'/)],
   // 845903a3 (r313) — the Entitlement rule's own branch. `entitlementRoundingBands` posts through the
   // SHARED RoundingBandsEditor under a parameterised name, so the literal is asserted here rather than
   // as a hardcoded attribute in the component.
@@ -429,6 +429,16 @@ describe('a6fe37fc R2 · rule 1 one level down — the marker’s form still pos
       ).toBe(false);
     }
   });
+
+  it('a76bbe93 — the Earned to Date rule (rounding_*) has no editor and no marker, so every save preserves it', () => {
+    // The action still reads the three fields behind `roundingMethodRendered`; a screen that posts neither
+    // the marker nor the fields leaves them exactly as stored. A control reappearing here would let the
+    // earning form write the Earned to Date rule again.
+    for (const literal of ['name="roundingMethodRendered"', 'name="roundingMethod"', "'roundingBands'", '"roundingBands"']) {
+      expect(newScreen.includes(literal), `${literal} is back on the leave type screen`).toBe(false);
+    }
+    expect(actionsSrc).toContain("if (fd.get('roundingMethodRendered') == null) return undefined;");
+  });
 });
 
 describe('a6fe37fc R2 · rule 2 — no new server action, no changed signature', () => {
@@ -526,13 +536,11 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     ['F8 leave year type', 'name="yearCycleValue"'],
     ['F9 earning method', 'name="method"'],
     ['F9 accrual day', 'name="accrualDay"'],
-    ['F9 rounding', 'name="roundingMethod"'],
-    // 845903a3 (r313) — the table's posted name is now a PARAMETER of the shared RoundingBandsEditor, so
-    // the literal moved from the JSX attribute to the component's default. Pinning the default is what
-    // actually guarantees the accrual table still posts under its original name: if somebody changes
-    // that default, every existing save silently starts writing a different column.
-    ['F9 rounding table', "fieldName = 'roundingBands'"],
-    // …and the second table, which must post under its OWN name or the two rules collapse into one.
+    // a76bbe93 — F9's Rounding method and its table left the screen (one rounding setting); what stays of
+    // it is the read-only Earned to Date line for an earned type that has a stored rule.
+    ['F9 Earned to Date rounding (read-only)', "t('subStep.earnedToDateRoundingLine'"],
+    // 845903a3 (r313) — the table's posted name is a PARAMETER of the shared RoundingBandsEditor, so the
+    // literal is the value passed at the mount: it must post under its OWN name.
     ['F9 entitlement rounding table', 'fieldName="entitlementRoundingBands"'],
     ['F9 entitlement rounding', 'name="entitlementRoundingMethod"'],
     ['F10 carry forward', 'name="carryForwardMax"'],

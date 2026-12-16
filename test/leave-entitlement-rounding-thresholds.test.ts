@@ -23,12 +23,17 @@
  * §4 is the round trip through the writer and the engine overlay, because a threshold the editor stores and
  * the granting engine never reads would be exactly the "saves successfully and does nothing" control that
  * r85 found and closed.
+ *
+ * a76bbe93 — the Entitlement rounding trio (0475) is now resolved by the same overlay and rounds the days
+ * credited for leave given up front, while an earned method keeps `rounding_*`. §4 pins that its threshold
+ * reaches the engine exactly as `rounding_threshold` does, and which of the two an up-front type is handed.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { setLeaveTypeRules, LeaveTypeRuleError } from '../core/admin';
+import { creditRoundingFor, leaveTypeRuleColumns } from '../core/leave';
 import {
   applyLeaveTypeRules,
   applyRounding,
@@ -285,5 +290,35 @@ describe('§4 the round trip — 8fec719e: a STORED nearest_half still reads bac
       .limit(1);
     expect(row!.roundingMethod).toBe('nearest_half');
     expect(Number(row!.roundingThreshold)).toBe(0.75);
+  });
+
+  it('a76bbe93 — the Entitlement rounding threshold reaches the engine the same way, and owns an up-front credit', async () => {
+    const id = await annualId();
+    // Two different stored thresholds, so the figure says which rule was read.
+    await owner.db
+      .update(schema.leaveType)
+      .set({
+        accrualMethod: 'grant_on_hire_prorated',
+        roundingMethod: 'nearest_half',
+        roundingThreshold: '0.750',
+        entitlementRoundingMethod: 'nearest_half',
+        entitlementRoundingThreshold: '0.250',
+      })
+      .where(eq(schema.leaveType.id, id));
+    // Read through the ONE shared column map, exactly as the granting engines and the kernel read it.
+    const [row] = await owner.db
+      .select({ ...leaveTypeRuleColumns })
+      .from(schema.leaveType)
+      .where(eq(schema.leaveType.id, id))
+      .limit(1);
+    const pol = applyLeaveTypeRules({ days: 14, carryMax: 0 }, row!)!;
+    expect(pol.entitlementRoundingMethod).toBe('nearest_half');
+    expect(pol.entitlementRoundingThreshold).toBe(0.25);
+    // Up front: the Entitlement rounding. 1.30's decimal 0.30 is at or above 0.25 ⇒ up to the 0.5 step.
+    const upFront = creditRoundingFor(pol);
+    expect(applyRounding(1.3, upFront.method, upFront.threshold, upFront.bands)).toBe(1.5);
+    // Earned: still `rounding_*`. 0.30 is below 0.75 ⇒ down to the whole day.
+    const earned = creditRoundingFor({ ...pol, method: 'earned_monthly' });
+    expect(applyRounding(1.3, earned.method, earned.threshold, earned.bands)).toBe(1);
   });
 });
