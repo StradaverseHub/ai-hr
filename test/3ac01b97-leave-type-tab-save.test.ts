@@ -1,0 +1,352 @@
+/**
+ * 3ac01b97 · One Save per tab of a leave type — WHAT THE TAB'S SAVE WRITES (`saveLeaveTypeTabAction`,
+ * app/admin/actions.ts, and core/leave-type-tab-save.ts).
+ *
+ * The owner-approved plan: each tab has one Save that saves every changed card on the tab together, with the same
+ * checks; if any card has a problem nothing on the tab is saved and that card shows its message; cards nobody
+ * changed are not touched. The bar (app/admin/leave-config/types/tab-save.tsx) sends each changed card exactly as
+ * its form posts it; this file drives the REAL action with those posts and reads what was stored:
+ *
+ *   · an HR administrator is required — anyone else is sent away before anything runs;
+ *   · another tenant's leave type is refused as missing, and nothing of it changes;
+ *   · two changed cards are written together, one `leave-type.updated` event per card, and every column of the cards
+ *     that were not sent is byte-identical afterwards;
+ *   · one refused card means nothing on the tab is saved, and the refusal names that card;
+ *   · a card is applied to the tab's leave type, whatever id it carried;
+ *   · a rename and another card in one save keep the new name, and a card's carried copy of the name never renames
+ *     the type back;
+ *   · a rules card (setLeaveTypeRules) and a leave type card share the one transaction;
+ *   · tab 5's priority rules and its per-date approval card are saved, or refused, together;
+ *   · read budget (ADR 0181): one transaction per save; statements recorded as `TAB_SAVE_BUDGET {json}`.
+ *
+ * Module mocks mirror test/leave-approval-rules-read-budget-d2736b4c.test.ts: redirect() throws, as in real
+ * Next.js. All names are invented.
+ */
+import { randomUUID } from 'node:crypto';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({ session: undefined as unknown }));
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers({ 'x-pathname': '/admin/leave-config/types' }),
+  cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false }),
+}));
+vi.mock('next-intl/server', () => {
+  const translator = (namespace?: string) => {
+    const t = (key: string, values?: Record<string, unknown>) =>
+      `${namespace ? namespace + '.' : ''}${key}${values ? JSON.stringify(values) : ''}`;
+    return Object.assign(t, { rich: t, markup: t, raw: (key: string) => key, has: () => true });
+  };
+  return {
+    getLocale: async () => 'en',
+    getTranslations: async (arg?: string | { namespace?: string }) => translator(typeof arg === 'string' ? arg : arg?.namespace),
+  };
+});
+vi.mock('next/cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/cache')>()),
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  redirect: vi.fn((url: string) => {
+    throw Object.assign(new Error(`NEXT_REDIRECT ${url}`), { digest: `NEXT_REDIRECT;replace;${url}` });
+  }),
+}));
+vi.mock('../lib/session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/session')>()),
+  getSession: async () => state.session,
+  getBrowserCommandSession: async () => state.session,
+}));
+
+import type { SessionContext } from '../db/client';
+import * as schema from '../db/schema';
+import { createLeaveType } from '../core/admin';
+import { convertLeaveApprovalRules } from '../core/leave-approval-rules';
+import { createEntitlementTemplate } from '../core/entitlement-template';
+import { createApprovalTemplate } from '../core/leave-approval-template';
+import { saveLeaveTypeTabAction, type LeaveTypeTabCard } from '../app/admin/actions';
+import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
+import { observeStatements } from './helpers/statement-observer';
+
+/** First CI measurement plus room; budgets only go down. Statements grow with the number of CHANGED cards (one
+ *  service call each, at most LEAVE_TYPE_TAB_MAX_CARDS), never with employees or companies. */
+const BUDGETS = {
+  '2 cards': { transactions: 1, statements: 60 },
+  '5 cards': { transactions: 1, statements: 140 },
+} as const;
+
+let b: Base;
+const ctx = (): SessionContext => adminCtx(b);
+const code = () => `FIC_${randomUUID().slice(0, 8).toUpperCase().replace(/-/g, '')}`;
+const typeCard = (entries: [string, string][]): LeaveTypeTabCard => ({ kind: 'type', entries });
+const rulesCard = (entries: [string, string][]): LeaveTypeTabCard => ({ kind: 'rules', entries });
+
+/** What tab 4's cards post (app/admin/leave-config/types/leave-type-tabs.tsx), with the name they were drawn with. */
+const backdating = (id: string, name: string, days: string): LeaveTypeTabCard =>
+  typeCard([['id', id], ['name', name], ['backdating', '1'], ['backdatingLimitDays', days], ['customMessageBackdating', '']]);
+const duplicatePolicy = (id: string, name: string, value: string): LeaveTypeTabCard =>
+  typeCard([['id', id], ['name', name], ['duplicatePolicy', '1'], ['duplicatePolicyValue', value]]);
+const minAdvance = (id: string, name: string, days: string): LeaveTypeTabCard =>
+  typeCard([['id', id], ['name', name], ['minAdvance', '1'], ['minAdvanceDays', days], ['minAdvanceDayType', 'calendar_days'], ['customMessageMinAdvance', '']]);
+const applyNotice = (id: string, name: string, text: string): LeaveTypeTabCard =>
+  typeCard([['id', id], ['name', name], ['applyNotice', '1'], ['enableApplyNotice', 'on'], ['customMessageApplyNotice', text]]);
+const dayTypeInclusion = (id: string, name: string): LeaveTypeTabCard =>
+  typeCard([['id', id], ['name', name], ['dayTypeInclusion', '1'], ['dayType_restDay', 'on'], ['dayType_publicHoliday', 'on']]);
+
+/** Every column of the row as Postgres renders it, so "unchanged" means byte-identical, not merely equal in JS. */
+async function columnsOf(id: string): Promise<Record<string, string>> {
+  const [r] = await owner.db.execute<{ j: Record<string, unknown> }>(
+    sql`select to_jsonb(t) as j from public.leave_type t where t.id = ${id}::uuid`,
+  );
+  expect(r, 'the leave type row exists').toBeTruthy();
+  return Object.fromEntries(Object.entries(r.j).map(([k, v]) => [k, JSON.stringify(v)]));
+}
+const without = (cols: Record<string, string>, keys: string[]) =>
+  Object.fromEntries(Object.entries(cols).filter(([k]) => !keys.includes(k)));
+
+async function eventsOn(id: string, eventType: string): Promise<number> {
+  const rows = await owner.db
+    .select({ seq: schema.domainEvent.sequence })
+    .from(schema.domainEvent)
+    .where(and(eq(schema.domainEvent.aggregateId, id), eq(schema.domainEvent.eventType, eventType)));
+  return rows.length;
+}
+async function row(id: string) {
+  const [r] = await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id, id));
+  return r;
+}
+async function newType(name: string) {
+  return (await createLeaveType(ctx(), { code: code(), name, paid: true })).id;
+}
+
+beforeAll(migrateTestDb);
+afterAll(closeAll);
+beforeEach(async () => {
+  await resetDb();
+  b = await seedBase();
+  state.session = ctx();
+});
+
+describe('3ac01b97 · who may save a tab', () => {
+  it('sends anyone who is not an HR administrator away before anything runs', async () => {
+    const id = await newType('Volunteer Leave (fictional)');
+    const before = await columnsOf(id);
+    state.session = { tenantId: b.tenantId, userId: b.adminUserId, roles: ['employee'] } satisfies SessionContext;
+    await expect(
+      saveLeaveTypeTabAction({ leaveTypeId: id, cards: [backdating(id, 'Volunteer Leave (fictional)', '5')] }),
+    ).rejects.toThrow('NEXT_REDIRECT /');
+    expect(await columnsOf(id)).toEqual(before);
+  });
+
+  it("refuses another tenant's leave type as missing, and changes nothing of it", async () => {
+    const other = await seedBase();
+    const before = await columnsOf(other.annualLeaveTypeId);
+    const events = await eventsOn(other.annualLeaveTypeId, 'leave-type.updated');
+    const result = await saveLeaveTypeTabAction({
+      leaveTypeId: other.annualLeaveTypeId,
+      cards: [backdating(other.annualLeaveTypeId, 'Annual Leave', '9')],
+    });
+    expect(result).toEqual({ ok: false, errors: [{ index: -1, error: 'admin.leaveConfigTypes.saveBar.notFound' }] });
+    expect(await columnsOf(other.annualLeaveTypeId)).toEqual(before);
+    expect(await eventsOn(other.annualLeaveTypeId, 'leave-type.updated')).toBe(events);
+  });
+});
+
+describe('3ac01b97 · saving every changed card on a tab together', () => {
+  it('writes two changed cards, one event each, and leaves every column of the unsent cards byte-identical', async () => {
+    const name = 'Study Leave (fictional)';
+    const id = await newType(name);
+    const before = await columnsOf(id);
+    const events = await eventsOn(id, 'leave-type.updated');
+
+    const result = await saveLeaveTypeTabAction({
+      leaveTypeId: id,
+      cards: [backdating(id, name, '7'), duplicatePolicy(id, name, 'restrict_same')],
+    });
+    expect(result).toEqual({ ok: true, saved: 2 });
+
+    const r = await row(id);
+    expect(r.backdatingLimitDays).toBe(7);
+    expect(r.duplicateApplicationPolicy).toBe('restrict_same');
+    expect(await eventsOn(id, 'leave-type.updated'), 'one audit event per card, as each card saved alone').toBe(events + 2);
+    // The two cards' own columns changed; everything else — the minimum notice, durations, per-date approval and
+    // every other card's settings, the name included — is exactly what it was.
+    const touched = ['backdating_limit_days', 'custom_messages', 'duplicate_application_policy'];
+    expect(without(await columnsOf(id), touched)).toEqual(without(before, touched));
+    expect(Object.keys(before).length, 'non-vacuous: the row has its columns').toBeGreaterThan(20);
+  });
+
+  it('saves nothing on the tab when one card is refused, and names that card', async () => {
+    const name = 'Exam Leave (fictional)';
+    const id = await newType(name);
+    const before = await columnsOf(id);
+    const events = await eventsOn(id, 'leave-type.updated');
+
+    const result = await saveLeaveTypeTabAction({
+      leaveTypeId: id,
+      cards: [duplicatePolicy(id, name, 'restrict_any'), backdating(id, name, '-1')],
+    });
+    expect(result.ok).toBe(false);
+    const errors = result.ok ? [] : result.errors;
+    expect(errors.map((e) => e.index), 'only the refused card is named').toEqual([1]);
+    expect(errors[0].error).toContain('Backdating limit');
+
+    expect(await columnsOf(id), 'the valid card before it was rolled back too').toEqual(before);
+    expect(await eventsOn(id, 'leave-type.updated')).toBe(events);
+  });
+
+  it("applies every card to the tab's leave type, whatever id the card carried", async () => {
+    const id = await newType('Marriage Leave (fictional)');
+    const elsewhere = await newType('Paternity Leave (fictional)');
+    const untouched = await columnsOf(elsewhere);
+    const result = await saveLeaveTypeTabAction({
+      leaveTypeId: id,
+      cards: [backdating(elsewhere, 'Paternity Leave (fictional)', '4')],
+    });
+    expect(result).toEqual({ ok: true, saved: 1 });
+    expect((await row(id)).backdatingLimitDays).toBe(4);
+    expect((await row(id)).name, "the tab's type keeps its own name").toBe('Marriage Leave (fictional)');
+    expect(await columnsOf(elsewhere)).toEqual(untouched);
+  });
+});
+
+describe('3ac01b97 · one name per save', () => {
+  it('a rename and another card in one save keep the new name; a carried copy never renames the type back', async () => {
+    const c = code();
+    const { id } = await createLeaveType(ctx(), { code: c, name: 'Sabbatical (fictional)', paid: true });
+    const identity = typeCard([
+      ['id', id], ['identity', '1'], ['visual', '1'], ['code', c], ['icon', ''], ['color', ''],
+      ['name', 'Career Break (fictional)'], ['paid', 'on'], ['description', ''],
+    ]);
+    // Tab 1's payroll card, drawn before the rename, carries the old name.
+    const payroll = typeCard([['id', id], ['name', 'Sabbatical (fictional)'], ['payrollImpact', '1'], ['sendToPayroll', 'on']]);
+    const result = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [identity, payroll] });
+    expect(result).toEqual({ ok: true, saved: 2 });
+    expect((await row(id)).name).toBe('Career Break (fictional)');
+
+    // A later save of a card drawn before the rename (the page not yet redrawn) keeps the stored name.
+    const stale = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [backdating(id, 'Sabbatical (fictional)', '3')] });
+    expect(stale).toEqual({ ok: true, saved: 1 });
+    expect((await row(id)).name).toBe('Career Break (fictional)');
+    expect((await row(id)).backdatingLimitDays).toBe(3);
+  });
+});
+
+describe('3ac01b97 · cards of different services share the one transaction', () => {
+  it("tab 3: the carry rules card and the negative balance card are saved together, each with its own event", async () => {
+    const id = b.annualLeaveTypeId;
+    const name = (await row(id)).name;
+    const rulesEvents = await eventsOn(id, 'leave-type.rules.updated');
+    const typeEvents = await eventsOn(id, 'leave-type.updated');
+    const carry = rulesCard([
+      ['leaveTypeId', id], ['carryBlockRendered', '1'], ['carryForwardEnabled', 'on'], ['carryForwardMax', '5'],
+      ['carryForwardPercent', ''], ['carryForwardExpiryMode', 'date'], ['carryForwardExpiryMonth', '3'],
+      ['carryForwardExpiryDay', '31'], ['maxBalanceDays', ''],
+    ]);
+    const negative = typeCard([
+      ['id', id], ['name', name], ['negativeBalance', '1'], ['allowNegativeBalanceValue', 'yes'], ['maxNegativeBalance', '2'],
+    ]);
+    const result = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [carry, negative] });
+    expect(result).toEqual({ ok: true, saved: 2 });
+    const r = await row(id);
+    expect(r.carryForwardEnabled).toBe(true);
+    expect(Number(r.carryForwardMax)).toBe(5);
+    expect(r.allowNegativeBalance).toBe(true);
+    expect(Number(r.maxNegativeBalance)).toBe(2);
+    expect(await eventsOn(id, 'leave-type.rules.updated')).toBe(rulesEvents + 1);
+    expect(await eventsOn(id, 'leave-type.updated')).toBe(typeEvents + 1);
+  });
+
+  it('tab 3: the default table card is refused with another leave type\'s table and nothing is saved; with its own, both cards are', async () => {
+    const id = b.annualLeaveTypeId;
+    const name = (await row(id)).name;
+    const bands = [
+      { fromYears: 0, toYears: 2, days: 20 },
+      { fromYears: 2, toYears: null, days: 24 },
+    ];
+    const own = await createEntitlementTemplate(ctx(), { leaveTypeId: id, name: 'Fictional Default Table', serviceBands: bands, validFrom: '2020-01-01' });
+    const otherType = await newType('Fictional Study Leave');
+    const foreign = await createEntitlementTemplate(ctx(), { leaveTypeId: otherType, name: 'Fictional Study Table', serviceBands: bands, validFrom: '2020-01-01' });
+    const defaultTable = (lineageId: string): LeaveTypeTabCard => ({
+      kind: 'defaultTable',
+      entries: [['leaveTypeId', id], ['defaultTemplateLineageId', lineageId]],
+    });
+    const negative = typeCard([
+      ['id', id], ['name', name], ['negativeBalance', '1'], ['allowNegativeBalanceValue', 'yes'], ['maxNegativeBalance', '1.5'],
+    ]);
+    const before = await columnsOf(id);
+
+    const refused = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [defaultTable(foreign.lineageId), negative] });
+    expect(refused.ok).toBe(false);
+    expect(refused.ok === false && refused.errors.map((e) => e.index)).toEqual([0]);
+    expect(await columnsOf(id), 'the negative balance card rolled back with the refused default table').toEqual(before);
+
+    const result = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [defaultTable(own.lineageId), negative] });
+    expect(result).toEqual({ ok: true, saved: 2 });
+    const r = await row(id);
+    expect(r.defaultEntitlementTemplateLineageId).toBe(own.lineageId);
+    expect(r.allowNegativeBalance).toBe(true);
+    expect(Number(r.maxNegativeBalance)).toBe(1.5);
+  });
+
+  it('tab 5: the priority rules and the per-date approval card are refused together, then saved together', async () => {
+    const id = b.annualLeaveTypeId;
+    const templateId = (await createApprovalTemplate(ctx(), {
+      name: 'Fictional HR only', description: null, levels: [{ kind: 'hr_admin', employmentId: null, alternates: [] }],
+    })).id;
+    const name = (await row(id)).name;
+    const rules: LeaveTypeTabCard = {
+      kind: 'approvalRules',
+      rules: [{ lineageId: null, priority: 1, companyIds: [b.companyId], criteria: {}, minDays: null, maxDays: null, templateId }],
+      basis: [],
+    };
+    const partial = typeCard([['id', id], ['name', name], ['partialApproval', '1'], ['perDateApproval', 'on']]);
+    const currentRules = () =>
+      owner.db.select({ id: schema.leaveApprovalRule.id }).from(schema.leaveApprovalRule)
+        .where(and(eq(schema.leaveApprovalRule.leaveTypeId, id), isNull(schema.leaveApprovalRule.supersededAt)));
+
+    // Before the one-off conversion the rules card is refused, so the per-date approval change is not saved either.
+    const refused = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [rules, partial] });
+    expect(refused.ok).toBe(false);
+    const errors = refused.ok ? [] : refused.errors;
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ index: 0, code: 'notConverted' });
+    expect(errors[0].error).toContain('leaveApprovalRules.errors.notConverted');
+    expect((await row(id)).perDateApproval).toBe(false);
+    expect(await currentRules()).toHaveLength(0);
+
+    await convertLeaveApprovalRules(ctx(), { apply: true });
+    const saved = await saveLeaveTypeTabAction({ leaveTypeId: id, cards: [rules, partial] });
+    expect(saved).toEqual({ ok: true, saved: 2 });
+    expect((await row(id)).perDateApproval).toBe(true);
+    expect(await currentRules()).toHaveLength(1);
+  });
+});
+
+describe('3ac01b97 · read budget (ADR 0181)', () => {
+  it('saves a tab in one transaction, and its statements grow only with the cards that changed', async () => {
+    const name = 'Community Leave (fictional)';
+    const id = await newType(name);
+    const measure = async (label: keyof typeof BUDGETS, cards: LeaveTypeTabCard[]) => {
+      const observed = await observeStatements(() => saveLeaveTypeTabAction({ leaveTypeId: id, cards }));
+      expect(observed.result).toEqual({ ok: true, saved: cards.length });
+      const measured = { label, transactions: observed.transactions, statements: observed.statements.length, ms: Math.round(observed.ms) };
+      console.log('TAB_SAVE_BUDGET ' + JSON.stringify(measured));
+      expect(measured.transactions, `${label} transactions`).toBe(BUDGETS[label].transactions);
+      expect(measured.statements, `${label} statements`).toBeLessThanOrEqual(BUDGETS[label].statements);
+      return measured;
+    };
+    const two = await measure('2 cards', [backdating(id, name, '2'), duplicatePolicy(id, name, 'restrict_same')]);
+    const five = await measure('5 cards', [
+      backdating(id, name, '3'),
+      minAdvance(id, name, '1'),
+      duplicatePolicy(id, name, 'allow'),
+      dayTypeInclusion(id, name),
+      applyNotice(id, name, 'Fictional notice.'),
+    ]);
+    // Per card, not per anything else: three more cards cost no more than three times what one card costs.
+    const perCard = (five.statements - two.statements) / 3;
+    expect(perCard, 'statements per extra card').toBeLessThanOrEqual(Math.ceil(two.statements / 2) + 2);
+  });
+});

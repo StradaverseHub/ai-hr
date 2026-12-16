@@ -10,6 +10,7 @@ import { tenantMutation } from '../db/tenant-mutation';
 import { and, desc, eq, getTableName, inArray, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { actorOf, appendEvent } from '../db/events';
@@ -3622,6 +3623,8 @@ export async function updateLeaveType(
      *  service's `leave-type.updated` event; like every edit of the type, it moves the type's rule version. */
     aiSensitive?: boolean;
   },
+  /** 3ac01b97 — the tab's one Save runs every changed card in ONE transaction; it hands that transaction in. */
+  existingTx?: Tx,
 ) {
   const name = cleanName(p.name, 'Leave-type name');
   // r301 (83511d3b) — Cancel Approved Leave: its OWN tri-state, one marker for the whole card.
@@ -4068,7 +4071,7 @@ export async function updateLeaveType(
     ? { overrideRules: nextOverrideRules && nextOverrideRules.length > 0 ? nextOverrideRules : null }
     : {};
 
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
     // Participating leave commands hold the shared side; busy configuration requires fresh review.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -4682,6 +4685,8 @@ export async function setLeaveTypeRules(
      */
     isAnnualLeave?: boolean;
   },
+  /** 3ac01b97 — as `updateLeaveType`: the tab's one Save hands its transaction in. */
+  existingTx?: Tx,
 ) {
   const intIn = (v: number | null | undefined, lo: number, hi: number, label: string) => {
     if (v === null || v === undefined) return v;
@@ -4870,7 +4875,7 @@ export async function setLeaveTypeRules(
   if (clearsUnconfigured) set.accrualUnconfigured = null;
   if (Object.keys(set).length === 0 && p.isAnnualLeave === undefined) return { unconfiguredCleared: false };
 
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
     // Participating leave commands hold the shared side; busy configuration requires fresh review.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
