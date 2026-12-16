@@ -5517,7 +5517,8 @@ async function deleteMovementInEffectiveOrderBodyTx(tx:Tx,ctx:SessionContext,emp
  await reversalGuardTx(tx,ctx,employmentId,movementId);
  const group=groupEventsOf(events,row);
  const spanEnd=Math.max(...group.map(event=>event.sequence));
- const later=row.scheduled&&statusOf(row)==='pending'?[]:
+ // Board ba3d0460 — a record-only event wrote nothing, so deleting it steps back over no later movement.
+ const later=row.recordOnly||(row.scheduled&&statusOf(row)==='pending')?[]:
   await laterReplayPlanTx(tx,events,rows,statusOf,resolvedTypes,row,spanEnd,row.effectiveDate);
  for(const step of [...later].sort((a,b)=>b.sequence-a.sequence)){
   await reverseMovementTx(tx,ctx,employmentId,step.movementId,reason,true,{replayOf:movementId});
