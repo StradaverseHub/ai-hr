@@ -1,11 +1,13 @@
 /**
  * Board a8305c22 — the Error ID record of an uncaught page, server action or route-handler failure
- * (instrumentation.ts onRequestError). Classifies by closed properties only (the SQLSTATE, the error's class name and
- * the framework's digest); never reads the message, stack, cause or request body.
+ * (instrumentation.ts onRequestError). Classifies by closed properties only (the SQLSTATE, the error's class name, Node's
+ * error code and syscall, the framework's digest, and whether the caller hung up); never reads the message, stack, cause
+ * or request body.
  */
 import {isDatabaseCapacityDigest} from '../lib/database-capacity';
 import {databaseErrorKind} from '../lib/public-error';
 import {isDatabaseError, pgSqlState} from '../lib/db-error';
+import {currentErrorContext} from '../lib/error-record-context';
 import {issueErrorId, type ErrorKind, type ErrorSource} from './error-record';
 
 const IGNORED_NAMES = new Set(['AuthRequiredError']);
@@ -21,13 +23,27 @@ function digestOf(error: unknown): string | undefined {
   } catch {return undefined;}
 }
 
-/** The closed kind of an uncaught request failure, or null for framework control flow and expected sign-in redirects. */
+/**
+ * Node's own reset for a request whose caller hung up before it fully arrived (a closed tab, a second click on Search):
+ * ECONNRESET without a syscall, while the request itself is destroyed and incomplete. A reset from the database or another
+ * service is a socket error and carries a syscall, so it is still a failure; so is any reset once the request arrived.
+ */
+function callerHungUp(error: unknown): boolean {
+  try {
+    if (!(error instanceof Error) || (error as {code?: unknown}).code !== 'ECONNRESET' || 'syscall' in error) return false;
+    return currentErrorContext()?.callerGone?.() === true;
+  } catch {return false;}
+}
+
+/** The closed kind of an uncaught request failure, or null for framework control flow, expected sign-in redirects and a
+ *  caller that hung up (nobody is left to see an Error ID, and nothing failed). */
 export function requestErrorKind(error: unknown): ErrorKind | null {
   const digest = digestOf(error);
   // redirect(), notFound(), forbidden() and the dynamic-rendering bail-outs are control flow, not faults.
   if (digest && /^(NEXT_|BAILOUT_TO_CLIENT_SIDE_RENDERING|DYNAMIC_SERVER_USAGE)/.test(digest)) return null;
   const name = nameOf(error);
   if (name && IGNORED_NAMES.has(name)) return null;
+  if (callerHungUp(error)) return null;
   if (isDatabaseCapacityDigest(digest)) return 'busy';
   if (name === 'AbortError' || name === 'TimeoutError') return 'timeout';
   if (isDatabaseError(error)) return databaseErrorKind(pgSqlState(error));
