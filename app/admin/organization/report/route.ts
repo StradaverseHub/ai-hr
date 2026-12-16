@@ -8,7 +8,8 @@ import { todayInKualaLumpur } from '@/lib/hr-date';
 import { isSameOriginBrowserRequest } from '@/lib/request-origin';
 import {
   PREVIEW_ROWS, XLS_MAX_DATA_ROWS, firstReportRows, parseReportFields, reportColumnHeader, reportColumnWidths,
-  reportColumns, reportFilename, reportRowCount, reportRows, type OrganizationReportPreview, type ReportText,
+  reportColumns, reportFilename, reportRowCount, reportRows, type OrganizationReportPreview, type ReportFieldKey,
+  type ReportSource, type ReportText,
 } from '@/lib/organization-report';
 import { XLS_CONTENT_TYPE, textSheetXls } from '@/lib/report-xls';
 import { listingFiltersFrom, organizationReportSource, type OrganizationListingFilters } from './report-data';
@@ -61,12 +62,16 @@ async function authorized() {
   return isAdmin(s) ? s : null;
 }
 
-async function prepare(s: Awaited<ReturnType<typeof getSession>>, rawFields: readonly string[], filters: OrganizationListingFilters) {
+type Prepared =
+  | { ok: false; refused: Response }
+  | { ok: true; text: ReportText; fields: ReportFieldKey[]; source: ReportSource; rowCount: number };
+
+async function prepare(s: Awaited<ReturnType<typeof getSession>>, rawFields: readonly string[], filters: OrganizationListingFilters): Promise<Prepared> {
   const text = await reportText();
   const parsed = parseReportFields(rawFields, { payrollOn: isModuleEnabledOrFalse(s, 'payroll') });
-  if (!parsed.ok) return { refused: refuse(400, text.org(`report.refused.${parsed.reason}`)) } as const;
+  if (!parsed.ok) return { ok: false, refused: refuse(400, text.org(`report.refused.${parsed.reason}`)) };
   const source = await organizationReportSource(s, filters, parsed.fields, text.org);
-  return { text, fields: parsed.fields, source, rowCount: reportRowCount(source, parsed.fields) } as const;
+  return { ok: true, text, fields: parsed.fields, source, rowCount: reportRowCount(source, parsed.fields) };
 }
 
 export const GET = capacityAwareRead(async (request: Request) => {
@@ -74,7 +79,7 @@ export const GET = capacityAwareRead(async (request: Request) => {
   if (!s) return Response.json({ error: 'forbidden' }, { status: 403, headers: NO_STORE });
   const params = new URL(request.url).searchParams;
   const ready = await prepare(s, params.getAll('fields'), listingFiltersFrom(params));
-  if ('refused' in ready) return ready.refused;
+  if (!ready.ok) return ready.refused;
   const { text, fields, source, rowCount } = ready;
   const columns = reportColumns(fields);
   const preview: OrganizationReportPreview = {
@@ -120,7 +125,7 @@ export const POST = capacityAwareRoute(async (request: Request) => {
     return refuse(400, org('report.refused.unknown'));
   }
   const ready = await prepare(s, body.fields, body.filters);
-  if ('refused' in ready) return ready.refused;
+  if (!ready.ok) return ready.refused;
   const { text, fields, source, rowCount } = ready;
   if (rowCount === 0) return refuse(422, text.org('report.empty'));
   if (rowCount > XLS_MAX_DATA_ROWS) return refuse(413, text.org('report.tooMany', { count: rowCount, limit: XLS_MAX_DATA_ROWS }));

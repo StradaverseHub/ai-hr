@@ -251,9 +251,11 @@ describe('Organisation report route', () => {
  * and the download cost the same for one company as for the 71-company fixture. Budgets only go down.
  */
 const BUDGETS = {
-  // Measured on the CI runner; see the ORG_REPORT_BUDGET lines this file prints.
-  preview: { transactions: 12, statements: 40 },
-  download: { transactions: 13, statements: 44 },
+  // Measured on the standard GitHub runner (run 49797896029, candidate 3fdd3c75f9), identical for the group-wide
+  // administrator over 71 companies and the single-company administrator; see the ORG_REPORT_BUDGET lines this
+  // file prints. The download is the preview's reads plus the one audit write.
+  preview: { transactions: 9, statements: 19 },
+  download: { transactions: 10, statements: 21 },
 };
 describe('Organisation report read cost', () => {
   let b: Base, fixture: ScaleFixture;
