@@ -89,6 +89,7 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 // importing anything that touches `db/client`. Type-only: nothing at runtime crosses back.
 import type { EligibilityNotice, EligibilityRuleNotice, EligibilityVerdict } from '../lib/entitlement-status';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { appendEvent, actorOf } from '../db/events';
 import {
@@ -2319,9 +2320,11 @@ export async function countEligibilityRulesForLeaveType(tx: Tx, leaveTypeId: str
 export async function setLeaveTypeDefaultTemplate(
   ctx: SessionContext,
   p: { leaveTypeId: string; templateLineageId: string | null },
+  /** 3ac01b97 — the leave type tab's one Save runs every changed card in ONE transaction; it hands that transaction in. */
+  existingTx?: Tx,
 ): Promise<{ leaveTypeId: string; defaultTemplateLineageId: string | null }> {
   const lineageId = (p.templateLineageId ?? '').trim() || null;
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Mutate the dependency graph only outside participating leave-command intervals.
     // Ownership precedes lineage/usage/authority reads, version writes and canonical events.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);

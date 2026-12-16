@@ -1,4 +1,5 @@
 {
+ "app/admin/actions.ts#saveLeaveTypeTabAction": "test/3ac01b97-leave-type-tab-save.test.ts",
  "app/admin/actions.ts#setCompanyParentAction": "test/group-structure-read-budget-bdaae643.test.ts",
  "app/admin/attendance/approval-workflow/[lineageId]/edit/page.tsx": "test/attendance-workflow-read-budget-03cb9b74.test.ts",
  "app/admin/attendance/approval-workflow/[lineageId]/page.tsx": "test/attendance-workflow-read-budget-03cb9b74.test.ts",

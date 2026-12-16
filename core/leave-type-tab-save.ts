@@ -1,0 +1,137 @@
+/**
+ * 3ac01b97 (owner-approved plan) — ONE SAVE PER TAB OF THE LEAVE TYPE SCREEN.
+ *
+ * Every card on a tab of Leave Setting › Entitlements › (a leave type) used to have its own Save, each writing
+ * only that card. The tab now has one Save, and it saves every changed card on the tab TOGETHER:
+ *
+ *   · each card is applied by the SAME service its own Save called (`updateLeaveType`, `setLeaveTypeRules`,
+ *     `setLeaveTypeDefaultTemplate`, `saveLeaveApprovalRules`), with the same validation, locks and audit event —
+ *     one event per card, exactly as before;
+ *   · all of them run in ONE tenant transaction, in card order (the order on screen). Each card runs in its own
+ *     savepoint so that every refusal is collected, not just the first; if ANY card is refused the whole
+ *     transaction rolls back and nothing on the tab is saved. That is the promise "if any card has a problem,
+ *     nothing on the tab is saved";
+ *   · cards the administrator did not change are never sent, so their columns are not written at all.
+ *
+ * Tenant scope: the transaction is the session's (`withTenant`), and the leave type is read under it with an
+ * explicit tenant filter before any card runs, so another tenant's leave type is refused as missing. Every card is
+ * applied to THAT leave type: the id a card posted is never used.
+ *
+ * One name per save: only the details card (identity marker) edits the name; every other leave-type card posts the
+ * name it was drawn with as its hidden `name`, because `updateLeaveType` always writes one. That posted copy can be
+ * older than what is stored (the type renamed on another tab, the page not yet redrawn), and written back it would
+ * undo the rename. So the details card's name is used when it is in the batch, and otherwise the name stored now —
+ * never a copy a card carried.
+ *
+ * Work that must see COMMITTED configuration (the cohort recalculation after the earning method is set for the
+ * first time, or after the default table changes) is reported to the caller, which starts it after the commit —
+ * as the per-card actions do.
+ */
+import { and, eq } from 'drizzle-orm';
+import { withTenant, type SessionContext } from '../db/client';
+import { leaveType } from '../db/schema';
+import { setLeaveTypeRules, updateLeaveType } from './admin';
+import { setLeaveTypeDefaultTemplate } from './entitlement-template';
+import { saveLeaveApprovalRules, type LeaveRuleBasis } from './leave-approval-rules';
+
+/** The most cards one tab holds is tab 4's nine; the bound refuses a hand-made request, it never trims one. */
+export const LEAVE_TYPE_TAB_MAX_CARDS = 16;
+
+type UpdateLeaveTypeParams = Parameters<typeof updateLeaveType>[1];
+type SetLeaveTypeRulesParams = Parameters<typeof setLeaveTypeRules>[1];
+
+/** One changed card, already read from what it posted (app/admin/actions.ts reads each card's form). */
+export type LeaveTypeTabCommand =
+  | { kind: 'type'; identity: boolean; params: UpdateLeaveTypeParams }
+  | { kind: 'rules'; params: SetLeaveTypeRulesParams }
+  | { kind: 'defaultTable'; templateLineageId: string | null }
+  | { kind: 'approvalRules'; rules: unknown; basis: LeaveRuleBasis };
+
+/** A refusal of the whole request, before any card ran. */
+export class LeaveTypeTabError extends Error {
+  constructor(
+    public readonly code: 'invalid' | 'notFound',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'LeaveTypeTabError';
+  }
+}
+
+export type LeaveTypeTabFailure = { index: number; error: unknown };
+export type LeaveTypeTabOutcome =
+  | { ok: true; unconfiguredCleared: boolean; defaultTableSaved: boolean }
+  | { ok: false; failures: LeaveTypeTabFailure[] };
+
+/** Thrown inside the transaction after the last card when any card was refused, so that it rolls back. */
+class TabRolledBack extends Error {}
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export async function saveLeaveTypeTab(
+  ctx: SessionContext,
+  p: { leaveTypeId: string; commands: LeaveTypeTabCommand[] },
+): Promise<LeaveTypeTabOutcome> {
+  const leaveTypeId = String(p?.leaveTypeId ?? '');
+  if (!UUID.test(leaveTypeId)) throw new LeaveTypeTabError('invalid', 'Choose a leave type.');
+  const commands = Array.isArray(p?.commands) ? p.commands : [];
+  if (commands.length === 0 || commands.length > LEAVE_TYPE_TAB_MAX_CARDS) {
+    throw new LeaveTypeTabError('invalid', 'Nothing to save.');
+  }
+  // One name per save (see the header): the details card's, when it is in the batch.
+  const renamedTo = commands.find((c): c is Extract<LeaveTypeTabCommand, { kind: 'type' }> => c.kind === 'type' && c.identity)
+    ?.params.name;
+
+  const failures: LeaveTypeTabFailure[] = [];
+  let unconfiguredCleared = false;
+  let defaultTableSaved = false;
+  try {
+    await withTenant(ctx, async (tx) => {
+      const [type] = await tx
+        .select({ id: leaveType.id, name: leaveType.name })
+        .from(leaveType)
+        .where(and(eq(leaveType.tenantId, ctx.tenantId), eq(leaveType.id, leaveTypeId)))
+        .limit(1);
+      if (!type) throw new LeaveTypeTabError('notFound', 'That leave type does not exist.');
+      const nameToWrite = renamedTo ?? type.name;
+      // Card order is the order on screen. Bounded by LEAVE_TYPE_TAB_MAX_CARDS: one step per changed card, never
+      // per employee or per company.
+      for (const [index, command] of commands.entries()) {
+        try {
+          await tx.transaction(async (savepoint) => {
+            switch (command.kind) {
+              case 'type':
+                await updateLeaveType(
+                  ctx,
+                  { ...command.params, id: leaveTypeId, name: command.identity ? command.params.name : nameToWrite },
+                  savepoint,
+                );
+                return;
+              case 'rules': {
+                const saved = await setLeaveTypeRules(ctx, { ...command.params, id: leaveTypeId }, savepoint);
+                if (saved?.unconfiguredCleared) unconfiguredCleared = true;
+                return;
+              }
+              case 'defaultTable':
+                await setLeaveTypeDefaultTemplate(ctx, { leaveTypeId, templateLineageId: command.templateLineageId }, savepoint);
+                defaultTableSaved = true;
+                return;
+              case 'approvalRules':
+                await saveLeaveApprovalRules(ctx, { leaveTypeId, rules: command.rules, basis: command.basis }, savepoint);
+                return;
+              default:
+                throw new LeaveTypeTabError('invalid', 'That card cannot be saved here.');
+            }
+          });
+        } catch (error) {
+          failures.push({ index, error });
+        }
+      }
+      if (failures.length > 0) throw new TabRolledBack('A card was refused; nothing on the tab is saved.');
+    });
+  } catch (e) {
+    if (e instanceof TabRolledBack) return { ok: false, failures };
+    throw e;
+  }
+  return { ok: true, unconfiguredCleared, defaultTableSaved };
+}

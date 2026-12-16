@@ -50,7 +50,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChoiceSelect, legacyChoice, type ChoiceSelectOption } from '@/components/ui/choice-select';
+import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
+import { legacyChoice } from '@/components/ui/choice-options';
 import { IcDobAutofill, deriveDobFromIcInput, nextAutofilledDob } from '@/components/ic-dob-autofill';
 import { inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';

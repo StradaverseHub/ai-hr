@@ -185,6 +185,59 @@ describe('b55fdf33 · a server component may not pass functions to a client comp
  * it, so the page only broke once there was something to download. Types, the build and source-only tests all pass
  * it; render a link-styled button from a server file with `<Button asChild variant=… size=…><a …/></Button>`.
  */
+/** Resolve a local import specifier (`@/…` or relative) to the file it names, or null for a package. */
+const resolveImport = (from: string, spec: string): string | null => {
+  const base = spec.startsWith('@/') ? join(ROOT, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null;
+  if (!base) return null;
+  for (const c of [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]) {
+    if (existsSync(c) && statSync(c).isFile()) return c;
+  }
+  return null;
+};
+/** name → whether the module that DEFINES it is a client module, following `export { x } from '…'`. */
+const cache = new Map<string, Map<string, boolean>>();
+const exportsOf = (file: string, seen = new Set<string>()): Map<string, boolean> => {
+  const hit = cache.get(file);
+  if (hit) return hit;
+  const out = new Map<string, boolean>();
+  if (seen.has(file)) return out;
+  seen.add(file);
+  const src = readFileSync(file, 'utf8');
+  const client = isClientFile(src);
+  for (const m of src.matchAll(/export\s+(?:async\s+)?function\s+(\w+)|export\s+(?:const|let)\s+(\w+)/g)) {
+    out.set(m[1] ?? m[2], client);
+  }
+  for (const m of src.matchAll(/export\s*\{([^}]+)\}\s*(?:from\s*['"]([^'"]+)['"])?/g)) {
+    const target = m[2] ? resolveImport(file, m[2]) : null;
+    const inner = target ? exportsOf(target, seen) : null;
+    for (const part of m[1].split(',').map((x) => x.trim()).filter((x) => x && !x.startsWith('type '))) {
+      const [orig, alias] = part.split(/\s+as\s+/).map((x) => x.trim());
+      if (inner?.has(orig)) out.set(alias ?? orig, inner.get(orig)!);
+      else if (!m[2]) out.set(alias ?? orig, client);
+    }
+  }
+  cache.set(file, out);
+  return out;
+};
+
+/** Every call in `file` of a non-component function that a 'use client' module defines (a client reference on the server). */
+function clientCallsIn(file: string): string[] {
+  const src = readFileSync(file, 'utf8');
+  const body = src.replace(/\/\/.*$/gm, '');
+  const out: string[] = [];
+  for (const m of src.matchAll(/import\s+(?!type\b)\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
+    const target = resolveImport(file, m[2]);
+    if (!target) continue;
+    const exported = exportsOf(target);
+    for (const part of m[1].split(',').map((x) => x.trim()).filter((x) => x && !x.startsWith('type '))) {
+      const [orig, alias] = part.split(/\s+as\s+/).map((x) => x.trim());
+      if (/^[A-Z]/.test(orig) || exported.get(orig) !== true) continue;
+      if (new RegExp(`(?<![\\w.])${alias ?? orig}\\s*\\(`).test(body)) out.push(`${relative(ROOT, file)} calls ${orig}()`);
+    }
+  }
+  return out;
+}
+
 describe('production 2026-11-24 · a server file under app/ never calls a function from a client module', () => {
   it('button.tsx is still a client module (otherwise this guard can be retired)', () => {
     expect(isClientFile(readFileSync(join(ROOT, 'components/ui/button.tsx'), 'utf8'))).toBe(true);
@@ -205,58 +258,49 @@ describe('production 2026-11-24 · a server file under app/ never calls a functi
   it('no server page, layout or template calls any non-component function exported from a client module', () => {
     // The general rule behind buttonVariants: a 'use client' module's exports reach a server file as client
     // references, so CALLING one throws at render. Rendering a capitalised export as JSX is fine and is not checked.
-    const resolveImport = (from: string, spec: string): string | null => {
-      const base = spec.startsWith('@/') ? join(ROOT, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null;
-      if (!base) return null;
-      for (const c of [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]) {
-        if (existsSync(c) && statSync(c).isFile()) return c;
-      }
-      return null;
-    };
-    /** name → whether the module that DEFINES it is a client module, following `export { x } from '…'`. */
-    const cache = new Map<string, Map<string, boolean>>();
-    const exportsOf = (file: string, seen = new Set<string>()): Map<string, boolean> => {
-      const hit = cache.get(file);
-      if (hit) return hit;
-      const out = new Map<string, boolean>();
-      if (seen.has(file)) return out;
-      seen.add(file);
-      const src = readFileSync(file, 'utf8');
-      const client = isClientFile(src);
-      for (const m of src.matchAll(/export\s+(?:async\s+)?function\s+(\w+)|export\s+(?:const|let)\s+(\w+)/g)) {
-        out.set(m[1] ?? m[2], client);
-      }
-      for (const m of src.matchAll(/export\s*\{([^}]+)\}\s*(?:from\s*['"]([^'"]+)['"])?/g)) {
-        const target = m[2] ? resolveImport(file, m[2]) : null;
-        const inner = target ? exportsOf(target, seen) : null;
-        for (const part of m[1].split(',').map((x) => x.trim()).filter((x) => x && !x.startsWith('type '))) {
-          const [orig, alias] = part.split(/\s+as\s+/).map((x) => x.trim());
-          if (inner?.has(orig)) out.set(alias ?? orig, inner.get(orig)!);
-          else if (!m[2]) out.set(alias ?? orig, client);
-        }
-      }
-      cache.set(file, out);
-      return out;
-    };
     const servers = walk(join(ROOT, 'app')).filter((f) => /\/(page|layout|template)\.tsx$/.test(f));
     expect(servers.length).toBeGreaterThan(300);
     const offenders: string[] = [];
     for (const file of servers) {
-      const src = readFileSync(file, 'utf8');
-      if (isClientFile(src)) continue;
-      const body = src.replace(/\/\/.*$/gm, '');
-      for (const m of src.matchAll(/import\s+(?!type\b)\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
-        const target = resolveImport(file, m[2]);
-        if (!target) continue;
-        const exported = exportsOf(target);
-        for (const part of m[1].split(',').map((x) => x.trim()).filter((x) => x && !x.startsWith('type '))) {
-          const [orig, alias] = part.split(/\s+as\s+/).map((x) => x.trim());
-          if (/^[A-Z]/.test(orig) || exported.get(orig) !== true) continue;
-          if (new RegExp(`(?<![\\w.])${alias ?? orig}\\s*\\(`).test(body)) offenders.push(`${relative(ROOT, file)} calls ${orig}()`);
-        }
-      }
+      if (!isClientFile(readFileSync(file, 'utf8'))) offenders.push(...clientCallsIn(file));
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('no module a server page renders calls a non-component function from a client module, however many imports away', () => {
+    // 9d152a92 shipped this to staging on 16 Dec 2026 (build 7prsG1FeP6OcbFegdRwRk): components/profile-option-select.tsx
+    // has no directive, so when the Personnel record (a server page) renders it, it runs on the server too, and it
+    // called legacyChoice() from the 'use client' components/ui/choice-select.tsx. Every record load logged
+    // "Attempted to call legacyChoice() from the server", and "Add emergency contact" replaced the page with
+    // "This page could not be displayed". The page-level check above could not see it: the call was one import
+    // away. So walk the server module graph: from every server entry under app/, follow imports into local
+    // modules without 'use client' (a client module is the boundary: what it imports runs in the browser), and
+    // check every module reached exactly as the page-level check checks a page.
+    const entries = walk(join(ROOT, 'app')).filter(
+      (f) => /\/(page|layout|template|default|not-found|loading)\.tsx$/.test(f) && !isClientFile(readFileSync(f, 'utf8')),
+    );
+    expect(entries.length).toBeGreaterThan(300);
+    const graph = new Set<string>();
+    const queue = [...entries];
+    while (queue.length) {
+      const file = queue.shift()!;
+      if (graph.has(file)) continue;
+      graph.add(file);
+      const src = readFileSync(file, 'utf8');
+      // import { a } / import A / import A, { b } / import * as A / import '…' / export { a } from / export * from
+      const specs = src.matchAll(/(?:import|export)\s+(?!type\b)(?:[^'";]*?\s+from\s+)?['"]([^'"]+)['"]/g);
+      for (const m of specs) {
+        const target = resolveImport(file, m[1]);
+        if (!target || !/\.tsx?$/.test(target) || graph.has(target)) continue;
+        if (isClientFile(readFileSync(target, 'utf8'))) continue;
+        queue.push(target);
+      }
+    }
+    // The walk reaches past the entries, and reaches the module that shipped the defect through the record page.
+    expect(graph.size).toBeGreaterThan(entries.length * 2);
+    expect(graph.has(join(ROOT, 'components/profile-option-select.tsx'))).toBe(true);
+    const offenders = [...graph].flatMap(clientCallsIn);
+    expect(offenders, 'move the pure helper into a module without a directive (see components/ui/choice-options.ts)').toEqual([]);
   });
 
   it('the transaction workbook list draws Download through Button asChild', () => {

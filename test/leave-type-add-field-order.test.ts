@@ -1,5 +1,9 @@
 /**
- * Add Leave Type form — Leave Unit before Paid, Paid as a captioned Field (feedback dc3ec3c6).
+ * Add Leave Type form — Paid as a captioned Field after Status (feedback dc3ec3c6; Leave Unit removed by 5dce39eb).
+ *
+ * 5dce39eb (owner-approved plan) removed the Leave Unit field from this dialog: createLeaveTypeAction reads an
+ * absent `leaveUnit` as 'day', the column default, so every new type starts in days exactly as the select's
+ * default did. The cases below that ordered Leave Unit before Paid now pin its ABSENCE and keep Paid last.
  *
  * Reported defect: in the create-leave-type row (app/admin/leave-config/types/page.tsx) the Paid tick-box sat
  * wedged between the Status and Leave Unit dropdowns, and it was the only control in the row without the small
@@ -41,12 +45,10 @@ function createForm(): string {
 describe('dc3ec3c6 · Add Leave Type form field order (Leave Unit → Paid) + captioned Paid', () => {
   const form = createForm();
 
-  it('orders Leave Unit before Paid', () => {
-    const unitIdx = form.indexOf('name="leaveUnit"');
-    const paidIdx = form.indexOf('name="paid"');
-    expect(unitIdx).toBeGreaterThan(-1);
-    expect(paidIdx).toBeGreaterThan(-1);
-    expect(unitIdx).toBeLessThan(paidIdx);
+  it('has no Leave Unit field (5dce39eb) — the column default, day, applies', () => {
+    expect(form).not.toContain('name="leaveUnit"');
+    expect(form).not.toContain("t('leaveUnitLabel')");
+    expect(form.indexOf('name="paid"')).toBeGreaterThan(-1);
   });
 
   it('keeps the modal two-column grid container (8cc268c4)', () => {
@@ -58,12 +60,12 @@ describe('dc3ec3c6 · Add Leave Type form field order (Leave Unit → Paid) + ca
     expect(classMatch![1]).toMatch(/sm:grid-cols-2/);
   });
 
-  it('keeps Leave Unit and Paid as the last two fields after Status (positional, not just textual, order)', () => {
-    // Exactly four named fields precede Leave Unit, with Status (name="active") the last of them. The
-    // requirement is POSITIONAL — insert any field before the pair and they land on different grid rows even
-    // though a bare ordering check would stay green.
+  it('keeps Paid as the last field, straight after Status (positional, not just textual, order)', () => {
+    // Exactly four named fields precede Paid, with Status (name="active") the last of them, so Status and Paid
+    // share the dialog's last row. The requirement is POSITIONAL — insert any field before Paid and the pair
+    // lands on different grid rows even though a bare ordering check would stay green.
     const names = [...form.matchAll(/\bname="([^"]+)"/g)].map((m) => m[1]);
-    expect(names).toEqual(['code', 'name', 'description', 'active', 'leaveUnit', 'paid']);
+    expect(names).toEqual(['code', 'name', 'description', 'active', 'paid']);
   });
 
   it('gives Paid the captioned Field wrapper with an explicit aria-label', () => {

@@ -8806,9 +8806,16 @@
       "version": "7",
       "when": 1795495009600,
       "tag": "9600_leave_event_quota",
-        "breakpoints": true
-      },
-      {
+      "breakpoints": true
+    },
+    {
+      "idx": 13040,
+      "version": "7",
+      "when": 1795495009640,
+      "tag": "9640_leave_entitlement_rounding_one_setting",
+      "breakpoints": true
+    },
+    {
       "idx": 13060,
       "version": "7",
       "when": 1795495009660,

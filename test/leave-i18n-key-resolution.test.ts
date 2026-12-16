@@ -82,6 +82,8 @@ const FILES = [
   path.join(ROOT, 'app/admin/leave-config/types/page.tsx'),
   path.join(ROOT, 'app/admin/leave-config/types/leave-type-tabs.tsx'),
   path.join(ROOT, 'app/admin/leave-config/types/leave-type-sub-forms.tsx'),
+  // 3ac01b97 — the tab's one save bar and its cards read admin.leave and admin.leaveConfigTypes.saveBar.
+  path.join(ROOT, 'app/admin/leave-config/types/tab-save.tsx'),
   path.join(ROOT, 'components/leave-sub-step-bar.tsx'),
   // 38f1fd40 — this file was NOT in the original list, and the repo's own i18n-coverage guard caught what
   // that omission let through: deleting the festive key block also deleted three generic multi-select

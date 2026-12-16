@@ -24,6 +24,15 @@ import { useLayoutEffect, type RefObject } from 'react';
  * It only ever writes inline `top/bottom/margin/max-height/overflow-y`, and clears them first on every pass,
  * so the panel's own classes stay the single description of how it looks when there is room.
  *
+ * ── A BAR DRAWN OVER THE PAGE IS AN EDGE TOO (9d152a92 follow-up) ──────────────────────────────────────
+ * The Personnel tabs' sticky Save bar (components/tab-save-scope.tsx, `sticky bottom-3 z-30`) is painted over
+ * whatever scrolls under it, an open list (z-20) included. Measured against the window alone, a list opened
+ * a little above that bar "fitted", and its last rows sat under the bar where they could be neither seen nor
+ * clicked (staging, 16 Dec 2026: three of the eight EPF categories). Lifting the list above the bar would
+ * only swap which of the two is hidden. So a bar like that carries FLOATING_BAR_ATTR, and the visible band
+ * ends at its top when it is below the trigger, or starts at its bottom when it is above it. A panel inside
+ * a dialog ignores bars outside that dialog: the dialog is drawn over them.
+ *
  * ── WHAT IT IS NOT ──────────────────────────────────────────────────────────────────────────────────────
  * Not a positioning engine and not a portal: the panel stays in the DOM where it is, so focus order, form
  * submission and a surrounding Radix dialog's outside-click handling are untouched. Panels that are already
@@ -32,6 +41,9 @@ import { useLayoutEffect, type RefObject } from 'react';
  * jsdom lays nothing out — every height is 0 — so the hook does nothing there, and DOM tests see the panel
  * exactly as before.
  */
+
+/** Marks a bar that is drawn over the page (a sticky Save bar): an open panel treats it as an edge. */
+export const FLOATING_BAR_ATTR = 'data-floating-bar';
 
 /** Space kept between the panel and the edge of the visible box. */
 const EDGE = 8;
@@ -59,6 +71,31 @@ function visibleBand(el: Element): { top: number; bottom: number } {
   return { top, bottom };
 }
 
+/**
+ * Cut `band` by every bar drawn over the page beside the panel: one below the point where the panel starts
+ * ends the room below at its top; one above the trigger ends the room above at its bottom. A bar the trigger
+ * itself sits under, one that does not share the panel's columns, and one outside the panel's dialog are
+ * left out.
+ */
+function withoutFloatingBars(
+  panel: HTMLElement,
+  band: { top: number; bottom: number },
+  triggerTop: number,
+  panelStart: number,
+): { top: number; bottom: number } {
+  let { top, bottom } = band;
+  const dialog = panel.closest('[role="dialog"],[role="alertdialog"]');
+  const p = panel.getBoundingClientRect();
+  for (const bar of document.querySelectorAll<HTMLElement>(`[${FLOATING_BAR_ATTR}]`)) {
+    if (bar.contains(panel) || (dialog && !dialog.contains(bar))) continue;
+    const r = bar.getBoundingClientRect();
+    if (r.height === 0 || r.right <= p.left || r.left >= p.right) continue;
+    if (r.top >= panelStart) bottom = Math.min(bottom, r.top);
+    else if (r.bottom <= triggerTop) top = Math.max(top, r.bottom);
+  }
+  return { top, bottom };
+}
+
 export function fitToView(panel: HTMLElement): void {
   const s = panel.style;
   s.top = '';
@@ -74,8 +111,9 @@ export function fitToView(panel: HTMLElement): void {
   if (natural === 0 || !(wrapper instanceof HTMLElement)) return;
 
   const wrapperTop = wrapper.getBoundingClientRect().top;
-  const band = visibleBand(panel);
-  const below = band.bottom - (wrapperTop + panel.offsetTop) - EDGE;
+  const panelStart = wrapperTop + panel.offsetTop;
+  const band = withoutFloatingBars(panel, visibleBand(panel), wrapperTop, panelStart);
+  const below = band.bottom - panelStart - EDGE;
   if (natural <= below) return;
 
   const above = wrapperTop - band.top - GAP - EDGE;

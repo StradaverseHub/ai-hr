@@ -61,10 +61,15 @@ against the job's creator with source `job` and route `/jobs/<kind>`.
 
 ## Amendment — 16 December 2026: a caller that hangs up is not a failure
 
-Production observation after prod-2026-12-16.1: a second click on Personnel Search dropped the first request while its
-body was being read. Node destroys such a request with its own reset (ECONNRESET, no syscall), which `isDatabaseError`
+Production observation after prod-2026-12-16.1: a second click on Personnel Search dropped the first request before
+its body was read. Node destroys such a request with its own reset (ECONNRESET, no syscall), which `isDatabaseError`
 reads as a dropped database connection, so the request hook recorded a `system` failure that nobody saw and nothing
 caused. The request hook now records nothing (no Error ID, no record) when the error is Node's own reset and the request
-it belongs to is destroyed before it fully arrived, the same as framework control flow. The framework still logs its own
-line. A socket reset with a syscall (the database or another service) and any reset after the whole request arrived are
-still recorded. The check reads Node's error code and syscall and the request's own state, never the message.
+it belongs to is destroyed before its body was read to the end, the same as framework control flow. The framework still
+logs its own line. A socket reset with a syscall (the database or another service) and any reset after the body was read
+are still recorded. The check reads Node's error code and syscall and the request's own state, never the message.
+
+"Before its body was read", not "before it fully arrived": staging and production run behind nginx, which buffers the
+whole body before passing the request on, so the request has usually arrived in full when the caller leaves during the
+sign-in check, and Node still fails the unread body with its own reset. The first version of this rule tested
+"incomplete" and missed that case; a test that reads the body as Next.js does covers both.

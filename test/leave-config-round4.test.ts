@@ -433,7 +433,7 @@ describe('a6fe37fc R4 · the rules whose scope or chain nothing shows get a surf
 
 describe('a6fe37fc R4 · tab 5 answers its own title, read-only (IA §2.2)', () => {
   it('the tab renders the read-out, and the page supplies it', () => {
-    const tab5 = tabs.slice(tabs.indexOf("{activeTab === 'approvers' && ("));
+    const tab5 = tabs.slice(tabs.indexOf("{drawn('approvers') && ("));
     expect(tab5).toContain('{approvalReadoutSection}');
     expect(typesPage).toContain('<LeaveTypeApprovalReadout data={approvalReadout} leaveTypeId={lt.id} />');
   });
@@ -441,7 +441,7 @@ describe('a6fe37fc R4 · tab 5 answers its own title, read-only (IA §2.2)', () 
   it('the per-date approval setting is STILL there, with its marker and its field', () => {
     // Round 2's F7. The read-out is added BESIDE it, not in place of it — and the marker is what stops
     // this form wiping the columns a neighbouring form owns.
-    const tab5 = tabs.slice(tabs.indexOf("{activeTab === 'approvers' && ("));
+    const tab5 = tabs.slice(tabs.indexOf("{drawn('approvers') && ("));
     expect(tab5).toContain('name="partialApproval" value="1"');
     expect(tab5).toContain('name="perDateApproval"');
   });

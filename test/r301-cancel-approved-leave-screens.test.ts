@@ -109,15 +109,15 @@ describe('THE CARD AND ITS ACTION', () => {
 
   it('is hidden for Emergency Leave (role first, code fallback) and sits on the "How it is applied for" tab', () => {
     const markerAt = tabs.indexOf('<input type="hidden" name="cancelApproved" value="1" />');
-    const applicationTab = tabs.indexOf("{activeTab === 'application' && (");
-    const approversTab = tabs.indexOf("{activeTab === 'approvers' && (");
+    const applicationTab = tabs.indexOf("{drawn('application') && (");
+    const approversTab = tabs.indexOf("{drawn('approvers') && (");
     expect(markerAt).toBeGreaterThan(applicationTab);
     expect(markerAt).toBeLessThan(approversTab);
     const guardAt = tabs.lastIndexOf('{!isEmergencyType && (', markerAt);
     expect(guardAt).toBeGreaterThan(applicationTab);
     expect(tabs).toContain("const isEmergencyType = role ? role === 'emergency' : code === 'EMERGENCY';");
     // The three settings render only while the switch is ticked; off shows the note the mockup shows.
-    const card = tabs.slice(markerAt, tabs.indexOf('</form>', markerAt));
+    const card = tabs.slice(markerAt, tabs.indexOf('</TabCardForm>', markerAt));
     expect(card).toContain('{cancelApprovedOn ? (');
     expect(card.indexOf('name="cancelNoticeDays"')).toBeGreaterThan(card.indexOf('{cancelApprovedOn ? ('));
     expect(card).toContain("t('cancelApprovedOffNote')");
