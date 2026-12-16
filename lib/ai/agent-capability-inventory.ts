@@ -142,7 +142,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/admin/notice-board/[id]/attachments/route.ts#route":{"POST":"backlog:confirm"},
  "app/admin/notice-board/actions.ts":{"archiveNoticeAction":"backlog:confirm","createNoticeAction":"backlog:confirm","deleteNoticeAction":"backlog:confirm","duplicateNoticeAction":"backlog:confirm","publishNoticeAction":"backlog:confirm","restoreNoticeAction":"backlog:confirm","updateNoticeAction":"backlog:confirm"},
  "app/admin/organization/registration-actions.ts":{"saveRegistrationClassification":"backlog:approve"},
- "app/admin/organization/statutory-tab-actions.ts":{"saveCompanyStatutoryTabAction":"backlog:confirm"},
+ "app/admin/organization/statutory-tab-actions.ts":{"saveCompanyStatutoryTabAction":"backlog:confirm","searchStatutorySignatoriesAction":"internal:session_and_presentation"},
  "app/admin/pay-components/actions.ts":{"archiveComponentAction":"backlog:confirm","createComponentAction":"registered:typed_pay_components.create","deleteComponentAction":"backlog:confirm","draftPayRuleAction":"backlog:confirm","previewPayRuleAction":"backlog:automatic","searchPreviewEmployeesAction":"backlog:automatic","seedCatalogAction":"backlog:confirm","updateComponentAction":"backlog:confirm"},
  "app/admin/pay-components/import/route.ts#route":{"POST":"backlog:confirm"},
  "app/admin/payroll-config/actions.ts":{"savePayrollConfigAction":"backlog:confirm"},

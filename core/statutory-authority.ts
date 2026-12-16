@@ -12,16 +12,18 @@
  * phone are employer data (the authority's own published contact details) and are not redacted; the
  * signatory is logged as a person REFERENCE only, never a name.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
-import { companyBankProfile, companyStatutoryAuthority, employment, person } from '../db/schema';
+import { companyBankProfile, companyStatutoryAuthority, employment } from '../db/schema';
 // The controlled authority set lives in lib/ so the client Company panel can import it too (core/ pulls in
 // the DB client). Re-exported here so service callers keep one import site.
 import { STATUTORY_AUTHORITIES, isStatutoryAuthority, type StatutoryAuthority } from '../lib/statutory-authorities';
+import { statutorySignatoryOfficerTx, statutorySignatoryOfficersTx, type StatutorySignatoryOfficer } from './statutory-signatory';
+import type { SavedSignatory } from '../lib/signatory-candidate';
 
 export { STATUTORY_AUTHORITIES, isStatutoryAuthority };
-export type { StatutoryAuthority };
+export type { StatutoryAuthority, StatutorySignatoryOfficer, SavedSignatory };
 
 export type CompanyStatutoryAuthorityInput = {
   companyId: string;
@@ -38,9 +40,20 @@ export type CompanyStatutoryAuthorityInput = {
   country?: string | null;
   phone?: string | null;
   email?: string | null;
-  /** A person id — the authorised signatory. Must be employed by THIS company (see below). */
+  /** A person id — the authorised signatory. A NEWLY chosen one must be an active employee of a company the caller
+   *  administers payroll for (see below). */
   signatoryPersonId?: string | null;
+  /**
+   * Board 3c2cbc4e — the administrator's "Keep this signatory for now". Required to save the row while its UNCHANGED
+   * signatory no longer holds an active employment, so a leaver is never kept without someone choosing to.
+   */
+  keepInactiveSignatory?: boolean;
 };
+
+/** Board 3c2cbc4e — the refusals of the signatory rules, as sentences for the administrator. */
+export const SIGNATORY_NOT_ACTIVE_MESSAGE = 'Choose a signatory who is an active employee of a company you manage';
+export const SIGNATORY_INACTIVE_KEEP_MESSAGE =
+  'The saved signatory is no longer an active employee. Choose a new signatory, or tick "Keep this signatory for now" to save this card.';
 
 const clean = (v: string | null | undefined): string | null => v?.trim() || null;
 
@@ -50,12 +63,16 @@ const clean = (v: string | null | undefined): string | null => v?.trim() || null
  * Two cross-entity references are validated here rather than trusted from the form, because RLS alone would
  * not stop an admin of company A from pointing company A's EPF row at company B's bank account or staff:
  *  - bankProfileId must belong to the SAME company.
- *  - signatoryPersonId must have an employment in the SAME company. Terminated employments are ACCEPTED on
- *    the way in only when the value is unchanged (see below) — an admin cannot newly appoint a leaver, but
- *    editing the phone number of a row whose signatory has since left does not fail or silently wipe them.
+ *  - Board 3c2cbc4e: a NEWLY chosen signatoryPersonId must hold an ACTIVE employment (terminated_on null) in a
+ *    company the caller administers payroll for (app.payroll_admin_company_ids, the set this row's own write rule
+ *    asks), which may be another company of the group: a group director employed by a sister company can sign. An
+ *    UNCHANGED signatory is left alone, so an employee leaving does not silently clear the field; but while they hold
+ *    no active employment the save needs `keepInactiveSignatory`, the administrator's own "Keep this signatory for
+ *    now". The server checks both on every save, whichever route posted it.
  */
 export async function upsertCompanyStatutoryAuthority(ctx: SessionContext, p: CompanyStatutoryAuthorityInput) {
   if (!isStatutoryAuthority(p.authority)) throw new Error(`Unknown statutory authority: ${p.authority}`);
+  const authority: StatutoryAuthority = p.authority;
   const bankProfileId = clean(p.bankProfileId);
   const signatoryPersonId = clean(p.signatoryPersonId);
 
@@ -78,20 +95,30 @@ export async function upsertCompanyStatutoryAuthority(ctx: SessionContext, p: Co
         ),
       );
 
+    let keptInactiveSignatory = false;
     if (signatoryPersonId && signatoryPersonId !== existing?.signatoryPersonId) {
-      // A NEWLY chosen signatory must be an ACTIVE employee of this company. An unchanged one is left alone
-      // so an employee leaving does not block edits to the rest of the row (nor silently clear the field).
+      // A NEWLY chosen signatory must be an ACTIVE employee of a company this administrator manages payroll for —
+      // any of them, not only this one. Read under the caller's row security as well, so a person the caller
+      // cannot see is refused exactly like an unknown id.
       const [emp] = await tx
         .select({ id: employment.id })
         .from(employment)
         .where(
           and(
             eq(employment.personId, signatoryPersonId),
-            eq(employment.companyId, p.companyId),
             isNull(employment.terminatedOn),
+            sql`${employment.companyId} = any((select app.payroll_admin_company_ids())::uuid[])`,
           ),
-        );
-      if (!emp) throw new Error('Choose a signatory who is an active employee of this company');
+        )
+        .limit(1);
+      if (!emp) throw new Error(SIGNATORY_NOT_ACTIVE_MESSAGE);
+    } else if (signatoryPersonId) {
+      // An UNCHANGED signatory who has since left is kept only when the administrator says so.
+      const officer = await statutorySignatoryOfficerTx(tx, p.companyId, authority);
+      if (officer && officer.personId === signatoryPersonId && !officer.active) {
+        if (!p.keepInactiveSignatory) throw new Error(SIGNATORY_INACTIVE_KEEP_MESSAGE);
+        keptInactiveSignatory = true;
+      }
     }
 
     const fields = {
@@ -134,6 +161,8 @@ export async function upsertCompanyStatutoryAuthority(ctx: SessionContext, p: Co
         bankProfileId,
         hasAccountNo: !!fields.accountNo,
         signatoryPersonId,
+        // Board 3c2cbc4e — the administrator confirmed keeping a signatory who is no longer an active employee.
+        ...(keptInactiveSignatory ? { keptInactiveSignatory: true } : {}),
       },
     });
     return { id: row.id };
@@ -193,6 +222,27 @@ export async function listCompanyStatutoryAuthorities(ctx: SessionContext, compa
   );
 }
 
+/**
+ * Board 3c2cbc4e — the saved signatory of each body of one company, as the setup screen and the company's Statutory
+ * tab show them: name, Employee ID, position, company and whether they are still active (core/statutory-signatory.ts,
+ * the owner the forms read too). One statement; empty for a caller who does not administer the company's payroll.
+ * The IC and e-mail the forms print are left out: the screens do not show them, so they never reach the browser.
+ */
+export async function listSavedSignatories(ctx: SessionContext, companyId: string): Promise<SavedSignatory[]> {
+  const officers = await withTenant(ctx, (tx) => statutorySignatoryOfficersTx(tx, companyId));
+  return officers.map((o) => ({
+    authority: o.authority,
+    personId: o.personId,
+    name: o.name,
+    employeeCode: o.employeeCode,
+    position: o.position,
+    companyName: o.companyName,
+    sameCompany: o.sameCompany,
+    active: o.active,
+    employed: o.companyId !== null,
+  }));
+}
+
 /** Every authority row the caller can administer — the admin Organization page groups these by company. */
 export async function listAllCompanyStatutoryAuthorities(ctx: SessionContext) {
   return withTenant(ctx, (tx) =>
@@ -201,40 +251,4 @@ export async function listAllCompanyStatutoryAuthorities(ctx: SessionContext) {
       .from(companyStatutoryAuthority)
       .orderBy(companyStatutoryAuthority.companyId, companyStatutoryAuthority.authority),
   );
-}
-
-/**
- * Signatory candidates: ACTIVE employees, per company. The picker is company-scoped (an authorised
- * signatory signs for the entity that employs them) and this is also the set the service validates a NEWLY
- * chosen signatory against. Distinct people only — a person holding two concurrent employments in the same
- * company must not appear twice.
- *
- * 3c2f55d7 rev 2 — `employeeCode` rides along so the picker can be SEARCHED by Employee ID as well as by
- * name. That is what forces the JavaScript de-duplication below: employee_code is unique per EMPLOYMENT
- * (db/schema.ts employment_employee_code_uq), so adding it to a `selectDistinct` would make two concurrent
- * employments of the same person in the same company two distinct rows again — the exact duplicate this
- * function has always been careful to avoid. The first row wins, which under the existing ORDER BY is a
- * stable choice rather than an arbitrary one.
- */
-export async function listSignatoryCandidates(ctx: SessionContext) {
-  return withTenant(ctx, async (tx) => {
-    const rows = await tx
-      .selectDistinct({
-        companyId: employment.companyId,
-        personId: person.id,
-        name: person.fullName,
-        employeeCode: employment.employeeCode,
-      })
-      .from(employment)
-      .innerJoin(person, eq(person.id, employment.personId))
-      .where(isNull(employment.terminatedOn))
-      .orderBy(employment.companyId, person.fullName, employment.employeeCode);
-    const seen = new Set<string>();
-    return rows.filter((r) => {
-      const key = `${r.companyId}:${r.personId}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  });
 }

@@ -1,3 +1,31 @@
+# Statutory: the authorised signatory's one shared owner (board 3c2cbc4e), 16 December 2026 (provisional source only)
+
+Reserve `9680_statutory_signatory_officer`, journal index `13080`, timestamp `1795495009680`, SQL SHA-256
+`106db6ed07ff4161f98ff7fa8127697c11c03f87e64f2fe5a11a49f89ca0ed9a`. Number, index and timestamp given by the staging
+release coordinator on 16 December 2026. Built on main `7638305bc1`, whose journal ends at
+`9640_leave_entitlement_rounding_one_setting` (index `13040`). Competing numbers: PR 539's
+`9660_access_admin_scope_fast_path` (index `13060`, below this one and releasing next) and board a1412a3d's `9690`
+(above, built in parallel). `9620` is never to be used. Until `9660` lands and this branch merges main, the journal on
+this branch jumps from index `13040` to `13080`: the gap is deliberate (the journal tests require only a strictly
+ascending idx and `when`). Admission must recheck both installations' watermarks, ordered applied hashes and every
+competing reservation: a lower number arriving after a higher one is applied would be silently skipped. Applies as the
+restricted owner.
+
+Functions only. (1) Pins the predecessor `app.ea_signatory(uuid,uuid,text)` (0698: owner, SQL, SECURITY DEFINER,
+STABLE, set-returning record, search path, body md5 `4ab009f74b94965e01369c98687cf937`) and refuses (55000) if it
+differs or the new functions already exist. (2) Creates `app.statutory_signatory_officer(uuid,uuid)`, SQL STABLE
+SECURITY DEFINER, owner only (REVOKE ALL FROM PUBLIC, ai_hr_app): one person's name, IC, e-mail and position as one
+company's signatory (current assignment in that company first, otherwise their current active assignment anywhere,
+as of today in Malaysia), the employment that describes them and whether they are active. It calls no access
+function. (3) Creates `app.statutory_signatory_officers(uuid)`, SQL STABLE SECURITY DEFINER, REVOKE ALL FROM PUBLIC,
+GRANT EXECUTE TO ai_hr_app: one row per authority of the company with a saved signatory, only when the company is in
+`(select app.payroll_admin_company_ids())` (8210, read once per statement; `company_statutory_authority`'s own rule,
+0276). (4) Restates `app.ea_signatory` with the same signature, result, self / effective-year authorization and paying
+company rule; only the officer comes from (2). Its attributes and ACL are asserted unchanged afterwards. No table,
+column, constraint, policy, index, grant on a table or data change, so no writer is affected. Locks:
+the catalogue rows of the three functions only, with `lock_timeout` 5s; no table lock. ADR:
+`docs/adr/2026-12-16-statutory-signatory-officer.md`. This entry carries no deployment authority.
+
 # Leave: one rounding setting, Entitlement rounding (board a76bbe93), 16 December 2026
 
 Reserve `9640_leave_entitlement_rounding_one_setting`, journal index `13040`, timestamp `1795495009640`, SQL SHA-256

@@ -114,13 +114,27 @@ const richProps = {
       isPrimary: true,
     },
   ],
-  signatories: [{ personId: 'p1', name: 'Aminah binti Ali', employeeCode: 'EMP-0001' }],
+  // Board 3c2cbc4e — each body's SAVED signatory, as the shared signatory owner describes them.
+  signatories: [
+    {
+      authority: 'epf',
+      personId: 'p1',
+      name: 'Aminah binti Ali',
+      employeeCode: 'EMP-0001',
+      position: 'Finance Manager',
+      companyName: 'Demo Sdn Bhd',
+      sameCompany: true,
+      active: true,
+      employed: true,
+    },
+  ],
   stateOptions: [{ value: 'Selangor', label: 'Selangor' }],
   backHref: BACK_HREF,
   actions: {
     saveStatutoryScreen: async () => ({ ok: true, saved: [] }),
     setStatutoryAuthority: noop,
     removeStatutoryAuthority: noop,
+    searchSignatories: async () => [],
   },
 };
 
@@ -560,7 +574,8 @@ describe('15e5bd93 rev 4 — the source decisions the measurements traced back t
   it('keeps a status pill’s text inside the pill', () => {
     const map = code(SCREEN).slice(code(SCREEN).indexOf('const badge = {'), code(SCREEN).indexOf('};', code(SCREEN).indexOf('const badge = {')));
     expect(map, 'the emerald chip').toContain('whitespace-nowrap');
-    expect((map.match(/whitespace-nowrap/g) ?? []).length, 'both chips, not only the first').toBe(2);
+    // Board 3c2cbc4e added the third, amber "Review signatory" chip; it keeps its text inside itself too.
+    expect((map.match(/whitespace-nowrap/g) ?? []).length, 'every chip, not only the first').toBe(3);
   });
 
   /**

@@ -92,6 +92,7 @@ import { ActionButton } from '@/components/ui/action-button';
  * MyInvois keep their one editor on the company panel's Statutory tab, where r226 put them. Editable in
  * two places would be two doors onto one column, and whichever was saved second would win.
  */
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Landmark } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -102,7 +103,13 @@ import { myBankLabel } from '@/lib/my-banks';
 import type { TabSaveResult } from '@/lib/tab-save-sections';
 import { Field, inputCls } from './ui';
 import { OptionSelect } from './option-select';
-import { EmployeeSearchField, type EmployeeSearchOption } from './employee-search-field';
+import {
+  SignatorySearchField,
+  selectionFromSaved,
+  type SignatorySearchLabels,
+  type SignatorySelection,
+} from './signatory-search-field';
+import type { SignatoryCandidate } from '@/lib/signatory-candidate';
 import { TabSaveScope } from './tab-save-scope';
 // TYPE-ONLY, so nothing of the company panel reaches this route's bundle: the five shapes are that
 // panel's props contract and a second declaration of them is a second thing to keep in step.
@@ -137,6 +144,9 @@ const badge = {
   // asked us to take out, and a border carries the same boundary.
   muted:
     'whitespace-nowrap rounded-full border border-border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground',
+  // Board 3c2cbc4e — "Review signatory": the saved signatory is no longer an active employee.
+  amber:
+    'whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300',
 };
 
 /**
@@ -172,6 +182,11 @@ export type StatutorySetupActions = {
   setStatutoryAuthority: Action;
   /** "Clear this authority" — bucket (b), its own form OUTSIDE the section marker and outside the Save. */
   removeStatutoryAuthority: Action;
+  /**
+   * Board 3c2cbc4e — the Authorised Signatory search as the administrator types (a read, a `'use server'` action
+   * passed by reference like the two above): `searchStatutorySignatoriesAction`.
+   */
+  searchSignatories: (companyId: string, query: string) => Promise<SignatoryCandidate[]>;
 };
 
 /**
@@ -255,6 +270,7 @@ function IdentityCard({ statutory, filingCountry }: { statutory: PanelStatutory;
 function StatutoryBodyCard({
   authority,
   companyId,
+  companyName,
   filingCountry,
   statutory,
   row,
@@ -266,6 +282,8 @@ function StatutoryBodyCard({
   /** Always a member of `STATUTORY_AUTHORITIES` — this screen maps the controlled set itself. */
   authority: string;
   companyId: string;
+  /** Heading of the signatory search's first result group (this company's employees). */
+  companyName: string;
   /** ISO code of the company. 'MY' is the only pack with a filing identity today. */
   filingCountry: string;
   statutory: PanelStatutory;
@@ -276,6 +294,7 @@ function StatutoryBodyCard({
   actions: StatutorySetupActions;
 }) {
   const t = useTranslations('admin.organization');
+  const ts = useTranslations('people.employeeStatus');
   const r = row;
   /**
    * ONE WORD, DERIVED IN THE ONE PLACE. `statutoryRowStatus` is the shared derivation r355 introduced;
@@ -292,16 +311,46 @@ function StatutoryBodyCard({
   const showHrdf = filingCountry === 'MY' && authority === 'hrdf';
   const sharesSocsoCode = filingCountry === 'MY' && authority === 'eis';
 
-  // The searchable option list: this company's active employees, plus — only when the saved signatory is
-  // no longer among them — the stored person, so the hidden input keeps posting the id already on record.
-  const signatoryOptions: EmployeeSearchOption[] = signatories.map((sg) => ({
-    value: sg.personId,
-    name: sg.name,
-    employeeCode: sg.employeeCode,
-  }));
-  if (r?.signatoryPersonId && !signatories.some((sg) => sg.personId === r.signatoryPersonId)) {
-    signatoryOptions.unshift({ value: r.signatoryPersonId, name: t('authoritySignatoryFormer'), employeeCode: null });
-  }
+  /**
+   * Board 3c2cbc4e — THE SAVED SIGNATORY, NAMED. The page reads it through the shared signatory owner
+   * (core/statutory-signatory.ts), wherever they work, so a director employed by a sister company is shown by
+   * name rather than as "Former employee". `authoritySignatoryFormer` survives only for a saved id that owner
+   * could not describe, so the hidden input still posts the id already on record.
+   */
+  const saved = r?.signatoryPersonId
+    ? signatories.find((sg) => sg.authority === authority && sg.personId === r.signatoryPersonId) ?? null
+    : null;
+  const initial: SignatorySelection | null = saved
+    ? selectionFromSaved(saved)
+    : r?.signatoryPersonId
+      ? { personId: r.signatoryPersonId, name: t('authoritySignatoryFormer'), employeeCode: null, position: null,
+          companyName: null, sameCompany: true, active: true, employed: false, status: null }
+      : null;
+  /** The saved signatory has left: named, warned, never replaced without the administrator choosing. */
+  const savedInactive = !!saved && !saved.active;
+  const [chosen, setChosen] = useState<string | null>(initial?.personId ?? null);
+  const keepingInactive = savedInactive && chosen === saved?.personId;
+  const signatoryLabels: SignatorySearchLabels = {
+    placeholder: t('signatorySearchPlaceholder'),
+    ariaLabel: t('signatorySearchLabel'),
+    resultsLabel: t('signatorySearchResults'),
+    noMatches: t('signatoryNoMatches'),
+    searching: t('signatorySearching'),
+    clear: t('signatoryClear'),
+    otherCompanies: t('signatoryGroupOtherCompanies'),
+    otherCompany: t('signatoryOtherCompany'),
+    last: (details) => t('signatoryLast', { details }),
+    inactive: ts('resigned'),
+    notEmployee: t('signatoryNotEmployee'),
+    status: {
+      probation: ts('probation'),
+      active: ts('active'),
+      active_serving_notice: ts('active_serving_notice'),
+      resigned: ts('resigned'),
+      blacklisted: ts('blacklisted'),
+      withhold: ts('withhold'),
+    },
+  };
 
   return (
     <section data-statutory-card={authority} className="space-y-4 rounded-lg border border-border bg-card p-4">
@@ -335,8 +384,15 @@ function StatutoryBodyCard({
             <p className="text-xs leading-snug text-muted-foreground">{t(`authorityDesc_${authority}` as never)}</p>
           </div>
         </div>
-        <span className={configured ? badge.emerald : badge.muted} data-statutory-card-status={authority}>
-          {configured ? t('statutoryCardSetUp') : t('statutoryCardNotSetUp')}
+        <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {savedInactive && (
+            <span className={badge.amber} data-statutory-card-signatory-review={authority}>
+              {t('signatoryReviewBadge')}
+            </span>
+          )}
+          <span className={configured ? badge.emerald : badge.muted} data-statutory-card-status={authority}>
+            {configured ? t('statutoryCardSetUp') : t('statutoryCardNotSetUp')}
+          </span>
         </span>
       </div>
 
@@ -436,22 +492,53 @@ function StatutoryBodyCard({
               <label htmlFor={`sig-${authority}`} className="text-xs font-medium text-muted-foreground">
                 {t('authoritySignatory')}
               </label>
-              <EmployeeSearchField
+              <SignatorySearchField
                 id={`sig-${authority}`}
                 name="signatoryPersonId"
                 fieldLabel={t('authoritySignatory')}
-                employees={signatoryOptions}
-                value={r?.signatoryPersonId ?? null}
-                labels={{
-                  placeholder: t('signatorySearchPlaceholder'),
-                  ariaLabel: t('signatorySearchLabel'),
-                  resultsLabel: t('signatorySearchResults'),
-                  noMatches: t('signatoryNoMatches'),
-                  clear: t('signatoryClear'),
-                }}
-                className="w-full"
+                companyId={companyId}
+                companyName={companyName || t('signatoryGroupThisCompany')}
+                initial={initial}
+                search={actions.searchSignatories}
+                labels={signatoryLabels}
+                onSelectionChange={(next) => setChosen(next?.personId ?? null)}
               />
             </div>
+            {/**
+             * Board 3c2cbc4e — A SAVED SIGNATORY WHO HAS LEFT. Named and warned, never replaced or removed without the
+             * administrator choosing: while they are still selected, this card saves only with "Keep this signatory
+             * for now" ticked (`required`, so the save scope's own validation stops the Save first; the server checks
+             * it again). Choosing someone else, or clearing the box, takes the tick away with the warning.
+             */}
+            {keepingInactive && saved && (
+              <div className="space-y-2 sm:col-span-3" data-signatory-inactive={authority}>
+                <div
+                  role="status"
+                  className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                >
+                  <p className="font-semibold">
+                    {t('signatoryInactiveWarningTitle', {
+                      signatory: saved.employeeCode ? `${saved.name} (${saved.employeeCode})` : saved.name,
+                    })}
+                  </p>
+                  <p>{t('signatoryInactiveWarningBody')}</p>
+                </div>
+                <label className="flex items-start gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    name="keepInactiveSignatory"
+                    value={t('signatoryKeepValue')}
+                    required
+                    aria-describedby={`sig-keep-hint-${authority}`}
+                    className="mt-0.5"
+                  />
+                  <span className="text-sm text-foreground">{t('signatoryKeep')}</span>
+                </label>
+                <p id={`sig-keep-hint-${authority}`} className="pl-6 text-xs text-muted-foreground">
+                  {t('signatoryKeepHint')}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -532,6 +619,7 @@ function StatutoryBodyCard({
  */
 export function StatutorySetupScreen({
   companyId,
+  companyName = '',
   filingCountry,
   statutory,
   statutoryAuthorities = [],
@@ -542,10 +630,13 @@ export function StatutorySetupScreen({
   actions,
 }: {
   companyId: string;
+  /** The company's name: the heading of its own employees in the signatory search. */
+  companyName?: string;
   filingCountry: string;
   statutory: PanelStatutory;
   statutoryAuthorities?: PanelStatutoryAuthority[];
   bankProfiles?: PanelBankProfile[];
+  /** Board 3c2cbc4e — each body's SAVED signatory, described by the shared signatory owner. */
   signatories?: PanelSignatory[];
   stateOptions?: PanelOption[];
   /** Where Cancel goes — the company's Statutory TAB, which is also where the header's Back link goes. */
@@ -598,6 +689,7 @@ export function StatutorySetupScreen({
           key={a}
           authority={a}
           companyId={companyId}
+          companyName={companyName}
           filingCountry={filingCountry}
           statutory={statutory}
           row={statutoryAuthorities.find((rr) => rr.authority === a) ?? null}

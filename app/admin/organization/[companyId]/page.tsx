@@ -7,7 +7,7 @@ import { companyDeleteStatus, companyTree, listCompanies } from '@/core/read';
 import { listProfileOptions } from '@/core/profile-options';
 import { packFor } from '@/localization/registry';
 import { listCompanyBankProfiles } from '@/core/bank-profile';
-import { listCompanyStatutoryAuthorities, listSignatoryCandidates } from '@/packs/payroll/service';
+import { listCompanyStatutoryAuthorities, listSavedSignatories } from '@/packs/payroll/service';
 import { listPayrollCycles } from '@/packs/payroll/service';
 import { isModuleEnabledOrFalse } from '@/core/entitlements';
 import { Card, ErrorBanner, PageHeader, pageWideCls } from '@/components/ui';
@@ -102,7 +102,10 @@ export default async function CompanyMaintenancePage({
     // away from a tenant without Payroll while the header badge still counted it. Splitting the card is
     // its own change.
     listCompanyStatutoryAuthorities(s, companyId),
-    listSignatoryCandidates(s),
+    // Board 3c2cbc4e — each body's saved signatory (one statement), so the Statutory tab can flag one who is no
+    // longer an active employee. The tenant-wide candidate list this used to read is gone: the setup screen's
+    // picker asks the server as the administrator types.
+    listSavedSignatories(s, companyId),
     // Enhance Company General Tab (bc5d4891): the tenant-wide profile-option catalog backs the
     // Contact-Information State pick-list. 94ae7e1f — Country uses the shared ISO list (lib/countries).
     listProfileOptions(s, 'state', { activeOnly: true }),
@@ -181,7 +184,7 @@ export default async function CompanyMaintenancePage({
         bankProfiles={bankProfiles}
         salaryFileCapabilities={formatsInGroup('salary').flatMap(format => format.group === 'salary' ? [{ bankKey: format.bankKey, available: format.available }] : [])}
         statutoryAuthorities={authorities}
-        signatories={signatories.filter((sg) => sg.companyId === companyId)}
+        signatories={signatories}
         stateOptions={stateOpts.map((o) => ({ value: o.value, label: o.label }))}
         activeCycleNames={cycles ? cycles.map((r) => r.name) : null}
         // 65b22c00 — the tab a save came from, VALIDATED against the closed list here rather than
