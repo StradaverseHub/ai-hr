@@ -254,6 +254,9 @@ counter, not the Access generation):
   - No application user can reach this today. 8450 took the Business Unit commands away from the application, and
     before that 8230 had taken the run functions away. So the two flows never meet outside an owner's hand-run SQL.
   - Pinned in `test/group-structure-restore-bdaae643-db.test.ts`.
+  - **Owner-confirmed, 16 December 2026** ("Yes, keep it"): a Business Unit confirm that changes no employee may mark
+    a pending Group structure preview stale. No application path reaches it today, since 8450 removed the
+    application's access to the 8230 commands.
 - **No new lock class.** The new bumps take the epoch row lock that `app.company_org_source_changed` takes, in the
   same advisory-then-epoch order.
 - **Inside a writing statement nothing is served.** Statement-level BEFORE/AFTER triggers on the three tables hold a
@@ -276,6 +279,26 @@ counter, not the Access generation):
   memo against the walk, every claim set's administered-company set (also when one side raised), and, up to 300
   companies, every company of the tenant as a grant company. It cannot see an invalidation defect across writes.
   The tests cover those.
+- **The two invokers stay SQL, one inlined call each (revised 16 December 2026).** The first build made
+  `app.is_admin_for` and `app.can_admin_payroll_for` PL/pgSQL, as 9170 did for `access_workforce_company`. That added
+  every row-security policy calling them to `test/read-cost-policy-authority.test.ts`'s per-row authority calls (focused
+  runs 49735090569 and 49738353803; the allowlist only shrinks), because the ratchet lists SECURITY DEFINER and
+  procedural functions, and the two were SQL invokers. They stay SQL invokers without settings, and their whole body
+  is one call of a PL/pgSQL worker, `app.admin_scope_is_admin_for(uuid)` and
+  `app.admin_scope_can_admin_payroll_for(uuid)` (invoker, STABLE, executable as the invokers are). The body has no
+  sub-query, so the planner inlines it into the caller.
+  - The previous `SELECT EXISTS (…)` bodies were never inlined (`hasSubLinks`). Under a caller that re-plans per row
+    they were planned again on every call: the Part 1.1 failure mode (contract-posting-scale-db).
+  - The worker keeps its plans for the session, so that caller now plans one function call.
+  - `app.has_role_for` was already SECURITY DEFINER (never inlined, already listed by the ratchet) and becomes the
+    PL/pgSQL body itself.
+  - `function-authority.json`, `policy-authority.json` and `test/helpers/read-cost-ratchet.ts` are unchanged from
+    main.
+  - The ratchet reads policies as stored, so it lists neither the previous sub-query bodies nor the workers' calls. The
+    number of per-row calls per policy row is one before and after.
+  - Pinned: each invoker's source is exactly ` SELECT app.admin_scope_<name>(p_company) `, and `EXPLAIN VERBOSE` of a
+    per-row call as the application role shows the worker's call. Negative control: the same function with the
+    previous `EXISTS` form is not inlined.
 - **Tests.** `test/access-admin-scope-fast-path.test.ts` covers:
   - a company move by a second connection, under READ COMMITTED and REPEATABLE READ;
   - a savepoint rollback;
@@ -304,9 +327,11 @@ employments joined to their people (`POLICY_TIMING_9620`):
 - Two-company administrator: 163 ms → 61 ms.
 - Group administrator: unchanged, 6 ms.
 
-**Cost bounds.** These are 9170's two ratios, applied to the two kinds of call. Each is relative to the previous body
-(the `_legacy` body restated as `app.is_admin_for`) on the same calls in the same run, best of five rounds, under
-`plan_cache_mode` auto and forced generic plans, called directly and through a re-planned SQL caller:
+**Cost bounds.** These are 9170's two ratios, applied to the two kinds of call. Each is checked for both invokers,
+`app.is_admin_for` and `app.can_admin_payroll_for`. Each is relative to the function's previous body (its `_legacy`
+body restated under its name) on the same calls in the same run, best of five rounds. They hold under
+`plan_cache_mode` auto and forced generic plans, called directly and through a re-planned SQL caller (one whose
+executor is rebuilt per call, as under RLS):
 
 - Step off: at most 1.15 times (with 0.3 ms allowed for the group-wide and no-grant personas, which cost about 1 ms
   per 280 calls).
@@ -316,9 +341,16 @@ employments joined to their people (`POLICY_TIMING_9620`):
   - all 280: strictly less than the previous body.
 - Served at installation scale: a fictional tenant of 5,000 companies, 1,000 of them each asked once in one
   transaction, every call a first call, for a grant at the root and at one group. At most 1.15 times.
-- Negative control: a memo that keeps nothing fails the later-calls bound when called directly. Through the
-  re-planned caller it cannot: the previous body is re-planned on every call there, and the written-out walk alone
-  costs about half of it, so that bound checks cost there, not the memo.
+- Negative controls:
+  - A memo that keeps nothing fails the later-calls bound when called directly.
+  - Through the re-planned caller it cannot. The previous body is re-planned on every call there, and the
+    written-out walk alone costs about half of it, so that bound checks cost there, not the memo.
+  - For the re-planned path the control is structural, as described under the two invokers above: the `EXISTS`
+    form of the same body is not inlined.
+  - That form is also measured and logged as `subLink`. It costs about what the previous body costs (1.00–1.11
+    locally, step off) because it is the previous form, so no timing bound separates it.
+  - The one-call invoker measures 0.70–0.87 there, step off.
+  - 9130's single-statement body, which 1.1 measured at 1.46–1.70, was a different, larger body.
 
 The first form bounded the served total at 0.6 times. That bound fitted the whole-subtree memo, which built every
 answer in one read. With an answer cache the total depends on how often the workload repeats a pair, so each kind of

@@ -5,7 +5,8 @@
 -- administration-scope fast path. Five shared access functions keep their names, signatures, security, attributes,
 -- owner, grants and answers; only how they compute changes, behind a new 7460 read-switch step 'admin_scope_memo'.
 -- Installed inert: the step is 'legacy', and every answer is computed as today.
---   app.is_admin_for(uuid), app.can_admin_payroll_for(uuid), app.has_role_for(text,uuid): new PL/pgSQL bodies (below)
+--   app.is_admin_for(uuid), app.can_admin_payroll_for(uuid): one-call SQL bodies over new PL/pgSQL workers (below)
+--   app.has_role_for(text,uuid): a new PL/pgSQL body (below)
 --   app.can_admin_perfcomp_for(uuid), app.admin_company_ids(): unchanged; they call the first ones.
 --
 -- Why: each call of the three re-derives, for every company-scoped grant in the session's claims, whether the company
@@ -14,8 +15,14 @@
 -- and a probe of the latest published organisation mapping per level). Policies and readers call them once per row, so
 -- a company administrator pays that walk on every row; a group-wide grant (company NULL) answers without it.
 --
--- Mechanism. All three bodies become PL/pgSQL (plans of the running statement are kept for the session, so callers
--- that re-plan per row do not re-plan these; measured in the test) with app.is_company_descendant replaced by
+-- Mechanism. Each of the three is computed by a PL/pgSQL body (its plans kept for the session, so callers that re-plan
+-- per row do not re-plan it; measured in the test). app.has_role_for, already SECURITY DEFINER, becomes that body.
+-- app.is_admin_for and app.can_admin_payroll_for stay SQL functions, invoker, without settings, whose whole body is
+-- one call of their worker, app.admin_scope_is_admin_for(uuid) and app.admin_scope_can_admin_payroll_for(uuid) (PL/pgSQL,
+-- invoker, STABLE, executable as the functions they serve): no sub-query, so the planner inlines the call into the
+-- caller (the previous `SELECT EXISTS (...)` bodies were never inlined and were planned again on every call under a
+-- caller that re-plans per row, the cost Part 1.1 measured under personnel_posting's read rule); the policies calling
+-- the two keep calling a SQL invoker function, as before. In each body app.is_company_descendant is replaced by
 -- app.admin_scope_descendant, which answers exactly as app.is_company_descendant does:
 --   * when the step serves the session (below), from a per-transaction memo of the walk's own answers: the first call
 --     for a (company, grant company) pair walks (app.is_company_descendant's walk, one query a level) and keeps the
@@ -320,16 +327,19 @@ $admin_scope_descendant$;
 -- explicitly (PUBLIC and the application), so the grant does not rest on default privileges.
 GRANT EXECUTE ON FUNCTION app.admin_scope_descendant(uuid,uuid) TO PUBLIC,ai_hr_app;
 --> statement-breakpoint
--- The installed bodies: each _fast source with the served path's name. CREATE OR REPLACE keeps the owner and the
--- grants; every attribute but the language is checked unchanged after.
+-- The installed bodies: each _fast source with the served path's name (for the two invokers, in their workers).
+-- CREATE OR REPLACE keeps the owner and the grants; every attribute is checked unchanged after, the language too but
+-- for app.has_role_for (SQL to PL/pgSQL; it was already SECURITY DEFINER, so never inlined).
 DO $admin_scope_bodies$
-DECLARE r record;src text;body text;before pg_catalog.pg_proc%ROWTYPE;after pg_catalog.pg_proc%ROWTYPE;
+DECLARE r record;src text;body text;installed text;before pg_catalog.pg_proc%ROWTYPE;after pg_catalog.pg_proc%ROWTYPE;
 BEGIN
  FOR r IN SELECT * FROM (VALUES
-  ('app.is_admin_for(uuid)','app.is_admin_for(p_company uuid)','app.is_admin_for_fast(uuid)','LANGUAGE plpgsql STABLE','3336b76663e2b939da58806a5ff6d0c1'),
-  ('app.can_admin_payroll_for(uuid)','app.can_admin_payroll_for(p_company uuid)','app.can_admin_payroll_for_fast(uuid)','LANGUAGE plpgsql STABLE','dd549b8d9c569d459ea2e2daf50da32c'),
-  ('app.has_role_for(text,uuid)','app.has_role_for(p_role text,p_company uuid)','app.has_role_for_fast(text,uuid)',
-   'LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp','4bc131e1b2db7271fb35d7f06cd2c742')) v(fn,head,fast,attrs,body) LOOP
+  ('app.is_admin_for(uuid)','app.is_admin_for(p_company uuid)','app.is_admin_for_fast(uuid)','app.admin_scope_is_admin_for','sql',
+   '3336b76663e2b939da58806a5ff6d0c1'),
+  ('app.can_admin_payroll_for(uuid)','app.can_admin_payroll_for(p_company uuid)','app.can_admin_payroll_for_fast(uuid)','app.admin_scope_can_admin_payroll_for','sql',
+   'dd549b8d9c569d459ea2e2daf50da32c'),
+  ('app.has_role_for(text,uuid)','app.has_role_for(p_role text,p_company uuid)','app.has_role_for_fast(text,uuid)',NULL,'plpgsql',
+   '4bc131e1b2db7271fb35d7f06cd2c742')) v(fn,head,fast,worker,lang,body) LOOP
   SELECT x.prosrc INTO src FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(r.fast);
   IF md5(src) IS DISTINCT FROM r.body THEN RAISE EXCEPTION '% is not the reviewed body',r.fast USING ERRCODE='55000'; END IF;
   IF (length(src)-length(replace(src,'app.admin_scope_descendant_fast(','')))<>length('app.admin_scope_descendant_fast(') THEN
@@ -337,12 +347,23 @@ BEGIN
   END IF;
   body:=replace(src,'app.admin_scope_descendant_fast(','app.admin_scope_descendant(');
   SELECT * INTO before FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(r.fn);
-  EXECUTE format('CREATE OR REPLACE FUNCTION %s RETURNS boolean %s AS %L',r.head,r.attrs,body);
+  IF r.worker IS NULL THEN
+   installed:=body;
+   EXECUTE format('CREATE OR REPLACE FUNCTION %s RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS %L',
+    r.head,installed);
+  ELSE
+   -- The worker: the reviewed body, invoker like the function it serves, executable by whoever may call that function
+   -- (stated explicitly, as for app.admin_scope_descendant). Then the function itself: one call of it, inlined.
+   EXECUTE format('CREATE FUNCTION %s(p_company uuid) RETURNS boolean LANGUAGE plpgsql STABLE AS %L',r.worker,body);
+   EXECUTE format('GRANT EXECUTE ON FUNCTION %s(uuid) TO PUBLIC,ai_hr_app',r.worker);
+   installed:=format(' SELECT %s(p_company) ',r.worker);
+   EXECUTE format('CREATE OR REPLACE FUNCTION %s RETURNS boolean LANGUAGE sql STABLE AS %L',r.head,installed);
+  END IF;
   SELECT * INTO after FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(r.fn);
-  IF after.oid IS DISTINCT FROM before.oid OR after.prosrc IS DISTINCT FROM body OR after.prosecdef IS DISTINCT FROM before.prosecdef
+  IF after.oid IS DISTINCT FROM before.oid OR after.prosrc IS DISTINCT FROM installed OR after.prosecdef IS DISTINCT FROM before.prosecdef
    OR after.provolatile<>before.provolatile OR after.procost<>before.procost OR after.prorows<>before.prorows OR after.proparallel<>before.proparallel
    OR after.proleakproof IS DISTINCT FROM before.proleakproof OR after.proisstrict IS DISTINCT FROM before.proisstrict
-   OR after.prolang IS DISTINCT FROM (SELECT l.oid FROM pg_catalog.pg_language l WHERE l.lanname='plpgsql')
+   OR after.prolang IS DISTINCT FROM (SELECT l.oid FROM pg_catalog.pg_language l WHERE l.lanname=r.lang)
    OR after.proconfig IS DISTINCT FROM before.proconfig OR after.proowner IS DISTINCT FROM before.proowner OR after.proacl IS DISTINCT FROM before.proacl
    OR after.prosupport IS DISTINCT FROM before.prosupport OR after.prorettype IS DISTINCT FROM before.prorettype
    OR after.proargnames IS DISTINCT FROM before.proargnames OR after.proargtypes IS DISTINCT FROM before.proargtypes THEN

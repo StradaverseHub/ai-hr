@@ -172,7 +172,8 @@ async function retrust(){
 async function defs(){
  const rows=await owner.client<{sig:string;def:string}[]>`select p.oid::regprocedure::text as sig,pg_get_functiondef(p.oid) as def from pg_proc p
   where p.oid in ('app.is_admin_for(uuid)'::regprocedure,'app.can_admin_payroll_for(uuid)'::regprocedure,'app.has_role_for(text,uuid)'::regprocedure,
-   'app.admin_scope_descendant(uuid,uuid)'::regprocedure,'app.is_admin_for_fast(uuid)'::regprocedure)`;
+   'app.admin_scope_descendant(uuid,uuid)'::regprocedure,'app.is_admin_for_fast(uuid)'::regprocedure,'app.admin_scope_is_admin_for(uuid)'::regprocedure,
+   'app.admin_scope_can_admin_payroll_for(uuid)'::regprocedure)`;
  return Object.fromEntries(rows.map(r=>[r.sig,r.def]));
 }
 
@@ -226,8 +227,11 @@ describe('administration-scope fast path (9620)',()=>{
   // definer with its search_path, all STABLE, COST 100, unsafe, not strict, not leakproof, the same owner and grants.
   const shape=(f:typeof fns[number])=>({secdef:f.secdef,vol:f.vol,cost:f.cost,par:f.par,lang:f.lang,config:f.config,strict:f.strict,leak:f.leak,app:f.app,pub:f.pub,owner:f.owner});
   const o=by['app.is_admin_for(uuid)'].owner;
-  expect(shape(by['app.is_admin_for(uuid)'])).toEqual({secdef:false,vol:'s',cost:100,par:'u',lang:'plpgsql',config:null,strict:false,leak:false,app:true,pub:true,owner:o});
-  expect(shape(by['app.can_admin_payroll_for(uuid)'])).toEqual({secdef:false,vol:'s',cost:100,par:'u',lang:'plpgsql',config:null,strict:false,leak:false,app:true,pub:true,owner:o});
+  expect(shape(by['app.is_admin_for(uuid)'])).toEqual({secdef:false,vol:'s',cost:100,par:'u',lang:'sql',config:null,strict:false,leak:false,app:true,pub:true,owner:o});
+  expect(shape(by['app.can_admin_payroll_for(uuid)'])).toEqual({secdef:false,vol:'s',cost:100,par:'u',lang:'sql',config:null,strict:false,leak:false,app:true,pub:true,owner:o});
+  // Their workers: PL/pgSQL, otherwise as the invokers they serve.
+  for(const w of ['app.admin_scope_is_admin_for(uuid)','app.admin_scope_can_admin_payroll_for(uuid)'])
+   expect(shape(by[w]),w).toEqual({secdef:false,vol:'s',cost:100,par:'u',lang:'plpgsql',config:null,strict:false,leak:false,app:true,pub:true,owner:o});
   expect(shape(by['app.has_role_for(text,uuid)'])).toEqual({secdef:true,vol:'s',cost:100,par:'u',lang:'plpgsql',config:sp,strict:false,leak:false,app:true,pub:true,owner:o});
   // The served path is executable as app.is_company_descendant is (the invokers call it as their caller).
   expect(shape(by['app.admin_scope_descendant(uuid,uuid)'])).toEqual({...shape(by['app.is_company_descendant(uuid,uuid)']),lang:'plpgsql',app:true,pub:true});
@@ -245,8 +249,32 @@ describe('administration-scope fast path (9620)',()=>{
    expect({app:by[sig].app,pub:by[sig].pub},sig).toEqual({app:false,pub:false});
   // The reviewed sources (md5-pinned by the migration and here), and the installed bodies made of exactly them.
   for(const[sig,body]of Object.entries(FAST))expect(md5(by[sig].src),sig).toBe(body);
-  for(const sig of ['app.is_admin_for(uuid)','app.can_admin_payroll_for(uuid)','app.has_role_for(text,uuid)'])
-   expect(by[sig].src,sig).toBe(by[sig.replace('(','_fast(')].src.replace('app.admin_scope_descendant_fast(','app.admin_scope_descendant('));
+  // The two invokers stay SQL functions whose whole body is one call of their worker (no sub-query: inlined, below);
+  // each worker and app.has_role_for is its reviewed _fast source with the served path's name.
+  for(const[sig,worker]of [['app.is_admin_for(uuid)','app.admin_scope_is_admin_for'],['app.can_admin_payroll_for(uuid)','app.admin_scope_can_admin_payroll_for']]){
+   expect(by[sig].src,sig).toBe(` SELECT ${worker}(p_company) `);
+   expect(by[`${worker}(uuid)`].src,worker).toBe(by[sig.replace('(','_fast(')].src.replace('app.admin_scope_descendant_fast(','app.admin_scope_descendant('));
+  }
+  expect(by['app.has_role_for(text,uuid)'].src).toBe(by['app.has_role_for_fast(text,uuid)'].src.replace('app.admin_scope_descendant_fast(','app.admin_scope_descendant('));
+  // Inlined: a statement calling either invoker per row plans the worker's call in its place, so a caller that re-plans
+  // per row (Part 1.1's personnel_posting path) plans no sub-query per row. Negative control: the same SQL body with
+  // its EXISTS sub-query (the previous form, here with the served path's name) is not inlined.
+  const plannedCall=async(replace:string|null,fn:string)=>rolledBack(async tx=>{
+   if(replace)await tx.unsafe(replace);
+   await tx`set local role ai_hr_app`;
+   const rows=await tx.unsafe(`explain (verbose, costs off) select app.${fn}(c.id) from company c`);
+   return rows.map(r=>(r as unknown as Record<string,string>)['QUERY PLAN']).join('\n');
+  });
+  for(const[fn,worker]of [['is_admin_for','admin_scope_is_admin_for'],['can_admin_payroll_for','admin_scope_can_admin_payroll_for']]){
+   const inlined=await plannedCall(null,fn);
+   expect(inlined,fn).toMatch(new RegExp(`Output: app\\.${worker}\\((c\\.)?id\\)`));
+   expect(inlined,fn).not.toContain(`app.${fn}(`);
+   const subLinkBody=by[`app.${fn}_legacy(uuid)`].src.replace('app.is_company_descendant(','app.admin_scope_descendant(');
+   expect(subLinkBody).toContain('SELECT EXISTS (');
+   const notInlined=await plannedCall(`CREATE OR REPLACE FUNCTION app.${fn}(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS $v$${subLinkBody}$v$`,fn);
+   expect(notInlined,`${fn} with a sub-query`).toMatch(new RegExp(`Output: app\\.${fn}\\((c\\.)?id\\)`));
+   expect(notInlined,`${fn} with a sub-query`).not.toContain(`app.${worker}(`);
+  }
   const fast=by['app.admin_scope_descendant_fast(uuid,uuid)'].src;
   expect(fast.startsWith(HEAD)&&fast.endsWith(TAIL)).toBe(true);
   const block=fast.slice(HEAD.length,fast.length-TAIL.length);
@@ -269,13 +297,14 @@ describe('administration-scope fast path (9620)',()=>{
    {t:'company_organisation_run',name:'admin_scope_run_epoch_delete',type:1|8,fn:'app.admin_scope_run_epoch',when:true},
    {t:'company_organisation_run',name:'admin_scope_run_epoch_insert',type:1|4,fn:'app.admin_scope_run_epoch',when:true},
    {t:'company_organisation_run',name:'admin_scope_run_epoch_update',type:1|16,fn:'app.admin_scope_run_epoch',when:true},...statement('company_organisation_run')]);
-  // A caller's plan and estimates are the same in every mode: each function stays one opaque call per row.
+  // A caller's plan and estimates are the same in every mode: each function stays one opaque call per row (the two
+  // invokers as their workers' calls, inlined; app.can_admin_perfcomp_for, a SQL function calling them, inlines as before).
   const plan=async()=>(await withTenant(actors['subtree administrator (A1)'],tx=>tx.execute<{'QUERY PLAN':string}>(sql`explain (verbose) select c.id from company c
    where app.is_admin_for(c.id) or app.can_admin_payroll_for(c.id) or app.has_role_for('manager',c.id) or app.can_admin_perfcomp_for(c.id)`))).map(r=>r['QUERY PLAN']).join('\n');
   await stepTrust(true);
   const plans:string[]=[];
   try{for(const mode of ['legacy','shadow','precomputed'] as const){await setStep(mode);plans.push(await plan());}}finally{await setStep('legacy');await stepTrust(null);}
-  expect(plans[0]).toMatch(/Filter: \(app\.is_admin_for\(c\.id\) OR app\.can_admin_payroll_for\(c\.id\) OR app\.has_role_for\('manager'::text, c\.id\) OR app\.is_admin_for\(c\.id\) OR app\.has_role_for\('performance_comp_partner'::text, c\.id\)\)/);
+  expect(plans[0]).toMatch(/Filter: \(app\.admin_scope_is_admin_for\(c\.id\) OR app\.admin_scope_can_admin_payroll_for\(c\.id\) OR app\.has_role_for\('manager'::text, c\.id\) OR app\.admin_scope_is_admin_for\(c\.id\) OR app\.has_role_for\('performance_comp_partner'::text, c\.id\)\)/);
   expect(new Set(plans).size).toBe(1);
  },600_000);
 
@@ -680,7 +709,9 @@ describe('administration-scope fast path (9620)',()=>{
    expect(run).toMatchObject({stepsCompared:1,comparisonsFailed:0,comparisonsDiffering:0,untrusted:0});
    expect(payrollReadAccessExitCode(run)).toBe(0);
    // A wrong fast side (every company administered): the comparison counts it and distrusts the tenant.
-   await owner.client.unsafe(fastDef.def.replace(/BEGIN\n RETURN EXISTS \(/,'BEGIN\n RETURN p_company IS NOT NULL OR EXISTS ('));
+   const wrong=fastDef.def.replace(/BEGIN\n RETURN EXISTS \(/,'BEGIN\n RETURN p_company IS NOT NULL OR EXISTS (');
+   expect(wrong).not.toBe(fastDef.def);
+   await owner.client.unsafe(wrong);
    const nightly=await payrollReadAccessCheck(owner.db,l=>lines.push(l));
    expect(nightly).toMatchObject({comparisonsDiffering:1,untrusted:1});
    expect(payrollReadAccessExitCode(nightly)).toBe(3);
@@ -719,25 +750,36 @@ describe('administration-scope fast path (9620)',()=>{
   // allow 0.3 ms (about 1 microsecond a call) besides the ratio.
   const noMore=(prev:number)=>Math.max(prev*LEGACY_RATIO,prev+0.3);
   const calls=[...allB,...allB,...allB,...allB];
-  const[srcs]=await owner.client<{prev:string;desc:string}[]>`select (select prosrc from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure) as prev,
+  const[srcs]=await owner.client<{prev:string;prevPayroll:string;desc:string}[]>`select (select prosrc from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure) as prev,
+   (select prosrc from pg_proc where oid='app.can_admin_payroll_for_legacy(uuid)'::regprocedure) as "prevPayroll",
    (select prosrc from pg_proc where oid='app.admin_scope_descendant(uuid,uuid)'::regprocedure) as desc`;
+  // Both invokers, each against its own previous body.
+  type Fn='is_admin_for'|'can_admin_payroll_for';
+  const FNS:Fn[]=['is_admin_for','can_admin_payroll_for'];
+  const prevOf=(fn:Fn)=>fn==='is_admin_for'?srcs.prev:srcs.prevPayroll;
   const memoSet="   PERFORM set_config(bucket,memo||p_child::text||'>'||p_ancestor::text||'='||CASE WHEN answer THEN '1' ELSE '0' END||';',true);\n";
   expect(srcs.desc.split(memoSet)).toHaveLength(2);
-  const variants={
-   previous:`CREATE OR REPLACE FUNCTION app.is_admin_for(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS $v$${srcs.prev}$v$`,
+  // previous: the function's previous SQL body. unkept: a memo that keeps nothing (every call walks). subLink: the
+  // installed walk and memo behind the previous SQL body's form (its EXISTS sub-query, so not inlined: planned again on
+  // every call under the re-planning caller, as in Part 1.1), the form the one-call invoker replaces.
+  const variantsFor=(fn:Fn)=>({
+   previous:`CREATE OR REPLACE FUNCTION app.${fn}(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS $v$${prevOf(fn)}$v$`,
    installed:'',
    unkept:`CREATE OR REPLACE FUNCTION app.admin_scope_descendant(p_child uuid,p_ancestor uuid) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $v$${srcs.desc.replace(memoSet,'')}$v$`,
-  };
-  type Variant=keyof typeof variants;
-  const loop=(through:'direct'|'replanned')=>`do $loop$ declare t0 timestamptz; t1 timestamptz; v int:=0; r uuid; n int:=0; begin
+   subLink:`CREATE OR REPLACE FUNCTION app.${fn}(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS $v$${prevOf(fn).replace('app.is_company_descendant(','app.admin_scope_descendant(')}$v$`,
+  });
+  type Variant=keyof ReturnType<typeof variantsFor>;
+  const caller=(fn:Fn)=>`CREATE FUNCTION app.zz_admin_scope_cost_caller(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT app.${fn}(p) $c$`;
+  const loop=(fn:Fn,through:'direct'|'replanned')=>`do $loop$ declare t0 timestamptz; t1 timestamptz; v int:=0; r uuid; n int:=0; begin
     perform ${CLEAR_MEMO_SQL}; t0:=clock_timestamp(); t1:=t0;
-    foreach r in array '${pgArray(calls)}'::uuid[] loop if ${through==='direct'?'app.is_admin_for(r)':'app.zz_admin_scope_cost_caller(r)'} then v:=v+1; end if;
+    foreach r in array '${pgArray(calls)}'::uuid[] loop if ${through==='direct'?`app.${fn}(r)`:'app.zz_admin_scope_cost_caller(r)'} then v:=v+1; end if;
      n:=n+1; if n=${allB.length} then t1:=clock_timestamp(); end if; end loop;
     perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true),set_config('aihr.loop_first_ms',extract(epoch from t1-t0)::text,true),
      set_config('aihr.loop_visible',v::text,true); end $loop$`;
-  const measure1=(ctx:SessionContext,variant:Variant,served:boolean,through:'direct'|'replanned',generic:boolean)=>rolledBack(async tx=>{
-   if(variants[variant])await tx.unsafe(variants[variant]);
-   await tx.unsafe(`CREATE FUNCTION app.zz_admin_scope_cost_caller(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT app.is_admin_for(p) $c$`);
+  const measure1=(fn:Fn,ctx:SessionContext,variant:Variant,served:boolean,through:'direct'|'replanned',generic:boolean)=>rolledBack(async tx=>{
+   const v=variantsFor(fn)[variant];
+   if(v)await tx.unsafe(v);
+   await tx.unsafe(caller(fn));
    await tx.unsafe('GRANT EXECUTE ON FUNCTION app.zz_admin_scope_cost_caller(uuid) TO ai_hr_app');
    if(served){
     await tx`select app.payroll_read_access_set_mode(${STEP},'precomputed')`;
@@ -746,29 +788,30 @@ describe('administration-scope fast path (9620)',()=>{
    await claims(tx,ctx);
    await tx`set local role ai_hr_app`;
    await tx.unsafe(`set local plan_cache_mode=${generic?'force_generic_plan':'auto'}`);
-   await tx.unsafe(loop(through));
-   await tx.unsafe(loop(through));
+   await tx.unsafe(loop(fn,through));
+   await tx.unsafe(loop(fn,through));
    const[x]=await tx<{ms:string;first:string;visible:string}[]>`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_first_ms') as first,current_setting('aihr.loop_visible') as visible`;
    const ms=Number(x.ms)*1000,first=Number(x.first)*1000;
    return{ms,first,rest:ms-first,visible:Number(x.visible),memo:memoUsed(await readMemo(tx))};
   });
   type Key=`${Variant}${''|' served'}${''|' generic'}`;
-  const keys:[Variant,boolean,boolean][]=[['previous',false,false],['installed',false,false],['installed',true,false],['installed',false,true],['installed',true,true],['unkept',true,false]];
+  const keys:[Variant,boolean,boolean][]=[['previous',false,false],['installed',false,false],['installed',true,false],['installed',false,true],['installed',true,true],['unkept',true,false],
+   ['subLink',false,false],['subLink',true,false]];
   const personas={'subtree administrator (A1)':actors['subtree administrator (A1)'],'two-company administrator':actors['two-company administrator'],
    'leaf administrator':actors['leaf administrator'],'group administrator':actors['group administrator'],'employee':actors['employee']};
   type Measured={ms:number;first:number;rest:number;visible:number;memo:boolean};
-  const results:Record<string,Record<string,Partial<Record<Key,Measured>>>>={};
-  for(const through of ['direct','replanned'] as const){
-   results[through]={};
+  const results:Record<Fn,Record<string,Record<string,Partial<Record<Key,Measured>>>>>={is_admin_for:{},can_admin_payroll_for:{}};
+  for(const fn of FNS)for(const through of ['direct','replanned'] as const){
+   results[fn][through]={};
    for(const[label,ctx]of Object.entries(personas)){
     // Best of five, each part on its own.
     const best:Partial<Record<Key,Measured>>={};
     for(let round=0;round<5;round++)for(const[variant,served,generic]of keys){
      const key=`${variant}${served?' served':''}${generic?' generic':''}` as Key;
-     const m=await measure1(ctx,variant,served,through,generic),b=best[key];
+     const m=await measure1(fn,ctx,variant,served,through,generic),b=best[key];
      best[key]=b?{...b,ms:Math.min(b.ms,m.ms),first:Math.min(b.first,m.first),rest:Math.min(b.rest,m.rest)}:m;
     }
-    results[through][label]=best;
+    results[fn][through][label]=best;
    }
   }
   // The first-call bound at installation scale, in the same run: a fictional tenant of 5,000 companies (a root, 50
@@ -792,13 +835,14 @@ describe('administration-scope fast path (9620)',()=>{
    await owner.client`analyze company`;
    const scaleCalls=(await owner.client<{id:string}[]>`select id::text as id from company where tenant_id=${scaleTenant}::uuid order by md5(id::text) limit 1000`).map(x=>x.id);
    expect(new Set(scaleCalls).size).toBe(1000);
+   const scaleVariants=variantsFor('is_admin_for');
    const scaleLoop=(through:'direct'|'replanned')=>`do $loop$ declare t0 timestamptz; v int:=0; r uuid; begin
      perform ${CLEAR_MEMO_SQL}; t0:=clock_timestamp();
      foreach r in array '${pgArray(scaleCalls)}'::uuid[] loop if ${through==='direct'?'app.is_admin_for(r)':'app.zz_admin_scope_cost_caller(r)'} then v:=v+1; end if; end loop;
      perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true),set_config('aihr.loop_visible',v::text,true); end $loop$`;
    const scaleMeasure=(grant:string,variant:'previous'|'installed',through:'direct'|'replanned')=>rolledBack(async tx=>{
-    if(variants[variant])await tx.unsafe(variants[variant]);
-    await tx.unsafe(`CREATE FUNCTION app.zz_admin_scope_cost_caller(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT app.is_admin_for(p) $c$`);
+    if(scaleVariants[variant])await tx.unsafe(scaleVariants[variant]);
+    await tx.unsafe(caller('is_admin_for'));
     await tx.unsafe('GRANT EXECUTE ON FUNCTION app.zz_admin_scope_cost_caller(uuid) TO ai_hr_app');
     if(variant==='installed'){
      await tx`select app.payroll_read_access_set_mode(${STEP},'precomputed')`;
@@ -850,18 +894,18 @@ describe('administration-scope fast path (9620)',()=>{
   console.log(`[access-admin-scope] ms per 280 calls ${JSON.stringify(results)}`);
   // One line of ratios against the previous body, for repeated CI runs (min and max across runs in the ADR).
   const ratios:Record<string,number>={};
-  for(const through of ['direct','replanned'] as const)for(const[label,best]of Object.entries(results[through])){
+  for(const fn of FNS)for(const through of ['direct','replanned'] as const)for(const[label,best]of Object.entries(results[fn][through])){
    const p=best['previous']!;
    for(const[k,m]of Object.entries(best))if(k!=='previous'){
-    ratios[`${through}|${label}|${k}|all`]=Math.round(m!.ms/p.ms*1000)/1000;
-    ratios[`${through}|${label}|${k}|first`]=Math.round(m!.first/p.first*1000)/1000;
-    ratios[`${through}|${label}|${k}|later`]=Math.round(m!.rest/p.rest*1000)/1000;
+    ratios[`${fn}|${through}|${label}|${k}|all`]=Math.round(m!.ms/p.ms*1000)/1000;
+    ratios[`${fn}|${through}|${label}|${k}|first`]=Math.round(m!.first/p.first*1000)/1000;
+    ratios[`${fn}|${through}|${label}|${k}|later`]=Math.round(m!.rest/p.rest*1000)/1000;
    }
   }
   for(const[key,r]of Object.entries(scaleResults))ratios[`scale5000|${key}|installed served|first`]=Math.round(r.served.ms/r.previous.ms*1000)/1000;
   console.log(`COST_RATIOS_9620 ${JSON.stringify(ratios)}`);
-  for(const through of ['direct','replanned'] as const)for(const[label,best]of Object.entries(results[through])){
-   const at=`${through} · ${label}`,prev=best['previous']!.ms,p=best['previous']!;
+  for(const fn of FNS)for(const through of ['direct','replanned'] as const)for(const[label,best]of Object.entries(results[fn][through])){
+   const at=`${fn} · ${through} · ${label}`,prev=best['previous']!.ms,p=best['previous']!;
    // The same answers whichever body runs.
    expect(new Set(Object.values(best).map(m=>m!.visible)).size,at).toBe(1);
    // With the step off, and under generic plans, no more than the previous body.
@@ -892,9 +936,11 @@ describe('administration-scope fast path (9620)',()=>{
    }
   }
   // Not vacuous: the group administrator administers every call's company, the leaf administrator four of them.
-  expect(results.direct['group administrator']['installed']!.visible).toBe(280);
-  expect(results.direct['leaf administrator']['installed']!.visible).toBe(4);
-  expect(results.direct['subtree administrator (A1)']['installed']!.visible).toBe(4*subtree(a1).length);
+  for(const fn of FNS){
+   expect(results[fn].direct['group administrator']['installed']!.visible,fn).toBe(280);
+   expect(results[fn].direct['leaf administrator']['installed']!.visible,fn).toBe(4);
+   expect(results[fn].direct['subtree administrator (A1)']['installed']!.visible,fn).toBe(4*subtree(a1).length);
+  }
  },1_800_000);
 
 

@@ -933,8 +933,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const publicFunctions:string[]=[
    // 9620: the administration-scope memo's served path keeps the default PUBLIC EXECUTE, as app.is_company_descendant
    // (the question it answers) does: the invoker functions app.is_admin_for and app.can_admin_payroll_for call it as
-   // whichever role evaluates them.
+   // whichever role evaluates them. Their workers likewise, as the two invokers themselves are: each invoker's whole
+   // body is one call of its worker, inlined into the caller.
+   'app.admin_scope_can_admin_payroll_for(uuid)',
    'app.admin_scope_descendant(uuid,uuid)',
+   'app.admin_scope_is_admin_for(uuid)',
    // 8050: the full set-up rights predicate is executable by every role (row-security predicates call it).
    'app.reward_full_config_admin()',
    // 8070: the full set-up rights rows list is IMMUTABLE and executable by every role, like the predicate.
@@ -2166,6 +2169,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // assembled from, the step's own comparison and the invalidation trigger functions are owner only.
    {fn:'app.admin_scope_descendant(uuid,uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
    {fn:'app.admin_scope_descendant_fast(uuid,uuid)',app:false},
+   {fn:'app.admin_scope_is_admin_for(uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
+   {fn:'app.admin_scope_can_admin_payroll_for(uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
    {fn:'app.is_admin_for_legacy(uuid)',app:false},
    {fn:'app.is_admin_for_fast(uuid)',app:false},
    {fn:'app.can_admin_payroll_for_legacy(uuid)',app:false},
