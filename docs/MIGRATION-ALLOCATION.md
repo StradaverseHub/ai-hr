@@ -1,3 +1,23 @@
+# Movement import: remove all existing Movement events before import (board 0fa3eb53 step 1), 16 December 2026
+
+Reserve `10000_movement_check_replace_history`, journal index `13400`, timestamp `1795495010000`, SQL SHA-256
+`931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617`. The first five-digit number, by the owner decision
+of 16 December 2026 (entry below; index = number + 3400, timestamp = 1795495000000 + number). Built on main
+`7adde4cd34`, whose journal ends at `9660_access_admin_scope_fast_path` (index `13060`), with PR 543 (five-digit
+numbering, `7d47a42280`), PR 544 (`54d0ddf32d`) and PR 545 (`7dc1e5a872`) merged in. Competing reservations `9680`
+(PR 541) and `9690` (PR 542) merge first and must reach every installation before this one: a lower number arriving
+after a higher one is applied would be silently skipped. `9670` is not used. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+
+A one-row `bulk_job_kind` UPDATE, nothing else: the `movement_check` kind's `input_shape` gains the optional key
+`replaceHistory` (`boolean?`), so a check started with "Remove all existing Movement events before import" ticked can
+carry it; `app.bulk_job_input_conforms` still refuses any other key or type. The `movement_import` kind is unchanged:
+the commit takes the option only from the attempt's sealed plan. Writers of `bulk_job_kind` reviewed: migrations only
+(5013, 5077 and the later kind rows); no application writer. No new table, column, constraint, grant, policy or
+function. Before it is applied, a web that sends the key would have its check refused by the input shape (the release
+applies migrations first); an older worker ignores the key, and its check seals no replace (ADR
+`docs/adr/2026-12-16-movement-import-replace.md`). This entry carries no deployment authority.
+
 # Numbering continues at 10000 with five-digit tags (owner decision), 16 December 2026
 
 Owner decision of 16 December 2026, recorded in ADR `docs/adr/2026-12-16-migration-numbering-five-digit.md`. New

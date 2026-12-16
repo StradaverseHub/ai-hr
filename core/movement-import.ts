@@ -785,6 +785,7 @@ async function hireCorrectionInputTx(tx:Tx,ctx:SessionContext,record:MovementImp
  const reference=(field:MovementFormField,raw:string)=>lookup(raw,(catalog.fields[field]??[]).map(option=>({...option,aliases:[...(option.aliases??[]),...(company?[option.label,...option.codes??[],...option.aliases??[]].map(alias=>company.label+' · '+alias):[])]})),field);
  const date=(field:string,raw:string)=>{const value=movementImportDate(raw);if(!value)throw new Error('invalid_date:'+field);return value;};
  const changes:Record<string,string|null>={},information:HireEmploymentInformation={hiredOn},endDates:NonNullable<CorrectHireDetailsInput['endDates']>={};
+ if(record.hireJoinDate!=null)information.joinDate=date('joinDate',record.hireJoinDate);
  let basicSalary:number|undefined,paymentMethod:string|null|undefined;
  for(const [key,raw] of Object.entries(record.cells)){
   const field=key as MovementFormField;if(field==='kind'||field==='effectiveDate'||field==='remarks'||raw==null)continue;

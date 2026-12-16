@@ -65,12 +65,15 @@ describe('New events template (version 5)',()=>{
   expect(read.records[1].errors).toEqual(['conflicting_values:remarks']);
  });
 
- it('refuses a Hired row with the Correct hire details pointer, never as an unknown event type',()=>{
+ it('reads a Hired row as the hire, never as an unknown event type (Check file refuses it unless the removal is ticked)',()=>{
   const rows=[{row:2,values:movementCanonicalValues(5,['E1001','','01-Jan-2024','Hired','','','Hire re-keyed']),template:5 as const},{row:3,values:movementCanonicalValues(5,['E1002','','01-Jan-2024','First Hired','','','']),template:5 as const}];
   // The event's display name in a shipped language ("First Hired" in English) is accepted like the code.
   const shipped=(key:string,fallback:string)=>key==='people.detail.movement.eventType.hired'?'First Hired':fallback;
   const {records}=movementRowsToRecords(rows,types,[resolve,shipped]);
-  expect(records.map(r=>r.errors)).toEqual([['movement_hire_not_supported'],['movement_hire_not_supported']]);
+  // Board 0fa3eb53 step 1 — the parser no longer refuses it: whether a Hired row is accepted depends on the check's
+  // "Remove all existing Movement events before import" option (core/movement-import.ts: movement_hire_not_supported
+  // without it), which the parser does not know.
+  expect(records.map(r=>({errors:r.errors,hired:r.hired,kind:r.cells.kind}))).toEqual([{errors:[],hired:true,kind:'hired'},{errors:[],hired:true,kind:'hired'}]);
  });
 
  it('reads the same seven columns from CSV, and still reads version 4 and version 3 CSV',async()=>{

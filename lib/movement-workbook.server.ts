@@ -15,7 +15,7 @@ import {movementWorkbookScalarChoices,movementWorkbookChoiceLabel,type MovementW
 import {signMovementTemplate,verifyMovementTemplate} from './movement-workbook-metadata.server';
 import {MOVEMENT_IMPORT_LIMITS,type MovementImportRecord} from './movement-import-contract';
 import {MOVEMENT_ACTIONS,MOVEMENT_HIRED_TYPE,MOVEMENT_SHEET,movementActionLabel,movementHiredListLabel,movementHiredSystemFields,movementCanonicalValues,movementColumnCaption,movementColumnCaptions,movementColumnsFor,movementHeaderIssue,movementHeaderVersion,movementRowsToRecords,movementHistorySystemFields,movementSystemFields,movementTypeDisplay,type MovementColumn,type MovementSheetRow,type MovementTemplateVersion} from './movement-import-rows';
-import type {MovementFormField} from './movement-form-contract';
+import {MOVEMENT_FORM_IDS,type MovementFormField} from './movement-form-contract';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
 import {personnelImportLabelResolvers} from './personnel-import-labels.server';
 import {parseCsv} from './csv';
@@ -141,6 +141,8 @@ export function movementReferenceSheet(p:{types:MovementWorkbookType[];companies
  if(fieldLabels.has('companyId'))for(const company of p.companies)reference.push(['',fieldLabels.get('companyId')!,company.code,company.name].map(business));
  for(const [field,label]of fieldLabels){
   if(REFERENCE_FIELDS.includes(field as MovementFormField)||field==='companyId'||field==='managerEmploymentId'||field==='incrementAmount')continue;
+  // Board 0fa3eb53 step 1 — Join Date is a hire fact (a date), not a movement field: it is in the drop-down, with no value list.
+  if(!(field in MOVEMENT_FORM_IDS))continue;
   // 1d58019a Step 2 — termination reasons are the tenant's catalogue (the reasons its Termination types offer).
   for(const choice of movementWorkbookScalarChoices(field as MovementFormField,p.types))reference.push(['',label,choice.value,movementWorkbookChoiceLabel(choice,p.resolve)].map(business));
  }

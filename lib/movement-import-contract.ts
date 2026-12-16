@@ -26,7 +26,9 @@ export type MovementImportRecord={row:number;employeeCode:string;
  /** Board 0fa3eb53 step 1 — a Hired row (Event Type Hired). It is accepted only by a check that removes the
   *  employee's existing Movement events first (replaceHistory); its System Fields become a hire correction
   *  (core/movement-import-replace.ts) and its Effective Date the corrected hire date. */
- hired?:true};
+ hired?:true;
+ /** Board 0fa3eb53 step 1 — a Hired row's Join Date ([[legalEntity.one]] join date), as entered; checked by Correct hire details. */
+ hireJoinDate?:string};
 export type MovementImportRow={row:number;employeeCode:string;eventType:string;effectiveDate:string;status:'valid'|'invalid'|'excluded'|'imported'|'failed';errors:string[];warnings?:string[];source?:{sheet:string;row:number};sourceRows?:number[];companyCode?:string;baselineDate?:string;before?:Record<string,string|null>;proposed?:Record<string,string|null>;scheduled?:boolean;payrollFlaggedPeriods?:string[];action?:MovementImportAction;movementId?:string;closedPayrollPeriods?:string[];
  /** Board 154511c4 — recorded as history: the period [from, to] is rewritten with the Before values. */
  history?:{from:string;to:string};

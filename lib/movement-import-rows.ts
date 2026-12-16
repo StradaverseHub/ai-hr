@@ -11,6 +11,7 @@ import {movementWorkbookLayout,movementWorkbookScalarChoices,movementWorkbookCho
 import { MOVEMENT_FORM_IDS, MOVEMENT_HISTORY_DATE_FIELDS, MOVEMENT_HISTORY_FIELDS, movementHistoryDateFields } from './movement-form-contract';
 import { MOVEMENT_HISTORY_PAY_FIELDS } from './movement-history-pay';
 import { personnelFormLabel } from './personnel-form-contract';
+import { HIRE_INFORMATION_FORM_IDS } from './hire-information-form-contract';
 import {movementRecordLimits} from './movement-type-csv';
 import {personnelImportOptionLookup} from './personnel-import-lookup';
 import type {PersonnelLabelResolver} from './personnel-import-contract';
@@ -92,9 +93,9 @@ function isHiredType(raw:string,resolvers:PersonnelLabelResolver[]){const value=
  * (organisation fields, the hire information, Basic Salary, Payment Method and the type's end date), under the captions
  * the Movement template already uses. Any other System Field on a Hired row is refused by name
  * (movement_hire_field_not_accepted). Remarks is the row's Reason. */
-export const MOVEMENT_HIRED_FIELDS=['companyId','departmentId','positionId','businessUnitId','locationId','managerEmploymentId','gradeId','employmentType','basicSalary','paymentMethod','contractEndDate','internshipEndDate','confirmationDate','probationValue','probationUnit','extendedProbationValue','extendedProbationUnit','noticeBeforeConfirmationValue','noticeBeforeConfirmationUnit','noticeAfterConfirmationValue','noticeAfterConfirmationUnit','orgDivision','employmentCategory','orgRegion','orgBranch','orgTeam','orgSection','orgLine','orgBase','remarks'] as const;
+export const MOVEMENT_HIRED_FIELDS=['companyId','joinDate','departmentId','positionId','businessUnitId','locationId','managerEmploymentId','gradeId','employmentType','basicSalary','paymentMethod','contractEndDate','internshipEndDate','confirmationDate','probationValue','probationUnit','extendedProbationValue','extendedProbationUnit','noticeBeforeConfirmationValue','noticeBeforeConfirmationUnit','noticeAfterConfirmationValue','noticeAfterConfirmationUnit','orgDivision','employmentCategory','orgRegion','orgBranch','orgTeam','orgSection','orgLine','orgBase','remarks'] as const;
 export type MovementHiredField=(typeof MOVEMENT_HIRED_FIELDS)[number];
-export function movementHiredSystemFields(resolve:PersonnelLabelResolver):MovementSystemField[]{return MOVEMENT_HIRED_FIELDS.map(key=>({key,label:personnelFormLabel(MOVEMENT_FORM_IDS[key],resolve)}));}
+export function movementHiredSystemFields(resolve:PersonnelLabelResolver):MovementSystemField[]{return MOVEMENT_HIRED_FIELDS.map(key=>({key,label:personnelFormLabel(key==='joinDate'?HIRE_INFORMATION_FORM_IDS.joinDate:MOVEMENT_FORM_IDS[key],resolve)}));}
 function actionOf(raw:string,resolvers:PersonnelLabelResolver[]):typeof MOVEMENT_ACTIONS[number]|null{
  if(!raw)return 'create';
  return MOVEMENT_ACTIONS.find(action=>key(raw)===action||resolvers.some(resolve=>key(movementActionLabel(action,resolve))===key(raw)))??null;
@@ -170,6 +171,12 @@ export function movementRowsToRecords(rows:MovementSheetRow[],types:MovementWork
    if(!(MOVEMENT_HIRED_FIELDS as readonly string[]).includes(field.key)){record.errors.push('movement_hire_field_not_accepted:'+field.key);continue;}
    const hiredField=field.key as MovementHiredField;
    if(beforeRaw)record.errors.push('movement_hire_before_not_used');
+   // The company Join Date is a hire fact with no movement field of its own (the Effective Date is the Group Join Date).
+   if(hiredField==='joinDate'){
+    if(record.hireJoinDate!==undefined){record.errors.push('duplicate_system_field:joinDate');continue;}
+    if(!afterRaw){record.errors.push('required:joinDate');continue;}
+    record.hireJoinDate=afterRaw;continue;
+   }
    if(record.cells[hiredField]!==undefined){record.errors.push('duplicate_system_field:'+field.key);continue;}
    if(!afterRaw){record.errors.push('required:'+field.key);continue;}
    const choices=movementWorkbookScalarChoices(hiredField,types);
