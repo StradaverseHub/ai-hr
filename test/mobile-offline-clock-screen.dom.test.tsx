@@ -23,7 +23,7 @@ const ready=(permits=2)=>({phase:'context_ready',own:true,employmentId:'own',con
 const claim=(n:number,action:'in'|'out',claimedAt:number,rest:Record<string,unknown>={state:'waiting'})=>({requestId:`${String(n).padStart(8,'0')}-dddd-4ddd-8ddd-dddddddddddd`,contextId:ctx,sequence:n,action,claimedAt,...rest});
 const source={provider:null,mock:false,simulated:null,accessory:null};
 
-function fixture(options:{clock?:'loaded'|'offline';employmentId?:string|null}={}){
+function fixture(options:{clock?:'loaded'|'offline';employmentId?:string|null;offlineBuild?:boolean}={}){
   let drafts:any,sequence=0,signedState:SignedClockStatus={status:'offline_pending',requestId:ctx,phase:'context_ready'};
   const view={exchange:null as any,claims:[] as any[]},staged=new Map<string,'in'|'out'>(),retained=new Set<string>();
   let foreground:(result:unknown)=>void=()=>{};
@@ -60,7 +60,7 @@ function fixture(options:{clock?:'loaded'|'offline';employmentId?:string|null}={
   };
   const anchorRead=vi.fn(async()=>({version:1,namespace:'company',apiOrigin:origin,actorId:'actor',employmentId:'own',companyId:'company',platform:'ios'}));
   const offlineModule=(build:boolean)=>load('mobile/lib/offline-clock.tsx',{...base,'./config':{offlineClockingBuild:build,config:{apiUrl:origin},identityNamespace:()=>'company'},'./offline-sync':engine,'./offline-anchor':{readOfflineAnchor:anchorRead},'./signed-clock':{openOwnedSignedClock:openSigned},'expo-symbols':{SymbolView:()=>null},'./ui':ui});
-  const offlineUi=offlineModule(true);
+  const offlineUi=offlineModule(options.offlineBuild??true);
   const stage=vi.fn(async(command:string,file?:unknown,signals?:unknown)=>{const parsed=JSON.parse(command);staged.set(parsed.requestId,parsed.action);if(signals)retained.add(parsed.requestId);return {command,file};});
   const prepareClock=vi.fn(async(action:string,requestId:string)=>({requestId,kind:'clock',stage:'preparation',createdAt:Date.now(),command:JSON.stringify({action,requestId,claimedAt:Date.now()})}));
   const reportAttempt=vi.fn(async(requestId:string)=>({requestId,receivedAt:new Date().toISOString()})),resolve=vi.fn(async()=>{});
@@ -78,6 +78,19 @@ function fixture(options:{clock?:'loaded'|'offline';employmentId?:string|null}={
 }
 const slide=(name:'slidePrepare'|'slideRecord')=>screen.getByText(new RegExp('^'+name));
 afterEach(cleanup);
+
+describe('online first punch on an unregistered phone',()=>{
+ it('uses the employment resolved by the server and stages a valid command without a device token',async()=>{
+  const f=fixture({employmentId:null,offlineBuild:false});
+  f.setSignedState({status:'empty'});render(<f.App/>);
+  fireEvent.click(slide('slidePrepare'));await waitFor(()=>expect(slide('slideRecord')).toBeTruthy());
+  f.post.mockResolvedValueOnce({outcome:'accepted',receipt:{recordedAt:'2026-10-28T01:00:00Z'}});
+  fireEvent.click(slide('slideRecord'));await screen.findByText('clockRecorded');
+  const command=JSON.parse(f.stage.mock.calls[0][0]);
+  expect(command).not.toHaveProperty('deviceToken');
+  expect(contract.ClockCommand.safeParse(command).success).toBe(true);
+ });
+});
 
 describe('no connection, offline clocking available',()=>{
  it('shows the warning banner and availability, captures the punch locally and lists it as waiting',async()=>{

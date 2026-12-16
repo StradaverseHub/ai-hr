@@ -63,6 +63,14 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   // before the first snapshot, because 9500 refuses to run where the column already exists. No snapshotted table is one of them.
   for(const table of ['leave_type','claim_type','claim_item','pay_component'])
    await storage.unsafe(`ALTER TABLE public.${table} ADD COLUMN ai_sensitive boolean NOT NULL DEFAULT true`);
+  // 9580 (board f9b437f4 r3) adds employee_statutory_my.socso_eis_permanent_resident, and 9600 (board 2e1666ba) adds the
+  // Event / Lifetime Quota columns to leave_type and event_date to leave_request. Today's schema names all of them on every
+  // insert (the harness's leave type, the hire's statutory record). Same treatment, with each migration's exact type and
+  // final default: present only while the fixture seeds, dropped before the first snapshot, because both migrations add
+  // them without IF NOT EXISTS. No snapshotted table is one of them.
+  await storage.unsafe('ALTER TABLE public.employee_statutory_my ADD COLUMN socso_eis_permanent_resident boolean NOT NULL DEFAULT false');
+  await storage.unsafe('ALTER TABLE public.leave_type ADD COLUMN event_days_per_event numeric(6,2), ADD COLUMN event_max_events integer, ADD COLUMN event_max_total_days numeric(7,2)');
+  await storage.unsafe('ALTER TABLE public.leave_request ADD COLUMN event_date date');
   // The application and harness singleton must first resolve against this owned disposable database.
   for(const key of keys){const target=new URL(original[key]!);target.pathname='/'+name;process.env[key]=target.toString();}
   const h=await import('./harness');close=h.closeAll;
@@ -198,6 +206,9 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   const proc=async()=>(await h.owner.client<{metadata:Record<string,unknown>;body:string;definition:string}[]>`select to_jsonb(p)-'prosrc' as metadata,prosrc as body,pg_get_functiondef(p.oid) as definition from pg_proc p where p.oid='app.replan_retained_company_in_use(uuid)'::regprocedure`)[0];
   await storage.unsafe('ALTER TABLE employment_tax_selection_my DROP COLUMN custom_pcb_amount, DROP COLUMN custom_pcb_rate');
   for(const table of ['leave_type','claim_type','claim_item','pay_component'])await storage.unsafe(`ALTER TABLE public.${table} DROP COLUMN ai_sensitive`);
+  await storage.unsafe('ALTER TABLE public.employee_statutory_my DROP COLUMN socso_eis_permanent_resident');
+  await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN event_days_per_event, DROP COLUMN event_max_events, DROP COLUMN event_max_total_days');
+  await storage.unsafe('ALTER TABLE public.leave_request DROP COLUMN event_date');
   const before=await snapshot(),functionBefore=await proc(),ledger=await storage`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`;
   expect(functionBefore.body).toBe(oldBody);expect(ledger).toHaveLength(boundary);expect(before.sources.length).toBeGreaterThan(0);
   const code=async(work:()=>Promise<unknown>)=>{try{await work();return 'accepted';}catch(error){return pgSqlState(error);}};

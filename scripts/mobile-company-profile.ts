@@ -22,7 +22,7 @@ if(command==='keygen') {
  const key=createPrivateKey(readFileSync(keyPath));if(key.asymmetricKeyType!=='ed25519')throw new Error('An Ed25519 signing key is required.');
  const profile=validCompanyProfile(JSON.parse(readFileSync(inputPath,'utf8')));
  const publicKey=createPublicKey(key).export({format:'jwk'}).x;
- const trust=JSON.parse(readFileSync('mobile/connections/trust.json','utf8')) as {keyId:string;publicKey:string}[];
+ const trust=JSON.parse(process.env.AIHR_STORE_WORKPLACE_TRUST ?? readFileSync('mobile/connections/trust.json','utf8')) as {keyId:string;publicKey:string}[];
  const approved=trust.find(k=>k.publicKey===publicKey);if(!approved)throw new Error('This key is not in the installed app trust anchors.');
  const bytes=Buffer.from(JSON.stringify(profile)),payload=bytes.toString('base64url');
  const raw=JSON.stringify({keyId:approved.keyId,payload,signature:sign(null,bytes,key).toString('base64url')},null,2)+'\n';
