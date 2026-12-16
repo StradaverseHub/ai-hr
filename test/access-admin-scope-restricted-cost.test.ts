@@ -20,7 +20,12 @@
  *  - step off ('shadow'; 'legacy' installs the same bodies): installed <= 1.03x the previous bodies, both personas;
  *  - served ('precomputed', the tenant trusted): first statement < the previous bodies for the company administrator;
  *    the group administrator's grant never reaches the tree, so the served body plans as the previous one does: <= 1.03x;
- *  - per pair, served, memo warm: < the previous walk.
+ *  - per pair, served, memo warm: < the previous walk;
+ *  - served, a statement whose pairs the memo holds scans none of the walk's relations (company,
+ *    company_organisation_mapping, company_organisation_run; pg_stat_xact_user_tables), the first statement does, and a
+ *    memo that keeps nothing scans on the later one too;
+ *  - served, later calls through a re-planned caller (a SQL function with a setting, planned again per call): < the
+ *    previous bodies through the same caller, for the company administrator.
  * Negative control: 9660's bodies (one-call SQL bodies over PL/pgSQL workers, the served path's entry on every pair,
  * the owner policies through app.acting_as_owner()), restored in a rolled-back transaction from 9660's own source
  * (md5-pinned), break the step-off bound for both personas and are no cheaper than the previous bodies served.
@@ -55,9 +60,20 @@ function body9660(fn:'is_admin_for'|'can_admin_payroll_for'){
  return src.replace('app.admin_scope_descendant_fast(','app.admin_scope_descendant(');
 }
 
-type Persona={name:'group administrator'|'company administrator';roles:string;grants:string};
+/** repeat: how many times the persona's statement asks about every row. The group administrator's statement costs about
+ * 3 ms over 1,000 rows, where run-to-run noise is a few per cent of it; asked ten times over it costs about 30 ms, so
+ * the bound measures the bodies rather than the timer. The company administrator's costs about 170 ms as it is. */
+type Persona={name:'group administrator'|'company administrator';roles:string;grants:string;repeat:number};
 type Figures={first:number;second:number};
-type Phase={variants:Record<string,Record<Persona['name'],Figures>>;pair:{walk:number;first:number;second:number};installed:string};
+type Touches={first:number;later:number;unkeptLater:number;unkeptFirst:number};
+type Phase={variants:Record<string,Record<Persona['name'],Figures>>;pair:{walk:number;first:number;second:number};installed:string;touches?:Touches};
+/** The walk's relations: a memo hit reads none of them. */
+const WALK_RELATIONS=['company','company_organisation_mapping','company_organisation_run'];
+/** Scans of the walk's relations so far in this transaction (pg_stat_xact_user_tables: sequential and index scans). */
+const WALK_SCANS_SQL=`select coalesce(sum(seq_scan+coalesce(idx_scan,0)),0)::bigint::text as n from pg_stat_xact_user_tables where schemaname='public' and relname in (${WALK_RELATIONS.map(r=>`'${r}'`).join(',')})`;
+/** A caller that is never inlined and whose executor is rebuilt on every call (a SQL function with a setting), so a SQL
+ * body under it is planned again on every call, as under the SQL callers in function-authority.json. */
+const replannedCaller=(name:string,a:string,c:string)=>`CREATE FUNCTION app.${name}(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT ${a}(p) OR ${c}(p) $c$`;
 let ids:string[]=[];
 let personas:Persona[]=[];
 let grantCompany='';
@@ -71,9 +87,17 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
   if(mode==='precomputed')await tx`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at) values(${b.tenantId}::uuid,${STEP},true,now())
    on conflict(tenant_id,step) do update set trusted=true,last_compared_at=now()`;
   const[installed]=await tx<{src:string}[]>`select prosrc as src from pg_proc where oid='app.is_admin_for(uuid)'::regprocedure`;
-  let variants:Record<string,[string,string]>={previous:['app.is_admin_for_legacy','app.can_admin_payroll_for_legacy']};
+  // Each variant: the expression measured per row, and the functions ai_hr_app must be able to execute for it.
+  type V={expr:string;fns:string[]};
+  const both=(a:string,c:string):V=>({expr:`${a}(x) OR ${c}(x)`,fns:[a,c]});
+  let variants:Record<string,V>={previous:both('app.is_admin_for_legacy','app.can_admin_payroll_for_legacy')};
   if(state==='10010'){
-   variants={...variants,installed:['app.is_admin_for','app.can_admin_payroll_for']};
+   // Also through the re-planned caller: the previous bodies, and the bodies the mode installed.
+   await tx.unsafe(replannedCaller('zz_cost_replanned_previous','app.is_admin_for_legacy','app.can_admin_payroll_for_legacy'));
+   await tx.unsafe(replannedCaller('zz_cost_replanned_installed','app.is_admin_for','app.can_admin_payroll_for'));
+   variants={...variants,installed:both('app.is_admin_for','app.can_admin_payroll_for'),
+    'previous replanned':{expr:'app.zz_cost_replanned_previous(x)',fns:['app.zz_cost_replanned_previous','app.is_admin_for_legacy','app.can_admin_payroll_for_legacy']},
+    'installed replanned':{expr:'app.zz_cost_replanned_installed(x)',fns:['app.zz_cost_replanned_installed','app.is_admin_for','app.can_admin_payroll_for']}};
   }else{
    // 9660 as it was installed: the owner policies through app.acting_as_owner(), the one-call SQL bodies over their
    // PL/pgSQL workers (copies under other names), the served path's entry on every pair.
@@ -83,7 +107,7 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
     await tx.unsafe(`CREATE FUNCTION app.cost9660_worker_${fn}(p_company uuid) RETURNS boolean LANGUAGE plpgsql STABLE AS $w$${body9660(fn)}$w$`);
     await tx.unsafe(`CREATE FUNCTION app.cost9660_${fn}(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS ' SELECT app.cost9660_worker_${fn}(p_company) '`);
    }
-   variants={...variants,'9660':['app.cost9660_is_admin_for','app.cost9660_can_admin_payroll_for']};
+   variants={...variants,'9660':both('app.cost9660_is_admin_for','app.cost9660_can_admin_payroll_for')};
   }
   // The storage owner as on staging: not a superuser, no BYPASSRLS.
   const role=`cost_owner_${randomUUID().replaceAll('-','').slice(0,12)}`;
@@ -94,7 +118,7 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
    await tx.unsafe(`ALTER TABLE public.${t} OWNER TO ${role}`);
   const definers=await tx<{f:string}[]>`select p.oid::regprocedure::text as f from pg_proc p where p.pronamespace='app'::regnamespace and p.prosecdef`;
   for(const{f}of definers)await tx.unsafe(`ALTER FUNCTION ${f} OWNER TO ${role}`);
-  for(const pair of Object.values(variants))for(const fn of pair)await tx.unsafe(`GRANT EXECUTE ON FUNCTION ${fn}(uuid) TO ai_hr_app`);
+  for(const v of Object.values(variants))for(const fn of v.fns)await tx.unsafe(`GRANT EXECUTE ON FUNCTION ${fn}(uuid) TO ai_hr_app`);
   const roles=await tx<{r:string;su:boolean;bypass:boolean}[]>`select rolname as r,rolsuper as su,rolbypassrls as bypass from pg_roles where rolname in (${role},'ai_hr_app') order by rolname='ai_hr_app'`;
   expect(roles.map(r=>({su:r.su,bypass:r.bypass}))).toEqual([{su:false,bypass:false},{su:false,bypass:false}]);
   const forced=await tx<{t:string;rls:boolean;force:boolean;owner:string}[]>`select c.relname as t,c.relrowsecurity as rls,c.relforcerowsecurity as force,pg_get_userbyid(c.relowner) as owner from pg_class c
@@ -111,12 +135,13 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
   for(const p of personas){
    await tx`select set_config('app.roles',${p.roles},true),set_config('app.grants',${p.grants},true)`;
    const t:Record<string,{first:number[];second:number[]}>=Object.fromEntries(names.map(n=>[n,{first:[],second:[]}]));
+   const rows=`{${Array.from({length:p.repeat},()=>ids.join(',')).join(',')}}`;
    for(let r=0;r<ROUNDS;r++){
     for(const n of [...names.slice(r%names.length),...names.slice(0,r%names.length)]){
-     const[a,c]=variants[n];
+     const{expr}=variants[n];
      await tx.unsafe(CLEAR_MEMO_SQL);
-     const first=await time(`${a}(x) OR ${c}(x)`,[`{${ids.join(',')}}`]);
-     const second=await time(`${a}(x) OR ${c}(x)`,[`{${ids.join(',')}}`]);
+     const first=await time(expr,[rows]);
+     const second=await time(expr,[rows]);
      if(r>0){t[n].first.push(first);t[n].second.push(second);}
     }
    }
@@ -136,7 +161,32 @@ async function phase(state:'10010'|'9660',mode:'shadow'|'precomputed'):Promise<P
    };
    if(r%2===0){await walk();await served();}else{await served();await walk();}
   }
-  return{variants:out,pair:{walk:Math.min(...pair.walk),first:Math.min(...pair.first),second:Math.min(...pair.second)},installed:installed.src};
+  // Served, the memo is what saves the walk: deterministically, a statement whose pairs the memo already holds scans
+  // none of the walk's relations. The company administrator's checks over every row: the first statement walks (scans),
+  // the second reads every answer back (no scan). Control: with a memo that keeps nothing, the second scans again.
+  let touches:Touches|undefined;
+  if(state==='10010'&&mode==='precomputed'){
+   const scans=async()=>Number((await tx.unsafe(WALK_SCANS_SQL))[0].n);
+   const statement=()=>tx.unsafe(`select count(*) filter (where ${variants.installed.expr}) from unnest($1::uuid[]) x`,[`{${ids.join(',')}}`] as never[]);
+   const firstAndLater=async()=>{
+    await tx.unsafe(CLEAR_MEMO_SQL);
+    const s0=await scans();await statement();const s1=await scans();await statement();const s2=await scans();
+    return{first:s1-s0,later:s2-s1};
+   };
+   const kept=await firstAndLater();
+   // The memo that keeps nothing: app.admin_scope_descendant without its one memo write (as the 9660 test's control).
+   await tx`reset role`;
+   const[{def}]=await tx<{def:string}[]>`select pg_get_functiondef('app.admin_scope_descendant(uuid,uuid)'::regprocedure) as def`;
+   const memoSet="   PERFORM set_config(bucket,memo||p_child::text||'>'||p_ancestor::text||'='||CASE WHEN answer THEN '1' ELSE '0' END||';',true);\n";
+   expect(def.split(memoSet)).toHaveLength(2);
+   await tx.unsafe(def.replace(memoSet,''));
+   await tx`set local role ai_hr_app`;
+   const unkept=await firstAndLater();
+   // Within the first statement too, a pair asked again is read back: the 1,000 rows hold 140 distinct pairs.
+   expect(unkept.first).toBeGreaterThan(kept.first);
+   touches={first:kept.first,later:kept.later,unkeptLater:unkept.later,unkeptFirst:unkept.first};
+  }
+  return{variants:out,pair:{walk:Math.min(...pair.walk),first:Math.min(...pair.first),second:Math.min(...pair.second)},installed:installed.src,touches};
  });
 }
 
@@ -148,8 +198,8 @@ beforeAll(async()=>{
   and not exists(select 1 from company k where k.parent_company_id=c.id) and c.id=any(${level2}::uuid[]) order by c.id`).map(r=>r.id);
  grantCompany=leaves[0];
  personas=[
-  {name:'group administrator',roles:'hr_admin',grants:JSON.stringify([{role:'hr_admin',companyId:null}])},
-  {name:'company administrator',roles:'employee,hr_admin',grants:JSON.stringify([{role:'employee',companyId:null},{role:'hr_admin',companyId:leaves[0]},{role:'hr_admin',companyId:leaves[leaves.length-1]}])},
+  {name:'group administrator',roles:'hr_admin',grants:JSON.stringify([{role:'hr_admin',companyId:null}]),repeat:10},
+  {name:'company administrator',roles:'employee,hr_admin',grants:JSON.stringify([{role:'employee',companyId:null},{role:'hr_admin',companyId:leaves[0]},{role:'hr_admin',companyId:leaves[leaves.length-1]}]),repeat:1},
  ];
 },600_000);
 afterAll(async()=>{await teardownFixture();});
@@ -171,6 +221,11 @@ describe('administration-scope checks as staging runs them (10010)',()=>{
    off:{group:ratio(off,'installed','group administrator'),company:ratio(off,'installed','company administrator')},
    served:{group:ratio(served,'installed','group administrator'),company:ratio(served,'installed','company administrator'),
     companySecond:ratio(served,'installed','company administrator','second')},
+   // Through the re-planned caller, each against the previous bodies through the same caller.
+   replanned:Object.fromEntries((['off','served'] as const).flatMap(m=>(['group administrator','company administrator'] as const).flatMap(persona=>(['first','second'] as const).map(which=>{
+    const ph=m==='off'?off:served;
+    return[`${m}|${persona}|${which}`,Math.round(ph.variants['installed replanned'][persona][which]/ph.variants['previous replanned'][persona][which]*1000)/1000];
+   })))),
    off9660:{group:ratio(off9660,'9660','group administrator'),company:ratio(off9660,'9660','company administrator')},
    served9660:{group:ratio(served9660,'9660','group administrator'),company:ratio(served9660,'9660','company administrator')},
   };
@@ -179,9 +234,20 @@ describe('administration-scope checks as staging runs them (10010)',()=>{
   // Step off: no more than 1.03x the previous bodies, both personas.
   expect(ratios.off.group).toBeLessThanOrEqual(1.03);
   expect(ratios.off.company).toBeLessThanOrEqual(1.03);
-  // Served: cheaper for the company administrator; the group administrator's plan is the previous one.
+  // Served: cheaper for the company administrator. The group administrator's grant never reaches the tree, so served
+  // runs the previous body's plan and there is no walk to save: a strict win is impossible there, and the bound is the
+  // step-off no-regression bound (integrator's ruling, 17 December 2026).
   expect(ratios.served.company).toBeLessThan(1);
   expect(ratios.served.group).toBeLessThanOrEqual(1.03);
+  // Served, the memo skips the walk (deterministic): the company administrator's later statement scans none of the
+  // walk's relations; the first does; a memo that keeps nothing scans on the later statement too.
+  expect(served.touches!.first).toBeGreaterThan(0);
+  expect(served.touches!.later).toBe(0);
+  expect(served.touches!.unkeptLater).toBeGreaterThan(0);
+  // Served, later calls through the re-planned caller: strictly cheaper than the previous bodies through it. This
+  // replaces the 9660 bound of 0.6x on that path (a timing proxy for "a memo hit skips the walk", now asserted above):
+  // 9660's PL/pgSQL worker met 0.6x there but cost about 10% on the read rule, which is what screens pay.
+  expect(ratios.replanned['served|company administrator|second']).toBeLessThan(1);
   // Per pair, served with the memo warm: cheaper than the previous walk.
   expect(served.pair.second).toBeLessThan(served.pair.walk);
   // Negative control: 9660's bodies break the step-off bound for both personas, and served are no cheaper.

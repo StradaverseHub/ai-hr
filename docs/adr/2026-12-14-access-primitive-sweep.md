@@ -415,30 +415,43 @@ Local superuser measurements were the wrong basis, and the 9660 bounds held ther
   with the step switched by DDL: the equivalence corpus, same-transaction writes, savepoints, two connections at READ
   COMMITTED, and the comparison.
 
-**Bounds** (`test/access-admin-scope-restricted-cost.test.ts`, `COST_RESTRICTED_10010`). Measured as staging runs them:
+**Bounds** (`test/access-admin-scope-restricted-cost.test.ts`, `COST_RESTRICTED_10010`; integrator's conditions and
+rulings, 17 December 2026; no tolerance fitted to the figures). Measured as staging runs them:
 
-- the restricted owner and forced RLS;
-- the application role;
+- the restricted owner and forced RLS, and the application role;
 - 1,000 employments over 70 companies;
 - `count(*) FILTER (WHERE is_admin_for(x) OR can_admin_payroll_for(x))`, the read rule's form;
-- 13 alternating rounds, first dropped, minimum.
+- 13 alternating rounds, first dropped, minimum kept.
+
+The group administrator's statement asks about every row ten times (about 30 ms). Over the rows once it costs about
+3 ms, and identical bodies then measured up to 1.039 from timer noise.
 
 | Bound | Group administrator | Company administrator (two leaf companies) |
 |---|---|---|
-| Off: at most 1.03 times the previous body | 1.017 | 0.995 |
-| Served: less than the previous body | 1.007 (see below) | 0.404 (second statement 0.381) |
-| Negative control: 9660's bodies, off, more than 1.03 | 1.099 | 1.127 |
-| Negative control: 9660's bodies, served, at least 1 | 1.109 | 1.176 |
+| Off: at most 1.03 times the previous body | 0.997 | 1.002 |
+| Served: less than the previous body (group: at most 1.03, below) | 1.010 | 0.405 (second statement 0.381) |
+| Served, later calls through a re-planned caller: less than the previous body | 0.997 (logged) | 0.525 |
+| Negative control: 9660's bodies, off, more than 1.03 | 1.117 | 1.108 |
+| Negative control: 9660's bodies, served, at least 1 | 1.114 | 1.127 |
 
 Per descendant pair, served and warm, compared with the previous walk: 13.0 µs against 36.9 µs.
 
-- **Group administrator, served.** The grant never reaches the tree, so served runs the previous plan. "Less than
-  previous" cannot hold strictly; the test bounds it at 1.03 times, pending the integrator's ruling.
-- **Re-planned callers, served, later calls.** The 9660 test's bound for a caller that re-plans per row is at most 0.6
-  times the previous body. With the served body now SQL (planned per call there, like the previous body), it measures
-  0.58–0.60, and one local run measured 0.602. 9660's PL/pgSQL worker kept its plans and reached about 0.33 there, but
-  it costs the group administrator about 10% on the read rule. The bound is unchanged, pending the integrator's
-  ruling.
+- **Group administrator, served: at most 1.03 times** (ruling 1). The grant never reaches the tree, so served runs the
+  previous body's plan and there is no walk to save. A strict win is impossible, so the bound is the step-off
+  no-regression bound. Staging's served figure for this persona must also come in at or below 1.03 before any
+  `precomputed` window.
+- **The memo skips the walk, asserted directly** (ruling 2). Served, the company administrator's second statement
+  scans none of the walk's relations (`company`, `company_organisation_mapping`, `company_organisation_run`; sequential
+  plus index scans in `pg_stat_xact_user_tables`): 0. The first statement does: 754. A memo that keeps nothing scans
+  on the second statement too: 21,420.
+- **The 9660 later-calls bound of 0.6 times is replaced.** That bound applied through a caller that re-plans per call.
+  It was a timing proxy for "a memo hit skips the walk", now asserted by the scan count above. The later calls keep a
+  strict no-regression timing bound: less than the previous body, there and in the 9660 test.
+  - 9660's PL/pgSQL worker met 0.6 times there (about 0.33), but cost about 10% on the read rule, which is what
+    screens pay.
+  - The served body is the previous SQL text, planned again per call there like the previous body: 0.51–0.60 in
+    the 9660 test.
+  - No served shape is chosen for that path at the read rule's expense.
 - **Staging.** Staging stays at `shadow` until these are measured again there, with the user's go for each step.
 
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`

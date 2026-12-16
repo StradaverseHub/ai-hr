@@ -972,7 +972,7 @@ describe('administration-scope fast path (9660)',()=>{
   // through a SQL function with a setting (never inlined: its executor is rebuilt on every call, so an SQL body under
   // it is planned again on every call, as under the SQL callers listed in function-authority.json). Every variant
   // runs in a transaction that is rolled back (the bodies swapped, the step switched), best of five rounds alternated.
-  const LEGACY_RATIO=1.15,SERVED_RATIO=0.6;
+  const LEGACY_RATIO=1.15;
   // A group-wide grant or none costs about 1 ms per 280 calls, where timer noise alone is a tenth of that: those bounds
   // allow 0.3 ms (about 1 microsecond a call) besides the ratio.
   const noMore=(prev:number)=>Math.max(prev*LEGACY_RATIO,prev+0.3);
@@ -1142,20 +1142,22 @@ describe('administration-scope fast path (9660)',()=>{
    if(scoped){
     // Served, the two 9170 bounds applied to the two kinds of call (docs/adr/2026-12-14-access-primitive-sweep.md,
     // 9660 amendment): a pair's first call walks and keeps the answer, so it is bounded as a walk is (LEGACY_RATIO of
-    // the previous body's same calls, no absolute allowance); its later calls read the answer back and are bounded as
-    // served (SERVED_RATIO of the previous body's same calls); and all 280 together cost strictly less than the
-    // previous body.
+    // the previous body's same calls, no absolute allowance); its later calls read the answer back and cost strictly
+    // less than the previous body's same calls; and all 280 together cost strictly less than the previous body.
+    // 10010 replaced 9660's later-calls bound of 0.6x (integrator's ruling, 17 December 2026). It was a timing proxy for
+    // "a memo hit skips the walk", which test/access-admin-scope-restricted-cost.test.ts now asserts directly (no scan
+    // of the walk's relations, with a memo that keeps nothing as the control). 9660's PL/pgSQL worker met 0.6x through
+    // the re-planned caller but cost about 10% on the read rule, which is what screens pay; the served body is now the
+    // previous SQL text, planned again per call there like the previous body (0.51-0.60 measured).
     for(const k of ['installed served','installed served generic'] as const){
      expect(best[k]!.memo,`${at} · ${k}`).toBe(true);
      expect(best[k]!.first,`${at} · ${k} · first calls`).toBeLessThanOrEqual(p.first*LEGACY_RATIO);
-     expect(best[k]!.rest,`${at} · ${k} · later calls`).toBeLessThanOrEqual(p.rest*SERVED_RATIO);
+     expect(best[k]!.rest,`${at} · ${k} · later calls`).toBeLessThan(p.rest);
      expect(best[k]!.ms,`${at} · ${k} · all`).toBeLessThan(prev);
     }
-    // Negative control: a memo that keeps nothing (every call walks) fails the later-calls bound, called directly.
-    // Through the re-planned caller it cannot: the previous body is re-planned on every call there, and the written-out
-    // walk alone costs about half of it (0.51-0.61 measured), so the bound there checks cost, not the memo.
+    // A memo that keeps nothing keeps nothing (its timing is logged; the restricted-cost test's scan count is the
+    // memo's negative control).
     expect(best['unkept served']!.memo,at).toBe(false);
-    if(through==='direct')expect(best['unkept served']!.rest,at).toBeGreaterThan(p.rest*SERVED_RATIO);
    }else{
     // A group-wide grant or none never reaches the tree: served costs what the previous body costs.
     expect(best['installed served']!.memo,at).toBe(false);
