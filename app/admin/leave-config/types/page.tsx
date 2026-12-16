@@ -1,11 +1,10 @@
 import { ActionButton } from '@/components/ui/action-button';
-import { organisationChoiceLabels } from '@/lib/organisation-choice-label';
+import { buildOrgEligibilityOptions } from '@/lib/leave-org-eligibility-options';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { listLeaveTypes, listCompanies } from '@/core/read';
 import { readTypeSensitivity } from '@/core/ai-sensitivity';
-import { ORG_ASSIGNMENT_CRITERIA } from '@/core/leave-org-criteria';
 // r288 (686dc512) → r299 (3de1453a) — WHAT THE EARNED SWEEP IS ACTUALLY DECIDED ON, read from the engine that
 // decides it: the earned-method family, and the ONE predicate for "Earned Accrual applies to this type"
 // (Annual Leave, role first). r288 imported `STANDING_LEAVE_CODES` here; the reporter's rule ("only Annual
@@ -113,12 +112,13 @@ export default async function LeaveConfigTypesPage({
   // only consumer here; Generate Entitlement reads it for the dialog now (generate/page.tsx).
   // 50d9b809 — `sharedGroups` LEFT this destructure WITH the editor it fed (Leave Settings › Shared Leave
   // Groups reads its own catalogue now). Name and element left together, so no later slot shifts.
-  const [types, companies, profileOptionsActive] = await Promise.all([
+  const [types, companies, profileOptionsAll] = await Promise.all([
     listLeaveTypes(s, { includeArchived: true }),
     listCompanies(s),
-    // The ACTIVE picker values for the eight org fields come from the SAME master list the profile
-    // Organisation Assignment screen reads, so deleted/inactive values are never offered as new choices.
-    listAllProfileOptions(s, { activeOnly: true }),
+    // The picker values for the eight org fields come from the SAME master list the profile Organisation
+    // Assignment screen reads. b3170ce6: read every row (one query, as before) so the page can offer every
+    // ACTIVE choice whatever its company scope, and still name a saved choice that was since switched off.
+    listAllProfileOptions(s),
   ]);
   // AI-native S6b: every type's "Keep this type's name from the AI" mark, in one read for the whole list.
   const aiMarks = await readTypeSensitivity(s, types.map((lt) => ({ kind: 'leave_type' as const, id: lt.id })));
@@ -143,11 +143,11 @@ export default async function LeaveConfigTypesPage({
   const earnedMethods = [...EARNED_METHODS];
 
   // One page-level prep — no N+1 per type.
-  const orgAssignmentOptions = Object.fromEntries(
-    ORG_ASSIGNMENT_CRITERIA.map((c) => [
-      c.category,
-      organisationChoiceLabels(profileOptionsActive[c.category] ?? []).map((o) => ({ value: o.value, label: o.displayLabel })),
-    ]),
+  // b3170ce6 — every ACTIVE choice whatever its company scope (a scoped one names its companies); inactive ones only
+  // name a value a rule already holds. See lib/leave-org-eligibility-options.ts.
+  const { options: orgAssignmentOptions, inactiveLabels: orgInactiveLabels } = buildOrgEligibilityOptions(
+    profileOptionsAll,
+    companies,
   );
   // The wording template a not-yet-configured leave type is PRE-FILLED from — the first type that
   // already carries an Employee Leave View Configuration. Read-side only: it fills FORM DEFAULTS.
@@ -522,6 +522,7 @@ export default async function LeaveConfigTypesPage({
                     earnedMethods,
                   }}
                   orgAssignmentOptions={orgAssignmentOptions}
+                  orgInactiveLabels={orgInactiveLabels}
                   /* The candidates THIS type may point at: exclude self, exclude archived, and exclude any
                      type that already borrows — the service refuses chains, so offering one would only
                      produce a rejected save. */

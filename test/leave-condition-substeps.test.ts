@@ -285,14 +285,15 @@ describe('165baee5 · Criteria — the configurable fields shown directly, no "E
     // ChipMultiSelect discards any defaultSelected absent from its options. With the form always live, a
     // plain Save would then silently clear a rule whose stored value is no longer offered, so every picker
     // unions the stored values onto its option list (the guard org fields already had, now shared).
-    expect(panelSrc).toContain('const withStored = (options: { value: string; label: string }[], stored: string[]) => [');
-    expect(panelSrc).toContain('...stored.filter((v) => !options.some((o) => o.value === v)).map((v) => ({ value: v, label: v })),');
+    expect(panelSrc).toContain('const withStored = <O extends { value: string; label: string }>(');
+    expect(panelSrc).toContain('...stored.filter((v) => !options.some((o) => o.value === v)).map((v) => ({ value: v, label: labelFor(v) })),');
     const criteria = subStepSlice(essSegment(), 'criteria');
     expect(criteria).toContain('options={withStored(');
     expect(criteria).toContain('ELIGIBILITY_MARITAL_OPTIONS.map((m) => ({ value: m, label: maritalLabel(m) ?? m })),');
     expect(criteria).toContain('ELIGIBILITY_GENDER_OPTIONS.map((g) => ({ value: g, label: genderLabel(g) ?? g })),');
     // The org fields keep their catalogue-backed variant, expressed through the same helper.
-    expect(panelSrc).toContain('withStored(orgAssignmentOptions[category] ?? [], asEligList(eligibility?.[key]))');
+    // b3170ce6: a stored org value no longer offered is named from the catalogue and marked inactive.
+    expect(panelSrc).toContain('withStored(orgAssignmentOptions[category] ?? [], asEligList(eligibility?.[key]), (v) =>');
   });
 
   it('adds no new translation keys, and retires the one the deleted summary was the sole consumer of', () => {
@@ -382,8 +383,11 @@ describe('org-criteria · the eight Organisation Assignment fields join the Crit
   });
 
   it('the entitlements page feeds active-only catalogue values, keyed by category, to every panel', () => {
-    expect(pageSrc).toContain('listAllProfileOptions(s, { activeOnly: true })');
-    expect(pageSrc).toContain('const orgAssignmentOptions = Object.fromEntries(');
+    // b3170ce6 — one read of every row (every company scope, inactive included); only ACTIVE rows are offered,
+    // inactive ones only name a value a rule already holds.
+    expect(pageSrc).toContain('listAllProfileOptions(s),');
+    expect(pageSrc).toContain('buildOrgEligibilityOptions(');
+    expect(pageSrc).toContain('orgInactiveLabels={orgInactiveLabels}');
     expect(pageSrc).toContain('orgAssignmentOptions={orgAssignmentOptions}');
   });
 
