@@ -15,13 +15,14 @@ const { isWorkplaceSetupLink, readWorkplaceSetupLink, workplaceSetupLinks } = wo
 
 const pair=generateKeyPairSync('ed25519'),trust=[{keyId:'test',publicKey:pair.publicKey.export({format:'jwk'}).x!}];
 function setup(name='Private customer',origin='https://private.example.test',organization?:string) {const now=Math.floor(Date.now()/1000);const bytes=Buffer.from(JSON.stringify({connectionVersion:1,apiVersion:'v1',authProvider:organization?'internal':'keycloak',id:name.replace(/\W/g,'-'),name,hosting:'on-premise',apiOrigin:origin,issuer:origin+(organization?'/auth':'/identity/realms/ai-hr'),clientId:'aihr-mobile',audience:'aihr-api',notBefore:now-60,expiresAt:now+86400,...(organization?{organization}:{})}));return {keyId:'test',payload:bytes.toString('base64url'),signature:sign(null,bytes,pair.privateKey).toString('base64url')};}
-function fixture() {
+function fixture(storeRelease?: { workplaceTrust: typeof trust; privacyUrl: string }) {
  const files=new Map<string,string>(),deleted:string[]=[];let applied:unknown=null,authOwner=0;
  class File {key:string;constructor(dir:string,name?:string){this.key=name?dir+'/'+name:dir;}get exists(){return files.has(this.key);}get size(){return files.get(this.key)?.length??0;}async text(){if(!files.has(this.key))throw new Error('No such file');return files.get(this.key)!;}write(v:string){files.set(this.key,v);}delete(){deleted.push(this.key);files.delete(this.key);}}
  class Directory {key:string;constructor(dir:string,name:string){this.key=dir+'/'+name;}get exists(){return this.key==='cache/aihr-journeys';}delete(){deleted.push(this.key);}}
  const clear=vi.fn(async()=>{authOwner++;}),picker=vi.fn(async()=>({canceled:false,assets:[{uri:'cache/company.json'}]}));
  const linking={initial:null as string|null,listener:null as ((event:{url:string})=>void)|null};
  const getInitialURL=vi.fn(async()=>linking.initial);
+ const openURL=vi.fn(async(_url:string)=>{});
  const back={handler:null as (()=>boolean)|null};
  const Container=({children,style,accessibilityElementsHidden}:React.PropsWithChildren<{style?:{display?:string};accessibilityElementsHidden?:boolean}>)=><div style={{display:style?.display}} aria-hidden={accessibilityElementsHidden||undefined}>{children}</div>;
  const drafts={exports:{} as any};
@@ -35,15 +36,17 @@ function fixture() {
   }});
  const ports:Record<string,unknown>={react:React,'react/jsx-runtime':jsx,
   'react-native':{ActivityIndicator:()=> <div>Loading</div>,BackHandler:{addEventListener:(_type:string,handler:()=>boolean)=>{back.handler=handler;return{remove(){if(back.handler===handler)back.handler=null;}};}},ScrollView:Container,Text:Container,View:Container,TextInput:({accessibilityLabel,value,onChangeText,editable}:any)=><input aria-label={accessibilityLabel} value={value} onChange={e=>onChangeText(e.target.value)} disabled={editable===false}/>,StyleSheet:{create:(x:unknown)=>x}},
-  'expo-linking':{getInitialURL,clearInitialURL:vi.fn(),addEventListener:(_type:string,listener:typeof linking.listener)=>{linking.listener=listener;return{remove(){linking.listener=null;}};}},
+  'expo-constants':{default:{expoConfig:{extra:{storeRelease}}},__esModule:true},
+  'expo-linking':{getInitialURL,openURL,clearInitialURL:vi.fn(),addEventListener:(_type:string,listener:typeof linking.listener)=>{linking.listener=listener;return{remove(){linking.listener=null;}};}},
   'react-native-safe-area-context':{SafeAreaView:Container},'expo-file-system':{File,Directory,Paths:{document:'doc',cache:'cache'}},'expo-document-picker':{getDocumentAsync:picker},'expo-router':{router:{replace:vi.fn(),back:vi.fn()},SplashScreen:{hideAsync:vi.fn(async()=>{})}},
-  './auth':{signOut:clear},'./config':{runtimeConnections:true,applyCompanyConnection:(p:unknown)=>{applied=p;}},'./company-profile':companyProfile,'./connection-state':{createConnectionState},'./i18n':{appLocale:()=> 'en',intlLocale:()=> 'en-MY'},'./locales/zh':{company:{}},'./locales/ta':{company:{}},'./locales/th':{company:{}},'./locales/vi':{company:{}},
+  './auth':{signOut:clear},'./config':{runtimeConnections:true,storeBuild:!!storeRelease,applyCompanyConnection:(p:unknown)=>{applied=p;}},'./company-profile':companyProfile,'./connection-state':{createConnectionState},'./i18n':{appLocale:()=> 'en',intlLocale:()=> 'en-MY'},'./locales/zh':{company:{}},'./locales/ta':{company:{}},'./locales/th':{company:{}},'./locales/vi':{company:{}},
   '../../lib/mobile-workplace-setup':workplaceSetup,
   './ui':{colors:{},Button:({title,onPress,disabled}:any)=><button onClick={onPress} disabled={disabled}>{title}</button>},'../connections/trust.json':trust,'../connections/profiles.json':[setup('Test cloud','https://cloud.example.test')]};
  const output={exports:{} as any};
  runInNewContext(transpileModule(readFileSync('mobile/lib/company-connection.tsx','utf8'),{compilerOptions:{module:ModuleKind.CommonJS,jsx:JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,{exports:output.exports,module:output,URL,JSON,console,require:(id:string)=>{if(id in ports)return ports[id];throw new Error('Unexpected company setup dependency '+id);}});
  const ConnectionProvider=output.exports.CompanyConnectionProvider as React.ComponentType<React.PropsWithChildren>;
  const Setup=output.exports.CompanySetup as React.ComponentType;
+ const PrivacyPolicyLink=output.exports.PrivacyPolicyLink as React.ComponentType<{showAccountRequest:boolean}>;
  const DraftProvider=drafts.exports.JourneyDraftProvider as React.ComponentType<React.PropsWithChildren>;
  // The fallback reproduces the old root composition when the same test runs against a pre-fix source snapshot.
  const ReviewBoundary=(output.exports.WorkplaceReviewBoundary??React.Fragment) as React.ComponentType<React.PropsWithChildren>;
@@ -51,10 +54,38 @@ function fixture() {
  function DraftEditor(){const state=drafts.exports.useJourneyDrafts();return <input aria-label="Employee draft" value={state.clock?.message??''} onChange={e=>state.putClock({action:'in',phase:'review',message:e.target.value,photo:{uri:'cache/employee-photo.jpg',name:'photo.jpg',mimeType:'image/jpeg',size:5}})}/>;}
  function LeaveDraftEditor(){const state=drafts.exports.useJourneyDrafts();return <input aria-label="Employee leave draft" value={state.leave?.command.employeeRemark??''} onChange={e=>state.putLeave({phase:'edit',command:{requestId:'00000000-0000-4000-8000-000000000001',leaveTypeId:'00000000-0000-4000-8000-000000000002',startDate:'1999-01-01',endDate:'1999-01-01',durationType:'full_day',employeeRemark:e.target.value},document:{uri:'cache/employee-document.pdf',name:'document.pdf',mimeType:'application/pdf',size:8}})}/>;}
  function PrivateView(){const p=output.exports.useCompanyConnection();return <><p>Signed-out connection: {p?.name}</p><Setup/></>;}
- return {Provider,PrivateView,DraftProvider,DraftEditor,LeaveDraftEditor,files,deleted,clear,picker,linking,back,getInitialURL,applied:()=>applied};
+ return {Provider,PrivateView,PrivacyPolicyLink,DraftProvider,DraftEditor,LeaveDraftEditor,files,deleted,clear,picker,linking,back,getInitialURL,openURL,applied:()=>applied};
 }
 afterEach(cleanup);
 describe('shipped company setup screen',()=>{
+ it('offers the privacy policy and refuses preview setups in the store build', async () => {
+  const privacyUrl = 'https://example.test/mobile-privacy';
+  const f = fixture({ workplaceTrust: [{ ...trust[0], keyId: 'release-fixture' }], privacyUrl });
+  const user = userEvent.setup();
+  render(<f.Provider><f.PrivateView /></f.Provider>);
+  await user.click(await screen.findByRole('button', { name: 'Privacy policy' }));
+  expect(f.openURL).toHaveBeenCalledWith(privacyUrl);
+  expect(screen.queryByRole('button', { name: /Test cloud/ })).toBeNull();
+  expect(screen.queryByText(/use synthetic employee data/)).toBeNull();
+  const setupLink = screen.getByRole('textbox', { name: 'Paste setup link' });
+  await user.click(setupLink);
+  await user.paste(JSON.stringify(setup()));
+  await user.click(screen.getByRole('button', { name: 'Review setup link' }));
+  expect(await screen.findByText(/this app does not trust/)).toBeVisible();
+  expect(f.applied()).toBeNull();
+  await user.clear(setupLink);
+  const releaseSetup = setup('Reviewer workplace', 'https://private.example.test', 'reviewer');
+  await user.paste(JSON.stringify({ ...releaseSetup, keyId: 'release-fixture' }));
+  await user.click(screen.getByRole('button', { name: 'Review setup link' }));
+  await user.click(screen.getByRole('button', { name: 'Use this company' }));
+  await waitFor(() => expect(f.applied()).toMatchObject({ apiOrigin: 'https://private.example.test' }));
+ });
+ it('shows the employer request instructions from store Settings', async () => {
+  const f = fixture({ workplaceTrust: trust, privacyUrl: 'https://example.test/privacy' });
+  render(<f.PrivacyPolicyLink showAccountRequest />);
+  await userEvent.click(screen.getByRole('button', { name: 'Request account or data deletion' }));
+  expect(screen.getByText(/Contact your workplace HR team/)).toBeVisible();
+ });
  it('reviews the approved server before saving, and restores on restart',async()=>{const f=fixture(),user=userEvent.setup();let view=render(<f.Provider><f.PrivateView/></f.Provider>);await user.click(await screen.findByRole('button',{name:/Test cloud/}));expect(screen.getByText('Check your company connection')).toBeInTheDocument();expect(screen.getAllByText('https://cloud.example.test')).toHaveLength(1);expect(f.files.has('doc/aihr-company-v1.json')).toBe(false);await user.click(screen.getByRole('button',{name:'Use this company'}));await screen.findByText('Signed-out connection: Test cloud');expect(f.clear).toHaveBeenCalledTimes(1);expect(f.deleted).toContain('cache/aihr-journeys');expect(f.files.has('doc/aihr-company-v1.json')).toBe(true);view.unmount();view=render(<f.Provider><f.PrivateView/></f.Provider>);await screen.findByText('Signed-out connection: Test cloud');expect(f.clear).toHaveBeenCalledTimes(1);});
  it('reviews a cold-launch workplace link before saving the signed organization',async()=>{
   const f=fixture(),user=userEvent.setup();f.linking.initial=workplaceSetupLinks(JSON.stringify(setup('Acme','https://cloud.example.test','acme'))).app;

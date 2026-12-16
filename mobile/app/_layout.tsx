@@ -1,8 +1,8 @@
 import { JourneyDraftProvider } from '../lib/journey-drafts';
 import { CompanyConnectionProvider, WorkplaceReviewBoundary, useCompanyConnection } from '../lib/company-connection';
 import { TenantDesignProvider, useTenantDesign } from '../lib/design';
-import { Stack, router } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { Redirect, Stack, router } from 'expo-router';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -14,6 +14,8 @@ import { SessionProvider, useSession } from '../lib/session';
 import { PushLifecycle, PushSessionWatcher } from '../lib/push';
 import {authGeneration} from '../lib/auth';
 import { Button, colors } from '../lib/ui';
+
+import { observeSystemDialog, systemDialogActive } from '../lib/android-system-dialog';
 
 function ThemedStack() {
   const { palette } = useTenantDesign();
@@ -32,6 +34,7 @@ function Curtain() {
 function Gate() {
   const { status, visible, error, unlocking, unlock, signOut } = useSession();
   const company=useCompanyConnection();
+  const permissionPrompt=useSyncExternalStore(observeSystemDialog,systemDialogActive);
   // Navigate only AFTER the signed-out Stack commits, including the first connection setup — once per sign-out and
   // chosen company, never on a return to the foreground: re-routing then would restart a sign-in waiting for its
   // authenticator code (the person left the app to read it).
@@ -47,7 +50,11 @@ function Gate() {
     return (
       <View style={styles.fill}>
         <View style={styles.fill} accessibilityElementsHidden={!visible} importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}>
-          <Stack screenOptions={{ headerShown: false }} />
+          <Stack screenOptions={{ headerShown: false }} screenLayout={({ route, children }) => {
+            // A link can arrive while sign-in is already open. Keep private screens unmounted on every navigation.
+            if (route.name === 'sign-in' || route.name === 'company' || route.name === 'auth/callback') return <>{children}</>;
+            return <Redirect href="/sign-in" />;
+          }} />
         </View>
         {!visible && <View style={styles.cover}><Curtain /></View>}
       </View>
@@ -59,7 +66,12 @@ function Gate() {
   if (status === 'locked') {
     return <LockScreen error={error} unlocking={unlocking} unlock={unlock} signOut={signOut} />;
   }
-  return <TenantDesignProvider><ThemedStack /></TenantDesignProvider>;
+  return <View style={{flex:1}}>
+    <View style={{flex:1}} pointerEvents={permissionPrompt?'none':'auto'} importantForAccessibility={permissionPrompt?'no-hide-descendants':'auto'}>
+      <TenantDesignProvider><ThemedStack /></TenantDesignProvider>
+    </View>
+    {permissionPrompt&&<View style={[StyleSheet.absoluteFill,styles.center]}><ActivityIndicator accessibilityLabel={t('loading')} /></View>}
+  </View>;
 }
 
 /** The app lock: the phone's own biometric named and pictured, one unlock button, and sign out as the way past it. */
