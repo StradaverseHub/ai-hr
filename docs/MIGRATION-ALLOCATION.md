@@ -2,12 +2,12 @@
 
 Reserve `10000_movement_check_replace_history`, journal index `13400`, timestamp `1795495010000`, SQL SHA-256
 `931ce2e1f7c2666e7bc907a2c2c70b9b60c07fd67d2962bf0b53de74c9cc7617`. The first five-digit number, by the owner decision
-of 16 December 2026 (entry below; index = number + 3400, timestamp = 1795495000000 + number). Built on main
-`7adde4cd34`, whose journal ends at `9660_access_admin_scope_fast_path` (index `13060`), with PR 543 (five-digit
-numbering, `7d47a42280`), PR 544 (`54d0ddf32d`) and PR 545 (`7dc1e5a872`) merged in. Competing reservations `9680`
-(PR 541) and `9690` (PR 542) merge first and must reach every installation before this one: a lower number arriving
-after a higher one is applied would be silently skipped. `9670` is not used. Admission must recheck both
-installations' watermarks, ordered applied hashes and every competing reservation. Applies as the restricted owner.
+of 16 December 2026 (entry below; index = number + 3400, timestamp = 1795495000000 + number). Rebuilt on main
+`3820da13b7`, whose journal ends at `9690_employee_code_one_person` (index `13090`), with PR 543 (five-digit
+numbering) and PR 545 merged in. `9680` (PR 541) and `9690` (PR 542) are on main and on staging since 17 December;
+they must reach every installation before this one: a lower number arriving after a higher one is applied would be
+silently skipped. `9670` is not used. Admission must recheck both installations' watermarks, ordered applied hashes
+and every competing reservation. Applies as the restricted owner.
 
 A one-row `bulk_job_kind` UPDATE, nothing else: the `movement_check` kind's `input_shape` gains the optional key
 `replaceHistory` (`boolean?`), so a check started with "Remove all existing Movement events before import" ticked can
@@ -29,10 +29,10 @@ index `13400`, timestamp `1795495010000`.
 renumbered and never applied. But 43 of those names still sat on 55 branch tips on 16 December, and all are in
 history, so the numbers are not free. Where an entry below says "never at 9700 or above", read "never 9700–9999".
 
-Four-digit reservations keep their numbers: `9660` (PR 539, on main since 16 December), and `9680` and `9690`
-(BOARD 2). Each must reach every installation before the first five-digit migration, or be renumbered above it at
-admission. `9670` is only for a change admitted before or together with 9680. `9691`–`9699` and index `13020` (9620)
-stay unused.
+The last four-digit migrations keep their numbers: `9660` (PR 539), `9680` (board 3c2cbc4e) and `9690` (board
+a1412a3d), all on main by 17 December. Each must reach every installation before the first five-digit migration.
+`9670` is no longer usable: an appended entry must sit above `9690`. `9691`–`9699` and index `13020` (9620) stay
+unused, so the next number is `10000` (reserved by board 0fa3eb53 step 1, entry above).
 
 `.github/ci/check-migration-order.mjs` now refuses, for entries appended to a numbered base:
 - a tag that is not `<number>_<snake_case_name>`;
