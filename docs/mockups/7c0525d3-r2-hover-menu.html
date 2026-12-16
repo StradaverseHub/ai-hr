@@ -1,0 +1,140 @@
+<meta charset="utf-8">
+<title>7c0525d3 r2 - Menu panels open by pointing or clicking, and stay open while the mouse is in the panel area</title>
+<!--
+  Board 7c0525d3, plan revision 2 (re-plan after the reporter's note: "Allow mouse over to open and allow
+  click to open too. Do not close the panel if the mouse is still in the panel area."). Sketch only, drawn
+  in the Atelier layout's colours (app/atelier.css). Everything inline: scripts/mockup/render.ts blocks
+  external requests.
+-->
+<style>
+  :root{--fg:#1c1c1f;--mf:#5f5f67;--side:#f8f8f9;--sb:#e8e8eb;--acc:#efeff1;--pri:#c2410c;--prib:#fff1e8;
+        --ok:#047857;--okbg:#ecfdf5;--okb:#86efac;--bad:#b91c1c;--badbg:#fef2f2;--badb:#fca5a5}
+  *{box-sizing:border-box}
+  body{margin:0;padding:22px 26px 26px;background:#fff;color:var(--fg);width:1320px;
+       font:13px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:var(--mf);margin:0 0 16px;font-size:13px}
+  .tag{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--prib);color:#9a3412;font-size:12px;font-weight:700;margin-left:8px;vertical-align:2px}
+  .row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+  .card{border:1px solid var(--sb);border-radius:14px;padding:12px 14px 14px;background:#fff}
+  .step{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;margin-bottom:10px}
+  .num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:999px;background:var(--pri);color:#fff;font-size:12px}
+  .stage{position:relative;height:282px;background:#fcfcfd;border:1px dashed #d9d9de;border-radius:10px;overflow:hidden}
+  .rail{position:absolute;left:10px;top:10px;bottom:10px;width:150px;background:var(--side);border:1px solid var(--sb);border-radius:12px;padding:8px 6px}
+  .it{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:8px;color:#4b4b52;font-size:12.5px;white-space:nowrap}
+  .it i{width:14px;height:14px;border-radius:4px;background:#cfcfd5;flex:none}
+  .it.on{background:var(--acc);color:var(--fg);font-weight:600}.it.on i{background:var(--pri)}
+  .it b{margin-left:auto;font-weight:400;color:#9a9aa2}
+  .panel{position:absolute;left:168px;top:10px;bottom:10px;width:162px;background:#fff;border:1px solid var(--sb);border-radius:12px;
+         box-shadow:0 4px 12px -2px rgb(20 20 30/.08),0 16px 40px -8px rgb(20 20 30/.14);padding:8px 6px}
+  .panel h5{margin:2px 8px 6px;font-size:12.5px}
+  .panel .it{height:27px}
+  .panel .it.hov{background:var(--acc)}
+  .zone{position:absolute;left:4px;top:4px;bottom:4px;width:332px;border:2px solid var(--ok);border-radius:14px;background:rgb(16 185 129/.05)}
+  .zone.gone{border-color:#c9c9cf;border-style:dashed;background:transparent}
+  .ztag{position:absolute;left:12px;bottom:-1px;transform:translateY(50%);background:var(--okbg);color:var(--ok);border:1px solid var(--okb);border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+  .page{position:absolute;left:346px;right:8px;top:10px;bottom:10px;border-radius:10px;background:#f3f3f5}
+  .page.wide{left:176px}
+  .ptr{position:absolute;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #111;transform:rotate(-30deg);filter:drop-shadow(0 1px 0 #fff)}
+  .trail{position:absolute;border-top:2px dotted #6b7280}
+  .note{position:absolute;background:#111827;color:#fff;font-size:12px;border-radius:6px;padding:3px 7px;white-space:nowrap}
+  .cap{margin:10px 0 0;color:var(--mf);font-size:12.5px}
+  .cap strong{color:var(--fg)}
+  .two{display:grid;grid-template-columns:1fr 1.25fr;gap:14px}
+  .mini{position:relative;height:196px;background:#fcfcfd;border:1px dashed #d9d9de;border-radius:10px;overflow:hidden}
+  .icons{position:absolute;left:10px;top:10px;bottom:10px;width:44px;background:var(--side);border:1px solid var(--sb);border-radius:12px;padding:8px 6px}
+  .icons i{display:block;width:30px;height:26px;margin-bottom:6px;border-radius:7px;background:#e3e3e8}
+  .peek{position:absolute;left:10px;top:10px;bottom:10px;width:150px;background:var(--side);border:1px solid var(--sb);border-radius:12px;padding:8px 6px;box-shadow:0 10px 30px -8px rgb(20 20 30/.25)}
+  .minis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .mcap{margin:6px 0 0;font-size:12.5px;font-weight:600;text-align:center}
+  .rules{list-style:none;margin:0;padding:0}
+  .rules li{display:flex;gap:10px;padding:7px 0;border-top:1px solid #f0f0f2;font-size:12.8px}
+  .rules li:first-child{border-top:0}
+  .pill{flex:none;width:92px;text-align:center;border-radius:999px;font-size:12px;font-weight:700;padding:2px 0;height:21px}
+  .p-open{background:#e0e7ff;color:#3730a3}.p-stay{background:var(--okbg);color:var(--ok)}.p-close{background:var(--prib);color:#9a3412}.p-same{background:#f3f4f6;color:#374151}
+</style>
+
+<h1>Left menu: open by pointing or by clicking, and it stays open while your mouse is in the panel area <span class="tag">Sketch · plan revision 2</span></h1>
+<p class="sub">The green outline is the <strong>panel area</strong>: the menu, the open panel beside it, and the small gap between them.</p>
+
+<div class="row">
+  <div class="card">
+    <div class="step"><span class="num">1</span>Point at a module, or click it</div>
+    <div class="stage">
+      <div class="rail">
+        <div class="it"><i></i>Home</div><div class="it"><i></i>My Leave</div><div class="it"><i></i>Approval Items</div>
+        <div class="it on"><i></i>Leave config<b>›</b></div><div class="it"><i></i>Payroll<b>›</b></div><div class="it"><i></i>Team Directory</div>
+      </div>
+      <div class="panel"><h5>Leave config</h5>
+        <div class="it">Entitlements</div><div class="it">Shared Leave Groups</div><div class="it">Leave Balance Health</div><div class="it">Leave Adjustments</div><div class="it">Leave Data Import</div><div class="it">Generate Entitlement</div>
+      </div>
+      <div class="page"></div>
+      <span class="ptr" style="left:132px;top:124px"></span>
+      <span class="note" style="left:22px;top:236px">pause ~0.2 s on it, or click it</span>
+    </div>
+    <p class="cap"><strong>Either way opens the panel.</strong> If it is already open because you pointed at it, clicking keeps it open.</p>
+  </div>
+
+  <div class="card">
+    <div class="step"><span class="num">2</span>Move anywhere inside the panel area</div>
+    <div class="stage">
+      <div class="zone"><span class="ztag">panel area: never closes while the mouse is in here</span></div>
+      <div class="rail">
+        <div class="it"><i></i>Home</div><div class="it"><i></i>My Leave</div><div class="it"><i></i>Approval Items</div>
+        <div class="it on"><i></i>Leave config<b>›</b></div><div class="it"><i></i>Payroll<b>›</b></div><div class="it"><i></i>Team Directory</div>
+      </div>
+      <div class="panel"><h5>Leave config</h5>
+        <div class="it">Entitlements</div><div class="it">Shared Leave Groups</div><div class="it hov">Leave Balance Health</div><div class="it">Leave Adjustments</div><div class="it">Leave Data Import</div><div class="it">Generate Entitlement</div>
+      </div>
+      <div class="page"></div>
+      <span class="trail" style="left:138px;top:130px;width:164px;transform:rotate(-5deg);transform-origin:left"></span>
+      <span class="ptr" style="left:300px;top:112px"></span>
+    </div>
+    <p class="cap"><strong>Stays open</strong> while you cross the gap, move between pages, or click. Sweeping quickly over another module does not switch the panel.</p>
+  </div>
+
+  <div class="card">
+    <div class="step"><span class="num">3</span>Move the mouse out of the panel area</div>
+    <div class="stage">
+      <div class="rail">
+        <div class="it"><i></i>Home</div><div class="it"><i></i>My Leave</div><div class="it"><i></i>Approval Items</div>
+        <div class="it"><i></i>Leave config<b>›</b></div><div class="it"><i></i>Payroll<b>›</b></div><div class="it"><i></i>Team Directory</div>
+      </div>
+      <div class="page wide"></div>
+      <span class="trail" style="left:150px;top:150px;width:170px;transform:rotate(4deg);transform-origin:left"></span>
+      <span class="ptr" style="left:318px;top:155px"></span>
+      <span class="note" style="left:208px;top:196px">closes after ~0.5 s outside</span>
+    </div>
+    <p class="cap"><strong>Closes by itself</strong>, whether you opened it by pointing or by clicking. Picking a page, clicking the page or pressing Escape still closes it at once.</p>
+  </div>
+</div>
+
+<div class="two">
+  <div class="card">
+    <div class="step">Menu collapsed to icons</div>
+    <div class="minis">
+      <div><div class="mini">
+        <div class="icons"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="page" style="left:62px"></div>
+      </div><p class="mcap">Mouse away: icons only</p></div>
+      <div><div class="mini">
+        <div class="icons"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="page" style="left:62px"></div>
+        <div class="peek">
+          <div class="it"><i></i>Home</div><div class="it"><i></i>My Leave</div><div class="it"><i></i>Approval Items</div><div class="it on"><i></i>Leave config<b>›</b></div><div class="it"><i></i>Payroll<b>›</b></div>
+        </div>
+        <span class="ptr" style="left:140px;top:124px"></span>
+      </div><p class="mcap">Mouse over: names shown over the page</p></div>
+    </div>
+    <p class="cap">The page underneath does not move. Your Collapse / Expand choice is kept.</p>
+  </div>
+  <div class="card">
+    <div class="step">The rules in one place</div>
+    <ul class="rules">
+      <li><span class="pill p-open">Opens</span><span>Pointing at a module for a moment, or clicking it.</span></li>
+      <li><span class="pill p-stay">Stays open</span><span>While the mouse is anywhere in the menu, the open panel or the gap between them. Clicking inside never closes it.</span></li>
+      <li><span class="pill p-close">Closes</span><span>About half a second after the mouse leaves the panel area, the same for pointed and clicked panels. Also at once on picking a page, clicking the page or pressing Escape.</span></li>
+      <li><span class="pill p-same">Unchanged</span><span>Keyboard use, phones and tablets (no mouse to point with), and the Monolith layout, whose menu shows pages inside the menu itself.</span></li>
+    </ul>
+  </div>
+</div>

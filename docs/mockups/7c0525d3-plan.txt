@@ -1,0 +1,75 @@
+VERDICT: Not built yet   ·   SIZE: Moderate
+
+THE SITUATION TODAY
+
+In the left menu, modules with several pages, such as Leave config or Payroll, open a panel beside the menu that lists their pages. Today that panel opens only when you click the module. Pointing the mouse at it does nothing.
+
+Once open, the panel stays until you pick a page, click somewhere else or press Escape. While it is open, the first click on the page only closes the panel and does nothing else.
+
+WHAT WE'LL CHANGE (updated after your note)
+
+- Pointing opens. Rest the mouse on a module for a moment (about a fifth of a second) and its panel opens.
+
+- Clicking opens too. Clicking a module opens its panel, as it does today. If the panel is already open because you pointed at it, the click keeps it open. A click never closes it.
+
+- No closing while you are in the panel area. The panel area is the menu, the open panel beside it and the small gap between them. While the mouse is anywhere in that area, the panel stays open. That includes moving from the module across to the panel, moving between pages and clicking.
+
+- It closes when you move away. Once the mouse has been outside the panel area for about half a second, the panel closes. This works the same whether you opened it by pointing or by clicking. Picking a page, clicking on the page or pressing Escape still closes it straight away.
+
+- Moving quickly past other modules on the way does not switch the panel. If you rest on another module for a moment, the panel switches to that module.
+
+- When the menu is collapsed to icons, pointing at it widens it to show the names. It opens over the page, so nothing on the page moves. Moving away narrows it again, and your Collapse / Expand choice is kept.
+
+- While a panel is open, a click on the page now works straight away. It does not just close the panel.
+
+WHAT YOU'LL GET
+
+You can open a menu panel by pointing at it or by clicking it. It stays open as long as your mouse is in the menu or the panel, and closes by itself when you move away. The picture shows the panel area and the three steps.
+
+GOOD TO KNOW
+
+- What changed from the first plan: a panel you open by clicking now also closes when the mouse leaves the panel area, so pointing and clicking behave the same way. If you would rather a clicked panel stayed open until you click elsewhere, reject this plan and say so.
+
+- Keyboard use, phones and tablets work exactly as today. On those there is no mouse to point with, so panels open and close as they do now.
+
+- This applies to the standard Atelier layout and to the Classic layout. The Monolith layout shows each module's pages inside the menu itself and never collapses, so it does not change.
+
+- Nobody gains or loses access to any page. No records change.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Re-plan r2 after contest r1 ("Allow mouse over to open and allow click to open too. Do not close the panel if the mouse is still in the panel area."). The one behavioural change from r1 is that mouse-click-opened panels now also close on leaving the hover region. In r1 they stayed open until dismissed. The hover region is now explicitly the whole rail plus the panel, not just the trigger.
+
+Facts (origin/main 146717287c, checked 2026-12-16):
+- Default theme is Atelier (lib/ui-theme.ts DEFAULT_UI_THEME).
+- Atelier trigger: atelierModule in components/sidebar.tsx about lines 562-593 is a plain button, onClick=flip (a toggle), with no pointer handlers. Its panel is NavFlyoutPanel layout="atelier" at about line 674, positioned by app/atelier.css .atelier-flyout (left: calc(100% + .5rem), a gap of about 8px).
+- Classic trigger: NavFlyout in components/nav-flyout.tsx lines 132-160. onClick = onOpen ?? onToggle. onPointerEnter (mouse only) calls onOpen?.(). sidebar.tsx about lines 807-823 passes onToggle only, so hover does nothing today. The Classic panel is at sidebar.tsx about line 905, with a gap of 0.75-1rem.
+- NavFlyoutPanel (nav-flyout.tsx 180-280): a fixed inset-0 z-40 backdrop dismisses it (swallowing the first page click). The first link is focused on mount (205-208). Escape and close are wired.
+- Monolith: openNode is null when monolith (sidebar.tsx about line 362). Inline modules with defaultHref (only ONBOARDING_REQUISITIONS_NODE) render an inline accordion when expanded. Leave those click-only, because hover-expanding an accordion moves the rows under the pointer.
+- Collapse: collapsedPref plus rail_collapsed cookie, toggle at about lines 376-381. Phones use mobileNavigationOpen (drawer), and the panel is full-screen below sm.
+
+Change (one hover controller shared by Classic and Atelier, for example a small hook in components/nav-hover.ts):
+- State: openKey plus openVia, one of mouse, keyboard or touch. Record pointerType on pointerdown/pointerenter. A click with event.detail === 0 is keyboard.
+- Open: on trigger pointerenter with pointerType 'mouse', schedule open after about 200 ms. Cancel it on that trigger's pointerleave. A mouse click on a trigger sets openKey to that module (open, never toggle-close). Keyboard Enter/Space keeps today's toggle.
+- Region: the aside (rail) plus the open panel element. pointerenter on either cancels the close timer. pointerleave of either schedules a close after about 500 ms, unless relatedTarget is inside the other element. Close applies when openVia === 'mouse', whichever way the panel was opened.
+- Switching: hovering a different trigger for the full 200 ms switches openKey. A pass shorter than the delay does nothing.
+- Mouse-opened panels: render no backdrop. Close on an outside pointerdown via a capture listener on document that does not preventDefault, so the page click still lands. Do not focus the first link. Keyboard- and touch-opened panels keep today's backdrop and focus.
+- Collapsed rail peek (Classic and Atelier, sm and up, mouse only): on aside pointerenter after 200 ms, set a transient peek. Keep the rail container at collapsed width (no page reflow) and render the aside expanded as an absolute overlay at z-50 with a shadow, using collapsed && !peek as the render value. Leaving the region ends the peek after 500 ms. Never write the rail_collapsed cookie. Respect prefers-reduced-motion (no width transition).
+- Ignore pointerType 'touch' and 'pen'. Below 640px nothing changes. Clear timers on unmount and on route change.
+- No new translation strings are needed. No data or permission change. No migration.
+
+Tests (DOM, fake timers, both Classic and Atelier):
+- Hover opens after 200 ms. A 100 ms pass does not open or switch.
+- Trigger to gap to panel to items keeps it open: advance 2 s while inside, still open.
+- Leaving the region closes after 500 ms, for both a hover-opened and a mouse-click-opened panel.
+- A click on a hover-opened trigger keeps it open.
+- After a mouse open, the first outside click reaches its target and closes the panel.
+- Keyboard Enter toggles as today, focuses the first link and keeps the backdrop.
+- Touch pointerType does nothing on hover.
+- Collapsed peek expands without changing the document cookie or the main column width, and collapses on leave.
+- Monolith is unchanged.
+- Keep these green: test/navigation-shell-browser.dom.test.tsx, test/atelier-mobile-navigation.browser.test.tsx, test/r398-monolith-shell.dom.test.tsx, test/payroll-flyout-nav.test.ts, test/sidebar-flyout.test.ts, test/employee-lifecycle-menu.dom.test.tsx, test/security-center-sidebar.dom.test.tsx, test/system-settings-relocated-nav.dom.test.tsx.
+
+Mockup: docs/mockups/7c0525d3-r2-hover-menu.html (png attached to this revision).
