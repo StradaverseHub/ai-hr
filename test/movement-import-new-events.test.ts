@@ -146,4 +146,26 @@ describe('New events rows for a rehired employee who kept the Employee ID (0fa3e
   expect(p.employees.map(e=>[e.companyId,e.employmentId])).toEqual([[b.companyId,k.old]]);
   expect(p.employees[0].rows[0].errors).not.toContain('employee_company_ambiguous');
  });
+
+ it('a kept Employee ID with periods in two companies takes the company of the period its dates fall in; rows in both are refused',async()=>{
+  const old=await hire('NE-MOVED');
+  await createMovementEvent(ctx(),{employmentId:old,kind:'termination',effectiveDate:day(-30),endDate:day(-30),terminationReasonCode:'resignation',resignationDate:day(-30)});
+  const [other]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Fictional Other Sdn Bhd'}).returning({id:schema.company.id});
+  const [joined,moved]=await owner.db.insert(schema.department).values([{tenantId:b.tenantId,companyId:other.id,name:'Fictional Operations'},{tenantId:b.tenantId,companyId:other.id,name:'Fictional Logistics'}]).returning({id:schema.department.id});
+  const rehired=await rehireEmployment(ctx(),{fromEmploymentId:old,effectiveDate:day(-5),employeeIdMode:'keep',employeeCode:null,companyId:other.id,departmentId:joined.id,employmentType:'full_time',basicSalary:4100,currency:'MYR',remarks:'Fictional return to another company'});
+  const current=rehired.employmentId as string;
+  const later=fresh(2,'NE-MOVED',{kind:'transfer',effectiveDate:day(-1),departmentId:moved.id,remarks:'After returning'});
+  const earlier=fresh(3,'NE-MOVED',{kind:'transfer',effectiveDate:day(-60),departmentId:b.deptB,remarks:'Earlier period'});
+  // Counting companies would refuse this returning employee in both files; each date names one period, and so one company.
+  const now=await check([later]);
+  expect(now.employees.map(e=>[e.companyId,e.employmentId])).toEqual([[other.id,current]]);
+  expect(now.employees[0].rows[0].errors).not.toContain('employee_company_ambiguous');
+  const before=await check([earlier]);
+  expect(before.employees.map(e=>[e.companyId,e.employmentId])).toEqual([[b.companyId,old]]);
+  expect(before.employees[0].rows[0].errors).not.toContain('employee_company_ambiguous');
+  // One file whose rows fall in both periods names two companies: refused, never guessed.
+  const rows=(await check([later,earlier])).employees.flatMap(e=>e.rows);
+  expect(rows).toHaveLength(2);
+  for(const row of rows){expect(row.status).toBe('invalid');expect(row.errors).toContain('employee_company_ambiguous');}
+ });
 });
