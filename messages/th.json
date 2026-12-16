@@ -332,6 +332,10 @@
     },
     "moreActions": "การดำเนินการอื่น",
     "noSearchResults": "ไม่พบผลลัพธ์ที่ตรงกับการค้นหา",
+    "choiceSelect": {
+      "searchPlaceholder": "ค้นหา…",
+      "noResults": "ไม่พบผลลัพธ์"
+    },
     "sectionFilter": "ส่วน",
     "allSections": "ทุกส่วน",
     "actionFeedback": {
@@ -807,15 +811,12 @@
       "absentEmployeeCategory": "หมวดพนักงาน",
       "absentEmployeeType": "ประเภทพนักงาน",
       "exportXlsx": "ส่งออก",
-      "exportCurrentPage": "ส่งออกข้อมูลหน้าปัจจุบัน",
-      "exportAllDetails": "ส่งออกรายละเอียดพนักงานทั้งหมด",
-      "exportAllDetailsHint": "จัดเตรียมเบื้องหลังได้ทุกจำนวนพนักงาน ดาวน์โหลดได้จากไฟล์ส่งออกที่จัดเตรียมไว้",
       "exportPrepared": "ไฟล์ส่งออกที่จัดเตรียมไว้",
       "exportsPage": {
         "title": "ไฟล์ส่งออกที่จัดเตรียมไว้",
         "back": "บุคลากร",
         "intro": "ไฟล์รายละเอียดพนักงานทั้งหมดที่คุณเริ่มไว้ มีเพียงคุณที่ดาวน์โหลดได้ ภายในหนึ่งวันหลังจากพร้อม",
-        "empty": "คุณยังไม่ได้จัดเตรียมไฟล์ส่งออก ใช้ ส่งออก › ส่งออกรายละเอียดพนักงานทั้งหมด ในหน้าบุคลากร",
+        "empty": "คุณยังไม่ได้จัดเตรียมไฟล์ส่งออก ในหน้าบุคลากร เปิด ส่งออก เลือก รายละเอียดพนักงานทั้งหมด แล้วกด ส่งออก",
         "file": "รายละเอียดพนักงานทั้งหมด",
         "employees": "{count, plural, other {พนักงาน # คน}}",
         "preparing": "กำลังจัดเตรียม…",
@@ -833,6 +834,18 @@
       "exportEmpty": "ไม่มีข้อมูลพนักงานให้ส่งออก",
       "exportAria": "ส่งออกรายชื่อพนักงานที่กรองแล้วเป็น Excel",
       "exportTitle": "พนักงาน",
+      "exportDialogTitle": "ส่งออกพนักงาน",
+      "exportScopeLabel": "ขอบเขตการส่งออก",
+      "exportScopePage": "ข้อมูลหน้าปัจจุบัน (พนักงาน {count, plural, other {# คน}})",
+      "exportScopeAll": "รายละเอียดพนักงานทั้งหมด (พนักงาน {count, plural, other {# คน}} ที่ตรงกับตัวกรองของคุณ)",
+      "exportScopePageName": "ข้อมูลหน้าปัจจุบัน",
+      "exportScopeAllName": "รายละเอียดพนักงานทั้งหมด",
+      "exportFormatLabel": "รูปแบบไฟล์",
+      "exportFormatXlsx": "Excel (.xlsx)",
+      "exportConfirmPage": "คุณจะดาวน์โหลดหน้าปัจจุบันเป็นไฟล์ Excel",
+      "exportConfirmAll": "รายละเอียดพนักงานทั้งหมดจะจัดเตรียมในเบื้องหลัง ดาวน์โหลดไฟล์ได้จากไฟล์ส่งออกที่จัดเตรียมไว้เมื่อพร้อม",
+      "exportConfirmAllDownload": "คุณจะดาวน์โหลดรายละเอียดพนักงานทั้งหมดเป็นไฟล์ Excel",
+      "exportLabelColumn": "ป้ายกำกับ{field}",
       "rejectReasonPlaceholder": "เหตุผลที่ปฏิเสธ (จำเป็น)",
       "childReliefReview": "ตรวจสอบค่าลดหย่อนบุตร",
       "controls": {
@@ -8111,7 +8124,8 @@
         "savedToast": "บันทึกแล้ว",
         "removedToast": "ลบแล้ว",
         "endClosedMonth": "รอบจ่าย {period} ถูกปิดแล้ว และวันที่สิ้นสุดนี้จะเปลี่ยนว่า {code} ได้รับการจ่ายใน {period} หรือไม่ กรุณาเลือกวันที่สิ้นสุดที่ไม่กระทบ {period} หรือเปิดรอบจ่ายใหม่",
-        "endSameMonth": "รายการ {code} ถัดไปเริ่มวันที่ {from} ซึ่งอยู่ในเดือนเดียวกับวันที่สิ้นสุดนี้ ทั้งสองรายการจึงจะได้รับการจ่ายเต็มจำนวนในเดือนนั้น กรุณาสิ้นสุดรายการนี้ในหรือก่อนวันที่ {latestEnd}"
+        "endSameMonth": "รายการ {code} ถัดไปเริ่มวันที่ {from} ซึ่งอยู่ในเดือนเดียวกับวันที่สิ้นสุดนี้ ทั้งสองรายการจึงจะได้รับการจ่ายเต็มจำนวนในเดือนนั้น กรุณาสิ้นสุดรายการนี้ในหรือก่อนวันที่ {latestEnd}",
+        "employeeDailyRateRecurring": "{code} ใช้อัตรารายวันของพนักงานเอง จึงไม่สามารถเป็นรายการคงที่ได้ กรุณาบันทึกวันเหล่านั้นเป็นธุรกรรมรายบุคคลแทน"
       },
       "individual": {
         "title": "ธุรกรรมรายบุคคล",
@@ -8400,7 +8414,19 @@
         "unsavedBodyClose": "ต้องการบันทึกก่อนปิดหรือไม่",
         "invalidEffectiveDate": "ป้อนวันที่มีผลที่ถูกต้อง ซึ่งอาจอยู่นอกเดือนเงินเดือนได้",
         "effectiveDateHint": "วันที่มีผลระบุวันที่รายการนี้ใช้บังคับ ส่วนเดือนเงินเดือนกำหนดงวดที่ประมวลผล",
-        "excludedFromPayroll": "พนักงานคนนี้ถูกยกเว้นจากเงินเดือนใน {period} จึงไม่สามารถจ่ายรายการครั้งเดียวในเดือนนั้นได้ โปรดแก้ไขการยกเว้นหรือเลือกเดือนอื่น"
+        "excludedFromPayroll": "พนักงานคนนี้ถูกยกเว้นจากเงินเดือนใน {period} จึงไม่สามารถจ่ายรายการครั้งเดียวในเดือนนั้นได้ โปรดแก้ไขการยกเว้นหรือเลือกเดือนอื่น",
+        "employeeDailyRateItemOption": "อัตรารายวันของพนักงาน × วัน",
+        "dailyRateNotDaily": "{employee} ไม่ได้รับค่าจ้างรายวัน ณ วันที่ {date} รายการจ่ายนี้ใช้อัตรารายวันของพนักงานเอง จึงใช้ได้กับพนักงานรายวันเท่านั้น",
+        "dailyRateMissing": "{employee} ไม่มีอัตรารายวันบันทึกไว้สำหรับวันที่ {date} กรุณาบันทึกอัตรารายวันในข้อมูลค่าจ้างของพนักงาน แล้วลองอีกครั้ง",
+        "dailyRatePayBasis": "ฐานค่าจ้าง",
+        "dailyRatePayBasisDaily": "รายวัน",
+        "dailyRateFromProfile": "อัตรารายวัน (จากโปรไฟล์)",
+        "dailyRateAutomaticDays": "จ่ายอัตโนมัติเดือนนี้",
+        "dailyRateWorkingDays": "{count, plural, other {# วันทำงาน}}",
+        "dailyRateWorking": "{days, plural, other {อัตรารายวัน {rate} × # วัน}}",
+        "dailyRateInAddition": "{days, plural, other {# วันนี้}}จ่าย<strong>เพิ่มเติมจาก</strong> {automatic, plural, other {# วันทำงาน}}ที่ระบบเงินเดือนจ่ายให้ {employee} โดยอัตโนมัติตามอัตรารายวันอยู่แล้ว",
+        "dailyRateInAdditionNoCount": "{days, plural, other {# วันนี้}}จ่าย<strong>เพิ่มเติมจาก</strong>วันทำงานที่ระบบเงินเดือนจ่ายให้ {employee} โดยอัตโนมัติตามอัตรารายวันอยู่แล้ว",
+        "dailyRatePerLineHint": "แต่ละบรรทัดใช้อัตรารายวันที่มีผล ณ วันที่นั้น"
       },
       "tp1": {
         "title": "การลดหย่อน TP1",
@@ -10104,7 +10130,10 @@
         "runAmbiguous": "มีหลายรอบที่แก้ไขได้ตรงกับรอบและเดือนนี้ โปรดแก้ความกำกวมก่อนนำเข้า",
         "previewChanged": "รายการเงินเดือนหรือจำนวนเงินคำนวณเปลี่ยนหลังดูตัวอย่าง โปรดตรวจสอบการนำเข้าใหม่ก่อนยืนยัน",
         "duplicateInRunDated": "รอบจ่ายเงินมี {code} แบบ{type, select, amount {จำนวนเงิน} qty {จำนวน} hours {ชั่วโมง} days {วัน} units {หน่วย} other {{type}}} {value} ของพนักงานคนนี้ในวันที่ {date} อยู่แล้ว: ทุกช่องตรงกับรายการที่บันทึกไว้",
-        "duplicateInFileDated": "ซ้ำทุกประการกับแถว {row} ของไฟล์นี้: ทุกช่องตรงกัน รวมถึงวันที่มีผล"
+        "duplicateInFileDated": "ซ้ำทุกประการกับแถว {row} ของไฟล์นี้: ทุกช่องตรงกัน รวมถึงวันที่มีผล",
+        "dailyRateNotDaily": "{employee} ไม่ได้รับค่าจ้างรายวัน ณ วันที่ {date} — รายการจ่ายนี้ใช้อัตรารายวันของพนักงานเอง",
+        "dailyRateMissing": "{employee} ไม่มีอัตรารายวันบันทึกไว้สำหรับวันที่ {date}",
+        "employeeDailyRateRecurring": "{code} ใช้อัตรารายวันของพนักงานเอง — ให้นำเข้าเป็นธุรกรรมรายบุคคล ไม่ใช่รายการคงที่"
       },
       "warning": {
         "runAlreadyProcessed": "รอบจ่าย {period} ออกสลิปเงินเดือนไปแล้ว แถวนี้จะถูกเพิ่มและรอบจ่ายจะถูกทำเครื่องหมายให้ประมวลผลใหม่ — ยังไม่ถือว่าจ่ายจนกว่าคุณจะประมวลผลใหม่",
@@ -11106,6 +11135,7 @@
       "bankChooseCategory": "เลือกประเภทการชำระเงิน",
       "bankCategoryKwsp": "KWSP",
       "bankCategorySocso": "SOCSO (Borang 8A)",
+      "bankCategoryEis": "SOCSO EIS / SIP",
       "bankCategoryLhdn": "LHDN",
       "bankCategoryZakat": "ซะกาต",
       "bankPrimaryAccount": "บัญชีหลัก",
@@ -11142,6 +11172,9 @@
       "bankPreview": "ดูตัวอย่าง",
       "bankPreviewTitle": "พร้อมสร้าง",
       "bankPreviewTotals": "{count} รายการจ่าย · รวม {total}",
+      "bankNoticesTitle": "ไม่อยู่ในไฟล์นี้ ({count})",
+      "bankZakatOtherState": "{name} ({code}): ซะกาตจ่ายให้ {state} ไม่ใช่ Lembaga Zakat Selangor",
+      "bankZakatStateMissing": "{name} ({code}): ไม่มีการบันทึกรัฐสำหรับซะกาต ซะกาตนี้จึงไม่ได้จ่ายให้ Lembaga Zakat Selangor ในไฟล์นี้",
       "bankRequestFailed": "สร้างไฟล์ธนาคารนี้ไม่ได้ โปรดลองอีกครั้ง",
       "bankGenerated": "สร้างและดาวน์โหลดไฟล์แล้ว ระบบบันทึกการสร้าง แต่ยังไม่มีการจ่ายเงินหรือยื่นรายการ",
       "pageTitle": "การส่งการชำระเงิน",
@@ -11202,7 +11235,29 @@
       "allianceSalarySbp": "Alliance BizSmart · เงินเดือน (การจ่ายเงินรายการเดียวแบบกลุ่ม, ข้อความ)",
       "allianceSalarySbpDesc": "ไฟล์ข้อความ SBP_ จากเงินเดือนที่บันทึกไว้ ใช้บัญชี Alliance Bank ของ[[legalEntity.oneLower]]นี้และการตั้งค่าไฟล์",
       "allianceLhdn": "Alliance BizSmart · LHDN / PCB (ข้อความ)",
-      "allianceLhdnDesc": "ไฟล์อัปโหลด PCB และ CP38 จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับ LHDN"
+      "allianceLhdnDesc": "ไฟล์อัปโหลด PCB และ CP38 จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับ LHDN",
+      "allianceSalaryBpExcel": "Alliance BizSmart · เงินเดือน (เงินเดือน / การจ่ายเงินแบบกลุ่ม, Excel)",
+      "allianceSalaryBpExcelDesc": "ไฟล์ Excel BP_ (.xlsx ตามเทมเพลตของธนาคาร) จากเงินเดือนที่บันทึกไว้ ใช้บัญชี Alliance Bank ของ[[legalEntity.oneLower]]นี้และการตั้งค่าไฟล์",
+      "allianceSalarySbpExcel": "Alliance BizSmart · เงินเดือน (การจ่ายเงินรายการเดียวแบบกลุ่ม, Excel)",
+      "allianceSalarySbpExcelDesc": "ไฟล์ Excel SBP_ (.xlsx ตามเทมเพลตของธนาคาร) จากเงินเดือนที่บันทึกไว้ ใช้บัญชี Alliance Bank ของ[[legalEntity.oneLower]]นี้และการตั้งค่าไฟล์",
+      "allianceKwsp": "Alliance BizSmart · KWSP / EPF (ข้อความ)",
+      "allianceKwspDesc": "ไฟล์เงินสมทบ EPF รายเดือน (Form A) จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับ KWSP",
+      "allianceKwspExcel": "Alliance BizSmart · KWSP / EPF (Excel)",
+      "allianceKwspExcelDesc": "ไฟล์เงินสมทบ EPF รายเดือน (.xls ตามเทมเพลตของธนาคาร) จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับ KWSP",
+      "allianceSocso": "Alliance BizSmart · SOCSO / PERKESO พร้อม SKBBK (ข้อความ)",
+      "allianceSocsoDesc": "ไฟล์เงินสมทบ SOCSO และ SKBBK รูปแบบเดือนพฤศจิกายน 2026 จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับ SOCSO",
+      "allianceSocsoExcel": "Alliance BizSmart · SOCSO / PERKESO พร้อม SKBBK (Excel)",
+      "allianceSocsoExcelDesc": "ไฟล์เงินสมทบ SOCSO และ SKBBK (.xls ตามเทมเพลตเดือนพฤศจิกายน 2026 ของธนาคาร) จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับ SOCSO",
+      "allianceEis": "Alliance BizSmart · SOCSO EIS / SIP (ข้อความ)",
+      "allianceEisDesc": "ไฟล์เงินสมทบ EIS (SIP) จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับ EIS",
+      "allianceEisExcel": "Alliance BizSmart · SOCSO EIS / SIP (Excel)",
+      "allianceEisExcelDesc": "ไฟล์เงินสมทบ EIS (SIP) (.xls ตามเทมเพลตของธนาคาร) จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับ EIS",
+      "allianceLhdnExcel": "Alliance BizSmart · LHDN / PCB (Excel)",
+      "allianceLhdnExcelDesc": "ไฟล์ PCB และ CP38 (.xls ตามเทมเพลต CP39 ของ LHDN ที่ธนาคารให้มา) จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับ LHDN",
+      "allianceZakat": "Alliance BizSmart · ซะกาต, Lembaga Zakat Selangor (ข้อความ)",
+      "allianceZakatDesc": "ซะกาตที่หักจากเงินเดือนจ่ายให้ Lembaga Zakat Selangor จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับซะกาต พนักงานที่จ่ายซะกาตให้รัฐอื่นจะแสดงรายชื่อไว้ แต่ไม่รวมในไฟล์",
+      "allianceZakatExcel": "Alliance BizSmart · ซะกาต, Lembaga Zakat Selangor (Excel)",
+      "allianceZakatExcelDesc": "ซะกาตที่หักจากเงินเดือนจ่ายให้ Lembaga Zakat Selangor (.xls ตามเทมเพลตของธนาคาร) จากเงินเดือนที่บันทึกไว้ ใช้บัญชีที่เลือกไว้สำหรับซะกาต พนักงานที่จ่ายซะกาตให้รัฐอื่นจะแสดงรายชื่อไว้ แต่ไม่รวมในไฟล์"
     },
     "payslipInformation": {
       "employee": "ชื่อพนักงาน",
@@ -18361,7 +18416,10 @@
       "CYCLE": "รายการจ่ายเหล่านี้อ้างอิงกันเป็นวงวน โปรดแก้ไขรายการใดรายการหนึ่งเพื่อให้ลำดับสิ้นสุดลง",
       "UNKNOWN_COMPONENT": "โปรดเลือกรายการจ่ายที่มีอยู่จริงและยังใช้งานอยู่",
       "STATUTORY_FORBIDDEN": "EPF, SOCSO, EIS และ PCB กำหนดโดยกฎหมาย จึงไม่สามารถคำนวณด้วยสูตรได้",
-      "UNSAFE_DIVISION": "ไม่สามารถหารด้วยศูนย์ได้ กรุณาเลือกค่าอื่นเป็นตัวหาร"
+      "UNSAFE_DIVISION": "ไม่สามารถหารด้วยศูนย์ได้ กรุณาเลือกค่าอื่นเป็นตัวหาร",
+      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "พนักงานคนนี้ไม่ได้รับค่าจ้างรายวัน หรือไม่มีอัตรารายวันบันทึกไว้ จึงไม่สามารถคำนวณรายการจ่ายนี้ให้ได้",
+      "EMPLOYEE_DAILY_RATE_RECURRING": "{code} ใช้อัตรารายวันของพนักงานเอง จึงบันทึกได้เฉพาะเป็นธุรกรรมรายบุคคลเท่านั้น ไม่สามารถเป็นรายการคงที่แบบประจำ รายการของรอบเงินเดือน หรือรายการจ่ายของนโยบายเงินเดือนได้",
+      "EMPLOYEE_DAILY_RATE_IN_USE": "{code} ยังเป็นรายการประจำหรือรายการของรอบเงินเดือนของพนักงาน {count, plural, other {# คน}} จึงไม่สามารถใช้อัตรารายวันของพนักงานเองได้ กรุณานำรายการนี้ออกจากพนักงานเหล่านั้นก่อน หรือสร้างรายการจ่ายแยกต่างหากสำหรับวันที่คิดอัตรารายวัน"
     },
     "assistButton": "ช่วยด้วย AI",
     "assistTitle": "เลือกแม่แบบกฎเงินเดือน",
@@ -18430,7 +18488,13 @@
     "builderNoneEligible": "ไม่มีสูตรที่บันทึกไว้ โปรดสร้างและบันทึกสูตรในเครื่องมือสร้างสูตรเงินเดือน",
     "builderSavedUnavailable": "{formulaId} (รายการที่บันทึกไว้ ยังใช้ไม่ได้)",
     "builderFormula": "รหัสสูตร",
-    "kind_formula_builder": "เครื่องมือสร้างสูตรเงินเดือน"
+    "kind_formula_builder": "เครื่องมือสร้างสูตรเงินเดือน",
+    "rateSourceLabel": "วิธีกำหนดอัตรารายวัน",
+    "rateSource_fixed": "ต่อวัน ในอัตราคงที่",
+    "rateSourceHint_fixed": "อัตราเดียวกันสำหรับทุกคน (ทำงานเหมือนเดิม)",
+    "rateSource_employee_daily_rate": "ต่อวัน ตามอัตรารายวันของพนักงานเอง",
+    "rateSourceHint_employee_daily_rate": "สำหรับพนักงานรายวันเท่านั้น จำนวนเงิน = อัตรารายวันในโปรไฟล์ของพนักงาน × จำนวนวันที่กรอก",
+    "rateSourceEmployeeNote": "ใช้รายการนี้กับรายการเฉพาะบุคคลเท่านั้น ไม่ใช่รายการจ่ายประจำ หากเลือกรายการนี้ให้พนักงานที่ไม่ได้รับค่าจ้างรายวัน หรือไม่มีอัตรารายวันบันทึกไว้ ระบบจะปฏิเสธรายการพร้อมระบุชื่อพนักงานก่อนบันทึกสิ่งใด"
   },
   "review": {
     "title": "การประเมิน",
@@ -43126,7 +43190,6 @@
     "output_text": "ข้อความ",
     "output_excel": "Excel",
     "output_off": "ไม่สร้าง",
-    "waitingLayout": "รอรูปแบบไฟล์จากธนาคาร",
     "description": "คำอธิบายการจ่ายเงินเดือน",
     "descriptionPlaceholder": "SALARY MMM YYYY",
     "descriptionHelp": "ไม่เกิน 20 ตัวอักษร แสดงในรายการเดินบัญชีของพนักงานแต่ละคน เว้นว่างไว้เพื่อใช้ SALARY และเดือนที่จ่าย เช่น SALARY JAN 2027",

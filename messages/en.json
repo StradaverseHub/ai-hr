@@ -332,6 +332,10 @@
     },
     "moreActions": "More actions",
     "noSearchResults": "No results match your search.",
+    "choiceSelect": {
+      "searchPlaceholder": "Search…",
+      "noResults": "No results found"
+    },
     "sectionFilter": "Section",
     "allSections": "All sections",
     "actionFeedback": {
@@ -807,15 +811,12 @@
       "absentEmployeeCategory": "Employee Category",
       "absentEmployeeType": "Employee Type",
       "exportXlsx": "Export",
-      "exportCurrentPage": "Export Current Page Information",
-      "exportAllDetails": "Export All Employee Details",
-      "exportAllDetailsHint": "Prepared in the background for any number of employees. Download it from Prepared exports.",
       "exportPrepared": "Prepared exports",
       "exportsPage": {
         "title": "Prepared exports",
         "back": "Personnel",
         "intro": "Files of all employee details you started. Only you can download them, for one day after they are ready.",
-        "empty": "You have not prepared an export yet. Use Export › Export All Employee Details on Personnel.",
+        "empty": "You have not prepared an export yet. On Personnel, open Export, choose All employee details and press Export.",
         "file": "All employee details",
         "employees": "{count, plural, one {# employee} other {# employees}}",
         "preparing": "Preparing…",
@@ -833,6 +834,18 @@
       "exportEmpty": "No employee information to export",
       "exportAria": "Export the filtered employee list to Excel",
       "exportTitle": "Employees",
+      "exportDialogTitle": "Export employees",
+      "exportScopeLabel": "Export scope",
+      "exportScopePage": "Current page information ({count, plural, one {# employee} other {# employees}})",
+      "exportScopeAll": "All employee details ({count, plural, one {# employee} other {# employees}} matching your filters)",
+      "exportScopePageName": "Current page information",
+      "exportScopeAllName": "All employee details",
+      "exportFormatLabel": "File format",
+      "exportFormatXlsx": "Excel (.xlsx)",
+      "exportConfirmPage": "You will download the current page as an Excel file.",
+      "exportConfirmAll": "All employee details are prepared in the background. Download the file from Prepared exports when it is ready.",
+      "exportConfirmAllDownload": "You will download all employee details as an Excel file.",
+      "exportLabelColumn": "{field} Label",
       "rejectReasonPlaceholder": "Reason for rejecting (required)",
       "childReliefReview": "Child relief review",
       "controls": {
@@ -8111,7 +8124,8 @@
         "savedToast": "Saved",
         "removedToast": "Removed",
         "endClosedMonth": "Pay run {period} is closed, and this end date would change whether {code} is paid in {period}. Choose an end date that leaves {period} as it was, or reopen the run.",
-        "endSameMonth": "The next {code} record starts on {from}, in the same month as this end date, so both records would be paid in full for that month. End this record on or before {latestEnd}."
+        "endSameMonth": "The next {code} record starts on {from}, in the same month as this end date, so both records would be paid in full for that month. End this record on or before {latestEnd}.",
+        "employeeDailyRateRecurring": "{code} uses the employee's own daily rate, so it cannot be a Fixed Transaction. Enter those days as an Individual Transaction instead."
       },
       "individual": {
         "title": "Individual Transaction",
@@ -8400,7 +8414,19 @@
         "unsavedBodyClose": "Do you want to save before closing?",
         "invalidEffectiveDate": "Enter a valid Effective Date. It can be outside the Payroll Month.",
         "effectiveDateHint": "The Effective Date records when this transaction applies. The Payroll Month determines when it is processed.",
-        "excludedFromPayroll": "This employee is excluded from payroll for {period}, so no one-off entry can be paid that month. Change the Payroll Exclusion or choose another month."
+        "excludedFromPayroll": "This employee is excluded from payroll for {period}, so no one-off entry can be paid that month. Change the Payroll Exclusion or choose another month.",
+        "employeeDailyRateItemOption": "Employee's daily rate × days",
+        "dailyRateNotDaily": "{employee} is not paid by the day on {date}. This pay item uses the employee's own daily rate, so it can only be used for daily-rate employees.",
+        "dailyRateMissing": "{employee} has no daily rate saved for {date}. Save the daily rate in their pay details, then try again.",
+        "dailyRatePayBasis": "Pay basis",
+        "dailyRatePayBasisDaily": "Daily",
+        "dailyRateFromProfile": "Daily rate (from profile)",
+        "dailyRateAutomaticDays": "Paid automatically this month",
+        "dailyRateWorkingDays": "{count, plural, one {# working day} other {# working days}}",
+        "dailyRateWorking": "{days, plural, one {{rate} daily rate × # day} other {{rate} daily rate × # days}}",
+        "dailyRateInAddition": "{days, plural, one {This # day is} other {These # days are}} paid <strong>in addition to</strong> the {automatic, plural, one {# working day} other {# working days}} the payroll already pays {employee} automatically at their daily rate.",
+        "dailyRateInAdditionNoCount": "{days, plural, one {This # day is} other {These # days are}} paid <strong>in addition to</strong> the working days the payroll already pays {employee} automatically at their daily rate.",
+        "dailyRatePerLineHint": "Each line uses the daily rate in force on that date."
       },
       "tp1": {
         "title": "TP1 Relief",
@@ -10104,7 +10130,10 @@
         "runAmbiguous": "More than one writable run matches this cycle and month. Resolve the run ambiguity before importing.",
         "previewChanged": "The pay item or calculated amount changed after preview. Validate a new import before confirming.",
         "duplicateInRunDated": "The pay run already has {code} as {type, select, amount {Amount} qty {Qty} hours {Hours} days {Days} units {Units} other {{type}}} {value} for this employee on {date}: every field matches a saved transaction",
-        "duplicateInFileDated": "Exact duplicate of row {row} of this file: every field matches, including the Effective Date"
+        "duplicateInFileDated": "Exact duplicate of row {row} of this file: every field matches, including the Effective Date",
+        "dailyRateNotDaily": "{employee} is not paid by the day on {date} — this pay item uses the employee's own daily rate",
+        "dailyRateMissing": "{employee} has no daily rate saved for {date}",
+        "employeeDailyRateRecurring": "{code} uses the employee's own daily rate — import it as an Individual Transaction, not a Fixed Transaction"
       },
       "warning": {
         "runAlreadyProcessed": "The {period} pay run has already produced payslips. This row will be added and the run marked for reprocessing — it is not paid until you reprocess it.",
@@ -11106,6 +11135,7 @@
       "bankChooseCategory": "Choose a payment type",
       "bankCategoryKwsp": "KWSP",
       "bankCategorySocso": "SOCSO (Borang 8A)",
+      "bankCategoryEis": "SOCSO EIS / SIP",
       "bankCategoryLhdn": "LHDN",
       "bankCategoryZakat": "Zakat",
       "bankPrimaryAccount": "Primary",
@@ -11142,6 +11172,9 @@
       "bankPreview": "Preview",
       "bankPreviewTitle": "Ready to generate",
       "bankPreviewTotals": "{count} payment record(s) · Total {total}",
+      "bankNoticesTitle": "Not in this file ({count})",
+      "bankZakatOtherState": "{name} ({code}): zakat is paid to {state}, not to Lembaga Zakat Selangor.",
+      "bankZakatStateMissing": "{name} ({code}): no zakat state is recorded, so this zakat is not paid to Lembaga Zakat Selangor in this file.",
       "bankRequestFailed": "Unable to generate this bank file. Please try again.",
       "bankGenerated": "File generated and downloaded. Generation is recorded; no payment or filing has been made.",
       "pageTitle": "Payment Submission",
@@ -11202,7 +11235,29 @@
       "allianceSalarySbp": "Alliance BizSmart · Salary (Bulk Single Payment, text)",
       "allianceSalarySbpDesc": "SBP_ text file from saved payroll, using this [[legalEntity.oneLower]]’s Alliance Bank account and its file settings.",
       "allianceLhdn": "Alliance BizSmart · LHDN / PCB (text)",
-      "allianceLhdnDesc": "PCB and CP38 upload file from saved payroll, using the account chosen for LHDN."
+      "allianceLhdnDesc": "PCB and CP38 upload file from saved payroll, using the account chosen for LHDN.",
+      "allianceSalaryBpExcel": "Alliance BizSmart · Salary (Payroll / Bulk Payment, Excel)",
+      "allianceSalaryBpExcelDesc": "BP_ Excel file (.xlsx, the bank’s template) from saved payroll, using this [[legalEntity.oneLower]]’s Alliance Bank account and its file settings.",
+      "allianceSalarySbpExcel": "Alliance BizSmart · Salary (Bulk Single Payment, Excel)",
+      "allianceSalarySbpExcelDesc": "SBP_ Excel file (.xlsx, the bank’s template) from saved payroll, using this [[legalEntity.oneLower]]’s Alliance Bank account and its file settings.",
+      "allianceKwsp": "Alliance BizSmart · KWSP / EPF (text)",
+      "allianceKwspDesc": "EPF monthly contribution file (Form A) from saved payroll, using the account chosen for KWSP.",
+      "allianceKwspExcel": "Alliance BizSmart · KWSP / EPF (Excel)",
+      "allianceKwspExcelDesc": "EPF monthly contribution file (.xls, the bank’s template) from saved payroll, using the account chosen for KWSP.",
+      "allianceSocso": "Alliance BizSmart · SOCSO / PERKESO with SKBBK (text)",
+      "allianceSocsoDesc": "SOCSO contribution and SKBBK file in the November 2026 layout, from saved payroll, using the account chosen for SOCSO.",
+      "allianceSocsoExcel": "Alliance BizSmart · SOCSO / PERKESO with SKBBK (Excel)",
+      "allianceSocsoExcelDesc": "SOCSO contribution and SKBBK file (.xls, the bank’s November 2026 template) from saved payroll, using the account chosen for SOCSO.",
+      "allianceEis": "Alliance BizSmart · SOCSO EIS / SIP (text)",
+      "allianceEisDesc": "EIS (SIP) contribution file from saved payroll, using the account chosen for EIS.",
+      "allianceEisExcel": "Alliance BizSmart · SOCSO EIS / SIP (Excel)",
+      "allianceEisExcelDesc": "EIS (SIP) contribution file (.xls, the bank’s template) from saved payroll, using the account chosen for EIS.",
+      "allianceLhdnExcel": "Alliance BizSmart · LHDN / PCB (Excel)",
+      "allianceLhdnExcelDesc": "PCB and CP38 file (.xls, the LHDN CP39 template the bank gives) from saved payroll, using the account chosen for LHDN.",
+      "allianceZakat": "Alliance BizSmart · Zakat, Lembaga Zakat Selangor (text)",
+      "allianceZakatDesc": "Salary-deducted zakat paid to Lembaga Zakat Selangor, from saved payroll, using the account chosen for Zakat. Employees whose zakat goes to another state are listed, not included.",
+      "allianceZakatExcel": "Alliance BizSmart · Zakat, Lembaga Zakat Selangor (Excel)",
+      "allianceZakatExcelDesc": "Salary-deducted zakat paid to Lembaga Zakat Selangor (.xls, the bank’s template), from saved payroll, using the account chosen for Zakat. Employees whose zakat goes to another state are listed, not included."
     },
     "payslipInformation": {
       "employee": "Employee Name",
@@ -18361,7 +18416,10 @@
       "CYCLE": "These pay items depend on each other in a loop. Change one of them so the chain has an end.",
       "UNKNOWN_COMPONENT": "Choose a pay item that exists and is still active.",
       "STATUTORY_FORBIDDEN": "EPF, SOCSO, EIS and PCB are set by law and cannot be calculated by a formula.",
-      "UNSAFE_DIVISION": "You cannot divide by zero. Choose a different value to divide by."
+      "UNSAFE_DIVISION": "You cannot divide by zero. Choose a different value to divide by.",
+      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "This employee is not paid by the day, or has no daily rate saved, so this pay item cannot be worked out for them.",
+      "EMPLOYEE_DAILY_RATE_RECURRING": "{code} uses the employee's own daily rate, so it can only be entered as an Individual Transaction. It cannot be a recurring Fixed Transaction, a payroll run item or a payroll policy's pay item.",
+      "EMPLOYEE_DAILY_RATE_IN_USE": "{code} is still a recurring or payroll run item for {count, plural, one {# employee} other {# employees}}, so it cannot use the employee's own daily rate. Remove it from those employees first, or create a separate pay item for daily-rate days."
     },
     "assistButton": "Assist with AI",
     "assistTitle": "Choose a pay-rule template",
@@ -18430,7 +18488,13 @@
     "builderNoneEligible": "No saved formulas are available. Create and save a formula in Pay Formula Builder.",
     "builderSavedUnavailable": "{formulaId} (saved selection, currently unavailable)",
     "builderFormula": "Formula ID",
-    "kind_formula_builder": "Pay Formula Builder"
+    "kind_formula_builder": "Pay Formula Builder",
+    "rateSourceLabel": "How the day rate is set",
+    "rateSource_fixed": "Per day, at a fixed rate",
+    "rateSourceHint_fixed": "Same rate for everyone (works as today).",
+    "rateSource_employee_daily_rate": "Per day, at the employee's own daily rate",
+    "rateSourceHint_employee_daily_rate": "For daily-rate employees only. Amount = the daily rate in the employee's profile × days entered.",
+    "rateSourceEmployeeNote": "Use this item on Individual Transactions only, not as a recurring pay item. If it is picked for an employee who is not paid by the day, or who has no daily rate saved, the entry is refused with that employee's name before anything is saved."
   },
   "review": {
     "title": "Reviews",
@@ -43126,7 +43190,6 @@
     "output_text": "Text",
     "output_excel": "Excel",
     "output_off": "Not produced",
-    "waitingLayout": "Waiting for the bank's layout",
     "description": "Salary payment description",
     "descriptionPlaceholder": "SALARY MMM YYYY",
     "descriptionHelp": "Up to 20 characters, shown on each employee's bank statement. Leave it blank to use SALARY and the paid month, for example SALARY JAN 2027.",

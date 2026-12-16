@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Badge, Button, Card, SectionHeader, inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
+import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
 import { personnelControl, personnelFormLabel, personnelInput } from '@/lib/personnel-form-contract';
 import type { EmployeeDraftQualification } from '@/lib/employee-draft-schema';
 import { RegisterDialog, RegisterRowActions, newRowKey, type RegisterEditing } from './draft-register';
@@ -50,10 +51,11 @@ export function DraftQualifications({
   const label = (id: string) => personnelFormLabel(id, (key, fallback) => (tRoot.has(key) ? tRoot(key) : fallback));
   const levelLabel = (v: string) => levelOptions.find((o) => o.value === v)?.label ?? v;
   // The record's `qualificationOptionsFor`: a stored level no longer in the active catalog still renders.
-  const optionsFor = (q: EmployeeDraftQualification) => {
+  const optionsFor = (q: EmployeeDraftQualification): ChoiceSelectOption[] => {
     const cur = (q.qualification ?? '').trim();
+    // 9d152a92 — the stored level no longer offered stays LAST, as it always was, and is not a counted choice.
     return cur && !levelOptions.some((o) => o.value === cur)
-      ? [...levelOptions, { value: cur, label: `${cur} ${t('detail.optionLegacySuffix')}` }]
+      ? [...levelOptions, { value: cur, label: `${cur} ${t('detail.optionLegacySuffix')}`, uncounted: true }]
       : levelOptions;
   };
 
@@ -152,13 +154,11 @@ export function DraftQualifications({
         {q && (
           <>
             <PersonnelField fieldId={'qualification.academic_and_professional_qualifications.level'} mode="draft">
-              <select {...personnelControl('qualification.academic_and_professional_qualifications.level', 'draft')} className={inputCls}
-                value={q.qualification ?? ''} onChange={(e) => patch({ qualification: e.target.value })}>
-                <option value="">{t('detail.qualification.levelPlaceholder')}</option>
-                {optionsFor(q).map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
+              {/* 9d152a92 — the 5-choice rule: fewer than 5 levels is a plain select, 5 or more opens with a search box. */}
+              <ChoiceSelect {...personnelControl('qualification.academic_and_professional_qualifications.level', 'draft')} className={inputCls}
+                value={q.qualification ?? ''} onChange={(next) => patch({ qualification: next })}
+                blank={t('detail.qualification.levelPlaceholder')}
+                options={optionsFor(q)} />
             </PersonnelField>
             {text('institute', 'qualification.academic_and_professional_qualifications.institute')}
             {text('fromYm', 'qualification.academic_and_professional_qualifications.fromym')}

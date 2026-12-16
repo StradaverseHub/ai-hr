@@ -1,18 +1,23 @@
 'use client';
 
 import {useState,useTransition} from 'react';
-import {useTranslations} from 'next-intl';
+import {useLocale,useTranslations} from 'next-intl';
 import {Button} from './ui';
+import {systemLabelExportPath,type LabelView} from '@/lib/system-label-view';
 
-/** The server owns scope, workbook construction and authorization; no spreadsheet library enters the client. */
-export function SystemLabelExportButton({kind}:{kind:string}){
+/** The server owns scope, workbook construction and authorization; no spreadsheet library enters the client.
+ *  Board c1deede9: a host grid passes its current view (search, status, scope, sort), and the file holds exactly
+ *  the rows on screen in the same order (lib/system-label-view.ts). Without a view the request is unchanged. */
+export function SystemLabelExportButton({kind,view}:{kind:string;view?:Omit<LabelView,'locale'>}){
   const t=useTranslations('systemLabelExchange');
+  // The grids compare text in the UI language; the export repeats that comparison in the same language.
+  const locale=useLocale();
   const [pending,start]=useTransition(),[error,setError]=useState('');
   return <span className="inline-flex flex-col gap-1">
     <Button aria-busy={pending} type="button" variant="outline" size="sm" disabled={pending} onClick={()=>start(async()=>{
       setError('');
       try{
-        const response=await fetch(`/admin/settings/system-labels/current-data?kind=${encodeURIComponent(kind)}&inactive=1`,{cache:'no-store'});
+        const response=await fetch(systemLabelExportPath(kind,view&&{...view,locale}),{cache:'no-store'});
         if(!response.ok||!response.headers.get('Content-Type')?.includes('spreadsheetml')){
           // The route returns its refusal as a plain, public sentence (publicErrorMessage); show it rather than a bare "failed".
           const json=!response.ok&&response.headers.get('Content-Type')?.includes('application/json');

@@ -18,6 +18,7 @@ import { EMPLOYMENT_LABEL_CATEGORIES, PROFILE_LABEL_CATEGORIES, LABEL_IMPORT_DEF
   type LabelImportRow, type LabelImportPreview, type LabelImportPreviewRow, type LabelImportRowReason, type LabelImportRequiredField,
   type LabelImportReasonDetail, type LabelImportColumn, labelReasonColumn as reasonColumnOf, labelReasonDetail } from '../lib/system-label-definition';
 import { readSystemLabelWorkbook, buildSystemLabelWorkbook, buildSystemLabelUploadTemplate, systemLabelExportId, systemLabelErrorWorkbook } from '../lib/system-label-workbook';
+import { applyGradeLabelView, applyOrganisationLabelView, applyProfileOptionView, checkLabelView, labelViewFamily, type CheckedLabelView, type LabelView } from '../lib/system-label-view';
 
 /** Board c074c6b8: `detail` and `column` say which check refused the row and where; omitted, they follow the reason. */
 class LabelImportRowError extends Error {
@@ -133,33 +134,71 @@ export function downloadSystemLabelTemplate(ctx: SessionContext, selectedCompany
   });
 }
 
-export type SystemLabelExportSelection={companyIds:string[];kinds:string[];includeInactive:boolean};
+/** Board c1deede9: `view` is the grid's current view (lib/system-label-view.ts). Absent, the export is exactly as before. */
+export type SystemLabelExportSelection={companyIds:string[];kinds:string[];includeInactive:boolean;view?:LabelView};
 const flatScopeValues=(c:Catalogue,ids:string[]|null)=>({Criteria:ids===null?'global':'companies','Criteria Companies':ids?.map(id=>companyCell(c.companies,id)).sort().join(';')??'',Company:''});
 const flatScopeVisible=(c:Catalogue,ids:string[]|null)=>ids===null||ids.every(id=>c.companies.some(co=>co.id===id&&co.writable&&!co.archived));
 const fingerprint=(values:Record<string,string>)=>createHash('sha256').update(JSON.stringify(Object.keys(values).sort().map(key=>[key,values[key]]))).digest('hex');
 const rowKey=(sheet:string,values:Record<string,string>)=>JSON.stringify([sheet,values.Company??'',values.Code||values.Name||'']);
 type ExportRow={id:string;key:string;hash:string};
 type ExportAudit={version:1;rows:ExportRow[];exportedAt:string};
+type ExportRowData={sheet:string;id:string;values:Record<string,string>;active:boolean};
 function exportRows(c:Catalogue,includeInactive:boolean) {
- const rows:{sheet:string;id:string;values:Record<string,string>;active:boolean}[]=[];
+ const rows:ExportRowData[]=[];
  for(const r of c.orgs)if(includeInactive||!r.archived)rows.push({sheet:r.kind,id:r.id,values:{...r.values},active:!r.archived});
  for(const r of c.options)if(flatScopeVisible(c,r.scopeCompanyIds)&&(PROFILE_LABEL_CATEGORIES as readonly string[]).includes(r.category)&&(includeInactive||r.isActive))rows.push({sheet:r.category,id:r.id,values:{Code:r.value,Label:r.label,Description:r.description??'','Sort Order':String(r.sortOrder),...flatScopeValues(c,r.scopeCompanyIds)},active:r.isActive});
  for(const r of c.grades)if(flatScopeVisible(c,r.scopeCompanyIds)&&(includeInactive||!r.archivedAt))rows.push({sheet:'grades',id:r.id,values:{Code:r.code,Label:r.name,Description:r.description??'',Rank:String(r.rank),...flatScopeValues(c,r.scopeCompanyIds)},active:!r.archivedAt});
  for(const r of c.groups)if(flatScopeVisible(c,r.scopeCompanyIds)&&(includeInactive||!r.archivedAt))rows.push({sheet:'grade_groups',id:r.id,values:{Name:r.name,Code:'',Label:'',Description:'',...flatScopeValues(c,r.scopeCompanyIds),'Grade Codes':c.members.filter(m=>m.gradeGroupId===r.id).map(m=>c.grades.find(g=>g.id===m.gradeId)?.code??'').sort().join(';')},active:!r.archivedAt});
  return rows;
 }
+/**
+ * Board c1deede9 — the order each System Labels screen reads its rows in: its page read's ORDER BY
+ * (listDepartmentsForLabels / listPositionsForLabels / listCostCentersForLabels / listBusinessUnitsForLabels in
+ * core/admin.ts, listAllProfileOptions in core/profile-options.ts, listJobGrades in core/read.ts). A filtered
+ * export starts from this database order, so rows the view's sort ranks equal (or an unsorted list) come out as
+ * they do on screen. test/label-excel-roundtrip.test.ts compares the export with those reads.
+ */
+const ORGANISATION_SCREEN_ORDER={department:[s.department.name,s.department.id],position:[s.position.title,s.position.id],
+  cost_center:[s.costCenter.code,s.costCenter.id],business_unit:[s.businessUnit.code,s.businessUnit.id]};
+async function flatScreenOrder(tx:Tx,kind:string):Promise<string[]>{
+  if(kind==='grades')return (await tx.select({id:s.jobGrade.id}).from(s.jobGrade).orderBy(asc(s.jobGrade.rank),asc(s.jobGrade.name),asc(s.jobGrade.id)).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1)).map(row=>row.id);
+  return (await tx.select({id:s.profileOption.id}).from(s.profileOption).where(eq(s.profileOption.category,kind)).orderBy(asc(s.profileOption.sortOrder),asc(s.profileOption.value)).limit(SYSTEM_LABEL_MAINTENANCE_LIMIT+1)).map(row=>row.id);
+}
+/** The rows the grid shows for `view`, in its order: the same pure rules the grid runs (lib/system-label-view.ts),
+ *  applied to the same saved fields it draws. */
+function viewExportRows(c:Catalogue,rows:ExportRowData[],kind:string,view:CheckedLabelView,screenOrder:string[]):ExportRowData[]{
+  const at=new Map(screenOrder.map((id,index)=>[id,index]));
+  const ordered=[...rows].sort((a,b)=>(at.get(a.id)??screenOrder.length)-(at.get(b.id)??screenOrder.length));
+  const family=labelViewFamily(kind);
+  if(family==='organisation'){
+    const orgs=new Map(c.orgs.map(o=>[o.id,o]));
+    return applyOrganisationLabelView(ordered.map(row=>{const o=orgs.get(row.id)!.original;return {row,code:o.code??'',name:o.name??'',title:o.title??'',jobFamily:o.jobFamily??'',
+      label:o.label??'',description:o.description??'',isGlobal:row.values.Criteria==='global',archived:!row.active};}),view).map(r=>r.row);
+  }
+  if(family==='profile'){
+    const options=new Map(c.options.map(o=>[o.id,o]));
+    return applyProfileOptionView(ordered.map(row=>{const o=options.get(row.id)!;return {row,value:o.value,label:o.label,description:o.description,sortOrder:o.sortOrder,isActive:o.isActive};}),view).map(r=>r.row);
+  }
+  const grades=new Map(c.grades.map(g=>[g.id,g]));
+  return applyGradeLabelView(ordered.map(row=>{const g=grades.get(row.id)!;return {row,code:g.code,name:g.name,rank:g.rank,archived:g.archivedAt!=null};}),view).map(r=>r.row);
+}
 export async function downloadSystemLabelsWithData(ctx:SessionContext,p:SystemLabelExportSelection):Promise<Buffer> {
  return withTenant(ctx,async tx=>{
   const companyIds=[...new Set(p.companyIds)],kinds=[...new Set(p.kinds)];
   if(!kinds.length||kinds.some(kind=>!LABEL_IMPORT_DEFINITIONS.some(d=>d.kind===kind)))throw new Error('Select accessible companies and supported lists.');
+  // Checked before any read: a view belongs to exactly one list and uses only its grid's own values.
+  const view=p.view?checkLabelView(kinds,p.view):null;
   const c=await catalogue(tx,kinds);
   if(companyIds.some(id=>!c.companies.some(co=>co.id===id&&co.writable&&!co.archived)))throw new Error('Select accessible companies and supported lists.');
-  const visible=new Set<string>();
+  const visible=new Set<string>(),screenOrder:string[]=[];
   for(const kind of ORGANISATION_LABEL_KINDS.filter(kind=>kinds.includes(kind))){
    const table={department:s.department,position:s.position,cost_center:s.costCenter,business_unit:s.businessUnit}[kind];
-   for(const row of await tx.select({id:table.id}).from(table).where(visibleLabelIdsCondition(table,kind,companyIds)))visible.add(row.id);
+   // Without a view this is the same statement as before (an empty orderBy adds no ORDER BY).
+   for(const row of await tx.select({id:table.id}).from(table).where(visibleLabelIdsCondition(table,kind,companyIds)).orderBy(...(view?ORGANISATION_SCREEN_ORDER[kind]:[]))){visible.add(row.id);if(view)screenOrder.push(row.id);}
   }
-  const rows=exportRows(c,p.includeInactive).filter(r=>kinds.includes(r.sheet)&&(!(ORGANISATION_LABEL_KINDS as readonly string[]).includes(r.sheet)||visible.has(r.id)));
+  if(view&&labelViewFamily(kinds[0])!=='organisation')screenOrder.push(...await flatScreenOrder(tx,kinds[0]));
+  const allRows=exportRows(c,p.includeInactive).filter(r=>kinds.includes(r.sheet)&&(!(ORGANISATION_LABEL_KINDS as readonly string[]).includes(r.sheet)||visible.has(r.id)));
+  const rows=view?viewExportRows(c,allRows,kinds[0],view,screenOrder):allRows;
   const data:Record<string,Record<string,string>[]>=Object.fromEntries(kinds.map(kind=>[kind,[]]));
   for(const row of rows)data[row.sheet].push({...row.values,Status:row.active?'Active':'Archived / Inactive'});
   const id=randomUUID();

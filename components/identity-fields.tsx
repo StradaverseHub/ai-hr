@@ -50,7 +50,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import { ChoiceSelect, legacyChoice, type ChoiceSelectOption } from '@/components/ui/choice-select';
 import { IcDobAutofill, deriveDobFromIcInput, nextAutofilledDob } from '@/components/ic-dob-autofill';
 import { inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
@@ -75,13 +75,16 @@ const IC_PLACEHOLDER = '900101011234';
  *
  * `options` stays a PROP rather than being read here: the catalog is tenant data from
  * `listAllProfileOptions`, so it can only come from a server component. Both screens pass the same
- * catalog, and the Combobox's own legacy-value tolerance keeps an off-catalog stored value selected so a
- * save can never blank it.
+ * catalog, and the legacy row keeps an off-catalog stored value selected so a save can never blank it.
+ *
+ * 9d152a92 — a ChoiceSelect like every other Personnel dropdown: the full catalog is far above the 5-choice
+ * threshold, so it is the same searchable picker; a tenant that trimmed its catalog below 5 gets the plain
+ * select. In `controlled` mode the field now follows `value` (the draft), as a controlled select does.
  */
 export function NationalityPicker(
   props: {
     value: string | null | undefined;
-    options: ComboboxOption[];
+    options: ChoiceSelectOption[];
     /** Optional extra classes on the Field wrapper, so a caller's grid decides the layout, not this file. */
     fieldClassName?: string;
   } & (
@@ -97,19 +100,18 @@ export function NationalityPicker(
   const t = useTranslations('people.detail');
   return (
     <PersonnelField fieldId="profile.personal_details.nationality" mode={props.mode==='controlled'?'draft':'edit'} className={props.fieldClassName}>
-      <Combobox
+      <ChoiceSelect
         {...personnelControl('profile.personal_details.nationality',props.mode==='controlled'?'draft':'edit')}
         // form mode posts a hidden input under `name`; controlled mode carries NO name at all, so a guard
         // grepping for name="nationality" can never conclude that the wizard's copy posts (the r159 lesson).
         {...(props.mode === 'form'
-          ? { ...personnelControl('profile.personal_details.nationality'),name:personnelFormName('profile.personal_details.nationality',props.name), onValueChange: props.onValueChange }
-          : { onValueChange: props.onChange })}
-        value={props.value}
+          ? { ...personnelControl('profile.personal_details.nationality'),name:personnelFormName('profile.personal_details.nationality',props.name), defaultValue: props.value ?? '', onChange: props.onValueChange }
+          : { value: props.value ?? '', onChange: props.onChange })}
+        blank={t('optionNotSet')}
+        legacy={legacyChoice(props.value, props.options, (stored) => `${stored} ${t('optionLegacySuffix')}`)}
         options={props.options}
-        placeholder={t('optionNotSet')}
         searchPlaceholder={t('nationalitySearchPlaceholder')}
         noResultsLabel={t('nationalityNoResults')}
-        legacySuffix={t('optionLegacySuffix')}
       />
     </PersonnelField>
   );

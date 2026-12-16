@@ -332,6 +332,10 @@
     },
     "moreActions": "更多操作",
     "noSearchResults": "没有与搜索匹配的结果。",
+    "choiceSelect": {
+      "searchPlaceholder": "搜索…",
+      "noResults": "未找到结果"
+    },
     "sectionFilter": "分区",
     "allSections": "所有分区",
     "actionFeedback": {
@@ -807,15 +811,12 @@
       "absentEmployeeCategory": "员工类别",
       "absentEmployeeType": "员工类型",
       "exportXlsx": "导出",
-      "exportCurrentPage": "导出当前页信息",
-      "exportAllDetails": "导出所有员工详情",
-      "exportAllDetailsHint": "在后台准备，不限员工人数。请在“已准备的导出”中下载。",
       "exportPrepared": "已准备的导出",
       "exportsPage": {
         "title": "已准备的导出",
         "back": "人事管理",
         "intro": "您发起的所有员工详情文件。文件就绪后一天内仅您本人可以下载。",
-        "empty": "您尚未准备任何导出。请在人事管理中使用“导出 › 导出所有员工详情”。",
+        "empty": "您尚未准备任何导出。请在人事管理中打开“导出”，选择“所有员工详情”，然后按“导出”。",
         "file": "所有员工详情",
         "employees": "{count, plural, other {# 名员工}}",
         "preparing": "正在准备…",
@@ -833,6 +834,18 @@
       "exportEmpty": "没有可导出的员工信息",
       "exportAria": "将筛选后的员工列表导出为 Excel",
       "exportTitle": "员工",
+      "exportDialogTitle": "导出员工",
+      "exportScopeLabel": "导出范围",
+      "exportScopePage": "当前页信息（{count, plural, other {# 名员工}}）",
+      "exportScopeAll": "所有员工详情（{count, plural, other {# 名符合筛选条件的员工}}）",
+      "exportScopePageName": "当前页信息",
+      "exportScopeAllName": "所有员工详情",
+      "exportFormatLabel": "文件格式",
+      "exportFormatXlsx": "Excel (.xlsx)",
+      "exportConfirmPage": "您将以 Excel 文件下载当前页。",
+      "exportConfirmAll": "所有员工详情将在后台准备。准备好后，请在“已准备的导出”中下载文件。",
+      "exportConfirmAllDownload": "您将以 Excel 文件下载所有员工详情。",
+      "exportLabelColumn": "{field}标签",
       "rejectReasonPlaceholder": "拒绝理由（必填）",
       "childReliefReview": "子女税务减免检视",
       "controls": {
@@ -8111,7 +8124,8 @@
         "savedToast": "已保存",
         "removedToast": "已移除",
         "endClosedMonth": "薪资批次 {period} 已关账，而此结束日期会改变 {code} 在 {period} 是否发放。请选择不影响 {period} 的结束日期，或重新打开该批次。",
-        "endSameMonth": "下一条 {code} 记录于 {from} 开始，与此结束日期在同一个月，该月两条记录都会全额发放。请将此记录的结束日期设为 {latestEnd} 或更早。"
+        "endSameMonth": "下一条 {code} 记录于 {from} 开始，与此结束日期在同一个月，该月两条记录都会全额发放。请将此记录的结束日期设为 {latestEnd} 或更早。",
+        "employeeDailyRateRecurring": "{code} 使用员工本人的日薪，因此不能作为固定交易。请改为将这些天数录入为个别交易。"
       },
       "individual": {
         "title": "个别交易",
@@ -8400,7 +8414,19 @@
         "unsavedBodyClose": "关闭前是否要先保存？",
         "invalidEffectiveDate": "请输入有效的生效日期。该日期可以不在工资月份内。",
         "effectiveDateHint": "生效日期记录本交易适用的日期。工资月份决定其处理期间。",
-        "excludedFromPayroll": "该员工在 {period} 已排除于薪资，因此该月无法支付一次性项目。请更改薪资排除或选择其他月份。"
+        "excludedFromPayroll": "该员工在 {period} 已排除于薪资，因此该月无法支付一次性项目。请更改薪资排除或选择其他月份。",
+        "employeeDailyRateItemOption": "员工日薪 × 天数",
+        "dailyRateNotDaily": "{employee} 在 {date} 不是按日计薪。此薪资项目使用员工本人的日薪，因此只能用于按日计薪的员工。",
+        "dailyRateMissing": "{employee} 在 {date} 没有保存日薪。请在其薪资资料中保存日薪后再试。",
+        "dailyRatePayBasis": "计薪方式",
+        "dailyRatePayBasisDaily": "按日",
+        "dailyRateFromProfile": "日薪（来自档案）",
+        "dailyRateAutomaticDays": "本月自动支付",
+        "dailyRateWorkingDays": "{count, plural, other {# 个工作日}}",
+        "dailyRateWorking": "{days, plural, other {日薪 {rate} × # 天}}",
+        "dailyRateInAddition": "这 {days, plural, other {# 天}}是在薪资已按日薪自动支付给 {employee} 的 {automatic, plural, other {# 个工作日}}之外<strong>额外</strong>支付的。",
+        "dailyRateInAdditionNoCount": "这 {days, plural, other {# 天}}是在薪资已按日薪自动支付给 {employee} 的工作日之外<strong>额外</strong>支付的。",
+        "dailyRatePerLineHint": "每一行使用该日期当日生效的日薪。"
       },
       "tp1": {
         "title": "TP1 减免",
@@ -10104,7 +10130,10 @@
         "runAmbiguous": "该周期和月份存在多个可修改的薪资批次，请先解决歧义。",
         "previewChanged": "预览后薪资项目或计算金额已变更。请重新验证新导入后再确认。",
         "duplicateInRunDated": "薪资批次中已有该员工于 {date} 按{type, select, amount {金额} qty {数量} hours {小时} days {天数} units {单位} other {{type}}} {value} 录入的 {code}：所有字段都与已保存的交易相同",
-        "duplicateInFileDated": "与本文件第 {row} 行完全重复：所有字段（包括生效日期）都相同"
+        "duplicateInFileDated": "与本文件第 {row} 行完全重复：所有字段（包括生效日期）都相同",
+        "dailyRateNotDaily": "{employee} 在 {date} 不是按日计薪 — 此薪资项目使用员工本人的日薪",
+        "dailyRateMissing": "{employee} 在 {date} 没有保存日薪",
+        "employeeDailyRateRecurring": "{code} 使用员工本人的日薪 — 请作为个别交易导入，而不是固定交易"
       },
       "warning": {
         "runAlreadyProcessed": "{period} 的薪资批次已经生成过工资单。此行会被加入，批次将标记为需重新处理 — 在你重新处理之前它不会被发放。",
@@ -11106,6 +11135,7 @@
       "bankChooseCategory": "选择付款类型",
       "bankCategoryKwsp": "雇员公积金（KWSP）",
       "bankCategorySocso": "社会保险（Borang 8A）",
+      "bankCategoryEis": "就业保险（SOCSO EIS / SIP）",
       "bankCategoryLhdn": "内陆税收局（LHDN）",
       "bankCategoryZakat": "天课（Zakat）",
       "bankPrimaryAccount": "主要账户",
@@ -11142,6 +11172,9 @@
       "bankPreview": "预览",
       "bankPreviewTitle": "可以生成",
       "bankPreviewTotals": "{count} 条付款记录 · 总额 {total}",
+      "bankNoticesTitle": "未包含在此文件中（{count}）",
+      "bankZakatOtherState": "{name}（{code}）：天课缴付给 {state}，而不是雪兰莪州天课局（Lembaga Zakat Selangor）。",
+      "bankZakatStateMissing": "{name}（{code}）：未记录天课所属州属，因此此文件不会将这笔天课缴付给雪兰莪州天课局（Lembaga Zakat Selangor）。",
       "bankRequestFailed": "无法生成此银行文件，请重试。",
       "bankGenerated": "文件已生成并下载。系统仅记录生成，尚未付款或申报。",
       "pageTitle": "付款提交",
@@ -11202,7 +11235,29 @@
       "allianceSalarySbp": "Alliance BizSmart · 薪资（批量单笔付款，文本）",
       "allianceSalarySbpDesc": "根据已保存的薪资生成 SBP_ 文本文件，使用本[[legalEntity.oneLower]]的 Alliance Bank 账户及其文件设置。",
       "allianceLhdn": "Alliance BizSmart · LHDN / PCB（文本）",
-      "allianceLhdnDesc": "根据已保存的薪资生成 PCB 和 CP38 上传文件，使用为 LHDN 选择的账户。"
+      "allianceLhdnDesc": "根据已保存的薪资生成 PCB 和 CP38 上传文件，使用为 LHDN 选择的账户。",
+      "allianceSalaryBpExcel": "Alliance BizSmart · 薪资（薪资 / 批量付款，Excel）",
+      "allianceSalaryBpExcelDesc": "根据已保存的薪资生成 BP_ Excel 文件（.xlsx，银行模板），使用本[[legalEntity.oneLower]]的 Alliance Bank 账户及其文件设置。",
+      "allianceSalarySbpExcel": "Alliance BizSmart · 薪资（批量单笔付款，Excel）",
+      "allianceSalarySbpExcelDesc": "根据已保存的薪资生成 SBP_ Excel 文件（.xlsx，银行模板），使用本[[legalEntity.oneLower]]的 Alliance Bank 账户及其文件设置。",
+      "allianceKwsp": "Alliance BizSmart · 雇员公积金 KWSP / EPF（文本）",
+      "allianceKwspDesc": "根据已保存的薪资生成公积金每月缴款文件（Form A），使用为 KWSP 选择的账户。",
+      "allianceKwspExcel": "Alliance BizSmart · 雇员公积金 KWSP / EPF（Excel）",
+      "allianceKwspExcelDesc": "根据已保存的薪资生成公积金每月缴款文件（.xls，银行模板），使用为 KWSP 选择的账户。",
+      "allianceSocso": "Alliance BizSmart · 社会保险 SOCSO / PERKESO 含 SKBBK（文本）",
+      "allianceSocsoDesc": "根据已保存的薪资生成 2026 年 11 月格式的社会保险及 SKBBK 缴款文件，使用为 SOCSO 选择的账户。",
+      "allianceSocsoExcel": "Alliance BizSmart · 社会保险 SOCSO / PERKESO 含 SKBBK（Excel）",
+      "allianceSocsoExcelDesc": "根据已保存的薪资生成社会保险及 SKBBK 缴款文件（.xls，银行 2026 年 11 月模板），使用为 SOCSO 选择的账户。",
+      "allianceEis": "Alliance BizSmart · 就业保险 SOCSO EIS / SIP（文本）",
+      "allianceEisDesc": "根据已保存的薪资生成就业保险（SIP）缴款文件，使用为 EIS 选择的账户。",
+      "allianceEisExcel": "Alliance BizSmart · 就业保险 SOCSO EIS / SIP（Excel）",
+      "allianceEisExcelDesc": "根据已保存的薪资生成就业保险（SIP）缴款文件（.xls，银行模板），使用为 EIS 选择的账户。",
+      "allianceLhdnExcel": "Alliance BizSmart · LHDN / PCB（Excel）",
+      "allianceLhdnExcelDesc": "根据已保存的薪资生成 PCB 和 CP38 文件（.xls，银行提供的 LHDN CP39 模板），使用为 LHDN 选择的账户。",
+      "allianceZakat": "Alliance BizSmart · 天课，雪兰莪州天课局（文本）",
+      "allianceZakatDesc": "根据已保存的薪资，将从薪资扣除的天课缴付给雪兰莪州天课局（Lembaga Zakat Selangor），使用为天课选择的账户。天课缴往其他州的员工会被列出，但不包含在文件中。",
+      "allianceZakatExcel": "Alliance BizSmart · 天课，雪兰莪州天课局（Excel）",
+      "allianceZakatExcelDesc": "根据已保存的薪资，将从薪资扣除的天课缴付给雪兰莪州天课局（Lembaga Zakat Selangor）（.xls，银行模板），使用为天课选择的账户。天课缴往其他州的员工会被列出，但不包含在文件中。"
     },
     "payslipInformation": {
       "employee": "员工姓名",
@@ -18361,7 +18416,10 @@
       "CYCLE": "这些薪资项目相互循环依赖。请修改其中一项，使依赖链有终点。",
       "UNKNOWN_COMPONENT": "请选择一个存在且仍在启用的薪资项目。",
       "STATUTORY_FORBIDDEN": "EPF、SOCSO、EIS 和 PCB 由法律规定，不能通过公式计算。",
-      "UNSAFE_DIVISION": "不能除以零。请选择其他数值作为除数。"
+      "UNSAFE_DIVISION": "不能除以零。请选择其他数值作为除数。",
+      "EMPLOYEE_DAILY_RATE_UNAVAILABLE": "该员工不是按日计薪，或未保存日薪，因此无法为其计算此薪资项目。",
+      "EMPLOYEE_DAILY_RATE_RECURRING": "{code} 使用员工本人的日薪，因此只能作为个别交易录入，不能作为定期固定交易、薪资批次项目或薪资政策的薪资项目。",
+      "EMPLOYEE_DAILY_RATE_IN_USE": "{code} 仍是 {count, plural, other {# 名员工}}的定期项目或薪资批次项目，因此不能使用员工本人的日薪。请先从这些员工中移除该项目，或为按日薪计算的天数另建一个薪资项目。"
     },
     "assistButton": "AI 协助",
     "assistTitle": "选择薪资规则模板",
@@ -18430,7 +18488,13 @@
     "builderNoneEligible": "没有已保存的公式。请在薪资公式编辑器中创建并保存公式。",
     "builderSavedUnavailable": "{formulaId}（已保存，目前不可用）",
     "builderFormula": "公式编号",
-    "kind_formula_builder": "薪资公式构建器"
+    "kind_formula_builder": "薪资公式构建器",
+    "rateSourceLabel": "日薪的设定方式",
+    "rateSource_fixed": "按天，固定费率",
+    "rateSourceHint_fixed": "所有人相同的费率（与现在一样）。",
+    "rateSource_employee_daily_rate": "按天，按员工本人的日薪",
+    "rateSourceHint_employee_daily_rate": "仅适用于按日计薪的员工。金额 = 员工档案中的日薪 × 输入的天数。",
+    "rateSourceEmployeeNote": "此项目只能用于个人交易，不能作为固定发放的薪资项目。若为非按日计薪或未保存日薪的员工选择此项目，系统会在保存任何内容之前拒绝该录入，并注明该员工的姓名。"
   },
   "review": {
     "title": "评估",
@@ -43126,7 +43190,6 @@
     "output_text": "文本",
     "output_excel": "Excel",
     "output_off": "不生成",
-    "waitingLayout": "等待银行提供格式",
     "description": "薪资付款说明",
     "descriptionPlaceholder": "SALARY MMM YYYY",
     "descriptionHelp": "最多 20 个字符，显示在每位员工的银行对账单上。留空则使用 SALARY 加付款月份，例如 SALARY JAN 2027。",

@@ -112,9 +112,10 @@ describe('Identity sections — NRIC gated by nationality, passport always (5586
       expect(personnelControl(fieldId, 'draft', { passportTrio: true })).not.toHaveProperty('name');
       expect(personnelControl(fieldId, 'draft', { passportTrio: true }).required).toBe(false);
     }
-    // The Issuing Country picker (searchable Combobox) is part of the passport group.
+    // The Issuing Country picker is part of the passport group. 9d152a92 — a ChoiceSelect: the search box from 5
+    // countries, the plain select below that.
     expect(PASSPORT.includes("picker('passportIssuingCountry'")).toBe(true);
-    expect(PASSPORT.includes('<Combobox')).toBe(true);
+    expect(PASSPORT.includes('<ChoiceSelect')).toBe(true);
     // …and the group posts it under that name in form mode, so the action still reads it.
     expect(PASSPORT).toContain('...personnelControl(fields[key],mode)');
     expect(PASSPORT).toContain("defaultValue: v[key] ?? ''");

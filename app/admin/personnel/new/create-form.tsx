@@ -39,6 +39,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Button, Card, inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import { personnelInput, personnelControl, personnelDisplay } from '@/lib/personnel-form-contract';
 import { missingToCreate } from '@/lib/employee-draft-schema';
 import { resolveEmployeeIdMode, type EmployeeIdRule } from '@/lib/employee-id-mode';
@@ -162,14 +163,9 @@ export function CreateEmployeeFields({
   const fields = (
     <>
       <PersonnelField fieldId="employment.organisation_assignment.companyname" mode="create" context={{selectCompany:true}}  >
-        <select {...personnelControl('employment.organisation_assignment.companyname', 'draft')} className={inputCls} value={companyId} onChange={(e) => chooseCompany(e.target.value)}>
-          <option value="">{t('selectPrompt')}</option>
-          {companies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.label}
-            </option>
-          ))}
-        </select>
+        {/* 9d152a92 — the 5-choice rule: fewer than 5 companies is a plain select, 5 or more opens with a search box. */}
+        <ChoiceSelect {...personnelControl('employment.organisation_assignment.companyname', 'draft')} className={inputCls} value={companyId} onChange={chooseCompany}
+          blank={t('selectPrompt')} options={companies.map((c) => ({ value: c.id, label: c.label }))} />
         <p className="mt-1 text-xs text-muted-foreground">{t('hints.companyFixed')}</p>
       </PersonnelField>
 

@@ -7,6 +7,7 @@ import { personnelInput, personnelControl, personnelFormChoices } from '@/lib/pe
 import {epfUiModeFrom as uiModeFrom} from '@/lib/epf-mode-map';
 import { clientPackFor } from '@/localization/registry.client';
 import { EPF_UI_MODE_OPTIONS } from '@/lib/epf-mode-map';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 
 // Inlined from components/ui (server module) so this stays a clean client island.
 const inputCls =
@@ -197,9 +198,10 @@ function EpfElectionBody({
   return (
     <>
       <PersonnelField fieldId="bank_statutory.epf_contribution.epfuimode" mode={formMode}>
-        <select {...personnelControl('bank_statutory.epf_contribution.epfuimode',formMode)} value={m} onChange={(e) => { employeeRef.current?.setCustomValidity(''); employerRef.current?.setCustomValidity(''); setErrors({}); onMode(e.target.value as UiMode); }} className={inputCls}>
-          {personnelFormChoices('bank_statutory.epf_contribution.epfuimode').map(choice=><option key={choice.value} value={choice.value}>{t(choice.labelKey.slice(14))}</option>)}
-        </select>
+        {/* 9d152a92 — eight EPF categories, so under the 5-choice rule this opens with a search box. */}
+        <ChoiceSelect {...personnelControl('bank_statutory.epf_contribution.epfuimode',formMode)} value={m} onChange={(next) => { employeeRef.current?.setCustomValidity(''); employerRef.current?.setCustomValidity(''); setErrors({}); onMode(next as UiMode); }} className={inputCls}
+          options={personnelFormChoices('bank_statutory.epf_contribution.epfuimode').map(choice=>({value:choice.value,label:t(choice.labelKey.slice(14))}))}
+        />
       </PersonnelField>
       {(showEmployeeRate || showEmployerRate) && (
         <div className="grid grid-cols-2 gap-3 sm:col-span-2">

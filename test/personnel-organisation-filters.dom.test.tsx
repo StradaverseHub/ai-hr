@@ -8,6 +8,7 @@ import {PERSONNEL_PRIVATE_SEARCH_SELECTOR} from '../scripts/performance/navigati
 import {EmployeeRow} from '../app/admin/personnel/employee-row';
 import {FilterChips,type FilterField} from '../components/filter-panel';
 import {aiReviewDomHtml,captureAiReviewScreenshots} from './helpers/ai-review-screenshots';
+import {choiceValue,isSearchableChoice,pickOption} from './helpers/choice-select';
 const catalogues={en,ms,zh,ta,th,vi:viMessages};
 const navigation=vi.hoisted(()=>({replace:vi.fn()}));
 vi.mock('next/navigation',()=>({useRouter:()=>navigation}));
@@ -76,6 +77,26 @@ it('keeps a denied duplicate filter fail-closed while offering no unapproved evi
 it('restores private field text and operators for editing instead of stacking invisible result memberships',async()=>{
  const view=render(<NextIntlClientProvider locale="en" messages={en}><PersonnelOrganisationFilters fields={[]} values={{}} companies={[]} labels={{filter:'Filter',apply:'Apply',clearAll:'Clear all',activeCount:'1'}} companySearchLabel="Companies" columnFields={[{key:'name',label:'Full Name',type:'text'}]} employmentFields={[{key:'probationValue',label:'Probation',type:'number'}]} privateCriteria={{term:'RETAINED-ID',filters:[{field:'name',operator:'equals',value:'Retained Employee'},{field:'employment.probationValue',operator:'from',value:'2'},{field:'company',operator:'equals',value:'fixture-company'}]}}/></NextIntlClientProvider>);
  fireEvent.click(screen.getByRole('button',{name:'Filter'}));await waitFor(()=>expect(document.querySelector('[role="dialog"] form')).not.toBeNull());
- expect(screen.getByLabelText('Full Name')).toHaveValue('Retained Employee');expect(screen.getByLabelText('Probation')).toHaveValue(2);expect(screen.getByLabelText('Filter operation for Probation')).toHaveValue('from');expect(document.querySelector('input[name="term"]')).toHaveValue('RETAINED-ID');
+ expect(screen.getByLabelText('Full Name')).toHaveValue('Retained Employee');expect(screen.getByLabelText('Probation')).toHaveValue(2);expect(isSearchableChoice(screen.getByLabelText('Filter operation for Probation')),'9d152a92: a number field offers 5 operations, so a search box').toBe(true);expect(choiceValue('operator.employment.probationValue')).toBe('from');expect(isSearchableChoice('operator.name'),'a text field offers 4: the plain select').toBe(false);expect(choiceValue('operator.name')).toBe('equals');expect(document.querySelector('input[name="term"]')).toHaveValue('RETAINED-ID');
  const form=document.querySelector<HTMLFormElement>('[role="dialog"] form')!;expect(new FormData(form).getAll('field.name')).toEqual(['Retained Employee']);expect(new FormData(form).get('field.company')).toBe('fixture-company');
+ expect(new FormData(form).getAll('operator.employment.probationValue')).toEqual(['from']);expect(new FormData(form).getAll('operator.name')).toEqual(['equals']);
+});
+/** 9d152a92 — a searchable pick fires no DOM change event, so the filter panel schedules the refresh from the
+ *  picker itself. Both sides of the 5-choice rule refresh exactly once, with the picked value in the request. */
+it.each([[4,false],[5,true]] as const)('a %i-choice filter list (searchable: %s) refreshes the results once on a pick',async(count,searchable)=>{
+ const href='/admin/personnel?grade=G3';
+ const fetchMock=vi.fn().mockResolvedValue(Response.json({href}));
+ vi.stubGlobal('fetch',fetchMock);
+ const options=['G1','G2','G3','G4','G5'].slice(0,count).map(value=>({value,label:'Fictional grade '+value}));
+ const field:FilterField={kind:'select',name:'grade',label:'Grade',ariaLabel:'Grade',allLabel:'All grades',options,removeAriaLabel:'Remove Grade'};
+ render(<NextIntlClientProvider locale="en" messages={en}><PersonnelAutoFilters><PersonnelOrganisationFilters fields={[field]} values={{}} companies={[]} labels={{filter:'Filter',apply:'Apply',clearAll:'Clear all',activeCount:'0'}} companySearchLabel="Companies"/></PersonnelAutoFilters></NextIntlClientProvider>);
+ fireEvent.click(screen.getByRole('button',{name:'Filter'}));await waitFor(()=>expect(document.querySelector('[role="dialog"] form')).not.toBeNull());
+ const form=document.querySelector<HTMLFormElement>('[role="dialog"] form')!;
+ expect(isSearchableChoice('grade',form)).toBe(searchable);
+ expect(new FormData(form).get('grade')).toBe('');
+ pickOption('grade','Fictional grade G3',form);
+ expect(new FormData(form).get('grade')).toBe('G3');
+ await waitFor(()=>expect(navigation.replace).toHaveBeenCalledExactlyOnceWith(href,{scroll:false}));
+ expect(fetchMock).toHaveBeenCalledTimes(1);
+ expect(fetchMock.mock.calls[0][1].body.getAll('grade')).toEqual(['G3']);
 });

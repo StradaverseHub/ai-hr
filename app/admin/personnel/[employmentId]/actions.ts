@@ -69,6 +69,7 @@ import { setEmploymentScheduleGroup } from '@/core/roster';
 import { setClockingControl, ClockingLocationRequiredError, ClockingLocationNotAvailableError, setAttendancePhotoSetting, type AttendancePhotoSetting } from '@/packs/attendance/service';
 import { recordLocationSource } from '@/core/location';
 import { FixedTransactionAmountError, FixedTransactionBackwardsError, FixedTransactionDateError, FixedTransactionMidMonthError, FixedTransactionOverlapError, FixedTransactionPaidError, setEmploymentPayComponent, UnsupportedFixedCurrencyError } from '@/core/pay-components';
+import { EmployeeDailyRateRecurringError } from '@/core/pay-rule';
 import {
   addEmployeeDocument,
   deleteEmployeeDocument,
@@ -293,7 +294,11 @@ export async function setEmploymentComponentAction(formData: FormData) {
                   ? t('payComponentMidMonth', { code: e.code, nextFirst: e.nextFirstOfMonth })
                   : e instanceof FixedTransactionPaidError
                     ? t('payComponentClosedRun', { code: e.code, period: e.payPeriod })
-                    : publicErrorMessage(e);
+                    : // 7fbcc1e0 — an employee-daily-rate pay item is one-off only; the core write guard
+                      // refuses it here as on the Fixed Transaction screen, worded from payRule.errors.
+                      e instanceof EmployeeDailyRateRecurringError
+                      ? (await getTranslations('payRule.errors'))('EMPLOYEE_DAILY_RATE_RECURRING', { code: e.code })
+                      : publicErrorMessage(e);
     redirect(withTab(formData, `/admin/personnel/${employmentId}?error=${encodeURIComponent(msg)}`));
   }
   revalidatePath(`/admin/personnel/${employmentId}`);

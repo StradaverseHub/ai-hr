@@ -30,6 +30,7 @@ import type { ReactNode } from 'react';
 import messages from '../messages/en.json';
 import { EmployeeImport } from '../app/admin/personnel/import/employee-import';
 import type { ImportPreview, ImportResult } from '../lib/import-schema';
+import { isSearchableChoice, pickOption } from './helpers/choice-select';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -106,6 +107,37 @@ describe('allocation companion upload stays separate from Family rows', () => {
     if (allocation) expect(allocationCsv).toContain('CC1,50.00');
     else expect(allocationCsv).toBe('');
     expect(allocationCsv).not.toContain('Fictional Child');
+  });
+});
+
+/** 9d152a92 — five target companies open the picker with a search box; the picked company is the one the file
+ *  is validated against, exactly as the plain select's choice was. */
+describe('9d152a92 · the target company picker follows the 5-choice rule', () => {
+  it('validates the uploaded file against a company picked from the searchable list', async () => {
+    validateMock.mockClear();
+    validateMock.mockResolvedValue({ ...basePreview, fileErrors: [] });
+    const companies = ['A', 'B', 'C', 'D', 'E'].map((x, i) => ({ id: `c${i + 1}`, name: `Fictional Company ${x}` }));
+    const { container } = wrap(
+      <EmployeeImport
+        companies={companies}
+        defaultCompanyId="c1"
+        reference={{ departments: ['Finance'], positions: ['Executive'], costCenters: ['CC1'], states: ['Selangor'], countries: ['Malaysia'], nationalities: ['Malaysian'], relationships: ['Spouse'], familyRelationships: ['spouse', 'child'] }}
+      />,
+    );
+    // The closed picker shows the default company; its trigger is the control a person presses.
+    const picker = screen.getByText('Fictional Company A', { selector: 'button[aria-haspopup="listbox"] span' }).closest('button')!;
+    expect(isSearchableChoice(picker)).toBe(true);
+    pickOption(picker, 'Fictional Company E');
+    expect(picker).toHaveTextContent('Fictional Company E');
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+      ['full_name', 'email', 'department', 'hired_on', 'employee_code'],
+      ['Fictional Hire', 'hire@example.invalid', 'Finance', '2026-01-01', '00017'],
+    ]), 'Employee Import');
+    const file = new NodeFile([XLSX.write(workbook, { type: 'array', bookType: 'xlsx' })], 'picked-company.xlsx');
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    await waitFor(() => expect(validateMock).toHaveBeenCalledTimes(1));
+    expect(validateMock.mock.calls[0][1]).toBe('c5');
   });
 });
 

@@ -322,3 +322,23 @@ describe('The employee’s Leave Credit request', () => {
     });
   }
 });
+
+describe('9d152a92 — Escape in the open Employee search closes the list, not the dialog', () => {
+  it('the first Escape closes the list and keeps the dialog; the next Escape closes the dialog', async () => {
+    renderGrant('en', CONTEXT);
+    fireEvent.click(screen.getByTestId('leave-credit-add'));
+    const dialog = screen.getByRole('dialog');
+    const trigger = await waitFor(() => {
+      const el = dialog.querySelector('button[aria-haspopup="listbox"]');
+      if (!el) throw new Error('combobox trigger not rendered');
+      return el as HTMLButtonElement;
+    });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('combobox', { expanded: true }), { key: 'Escape' });
+    expect(screen.queryByRole('listbox'), 'the Employee list closes').toBeNull();
+    expect(screen.getByRole('dialog'), 'the Add Leave Credit dialog stays open').toBe(dialog);
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog'), 'with the list closed, Escape closes the dialog').toBeNull());
+  });
+});
+

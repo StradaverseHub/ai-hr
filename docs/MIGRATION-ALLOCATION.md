@@ -63,6 +63,31 @@ column updates); SQL `app.employment_void` (0676 and its 5010/5062/5064 restatem
 `child_relief_table` only) and `app.my_tp3_projection` (0591/0632/5004; TP3 columns only). None inserts through SQL;
 every insert names its columns, so each takes the default.
 
+# Board 6b7f4edf rev 2: Alliance Bank stages 2 and 3, binary Excel bank files, 15 December 2026
+
+Reserve `9560_bank_payment_export_bytes`, journal index `12960`, timestamp `1795495009560`, SQL SHA-256
+`69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412`. First given 9480 by the staging release coordinator
+on 15 December 2026 (in place of 9560), then renumbered back to 9560 by the same coordinator on 15 December 2026
+because AI-native phase 0 (`9500`–`9540`) releases first. Only the file name, journal entry and pins changed; the SQL
+bytes and hash are unchanged, so the file's own header still says "Allocated 9480". 9480 was never applied outside CI
+scratch databases and is not reused by this entry. Built on origin/main `653801f03b`, whose journal ends at
+`9210_perkeso_first_registered` (index `12610`). Competing numbers when renumbered, all below it: `9440`–`9470`
+installed or installing (`9440`, `9450` and `9460` for PR 517; `9470` for the contract-stall fix replacing
+`app.contract_shared_page`) and `9500`–`9540` (AI-native phase 0); nothing above it. Admission must recheck both
+installations' watermarks, ordered applied hashes and every competing reservation: a lower number arriving after a
+higher one is applied would be silently skipped. Applies as the restricted owner.
+
+`public.bank_payment_export.content` becomes nullable and the table gains two nullable columns, `content_bytes bytea`
+and `content_type text`, with the check `bank_payment_export_content_one`: a row holds either text `content` (and no
+bytes or type) or non-empty `content_bytes` with `content_type` `application/vnd.ms-excel` or
+`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` (and no text). Every existing row holds text
+content (the column was NOT NULL) and no bytes or type, so every existing row passes and nothing is backfilled. The
+only writer is the bank-file download in `localization/my/ocbc-payment.ts`. Covered by the table-level `SELECT, INSERT`
+grant of 0684 and its column-blind read and insert policies; no grant, policy, function or data change. DROP NOT NULL
+and ADD COLUMN without a default are catalogue-only; the check reads the small table once, under `lock_timeout = 5s`.
+Merged with main `44d4e51c7f` on 16 December 2026, after AI-native phase 0 was accepted on staging; that
+journal ends at `9540_ai_agent_skill_runs` (index `12940`), so 9560 still orders last. This entry carries no deployment authority.
+
 # AI-native S7: one Leave skill end to end (provisional), 15 December 2026
 
 Provisional `9540_ai_agent_skill_runs`, journal index `12940`, timestamp `1795495009540`, renumbered from 9530 because PR

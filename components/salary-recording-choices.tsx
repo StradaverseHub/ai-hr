@@ -4,6 +4,7 @@ import {useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {DateField} from './ui/date-field';
 import {inputCls} from './ui';
+import {ChoiceSelect} from './ui/choice-select';
 import {PaymentMethodField} from './payment-method-field';
 import {formatDmy} from '../lib/date-display';
 import type {SalaryRecordingChoice} from '../core/personnel-salary-recording';
@@ -13,7 +14,9 @@ export type SalaryRecordingOptions={
  latest:{id:string;label:string;effectiveDate:string;canUpdate:boolean;paymentMethod?:string|null}[];
  closedPeriods:string[];
 };
-/** Shared by Salary Add and Edit. Amount remains in the enclosing form; all inputs post atomically. */
+/** Shared by Salary Add and Edit. Amount remains in the enclosing form; all inputs post atomically.
+ *  9d152a92 — the Recording choice (3) stays a plain select; the event type and the target movement follow the
+ *  5-choice rule (a search box from 5 choices; "—" and "Select…" are not counted). */
 export function SalaryRecordingChoices({options,defaultDate,paymentMethod,defaultChoice='newEvent'}:{
  options:SalaryRecordingOptions;defaultDate:string;paymentMethod:string|null;defaultChoice?:SalaryRecordingChoice;
 }){
@@ -33,16 +36,14 @@ export function SalaryRecordingChoices({options,defaultDate,paymentMethod,defaul
    </select>
   </label>
   {choice==='newEvent'&&<label className="flex flex-col gap-1 text-xs text-muted-foreground">{t('salaryRecording.eventType')}
-   <select {...personnelWorkflowControl('employment_history.event_information.kind','salaryRecording','record')} defaultValue={options.events.some(event=>event.code==='salaryAdjustment')?'salaryAdjustment':options.events[0]?.code??''} className={inputCls}>
-    {!options.events.length&&<option value="">—</option>}
-    {options.events.map(event=><option key={event.code} value={event.code}>{event.label}</option>)}
-   </select>
+   <ChoiceSelect {...personnelWorkflowControl('employment_history.event_information.kind','salaryRecording','record')} defaultValue={options.events.some(event=>event.code==='salaryAdjustment')?'salaryAdjustment':options.events[0]?.code??''} className={inputCls}
+    blank={options.events.length?null:'—'}
+    options={options.events.map(event=>({value:event.code,label:event.label}))}/>
   </label>}
   {choice==='updateLatest'&&<label className="flex flex-col gap-1 text-xs text-muted-foreground">{t('salaryRecording.target')}
-   <select name="salaryMovementId" required value={target} onChange={event=>{setTarget(event.target.value);const selected=options.latest.find(row=>row.id===event.target.value);setDate(selected?.effectiveDate??'');if(selected?.paymentMethod!==undefined)setMethod(selected.paymentMethod??'');}} className={inputCls}>
-    <option value="">{t('salaryRecording.selectTarget')}</option>
-    {options.latest.map(event=><option key={event.id} value={event.id} disabled={!event.canUpdate}>{event.label} · {formatDmy(event.effectiveDate)}</option>)}
-   </select><span>{t('salaryRecording.latestHint')}</span>
+   <ChoiceSelect name="salaryMovementId" required value={target} onChange={next=>{setTarget(next);const selected=options.latest.find(row=>row.id===next);setDate(selected?.effectiveDate??'');if(selected?.paymentMethod!==undefined)setMethod(selected.paymentMethod??'');}} className={inputCls}
+    blank={t('salaryRecording.selectTarget')}
+    options={options.latest.map(event=>({value:event.id,label:`${event.label} · ${formatDmy(event.effectiveDate)}`,disabled:!event.canUpdate}))}/><span>{t('salaryRecording.latestHint')}</span>
   </label>}
   <div className="grid gap-3 sm:grid-cols-2">
    <label className="flex flex-col gap-1 text-xs text-muted-foreground">{t('paymentMethodEffectiveDate')}

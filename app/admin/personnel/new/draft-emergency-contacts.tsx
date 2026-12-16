@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Badge, Button, Card, SectionHeader, inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
+import { ChoiceSelect } from '@/components/ui/choice-select';
 import { ProfileOptionSelectControlled } from '@/components/profile-option-select';
 import { personnelControl, personnelFormChoices, personnelInput } from '@/lib/personnel-form-contract';
 import type { EmployeeDraftEmergencyContact } from '@/lib/employee-draft-schema';
@@ -182,12 +183,10 @@ export function DraftEmergencyContacts({
                 value={c.homePhone ?? ''} onChange={(e) => patch({ homePhone: e.target.value })} />
             </PersonnelField>
             <PersonnelField fieldId="profile.emergency_contact.priority" mode="draft">
-              <select {...personnelControl('profile.emergency_contact.priority', 'draft')} className={inputCls}
-                value={c.priority || 'other'} onChange={(e) => patch({ priority: e.target.value })}>
-                {personnelFormChoices('profile.emergency_contact.priority').map(({ value, labelKey }) => (
-                  <option key={value} value={value}>{tRoot(labelKey)}</option>
-                ))}
-              </select>
+              {/* 9d152a92 — the 5-choice rule: fewer than 5 priorities stays a plain select. */}
+              <ChoiceSelect {...personnelControl('profile.emergency_contact.priority', 'draft')} className={inputCls}
+                value={c.priority || 'other'} onChange={(next) => patch({ priority: next })}
+                options={personnelFormChoices('profile.emergency_contact.priority').map(({ value, labelKey }) => ({ value, label: tRoot(labelKey) }))} />
             </PersonnelField>
             <div className="sm:col-span-2">
               <PersonnelField fieldId="profile.emergency_contact.address" mode="draft">

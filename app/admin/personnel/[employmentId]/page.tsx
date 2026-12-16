@@ -76,9 +76,10 @@ import { PersonDetailsFields } from '@/components/person-details-fields';
 import { BirthDateFields } from '@/components/birth-date-fields';
 // 35b7af0a group 4 — the EPF Number + EPF Citizenship field group, shared with the same wizard.
 import { EpfRegistrationFields } from '@/components/epf-registration-fields';
-// Direct Superior (dce55aff): the searchable employee picker reuses the shared Combobox — its label
-// carries "EMP-0008 – John Tan" so type-ahead matches Employee ID and name alike.
-import { Combobox } from '@/components/ui/combobox';
+// Direct Superior (dce55aff): the employee picker's label carries "EMP-0008 – John Tan" so type-ahead matches
+// Employee ID and name alike. 9d152a92 — every dropdown on this page whose list can reach 5 choices is a
+// ChoiceSelect (the 5-choice rule); fixed lists under 5 stay plain selects.
+import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
 import { DirectSuperiorChangeForm } from './direct-superior-change-form';
 import { DirectSuperiorPeriods } from './direct-superior-periods';
 import { EpfElection } from '@/components/epf-election';
@@ -618,18 +619,21 @@ export default async function EmployeePage({
   // and name alike. Active employees only (`others` already excludes self + terminated); the current
   // superior is prepended if no longer in that set (e.g. terminated) so the field never shows a raw id.
   const superiorLabel = (code: string | null, name: string) => (code ? `${code} – ${name}` : name);
-  const superiorOptions = others.map((o) => ({ value: o.employmentId, label: superiorLabel(o.employeeCode, o.name) }));
+  // 9d152a92 — ChoiceSelect rows. A current superior who is no longer among the colleagues on offer is kept as
+  // the first row so the picker still shows them; like a legacy row it is not counted toward the 5-choice rule.
+  const superiorOptions: ChoiceSelectOption[] = others.map((o) => ({ value: o.employmentId, label: superiorLabel(o.employeeCode, o.name) }));
   if (currentSuperior && !superiorOptions.some((o) => o.value === currentSuperior.employmentId)) {
     superiorOptions.unshift({
       value: currentSuperior.employmentId,
       label: superiorLabel(currentSuperior.employeeCode, currentSuperior.name),
+      uncounted: true,
     });
   }
   // A past period may name someone who has since left; the period editor still has to show them.
   const periodOptions = [...superiorOptions];
   for (const p of superiorPeriods.periods) {
     if (!periodOptions.some((o) => o.value === p.managerEmploymentId)) {
-      periodOptions.push({ value: p.managerEmploymentId, label: superiorLabel(p.employeeCode, p.name) });
+      periodOptions.push({ value: p.managerEmploymentId, label: superiorLabel(p.employeeCode, p.name), uncounted: true });
     }
   }
   // Movement tab redesign (78853b97): Employment History is a read-model projection over the
@@ -1385,11 +1389,8 @@ export default async function EmployeePage({
       <input type="hidden" name="employmentId" value={emp.employmentId} />
       <input type="hidden" name="tab" value="payroll" data-tab-tracker="" />
       <PersonnelField fieldId="payroll.pay_items.componentname" mode="record">
-        <select {...personnelControl('payroll.pay_items.componentname','record')} className={inputCls}>
-          {componentCatalog.map((c) => (
-            <option key={c.id} value={c.id}>{c.code} — {c.name}</option>
-          ))}
-        </select>
+        <ChoiceSelect {...personnelControl('payroll.pay_items.componentname','record')} className={inputCls}
+          options={componentCatalog.map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))} />
       </PersonnelField>
       <PersonnelField fieldId="payroll.pay_items.amount" mode="record">
         <input {...personnelInput('payroll.pay_items.amount','record')} className={inputCls} />
@@ -1990,12 +1991,10 @@ export default async function EmployeePage({
             </legend>
             <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
               <PersonnelField fieldId="family.family_and_dependents.childreliefcategory" mode="edit">
-                <select {...personnelControl('family.family_and_dependents.childreliefcategory','edit')} defaultValue={d?.childReliefCategory ?? ''} className={inputCls}>
-                  <option value="">{t('family.childReliefCategoryUnset')}</option>
-                  {CHILD_RELIEF_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>{t(`family.childReliefCat_${c}`)}</option>
-                  ))}
-                </select>
+                {/* 9d152a92 — five categories, so under the 5-choice rule this opens with a search box. */}
+                <ChoiceSelect {...personnelControl('family.family_and_dependents.childreliefcategory','edit')} defaultValue={d?.childReliefCategory ?? ''} className={inputCls}
+                  blank={t('family.childReliefCategoryUnset')}
+                  options={CHILD_RELIEF_CATEGORIES.map((c) => ({ value: c, label: t(`family.childReliefCat_${c}`) }))} />
               </PersonnelField>
               <PersonnelField fieldId="family.family_and_dependents.childreliefpercentage" mode="edit">
                 <select {...personnelControl('family.family_and_dependents.childreliefpercentage','edit')}
@@ -2257,12 +2256,13 @@ export default async function EmployeePage({
   // index). Rows arrive pre-sorted from the service: most recent graduation first, in-progress last.
   const qualificationLevelLabels = new Map(profileOptions.qualificationLevel.map((o) => [o.value, o.label]));
   const qualificationLabelOf = (v: string) => qualificationLevelLabels.get(v) ?? v;
-  const qualificationOptions = profileOptions.qualificationLevel.map((o) => ({ value: o.value, label: o.label }));
-  const qualificationOptionsFor = (q: QualificationRow | null) =>
+  const qualificationOptions: ChoiceSelectOption[] = profileOptions.qualificationLevel.map((o) => ({ value: o.value, label: o.label }));
+  const qualificationOptionsFor = (q: QualificationRow | null): ChoiceSelectOption[] =>
     q && !qualificationOptions.some((o) => o.value === q.qualification)
       ? [
           ...qualificationOptions,
-          { value: q.qualification, label: `${q.qualification} ${t('optionLegacySuffix')}` },
+          // 9d152a92 — the stored off-catalog level keeps its place at the end and is not counted.
+          { value: q.qualification, label: `${q.qualification} ${t('optionLegacySuffix')}`, uncounted: true },
         ]
       : qualificationOptions;
 
@@ -2273,12 +2273,9 @@ export default async function EmployeePage({
   const qualificationFields = (q: QualificationRow | null) => (
     <>
       <PersonnelField fieldId="qualification.academic_and_professional_qualifications.level" mode="record">
-        <select {...personnelControl('qualification.academic_and_professional_qualifications.level','record')} defaultValue={q?.qualification ?? ''} className={inputCls}>
-          <option value="">{t('qualification.levelPlaceholder')}</option>
-          {qualificationOptionsFor(q).map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
+        <ChoiceSelect {...personnelControl('qualification.academic_and_professional_qualifications.level','record')} defaultValue={q?.qualification ?? ''} className={inputCls}
+          blank={t('qualification.levelPlaceholder')}
+          options={qualificationOptionsFor(q)} />
       </PersonnelField>
       <PersonnelField fieldId="qualification.academic_and_professional_qualifications.institute" mode="edit">
         <input {...personnelInput('qualification.academic_and_professional_qualifications.institute','edit')} defaultValue={q?.institute ?? ''} className={inputCls} />
@@ -4326,46 +4323,26 @@ export default async function EmployeePage({
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <PersonnelField fieldId="employment.organisation_assignment.departmentname" mode="record">
-              <select {...personnelControl('employment.organisation_assignment.departmentname','record')} defaultValue=""  className={inputCls}>
-                <option value="">{t('employmentInfo.positionNone')}</option>
-                {organisationChoiceLabels(orgDepartments).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.displayLabel}
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect {...personnelControl('employment.organisation_assignment.departmentname','record')} defaultValue="" className={inputCls}
+                blank={t('employmentInfo.positionNone')}
+                options={organisationChoiceLabels(orgDepartments).map((d) => ({ value: d.id, label: d.displayLabel }))} />
             </PersonnelField>
             <DerivedOrganisationControl companyId={pendingCompany.id} asOf={emp.hiredOn??today}>
             <PersonnelField fieldId="employment.organisation_assignment.businessunitname" mode="edit">
-              <select {...personnelControl('employment.organisation_assignment.businessunitname','edit')} defaultValue="" className={inputCls}>
-                <option value="">{t('employmentInfo.positionNone')}</option>
-                {organisationChoiceLabels(orgBusinessUnits).map((bu) => (
-                  <option key={bu.id} value={bu.id}>
-                    {bu.displayLabel}
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect {...personnelControl('employment.organisation_assignment.businessunitname','edit')} defaultValue="" className={inputCls}
+                blank={t('employmentInfo.positionNone')}
+                options={organisationChoiceLabels(orgBusinessUnits).map((bu) => ({ value: bu.id, label: bu.displayLabel }))} />
             </PersonnelField>
             </DerivedOrganisationControl>
             <PersonnelField fieldId="employment.organisation_assignment.positionname" mode="edit">
-              <select {...personnelControl('employment.organisation_assignment.positionname','edit')} defaultValue="" className={inputCls}>
-                <option value="">{t('employmentInfo.positionNone')}</option>
-                {organisationChoiceLabels(orgPositions).map((pos) => (
-                  <option key={pos.id} value={pos.id}>
-                    {pos.displayLabel}
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect {...personnelControl('employment.organisation_assignment.positionname','edit')} defaultValue="" className={inputCls}
+                blank={t('employmentInfo.positionNone')}
+                options={organisationChoiceLabels(orgPositions).map((pos) => ({ value: pos.id, label: pos.displayLabel }))} />
             </PersonnelField>
             <PersonnelField fieldId="attendance.work_location_and_shift_arrangement.locationid" mode="record">
-              <select {...personnelControl("attendance.work_location_and_shift_arrangement.locationid", 'record')}  defaultValue="" className={inputCls}>
-                <option value="">{t('locationNone')}</option>
-                {orgLocations.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name} ({l.code})
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect {...personnelControl("attendance.work_location_and_shift_arrangement.locationid", 'record')} defaultValue="" className={inputCls}
+                blank={t('locationNone')}
+                options={orgLocations.map((l) => ({ value: l.id, label: `${l.name} (${l.code})` }))} />
             </PersonnelField>
           </div>
           <div className="flex items-center gap-3">
@@ -4382,13 +4359,8 @@ export default async function EmployeePage({
         <form method="get" className="space-y-2 border-b border-border p-4">
           <input type="hidden" name="tab" value={tab ?? ''} />
           <PersonnelField fieldId="employment.organisation_assignment.companyname" mode="record">
-            <select {...personnelControl("employment.organisation_assignment.companyname", 'record')}  defaultValue={emp.companyId} className={inputCls}>
-              {managedCompanies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <ChoiceSelect {...personnelControl("employment.organisation_assignment.companyname", 'record')} defaultValue={emp.companyId} className={inputCls}
+              options={managedCompanies.map((c) => ({ value: c.id, label: c.name }))} />
           </PersonnelField>
           <div className="flex items-center gap-3">
             <button className={btnGhost}>{t('employmentInfo.companyChangeContinue')}</button>
@@ -4762,14 +4734,13 @@ export default async function EmployeePage({
               current: t('directSuperiorCurrent'), none: t('directSuperiorNone') }}>
             <div className="sm:col-span-2">
               <PersonnelField fieldId="employment.direct_superior_and_history.superioremploymentid" mode="record">
-                <Combobox {...personnelControl("employment.direct_superior_and_history.superioremploymentid", 'record')}
-
-                  value={currentSuperior?.employmentId ?? ''}
+                {/* 9d152a92 — the 5-choice rule: a search box from 5 colleagues, the plain select below that. */}
+                <ChoiceSelect {...personnelControl("employment.direct_superior_and_history.superioremploymentid", 'record')}
+                  defaultValue={currentSuperior?.employmentId ?? ''}
+                  blank={t('directSuperiorNone')}
                   options={superiorOptions}
-                  placeholder={t('directSuperiorNone')}
                   searchPlaceholder={t('directSuperiorSearch')}
                   noResultsLabel={t('directSuperiorNoResults')}
-                  legacySuffix=""
                 />
               </PersonnelField>
             </div>
@@ -4843,13 +4814,8 @@ export default async function EmployeePage({
           >
             <input type="hidden" name="employmentId" value={emp.employmentId} />
             <PersonnelField fieldId="employment.approval_delegations.delegateemploymentid" mode="record">
-              <select {...personnelControl("employment.approval_delegations.delegateemploymentid", 'record')}   className={inputCls}>
-                {others.map((o) => (
-                  <option key={o.employmentId} value={o.employmentId}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect {...personnelControl("employment.approval_delegations.delegateemploymentid", 'record')} className={inputCls}
+                options={others.map((o) => ({ value: o.employmentId, label: o.name }))} />
             </PersonnelField>
             <PersonnelField fieldId="employment.approval_delegations.validfrom" mode="record">
               <DateField {...personnelControl('employment.approval_delegations.validfrom','record')} defaultValue={today} className={inputCls} label={personnelLabel('employment.approval_delegations.validfrom')} />
@@ -4901,15 +4867,15 @@ export default async function EmployeePage({
       <form action={setEmploymentScheduleGroupAction} data-save-section="schedule" className="grid grid-cols-1 items-end gap-3 p-4 sm:grid-cols-3">
         <input type="hidden" name="employmentId" value={emp.employmentId} />
         <PersonnelField fieldId="attendance.holiday_calendar_and_schedule.schedulegroupname" mode="edit">
-          <select {...personnelControl('attendance.holiday_calendar_and_schedule.schedulegroupname','edit')} defaultValue={scheduleGroupCurrentId ?? ''} className={inputCls}>
-            {/* FIRST and always present. Its value is the empty string, which the writer maps to NULL. */}
-            <option value="">{t('scheduleGroupNone')}</option>
-            {scheduleGroupOptions.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.status === 'active' ? r.name : t('scheduleGroupInactiveOption', { name: r.name })}
-              </option>
-            ))}
-          </select>
+          {/* The "None" row is FIRST and always present. Its value is the empty string, which the writer maps to
+              NULL. 9d152a92 — the 5-choice rule; the current group kept after it was deactivated is not counted. */}
+          <ChoiceSelect {...personnelControl('attendance.holiday_calendar_and_schedule.schedulegroupname','edit')} defaultValue={scheduleGroupCurrentId ?? ''} className={inputCls}
+            blank={t('scheduleGroupNone')}
+            options={scheduleGroupOptions.map((r) => ({
+              value: r.id,
+              label: r.status === 'active' ? r.name : t('scheduleGroupInactiveOption', { name: r.name }),
+              uncounted: r.status !== 'active',
+            }))} />
         </PersonnelField>
         <p className="text-xs text-muted-foreground sm:col-span-3">{t('scheduleGroupHint')}</p>
         {/* EMPTY STATE. Found by rendering the screen: the seeded tenant has NO attendance_rule rows, so

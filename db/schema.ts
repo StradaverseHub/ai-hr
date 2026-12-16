@@ -3884,8 +3884,11 @@ export const bankPaymentExport = pgTable('bank_payment_export', {
   bankProfileId:uuid('bank_profile_id').notNull(),actorUserId:uuid('actor_user_id').notNull().references(()=>appUser.id),
   requestKey:uuid('request_key').notNull(),requestFingerprint:text('request_fingerprint').notNull(),valueDate:date('value_date').notNull(),tapeId:integer('tape_id').notNull(),
   format:text('format').notNull(),sourceDigest:text('source_digest').notNull(),filename:text('filename').notNull(),
-  content:text('content').notNull(),recordCount:integer('record_count').notNull(),totalCents:bigint('total_cents',{mode:'number'}).notNull(),createdAt:createdAt(),
-},t=>[uniqueIndex('bank_payment_export_tape_uq').on(t.tenantId,t.valueDate,t.tapeId),uniqueIndex('bank_payment_export_request_uq').on(t.tenantId,t.actorUserId,t.requestKey),check('bank_payment_export_tape_range',sql`${t.tapeId} between 1 and 999`)]);
+  // Exactly one of content (a text file) or contentBytes with its Excel contentType (9560, board 6b7f4edf).
+  content:text('content'),contentBytes:bytea('content_bytes'),contentType:text('content_type'),
+  recordCount:integer('record_count').notNull(),totalCents:bigint('total_cents',{mode:'number'}).notNull(),createdAt:createdAt(),
+},t=>[uniqueIndex('bank_payment_export_tape_uq').on(t.tenantId,t.valueDate,t.tapeId),uniqueIndex('bank_payment_export_request_uq').on(t.tenantId,t.actorUserId,t.requestKey),check('bank_payment_export_tape_range',sql`${t.tapeId} between 1 and 999`),
+  check('bank_payment_export_content_one',sql`(${t.content} is not null and ${t.contentBytes} is null and ${t.contentType} is null) or (${t.content} is null and ${t.contentBytes} is not null and octet_length(${t.contentBytes})>0 and ${t.contentType} is not null and ${t.contentType} in ('application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))`)]);
 
 // Per-authority statutory payment configuration (R46 orgbank 84719377). company_statutory_my is one flat
 // row per company holding the employer REFERENCE NUMBERS; it cannot hold per-authority payment routing.
@@ -5039,7 +5042,11 @@ export type PayRule =
   // pct% of basic, or (61bf109d) pct% of another pay item named by `componentCode`. Legacy stored rows are
   // `{base:'basic'}` with no componentCode and parse unchanged.
   | { kind: 'percent_of'; base: 'basic' | 'component'; pct: number; componentCode?: string }
-  | { kind: 'per_day'; rate: number } //                    rate × days_worked (component MUST have prorates=false)
+  | { kind: 'per_day'; rate: number; rateSource?: 'fixed' } // rate × days_worked (component MUST have prorates=false)
+  // 7fbcc1e0 — the day rate is the EMPLOYEE'S own Daily Rate (compensation.rate_amount, pay_mode 'daily') in force on
+  // the transaction's Effective Date, so the rule stores no rate. One-off Individual Transactions only: the kernel
+  // refuses it as a recurring or batch item (PayRuleOneOffOnlyError). An absent rateSource reads as 'fixed'.
+  | { kind: 'per_day'; rateSource: 'employee_daily_rate'; rate?: undefined }
   | { kind: 'per_hour'; rate: number; onlyPullHoursWithinShiftSchedule?: boolean } // rate × attendance hours (component MUST have prorates=false)
   | { kind: 'flat_capped'; value: number; cap: number } //  min(value, cap)
   | { kind: 'qty_rate'; qty: number; rate: number } //      61bf109d — a quantity multiplied by a rate

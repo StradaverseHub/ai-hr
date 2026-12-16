@@ -8788,6 +8788,13 @@
       "breakpoints": true
     },
     {
+      "idx": 12960,
+      "version": "7",
+      "when": 1795495009560,
+      "tag": "9560_bank_payment_export_bytes",
+      "breakpoints": true
+    },
+    {
       "idx": 12980,
       "version": "7",
       "when": 1795495009580,
