@@ -2223,6 +2223,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(new Set(addedFunctions).size).toBe(addedFunctions.length);
   addedFunctions.sort();
   const beforeFunctions=new Set(beforePerformancePrivileges.functions.map(row=>row.fn));
+  // 9690 (board a1412a3d) deliberately drops the four-argument Employee ID claim and re-creates it with the optional
+  // same-person argument (listed in approvedFunctions with the same grant). The one reviewed removal: it was there before,
+  // it is gone after, and the terminal comparison below leaves it out of the before side.
+  const droppedFunctions=['app.employee_code_claim(uuid,text,uuid,uuid)'];
+  for(const fn of droppedFunctions){
+   expect(beforeFunctions.has(fn),fn).toBe(true);
+   expect(afterPerformancePrivileges.functions.some(row=>row.fn===fn),fn).toBe(false);
+  }
+  expect(afterPerformancePrivileges.functions.find(row=>row.fn==='app.employee_code_claim(uuid,text,uuid,uuid,uuid)')?.acl)
+   .toBe(beforePerformancePrivileges.functions.find(row=>row.fn==='app.employee_code_claim(uuid,text,uuid,uuid)')?.acl);
   expect(afterPerformancePrivileges.functions.filter(row=>!beforeFunctions.has(row.fn)).map(row=>row.fn).sort()).toEqual(addedFunctions);
   for(const fn of addedFunctions){
    const [permission]=await storage.client`select has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app_execute,
@@ -4243,7 +4253,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row),
   };
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));
