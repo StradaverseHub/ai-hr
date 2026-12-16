@@ -491,6 +491,8 @@ function parseMovementForm(formData: FormData, mode: 'create' | 'edit' = 'create
     tenderResignationDate: optional('tenderResignationDate'),
     resignationEffectiveDate: optional('resignationEffectiveDate'),
     blacklisted: String(formData.get('blacklisted') ?? 'true') !== 'false',
+    // Board ba3d0460 — the "Save this event as a record only" tick. The service honours it only when nothing differs.
+    recordOnly: formData.get('recordOnly') === '1',
   };
 }
 
@@ -603,7 +605,8 @@ export async function createMovementEventAction(formData: FormData) {
     // kinds are. This is NOT the leave PAYOUT, which the approved plan defers to the final-settlement step.
     // 3ced1040 — `confirmation` used to be named here explicitly and is not any more: it is a comparison
     // kind now, so isComparisonKind covers it. The set is otherwise unchanged.
-    if (movementNeedsEntitlementReprojection(res.behaviourKind)) {
+    // Board ba3d0460 — a record-only event changed nothing, so there is nothing to recompute.
+    if (!('recordOnly' in res && res.recordOnly === true) && movementNeedsEntitlementReprojection(res.behaviourKind)) {
       // The movement's own effective date, NOT today: a promotion effective 1 July keyed in September is
       // recorded as having taken effect on 1 July. It reaches the AUDIT row only — the ledger row keeps
       // the posting date, because re-dating money is a separate decision (see the migration's header).

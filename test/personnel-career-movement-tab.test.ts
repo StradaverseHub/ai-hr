@@ -127,7 +127,9 @@ describe('Personnel — Movement tab / Employment History (78853b97)', () => {
     }
     expect(PAGE.includes("t('movement.detail.beforeChanges')")).toBe(true);
     expect(PAGE.includes("t('movement.detail.afterChanges')")).toBe(true);
-    expect(PAGE.includes("t('movement.detail.firstRecord')")).toBe(true);
+    // Board ba3d0460 — the First Hired detail is one Initial details column; no "First record" filler.
+    expect(PAGE.includes("t('movement.detail.initialDetails')")).toBe(true);
+    expect(PAGE.includes("t('movement.detail.firstRecord')")).toBe(false);
   });
 
   // 08913328 — the New Event screen is now a Current / After comparison for the change kinds.
