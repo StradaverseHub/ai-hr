@@ -74,8 +74,18 @@ export type ResolvedPolicy = {
    *  never change what 'up' / 'down' / 'none' produce. */
   roundingThreshold?: number | null;
   /** 8fec719e — the CUSTOM ROUNDING TABLE, read ONLY by the 'custom' method. null/absent ⇒ nothing to
-   *  apply, so 'custom' with no table is byte-identical to No Rounding. See `applyRoundingBands`. */
+   *  apply, so 'custom' with no table is byte-identical to No Rounding. See `applyRoundingBands`.
+   *
+   *  a76bbe93 — the three `rounding*` fields above are the EARNED TO DATE rule: they round only what an
+   *  earned (accrual) method credits and shows. See `creditRoundingFor` (core/leave.ts). */
   roundingBands?: RoundingBand[] | null;
+  /** a76bbe93 — the leave type's ENTITLEMENT rounding rule (`leave_type.entitlement_rounding_*`), resolved by
+   *  the same filters as the three fields above. It rounds the Entitlement shown after proration and, for a
+   *  type whose leave is given up front (any method that is not earned), the days credited and the Earned to
+   *  Date figure shown for them. Never read for an earned method's accrual. See `creditRoundingFor`. */
+  entitlementRoundingMethod?: LeaveRoundingMethod;
+  entitlementRoundingThreshold?: number | null;
+  entitlementRoundingBands?: RoundingBand[] | null;
 };
 
 /**
@@ -789,6 +799,12 @@ export type LeaveTypeRules = {
   /** 8fec719e (migration 0358) — the thirteenth column: the custom rounding table. jsonb, so it arrives as
    *  a parsed value of unknown shape and is validated at the boundary rather than trusted. */
   roundingBands?: unknown;
+  /** a76bbe93 (migration 9640) — the Entitlement rounding trio (845903a3, migration 0475), now an engine rule
+   *  for up-front types: it rides `leaveTypeRuleColumns` so the granting engines and the projection kernel
+   *  read it identically. Deliberately NOT part of `hasAnyLeaveTypeRule` (see the note there). */
+  entitlementRoundingMethod?: string | null;
+  entitlementRoundingThreshold?: string | number | null;
+  entitlementRoundingBands?: unknown;
   maxBalanceDays?: string | number | null;
 };
 
@@ -824,6 +840,13 @@ function finiteOrNull(v: string | number | null | undefined): number | null {
  * carry-forward and rounding configuration nobody asked to touch. The marker says "do not grant this
  * type"; it says nothing whatever about which rule set a type resolves through, and it must not be
  * allowed to answer a question it was never asked. test/leave-earning-method-simplified.test.ts pins it.
+ *
+ * a76bbe93 — THE ENTITLEMENT ROUNDING TRIO IS EXCLUDED TOO, although it now rounds up-front credits. Before
+ * a76bbe93 it was display-only, so a type whose only stored rule is its Entitlement rounding resolved as
+ * unruled and kept its template band's carry and balance rules. Counting it here would flip that type to
+ * "ruled" on deploy day and overlay NULL carry / maximum-balance rules over them, which moves balances. A
+ * type saved through the earning form carries an earning method, which engages the overlay on its own; one
+ * still NOT CONFIGURED grants nothing whatever its rounding says.
  */
 export function hasAnyLeaveTypeRule(rules: LeaveTypeRules | null | undefined): boolean {
   if (rules == null) return false;
@@ -965,6 +988,11 @@ export function applyLeaveTypeRules(
     // self-contradictory table resolves to null (no rounding) rather than reaching the engine, so a row
     // that bypassed the write-time validator can never round a balance by an unresolvable rule.
     roundingBands: isWellFormedRoundingBands(r.roundingBands) ? r.roundingBands : null,
+    // a76bbe93 — the Entitlement rounding rule, through the SAME three filters, so the up-front engines can
+    // only ever act on a rule the display already acted on.
+    entitlementRoundingMethod: isEngineRoundingMethod(r.entitlementRoundingMethod) ? r.entitlementRoundingMethod : undefined,
+    entitlementRoundingThreshold: finiteOrNull(r.entitlementRoundingThreshold),
+    entitlementRoundingBands: isWellFormedRoundingBands(r.entitlementRoundingBands) ? r.entitlementRoundingBands : null,
   };
 }
 

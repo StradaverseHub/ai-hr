@@ -10,6 +10,7 @@ import { tenantMutation } from '../db/tenant-mutation';
 import { and, desc, eq, getTableName, inArray, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { inTenantTransaction } from './tenant-transaction';
 import { lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { lockAccessConfigurationWriteTx } from './access-configuration-lock';
 import { actorOf, appendEvent } from '../db/events';
@@ -3622,6 +3623,8 @@ export async function updateLeaveType(
      *  service's `leave-type.updated` event; like every edit of the type, it moves the type's rule version. */
     aiSensitive?: boolean;
   },
+  /** 3ac01b97 — the tab's one Save runs every changed card in ONE transaction; it hands that transaction in. */
+  existingTx?: Tx,
 ) {
   const name = cleanName(p.name, 'Leave-type name');
   // r301 (83511d3b) — Cancel Approved Leave: its OWN tri-state, one marker for the whole card.
@@ -4068,7 +4071,7 @@ export async function updateLeaveType(
     ? { overrideRules: nextOverrideRules && nextOverrideRules.length > 0 ? nextOverrideRules : null }
     : {};
 
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
     // Participating leave commands hold the shared side; busy configuration requires fresh review.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -4661,14 +4664,15 @@ export async function setLeaveTypeRules(
      *  tests for null, not for emptiness). */
     roundingBands?: RoundingBand[] | null;
     /**
-     * 845903a3 (r313) — THE SECOND ROUNDING RULE, applied only to the DISPLAYED Entitlement figure after
+     * 845903a3 (r313) — THE SECOND ROUNDING RULE, applied to the DISPLAYED Entitlement figure after
      * proration. Same three shapes, same validation, same normalisation as the trio above, because
      * applyRounding takes its configuration as arguments and cannot tell the two apart.
      *
-     * ⚠️ It never reaches a ledger write. The accrual trio above is read by the granting engines AND the
-     * projection kernel through `leaveTypeRuleColumns`; these three are deliberately outside that map, so
-     * storing one cannot move a day count. That is the reporter's requirement stated as a constraint:
-     * EARNED TO DATE MUST NOT CHANGE.
+     * a76bbe93 (migration 9640) — it is now the ONE rounding rule an administrator edits. Besides the
+     * displayed Entitlement it rounds the days credited for leave given up front (hire grant, year-open,
+     * projection kernel), so it rides `leaveTypeRuleColumns`. It still never touches an earned (accrual)
+     * type's Earned to Date, which keeps the trio above; that trio is no longer edited by any screen, and
+     * a save that does not post `roundingMethodRendered` leaves it exactly as stored.
      */
     entitlementRoundingMethod?: 'custom' | null;
     entitlementRoundingThreshold?: number | null;
@@ -4682,6 +4686,8 @@ export async function setLeaveTypeRules(
      */
     isAnnualLeave?: boolean;
   },
+  /** 3ac01b97 — as `updateLeaveType`: the tab's one Save hands its transaction in. */
+  existingTx?: Tx,
 ) {
   const intIn = (v: number | null | undefined, lo: number, hi: number, label: string) => {
     if (v === null || v === undefined) return v;
@@ -4870,7 +4876,7 @@ export async function setLeaveTypeRules(
   if (clearsUnconfigured) set.accrualUnconfigured = null;
   if (Object.keys(set).length === 0 && p.isAnnualLeave === undefined) return { unconfiguredCleared: false };
 
-  return withTenant(ctx, async (tx) => {
+  return inTenantTransaction(ctx, existingTx, async (tx) => {
     // Configuration ownership precedes source reads, annual-role/Payroll locks and all mutations.
     // Participating leave commands hold the shared side; busy configuration requires fresh review.
     await lockLeaveDependencyConfigurationTx(tx, ctx.tenantId);
@@ -4901,6 +4907,11 @@ export async function setLeaveTypeRules(
         roundingMethod: leaveType.roundingMethod,
         roundingThreshold: leaveType.roundingThreshold,
         roundingBands: leaveType.roundingBands,
+        // a76bbe93 — the Entitlement rounding trio now rounds the days credited for leave given up front, so
+        // its change is a rule change like any other and the audit trail records both sides of it.
+        entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
+        entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
+        entitlementRoundingBands: leaveType.entitlementRoundingBands,
         maxBalanceDays: leaveType.maxBalanceDays,
       })
       .from(leaveType)

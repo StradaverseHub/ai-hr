@@ -12459,9 +12459,7 @@
         "earningMappingHelp": "全额享有（预先发放）在休假周期开始时发放应享假期——对于年假，年中入职的员工仍只获得入职当年剩余月份的部分；病假和住院假无论在哪个月入职都全额发放。按月累积每月累积十二分之一，于您选择的日期入账。按日累积将年度应享假期按日分摊到整个休假年度，然后应用该假期类型的取整规则。按年累积在员工每满一整年服务后，于每个入职周年日入账当年的应享假期——首个入职周年日之前不入账。",
         "earningOptionsLabel": "各获取方式的含义",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the company or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
-        "roundingMethodLabel": "取整方式",
         "roundingNone": "不取整（保留计算所得的数值）",
-        "roundingHelp": "在额度计算完成之后作为最后一步应用——获取规则本身保持不变。入账的是取整后的数值，因此它会体现在休假余额、年初至今额度、额度计算明细和累计流程中。可按休假类型分别设置。",
         "carryPolicyLabel": "结转政策",
         "carryNone": "无（不结转）",
         "carryNoneDormant": "结转已关闭，因此不会有任何天数结转至下一个假期年度。此前设定的 {days} 天上限仍被保留但处于休眠状态——它不影响任何余额，若重新开启结转将再次生效。",
@@ -12499,6 +12497,10 @@
         "accrualDayLabel": "Day of month",
         "accrualDayHelp": "Leave is credited on this day of each month. In a month shorter than the day you pick, it is credited on that month's last day — so 31 credits on 28 February, and on 29 February in a leap year. No month is ever skipped.",
         "dailyRoundingWarning": "Daily Accrual applies your rounding rule to the running total, not to each day's slice, so a rule that rounds a decimal upward will credit a whole day from the employee's very first day. No rounding is the recommended pairing with Daily Accrual.",
+        "earnedToDateRoundingLine": "“至今累计”保留自己的取整规则：{rule}",
+        "earnedToDateRoundingUp": "始终向上取整到下一个整天",
+        "earnedToDateRoundingDown": "始终向下取整到上一个整天",
+        "earnedToDateRoundingNearestHalf": "取整到最接近的半天",
         "annualLeaveSwitchLabel": "这是我们的年假",
         "annualLeaveSwitchOnHelp": "累积计提适用于此假期类型。只能有一个启用的假期类型作为您的年假。",
         "annualLeaveSwitchOffHelp": "如果这是您的年假，请开启此项。累积计提仅适用于年假，且只能有一个启用的假期类型作为您的年假。",
@@ -12509,7 +12511,7 @@
         "earningEntitlementBasedNote": "{type}按额度发放。只有年假可以通过累积计提获得。",
         "earningStrandedNote": "{type}仍设置为通过累积计提获得天数，但累积计提仅适用于年假，因此任何运行都不会为其增加天数。保存时该设置将保持原样。如需修正，请将累积方式改为{none}。",
         "entitlementRoundingMethodLabel": "额度取整",
-        "entitlementRoundingHelp": "在按比例折算后应用于“额度”列，适用于在休假年度中途入职的员工。不影响“至今累计”，后者保留上方自己的取整规则。"
+        "entitlementRoundingHelp": "在按比例折算后应用于为休假年度中途入职员工显示的额度，以及预先发放的休假（全额享有）所入账的天数。不会改变按月、按日或按年累积的“至今累计”取整方式。"
       },
       "conditionStep": {
         "criteria": "资格条件",
@@ -12857,8 +12859,6 @@
       "bandAddPlus": "+",
       "payrollPerTypeTitle": "按假期类型的薪资影响",
       "typeMasterConfigHint": "在“额度”选项卡中编辑假期类型的完整配置。",
-      "reasonLabel": "变更原因（可选）",
-      "reasonPlaceholder": "为何要进行此变更？",
       "essView": {
         "sectionTitle": "员工假期视图配置",
         "help": "选择员工在「我的资料 → 假期」中针对此假期类型可以看到的假期余额摘要行，并在同一处说明每一行：勾选某项后，其「说明」与「公式说明」输入框会出现在旁边——员工将鼠标悬停在该项的信息图标上时即可看到这些文字。未勾选的项目仅在自助服务中隐藏；人力资源始终可以看到全部内容。说明只改变措辞，绝不改变任何假期数字。措辞取自您配置的第一个假期类型，因此只需撰写一次；如果此假期类型需要不同的措辞，可在此修改，未按「保存」前不会存储任何内容。",
@@ -12910,11 +12910,7 @@
           "grey": "灰色"
         }
       },
-      "leaveUnitLabel": "请假单位",
-      "leaveUnitDay": "天",
-      "leaveUnitHour": "小时",
       "leaveUnitSectionTitle": "请假单位",
-      "leaveUnitHelp": "此请假类型以整天还是小时管理和申请。仅作标签用途——不影响额度、累积、审批流程或薪资。",
       "gradeColCode": "代码",
       "gradeColName": "职级名称",
       "gradeColRank": "排序",
@@ -12931,7 +12927,7 @@
         "sectionTitle": "员工可见性",
         "employeeCanApply": "员工可申请",
         "statutoryLocked": "这是法定假期——员工必须始终能够申请。",
-        "help": "勾选后，此假期类型会出现在员工的“申请休假”页面，员工可以在那里看到并申请。取消勾选后，该类型不会出现，员工也无法申请。若还要将此假期类型从员工的休假页签中隐藏，请使用下方的“员工标签页位置”。"
+        "help": "勾选后，此假期类型会出现在员工的“申请休假”页面，员工可以在那里看到并申请。取消勾选后，该类型不会出现，员工也无法申请。若还要将此假期类型从员工的休假页签中隐藏，请使用本页签底部“更多设置”中的“员工标签页位置”。"
       },
       "placement": {
         "sectionTitle": "员工标签页位置",
@@ -15465,11 +15461,28 @@
         "identity": "此休假类型的名称及其行为方式。",
         "eligibility": "谁可以申请此类休假。留空表示不限。",
         "entitlement": "多少天，以及谁适用哪张额度表。",
-        "application": "此类休假的申请必须满足的条件。每张卡片单独保存。",
+        "application": "此类休假的申请必须满足的条件。“保存”会一并保存此标签页上所有已更改的卡片。",
         "approvers": "谁审批此假期类型的申请：第一条符合员工和申请天数的规则决定所用的审批模板。模板在“审批链”页面创建。"
+      },
+      "moreSettings": {
+        "title": "更多设置",
+        "hint": "此假期类型在员工休假页签中的位置、员工在假期摘要中看到的内容，以及是否向 AI 透露此类型的名称。"
       },
       "entitlementStep": {
         "schemeExplainer": "资格（“谁有资格”标签）决定员工能否休这种假。当存在多张额度表时，福利方案决定员工获得“哪一张”额度表；没有方案涵盖的员工，则获得此处指定的默认额度表。"
+      },
+      "saveBar": {
+        "label": "保存此标签页",
+        "changed": "{count, plural, other {已更改 # 张卡片}}",
+        "saving": "正在保存…",
+        "saved": "已保存",
+        "failed": "此标签页上的内容均未保存。请修正标出的卡片，然后再次点击“保存”。",
+        "cardInvalid": "此卡片中有字段为空或超出范围。",
+        "otherTabs": "请先保存——以下标签页有未保存的更改：",
+        "otherTabsHelp": "在您离开此休假类型之前，这些更改会一直保留。",
+        "invalid": "未保存任何内容。请重新加载页面后重试。",
+        "notFound": "此休假类型已不存在。未保存任何内容。",
+        "unexpected": "由于意外问题，无法保存。未保存任何内容。请重试。"
       }
     },
     "leaveConfigBalanceHealth": {

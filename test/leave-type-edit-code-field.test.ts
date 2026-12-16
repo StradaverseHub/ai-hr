@@ -41,7 +41,9 @@ describe('Edit Leave Code (37a49524) — read-only display in the edit form', ()
     // The identity edit sub-form is keyed by the `identity` marker input.
     const formStart = panelSrc.indexOf('name="identity"');
     expect(formStart).toBeGreaterThan(-1);
-    const formEnd = panelSrc.indexOf('</form>', formStart);
+    // 3ac01b97 — the identity form is a card of tab 1's one Save (<TabCardForm>, rendering the same <form>).
+    const formEnd = panelSrc.indexOf('</TabCardForm>', formStart);
+    expect(formEnd).toBeGreaterThan(formStart);
     const identityForm = panelSrc.slice(formStart, formEnd);
 
     // A Code field, bound to the passed `code`, labelled with the existing codeLabel key, marked read-only.

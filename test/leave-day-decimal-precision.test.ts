@@ -271,8 +271,9 @@ describe('4a1abc4a · rounding bands are TWO decimals now, and From is derived',
         .map((f) => read(f))
         .join('\n'),
     );
-    // Still a <select> over the two LeaveRoundingMethod members, not a number box.
-    expect(panel).toMatch(/name="roundingMethod"/);
+    // Still a <select> over the two LeaveRoundingMethod members, not a number box. a76bbe93: the one
+    // rounding setting on the screen is the Entitlement rounding; the Rounding method left the form.
+    expect(panel).toMatch(/name="entitlementRoundingMethod"/);
     expect(panel).toMatch(/<option value="none">/);
     expect(panel).toMatch(/<option value="custom">/);
     // …and the enum VALUE is never handed to the day formatter. The regexes anchor on the opening paren so
@@ -281,6 +282,7 @@ describe('4a1abc4a · rounding bands are TWO decimals now, and From is derived',
     expect(panel, 'the rounding method is a choice, not a figure').not.toMatch(
       /format(Days|DayInput)\(\s*rounding\s*[,)]/,
     );
+    expect(panel, 'nor is the Entitlement rounding choice').not.toMatch(/format(Days|DayInput)\(\s*entRounding\s*[,)]/);
     expect(panel).not.toMatch(/format(Days|DayInput)\(\s*roundingMethod/);
     expect(panel).not.toMatch(/roundingMethod[^\n]*toFixed/);
   });

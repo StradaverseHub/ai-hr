@@ -64,13 +64,14 @@ describe('27136ea6 · c979aa8b · a6fe37fc · the active tab is visually disting
     expect(def).toContain('font-semibold');
   });
 
-  it('exactly one section renders at a time — each tab gates its own card', () => {
+  it('exactly one section shows at a time — each tab gates its own card', () => {
     for (const key of TAB_KEYS) {
-      expect(
-        panelSrc.includes(`{activeTab === '${key}' && (`),
-        `section for '${key}' gated by activeTab`,
-      ).toBe(true);
+      // 3ac01b97 — a tab the administrator left stays drawn (its unsaved changes are kept) but hidden: only the
+      // active tab is ever visible.
+      expect(panelSrc.includes(`{drawn('${key}') && (`), `section for '${key}' drawn on its own key`).toBe(true);
+      expect(panelSrc.includes(`hidden={activeTab !== '${key}'}`), `section for '${key}' hidden unless active`).toBe(true);
     }
+    expect(panelSrc).toContain('const drawn = (key: TabKey) => key === activeTab || leftTabs.has(key);');
     // The accordion's per-card open flags are gone, and so is the step walk that replaced them —
     // activeTab is the only visibility mechanism now.
     expect(panelSrc.includes('openCards')).toBe(false);

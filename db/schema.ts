@@ -1893,15 +1893,18 @@ export const leaveType = pgTable('leave_type', {
   //     retyping the table, the same containment `rounding_threshold` already has.
   roundingBands: jsonb('rounding_bands'),
   //   entitlementRounding{Method,Threshold,Bands} — 845903a3 (migration 0475): the SECOND rounding
-  //     configuration, applied only to the DISPLAYED Entitlement figure after proration. Identical shape
+  //     configuration, applied to the DISPLAYED Entitlement figure after proration. Identical shape
   //     to the trio above on purpose: applyRounding takes its configuration as arguments, so the same
   //     evaluator and the same checkRoundingBands validator serve both with no change to either.
   //
-  //     ⚠️ DELIBERATELY NOT IN `leaveTypeRuleColumns`. That map exists so the granting engines and the
-  //     projection kernel read the IDENTICAL rule set; a rule one reads and the other does not posts a
-  //     permanent oscillating delta on every reproject (7cd914b1, twice). These three must never reach a
-  //     ledger write — the whole point of the item is that Earned to Date does not move — so the one read
-  //     that renders the figure selects them explicitly instead.
+  //     a76bbe93 (migration 9640) — NOW AN ENGINE RULE TOO, AND THEREFORE IN `leaveTypeRuleColumns`. Leave
+  //     given up front (every method that is not earned) is credited through THIS trio: the hire grant, the
+  //     year-open and the projection kernel's up-front branches, plus the Earned to Date figure shown for such
+  //     a type. The trio above (`rounding_*`) is left as the Earned to Date rule of earned (accrual) types
+  //     only. 9640 copied `rounding_*` into this trio for every up-front type that had none, and refuses to
+  //     apply while a live up-front type stores two different rules, so no balance moved. It rides that map
+  //     because the granting engines and the projection kernel must read the IDENTICAL rule set (7cd914b1).
+  //     `creditRoundingFor` (core/leave.ts) is the one place that picks between the two trios.
   //
   //     NULL method ⇒ no entitlement rounding ⇒ the exact prorated figure is shown. Method AND bands are
   //     both required to round, the same containment the accrual trio has: a table with the method back
