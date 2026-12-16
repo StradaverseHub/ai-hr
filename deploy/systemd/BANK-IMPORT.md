@@ -21,7 +21,10 @@ its separately authorized installation; this document and the service template d
    configured", and different values reject every downloaded template), and the web process's exact
    `AUTH_PROVIDER`, `AUTH_PUBLIC_ORIGIN` and `AUTH_SESSION_KEY` (the worker sends "By Batch Send Invitation"
    account email; without them every invitation fails with "The email service is not available", see
-   [WORKER-ACCOUNT-EMAIL.md](../internal-auth/WORKER-ACCOUNT-EMAIL.md)). Keep owner credentials out of
+   [WORKER-ACCOUNT-EMAIL.md](../internal-auth/WORKER-ACCOUNT-EMAIL.md)), and the web process's exact
+   `AI_CONFIG_SECRET` (agent runs seal and open review envelopes in the worker; without it every agent helper run
+   is refused "unavailable" at its first change step, see
+   [below](#ai_config_secret-in-an-existing-worker-agent-runs)). Keep owner credentials out of
    the web service. The worker uses the owner connection only for queue discovery, coordination and
    terminal operational failure; canonical HR changes always use the app-role connection and the
    submitting actor's database-captured grants, checked against current access on every transaction.
@@ -567,6 +570,69 @@ receipt records the current environment, so the next update needs no `--previous
 running worker's live environment with the current file, so a worker started before the edit refuses ("live worker
 environment differs") and needs separate operator review; the helper never restarts it. `adopt-stopped` does not
 accept the argument.
+
+### AI_CONFIG_SECRET in an existing worker (agent runs)
+
+Agent runs (the per-company agent skills switch, "key 1") seal and open their review envelopes in the worker with the
+vault key derived from `AI_CONFIG_SECRET` (`core/assistant-actions/review-envelope.ts`, `lib/pii/vault.ts`). A worker
+without it fails closed: nothing is saved and every agent helper run is refused "unavailable" at its first change step
+(staging, 16 December 2026). It must be the web process's exact value; any other value opens nothing the web sealed.
+Changing the value itself breaks stored AI keys ([DEPLOY.md](../DEPLOY.md)), so this only copies it.
+
+A first install copies it from the web environment. An existing worker gets it through the reviewed-key flow
+([above](#a-reviewed-key-added-after-the-last-activation---previous-worker-env-sha256)):
+
+1. **Order.** The helper that will next read the file must already carry the key in `ENV_KEYS`, or it refuses the
+   edited file ("unreviewed key"). On staging that is the installed signed upgrade helper: the owner reinstalls the helper
+   and its sudoers rule from a source with this change *before* root edits the file. Production has no installed helper;
+   each release uploads its own, so the next production update must use a candidate with this change. The release that
+   is live when you edit the file was built before it: its `production-rollback` refuses until the backup is restored.
+   Staging edits go through a config-only lease ([shared staging queue](../../docs/STAGING-RELEASE-QUEUE.md));
+   production needs the owner's explicit go-ahead and a note in the private release record.
+2. **Back up and read the digests** on the host running `aihr-bank-import.service`:
+   ```bash
+   sudo install -m 0600 -o root -g root /etc/aihr/import-worker.env /etc/aihr/import-worker.env.before-ai-config-secret-$(date +%Y%m%d)
+   sudo sha256sum /etc/aihr/import-worker.env
+   sudo cat "$(systemctl show aihr-bank-import.service -p WorkingDirectory --value)/worker-install-v2.json"
+   ```
+   The digest must equal the receipt's `selectedEnvironmentSha256`; otherwise an earlier edit is pending: stop and review.
+3. **Copy the value** with the installer's parser, printing nothing. Pass the web environment file: production
+   `/etc/aihr/runtime.env` (confirm with `systemctl show aihr -p EnvironmentFiles`), staging `/opt/ai-hr/.env.production`.
+   When the running web process carries the key in its environment, the copy must equal it.
+   ```bash
+   sudo /usr/bin/python3 -I - /etc/aihr/runtime.env <<'PY'
+   import json, os, re, subprocess, sys
+   web, target = sys.argv[1], '/etc/aihr/import-worker.env'
+   show = lambda unit, prop: subprocess.run(['/usr/bin/systemctl', 'show', unit, '-p', prop, '--value'], capture_output=True, text=True, check=True).stdout.strip()
+   node = open('/proc/' + show('aihr-bank-import', 'MainPID') + '/cmdline', 'rb').read().split(b'\0')[0].decode()
+   code = "const fs=require('node:fs'),{parseEnv}=require('node:util');const e=parseEnv(fs.readFileSync(0,'utf8'));console.log(JSON.stringify(e.AI_CONFIG_SECRET??null));"
+   with open(web, 'rb') as f: value = json.loads(subprocess.run([node, '-e', code], input=f.read(), capture_output=True, check=True).stdout)
+   live = dict(i.split(b'=', 1) for i in open('/proc/' + show('aihr', 'MainPID') + '/environ', 'rb').read().split(b'\0') if b'=' in i)
+   if not isinstance(value, str) or len(value) < 16: sys.exit('web AI_CONFIG_SECRET is missing or short (values withheld)')
+   if b'AI_CONFIG_SECRET' in live and live[b'AI_CONFIG_SECRET'] != value.encode(): sys.exit('web file differs from the running web (values withheld)')
+   if set(value) & set('"\'\\$`') or any(ord(c) < 32 or ord(c) == 127 for c in value) or json.dumps(value) != '"' + value + '"':
+       sys.exit('AI_CONFIG_SECRET has characters the worker file cannot carry (values withheld)')
+   current = open(target, encoding='utf-8').read()
+   if re.search('^AI_CONFIG_SECRET=', current, re.M): sys.exit('worker environment already has AI_CONFIG_SECRET; review it')
+   if current and not current.endswith('\n'): sys.exit('worker environment does not end with a newline; review it')
+   temporary = target + '.new'
+   fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+   with os.fdopen(fd, 'w', encoding='utf-8') as f: f.write(current + 'AI_CONFIG_SECRET=' + json.dumps(value) + '\n'); f.flush(); os.fsync(f.fileno())
+   os.chown(temporary, 0, 0); os.rename(temporary, target)
+   print('added AI_CONFIG_SECRET (value withheld)')
+   PY
+   sudo sha256sum /etc/aihr/import-worker.env
+   ```
+   The line is appended, so removing it restores the backup's exact bytes.
+4. **Restart the worker** so it loads the file (a graceful SIGTERM: current units finish first, up to the unit's 5
+   minutes), then check the live worker carries the web's exact value (by digest, never printed) and serves every kind
+   (`scripts/check-import-worker.ts`, or the release's `verify-live.sh` worker checks on production).
+5. **Next update.** Pass the receipt value from step 2 as `--previous-worker-env-sha256` to the drain and activate (and,
+   if used, rollback) of the next worker update. The new receipt then records the current file.
+
+**Rollback:** restore the backup (`sudo install -m 0600 -o root -g root <backup> /etc/aihr/import-worker.env`), check its
+digest equals the receipt's, and restart the worker. Agent runs are refused "unavailable" again; nothing else changes.
+Keep the backup privately until the next update has activated with the new receipt, then remove it.
 
 ### Adopting a cleanly stopped worker without a managed receipt (`adopt-stopped`)
 
