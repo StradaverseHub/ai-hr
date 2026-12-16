@@ -1,0 +1,122 @@
+{
+ "app/admin/personnel/[employmentId]/movement-export/route.ts": {
+  "sites": 1,
+  "routed": false,
+  "reason": "typeByCode maps MOVEMENT EVENT TYPE codes to their labels; no Employee ID is looked up."
+ },
+ "app/admin/personnel/[employmentId]/page.tsx": {
+  "sites": 1,
+  "routed": false,
+  "reason": "movementTypeByCode maps MOVEMENT EVENT TYPE codes to their labels; the page is opened by employment id, never by Employee ID."
+ },
+ "core/attendance-card-import.ts": {
+  "sites": 1,
+  "routed": true,
+  "reason": "Routed: the card goes on the newest period an Employee ID names (chooseEmployeeCodePeriod, undated); two people on one folded key stay ambiguousEmployee."
+ },
+ "core/back-pay.ts": {
+  "sites": 1,
+  "routed": false,
+  "reason": "ruleByCode maps PAY COMPONENT codes to their pay rules; no Employee ID is looked up."
+ },
+ "core/cost-allocation-import.ts": {
+  "sites": 2,
+  "routed": true,
+  "reason": "Routed: the employment proven in the row's company on its effective date, then chooseEmployeeCodePeriod on that date; the second site compares new-employee rows inside the same file (no stored employment)."
+ },
+ "core/import-sections.ts": {
+  "sites": 3,
+  "routed": true,
+  "reason": "Routed: section subjects and bank subjects resolve through EmployeeCodeIndex.resolveOne / choosePeriodRowsTx (newest period, undated section rows)."
+ },
+ "core/information-correction-import.ts": {
+  "sites": 2,
+  "routed": true,
+  "reason": "Routed: the two candidate readers return every period with its facts; periodMeant picks the one in force on the row's Effective Date."
+ },
+ "core/information-correction.ts": {
+  "sites": 1,
+  "routed": false,
+  "reason": "Destination-company duplicate check for a Company correction: it only refuses, and since a1412a3d it ignores the same person's own earlier period (one person per Employee ID)."
+ },
+ "core/leave-bf-import.ts": {
+  "sites": 1,
+  "routed": true,
+  "reason": "Routed: the employee index is an EmployeeCodeIndex resolved as of 1 January of the B/F year; typeByCode is LEAVE TYPE codes."
+ },
+ "core/leave-history-import.ts": {
+  "sites": 1,
+  "routed": true,
+  "reason": "Routed: the employee index is an EmployeeCodeIndex resolved on the leave start date; typeByCode is LEAVE TYPE codes."
+ },
+ "core/leave-import.ts": {
+  "sites": 2,
+  "routed": true,
+  "reason": "Routed: Employee ID matches resolve through chooseEmployeeCodePeriod on the leave date; email and IC matches still refuse more than one row; typeByCode is LEAVE TYPE codes."
+ },
+ "core/movement-import.ts": {
+  "sites": 1,
+  "routed": true,
+  "reason": "Routed: subjectTx reads every period of the Employee ID with its facts and requires one period for all the file's dates for that employee."
+ },
+ "core/pay-components.ts": {
+  "sites": 3,
+  "routed": false,
+  "reason": "PAY COMPONENT code maps and lookups (componentIdByCode, lookupPayComponentByCode); no Employee ID is looked up."
+ },
+ "core/payroll-history-import.ts": {
+  "sites": 2,
+  "routed": true,
+  "reason": "Routed: employees resolve through chooseEmployeeCodePeriodForRange over the payroll month; byCode is PAY COMPONENT codes."
+ },
+ "core/payroll-txn-import.ts": {
+  "sites": 2,
+  "routed": true,
+  "reason": "Routed: employeeByCode is an EmployeeCodeIndex resolved undated (newest period); componentByCode is PAY COMPONENT codes."
+ },
+ "core/payroll.ts": {
+  "sites": 2,
+  "routed": false,
+  "reason": "hrdfEarningByCode / hrdfDeductionByCode group HRDF PAY ITEMS by component code inside one payslip; no Employee ID is looked up."
+ },
+ "core/personnel-register-import.ts": {
+  "sites": 1,
+  "routed": true,
+  "reason": "Routed: loadSubjectsTx keeps the newest period per Employee ID (EmployeeCodeIndex.resolveOne); byCode then only refuses keys the resolver could not settle."
+ },
+ "core/register-import-worker.ts": {
+  "sites": 1,
+  "routed": false,
+  "reason": "sameSubjects re-checks a captured plan against loadSubjectsTx's subjects (already one period per Employee ID) and refuses unless exactly one matches."
+ },
+ "core/roster-import.ts": {
+  "sites": 2,
+  "routed": true,
+  "reason": "Routed: rosterEmployeesByNumber builds an EmployeeCodeIndex over active employees and resolves the newest period."
+ },
+ "core/tp3-import-job.ts": {
+  "sites": 2,
+  "routed": false,
+  "reason": "TP3 is per PERSON and year: byCode groups matches by person id and refuses an Employee ID naming two people; two periods of one person are the same TP3 subject."
+ },
+ "core/tp3.ts": {
+  "sites": 3,
+  "routed": false,
+  "reason": "TP3 declaration LINE codes (exemptionUsedByCode, mergeByCode); no Employee ID is looked up."
+ },
+ "lib/employment-selection.ts": {
+  "sites": 1,
+  "routed": false,
+  "reason": "Pasted Employee ID lists: a key held by two rows of the caller's list is reported unrecognised, never guessed; the picker reaches the period meant. Remaining work: resolve same-person keys (EmployeePickOption carries no exit dates)."
+ },
+ "lib/movement-import-contract.ts": {
+  "sites": 1,
+  "routed": false,
+  "reason": "Client-side preview carry-over: an earlier preview row is reused only when exactly one has this Employee ID; otherwise identity is dropped, never guessed."
+ },
+ "packs/performance/onehr/reminder-service.ts": {
+  "sites": 1,
+  "routed": false,
+  "reason": "Reminder target: Employee ID candidates are narrowed to the cycle's participants and more than one is refused with a message; no date applies to a cycle."
+ }
+}

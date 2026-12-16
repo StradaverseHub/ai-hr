@@ -10,7 +10,7 @@ import { onehrReportResultsTx } from '../packs/performance/service';
 import { and, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Pcb2iiForm } from '../lib/pcb2ii-form';
 import { alias } from 'drizzle-orm/pg-core';
-import { type SessionContext } from '../db/client';
+import { type SessionContext, type Tx } from '../db/client';
 import { withPayrollHistoryTenant as withTenant } from './payroll-history-lock';
 import { actorOf, appendEvent } from '../db/events';
 import {
@@ -24,7 +24,6 @@ import {
   attendancePolicy,
   clockingLocation,
   company,
-  companyStatutoryAuthority,
   companyStatutoryMy,
   compensation,
   department,
@@ -73,6 +72,7 @@ import { daysInMonth, resolvePayrollPermission } from './payroll';
 
 import { assertModuleGate } from './module-gate';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { statutorySignatoryOfficerTx } from './statutory-signatory';
 import { PayrollTaxBasisError } from '../lib/payroll-tax-basis';
 
 async function companyCountry(ctx: SessionContext, companyId: string): Promise<string | null> {
@@ -1768,6 +1768,16 @@ async function lhdnYearSoFar(
   return { ea, pay: { from, to, lines, line12Items, esos }, deductions };
 }
 
+/**
+ * Board 3c2cbc4e — Section E's officer for CP22A and CP21: the company's LHDN signatory from the shared owner
+ * (core/statutory-signatory.ts), in the shape both forms already read. Null when the body has no signatory (or the
+ * caller does not administer the company's payroll); the forms then fall back to the session's declarant.
+ */
+async function officerOfLhdn(tx: Tx, companyId: string): Promise<{ name: string; email: string | null; title: string | null } | null> {
+  const o = await statutorySignatoryOfficerTx(tx, companyId, 'lhdn');
+  return o ? { name: o.name, email: o.email, title: o.position } : null;
+}
+
 export async function cp22aParticulars(
   ctx: SessionContext,
   p: { employmentId: string; today?: string },
@@ -1796,28 +1806,10 @@ export async function cp22aParticulars(
       .innerJoin(employeeStatutoryMy, eq(employeeStatutoryMy.personId, employment.personId))
       .where(eq(employment.id, p.employmentId))
       .limit(1);
-    // Section E — the company's LHDN signatory first (the same row CP39 and the EA read).
-    const [auth] = await tx
-      .select({ signatoryPersonId: companyStatutoryAuthority.signatoryPersonId })
-      .from(companyStatutoryAuthority)
-      .where(and(eq(companyStatutoryAuthority.companyId, base.companyId), eq(companyStatutoryAuthority.authority, 'lhdn')))
-      .limit(1);
-    const officerOf = async (personId: string) => {
-      const [o] = await tx
-        .select({ name: person.fullName, email: person.primaryEmail, title: position.title })
-        .from(person)
-        .leftJoin(employment, and(eq(employment.personId, person.id), eq(employment.companyId, base.companyId)))
-        .leftJoin(
-          assignment,
-          and(eq(assignment.employmentId, employment.id), isNull(assignment.validTo), isNull(assignment.supersededAt)),
-        )
-        .leftJoin(position, eq(position.id, assignment.positionId))
-        .where(eq(person.id, personId))
-        .orderBy(desc(assignment.validFrom))
-        .limit(1);
-      return o ?? null;
-    };
-    const signatory = auth?.signatoryPersonId ? await officerOf(auth.signatoryPersonId) : null;
+    // Section E — the company's LHDN signatory first (the same row CP39 and the EA read), from the ONE shared owner
+    // (board 3c2cbc4e, core/statutory-signatory.ts): the position of their current job in this company first,
+    // otherwise of their current job in any company of the group.
+    const signatory = await officerOfLhdn(tx, base.companyId);
     const sessionEmail = !signatory && ctx.personId
       ? (await tx.select({ email: person.primaryEmail }).from(person).where(eq(person.id, ctx.personId)).limit(1))[0]?.email ?? null
       : null;
@@ -1989,28 +1981,8 @@ export async function cp21Particulars(
         ),
       )
       .limit(1);
-    const [auth] = await tx
-      .select({ signatoryPersonId: companyStatutoryAuthority.signatoryPersonId })
-      .from(companyStatutoryAuthority)
-      .where(and(eq(companyStatutoryAuthority.companyId, base.companyId), eq(companyStatutoryAuthority.authority, 'lhdn')))
-      .limit(1);
     // Section E — the company's LHDN signatory first, the same lookup cp22aParticulars makes.
-    const signatory = auth?.signatoryPersonId
-      ? ((
-          await tx
-            .select({ name: person.fullName, email: person.primaryEmail, title: position.title })
-            .from(person)
-            .leftJoin(employment, and(eq(employment.personId, person.id), eq(employment.companyId, base.companyId)))
-            .leftJoin(
-              assignment,
-              and(eq(assignment.employmentId, employment.id), isNull(assignment.validTo), isNull(assignment.supersededAt)),
-            )
-            .leftJoin(position, eq(position.id, assignment.positionId))
-            .where(eq(person.id, auth.signatoryPersonId))
-            .orderBy(desc(assignment.validFrom))
-            .limit(1)
-        )[0] ?? null)
-      : null;
+    const signatory = await officerOfLhdn(tx, base.companyId);
     const sessionEmail = !signatory && ctx.personId
       ? (await tx.select({ email: person.primaryEmail }).from(person).where(eq(person.id, ctx.personId)).limit(1))[0]?.email ?? null
       : null;

@@ -218,8 +218,9 @@ async function validateTx(tx:Tx,ctx:SessionContext,s:Awaited<ReturnType<typeof s
  if(after.companyId!==before.companyId){
   // Board 4604dccc — the organisation details of every record the dated company correction reaches are checked
   // against the corrected company in previewTx (datedLabelsTx), not only the current record's.
-  const duplicate=await tx.select({id:employment.id}).from(employment).where(and(eq(employment.companyId,after.companyId!),eq(employment.employeeCode,s.emp.employeeCode??'')));
-  if(duplicate.some(e=>e.id!==s.emp.id))fail('Employee ID is already used in the destination company.');
+  // a1412a3d — an Employee ID names one PERSON (migration 9690): the same person's earlier period there is not a clash.
+  const duplicate=await tx.select({id:employment.id,personId:employment.personId}).from(employment).where(and(eq(employment.companyId,after.companyId!),eq(employment.employeeCode,s.emp.employeeCode??'')));
+  if(duplicate.some(e=>e.id!==s.emp.id&&e.personId!==s.emp.personId))fail('Employee ID is already used in the destination company.');
   if(s.assignments.some(a=>!a.companyId))fail('Historical company information is incomplete. Resolve the dated company history before correcting Company.');
  }
  return {before,after,contractStartDate};

@@ -953,7 +953,7 @@
       "hidden": true,
       "occurrences": 1,
       "name": "employeeIdMode",
-      "reason": "Auto Running Number or Manual Key In, derived from the company's Employee ID setup and whether HR kept the suggested number; core/rehire.ts re-resolves the live setup and refuses a manual ID the setup does not allow. It carries no Personnel fact."
+      "reason": "Keep existing Employee ID (board a1412a3d), Auto Running Number or Manual Key In: Keep is HR's radio choice; auto/manual derive from the company's Employee ID setup. core/rehire.ts re-checks Keep against the previous period (same person only, migration 9690) and re-resolves the live setup, refusing a manual ID the setup does not allow. It carries no Personnel fact."
     }
   ],
   "components/salary-recording-choices.tsx": [

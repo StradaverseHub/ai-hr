@@ -467,6 +467,10 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:13040,version:'7',when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting',breakpoints:true},
  // 16 Dec 2026 (access sweep Part 1.2, 9660, first allocated 9620) — the administration-scope fast path, installed legacy; its owner-only admin_scope_serving is keyed by tenant (ON DELETE CASCADE), no company key.
  {idx:13060,version:'7',when:1795495009660,tag:'9660_access_admin_scope_fast_path',breakpoints:true},
+ // 16 Dec 2026 (board 3c2cbc4e, 9680) — the authorised signatory's shared owner: functions only. No company or tenant key.
+ {idx:13080,version:'7',when:1795495009680,tag:'9680_statutory_signatory_officer',breakpoints:true},
+ // 16 Dec 2026 (board a1412a3d, 9690) — one person per Employee ID (exclusion constraint on (tenant_id, employee_code, person_id)); tenant-keyed, no company key.
+ {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2195,6 +2199,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.admin_scope_serving_trust()',app:false},
    {fn:'app.admin_scope_serving_mode()',app:false},
    {fn:'app.admin_scope_serving_truncated()',app:false},
+   // 9680 (board 3c2cbc4e): the signatory officer owner is owner only; its projection, bounded to payroll administrators
+   // of the company, is the application's one entry point (PUBLIC revoked).
+   {fn:'app.statutory_signatory_officer(uuid,uuid)',app:false},
+   {fn:'app.statutory_signatory_officers(uuid)',app:true},
+   // 9690 (board a1412a3d): the Employee ID claim owner is re-created with the optional same-person argument; same
+   // grant as before (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.employee_code_claim(uuid,text,uuid,uuid,uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -2212,6 +2223,16 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   expect(new Set(addedFunctions).size).toBe(addedFunctions.length);
   addedFunctions.sort();
   const beforeFunctions=new Set(beforePerformancePrivileges.functions.map(row=>row.fn));
+  // 9690 (board a1412a3d) deliberately drops the four-argument Employee ID claim and re-creates it with the optional
+  // same-person argument (listed in approvedFunctions with the same grant). The one reviewed removal: it was there before,
+  // it is gone after, and the terminal comparison below leaves it out of the before side.
+  const droppedFunctions=['app.employee_code_claim(uuid,text,uuid,uuid)'];
+  for(const fn of droppedFunctions){
+   expect(beforeFunctions.has(fn),fn).toBe(true);
+   expect(afterPerformancePrivileges.functions.some(row=>row.fn===fn),fn).toBe(false);
+  }
+  expect(afterPerformancePrivileges.functions.find(row=>row.fn==='app.employee_code_claim(uuid,text,uuid,uuid,uuid)')?.acl)
+   .toBe(beforePerformancePrivileges.functions.find(row=>row.fn==='app.employee_code_claim(uuid,text,uuid,uuid)')?.acl);
   expect(afterPerformancePrivileges.functions.filter(row=>!beforeFunctions.has(row.fn)).map(row=>row.fn).sort()).toEqual(addedFunctions);
   for(const fn of addedFunctions){
    const [permission]=await storage.client`select has_function_privilege('ai_hr_app',p.oid,'EXECUTE') as app_execute,
@@ -4232,7 +4253,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row),
   };
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedFunctions.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));

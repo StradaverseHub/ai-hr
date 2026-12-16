@@ -221,6 +221,7 @@ import type { EmploymentStatus } from './employment-status';
 import { employmentStatusSql, type EmploymentStatusColumns } from './employment-status-sql';
 
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { SIGNATORY_SEARCH_LIMIT, type SignatoryCandidate } from '../lib/signatory-candidate';
 import { directSuperiorRevision } from '../lib/direct-superior-period';
 
 // Unpaginated — returns the whole employee set (transfer-target dropdowns, the payroll batch picker,
@@ -1521,6 +1522,67 @@ export async function listEmployeesDirectoryPage(
     const counted = (p.exactCount ? bounded : bounded.limit(cap + 1)).as('counted');
     const [{ count }] = await tx.select({ count: sql<number>`count(*)::int` }).from(counted);
     return { rows: page.rows, total: cappedTotal(Number(count), cap, p.exactCount), hasPrev: page.hasPrev, hasNext: page.hasNext, anchorFound };
+  });
+}
+
+/**
+ * Board 3c2cbc4e — the authorised-signatory search of the Statutory setup screen, as the administrator types.
+ *
+ * The Employee Profile directory's own read (listEmployeesDirectoryPage), narrowed: the same name / Employee ID match
+ * (ILIKE, with the same 7320/7530 trigram narrowing in front), the same current-assignment department and position,
+ * the same derived Employee Status (employmentStatusSql), under the caller's row security. Only ACTIVE employments
+ * (terminated_on null), in every company the caller administers payroll for (app.payroll_admin_company_ids, read
+ * once per statement, the same set the save checks), whatever their department, branch or position. Nothing when
+ * the caller does not administer the company being edited.
+ *
+ * Ranked: the edited company's employees first, then an exact Employee ID, an ID that starts with the text, a name
+ * that starts with it, the rest; by name within each. One person once (their employment in the edited company
+ * first), at most SIGNATORY_SEARCH_LIMIT. One read statement (two when the trigram narrowing applies), no loop.
+ */
+export async function searchSignatoryCandidates(ctx: SessionContext, p: { companyId: string; q: string }): Promise<SignatoryCandidate[]> {
+  const q = p.q.trim().slice(0, 80);
+  if (!q || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.companyId)) return [];
+  return withTenant(ctx, async tx => {
+    const narrowing = await employmentSearchNarrowingTx(tx, ctx, sql`${employment.id}`, q, undefined, { email: false });
+    const escaped = q.replace(/[\\%_]/g, '\\$&');
+    const contains = '%' + escaped + '%', prefix = escaped + '%';
+    const scope = sql`(select app.payroll_admin_company_ids())::uuid[]`;
+    const sameCompany = sql<boolean>`(${employment.companyId} = ${p.companyId}::uuid)`;
+    const rank = sql<number>`(case when lower(coalesce(${employment.employeeCode}, '')) = lower(${q}) then 0
+      when ${employment.employeeCode} ilike ${prefix} then 1 when ${person.fullName} ilike ${prefix} then 2 else 3 end)`;
+    const rows = await tx
+      .select({
+        personId: person.id,
+        employmentId: employment.id,
+        name: person.fullName,
+        employeeCode: employment.employeeCode,
+        position: sql<string | null>`coalesce(nullif(trim(${position.label}), ''), ${position.title})`,
+        department: sql<string | null>`coalesce(nullif(trim(${department.label}), ''), ${department.name})`,
+        company: company.legalName,
+        companyId: employment.companyId,
+        sameCompany,
+        status: employmentStatusSql(),
+      })
+      .from(employment)
+      .innerJoin(person, eq(person.id, employment.personId))
+      .innerJoin(company, eq(company.id, employment.companyId))
+      .leftJoin(assignment, currentAssignmentJoin())
+      .leftJoin(department, eq(department.id, assignment.departmentId))
+      .leftJoin(position, eq(position.id, assignment.positionId))
+      .where(and(
+        isNull(employment.terminatedOn),
+        sql`${employment.companyId} = any(${scope})`,
+        sql`${p.companyId}::uuid = any(${scope})`,
+        sql`(${person.fullName} ilike ${contains} or ${employment.employeeCode} ilike ${contains})`,
+        narrowing,
+      ))
+      .orderBy(desc(sameCompany), rank, asc(person.fullName), asc(employment.id))
+      // A person with active employments in several companies appears once: the first row per person is kept below,
+      // and the bound leaves room for those repeats.
+      .limit(SIGNATORY_SEARCH_LIMIT * 3);
+    const seen = new Set<string>();
+    return rows.filter(r => !seen.has(r.personId) && seen.add(r.personId)).slice(0, SIGNATORY_SEARCH_LIMIT)
+      .map(r => ({ ...r, sameCompany: !!r.sameCompany }));
   });
 }
 

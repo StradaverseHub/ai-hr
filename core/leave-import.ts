@@ -56,6 +56,7 @@ import { LeaveDependencyUnavailable, lockLeaveDependenciesTx } from './leave-dep
 import { isReplacementLeaveType } from './ess-view';
 import { leaveCreditRegisterLive } from './leave-credit-live';
 import { SetPathDeclined } from './import-set-group';
+import { chooseEmployeeCodePeriod, employeeCodePeriodColumns, periodFactsOf, type EmployeeCodePeriodFacts } from './employee-code-subject';
 import {
   LEAVE_IMPORT_COLUMNS,
   LEAVE_IMPORT_ENTRY_TYPES,
@@ -87,7 +88,7 @@ const norm = (s: string | undefined) => (s ?? '').trim();
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 /** A resolved employment matched from a file's employee_id, carrying the fields analyze() needs. */
-type MatchedEmp = { id: string; companyId: string; terminated: boolean };
+type MatchedEmp = { id: string; companyId: string; terminated: boolean; facts: EmployeeCodePeriodFacts };
 
 /** A row that passed validation and is ready to write, paired with its preview result. */
 type ResolvedRow = {
@@ -138,7 +139,7 @@ const ledgerOpenedYear = (l: LedgerKeyRow) => (l.entryType === 'accrual' ? `${l.
  * ledger keys. */
 type LeaveImportReads = {
   types: Awaited<ReturnType<typeof listLeaveTypes>>;
-  emps: { id: string; companyId: string; code: string | null; email: string | null; ic: string | null; terminatedOn: string | null }[];
+  emps: { id: string; personId: string; companyId: string; code: string | null; email: string | null; ic: string | null; terminatedOn: string | null; periodEnd: string | null; periodOrder: string }[];
   existingKeys: Set<string>;
   openedYears: Set<string>;
 };
@@ -168,11 +169,13 @@ async function readLeaveImportSource(ctx: SessionContext, existingTx: Tx | undef
     const rows = await tx
       .select({
         id: employment.id,
+        personId: employment.personId,
         companyId: employment.companyId,
         code: employment.employeeCode,
         email: person.primaryEmail,
         ic: employeeStatutoryMy.icNumber,
         terminatedOn: employment.terminatedOn,
+        ...employeeCodePeriodColumns(),
       })
       .from(employment)
       .innerJoin(person, eq(person.id, employment.personId))
@@ -256,11 +259,16 @@ function decideLeaveImport(
     if(!key)return;const matches=index.get(key)??[];if(!matches.some(item=>item.id===employee.id))matches.push(employee);index.set(key,matches);
   };
   for (const e of emps) {
-    const m: MatchedEmp = { id: e.id, companyId: e.companyId, terminated: e.terminatedOn != null };
+    const m: MatchedEmp = { id: e.id, companyId: e.companyId, terminated: e.terminatedOn != null, facts: periodFactsOf(e) };
     add(byCode,e.code?.toLowerCase(),m);add(byEmail,e.email?.toLowerCase(),m);add(byIc,e.ic?onlyDigits(e.ic):undefined,m);
   }
-  const matchRef = (ref: string): MatchedEmp | 'ambiguous' | undefined => {
-    const matches=byCode.get(ref.toLowerCase())??byEmail.get(ref.toLowerCase())??(onlyDigits(ref)?byIc.get(onlyDigits(ref)):undefined);
+  // a1412a3d — an Employee ID kept on Rehired names several periods of ONE person: they resolve to the period
+  // current on the row's effective date (core/employee-code-subject.ts); two people stay ambiguous. Email and IC
+  // keep the old rule (several matches are ambiguous): one person's employments found that way may run side by side.
+  const matchRef = (ref: string, asOf: string | null): MatchedEmp | 'ambiguous' | undefined => {
+    const byEmployeeId=byCode.get(ref.toLowerCase());
+    if(byEmployeeId)return chooseEmployeeCodePeriod(byEmployeeId, asOf, (m) => m.facts);
+    const matches=byEmail.get(ref.toLowerCase())??(onlyDigits(ref)?byIc.get(onlyDigits(ref)):undefined);
     return matches && matches.length>1?'ambiguous':matches?.[0];
   };
 
@@ -291,7 +299,7 @@ function decideLeaveImport(
     if (!dateRaw) errors.push('Missing effective_date');
 
     // ── Employee resolution (active + terminated) ──
-    const match = employeeRef ? matchRef(employeeRef) : undefined;
+    const match = employeeRef ? matchRef(employeeRef, DATE_RE.test(dateRaw) ? dateRaw : null) : undefined;
     if(match==='ambiguous')errors.push(NRIC_AMBIGUOUS_MESSAGE);
     const emp=match==='ambiguous'?undefined:match;
     if (employeeRef && !emp && match!=='ambiguous') errors.push(`Employee not found: ${employeeRef}`);

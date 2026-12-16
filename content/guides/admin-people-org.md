@@ -38,6 +38,8 @@ To record an event in which nothing about the job changes, such as a yearly revi
 
 Opening an **Information corrected** line, or a Group Join Date Correction, shows the **Corrected values** first, with the Effective Date, the reason and who recorded it. Choose **Show values before this correction** to see what was there before. The earlier values remain in the audit history.
 
+When a resigned employee returns, record **Rehired** from their previous employment's Movement tab (**New Event**). It starts a new employment period for the same person; the previous period, its payslips and its history are not changed. Choose **Keep existing Employee ID** (the default, shown read-only) or **Use new Employee ID**. A new ID follows the company's Employee ID numbering: where that numbering does not allow manual entry, the next running number is shown and cannot be edited. An Employee ID belongs to one person. Only the same person returning can keep it, and a new ID already used by another employee or reserved by an unfinished draft is refused. Keep is not offered when the previous period has no Employee ID. With a kept ID, Personnel shows both periods under the same ID. Imports that carry a date (leave, leave brought forward, clocking, payroll history, movements and information corrections) apply each row to the period that covers that date, and undated rows apply to the newest period. A row that could belong to either period is refused, not guessed; review the preview before confirming. Roll Back of a Rehired event removes only the new period, and the previous period keeps its Employee ID.
+
 ### Movement import
 
 Open [Personnel import](/admin/personnel/import) and choose **Movement**. Under **Template**, choose:
