@@ -24,9 +24,11 @@ function digestOf(error: unknown): string | undefined {
 }
 
 /**
- * Node's own reset for a request whose caller hung up before it fully arrived (a closed tab, a second click on Search):
- * ECONNRESET without a syscall, while the request itself is destroyed and incomplete. A reset from the database or another
- * service is a socket error and carries a syscall, so it is still a failure; so is any reset once the request arrived.
+ * Node's own reset for a request whose caller hung up before its body was read (a closed tab, a second click on Search):
+ * ECONNRESET without a syscall, while the request itself is destroyed and its body unread. Behind nginx the whole body
+ * has usually arrived by then (nginx buffers it), so "unread", not "incomplete", is the test. A reset from the database
+ * or another service is a socket error and carries a syscall, so it is still a failure; so is any reset once the body
+ * was read.
  */
 function callerHungUp(error: unknown): boolean {
   try {
