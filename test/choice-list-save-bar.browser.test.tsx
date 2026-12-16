@@ -106,7 +106,13 @@ describe.each(['monolith', 'classic', 'atelier'])('theme %s', (theme) => {
     expect(barRect.top).toBeGreaterThan(triggerRect.bottom);
 
     await act(async () => trigger.click());
-    const list = document.querySelector('[role="listbox"]') as HTMLElement;
+    // Firefox can paint the opened list a frame after the click settles (gate 49828604568: "list is null" on the
+    // phone size only), so wait for the list itself rather than reading it synchronously.
+    const list = await vi.waitFor(() => {
+      const found = document.querySelector('[role="listbox"]');
+      if (!(found instanceof HTMLElement)) throw new Error('the EPF list has not opened yet');
+      return found;
+    });
     const panel = list.parentElement as HTMLElement;
     const natural = panel.scrollHeight;
     expect(window.innerHeight - triggerRect.bottom, 'the window alone would have room: this is the case that failed').toBeGreaterThan(natural);
