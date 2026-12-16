@@ -272,11 +272,15 @@ describe('Personnel export: report-field access for every company of the file at
    // Session roles narrower than the grants: a grant whose role is not a current session role answers nothing.
    managerWithoutHrSessionRole:{...f.manager,roles:['employee','manager']},
    wideWithoutHrSessionRole:{...wide,roles:['employee']},
-   adminRolesOnly:{...f.admin,grants:undefined},
+   // Stopped before the company read, by both readers: the principal proof refuses a session whose grants differ
+   // from the login's (here none), and a session without a user reads nothing. They pin those early answers only;
+   // they do not reach the roles-only path, which the principal proof leaves unreachable for a user holding a role.
+   adminWithoutGrants:{...f.admin,grants:undefined},
    noUser:{...f.admin,userId:undefined},
   };
   const sets:Record<string,readonly string[]>={
    A:[a],B:[b],C:[c],D:[d],'B+D':[b,d],'D+B':[d,b],'B+C+D':[b,c,d],'B twice and D':[b,b,d],'B upper-case and D':[b.toUpperCase(),d],
+   'B braced and D':[`{${b}}`,d],'B without hyphens and D':[b.replaceAll('-',''),d],
    'ten added companies':extra.slice(0,10),'B, D and every added company':[b,d,...extra],'every company':[a,b,c,d,...extra],
    'an unknown company':[unknown],'B and an unknown company':[b,unknown],
   };
@@ -324,5 +328,42 @@ describe('Personnel export: report-field access for every company of the file at
   expect(results['personnel withdrawn from HR in one company'].admin['ten added companies']).toEqual({refused:'MasterReportAccessError'});
   expect(fieldsOf(results['code defaults'].admin['ten added companies']).length).toBeGreaterThan(0);
   expect(fieldsOf(results['code defaults'].wide['B, D and every added company']).length).toBeGreaterThan(0);
+  expect(results['code defaults'].adminWithoutGrants.A).toEqual({refused:'MasterReportAccessError'});
+  expect(results['code defaults'].noUser.A).toEqual({fields:[]});
+  // Other spellings of a company id answer as that company.
+  expect(results['code defaults'].admin['B braced and D']).toEqual(results['code defaults'].admin['B+D']);
+  expect(results['code defaults'].admin['B without hyphens and D']).toEqual(results['code defaults'].admin['B+D']);
  },360_000);
+
+ it('refuses an id that is not a uuid like an unknown company, and the transaction still answers afterwards',async()=>{
+  const b=f.companies.b,d=f.companies.d;
+  const malformed:Record<string,readonly string[]>={alone:['not-a-uuid'],'after B':[b,'not-a-uuid'],'before B':['not-a-uuid',b],
+   'one digit short':[b.slice(0,35)],'an opening brace only':[`{${b}`],'a closing brace only':[`${b}}`]};
+  for(const [name,ids] of Object.entries(malformed)){
+   const answers=await readIn(f.admin,async tx=>({
+    malformed:await outcome(()=>masterReportFieldsTx(tx,f.admin,ids)),
+    // The same transaction, read again: a refusal must not have aborted it.
+    afterwards:await outcome(()=>masterReportFieldsTx(tx,f.admin,[b,d])),
+   }));
+   expect(answers.malformed,name).toEqual({refused:'MasterReportAccessError'});
+   expect('fields' in answers.afterwards?answers.afterwards.fields.length:0,`${name}: the transaction answers afterwards`).toBeGreaterThan(0);
+  }
+ });
+
+ it('reads the session roles as an array, and stops if they ever arrive as text',async()=>{
+  const b=f.companies.b;
+  const read=await readIn(f.admin,async tx=>{
+   const [row]=await tx.execute(sql`select app.current_roles() as roles`) as unknown as {roles:unknown}[];
+   // The same reader, with the roles column turned into Postgres's text form ('{hr_admin,…}'), as a driver that
+   // stopped parsing text[] would return it: includes() on that string would match parts of role names.
+   const asText={execute:async(query:Parameters<Tx['execute']>[0])=>{
+    const rows=await tx.execute(query) as unknown as Record<string,unknown>[];
+    return rows.map(value=>'roles' in value?{...value,roles:`{${(value.roles as string[]).join(',')}}`}:value);
+   }} as unknown as Tx;
+   const stopped=await masterReportFieldsTx(asText,f.admin,[b]).then(()=>'answered',(error:Error)=>error.message);
+   return {roles:row.roles,stopped};
+  });
+  expect(Array.isArray(read.roles)&&read.roles.length,'app.current_roles() arrives as a non-empty array').toBeTruthy();
+  expect(read.stopped).toBe('app.current_roles() did not arrive as a text array');
+ });
 });

@@ -28,16 +28,22 @@ export async function masterReportFieldsTx(tx:Tx,ctx:SessionContext,companyIds:r
   if(!ctx.userId||!companyIds.length)return [];
   await assertReportPrincipalTx(tx,ctx);
   // Each requested id with its company of this tenant (row security applies; the canonical id keys the permission
-  // read, so an upper-case id answers as before), and the session's current roles.
+  // read, so an upper-case, braced or unhyphenated id answers as before), and the session's current roles. An id that
+  // is not a uuid finds no company and refuses like an unknown company, rather than failing the cast and aborting the
+  // caller's transaction.
   const scope=await tx.execute(sql`select x.id as input,c.id::text as "companyId",app.current_roles() as roles
     from jsonb_array_elements_text(${JSON.stringify(companyIds)}::jsonb) as x(id)
-    left join company c on c.id=x.id::uuid and c.tenant_id=app.current_tenant_id()`) as unknown as {input:string;companyId:string|null;roles:string[]}[];
+    left join company c on c.id=case when pg_input_is_valid(x.id,'uuid') then x.id::uuid end
+      and c.tenant_id=app.current_tenant_id()`) as unknown as {input:string;companyId:string|null;roles:unknown}[];
   const canonical=new Map(scope.map(row=>[row.input,row.companyId]));
   if(companyIds.some(companyId=>!canonical.get(companyId)))throw new MasterReportAccessError();
+  // text[] must arrive as an array: on a string, includes() below would match parts of role names.
+  const sessionRoles=scope[0]?.roles;
+  if(!Array.isArray(sessionRoles)||sessionRoles.some(role=>typeof role!=='string'))throw new Error('app.current_roles() did not arrive as a text array');
   // The granular resolver accepts role names. A grant answers only where its role is a current session role and
   // app.has_role_for holds at THAT company (resolvePayrollPermissionsTx applies has_role_for and the grant's company
   // per company): a role in another company must not satisfy this company's report category.
-  const roles=scope[0]?.roles??[], narrowed={...ctx,roles,grants:ctx.grants?.filter(grant=>roles.includes(grant.role))};
+  const roles=sessionRoles as string[], narrowed={...ctx,roles,grants:ctx.grants?.filter(grant=>roles.includes(grant.role))};
   const answers=await resolvePayrollPermissionsTx(tx,narrowed,REPORT_KEYS,[...new Set(canonical.values())] as string[]);
   const access=new Map<string,Set<MasterReportCategory>>();
   for(const companyId of companyIds){
