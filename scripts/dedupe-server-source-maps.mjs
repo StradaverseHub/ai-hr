@@ -14,12 +14,16 @@
  * `.next/server` is touched. A set is left exactly as it is unless every chunk in it ends by naming
  * its own map; a symbolic link or a map that changes while being read stops the build.
  *
+ * Run from the command line, it then shares the byte-identical chunks themselves
+ * (share-identical-server-chunks.mjs), so Node loads each such chunk once instead of once per copy.
+ *
  * Usage: node scripts/dedupe-server-source-maps.mjs [.next directory]   (default: ./.next)
  */
 import {createHash} from 'node:crypto';
 import {lstatSync,readdirSync,readFileSync,unlinkSync,writeFileSync} from 'node:fs';
 import {basename,dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {shareIdenticalServerChunks} from './share-identical-server-chunks.mjs';
 
 const COMMENT='//# sourceMappingURL=';
 
@@ -78,4 +82,7 @@ export function dedupeServerSourceMaps(nextDirectory){
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const {removed,bytes,skipped}=dedupeServerSourceMaps(process.argv[2]??'.next');
  console.log(`Shared ${removed.length} duplicate server source maps (${bytes} bytes no longer stored twice); left ${skipped} identical maps whose chunks do not name them.`);
+ // After the maps are shared the copies of a chunk are byte-identical, so the chunks can be shared too.
+ const chunks=shareIdenticalServerChunks(process.argv[2]??'.next');
+ console.log(`Shared ${chunks.shared.length} duplicate server chunks (${chunks.bytes} bytes no longer loaded once per copy); left ${chunks.left} identical chunks that are not plain module lists.`);
 }
