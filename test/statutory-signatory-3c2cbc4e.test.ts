@@ -84,7 +84,17 @@ async function world() {
     hiredOn: '2020-01-01',
   });
   await setStatutoryProfileMY(a, { personId: lim.personId, icNumber: '700101145001', taxCategory: 1, numChildren: 0 });
-  await setStatutoryProfileMY(a, { personId: aminah.personId, icNumber: '800101145002', taxCategory: 1, numChildren: 0 });
+  await setStatutoryProfileMY(a, {
+    personId: aminah.personId,
+    icNumber: '800101145002',
+    epfNumber: '17955668',
+    taxNumber: 'SG23607354001',
+    taxCategory: 1,
+    numChildren: 0,
+  });
+  // Both are paid employees, so a payroll run of either company has nobody it must refuse to process.
+  await setCompensation(a, { employmentId: lim.employmentId, basicSalary: 12000, effectiveFrom: '2020-01-01' });
+  await setCompensation(a, { employmentId: aminah.employmentId, basicSalary: 6000, effectiveFrom: '2020-01-01' });
   const [filing] = await owner.db
     .select({ name: schema.company.legalName })
     .from(schema.company)
@@ -252,9 +262,16 @@ describe('3c2cbc4e · the one shared signatory owner (migration 9680)', () => {
         has_function_privilege('ai_hr_app', 'app.statutory_signatory_officers(uuid)', 'EXECUTE') as projection,
         has_function_privilege('ai_hr_app', 'app.ea_signatory(uuid,uuid,text)', 'EXECUTE') as ea`;
     expect(grants).toEqual({ helper: false, projection: true, ea: true });
-    await expect(
-      withTenant(adminCtx(b), (tx) => tx.execute(sql`select * from app.statutory_signatory_officer(${b.companyId}::uuid, ${lim.personId}::uuid)`)),
-    ).rejects.toThrow(/permission denied/i);
+    // The query wrapper re-throws as "Failed query: …" with the Postgres error as its cause (42501 = insufficient_privilege).
+    const err = await withTenant(adminCtx(b), (tx) =>
+      tx.execute(sql`select * from app.statutory_signatory_officer(${b.companyId}::uuid, ${lim.personId}::uuid)`),
+    ).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(err, 'the application role cannot call the private helper').toBeTruthy();
+    const cause = (err as { cause?: { code?: string; message?: string } }).cause;
+    expect(cause?.code === '42501' || /permission denied/i.test(`${cause?.message ?? ''} ${(err as Error).message}`)).toBe(true);
   });
 });
 

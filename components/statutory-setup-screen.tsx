@@ -92,7 +92,6 @@ import { ActionButton } from '@/components/ui/action-button';
  * MyInvois keep their one editor on the company panel's Statutory tab, where r226 put them. Editable in
  * two places would be two doors onto one column, and whichever was saved second would win.
  */
-import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Landmark } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -103,12 +102,7 @@ import { myBankLabel } from '@/lib/my-banks';
 import type { TabSaveResult } from '@/lib/tab-save-sections';
 import { Field, inputCls } from './ui';
 import { OptionSelect } from './option-select';
-import {
-  SignatorySearchField,
-  selectionFromSaved,
-  type SignatorySearchLabels,
-  type SignatorySelection,
-} from './signatory-search-field';
+import { StatutorySignatoryField } from './statutory-signatory-field';
 import type { SignatoryCandidate } from '@/lib/signatory-candidate';
 import { TabSaveScope } from './tab-save-scope';
 // TYPE-ONLY, so nothing of the company panel reaches this route's bundle: the five shapes are that
@@ -294,7 +288,6 @@ function StatutoryBodyCard({
   actions: StatutorySetupActions;
 }) {
   const t = useTranslations('admin.organization');
-  const ts = useTranslations('people.employeeStatus');
   const r = row;
   /**
    * ONE WORD, DERIVED IN THE ONE PLACE. `statutoryRowStatus` is the shared derivation r355 introduced;
@@ -312,45 +305,14 @@ function StatutoryBodyCard({
   const sharesSocsoCode = filingCountry === 'MY' && authority === 'eis';
 
   /**
-   * Board 3c2cbc4e — THE SAVED SIGNATORY, NAMED. The page reads it through the shared signatory owner
-   * (core/statutory-signatory.ts), wherever they work, so a director employed by a sister company is shown by
-   * name rather than as "Former employee". `authoritySignatoryFormer` survives only for a saved id that owner
-   * could not describe, so the hidden input still posts the id already on record.
+   * Board 3c2cbc4e — THE SAVED SIGNATORY, as the shared signatory owner describes them (core/statutory-signatory.ts),
+   * wherever they work. The field and its warning live in components/statutory-signatory-field.tsx; the card's header
+   * flags one who is no longer an active employee ("Review signatory").
    */
   const saved = r?.signatoryPersonId
     ? signatories.find((sg) => sg.authority === authority && sg.personId === r.signatoryPersonId) ?? null
     : null;
-  const initial: SignatorySelection | null = saved
-    ? selectionFromSaved(saved)
-    : r?.signatoryPersonId
-      ? { personId: r.signatoryPersonId, name: t('authoritySignatoryFormer'), employeeCode: null, position: null,
-          companyName: null, sameCompany: true, active: true, employed: false, status: null }
-      : null;
-  /** The saved signatory has left: named, warned, never replaced without the administrator choosing. */
   const savedInactive = !!saved && !saved.active;
-  const [chosen, setChosen] = useState<string | null>(initial?.personId ?? null);
-  const keepingInactive = savedInactive && chosen === saved?.personId;
-  const signatoryLabels: SignatorySearchLabels = {
-    placeholder: t('signatorySearchPlaceholder'),
-    ariaLabel: t('signatorySearchLabel'),
-    resultsLabel: t('signatorySearchResults'),
-    noMatches: t('signatoryNoMatches'),
-    searching: t('signatorySearching'),
-    clear: t('signatoryClear'),
-    otherCompanies: t('signatoryGroupOtherCompanies'),
-    otherCompany: t('signatoryOtherCompany'),
-    last: (details) => t('signatoryLast', { details }),
-    inactive: ts('resigned'),
-    notEmployee: t('signatoryNotEmployee'),
-    status: {
-      probation: ts('probation'),
-      active: ts('active'),
-      active_serving_notice: ts('active_serving_notice'),
-      resigned: ts('resigned'),
-      blacklisted: ts('blacklisted'),
-      withhold: ts('withhold'),
-    },
-  };
 
   return (
     <section data-statutory-card={authority} className="space-y-4 rounded-lg border border-border bg-card p-4">
@@ -481,64 +443,16 @@ function StatutoryBodyCard({
                 ))}
               </select>
             </Field>
-            {/* Not a <Field>: that WRAPS its children in a <label>, and this control is a div holding two
-                inputs plus a clear button — a wrapping label would attach itself to whichever input came
-                first and every click on the row would re-focus the text box. The caption points at the
-                field's own id instead. `fieldLabel` is kept on the prop because lib/tab-save-dom.ts reads
-                it for a change summary; r353 established that this editor was the ONLY exercise of
-                `hiddenInputIsUserFacing` / `controlDisplay` in the repo, so the prop and its direct
-                coverage (§4 of test/15e5bd93-statutory-screen.dom.test.tsx) both stay. */}
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <label htmlFor={`sig-${authority}`} className="text-xs font-medium text-muted-foreground">
-                {t('authoritySignatory')}
-              </label>
-              <SignatorySearchField
-                id={`sig-${authority}`}
-                name="signatoryPersonId"
-                fieldLabel={t('authoritySignatory')}
-                companyId={companyId}
-                companyName={companyName || t('signatoryGroupThisCompany')}
-                initial={initial}
-                search={actions.searchSignatories}
-                labels={signatoryLabels}
-                onSelectionChange={(next) => setChosen(next?.personId ?? null)}
-              />
-            </div>
-            {/**
-             * Board 3c2cbc4e — A SAVED SIGNATORY WHO HAS LEFT. Named and warned, never replaced or removed without the
-             * administrator choosing: while they are still selected, this card saves only with "Keep this signatory
-             * for now" ticked (`required`, so the save scope's own validation stops the Save first; the server checks
-             * it again). Choosing someone else, or clearing the box, takes the tick away with the warning.
-             */}
-            {keepingInactive && saved && (
-              <div className="space-y-2 sm:col-span-3" data-signatory-inactive={authority}>
-                <div
-                  role="status"
-                  className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
-                >
-                  <p className="font-semibold">
-                    {t('signatoryInactiveWarningTitle', {
-                      signatory: saved.employeeCode ? `${saved.name} (${saved.employeeCode})` : saved.name,
-                    })}
-                  </p>
-                  <p>{t('signatoryInactiveWarningBody')}</p>
-                </div>
-                <label className="flex items-start gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    name="keepInactiveSignatory"
-                    value={t('signatoryKeepValue')}
-                    required
-                    aria-describedby={`sig-keep-hint-${authority}`}
-                    className="mt-0.5"
-                  />
-                  <span className="text-sm text-foreground">{t('signatoryKeep')}</span>
-                </label>
-                <p id={`sig-keep-hint-${authority}`} className="pl-6 text-xs text-muted-foreground">
-                  {t('signatoryKeepHint')}
-                </p>
-              </div>
-            )}
+            {/* Board 3c2cbc4e — the server-searched signatory field, and the warning while a saved signatory who has
+                left is still selected (components/statutory-signatory-field.tsx, which holds that one selection). */}
+            <StatutorySignatoryField
+              authority={authority}
+              companyId={companyId}
+              companyName={companyName}
+              savedPersonId={r?.signatoryPersonId ?? null}
+              saved={saved}
+              search={actions.searchSignatories}
+            />
           </div>
         </div>
 
