@@ -85,8 +85,10 @@ const BUDGETS:Record<BudgetRoute,Partial<Record<'group'|'multi'|'single'|'manage
  frame:{group:{transactions:2,statements:21},multi:{transactions:2,statements:21},single:{transactions:1,statements:9},
   manager:{transactions:1,statements:8},employee:{transactions:1,statements:8},payroll:{transactions:1,statements:8}},
  // Home's administrator Today keeps its payroll-history and setting owners in their own transactions (barriers).
- home:{group:{transactions:16,statements:121},multi:{transactions:16,statements:121},single:{transactions:14,statements:81},
-  manager:{transactions:2,statements:28},employee:{transactions:1,statements:51},payroll:{transactions:1,statements:51}},
+ // +1 statement each for the AI helpers list on every Today (ai_agent_run_today, read beside the page's snapshot): ADR
+ // 2026-12-14-ai-native-rebuild, S7 "Statements", "Today +1".
+ home:{group:{transactions:16,statements:122},multi:{transactions:16,statements:122},single:{transactions:14,statements:82},
+  manager:{transactions:2,statements:29},employee:{transactions:1,statements:52},payroll:{transactions:1,statements:52}},
  // Recorded before package 1.4 (set-based leave breakdowns); lower these once it is on main. Employees are redirected.
  approvals:{group:{transactions:8,statements:47},multi:{transactions:8,statements:47},single:{transactions:7,statements:35},
   manager:{transactions:7,statements:31}},

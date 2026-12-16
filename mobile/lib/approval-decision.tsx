@@ -15,7 +15,7 @@
  * natively only the kinds in NATIVE below.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
@@ -181,6 +181,7 @@ export function ApprovalDetailScreen({ kind, id }: { kind: string; id: string })
   const [done, setDone] = useState<'approved' | 'rejected' | 'pending_next_step' | null>(null);
   const [reason, setReason] = useState('');
   const [checked, setChecked] = useState<string[] | null>(null);
+  const [review, setReview] = useState<{ body: Body; message: string } | null>(null);
   const flight = useRef(false);
   const task = detail.data?.outcome === 'found' ? detail.data.task : null;
   // Online only: a decision needs a fresh answer from the server, never a stale copy.
@@ -222,6 +223,11 @@ export function ApprovalDetailScreen({ kind, id }: { kind: string; id: string })
       if (partial) { body.reason = trimmed; message = t('approvalConfirmPartial', { name, approve: body.dates.join(', '), reject: pendingDates.filter((d) => !approving.includes(d)).join(', '), reason: trimmed }); }
       else message = t('approvalConfirmApprove', { name, what });
     } else message = t('approvalConfirmApprove', { name, what });
+    // An Android system dialog blurs the activity, which correctly engages the app lock.
+    if (Platform.OS === 'android') {
+      setReview({ body, message });
+      return;
+    }
     Alert.alert(t('approvalConfirmTitle'), message, [
       { text: t('cancel'), style: 'cancel' },
       { text: decision === 'approve' ? t('approvalApprove') : t('approvalReject'), style: decision === 'reject' ? 'destructive' : 'default', onPress: () => void send(body) },
@@ -230,6 +236,16 @@ export function ApprovalDetailScreen({ kind, id }: { kind: string; id: string })
   const toggle = (date: string) => setChecked((prior) => { const now = prior ?? pendingDates; return now.includes(date) ? now.filter((d) => d !== date) : [...now, date]; });
   const radius = design.schemaVersion === 2 ? design.composition.layout.radius : design.corners === 'soft' ? 12 : 4;
   const heading = (text: string) => <Text style={{ color: palette.text, fontSize: 16, fontWeight: '600' }}>{text}</Text>;
+
+  if (review) return <Screen>
+    <Title>{t('approvalConfirmTitle')}</Title>
+    <Text style={{ color: palette.text, fontSize: 17, lineHeight: 24 }}>{review.message}</Text>
+    <Button title={t(review.body.decision === 'approve' ? 'approvalApprove' : 'approvalReject')} disabled={!online} onPress={() => {
+      setReview(null);
+      void send(review.body);
+    }} />
+    <Button title={t('cancel')} kind="quiet" onPress={() => setReview(null)} />
+  </Screen>;
 
   if (done) return <Screen>
     <Text accessibilityRole="alert" style={{ color: palette.text, fontSize: 18, lineHeight: 26 }}>{t(done === 'approved' ? 'approvalDoneApproved' : done === 'rejected' ? 'approvalDoneRejected' : 'approvalDoneNext')}</Text>

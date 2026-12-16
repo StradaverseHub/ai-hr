@@ -1479,6 +1479,10 @@ export const leaveType = pgTable('leave_type', {
   // the insert fails. Loud on the first attempt. Set it explicitly in new code anyway.
   country: text('country').notNull().default('MY'),
   name: text('name').notNull(),
+  // AI-native S6b (migration 9500): true keeps this type's name from the AI model. A new type starts sensitive;
+  // an administrator clears the mark on the type's settings screen. Existing types were marked from the word list
+  // the AI disclosure step used before (core/ai-sensitivity.ts).
+  aiSensitive: boolean('ai_sensitive').notNull().default(true),
   // Leave Type master page (feedback 097de541): optional free-text description shown to HR admins in the
   // master listing + the identity edit form. Nullable (existing rows ⇒ NULL ⇒ rendered "—"). No enforcement.
   description: text('description'),
@@ -1646,6 +1650,17 @@ export const leaveType = pgTable('leave_type', {
   // where set, company cycle otherwise. 'a2c' resolves to its OWN token, which every boundary consumer
   // treats as calendar through its existing non-anniversary default (see that function's ADR note).
   yearCycleOverride: text('year_cycle_override'),
+  // 2e1666ba Part 3 (migration 9600) — 'event', EVENT / LIFETIME QUOTA: no leave year at all. The type is given
+  // per qualifying event (a marriage, a bereavement), HR sets the days per event and, optionally, the most
+  // events and/or the most days over the employee's service; the employee names the event date when applying
+  // (leave_request.event_date). No engine grants it by year: the quota is counted from the employee's own
+  // pending and approved requests (eventQuotaStatus, core/leave-compute.ts), and approval credits exactly the
+  // days it debits (EVENT_QUOTA_REASON), so the ledger never shows an event type below zero. Refused for Annual
+  // Leave, Maternity and Paternity, whose statutory rules are untouched. All three columns are NULL for every
+  // other type; event_days_per_event is required (DB CHECK) when the cycle is 'event'.
+  eventDaysPerEvent: numeric('event_days_per_event', { precision: 6, scale: 2 }),
+  eventMaxEvents: integer('event_max_events'),
+  eventMaxTotalDays: numeric('event_max_total_days', { precision: 7, scale: 2 }),
   // Draft 5036: the background A2C job that will set year_cycle_override together with its staged corrections
   // (core/leave-follow-up-worker.ts). NULL unless a move to a2c is waiting for its release.
   pendingYearCycleJobId: uuid('pending_year_cycle_job_id'),
@@ -1810,8 +1825,9 @@ export const leaveType = pgTable('leave_type', {
   // roundingMethod means no rounding; an absent maxBalanceDays means no cap.
   //
   //   accrualMethod — `accrual.method`. Open value set BY CONTRACT (no DB CHECK): isEarnedMethod()
-  //     recognises 'earned_monthly' / 'earned_quarterly' / 'earned_daily' (bc36c768) and reads everything
-  //     else, absent included, as the lump-sum 'grant_on_hire_prorated' path.
+  //     recognises 'earned_monthly' / 'earned_quarterly' / 'earned_daily' (bc36c768) / 'earned_yearly'
+  //     (2e1666ba, Yearly Accrual — added without a migration, which is what the open contract is for) and
+  //     reads everything else, absent included, as the lump-sum 'grant_on_hire_prorated' path.
   //
   //     bc36c768 narrowed the CHOICES to three — None, Monthly Accrual, Daily Accrual — without narrowing
   //     the stored set. 'earned_quarterly' stays RECOGNISED by the engine and keeps its arithmetic branch:
@@ -2595,6 +2611,10 @@ export const leaveRequest = pgTable(
     survivingChildren: integer('surviving_children'),
     confinementDate: date('confinement_date'),
     allowanceEligible: boolean('allowance_eligible'),
+    // 2e1666ba Part 3 (migration 9600): the qualifying event's date (the wedding, the bereavement) for a type
+    // on the Event / Lifetime Quota cycle — required by requestLeave for such a type, NULL on every other row.
+    // The per-event quota is counted over requests sharing this date.
+    eventDate: date('event_date'),
     // Allow Unpaid Leave (feedback a7fab30b, migration 0316): how much of `days` the balance could not cover.
     // NULL (every existing row, and every request of a type with allow_unpaid_leave=false) ⇒ fully paid.
     // The request deliberately stays ONE row of the type the employee applied for — the reporter asks for a
@@ -3554,6 +3574,11 @@ export const employeeStatutoryMy = pgTable(
     // non-citizen: entered before age 55 (and under 60 today) ⇒ First Category, else Second. NULL = not recorded; the
     // payroll load then estimates it from the employment's Group Join Date (hired_on) and a payroll check lists it.
     perkesoFirstRegisteredOn: date('perkeso_first_registered_on'),
+    // Board f9b437f4 revision 3 (migration 9580) — "Malaysian Permanent Resident" on the SOCSO & EIS card. SOCSO and EIS
+    // on Auto decide Malaysian or Non-Malaysian from person.nationality only (EPF citizenship stays EPF's); this tick makes
+    // a non-Malaysian Nationality calculate as a Malaysian. Read only when the Nationality is filled in and not Malaysian.
+    // Backfilled once from epf_citizenship = 'pr' with a non-Malaysian Nationality; no later coupling to epf_citizenship.
+    socsoEisPermanentResident: boolean('socso_eis_permanent_resident').notNull().default(false),
     // SOCSO & EIS statutory controls (item 5a461b99). subject_to_* gate whether a scheme is contributed at
     // all; employer_bears_* keep the scheme computed + reported in full but fund the EMPLOYEE share from
     // employer cost instead of deducting it from net pay. subject_to_skbbk defaults false for NEW rows
@@ -3859,8 +3884,11 @@ export const bankPaymentExport = pgTable('bank_payment_export', {
   bankProfileId:uuid('bank_profile_id').notNull(),actorUserId:uuid('actor_user_id').notNull().references(()=>appUser.id),
   requestKey:uuid('request_key').notNull(),requestFingerprint:text('request_fingerprint').notNull(),valueDate:date('value_date').notNull(),tapeId:integer('tape_id').notNull(),
   format:text('format').notNull(),sourceDigest:text('source_digest').notNull(),filename:text('filename').notNull(),
-  content:text('content').notNull(),recordCount:integer('record_count').notNull(),totalCents:bigint('total_cents',{mode:'number'}).notNull(),createdAt:createdAt(),
-},t=>[uniqueIndex('bank_payment_export_tape_uq').on(t.tenantId,t.valueDate,t.tapeId),uniqueIndex('bank_payment_export_request_uq').on(t.tenantId,t.actorUserId,t.requestKey),check('bank_payment_export_tape_range',sql`${t.tapeId} between 1 and 999`)]);
+  // Exactly one of content (a text file) or contentBytes with its Excel contentType (9560, board 6b7f4edf).
+  content:text('content'),contentBytes:bytea('content_bytes'),contentType:text('content_type'),
+  recordCount:integer('record_count').notNull(),totalCents:bigint('total_cents',{mode:'number'}).notNull(),createdAt:createdAt(),
+},t=>[uniqueIndex('bank_payment_export_tape_uq').on(t.tenantId,t.valueDate,t.tapeId),uniqueIndex('bank_payment_export_request_uq').on(t.tenantId,t.actorUserId,t.requestKey),check('bank_payment_export_tape_range',sql`${t.tapeId} between 1 and 999`),
+  check('bank_payment_export_content_one',sql`(${t.content} is not null and ${t.contentBytes} is null and ${t.contentType} is null) or (${t.content} is null and ${t.contentBytes} is not null and octet_length(${t.contentBytes})>0 and ${t.contentType} is not null and ${t.contentType} in ('application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'))`)]);
 
 // Per-authority statutory payment configuration (R46 orgbank 84719377). company_statutory_my is one flat
 // row per company holding the employer REFERENCE NUMBERS; it cannot hold per-authority payment routing.
@@ -5014,7 +5042,11 @@ export type PayRule =
   // pct% of basic, or (61bf109d) pct% of another pay item named by `componentCode`. Legacy stored rows are
   // `{base:'basic'}` with no componentCode and parse unchanged.
   | { kind: 'percent_of'; base: 'basic' | 'component'; pct: number; componentCode?: string }
-  | { kind: 'per_day'; rate: number } //                    rate × days_worked (component MUST have prorates=false)
+  | { kind: 'per_day'; rate: number; rateSource?: 'fixed' } // rate × days_worked (component MUST have prorates=false)
+  // 7fbcc1e0 — the day rate is the EMPLOYEE'S own Daily Rate (compensation.rate_amount, pay_mode 'daily') in force on
+  // the transaction's Effective Date, so the rule stores no rate. One-off Individual Transactions only: the kernel
+  // refuses it as a recurring or batch item (PayRuleOneOffOnlyError). An absent rateSource reads as 'fixed'.
+  | { kind: 'per_day'; rateSource: 'employee_daily_rate'; rate?: undefined }
   | { kind: 'per_hour'; rate: number; onlyPullHoursWithinShiftSchedule?: boolean } // rate × attendance hours (component MUST have prorates=false)
   | { kind: 'flat_capped'; value: number; cap: number } //  min(value, cap)
   | { kind: 'qty_rate'; qty: number; rate: number } //      61bf109d — a quantity multiplied by a rate
@@ -7357,6 +7389,8 @@ export const payComponent = pgTable(
     // mirroring the System Labels label field on department/cost_center. No unique index — house rule
     // (core/admin.ts): label uniqueness, if ever specified, is enforced in the service, not a DB index.
     label: text('label'),
+    /** AI-native S6b (migration 9500): true keeps this pay item's name and label from the AI model (core/ai-sensitivity.ts). */
+    aiSensitive: boolean('ai_sensitive').notNull().default(true),
     description: text('description'),
     appliedCompanyIds: uuid('applied_company_ids').array(),
     // Imported calculations have no operands yet. NULL preserves the existing ready/fixed contract;
@@ -8722,6 +8756,8 @@ export const claimType = pgTable(
     tenantId: tenantId(),
     code: text('code').notNull(), // e.g. 'MEDICAL', 'TRAVEL', 'MEALS'
     name: text('name').notNull(),
+    /** AI-native S6b (migration 9500): true keeps this claim type's name from the AI model (core/ai-sensitivity.ts). */
+    aiSensitive: boolean('ai_sensitive').notNull().default(true),
     /** Free-text description of the claim category (ccbd0508 — claim-type basic info). */
     description: text('description'),
     /** Seeds each new claim's `taxable`; the approver confirms/overrides per claim (flat tax, ADR-0021). */
@@ -8993,11 +9029,15 @@ export const claimItem = pgTable(
       .references(() => claimType.id),
     code: text('code').notNull(),
     name: text('name').notNull(),
+    /** AI-native S6b (migration 9500): true keeps this claim item's name from the AI model (core/ai-sensitivity.ts). */
+    aiSensitive: boolean('ai_sensitive').notNull().default(true),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
     index('claim_item_type_idx').on(t.claimTypeId),
+    // AI-native S6b (migration 9500): the AI turn reads every item of the tenant, archived ones included.
+    index('claim_item_tenant_idx').on(t.tenantId),
     // One live code per (type) — mirrors claim_type's partial-unique (archived rows may re-use a code).
     uniqueIndex('claim_item_type_code_uq').on(t.tenantId, t.claimTypeId, t.code).where(sql`archived_at IS NULL`),
   ],
@@ -11471,6 +11511,13 @@ export const aiModelRun=pgTable('ai_model_run',{
 
 /** Private allocation metadata; migrations grant no direct table access to the app role. */
 const aiSpendPrivate=pgSchema('app');
+/** AI-native S6b (migration 9500): each company's strict disclosure setting. No application grant: read through
+ * app.ai_strict_disclosure_companies(uuid[]) and written through app.ai_strict_disclosure_set(uuid,boolean)
+ * (core/ai-sensitivity.ts). No row means off. No foreign key to company, on purpose (see the migration). */
+export const aiDisclosureSetting=aiSpendPrivate.table('ai_disclosure_setting',{
+ tenantId:uuid('tenant_id').notNull().references(()=>tenant.id),companyId:uuid('company_id').notNull(),strict:boolean('strict').notNull().default(false),
+ changedByUserId:uuid('changed_by_user_id').notNull().references(()=>appUser.id),changedAt:timestamp('changed_at',{withTimezone:true}).notNull().defaultNow(),
+},t=>[primaryKey({columns:[t.tenantId,t.companyId]})]);
 export const aiSpendCapability=aiSpendPrivate.table('ai_spend_capability',{
  digest:text('digest').primaryKey(),provider:text('provider').notNull(),model:text('model').notNull(),operation:text('operation').notNull(),
  maxRequestNanos:bigint('max_request_nanos',{mode:'bigint'}).notNull(),sourceDigest:text('source_digest').notNull(),verifiedAt:timestamp('verified_at',{withTimezone:true}).notNull(),expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),revokedAt:timestamp('revoked_at',{withTimezone:true}),semantics:text('semantics').notNull(),

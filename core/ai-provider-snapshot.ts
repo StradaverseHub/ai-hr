@@ -5,10 +5,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
 import { AiGatewayError, type ResolvedAiConfig } from '../lib/ai/types';
-import { decryptSecret } from '../lib/ai/crypto';
-import { envFallbackConfig, isProvider } from '../lib/ai/registry';
+import { chatTermsCompliant, envFallbackConfig, operatorAttestedDirectProvider } from '../lib/ai/registry';
 import { readOpenRouterOptions } from '../lib/ai/providers/openrouter-configuration';
-import { readGatewayOptions } from '../lib/ai/providers/gateway-options';
 import { OpenRouterTransportConfiguration } from '../lib/ai/providers/openrouter-transport';
 import { assertAiPresentationPrincipalTx, assertAiPrincipalTx } from './ai-principal';
 import { currentAiProviderAdminTx } from './ai-provider-authority';
@@ -16,7 +14,8 @@ import { currentAiProviderAdminTx } from './ai-provider-authority';
 const issued = new WeakSet<object>();
 export const AI_PROVIDER_SNAPSHOT_MAX_AGE_MS = 300_000;
 /** WP14: what a baseline holdout run evaluates — a pending direct-provider change, the saved OpenRouter
- * candidate, or the platform default (environment key and AI_DRAFT_MODEL) while the tenant uses it. */
+ * candidate, or the platform default (environment key and AI_DRAFT_MODEL) while the tenant uses it.
+ * AI-native S8: only the platform default (the operator account) can still be evaluated. */
 export type AiProviderBaselineTarget = Readonly<{ kind: 'pending'; provider: 'anthropic' | 'openai' | 'google' | 'ai_gateway' } | { kind: 'openrouter_candidate' } | { kind: 'environment' }>;
 export type AiProviderSnapshot = Readonly<{
   configuration: ResolvedAiConfig;
@@ -37,116 +36,79 @@ const parameters = (cfg: ResolvedAiConfig) => digest([
   cfg.gatewayBaseUrl ?? null,
 ]);
 
-/** Fresh actual login and v2 resolver checks precede decryption or environment fallback. Resolver
- * failure never falls through to an environment key. Origin/ciphertext/options changes invalidate
- * a prepared binding even when a fallback happens to use the same plaintext key and model.
+/** AI-native S8 (ADR-0023 addendum, 14 December 2026): every model call uses the one operator account read from
+ * server configuration (lib/ai/registry.ts envFallbackConfig). Fresh actual login checks precede it. A company's
+ * stored provider row, key or activation is never read here, so a stored key can neither serve a call nor change
+ * the binding. No operator account, or an incomplete one, means no snapshot: AI is unavailable and no call is made.
+ * An operator key, model or route change invalidates a prepared binding.
  */
 export async function resolveAiProviderSnapshotTx(tx: Tx, ctx: SessionContext): Promise<AiProviderSnapshot | null> {
   await assertAiPrincipalTx(tx, ctx);
-  const binding = await readActiveProviderBindingTx(tx, ctx);
+  const binding = readOperatorProviderBinding(ctx);
   if (!binding) return null;
   const snapshot = Object.freeze({ configuration: binding.configuration, purpose: 'active' as const, fingerprint: binding.fingerprint, principal: principal(ctx), preparedAt: Date.now() });
   issued.add(snapshot);
   return snapshot;
 }
 
-/** Checks the same key and options for display without issuing provider authority. */
+/** Checks the same operator account for display without issuing provider authority. */
 export async function readAiProviderPresentationTx(tx: Tx, ctx: SessionContext): Promise<Pick<ResolvedAiConfig, 'provider' | 'model'> | null> {
   await assertAiPresentationPrincipalTx(tx, ctx);
-  const binding = await readActiveProviderBindingTx(tx, ctx);
+  const binding = readOperatorProviderBinding(ctx);
   return binding ? { provider: binding.configuration.provider, model: binding.configuration.model } : null;
 }
 
-async function readActiveProviderBindingTx(tx: Tx, ctx: SessionContext) {
-  let rows: { provider: string; model: string; api_key_ciphertext: string; provider_options: unknown }[];
-  try { rows = await tx.execute(sql`select provider, model, api_key_ciphertext, provider_options from app.ai_active_provider_config_v2()`) as unknown as typeof rows; }
-  catch { return refuse(); }
-  if (rows.length > 1) return refuse();
-  const row = rows[0];
-  let configuration: ResolvedAiConfig;
-  let fingerprint: string;
-  if (row) {
-    if (!isProvider(row.provider) || typeof row.model !== 'string' || !row.model.trim() || row.model !== row.model.trim()) return refuse();
-    let providerOptions: ResolvedAiConfig['providerOptions'];
-    try {
-      let gatewayBaseUrl: string | undefined;
-      if (row.provider === 'openrouter') providerOptions = readOpenRouterOptions(row.provider_options);
-      // 0661: the gateway's address is its only option; it is re-validated on read and before every call.
-      else if (row.provider === 'ai_gateway') gatewayBaseUrl = readGatewayOptions(row.provider_options).baseUrl;
-      else if (!row.provider_options || typeof row.provider_options !== 'object' || Array.isArray(row.provider_options) || Object.keys(row.provider_options).length) return refuse();
-      const apiKey = decryptSecret(row.api_key_ciphertext, ctx.tenantId);
-      if (row.provider === 'openrouter' && !OpenRouterTransportConfiguration.safeParse({ model: row.model, apiKey, routing: providerOptions!.routing }).success) return refuse();
-      configuration = Object.freeze({ provider: row.provider, model: row.model, apiKey, ...(providerOptions ? { providerOptions } : {}), ...(gatewayBaseUrl ? { gatewayBaseUrl } : {}) });
-      fingerprint = digest(['stored-v1', ctx.tenantId, row.provider, row.model, row.api_key_ciphertext, providerOptions ?? gatewayBaseUrl ?? {}]);
-    } catch { return refuse(); }
-  } else {
-    const fallback = envFallbackConfig();
-    if (!fallback) return null;
-    configuration = Object.freeze({ ...fallback });
-    fingerprint = digest(['environment-v1', ctx.tenantId, parameters(configuration)]);
-  }
-  return { configuration, fingerprint };
+function readOperatorConfiguration(): ResolvedAiConfig | null {
+  const operator = envFallbackConfig();
+  if (!operator) return null;
+  // An operator OpenRouter account must form a complete transport configuration; otherwise AI is unavailable.
+  if (operator.provider === 'openrouter' && !OpenRouterTransportConfiguration.safeParse({ model: operator.model, apiKey: operator.apiKey, routing: operator.providerOptions?.routing }).success) return null;
+  return Object.freeze({ ...operator });
 }
 
-/** Explicit candidate preparation is group-admin-only even if the selected provider is already active.
- * The restricted resolver exposes no key to ordinary SELECT and never changes provider activation.
+/** S8: whether AI HR's operator account is configured and complete on this server. Reads no key into a result. */
+export function hasOperatorAiAccount(): boolean {
+  return readOperatorConfiguration() != null;
+}
+
+/** S8: whether the AI Centre chat can run on AI HR's operator account: the account is configured and meets the chat's
+ * zero-retention and no-training rule (lib/ai/registry.ts chatTermsCompliant, the rule the chat turn applies). A direct
+ * provider account needs the operator's server attestation. Screens use it so they never call the chat on when it cannot
+ * run. Reads no key into a result. */
+export function operatorChatAvailable(): boolean {
+  const operator = readOperatorConfiguration();
+  return operator != null && chatTermsCompliant(operator.provider, operatorAttestedDirectProvider());
+}
+
+function readOperatorProviderBinding(ctx: SessionContext): { configuration: ResolvedAiConfig; fingerprint: string } | null {
+  const configuration = readOperatorConfiguration();
+  if (!configuration) return null;
+  return { configuration, fingerprint: digest(['environment-v1', ctx.tenantId, parameters(configuration)]) };
+}
+
+/** AI-native S8: a company's saved OpenRouter candidate key is never used for a model call, so a candidate
+ * evaluation snapshot is refused. The stored candidate row is kept, unread, until the owner approves its purge.
  */
-export async function resolveAiProviderCandidateSnapshotTx(tx: Tx, ctx: SessionContext, provider: 'openrouter'): Promise<AiProviderSnapshot> {
-  if (!(await currentAiProviderAdminTx(tx, ctx))) return refuse();
-  let rows: { id: string; version_token: string; provider: string; model: string; api_key_ciphertext: string; provider_options: unknown }[];
-  try {
-    rows = await tx.execute(sql`select id, version_token, provider, model, api_key_ciphertext, provider_options from app.ai_provider_evaluation_candidate_v1(${provider})`) as unknown as typeof rows;
-  } catch { return refuse(); }
-  if (rows.length !== 1 || rows[0].provider !== provider) return refuse();
-  const row = rows[0];
-  let configuration: ResolvedAiConfig, fingerprint: string;
-  try {
-    const providerOptions = readOpenRouterOptions(row.provider_options), apiKey = decryptSecret(row.api_key_ciphertext, ctx.tenantId);
-    if (!OpenRouterTransportConfiguration.safeParse({ model: row.model, apiKey, routing: providerOptions.routing }).success) return refuse();
-    configuration = Object.freeze({ provider, model: row.model, apiKey, providerOptions });
-    fingerprint = digest(['candidate-v1', ctx.tenantId, row.id, row.version_token, row.provider, row.model, row.api_key_ciphertext, providerOptions]);
-  } catch { return refuse(); }
-  const snapshot = Object.freeze({ configuration, purpose: 'provider_evaluation' as const, candidate: Object.freeze({ id: row.id, version: row.version_token }), fingerprint, principal: principal(ctx), preparedAt: Date.now() });
-  issued.add(snapshot);
-  return snapshot;
+export async function resolveAiProviderCandidateSnapshotTx(_tx: Tx, _ctx: SessionContext, _provider: 'openrouter'): Promise<AiProviderSnapshot> {
+  return refuse();
 }
 
-/** WP14: a provider_evaluation snapshot of a baseline target. Group-admin only, like candidate custody. A pending
- * change is read only through its restricted resolver and never becomes the active configuration here. The
- * environment target exists only while the tenant has no active configuration of its own. */
+/** WP14: a provider_evaluation snapshot of a baseline target. Group-admin only. AI-native S8: only the operator
+ * account (the platform default) can be evaluated; a company's pending key or saved candidate is never used for a
+ * model call. The environment target still exists only while the tenant has no active stored row (SQL 0814 refuses
+ * it otherwise), which the proposed purge of stored keys clears. */
 export async function resolveAiProviderBaselineSnapshotTx(tx: Tx, ctx: SessionContext, target: AiProviderBaselineTarget): Promise<AiProviderSnapshot> {
   if (!target || typeof target !== 'object') return refuse();
-  if (target.kind === 'openrouter_candidate') return resolveAiProviderCandidateSnapshotTx(tx, ctx, 'openrouter');
+  if (target.kind !== 'environment') return refuse();
   if (!(await currentAiProviderAdminTx(tx, ctx))) return refuse();
-  let configuration: ResolvedAiConfig, fingerprint: string, candidate: Readonly<{ id: string; version: string }> | undefined;
-  if (target.kind === 'pending') {
-    if (!['anthropic', 'openai', 'google', 'ai_gateway'].includes(target.provider)) return refuse();
-    let rows: { id: string; version_token: string; provider: string; model: string; api_key_ciphertext: string; provider_options: unknown }[];
-    try { rows = await tx.execute(sql`select id, version_token, provider, model, api_key_ciphertext, provider_options from app.ai_provider_pending_resolve_v1(${target.provider})`) as unknown as typeof rows; }
-    catch { return refuse(); }
-    if (rows.length !== 1 || rows[0].provider !== target.provider) return refuse();
-    const row = rows[0];
-    if (typeof row.model !== 'string' || !row.model.trim() || row.model !== row.model.trim()) return refuse();
-    try {
-      let gatewayBaseUrl: string | undefined;
-      if (row.provider === 'ai_gateway') gatewayBaseUrl = readGatewayOptions(row.provider_options).baseUrl;
-      else if (!row.provider_options || typeof row.provider_options !== 'object' || Array.isArray(row.provider_options) || Object.keys(row.provider_options).length) return refuse();
-      const apiKey = decryptSecret(row.api_key_ciphertext, ctx.tenantId);
-      configuration = Object.freeze({ provider: target.provider, model: row.model, apiKey, ...(gatewayBaseUrl ? { gatewayBaseUrl } : {}) });
-      fingerprint = digest(['pending-v1', ctx.tenantId, row.id, row.version_token, row.provider, row.model, row.api_key_ciphertext, gatewayBaseUrl ?? {}]);
-      candidate = Object.freeze({ id: row.id, version: row.version_token });
-    } catch { return refuse(); }
-  } else if (target.kind === 'environment') {
-    let active: { active: boolean }[];
-    try { active = await tx.execute(sql`select exists(select 1 from public.ai_provider_config where is_active) as active`) as unknown as typeof active; }
-    catch { return refuse(); }
-    if (active[0]?.active !== false) return refuse();
-    const fallback = envFallbackConfig();
-    if (!fallback) return refuse();
-    configuration = Object.freeze({ ...fallback });
-    fingerprint = digest(['environment-baseline-v1', ctx.tenantId, parameters(configuration)]);
-  } else return refuse();
-  const snapshot = Object.freeze({ configuration, purpose: 'provider_evaluation' as const, ...(candidate ? { candidate } : {}),
+  let active: { active: boolean }[];
+  try { active = await tx.execute(sql`select exists(select 1 from public.ai_provider_config where is_active) as active`) as unknown as typeof active; }
+  catch { return refuse(); }
+  if (active[0]?.active !== false) return refuse();
+  const binding = readOperatorProviderBinding(ctx);
+  if (!binding) return refuse();
+  const configuration = binding.configuration, fingerprint = digest(['environment-baseline-v1', ctx.tenantId, parameters(configuration)]);
+  const snapshot = Object.freeze({ configuration, purpose: 'provider_evaluation' as const,
     baseline: Object.freeze({ ...target }) as AiProviderBaselineTarget, fingerprint, principal: principal(ctx), preparedAt: Date.now() });
   issued.add(snapshot);
   return snapshot;

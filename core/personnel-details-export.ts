@@ -16,8 +16,9 @@ import { EMPLOYEE_COLUMN_KEYS } from '../lib/employee-columns';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { personnelFieldLabel } from '../lib/personnel-field-label';
 import {
-  personnelBaseCells, personnelBaseHeaders, personnelDetailCell, personnelDetailColumns, type PersonnelSheetText,
+  personnelBaseCells, personnelBaseHeaders, personnelDetailColumns, personnelSheetColumns, personnelSheetRow, type PersonnelSheetText,
 } from '../lib/personnel-export-sheet';
+import { NO_PERSONNEL_EXPORT_LABELS, personnelLabelRequest, personnelLabelSources } from '../lib/personnel-export-labels';
 import { transactionXlsxStream, type TransactionCell } from '../lib/transaction-xlsx-stream';
 import { defaultLocale, isLocale } from '../i18n/config';
 import { messagesForLocale } from '../i18n/catalogs';
@@ -31,6 +32,7 @@ import { listWorkforcePersonnelPresentationPageTx, type EmployeeListRow } from '
 import {
   planPersonnelExportDetailsTx, readPersonnelExportDetailSliceTx, type PersonnelExportDetailPlan,
 } from './personnel-list-export-details';
+import { readPersonnelExportLabelsTx } from './personnel-export-labels';
 
 /**
  * Board 5b6320fd (8 December 2026) — Personnel Management › Export › "All Employee Details" for any headcount. The
@@ -49,6 +51,10 @@ import {
  * those employees belong to; the detail cells are then read in short read-only transactions of DETAIL_SLICE employees
  * each, so the shared Access lock is never held for the whole file. The file streams to a private temporary file and
  * is stored in 256 KiB parts.
+ *
+ * Board 07593f98: the file's System Labels are read once, after the employees are listed, in one short read-only
+ * transaction (core/personnel-export-labels.ts), and each System Labels column is followed by its Label column through
+ * the same sheet owner as the synchronous download.
  */
 export const PERSONNEL_DETAILS_EXPORT_KIND = 'personnel_details_export';
 const partBytes = 256 * 1024;
@@ -134,10 +140,13 @@ function sheetWords(locale: string) {
   if (!found) {
     found = messagesForLocale(chosen).then((messages) => {
       const t = createTranslator({ locale: chosen, messages: messages as never }) as unknown as {
-        (key: string): string; has(key: string): boolean;
+        (key: string, values?: Record<string, string>): string; has(key: string): boolean;
       };
       return {
-        text: { list: (key: string) => t(`people.list.${key}`), status: (status: EmploymentStatus) => t(`people.employeeStatus.${status}`) },
+        text: {
+          list: (key: string) => t(`people.list.${key}`), status: (status: EmploymentStatus) => t(`people.employeeStatus.${status}`),
+          labelColumn: (field: string) => t('people.list.exportLabelColumn', { field }),
+        },
         label: (key: string, fallback: string) => (t.has(key) ? t(key) : fallback),
       };
     });
@@ -195,6 +204,9 @@ export async function writePersonnelDetailsWorkbook(
   const plan = await readOnly(ctx, (tx) => planPersonnelExportDetailsTx(ctx, companies, today, tx));
   const headers = personnelBaseHeaders(columns, text);
   const detailColumns = personnelDetailColumns(headers, plan?.fields ?? [], (field) => personnelFieldLabel(field, label));
+  const layout = personnelSheetColumns(columns, headers, detailColumns, text.labelColumn);
+  const labelRequest = personnelLabelRequest(personnelLabelSources(columns, plan?.fields ?? []), rows, today);
+  const labels = labelRequest ? await readOnly(ctx, (tx) => readPersonnelExportLabelsTx(ctx, tx, labelRequest)) : NO_PERSONNEL_EXPORT_LABELS;
 
   async function* cells(): AsyncGenerator<TransactionCell[]> {
     for (let offset = 0; offset < rows.length; offset += DETAIL_SLICE) {
@@ -204,10 +216,7 @@ export async function writePersonnelDetailsWorkbook(
         : null;
       for (const row of slice) {
         const extra = details?.get(row.employmentId);
-        yield [
-          ...personnelBaseCells(row, columns, text, today),
-          ...detailColumns.map(({ field, index }) => personnelDetailCell(field, extra?.[index])),
-        ];
+        yield personnelSheetRow(layout, personnelBaseCells(row, columns, text, today), row, extra, labels);
       }
     }
   }
@@ -222,7 +231,7 @@ export async function writePersonnelDetailsWorkbook(
     },
   });
   await pipeline(
-    transactionXlsxStream([...headers, ...detailColumns.map((column) => column.label)], cells(), rows.length, 'Personnel', {
+    transactionXlsxStream(layout.map((column) => column.header), cells(), rows.length, 'Personnel', {
       dateFormat: 'dd/mm/yyyy', numberSingleSheet: false,
     }),
     digest,

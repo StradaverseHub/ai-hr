@@ -1,7 +1,6 @@
 'use server';
 
 import type { ReactNode } from 'react';
-import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { getBrowserCommandSession } from '@/lib/session';
@@ -19,6 +18,8 @@ import type { SessionContext } from '@/db/client';
 import type { ConversationRoute } from '@/core/teras-wiring/switch';
 import type { ConversationTurn } from '@/core/teras-wiring/turn';
 import { chatImportFileInput, type ChatImportFile } from '@/lib/chat-import';
+// AI-native S5: the turn records the streamed route shares with this command (./turn-stream.ts).
+import { learnFromTurn, storeTurn, unclassifiedFailure, withoutDeletedChat } from './turn-stream';
 
 export type LauncherReply =
   /** chatId (AI Centre issue 18): the stored chat a harness turn was written to, which Ask reopens (/assistant?chat=). */
@@ -94,13 +95,10 @@ async function askThroughHarness(session:SessionContext,route:Extract<Conversati
   return {ok:false,message:t.has(`errors.${code}`)?t(`errors.${code}`):t('errors.provider_error')};
  }
 }
-const unclassifiedFailure=(error:unknown)=>{const code=(error as {code?:unknown}|null)?.code;
- return {name:error instanceof Error?error.name:typeof error,code:typeof code==='string'&&/^[A-Z0-9_]{1,40}$/.test(code)?code:null,supportId:randomUUID()};};
-
 /** AI v2 W2 slice 3: the applicant's name for each approver decision card this turn, by proposal id, read through the
  * decision custody as this approver (core/assistant-actions/assigned-decision-proposal-confirm.ts). A card whose name
  * cannot be read keeps its title without one. */
-async function decisionApplicants(session:SessionContext,turn:ConversationTurn):Promise<ReadonlyMap<string,string>>{
+async function decisionApplicants(session:SessionContext,turn:Pick<ConversationTurn,'proposals'>):Promise<ReadonlyMap<string,string>>{
  const decisions=(Array.isArray(turn.proposals)?turn.proposals:[]).filter(proposal=>proposal.body.what.action==='approvals.claim.decide'||proposal.body.what.action==='approvals.attendance.decide');
  if(!decisions.length)return new Map();
  try{
@@ -110,45 +108,20 @@ async function decisionApplicants(session:SessionContext,turn:ConversationTurn):
  }catch{return new Map();}
 }
 
-/** A continuation of a stored chat its owner has deleted (a stale client, such as the side panel, still holding it) is
- * dropped, so the turn starts a new conversation and so a new chat id; the deleted chat's words are not sent on. The
- * store refuses the deleted id in any case (core/teras-chats.ts tombstones). Anything the check cannot read is left to
- * the turn's own verification, which refuses a bad continuation. */
-async function withoutDeletedChat(session:SessionContext,continuation:unknown):Promise<unknown>{
- if(continuation===undefined)return undefined;
+/** AI-native S5: the card of a streamed turn (app/assistant/turn-stream.ts), rendered once its words have been sent. The
+ * card is the route's signed `done` card (core/teras-wiring/turn-card.ts), accepted only for this tenant and login and
+ * for ten minutes; it is rendered exactly as askThroughHarness renders a turn. The continuation and the stored chat id
+ * came with the same `done` event, so the reply here carries neither. */
+export async function renderStreamedTurnAction(input:{card:unknown}):Promise<LauncherReply>{
+ const t=await getTranslations('aiCentre.conversation');
  try{
-  const [{verifyConversationContinuation},{isDeletedOwnChat}]=await Promise.all([import('@/core/teras-wiring/history'),import('@/core/teras-chats')]);
-  const {conversationId}=verifyConversationContinuation(session,continuation);
-  return await isDeletedOwnChat(session,conversationId)?undefined:continuation;
- }catch{return continuation;}
-}
-
-/** AI Centre issue 8: the answered turn joins the caller's stored chat, keyed by the conversation it ran under, so the
- * panel and Ask continue one chat. A routed or refused turn (a sensitive topic, a crisis, a workplace-harms request)
- * stores no words, only that it happened. Storage never changes the reply: when it is unavailable the person still
- * gets the answer, without a chat to reopen, and the failure is logged by kind only. */
-async function storeTurn(session:SessionContext,input:{question:string;conversationScope:string;companyId:string;turn:ConversationTurn}):Promise<string|null>{
- const turn=input.turn;
- try{
-  const {recordChatTurn}=await import('@/core/teras-chats');
-  return await recordChatTurn(session,{conversationId:turn.trace.conversationId,conversationScope:input.conversationScope,companyId:input.companyId,
-   question:input.question,reply:turn.reply,modelRows:turn.modelTurn.map(row=>({role:row.role,content:row.content})),withheld:turn.sensitive||turn.refused});
- }catch(error){console.error('[noveri conversation turn] chat not stored',unclassifiedFailure(error));return null;}
-}
-
-/** AI v2 Phase 2 P2-6: a turn AI Centre could not answer or do joins the company's gap backlog under its intent
- * (core/learning/signals.ts recordGapFromTurn). Its words are never stored, and nothing an administrator reads links the gap
- * to the person who asked (AI v2 Phase 2 hardening). A routed or refused turn is never a gap and stores nothing; neither does
- * a turn that answered. Learning never changes the reply: a failure is logged by kind only. */
-async function learnFromTurn(session:SessionContext,input:{question:string;companyId:string;turn:ConversationTurn}):Promise<void>{
- try{
-  // Classified first, with no database and no model: only a gap goes further.
-  const {gapKindOf,gapTurnOf}=await import('@/core/learning/gaps');
-  const turn=gapTurnOf(input.turn);
-  if(!gapKindOf(turn))return;
-  const [{recordGapFromTurn},locale]=await Promise.all([import('@/core/learning/signals'),getLocale()]);
-  await recordGapFromTurn(session,{turnId:input.turn.turnId,turn,question:input.question,companyId:input.companyId,locale});
- }catch(error){console.error('[noveri conversation turn] gap not recorded',unclassifiedFailure(error));}
+  const session=await getBrowserCommandSession();
+  const [{verifyTurnCard},{ConversationReply}]=await Promise.all([import('@/core/teras-wiring/turn-card'),import('@/components/ai-centre/conversation-reply')]);
+  const card=verifyTurnCard(session,input.card);
+  const applicants=await decisionApplicants(session,card);
+  const answer=await ConversationReply({turn:card,links:await replyLinksFor(session,card.suggestion?.reviewRoute,card.caseRoute),...(applicants.size?{applicants}:{})});
+  return {ok:true,exchangeId:'teras-'+card.turnId,answer};
+ }catch{return {ok:false,message:t('errors.provider_error')};}
 }
 
 export type StoredChatReply=

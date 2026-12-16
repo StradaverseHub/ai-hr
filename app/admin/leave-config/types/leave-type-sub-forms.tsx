@@ -284,25 +284,71 @@ function RoundingBandsEditor({
   );
 }
 
+/**
+ * 2e1666ba — WHAT EACH OPTION OF A DROPDOWN MEANS, ON SCREEN.
+ *
+ * The reporter asked for the Leave Cycle and Earning Method choices to carry a one-line description each.
+ * A native <select> cannot show text per option, and the selects themselves are pinned contracts (their
+ * `name`, tri-state markers and option values are read by the save action and by several guards), so the
+ * descriptions are listed beside the control in the same order instead of replacing it. `current` marks
+ * the option the form currently holds, where the form knows it.
+ */
+export function OptionGuide({
+  label,
+  testId,
+  options,
+  current,
+}: {
+  label: string;
+  testId: string;
+  options: { key: string; name: string; help: string }[];
+  current?: string;
+}) {
+  return (
+    <dl aria-label={label} data-testid={testId} className="space-y-1 rounded-md bg-muted/40 px-3 py-2 text-xs">
+      {options.map((o) => {
+        const selected = current !== undefined && o.key === current;
+        return (
+          <div key={o.key || 'default'} data-option={o.key} data-selected={selected ? 'true' : undefined}>
+            <dt className={cn('font-medium', selected ? 'text-primary' : 'text-foreground')}>{o.name}</dt>
+            <dd className="text-muted-foreground">{o.help}</dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
 /* ── Earning method + rounding (TAB 3) ─────────────────────────────────────────────────────────── */
 
 /** r299 (3de1453a) — `legacy` is the STORED legacy earned method (a stranded `earned_quarterly`) held as the
  *  select's own value on a type that is not Annual Leave, so it is re-posted verbatim until HR picks
  *  something else. It maps to no fixed engine value; `methodToStore` reads the stored one. */
-type EarningChoice = '' | 'none' | 'monthly' | 'daily' | 'legacy';
+type EarningChoice = '' | 'none' | 'monthly' | 'daily' | 'yearly' | 'legacy';
 /** A stored value outside this set (a legacy 'earned_quarterly', or anything a hand-crafted POST once
  *  put there) takes the READ-ONLY branch rather than being silently collapsed onto a choice nobody made —
  *  except, since r299, a legacy EARNED method on a type that is not Annual Leave (see `legacyReplaceable`). */
-const KNOWN_EARNING_METHODS = ['', 'grant_on_hire_prorated', 'earned_monthly', 'earned_daily'];
+// 2e1666ba Part 2 — 'earned_yearly' (Yearly Accrual) is the fourth choice.
+const KNOWN_EARNING_METHODS = ['', 'grant_on_hire_prorated', 'earned_monthly', 'earned_daily', 'earned_yearly'];
 const isKnownEarningMethod = (m?: string | null) => KNOWN_EARNING_METHODS.includes(m ?? '');
 const earningChoiceOf = (m?: string, unconfigured?: boolean): EarningChoice =>
-  unconfigured ? '' : m === 'earned_monthly' ? 'monthly' : m === 'earned_daily' ? 'daily' : 'none';
+  unconfigured
+    ? ''
+    : m === 'earned_monthly'
+      ? 'monthly'
+      : m === 'earned_daily'
+        ? 'daily'
+        : m === 'earned_yearly'
+          ? 'yearly'
+          : 'none';
 const earningMethodOf = (c: EarningChoice): string =>
   c === 'monthly'
     ? 'earned_monthly'
     : c === 'daily'
       ? 'earned_daily'
-      : c === 'none'
+      : c === 'yearly'
+        ? 'earned_yearly'
+        : c === 'none'
         ? 'grant_on_hire_prorated'
         : '';
 
@@ -497,6 +543,7 @@ export function EarningMethodForm({
                 none: t('subStep.earningNone'),
                 monthly: t('subStep.earningByMonth'),
                 daily: t('subStep.earningDaily'),
+                yearly: t('subStep.earningYearly'),
               })}
             </p>
           )}
@@ -552,8 +599,24 @@ export function EarningMethodForm({
               <option value="daily" disabled={!annualOn}>
                 {t('subStep.earningDaily')}
               </option>
+              {/* 2e1666ba Part 2 — Yearly Accrual, disabled unless the annual switch is on, like Monthly and Daily. */}
+              <option value="yearly" disabled={!annualOn}>
+                {t('subStep.earningYearly')}
+              </option>
             </select>
           </Field>
+          {/* 2e1666ba — each choice named and described, in the dropdown's order. */}
+          <OptionGuide
+            label={t('subStep.earningOptionsLabel')}
+            testId="earning-method-options"
+            current={choice}
+            options={[
+              { key: 'none', name: t('subStep.earningNone'), help: t('subStep.earningNoneHelp') },
+              { key: 'monthly', name: t('subStep.earningByMonth'), help: t('subStep.earningByMonthHelp') },
+              { key: 'daily', name: t('subStep.earningDaily'), help: t('subStep.earningDailyHelp') },
+              { key: 'yearly', name: t('subStep.earningYearly'), help: t('subStep.earningYearlyHelp') },
+            ]}
+          />
           {choice === '' && (
             <p className="text-xs text-amber-600 dark:text-amber-400">{t('subStep.earningNotConfiguredNote')}</p>
           )}

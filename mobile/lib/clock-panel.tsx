@@ -48,10 +48,15 @@ export function ClockPanel({refreshToken=0,variant='full',renderHome}:{refreshTo
   const {clock:draft,putClock}=useJourneyDrafts();
   const {palette,design}=useTenantDesign();
   const flight=useRef(false),offlineRoute=useRef<string|null>(null);
-  const mounted=useRef(true),session=useRef({employmentId,status:sessionStatus});session.current={employmentId,status:sessionStatus};
-  /** Switch on only: a session that has not picked an employment acts as the employment on screen (an offline cold start
-   * has no `me` to pick from). Switch off: exactly the session's own employment, as before. */
-  function sessionHolds(selected:string|null|undefined){const value=session.current.employmentId;return value===selected||offlineClocking&&value===null&&!!selected;}
+  const mounted=useRef(true);
+  const resolvedEmployment=employmentId??clock.data?.employmentId;
+  const session=useRef({resolvedEmployment,status:sessionStatus});
+  session.current={resolvedEmployment,status:sessionStatus};
+  function sessionHolds(selected:string|null|undefined){
+    const resolved=session.current.resolvedEmployment;
+    // A disconnected cold start can resolve its employment from the owned offline context.
+    return !!selected&&(resolved===selected||(offlineClocking&&!resolved));
+  }
   const offline=useOfflineClock({employmentId:clock.data?.employmentId??employmentId??null,
     connected:clock.error?isNoConnectivity(clock.error)?false:null:clock.data&&!clock.loading?true:null,
     paused:!!draft&&['preparing','review','submitting','uncertain'].includes(draft.phase),
@@ -222,7 +227,7 @@ export function ClockPanel({refreshToken=0,variant='full',renderHome}:{refreshTo
     if(observed.status==='other_pending')throw new Error(t('signedClockOtherPending'));
     if(!await recovery.hasSignedAttempt(saved.requestId!)){
       if(!saved.geo?.source)throw new Error(t('signedClockSavedUnavailable'));
-      const staged=await recovery.stage(JSON.stringify({action:saved.action,requestId:saved.requestId,lat:saved.geo.lat,lng:saved.geo.lng,accuracy:saved.geo.accuracy,sampledAt:saved.geo.sampledAt,deviceToken:saved.deviceToken}),saved.photo,saved.geo.source);
+      const staged=await recovery.stage(JSON.stringify({action:saved.action,requestId:saved.requestId,lat:saved.geo.lat,lng:saved.geo.lng,accuracy:saved.geo.accuracy,sampledAt:saved.geo.sampledAt,deviceToken:saved.deviceToken??undefined}),saved.photo,saved.geo.source);
       removeLocalFile(staged.file);assertAuthGeneration(owner);
     }
     await recovery.reportAttempt(saved.requestId!,operation(owner));assertAuthGeneration(owner);attempts.reload();
@@ -235,7 +240,7 @@ export function ClockPanel({refreshToken=0,variant='full',renderHome}:{refreshTo
     try{
       if(!await recovery.hasSignedAttempt(saved.requestId!)){
         if(!saved.geo?.source)throw new Error(t('signedClockSavedUnavailable'));
-        const staged=await recovery.stage(JSON.stringify({action:saved.action,requestId:saved.requestId,lat:saved.geo.lat,lng:saved.geo.lng,accuracy:saved.geo.accuracy,sampledAt:saved.geo.sampledAt,deviceToken:saved.deviceToken}),saved.photo,saved.geo.source);
+        const staged=await recovery.stage(JSON.stringify({action:saved.action,requestId:saved.requestId,lat:saved.geo.lat,lng:saved.geo.lng,accuracy:saved.geo.accuracy,sampledAt:saved.geo.sampledAt,deviceToken:saved.deviceToken??undefined}),saved.photo,saved.geo.source);
         removeLocalFile(staged.file);assertAuthGeneration(owner);
       }
       await offline.capture(saved.requestId!);assertAuthGeneration(owner);
@@ -259,7 +264,7 @@ export function ClockPanel({refreshToken=0,variant='full',renderHome}:{refreshTo
       if(offlineRoute.current===draft.requestId){await submitOffline(draft,owner);return;}
       if(draft.clockProtocol==='signed'){await submitSigned(draft,owner);return;}
       if(!draft.geo)throw new Error(t('locationInvalid'));
-      const staged=await recovery.stage(JSON.stringify({action:draft.action,requestId:draft.requestId,lat:draft.geo.lat,lng:draft.geo.lng,accuracy:draft.geo.accuracy,sampledAt:draft.geo.sampledAt,deviceToken:draft.deviceToken}),draft.photo);assertAuthGeneration(owner);
+      const staged=await recovery.stage(JSON.stringify({action:draft.action,requestId:draft.requestId,lat:draft.geo.lat,lng:draft.geo.lng,accuracy:draft.geo.accuracy,sampledAt:draft.geo.sampledAt,deviceToken:draft.deviceToken??undefined}),draft.photo);assertAuthGeneration(owner);
       uploadFile=staged.file;
       if(!putClock({...draft,photo:staged.file,phase:'submitting'},draft.requestId))return;
       reportingAttempt=true;await recovery.reportAttempt(draft.requestId,operation(owner));assertAuthGeneration(owner);

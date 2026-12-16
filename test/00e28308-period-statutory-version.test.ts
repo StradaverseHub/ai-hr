@@ -409,6 +409,11 @@ describe('00e28308 · the month records the ruleset version it was opened under'
           skbbk: { wage: 5000, employee: 0, employer: 0, notApplicable: 'not_subject' },
           eis: { wage: 5000, band: { from: 4900.01, upTo: 5000 }, scheduleEmployee: GOLDEN_STATUTORY.eisEmployee,
             scheduleEmployer: GOLDEN_STATUTORY.eisEmployer, employee: GOLDEN_STATUTORY.eisEmployee, employer: GOLDEN_STATUTORY.eisEmployer },
+          // f9b437f4 r3 — SOCSO and EIS on Auto now go by Nationality, and the trace records the residency and its basis
+          // (docs/adr/2026-12-15-socso-category-by-perkeso-entry-age.md). This fixture's person has no Nationality, which
+          // is calculated as Malaysian, as before: no figure above moves. A new member of the stored trace, noticed here
+          // as this guard intends.
+          socsoEisResidency: { residency: 'malaysian', basis: 'nationality_blank' },
           items: [{ kind: 'basic', amount: 5000, epfNormal: 5000, epfBonus: 0, socsoEis: 5000 }],
           run: { kind: 'single', own: { epfAdditional: 0, socsoWageExtra: 0, epfWageExtra: 0, exemptEpfWage: 0, exemptEpfAdditional: 0, exemptSocsoWage: 0 },
             thisRun: { epfEmployee: GOLDEN_STATUTORY.epfEmployee, epfEmployer: GOLDEN_STATUTORY.epfEmployer,

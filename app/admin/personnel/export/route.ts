@@ -30,9 +30,11 @@ import { listEmployeeDrafts } from '@/core/employee-draft';
 import { deriveEmploymentStatus } from '@/core/employment-status';
 import { columnsFromParam, employeeColumnText, EMPLOYEE_COLUMN_KEYS, type EmployeeColumnKey } from '@/lib/employee-columns';
 import {
-  PERSONNEL_EMPLOYMENT_TYPE_KEY, PERSONNEL_HEADER_KEY, personnelBaseCells, personnelDetailCell, personnelDetailColumns,
-  type PersonnelSheetText,
+  PERSONNEL_EMPLOYMENT_TYPE_KEY, PERSONNEL_HEADER_KEY, personnelBaseCells, personnelDetailColumns, personnelSheetColumns,
+  personnelSheetRow, type PersonnelSheetText,
 } from '@/lib/personnel-export-sheet';
+import { NO_PERSONNEL_EXPORT_LABELS, personnelLabelRequest, personnelLabelSources, type PersonnelExportLabels } from '@/lib/personnel-export-labels';
+import { readPersonnelExportLabelsTx } from '@/core/personnel-export-labels';
 import { toCsvReport, toXlsxReport, type ReportData } from '@/lib/report-export';
 import { parsePageQuery } from '@/lib/pagination';
 import { personnelFieldLabel } from '@/lib/personnel-field-label';
@@ -113,10 +115,15 @@ async function exportPersonnel(req: Request) {
           draftMatchesQuery(d, query),
         )
       : [];
-    return { columns, ...listed, drafts };
+    // 07593f98 — the System Labels the file prints, read once for the whole file in this same snapshot (two statements
+    // at most, whatever the number of employees: core/personnel-export-labels.ts).
+    const labelRequest = mode === 'page' || (mode === 'all' && listed.total <= ROW_CAP)
+      ? personnelLabelRequest(personnelLabelSources(columns, listed.details?.fields ?? []), listed.rows, today) : null;
+    const labels = labelRequest ? await readPersonnelExportLabelsTx(session, tx, labelRequest) : NO_PERSONNEL_EXPORT_LABELS;
+    return { columns, ...listed, drafts, labels };
   }, { extra });
   if(!read)return new Response('Forbidden',{status:403});
-  const { columns, rows, total, details, drafts } = read;
+  const { columns, rows, total, details, drafts, labels } = read;
   if(mode !== 'page' && total>ROW_CAP)return new Response('Too many matching employees. Narrow the filters before exporting.',{status:413,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
 
   if(drafts.length>ROW_CAP)return new Response('Too many matching drafts. Narrow the filters before exporting.',{status:413,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
@@ -163,7 +170,9 @@ async function exportPersonnel(req: Request) {
   };
 
   const file = mode === 'page' || mode === 'all'
-    ? await personnelWorkbook(data, columns, rows, drafts, details, { list: (key) => t(key), status: (status) => tStatus(status) }, today)
+    ? await personnelWorkbook(data, columns, rows, drafts, details, labels, {
+        list: (key) => t(key), status: (status) => tStatus(status), labelColumn: (field) => t('exportLabelColumn', { field }),
+      }, today)
     : format === 'csv' ? toCsvReport(data) : toXlsxReport(data);
   return new Response(Buffer.from(file.bytes), {
     headers: {
@@ -175,13 +184,15 @@ async function exportPersonnel(req: Request) {
 }
 
 /** The Excel file of "Current Page Information" (and of a small identity-search "All Employee Details"), built by the
- * SAME cell owner as the background file (lib/personnel-export-sheet.ts), so the two downloads cannot drift. */
+ * SAME cell owner as the background file (lib/personnel-export-sheet.ts), so the two downloads cannot drift. 07593f98: a
+ * Label column follows each System Labels column (in Current Page Information, only the chosen ones). */
 async function personnelWorkbook(
   data: ReportData,
   columns: EmployeeColumnKey[],
   rows: EmployeeListRow[],
   drafts: readonly unknown[],
   details: Awaited<ReturnType<typeof readPersonnelListExportDetails>> | null,
+  labels: PersonnelExportLabels,
   text: PersonnelSheetText,
   today: string,
 ) {
@@ -190,19 +201,19 @@ async function personnelWorkbook(
   const messages = details ? await getTranslations() : null;
   const detailColumns = personnelDetailColumns(data.columns, details?.fields ?? [],
     (field) => personnelFieldLabel(field, (key, fallback) => messages?.has(key) ? messages(key) : fallback));
+  const layout = personnelSheetColumns(columns, data.columns, detailColumns, text.labelColumn);
   // A date is its whole-day Excel serial shown dd/mm/yyyy, the value the background file writes
   // (lib/transaction-xlsx-stream.ts). A JS Date here would be converted in the server's time zone: before 5b6320fd a
   // UTC-midnight date was stored as that day plus the server's offset (08:00 in Malaysia).
   const dates: [number, number][] = [];
-  const draftCells = data.rows.slice(0, drafts.length);
+  // A draft has listing cells only (no details, no organisation identity): its Label cells repeat its blank cells.
+  const draftCells = data.rows.slice(0, drafts.length)
+    .map((base) => personnelSheetRow(layout, base, { companyId: null }, undefined, labels));
   const cells = [
     ...draftCells,
     ...rows.map((row, r) => {
       const extra = details?.cells.get(row.employmentId);
-      return [
-        ...personnelBaseCells(row, columns, text, today),
-        ...detailColumns.map(({ field, index }) => personnelDetailCell(field, extra?.[index])),
-      ].map((value, c) => {
+      return personnelSheetRow(layout, personnelBaseCells(row, columns, text, today), row, extra, labels).map((value, c) => {
         if (value === null || typeof value !== 'object') return value;
         dates.push([draftCells.length + r + 1, c]);
         return (Date.parse(value.date + 'T00:00:00Z') - Date.UTC(1899, 11, 30)) / 86_400_000;
@@ -210,7 +221,7 @@ async function personnelWorkbook(
     }),
   ];
   // AOA strings become text cells, including any value starting with =, +, - or @.
-  const sheet = XLSX.utils.aoa_to_sheet([[...data.columns, ...detailColumns.map(column => column.label)], ...cells]);
+  const sheet = XLSX.utils.aoa_to_sheet([layout.map(column => column.header), ...cells]);
   for (const [r, c] of dates) {
     const cell = sheet[XLSX.utils.encode_cell({ r, c })] as { z?: string } | undefined;
     if (cell) cell.z = 'dd/mm/yyyy';

@@ -671,6 +671,9 @@
       "mandates": "{active} of {total} delegated jobs active",
       "on": "On",
       "off": "Off",
+      "chatHeld": "Chat not turned on by AI HR",
+      "chatHeldOn": "Your switch is on, but AI HR has not turned on the AI Centre chat for this installation yet, so it does not run. It starts once AI HR turns chat on.",
+      "chatHeldOff": "AI HR has not turned on the AI Centre chat for this installation yet. Turning your switch on takes effect once AI HR turns chat on.",
       "stopped": "Stopped by the [[legalEntity.oneLower]] stop switch",
       "unattributed": "On, but not attributed to an administrator, so it does not run",
       "stopPending": "Cannot check the [[legalEntity.oneLower]] stop switch yet",
@@ -753,7 +756,6 @@
       "switchInvalid": "That switch cannot be changed here.",
       "switchRefused": "Only a group administrator can change this switch.",
       "switchModuleOff": "The module this worker belongs to is not enabled.",
-      "conversationAttest": "The active direct provider account (Anthropic, OpenAI or Google) has zero data retention and no training. Not needed for OpenRouter.",
       "switchAttestation": "The confirmation applies only while a direct provider (Anthropic, OpenAI or Google) is active."
     },
     "recommendation": {
@@ -971,7 +973,8 @@
         "hr_approval_required": "Sent to HR; changes only when HR approves",
         "hr_verification_required": "HR verifies the new bank details before they are used",
         "attendance_decision_if_checks_pass": "Recorded at your approval level if the checks still pass",
-        "letter_requested_hr_prepares": "Sent to HR, who prepare and issue the letter"
+        "letter_requested_hr_prepares": "Sent to HR, who prepare and issue the letter",
+        "decision_if_confirmed": "Recorded when you confirm"
       },
       "reads": {
         "my_leave_balances": "your leave balances",
@@ -1002,15 +1005,84 @@
       "errors": {
         "invalid_question": "Please ask a question of up to 2,000 characters.",
         "continuation_invalid": "This conversation can no longer continue. Start a new chat.",
-        "not_configured": "No AI provider is set up for your [[legalEntity.oneLower]]. Ask your administrator.",
-        "provider_not_compliant": "Your [[legalEntity.oneLower]]'s AI provider is not set up for zero data retention and no training, so the AI Centre cannot answer. Ask your administrator.",
+        "not_configured": "AI is not available right now. AI HR has not finished setting up the AI service for this installation.",
+        "provider_not_compliant": "AI HR has not turned on the AI Centre chat for this installation yet.",
         "budget_daily": "You have reached today's question limit. Try again tomorrow.",
         "budget_monthly": "Your [[legalEntity.oneLower]] has reached this month's AI limit.",
         "ai_control": "The AI is paused or limited for you or your [[legalEntity.oneLower]] right now.",
         "protected_input": "This question could not be sent safely. Try asking it another way.",
         "provider_error": "The AI Centre could not answer just now. Please try again."
       },
-      "letterRequestTitle": "{letterType} request"
+      "letterRequestTitle": "{letterType} request",
+      "privacy": {
+        "strict": "“Send no names to the AI” is on, so no names were sent to the AI for this answer: people's names and the names of leave, claim and pay item types were replaced by placeholders. The names shown here were filled back in on this screen only.",
+        "unavailable": "The privacy settings could not be checked, so no names were sent to the AI for this answer: people's names and the names of leave, claim and pay item types were replaced by placeholders. The names shown here were filled back in on this screen only."
+      },
+      "stream": {
+        "progress": {
+          "reading": "Reading your question",
+          "looking_up": "Looking up records",
+          "checking": "Checking the guidance",
+          "preparing": "Preparing the request",
+          "writing": "Writing the answer"
+        },
+        "retracted": "Checking the answer again…",
+        "interrupted": "The connection dropped. Ask again."
+      },
+      "change": {
+        "titles": {
+          "leave": "Leave",
+          "apply": "{leaveType}, {dates}",
+          "withdraw": "Withdraw {leaveType}, {dates}",
+          "giveBack": "Give back {leaveType}, {dates}",
+          "decide": "Decide: {leaveType}, {dates}"
+        },
+        "balanceAfter": "Balance after: {count, plural, one {# day} other {# days}}",
+        "balanceNow": "Balance now: {count, plural, one {# day} other {# days}}",
+        "othersAway": "{count, plural, =0 {No one else away then} one {# other person away then} other {# others away then}}",
+        "giveBackDays": "{count, plural, one {# day given back} other {# days given back}}",
+        "confirm": {
+          "apply": "Confirm and submit",
+          "withdraw": "Confirm and withdraw",
+          "giveBack": "Confirm and send",
+          "decide": "Confirm decision"
+        },
+        "confirming": "Checking and saving…",
+        "openPage": "Open its page",
+        "reasonLabel": "Reason (optional)",
+        "remarkLabel": "Remark for your approver (required)",
+        "decisionLegend": "Your decision",
+        "approve": "Approve",
+        "reject": "Reject",
+        "rejectReasonLabel": "Your reason for rejecting (required)",
+        "confirmOnValue": "Here, when you press Confirm. Everything is checked again first, and nothing changes if anything moved.",
+        "pageOnly": {
+          "apply": "The Request Leave form is filled in for you. Check and submit it there.",
+          "giveBack": "This leave type gives dates back straight away, so do it on the Leave page.",
+          "decide": "Decide this request on the Approvals page.",
+          "other": "Do this on its page."
+        },
+        "done": {
+          "leaveSubmitted": "Submitted for approval, not approved yet.",
+          "leaveWithdrawn": "Withdrawn. The request is cancelled.",
+          "cancellationRequested": "Sent for approval. The dates stay booked until it is approved.",
+          "decisionRecorded": "Your approval is recorded.",
+          "decisionRejected": "Rejected, with your reason. Your decision is recorded."
+        },
+        "refused": {
+          "expired": "This card has expired. Ask again for a new one.",
+          "invalid": "This card can no longer be used. Ask again for a new one.",
+          "access": "This card no longer matches your access. Ask again for a new one.",
+          "retired": "This card was already used or closed. Check the request on its page.",
+          "changed": "Something changed since this card was prepared, so nothing was saved. Ask again for a new one.",
+          "aiStopped": "The AI Centre is paused or limited right now, so nothing was saved. Use the page instead.",
+          "ownerRefused": "The leave rules refuse this now, so nothing was saved. Check it on its page.",
+          "busy": "A related change is being saved right now. Try again in a moment.",
+          "reasonRequired": "Type your reason for rejecting.",
+          "decisionRequired": "Choose Approve or Reject.",
+          "unavailable": "This could not be checked just now. Try again in a moment."
+        }
+      }
     },
     "autonomy": {
       "levels": {
@@ -2224,8 +2296,13 @@
           },
           "citizenshipNationalityMismatch": {
             "title": "Nationality doesn’t match citizenship status",
-            "why": "The record shows a foreign nationality, but the person is set up as a citizen, so EPF, SOCSO and EIS are worked out as for a citizen.",
+            "why": "The record shows a foreign nationality, but the person is set up as a citizen for EPF. EPF is worked out as for a citizen, while SOCSO and EIS follow the nationality.",
             "todo": "Check both on each person’s record and correct whichever is wrong, then reprocess the payroll. If both are right, mark it as expected."
+          },
+          "nationalityNotRecorded": {
+            "title": "Nationality not recorded",
+            "why": "SOCSO and EIS follow the Nationality on the profile. With none recorded, payroll calculated them as for a Malaysian, but the EPF citizenship status says non-citizen or permanent resident, so the figures may be wrong.",
+            "todo": "Add each person’s Nationality on their profile, then reprocess the payroll. If they are Malaysian, mark it as expected."
           },
           "unknown": {
             "title": "A payroll check needs your decision",
@@ -2260,7 +2337,11 @@
             "category2": "No PERKESO registration date. By their Group Join Date they joined at age {age}, so only the employment injury scheme applies."
           },
           "socsoEntryAgeUnknown": "No date of birth on their record, so only the employment injury scheme was applied.",
-          "citizenshipNationalityMismatch": "Foreign nationality on their record, but set up as a citizen."
+          "citizenshipNationalityMismatch": "Foreign nationality on their record, but set up as a citizen for EPF.",
+          "nationalityNotRecorded": {
+            "pr": "No Nationality on their record, so SOCSO and EIS were calculated as for a Malaysian. EPF says permanent resident.",
+            "nonCitizen": "No Nationality on their record, so SOCSO and EIS were calculated as for a Malaysian. EPF says non-citizen."
+          }
         },
         "component": {
           "allowance": "Allowance",
@@ -2360,7 +2441,14 @@
       "parentHelp": "Allowing a function does not grant access. Stop-all, parent switches, [[legalEntity.oneLower]] scope, permissions and limits still apply. Required services cannot be disabled here.",
       "jobsTitle": "Recurring work types",
       "jobsHelp": "Enables a type of recurring work. A person must still grant a valid delegation before it runs.",
-      "saveFailed": "The change could not be saved. Refresh the current settings and try again."
+      "saveFailed": "The change could not be saved. Refresh the current settings and try again.",
+      "strictTitle": "Send no names to the AI",
+      "strictOn": "On. The AI is sent no names: not people's names, and not the names of leave types, claim types or pay items. The chat tells people when names were held back.",
+      "strictOff": "Off. Names follow the usual data rules, and any leave, claim or pay item type marked to keep its name from the AI stays withheld.",
+      "strictHelp": "Set for each [[legalEntity.oneLower]]. A conversation in a [[legalEntity.oneLower]] that has it on sends no names, and neither does an administrator's conversation that can show people of such a [[legalEntity.oneLower]]. The AI can still help, but it refers to people and types in general terms.",
+      "strictNoCompanies": "There are no active [[legalEntity.otherLower]] to set this for.",
+      "strictTurnOn": "Turn on",
+      "strictTurnOff": "Turn off"
     }
   },
   "today": {

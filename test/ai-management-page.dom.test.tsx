@@ -95,7 +95,7 @@ describe('AI management page',()=>{
     const {container,unmount}=render(<NextIntlClientProvider locale="en" messages={enWithAiCentre}>{page}</NextIntlClientProvider>);
     const caps=container.querySelector('#feature-limits') as HTMLElement;
     expect(within(caps).getByText(en.aiManagement.featureCapsTitle)).toBeTruthy();
-    expect([...caps.querySelectorAll('input[name="feature"]')].map(input=>(input as HTMLInputElement).value).sort()).toEqual(['hr_assistant','module_agent_evaluation','module_agent_planning','pay_rule_draft','payroll_explanation','performance_assistant','personnel_import_mapping','provider_evaluation','report_insight']);
+    expect([...caps.querySelectorAll('input[name="feature"]')].map(input=>(input as HTMLInputElement).value).sort()).toEqual(['agent_skill_planning','hr_assistant','module_agent_evaluation','module_agent_planning','pay_rule_draft','payroll_explanation','performance_assistant','personnel_import_mapping','provider_evaluation','report_insight']);
     const row=caps.querySelector('#ai-feature-cap-pay_rule_draft') as HTMLElement;
     expect((within(row).getByLabelText(`${en.aiManagement.features.pay_rule_draft} · ${en.aiManagement.daily}`) as HTMLInputElement).value).toBe('0');
     expect((within(row).getByLabelText(`${en.aiManagement.features.pay_rule_draft} · ${en.aiManagement.monthly}`) as HTMLInputElement).value).toBe('5000');

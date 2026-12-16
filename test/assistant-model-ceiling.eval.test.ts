@@ -3,7 +3,8 @@
  *
  * Since the wiring (ADR-0169 §5.1, owner sign-off 2 November 2026) every turn runs through the PRODUCTION path by
  * default: the fictional tenant's Noveri conversation and explainers switches are turned on by its group
- * administrator, its active provider is OpenRouter with the protected evaluation key and the allowed upstreams, and
+ * administrator, the operator account (AI-native S8: server configuration, never a stored company key) is OpenRouter
+ * with the protected evaluation key and the allowed upstreams, and
  * each turn is core/teras-wiring/turn.ts runConversationTurn: the real switch and permit, the gateway's admission,
  * allowances, question budget and spend root, the reviewed teras_harness_turn_v1 privacy binding, the OpenRouter
  * adapter (data collection denied, zero retention), task memory in the step 5a store, the outcome record and the
@@ -42,7 +43,7 @@ import {EXPLAINER_CONVERSATIONS,EXPLAINER_REVIEWED,explainerFixture} from './exp
 import {setWorkerSwitch} from '../core/agent-registry/controls';
 import {conversationRoute} from '../core/teras-wiring/switch';
 import {runConversationTurn} from '../core/teras-wiring/turn';
-import {encryptSecret} from '../lib/ai/crypto';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 /** `production` (default): core/teras-wiring/turn.ts through the gateway. `direct`: the earlier test-code client. */
 // The production path needs the teras_harness_turn_v1 provider-data review (the single final rebind). Until it exists the
 // gate refuses every production turn as protected_input (model run 41364850565: 270 of 270, $0), which proves the gate
@@ -105,10 +106,9 @@ async function fixtures(){
  await requestLeave(sitiCtx,{employmentId:siti.employmentId,leaveTypeId:base.annualLeaveTypeId,startDate:leaveDate,endDate:leaveDate});
  const hr:SessionContext={...await entitledCtx(base,['hr_admin']),userId:adminUser,personId:person.personId,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]};
  if(PATH!=='direct'){
-  // The tenant's own provider route: OpenRouter, the evaluation key, the allowed upstreams only, no fallbacks.
+  // The operator account (S8): OpenRouter, the evaluation key, the allowed upstreams only, no fallbacks.
   if(!ALLOWED.length)throw Error('The production path needs AIHR_EVAL_ALLOWED_PROVIDERS.');
-  await owner.db.insert(schema.aiProviderConfig).values({tenantId:base.tenantId,provider:'openrouter',model:MODEL!,apiKeyCiphertext:encryptSecret(KEY!,base.tenantId),keyLast4:KEY!.slice(-4),isActive:true,
-   providerOptions:{version:1,routing:{allowedProviders:ALLOWED,allowFallbacks:false,sort:'latency'}}});
+  stubOperatorAiAccount({provider:'openrouter',model:MODEL!,apiKey:KEY!,allowedProviders:ALLOWED,allowFallbacks:false,sort:'latency'});
   // The group administrator switches the conversation (and its explainers) on, as a staging operator would.
   await setWorkerSwitch(hr,{workerId:'conversation',enabled:true});await setWorkerSwitch(hr,{workerId:'explainers',enabled:true});
   // The production path reserves each turn against the per-user daily question allowance (ADR-0116). The probe runs

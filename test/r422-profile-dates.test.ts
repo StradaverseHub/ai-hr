@@ -45,6 +45,9 @@ const profileNamespaces = [
   // ADR 0181 rule 4: the CP38 card's Delete posts through <ActionNavigateForm>, whose feedback toast
   // (components/ui/toast-trigger.tsx useActionFeedbackToast) reads the database-error reasons and the approval seal label.
   'common.databaseErrorReason', 'approvals',
+  // 9d152a92: a Personnel dropdown with 5 or more choices is the shared searchable ChoiceSelect, whose search box
+  // and "no results" line read the shared copy (components/ui/choice-select.tsx) unless a call site passes its own.
+  'common.choiceSelect',
 ] as const;
 type ProfileNamespace = (typeof profileNamespaces)[number];
 function profileTranslator(

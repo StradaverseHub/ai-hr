@@ -626,3 +626,27 @@ A research pass over US and China platforms, standards, HR vendors, regulation, 
 The §10.4 triggers, plus: the Malaysia AI Governance Bill is tabled; any HR vendor ships decision-job delegation (none found); each MCP or A2A specification release (now roughly quarterly).
 
 Nothing in this section authorises a disclosure change, deployment or production contact.
+
+## Amendment, 15 December 2026: answers and mandate cards (AI-native rebuild, slice S3b)
+
+This amends principle 3 (§2) and §3.10 for changes on the one change path
+([ADR 2026-12-14](2026-12-14-ai-native-rebuild.md), S3 addendum; [ADR-0151 amendment of the same date](0151-orchestrator-action-layer-and-system-learning.md)).
+The rest of this record is unchanged.
+
+- **Where a change completes.** A change on the one path completes on its card, after the checkpoint has checked
+  everything again under the confirmer, rather than on a separate review page. The page stays the route for a
+  change the card cannot show faithfully (the answer "refuse" with a link). Nothing else in principle 3 changes:
+  nothing is delegated by default.
+- **Tiers become answers.** The checkpoint rule answers "do it", "ask me", "send to approver" or "refuse" for each run,
+  a person's or a mandate's, from the contract's facts, the live preview and the run (person, or a mandate that
+  covers the change, is outside it, or has ended).
+- **Mandate cards.** When a mandate run asks for a decision that another person decides natively, the answer is "send
+  to approver". The approver comes only from the owner's resolver (for Leave, the current step's approvers and
+  active delegates), never from the model. The approver's card shows the owner's preview under the approver, who
+  started it (the agent, and the grantor of its mandate), the answer, the reason and the expiry, with Confirm, Decline
+  and Open the page. The first approver to confirm wins; a step that moved on refuses the card as stale. Decline closes
+  the card only. The card expires after 72 hours, or earlier at the step's own escalation (owner decision, 14 December
+  2026). A pending card is refused once its mandate ends or is revoked, even though a person would confirm it.
+- **Phase 0.** Every run is a person's at "Ask first", so no run reaches "send to approver": decision-job mandates
+  (step 5b) are not approved. S3b converts only person runs from the chat; the approver's confirm exists with its tests,
+  and the Approvals inbox entry waits for decision jobs.

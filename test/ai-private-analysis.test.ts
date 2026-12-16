@@ -5,22 +5,22 @@ import {payrollComparisonSpec} from '../core/report-payroll-comparison';
  * An explicit simulated technical review isolates custody tests; real pending-review refusal is
  * separately covered by provider-data-review-gate.test.ts. No actual specialist approval is claimed. */
 import {sql} from 'drizzle-orm';
-import {afterAll,beforeAll,beforeEach,expect,it,vi} from 'vitest';
+import {afterAll,afterEach,beforeAll,beforeEach,expect,it,vi} from 'vitest';
 const review=vi.hoisted(()=>({approved:true}));
 vi.mock('../lib/ai/provider-data-reviews',()=>({providerDataReviewStatus(){return review.approved?'approved':'pending';},assertProviderDataContractReviewed(){if(!review.approved)throw Error('Review pending');}}));
 import {withTenant,type SessionContext} from '../db/client';
-import {aiProviderConfig} from '../db/schema';
 import {resolveActiveAiConfig} from '../core/ai-config';
 import {preparePrivateAiAnalysis,generatePrivateAiAnalysis,withAiAdmissionCheck,withAiAdmissionLifecycle} from '../core/ai-governance';
 import {generateDraft} from '../lib/ai';
-import {encryptSecret} from '../lib/ai/crypto';
 import {anthropicAdapter} from '../lib/ai/providers/anthropic';
-import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
+import {adminCtx,closeAll,migrateTestDb,resetDb,seedBase,type Base} from './harness';
+import {stubOperatorAiAccount} from './helpers/operator-ai-account';
 let b:Base;const ctx=():SessionContext=>({...adminCtx(b),grants:[{role:'hr_admin',companyId:null}]});
 const source=()=>({version:1,domain:'payroll',window:'calendar_month',cohorts:[{cohort:'cohort_a',population:100,metrics:[{metric:'payroll_cost',support:100,changeBand:'increase_5_to_10_percent',drivers:[{code:'recorded_headcount_change',relationship:'recorded_contributor'}],slices:[{category:'base_pay',people:80,changeBand:'increase_up_to_5_percent'}]}]}]});
-beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-privacy-secret-01234567890123456789');await migrateTestDb();});
-beforeEach(async()=>{await resetDb();b=await seedBase();review.approved=true;});afterAll(async()=>{await closeAll();vi.unstubAllEnvs();});
-async function configuration(){await owner.db.insert(aiProviderConfig).values({tenantId:b.tenantId,provider:'anthropic',model:'fictional-model',apiKeyCiphertext:encryptSecret('fictional-no-network-key',b.tenantId),keyLast4:'-key',isActive:true});return(await withTenant(ctx(),tx=>resolveActiveAiConfig(tx,ctx(),'report_insight')))!;}
+beforeAll(migrateTestDb);
+beforeEach(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-privacy-secret-01234567890123456789');await resetDb();b=await seedBase();review.approved=true;});afterEach(()=>{vi.unstubAllEnvs();});afterAll(async()=>{await closeAll();vi.unstubAllEnvs();});
+// AI-native S8: AI HR's operator account (server configuration), not a stored company key.
+async function configuration(){stubOperatorAiAccount({provider:'anthropic',model:'fictional-model',apiKey:'fictional-no-network-key'});return(await withTenant(ctx(),tx=>resolveActiveAiConfig(tx,ctx(),'report_insight')))!;}
 it('replays native sources in actual admission, preserves previous checks/lifecycle and binds only minimized bytes',async()=>{
  let reads=0;const calls:string[]=[];let cfg=await configuration();
  cfg=withAiAdmissionCheck(cfg,'report_insight',async()=>{calls.push('prior-check');});

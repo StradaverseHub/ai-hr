@@ -9,7 +9,7 @@ import { isCalendarDate } from '@/lib/calendar-date';
 import { isSameOriginBrowserRequest } from '@/lib/request-origin';
 import { readBoundedBody } from '@/lib/bounded-body';
 import { packFor } from '@/localization/registry';
-import { BANK_PAYMENT_CATEGORIES, BankPaymentFileError, type BankPaymentRequest } from '@/localization/country-pack';
+import { BANK_PAYMENT_BINARY_TYPES, BANK_PAYMENT_CATEGORIES, BankPaymentFileError, type BankPaymentRequest } from '@/localization/country-pack';
 import { submissionFormat } from '../registry';
 
 export const runtime = 'nodejs';
@@ -111,8 +111,13 @@ export async function POST(req: Request) {
   try {
     const file = await auth.service.download(auth.s, { ...parsed.data, closedPayrollOnly: true });
     if (!/^[A-Za-z0-9._-]{1,160}$/.test(file.filename)) throw new Error('Invalid filename');
+    // 6b7f4edf: an Excel bank file is served as its stored bytes and media type; a text file exactly as before.
+    if (typeof file.content !== 'string' && !BANK_PAYMENT_BINARY_TYPES.includes(file.contentType!)) throw new Error('Invalid bank file type');
+    const format = file.contentType === 'application/vnd.ms-excel' ? 'xls' : file.contentType ? 'xlsx' : 'txt';
     // AI v2 P2-2b: the bank file handed over is recorded with its sha256 before it leaves (fail closed).
-    await recordPayrollExport(auth.s, { surface: 'bank_file', companyId: parsed.data.companyId, payPeriod: parsed.data.periodKey, format: 'txt', detail: parsed.data.formatId }, file.content);
-    return new Response(file.content, { headers: { ...headers, 'Content-Type': 'text/plain; charset=us-ascii', 'Content-Disposition': `attachment; filename="${file.filename}"`, 'X-Content-Type-Options': 'nosniff' } });
+    await recordPayrollExport(auth.s, { surface: 'bank_file', companyId: parsed.data.companyId, payPeriod: parsed.data.periodKey, format, detail: parsed.data.formatId }, file.content);
+    const disposition = { 'Content-Disposition': `attachment; filename="${file.filename}"`, 'X-Content-Type-Options': 'nosniff' };
+    if (typeof file.content === 'string') return new Response(file.content, { headers: { ...headers, 'Content-Type': 'text/plain; charset=us-ascii', ...disposition } });
+    return new Response(new Uint8Array(file.content), { headers: { ...headers, 'Content-Type': file.contentType!, ...disposition } });
   } catch (error) { return errorResponse(error); }
 }

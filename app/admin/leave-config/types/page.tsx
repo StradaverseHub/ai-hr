@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { requireAdmin } from '@/lib/authz';
 import { listLeaveTypes, listCompanies } from '@/core/read';
+import { readTypeSensitivity } from '@/core/ai-sensitivity';
 import { ORG_ASSIGNMENT_CRITERIA } from '@/core/leave-org-criteria';
 // r288 (686dc512) → r299 (3de1453a) — WHAT THE EARNED SWEEP IS ACTUALLY DECIDED ON, read from the engine that
 // decides it: the earned-method family, and the ONE predicate for "Earned Accrual applies to this type"
@@ -12,6 +13,7 @@ import { ORG_ASSIGNMENT_CRITERIA } from '@/core/leave-org-criteria';
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
 // database in.
 import { EARNED_METHODS, annualLeaveSwitchState, isEarnedAccrualType } from '@/core/leave';
+import { eventCycleRefusedFor } from '@/core/leave';
 import { leaveFormulaTemplateFrom, type LeaveFormulaEntry } from '@/core/leave-formula';
 import { listAllProfileOptions } from '@/core/profile-options';
 import type { LeaveRoundingMethod, RoundingBand } from '@/core/leave-compute';
@@ -119,6 +121,8 @@ export default async function LeaveConfigTypesPage({
     // Organisation Assignment screen reads, so deleted/inactive values are never offered as new choices.
     listAllProfileOptions(s, { activeOnly: true }),
   ]);
+  // AI-native S6b: every type's "Keep this type's name from the AI" mark, in one read for the whole list.
+  const aiMarks = await readTypeSensitivity(s, types.map((lt) => ({ kind: 'leave_type' as const, id: lt.id })));
 
   /**
    * r299 (3de1453a) — THE TENANT'S ACTIVE ANNUAL LEAVE, READ FROM ITS OWN ROWS.
@@ -418,6 +422,7 @@ export default async function LeaveConfigTypesPage({
                 code: lt.code,
                 description: lt.description ?? null,
                 paid: lt.paid,
+                aiSensitive: aiMarks.sensitive('leave_type', lt.id),
                 archived: !!lt.archivedAt,
                 inUse: lt.inUse,
                 cascadeApprovalRules: lt.cascadeApprovalRules ?? [],
@@ -454,6 +459,12 @@ export default async function LeaveConfigTypesPage({
                 icon: lt.icon ?? null,
                 leaveUnit: lt.leaveUnit ?? 'day',
                 yearCycleOverride: lt.yearCycleOverride ?? null,
+                // 2e1666ba Part 3 — the Event / Lifetime Quota (NULL unless the cycle is 'event').
+                eventDaysPerEvent: lt.eventDaysPerEvent == null ? null : Number(lt.eventDaysPerEvent),
+                eventMaxEvents: lt.eventMaxEvents ?? null,
+                eventMaxTotalDays: lt.eventMaxTotalDays == null ? null : Number(lt.eventMaxTotalDays),
+                // The statutory refusal is the engine's own predicate (role first, then the seeded code).
+                eventCycleRefused: eventCycleRefusedFor(lt),
                 probationEligibility: lt.probationEligibility ?? null,
                 visibleToEmployee: lt.visibleToEmployee ?? null,
                 employeeCanApply: lt.employeeCanApply ?? null,

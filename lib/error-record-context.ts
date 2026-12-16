@@ -20,6 +20,9 @@ export type ErrorRequestContext = {
   subject?: SessionContext;
   /** Overrides for work outside an HTTP request (background jobs). */
   source?: 'job';
+  /** True once the caller has hung up before its request fully arrived (Node destroyed the incomplete request). Never
+   *  recorded; core/error-record-request.ts uses it to tell a closed tab from a dropped database connection. */
+  callerGone?: () => boolean;
 };
 
 type ContextGlobal = typeof globalThis & {
@@ -65,7 +68,8 @@ export function installErrorRecordContext(): void {
       const header = request.headers['next-action'];
       const actionId = kind === 'action' ? (Array.isArray(header) ? header[0] : header) : undefined;
       // Published synchronously just before the server's 'request' event, so the handler runs inside this store.
-      als.enterWith({kind, route: normalizeRoute(request.url ?? '/'), ...(actionId ? {action: actionName(actionId)} : {})});
+      als.enterWith({kind, route: normalizeRoute(request.url ?? '/'), ...(actionId ? {action: actionName(actionId)} : {}),
+        callerGone: () => request.destroyed && !request.complete});
     } catch {/* ignore */}
   });
 }

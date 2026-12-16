@@ -8,7 +8,7 @@ import {withTenant,type SessionContext} from '../db/client';
 import * as schema from '../db/schema';
 import {aiManagementPageView,aiManagementView,setAiAllowance,setGroupAllowance,setAiFeature} from '../core/ai-management';
 import {aiManagementAlerts,aiInventoryView,aiRunHistory} from '../core/ai-inventory';
-import {getAiConfigView,saveAiProviderConfig} from '../core/ai-config';
+import {getAiConfigView} from '../core/ai-config';
 import {lockAccessConfigurationWriteTx} from '../core/access-configuration-lock';
 import {grantAssistant,revokeAssistant} from '../core/assistant-grant';
 import {assistantLauncherFor,assistantShellFor,setAssistantLauncher} from '../core/assistant-launcher';
@@ -25,15 +25,15 @@ import {anthropicAdapter} from '../lib/ai/providers/anthropic';
 import {googleAdapter} from '../lib/ai/providers/google';
 import {gatewayAdapter} from '../lib/ai/providers/gateway';
 import {openrouterAdapter} from '../lib/ai/providers/openrouter';
-import {readOpenRouterOptions} from '../lib/ai/providers/openrouter-configuration';
 import {observeNativeRead,type NativeReadQuery} from './helpers/native-read-observer';
+import {clearOperatorAiAccount,stubOperatorAiAccount} from './helpers/operator-ai-account';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 
 let b:Base,group:SessionContext;
 const providerAttempt=vi.fn(),networkAttempt=vi.fn();
 beforeAll(migrateTestDb);
 beforeEach(async()=>{
- for(const key of ['ANTHROPIC_API_KEY','OPENAI_API_KEY','GOOGLE_API_KEY','GEMINI_API_KEY','OPENROUTER_API_KEY','AI_GATEWAY_API_KEY'])vi.stubEnv(key,'');
+ clearOperatorAiAccount();vi.stubEnv('AI_GATEWAY_API_KEY','');
  vi.stubEnv('AI_CONFIG_SECRET','fictional-section-projection-secret-0123456789');
  providerAttempt.mockClear();networkAttempt.mockClear();
  const forbidden=async()=>{providerAttempt();throw new Error('Provider transport is outside this read test');};
@@ -127,16 +127,15 @@ it('preserves company-scoped projections without returning group users, runs or 
 });
 
 it('completes group and scoped AI presentation while the tenant Access write lock is held',async()=>{
- await saveAiProviderConfig(group,{provider:'openai',model:'fictional-lock-test',apiKey:'fictional-lock-test-key',makeActive:true});
- await saveAiProviderConfig(group,{provider:'openrouter',model:'fictional/candidate',apiKey:'fictional-candidate-key',
-  providerOptions:readOpenRouterOptions({version:1,routing:{allowedProviders:['approved-a']}})});
+ // AI-native S8: AI HR's operator account (server configuration), not a stored company key or candidate.
+ stubOperatorAiAccount({provider:'openai',model:'fictional-lock-test',apiKey:'fictional-lock-test-key'});
  await setAiSpendBudget(group,{kind:'tenant',monthlyUsd:'0',rootUsd:''});
  const [login]=await owner.db.insert(schema.appUser).values({tenantId:b.tenantId,workosUserId:'projection-lock-scoped-admin'}).returning();
  await owner.db.insert(schema.roleAssignment).values({tenantId:b.tenantId,appUserId:login.id,companyId:b.companyId,role:'hr_admin'});
  const scoped:SessionContext={...group,userId:login.id,grants:[{role:'hr_admin',companyId:b.companyId}]};
  const adminSnapshot=await aiManagementPageView(group,'overview'),scopedSnapshot=await aiManagementPageView(scoped,'allowances');
  const configSnapshot=await getAiConfigView(group);
- expect(configSnapshot.providers.find(provider=>provider.provider==='openrouter')).toMatchObject({candidateSaved:true,model:'fictional/candidate'});
+ expect(configSnapshot).toEqual({operator:{provider:'openai',label:'OpenAI',model:'fictional-lock-test',chatAvailable:false},legacyKeyStored:false});
  expect(adminSnapshot.spend?.budgets).toContainEqual({scopeKey:'tenant',monthlyNanos:'0',rootNanos:null});
  expect(scopedSnapshot.spend).toBeNull();
  expect(adminSnapshot.provider).toEqual({provider:'openai',model:'fictional-lock-test'});
@@ -170,7 +169,7 @@ it('completes group and scoped AI presentation while the tenant Access write loc
 });
 
 it('loads Worker diagnostics and registry while Access configuration is locked',async()=>{
- await saveAiProviderConfig(group,{provider:'openai',model:'fictional-workers-model',apiKey:'fictional-workers-key',makeActive:true});
+ stubOperatorAiAccount({provider:'openai',model:'fictional-workers-model',apiKey:'fictional-workers-key'});
  const read=()=>Promise.all([agentStatuses(group),agreementView(group),listWorkers(group),workerDetail(group,'payroll_anomaly_narrator')] as const);
  const expected=await read();
  expect(expected[0].find(row=>row.id==='narrator')).toMatchObject({active:true});
@@ -206,7 +205,7 @@ it('loads an enabled shell launcher while Access is locked and preserves visibil
  const hidden={allowed:true,launcher:null};
  expect(await assistantShellFor(await viewer())).toEqual(hidden);
 
- await saveAiProviderConfig(admin,{provider:'openai',model:'fictional-launcher-model',apiKey:'fictional-launcher-key',makeActive:true});
+ stubOperatorAiAccount({provider:'openai',model:'fictional-launcher-model',apiKey:'fictional-launcher-key'});
  await setAssistantLauncher(admin,{...settings,enabled:false});
  expect(await assistantShellFor(await viewer())).toEqual(hidden);
  await setAssistantLauncher(admin,settings);
@@ -235,7 +234,7 @@ it('loads an enabled shell launcher while Access is locked and preserves visibil
  await setModule(foreign.tenantId,'assistant','active');
  const foreignAdmin:SessionContext={...await entitledCtx(foreign),grants:[{role:'hr_admin',companyId:null}]};
  await setAssistantLauncher(foreignAdmin,settings);
- await saveAiProviderConfig(foreignAdmin,{provider:'openai',model:'foreign-fictional-launcher',apiKey:'foreign-fictional-key',makeActive:true});
+ // S8: the same operator account already serves the foreign tenant; only the login's tenant differs.
  expect(await assistantShellFor({...await entitledCtx(foreign,['employee']),userId,personId})).toEqual({allowed:false,launcher:null});
  await revokeAssistant(admin,{appUserId:userId});
  expect(await assistantShellFor(ctx)).toEqual({allowed:false,launcher:null});
@@ -281,14 +280,15 @@ it('retains Kuala Lumpur day boundaries and reported zero versus missing observa
  expect(full.runs.find(r=>r.id===zero.id)?.reportedCredits).toBe('0');expect(page).not.toHaveProperty('runs');
 });
 
-it('keeps stored encrypted-key usability and never falls back after stored-key decryption failure',async()=>{
- await saveAiProviderConfig(group,{provider:'openai',model:'fictional-projection-model',apiKey:'fictional-projection-key-never-sent',makeActive:true});
+it('shows only the operator account, never a stored company key, and no provider when the operator account is absent',async()=>{
+ // AI-native S8: a company key stored before S8 (here active and undecryptable) neither serves nor hides AI HR's account.
+ await owner.db.insert(schema.aiProviderConfig).values({tenantId:b.tenantId,provider:'anthropic',model:'fictional-stored-model',providerOptions:{},apiKeyCiphertext:'invalid-fictional-ciphertext',keyLast4:'-key',isActive:true});
+ stubOperatorAiAccount({provider:'openai',model:'fictional-projection-model',apiKey:'fictional-projection-key-never-sent'});
  let full=await aiManagementView(group);expect(full.provider).toEqual({provider:'openai',model:'fictional-projection-model'});
- for(const section of AI_MANAGEMENT_SECTIONS)expect(await aiManagementPageView(group,section)).toEqual(expectedPage(full,section));
- vi.stubEnv('OPENAI_API_KEY','fictional-fallback-must-not-hide-stored-key-failure');
- await owner.db.update(schema.aiProviderConfig).set({apiKeyCiphertext:'invalid-fictional-ciphertext'}).where(eq(schema.aiProviderConfig.tenantId,b.tenantId));
+ for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page).toEqual(expectedPage(full,section));expect(JSON.stringify(page)).not.toContain('fictional-projection-key-never-sent');}
+ clearOperatorAiAccount();
  full=await aiManagementView(group);expect(full.provider).toBeNull();
- for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page.provider).toBeNull();expect(page).toEqual(expectedPage(full,section));expect(JSON.stringify(page)).not.toContain('fictional-projection-key-never-sent');}
+ for(const section of AI_MANAGEMENT_SECTIONS){const page=await aiManagementPageView(group,section);expect(page.provider).toBeNull();expect(page).toEqual(expectedPage(full,section));expect(JSON.stringify(page)).not.toContain('fictional-stored-model');}
 });
 
 it('preserves optional USD allocation data including a configured zero cap',async()=>{

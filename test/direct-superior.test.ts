@@ -78,9 +78,10 @@ describe('Direct Superior — UI drift guards (dce55aff)', () => {
   });
 
   it('the field is the searchable Combobox posting superiorEmploymentId with the current line’s revision', () => {
-    // Shared employee picker (search by Employee ID or name — the label carries "CODE – Name").
-    expect(PAGE.match(/<Combobox\b/g) ?? []).toHaveLength(1);
-    const from = PAGE.indexOf('<Combobox');
+    // Shared employee picker (search by Employee ID or name — the label carries "CODE – Name"). 9d152a92 — it is a
+    // ChoiceSelect (the search box from 5 colleagues); the page draws no Combobox of its own any more.
+    expect(PAGE.match(/<Combobox\b/g) ?? []).toHaveLength(0);
+    const from = PAGE.indexOf('<ChoiceSelect {...personnelControl("employment.direct_superior_and_history.superioremploymentid"');
     const end = PAGE.indexOf('/>', from);
     expect(from).toBeGreaterThan(-1);
     expect(end).toBeGreaterThan(from);

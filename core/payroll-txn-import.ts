@@ -103,7 +103,13 @@ import {
   listBatches,
   listPayrollCyclesForCompanies,
   priceIndividualTxnInputTx,
+  EmployeeDailyRateUnavailableError,
+  EmployeeDailyRateRecurringError,
+  PayRuleOneOffOnlyError,
+  employeeDailyRateFacts,
+  isEmployeeDailyRateRule,
 } from '../packs/payroll/service';
+import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
 import { PayFormulaError } from '../lib/pay-formula-model';
 import { isPayFormulaQuantityUnit } from '../lib/pay-formula-input';
 import {
@@ -174,6 +180,14 @@ export function txnImportReason(e: unknown): { reason: string; detail?: Record<s
     };
   }
   if (e instanceof BatchNotDraftError) return { reason: 'runNotWritable' };
+  // 7fbcc1e0 — a Pay Item priced at the employee's own daily rate, on a row for someone not paid by the day (or with no
+  // daily rate saved for the row's date). Named by person and date, like the entry screen's refusal.
+  if (e instanceof EmployeeDailyRateUnavailableError) {
+    return { reason: e.reason === 'not_daily' ? 'dailyRateNotDaily' : 'dailyRateMissing', detail: { employee: e.employeeName, date: e.date } };
+  }
+  if (e instanceof PayRuleOneOffOnlyError) return { reason: 'derivedAmountUnavailable' };
+  // 7fbcc1e0 — a Fixed Transaction row on a Pay Item priced at the employee's own daily rate (the writer's refusal).
+  if (e instanceof EmployeeDailyRateRecurringError) return { reason: 'employeeDailyRateRecurring', detail: { code: e.code } };
   if (e instanceof PayRuleEvalError) return { reason: 'derivedAmountUnavailable' };
   // 7b5b1665 — a Formula Builder row priced by the entry pricing owner. Its message is English and may name
   // internals, so it never reaches a downloadable report; the row says the formula could not price it.
@@ -670,6 +684,12 @@ async function analyzeFixed(
     }
     base.payItem = comp.name;
     base.employeeName = base.employeeName || emp.name;
+    // 7fbcc1e0 — a Pay Item priced at the employee's own daily rate is a one-off Individual Transaction item; the
+    // writer refuses it as a recurring row, and the preview names the row first.
+    if (isEmployeeDailyRateRule(comp.rule)) {
+      stage.push({ rowNum, base, r: null, failure: fail(base, 'employeeDailyRateRecurring', { code: comp.code }) });
+      continue;
+    }
 
     const amount = parseAmountCell(rec.amount ?? '');
     if (amount == null) {
@@ -809,6 +829,19 @@ async function analyzeIndividual(
   const stage: Stage[] = [];
   const digest = fileDigest(records);
   const cycles = records.some(r=>r.__method) ? await withTenant(ctx,tx=>tx.select({id:payrollCycle.id,companyId:payrollCycle.companyId,code:payrollCycle.code,name:payrollCycle.name,runType:payrollCycle.runType}).from(payrollCycle).where(and(inArray(payrollCycle.companyId,[...new Set([...cat.employeeByCode.values()].filter((e):e is ResolvedEmployee=>e!=='ambiguous').map(e=>e.companyId))]),isNull(payrollCycle.archivedAt)))) : [];
+  // 7fbcc1e0 — every row on a Pay Item priced at the employee's own daily rate reads that employee's rate on the row's
+  // own date. ONE read for the whole file, handed to the pricing owner, so the file never reads compensation per row.
+  const dailyRatePairs: { employmentId: string; date: string }[] = [];
+  for (const [i, rec] of records.entries()) {
+    if (focus && !focus.has(i + 2)) continue;
+    const emp = cat.employeeByCode.get((rec.employee_id ?? '').trim().toUpperCase());
+    const comp = cat.componentByCode.get((rec.pay_item_code ?? '').trim().toUpperCase());
+    const date = (rec.transaction_date ?? '').trim();
+    if (emp && emp !== 'ambiguous' && comp && isEmployeeDailyRateRule(comp.rule) && isIsoDate(date) && isTransactionEffectiveDate(date)) {
+      dailyRatePairs.push({ employmentId: emp.employmentId, date });
+    }
+  }
+  const dailyRates = dailyRatePairs.length ? await employeeDailyRateFacts(ctx, dailyRatePairs) : undefined;
 
 
   for (const [i, rec] of records.entries()) {
@@ -955,6 +988,7 @@ async function analyzeIndividual(
           unit: inputUnit,
           // 34062f81 — priced exactly as the entry form saves it: calendar_days follows the row's own date.
           effectiveDate: txnDate,
+          dailyRates,
         });
         if (d.derived) {
           amount = d.amount;

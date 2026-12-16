@@ -18,6 +18,7 @@ import { classifyNonCashBenefit, NonCashBenefitConfigurationError } from '../loc
 import { and, eq, gte, ilike, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
+import { assertAiMarkChangedByPerson } from './ai-sensitivity';
 import {
   attendance,
   compensation,
@@ -51,9 +52,20 @@ import { todayInKualaLumpur } from '../lib/hr-date';
 import { resolveAssignedPolicy } from './payroll-policy';
 import { cutOffWindowFor } from './payroll-policy-config';
 import { isTransactionEffectiveDate } from '../lib/transaction-effective-date';
+// 7fbcc1e0 — the employee-daily-rate pricing source: the engine's own day-rate rounding and working-day owners, the
+// holiday owner and payroll's employment-end definition, so the entry screen's note counts what the run pays.
+import { eligibleWorkingDays, payrollRoundAmount } from '../lib/payroll-basic';
+import { holidayDatesFor } from './holidays';
+import { payrollEmploymentEnd, payrollPeriodBounds } from './payroll-employment-eligibility';
+import { uuidArrayParam } from '../db/sql-arrays';
 import { assertPayComponentReady, payComponentIdentityIssues, PENDING_PAY_INPUT_KINDS, type PendingPayInputKind } from '../lib/pay-component-contract';
 import { payItemImportFileName } from '../lib/pay-component-import';
+import { seededPayItemAiSensitive } from './ai-sensitive-names';
 import {
+  assertNotEmployeeDailyRateAssignment,
+  EmployeeDailyRateRecurringError,
+  EmployeeDailyRateRuleInUseError,
+  isEmployeeDailyRateRule,
   isFixedAllowanceComponent,
   isStatutoryComponent,
   payRuleDependencies as payRuleDependenciesOf,
@@ -61,6 +73,7 @@ import {
   payRuleInputUnit,
   planResolutionOrder,
   resolvePayComponentSet,
+  resolvePayRule,
   validatePayRule,
   validatePayRuleAgainstCatalog,
   type PayRule,
@@ -197,6 +210,9 @@ export function seedPayComponentCatalog(ctx: SessionContext) {
           ...(c.epfBonus2012 ? { epfBonus2012: true } : {}),
           orpOvertime: isFixedAllowanceComponent(c.code, c.kind, null),
           orpUnpaidLeave: false,
+          // AI-native S6b — on INSERT only, like the ORP flags: the frozen word-list rule migration 9500 applied to
+          // existing tenants (core/ai-sensitive-names.ts). A re-seed never changes an existing row's mark.
+          aiSensitive: seededPayItemAiSensitive(c.name),
         });
         created += 1;
       }
@@ -394,6 +410,10 @@ export type PayComponentInput = {
   //                      basic salary alone.
   orpOvertime?: boolean;
   orpUnpaidLeave?: boolean;
+  /** AI-native S6b (migration 9500) — "Keep this pay item's name from the AI". undefined ⇒ untouched (every import,
+   *  seed and pre-existing caller); the edit screen supplies it. Ignored on create: a new pay item starts sensitive.
+   *  Presentation to the AI only, so never statutory-relevant. Set only by a person. */
+  aiSensitive?: boolean;
 };
 
 // ── LHDN PCB 2026 classification validation (feedback 09b554e9) ──
@@ -752,7 +772,7 @@ export function createPayComponentsFromImport(ctx: SessionContext, rows: { input
 // The diffable catalog fields for the trimmed audit payload (changed field NAMES only — no values:
 // app/admin/audit/page.tsx never renders payloads, and free-text name/label in the immutable event
 // stream would violate the payload discipline the comment below enforces).
-const DIFF_FIELDS = ['name', 'label', 'description', 'pendingInputKind', 'kind', 'includedInEpf', 'includedInSocsoEis', 'includedInPcb', 'includedInHrdfBase', 'isNonPayable', 'prorates', 'eaFormLine', 'roundingMethod', 'rule', 'formulaContext', 'epfBonus2012', 'pcbRemunerationType', 'pcbExemptionCode', 'displayCategory', 'orpOvertime', 'orpUnpaidLeave', 'appliedCompanyIds'] as const;
+const DIFF_FIELDS = ['name', 'label', 'description', 'pendingInputKind', 'kind', 'includedInEpf', 'includedInSocsoEis', 'includedInPcb', 'includedInHrdfBase', 'isNonPayable', 'prorates', 'eaFormLine', 'roundingMethod', 'rule', 'formulaContext', 'epfBonus2012', 'pcbRemunerationType', 'pcbExemptionCode', 'displayCategory', 'orpOvertime', 'orpUnpaidLeave', 'appliedCompanyIds', 'aiSensitive'] as const;
 
 // ── 61bf109d — dependency-graph plumbing ─────────────────────────────────────────────────────────────
 // A pay item may now be a percentage of ANOTHER pay item, or a formula that reads one, so the catalog is a
@@ -892,6 +912,18 @@ async function preparePayComponentWriteTx(tx:Tx,ctx:SessionContext,p:PayComponen
       .limit(1);
     if (existing && options.createOnly) throw new PayComponentCodeExistsError(p.code, existing.archivedAt != null);
     if (!existing && options.updateOnly) throw new PayComponentNotFoundError();
+    // 7fbcc1e0 — a Pay Item saved as "per day, at the employee's own daily rate" while it is still a recurring or
+    // payroll run item for some employees would turn each of those into a payroll-run refusal. Refused, naming how
+    // many employees hold it. One count over both tables (the same reads deletePayComponent's in-use guard makes).
+    if (existing && isEmployeeDailyRateRule(rule)) {
+      const [held] = await tx.execute<{ employees: number }>(sql`
+        select count(distinct x.employment_id)::int as employees from (
+          select employment_id from ${employmentPayComponent} where component_id = ${existing.id}::uuid and superseded_at is null
+          union all
+          select employment_id from ${payrollBatchComponent} where component_id = ${existing.id}::uuid
+        ) x`);
+      if ((held?.employees ?? 0) > 0) throw new EmployeeDailyRateRuleInUseError(existing.code, held!.employees);
+    }
     // Existing NULL/NULL legacy settings are retained only on an unchanged maintenance update.
     // Create/import and every actual classification change still require the complete valid pair.
     if (!(options.updateOnly && isUnchangedLegacyPcbClassification(p, existing))) {
@@ -917,12 +949,13 @@ async function preparePayComponentWriteTx(tx:Tx,ctx:SessionContext,p:PayComponen
 
 async function upsertPayComponentTx(tx: Tx, ctx: SessionContext, p: PayComponentInput,
   options: { createOnly?: boolean; updateOnly?: boolean; archived?: boolean; importFileName?: string; deferResolutionOrder?: boolean; returnCreatedEventId?: boolean } = {}) {
+    if(p.aiSensitive!==undefined)assertAiMarkChangedByPerson(ctx);
     p=structuredClone(p);ctx=capturePayCatalogContext(ctx);options={...options};
     const {rule,label,existing,storedCode,description,pending,companies}=await preparePayComponentWriteTx(tx,ctx,p,options);
     let id: string;
     let changed: string[] = [];
     if (existing) {
-      const next = { name: p.name, kind: p.kind, ...flagsOf(p), ...attrsOf(p), ...classificationOf(p), ...displayCategoryOf(p), ...orpOf(p), rule, ...description, ...pending, ...companies, ...(label !== undefined ? { label } : {}) };
+      const next = { name: p.name, kind: p.kind, ...flagsOf(p), ...attrsOf(p), ...classificationOf(p), ...displayCategoryOf(p), ...orpOf(p), rule, ...description, ...pending, ...companies, ...(label !== undefined ? { label } : {}), ...(p.aiSensitive !== undefined ? { aiSensitive: p.aiSensitive } : {}) };
       changed = DIFF_FIELDS.filter((f) => {
         if (!(f in next)) return false; // label omitted ⇒ untouched ⇒ not a change
         const a = (next as Record<string, unknown>)[f];
@@ -1136,6 +1169,29 @@ export function previewPayRule(
     const now = new Date();
     const periodStart = p.periodStart ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
     const periodEnd = p.periodEnd ?? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+
+    // 7fbcc1e0 — an item priced at the employee's own daily rate never joins the recurring set (it refuses there), so
+    // the preview prices it the way a one-off entry does: this employee's daily rate on the period's last day × the
+    // period's days, beside the same scope figures every other preview shows. Not paid by the day / no rate ⇒ said so.
+    if (isEmployeeDailyRateRule(p.rule)) {
+      const key = employeeDailyRateKey(p.employmentId, periodEnd);
+      const fact = (await employeeDailyRateFactsTx(tx, ctx, [{ employmentId: p.employmentId, date: periodEnd }])).get(key);
+      if (employeeDailyRateRefusal(fact, periodEnd, code)) return { ok: false, code: 'EMPLOYEE_DAILY_RATE_UNAVAILABLE' };
+      let base: EmploymentRuleResolution;
+      try {
+        base = await resolveRuleForEmploymentTx(tx, ctx.tenantId, { code, rule: null, kind: p.kind, employmentId: p.employmentId, periodStart, periodEnd, catalog });
+      } catch {
+        return { ok: false, code: 'OUT_OF_RANGE' };
+      }
+      return {
+        ok: true,
+        amount: resolvePayRule(p.rule, { basic: base.basic, daysWorked: base.days, hours: base.hours, employeeDailyRate: fact!.rate }, 0),
+        scope: { basic: base.basic, days: base.days, hours: base.hours },
+        inputs: [],
+        zeroDivisor: null,
+        steps: [],
+      };
+    }
 
     let r: EmploymentRuleResolution;
     try {
@@ -1419,7 +1475,154 @@ export type IndividualTxnAmountDerivation =
       /** Set when `amount` is 0 because a LIVE divisor resolved to zero for this employee — the
        *  explanation, not a failure (see PayRuleZeroDivisorNotice). */
       zeroDivisor: { divisor: string; step: number } | null;
+      /** 7fbcc1e0 — the employee's own Daily Rate this amount multiplied (an `employee_daily_rate` per-day item only). */
+      dailyRate?: number;
     };
+
+// ── 7fbcc1e0 — a per-day pay item priced at the EMPLOYEE's own daily rate ─────────────────────────────
+
+/** What an `employee_daily_rate` per-day item is priced from, for one employment on one date: the employee's name
+ *  (for the refusal) and the compensation record in force on that date (ADR-0078 pay mode and rate). */
+export type EmployeeDailyRateFact = { name: string; payMode: string | null; rate: number | null };
+/** The key a preloaded EmployeeDailyRateFact map is read with. */
+export const employeeDailyRateKey = (employmentId: string, date: string): string => `${employmentId}|${date}`;
+
+/**
+ * 7fbcc1e0 — refused BEFORE anything is saved: an `employee_daily_rate` per-day item was used for an employee who is
+ * not paid by the day on the transaction's date (`not_daily`), or who has no daily rate saved for that date
+ * (`no_rate`, which includes no salary record at all). Names the employee, because the screen and the import report
+ * say whose entry it is. Never priced at 0 or at somebody else's rate.
+ */
+export class EmployeeDailyRateUnavailableError extends Error {
+  constructor(
+    public readonly employeeName: string,
+    public readonly reason: 'not_daily' | 'no_rate',
+    public readonly date: string,
+    public readonly payItemCode: string,
+  ) {
+    super(
+      reason === 'not_daily'
+        ? `${employeeName} is not paid by the day on ${date}, so pay item ${payItemCode} (the employee's own daily rate) cannot be used for them.`
+        : `${employeeName} has no daily rate saved for ${date}. Save the daily rate in the employee's salary record before using pay item ${payItemCode}.`,
+    );
+    this.name = 'EmployeeDailyRateUnavailableError';
+  }
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 7fbcc1e0 — the employee daily-rate facts for MANY (employment, date) pairs in ONE statement, so an import file or a
+ * day-by-day grid never reads compensation once per line. The compensation row per pair is selected exactly as
+ * compensationEffectiveOn (core/comp.ts) selects it — not superseded, valid_from <= date < valid_to — which cannot be
+ * reused as-is only because the date differs per pair. Tenant-scoped by the employment join (and RLS). Read-only.
+ */
+export async function employeeDailyRateFactsTx(
+  tx: Tx,
+  ctx: SessionContext,
+  pairs: readonly { employmentId: string; date: string }[],
+): Promise<Map<string, EmployeeDailyRateFact>> {
+  const unique = [...new Map(pairs.map((x) => [employeeDailyRateKey(x.employmentId, x.date), x])).values()];
+  const out = new Map<string, EmployeeDailyRateFact>();
+  if (unique.length === 0) return out;
+  for (const x of unique) if (!ISO_DATE.test(x.date) || !isTransactionEffectiveDate(x.date)) throw new TxnEffectiveDateInvalidError(x.date);
+  const rows = await tx.execute<{ employment_id: string; on_date: string; full_name: string | null; pay_mode: string | null; rate_amount: string | null }>(sql`
+    select r.employment_id::text as employment_id, to_char(r.on_date, 'YYYY-MM-DD') as on_date, p.full_name,
+      c.pay_mode::text as pay_mode, c.rate_amount::text as rate_amount
+    from unnest(${uuidArrayParam(unique.map((x) => x.employmentId))}, ${'{' + unique.map((x) => x.date).join(',') + '}'}::date[]) as r(employment_id, on_date)
+    join ${employment} e on e.id = r.employment_id and e.tenant_id = ${ctx.tenantId}::uuid
+    join ${person} p on p.id = e.person_id
+    left join lateral (
+      select c.pay_mode, c.rate_amount from ${compensation} c
+      where c.employment_id = r.employment_id and c.superseded_at is null
+        and c.valid_from <= r.on_date and (c.valid_to is null or c.valid_to > r.on_date)
+      order by c.valid_from desc
+      limit 1
+    ) c on true`);
+  for (const r of rows) {
+    out.set(employeeDailyRateKey(r.employment_id, r.on_date), {
+      name: (r.full_name ?? '').trim(),
+      payMode: r.pay_mode,
+      rate: r.rate_amount == null ? null : Number(r.rate_amount),
+    });
+  }
+  return out;
+}
+
+/** employeeDailyRateFactsTx in its own tenant transaction, for a caller that holds none (the import preview). */
+export function employeeDailyRateFacts(ctx: SessionContext, pairs: readonly { employmentId: string; date: string }[]) {
+  return withTenant(ctx, (tx) => employeeDailyRateFactsTx(tx, ctx, pairs));
+}
+
+/**
+ * 7fbcc1e0 — preload the facts for the rows among `rows` whose pay item is an `employee_daily_rate` per-day item: one
+ * read of the distinct items' rules and, only when one of them is such an item, one facts read. For writers that
+ * price many lines in one request (the day-by-day save, a bulk create) so pricing never reads per line.
+ */
+export async function preloadEmployeeDailyRatesTx(
+  tx: Tx,
+  ctx: SessionContext,
+  rows: readonly { componentId: string | null | undefined; employmentId: string; date: string }[],
+): Promise<Map<string, EmployeeDailyRateFact>> {
+  const ids = [...new Set(rows.map((r) => r.componentId).filter((id): id is string => !!id))];
+  if (ids.length === 0) return new Map();
+  const items = await tx
+    .select({ id: payComponent.id, rule: payComponent.rule })
+    .from(payComponent)
+    .where(and(eq(payComponent.tenantId, ctx.tenantId), inArray(payComponent.id, ids)));
+  const daily = new Set(items.filter((i) => isEmployeeDailyRateRule(i.rule as PayRule | null)).map((i) => i.id));
+  if (daily.size === 0) return new Map();
+  return employeeDailyRateFactsTx(tx, ctx, rows.filter((r) => r.componentId && daily.has(r.componentId)));
+}
+
+/** preloadEmployeeDailyRatesTx in its own tenant transaction (the day-by-day preview and save). */
+export function preloadEmployeeDailyRates(ctx: SessionContext, rows: Parameters<typeof preloadEmployeeDailyRatesTx>[2]) {
+  return withTenant(ctx, (tx) => preloadEmployeeDailyRatesTx(tx, ctx, rows));
+}
+
+/** The refusal for a fact that cannot price, or null when it can. One rule for every caller. */
+function employeeDailyRateRefusal(fact: EmployeeDailyRateFact | undefined, date: string, code: string): EmployeeDailyRateUnavailableError | null {
+  const name = fact?.name ?? '';
+  // No salary record in force on the date: there is no daily rate to read, whatever the pay mode would have been.
+  if (fact?.payMode == null) return new EmployeeDailyRateUnavailableError(name, 'no_rate', date, code);
+  if (fact.payMode !== 'daily') return new EmployeeDailyRateUnavailableError(name, 'not_daily', date, code);
+  if (fact.rate == null || !Number.isFinite(fact.rate) || !(fact.rate > 0)) return new EmployeeDailyRateUnavailableError(name, 'no_rate', date, code);
+  return null;
+}
+
+/**
+ * 7fbcc1e0 — what the entry screen shows beside an `employee_daily_rate` item: the employee's daily rate on `date`
+ * and the working days the monthly payroll ALREADY pays them automatically that month (the engine's own
+ * eligibleWorkingDays owner: Monday to Friday less public holidays, within the employment's payroll tenure), so the
+ * operator can see that the days keyed here are paid IN ADDITION. A display aid, not a payroll input: it does not
+ * narrow for a mid-month company move or a Payroll Exclusion, which the run applies to its own count. Null when the
+ * employment is not in this company or the employee is not paid by the day on `date`. Read-only.
+ */
+export async function employeeDailyRateBasisTx(
+  tx: Tx,
+  ctx: SessionContext,
+  p: { employmentId: string; companyId: string; payPeriod: string; date: string },
+): Promise<{ rate: number | null; automaticWorkingDays: number } | null> {
+  const [emp] = await tx
+    .select({ companyId: employment.companyId, hiredOn: employment.hiredOn, endOn: payrollEmploymentEnd })
+    .from(employment)
+    .where(and(eq(employment.id, p.employmentId), eq(employment.tenantId, ctx.tenantId)))
+    .limit(1);
+  if (!emp || emp.companyId !== p.companyId) return null;
+  const fact = (await employeeDailyRateFactsTx(tx, ctx, [{ employmentId: p.employmentId, date: p.date }])).get(employeeDailyRateKey(p.employmentId, p.date));
+  if (fact?.payMode !== 'daily') return null;
+  const { start, end } = payrollPeriodBounds(p.payPeriod);
+  const holidays = await holidayDatesFor(tx, { employmentId: p.employmentId, startDate: start, endDate: end });
+  return {
+    rate: fact.rate != null && fact.rate > 0 ? fact.rate : null,
+    automaticWorkingDays: eligibleWorkingDays(p.payPeriod, emp.hiredOn, emp.endOn, holidays),
+  };
+}
+
+/** employeeDailyRateBasisTx in its own tenant transaction. */
+export function employeeDailyRateBasis(ctx: SessionContext, p: Parameters<typeof employeeDailyRateBasisTx>[2]) {
+  return withTenant(ctx, (tx) => employeeDailyRateBasisTx(tx, ctx, p));
+}
 
 /**
  * 2da9937a — WORK OUT what a one-off transaction on this pay item pays, from the item's own rule.
@@ -1454,8 +1657,14 @@ export function deriveIndividualTxnAmount(
      * of that date's month (leap years included) instead of the pay month's; nothing else moves. Omitted
      * or null ⇒ the pay month, byte-identical to before. A malformed value is refused
      * (TxnEffectiveDateInvalidError), never quietly ignored.
+     *
+     * 7fbcc1e0 — it is also the date an `employee_daily_rate` per-day item reads the employee's daily rate on (absent
+     * ⇒ the pay month's last day).
      */
     effectiveDate?: string | null;
+    /** 7fbcc1e0 — facts a caller pricing many lines has already read set-based (employeeDailyRateFactsTx, keyed by
+     *  employeeDailyRateKey). A pair missing from the map is read here. */
+    dailyRates?: ReadonlyMap<string, EmployeeDailyRateFact>;
   },
 ): Promise<IndividualTxnAmountDerivation> {
   if (p.effectiveDate != null && !isTransactionEffectiveDate(p.effectiveDate)) {
@@ -1508,6 +1717,24 @@ export async function deriveIndividualTxnAmountTx(
     const periodStart = `${p.payPeriod}-01`;
     // Date.UTC with day 0 of the NEXT month is the last day of this one — leap years included.
     const periodEnd = new Date(Date.UTC(year, month1, 0)).toISOString().slice(0, 10);
+
+    // 7fbcc1e0 — "per day, at the employee's own daily rate". The rate is the employee's, in force on the line's
+    // Effective Date, so this item never reads the recurring set (which refuses it — PayRuleOneOffOnlyError). The SAME
+    // evaluator multiplies it (resolvePayRule) and the engine's 2 dp owner rounds it, so 100 × 30 is 3,000.00 here,
+    // on the preview, in the import and when an open run re-prices the row.
+    if (isEmployeeDailyRateRule(rule)) {
+      const code = item.code.trim().toUpperCase();
+      const rateDate = p.effectiveDate ?? periodEnd;
+      const key = employeeDailyRateKey(p.employmentId, rateDate);
+      const fact = p.dailyRates?.has(key)
+        ? p.dailyRates.get(key)
+        : (await employeeDailyRateFactsTx(tx, ctx, [{ employmentId: p.employmentId, date: rateDate }])).get(key);
+      const refusal = employeeDailyRateRefusal(fact, rateDate, code);
+      if (refusal) throw refusal;
+      const rate = fact!.rate!;
+      const amount = payrollRoundAmount(resolvePayRule(rule, { basic: 0, daysWorked: p.quantity!, hours: 0, employeeDailyRate: rate }, 0));
+      return { derived: true, amount, code, ruleKind: 'per_day', inputUnit: 'days', zeroDivisor: null, dailyRate: rate };
+    }
 
     const r = await resolveRuleForEmploymentTx(tx, ctx.tenantId, {
       code: item.code.trim().toUpperCase(),
@@ -2023,9 +2250,13 @@ function writeEmploymentPayComponent(
       (effectiveTo != null && effectiveTo < p.effectiveFrom)) throw new FixedTransactionDateError();
     if (currency !== 'MYR') throw new UnsupportedFixedCurrencyError(currency);
     await lockFixedItemWriterTx(tx, ctx, p.employmentId);
-    const [component] = await tx.select({ code: payComponent.code, pendingInputKind: payComponent.pendingInputKind })
+    const [component] = await tx.select({ code: payComponent.code, pendingInputKind: payComponent.pendingInputKind, rule: payComponent.rule })
       .from(payComponent).where(eq(payComponent.id, p.componentId)).limit(1);
     if (component) assertPayComponentReady(component);
+    // 7fbcc1e0 — the ONE writer that creates or re-versions a recurring row (set, add, edit, the Fixed Transaction
+    // import, hire drafts, movements, the personnel screen all arrive here). An item priced at the employee's own
+    // daily rate is a one-off Individual Transaction item; refused before anything is written.
+    if (component) assertNotEmployeeDailyRateAssignment(component);
     if (!p.allowClosedPeriod) await assertPayComponentCompaniesTx(tx, ctx, [{componentId:p.componentId,employmentId:p.employmentId,effectiveDate:p.effectiveFrom}]);
     // Amount>0 invariant on the aggregate — inherited by every UI write path. The backfill opts out for its
     // legitimate zero-allowance seed rows only (allowZeroAmount).
@@ -2427,8 +2658,9 @@ export function endEmploymentPayComponent(
   const run=async(tx:Tx)=>{
     await lockFixedItemWriterTx(tx, ctx, p.employmentId);
     const [row] = await tx
-      .select({ validFrom: employmentPayComponent.validFrom, validTo: employmentPayComponent.validTo })
+      .select({ validFrom: employmentPayComponent.validFrom, validTo: employmentPayComponent.validTo, code: payComponent.code, rule: payComponent.rule })
       .from(employmentPayComponent)
+      .innerJoin(payComponent, eq(payComponent.id, employmentPayComponent.componentId))
       .where(
         and(
           eq(employmentPayComponent.id, p.id),
@@ -2440,6 +2672,7 @@ export function endEmploymentPayComponent(
     if (!row) throw new FixedTransactionNotFoundError();
     // Inclusive end-date must not precede the start (same axis, ISO strings compare chronologically).
     if (p.effectiveTo < row.validFrom) throw new FixedTransactionDateError();
+    assertEndChangeAllowed(row, row.validTo, p.effectiveTo);
     await tx
       .update(employmentPayComponent)
       .set({ validTo: p.effectiveTo })
@@ -2885,6 +3118,8 @@ export function editFixedTransaction(
         validTo: employmentPayComponent.validTo,
         remarks: employmentPayComponent.remarks,
         payrollCycleId: employmentPayComponent.payrollCycleId,
+        // 7fbcc1e0 — read so an in-place end-date change cannot extend an employee-daily-rate item (endDateInPlaceTx).
+        rule: payComponent.rule,
         // 5bca6164 — the resolved Prorates flag (the row's override, else the pay item's), which decides whether the
         // end date prorates the month it falls in.
         prorates: sql<boolean>`coalesce(${employmentPayComponent.prorateOverride}, ${payComponent.prorates})`,
@@ -2945,6 +3180,16 @@ async function salaryWindowsForClosedPeriodsTx(tx: Tx, employmentId: string, per
 }
 
 /**
+ * 7fbcc1e0 — an end-date change that LENGTHENS a recurring row (a later end, or removing the end) extends the
+ * assignment, so an item priced at the employee's own daily rate is refused there like a new assignment. Ending such a
+ * row earlier stays allowed: it is how a row written before this guard is cleaned up (Remove stays allowed too).
+ */
+function assertEndChangeAllowed(item: { code: string; rule: unknown }, before: string | null, after: string | null) {
+  const lengthens = after == null ? before != null : before != null && after > before;
+  if (lengthens) assertNotEmployeeDailyRateAssignment(item);
+}
+
+/**
  * cc8bd87f — set (or clear) the INCLUSIVE end date of ONE live row in place, after the checks the old Stop
  * box never made. Internal to `editFixedTransaction`; `endEmploymentPayComponent` is deliberately left as it
  * was (movement ending and migration 0950's contract-management SQL depend on it).
@@ -2957,12 +3202,13 @@ async function salaryWindowsForClosedPeriodsTx(tx: Tx, employmentId: string, per
 async function endDateInPlaceTx(
   tx: Tx,
   ctx: SessionContext,
-  row: { id: string; employmentId: string; componentId: string; code: string; validFrom: string; validTo: string | null; prorates?: boolean },
+  row: { id: string; employmentId: string; componentId: string; code: string; validFrom: string; validTo: string | null; prorates?: boolean; rule?: unknown },
   effectiveTo: string | null,
 ) {
   if (effectiveTo != null && (!isTransactionEffectiveDate(effectiveTo) || effectiveTo < row.validFrom)) {
     throw new FixedTransactionDateError();
   }
+  assertEndChangeAllowed({ code: row.code, rule: row.rule ?? null }, row.validTo, effectiveTo);
 
   // CLOSED MONTHS WHOSE ANSWER FLIPS. With null as "open-ended" (later than any date), the months whose
   // "is this item paid" answer changes are exactly those whose first day P-01 satisfies lo < P-01 <= hi.
@@ -3110,12 +3356,15 @@ export function setPayrollBatchComponent(
         includedInPcb: payComponent.includedInPcb,
         isNonPayable: payComponent.isNonPayable,
         pcbRemunerationType: payComponent.pcbRemunerationType,
+        rule: payComponent.rule,
       })
       .from(payComponent)
       .where(eq(payComponent.id, p.componentId))
       .limit(1);
     if (comp) assertPayComponentReady(comp);
     if (comp && isUnsupportedTaxableComponent(comp)) throw new UnsupportedBatchComponentError(comp.code);
+    // 7fbcc1e0 — a payroll run's item is resolved with the recurring set; an employee-daily-rate item is one-off only.
+    if (comp) assertNotEmployeeDailyRateAssignment(comp);
     const [batch] = await tx.select({payPeriod:payrollBatch.payPeriod}).from(payrollBatch).where(eq(payrollBatch.id,p.batchId)).limit(1);
     if (!batch) throw new Error('Payroll run is unavailable.');
     await assertPayComponentCompaniesTx(tx, ctx, [{componentId:p.componentId,employmentId:p.employmentId,effectiveDate:batch.payPeriod+'-01'}]);
@@ -3232,6 +3481,9 @@ export type ComponentImportRow = {
   /** Stable non-cash/taxable refusal (8edeef41). The action layer explains it through the shared
    *  pay-item import message source (lib/pay-item-import-messages.ts) in the reader's language. */
   taxableReason?: UnsupportedTaxableReason;
+  /** 7fbcc1e0 — the row's Pay Item is priced at the employee's own daily rate (one-off Individual Transactions only).
+   *  The action layer words it from payRule.errors.EMPLOYEE_DAILY_RATE_RECURRING in the reader's language. */
+  employeeDailyRateItem?: true;
 };
 export type ComponentImportResult = { dryRun: boolean; rows: ComponentImportRow[]; valid: number; imported: number };
 
@@ -3278,6 +3530,7 @@ export async function importBatchComponents(
         includedInPcb: payComponent.includedInPcb,
         isNonPayable: payComponent.isNonPayable,
         pcbRemunerationType: payComponent.pcbRemunerationType,
+        rule: payComponent.rule,
       })
       .from(payComponent)
       .where(and(eq(payComponent.tenantId, ctx.tenantId), isNull(payComponent.archivedAt)));
@@ -3292,11 +3545,17 @@ export async function importBatchComponents(
       const amount = amountRaw === '' ? NaN : Number(amountRaw);
       let error: string | null = null;
       let taxableReason: UnsupportedTaxableReason | undefined;
+      let employeeDailyRateItem = false;
       if (!employee) error = 'Missing employee';
       else if (!emp) error = `Unknown employee: ${employee}`;
       else if (!code) error = 'Missing component';
       else if (!comp) error = `Unknown component: ${code}`;
       else if (comp.pendingInputKind != null) error = `Complete the calculation for ${code} before assigning it.`;
+      // 7fbcc1e0 — named in the preview, before the commit's writer (setPayrollBatchComponent) would refuse it.
+      else if (isEmployeeDailyRateRule(comp.rule as PayRule | null)) {
+        employeeDailyRateItem = true;
+        error = new EmployeeDailyRateRecurringError(comp.code).message;
+      }
       else if (!Number.isFinite(amount)) error = `Invalid amount: ${amountRaw}`;
       // Same complete classification as the picker and single-row writer, before any import write.
       // The explanation is not written here: the stable reason travels with the row and the action layer words it
@@ -3316,6 +3575,7 @@ export async function importBatchComponents(
         ok: !error,
         error,
         ...(taxableReason ? { taxableReason } : {}),
+        ...(employeeDailyRateItem ? { employeeDailyRateItem: true as const } : {}),
       };
     });
 

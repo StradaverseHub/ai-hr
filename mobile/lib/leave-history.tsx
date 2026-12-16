@@ -9,7 +9,7 @@
  * returns its first answer instead of applying it twice. Nothing is queued or persisted (D10: in memory only).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
@@ -20,6 +20,7 @@ import { config, identityNamespace } from './config';
 import { RequestRejectedError, SignInRequiredError } from './errors';
 import { appLocale, t, type MessageKey, intlLocale } from './i18n';
 import { PagedList, usePagedResource } from './paged-list';
+import { confirmCommand } from './confirm-command';
 import { useSession } from './session';
 import { Button, Card, fmtDays, HeaderBack, LoadState, Muted, Row, Screen, Title } from './ui';
 import {
@@ -127,8 +128,8 @@ export function useLeaveRequestDetail(id: string, employmentId: string | null, o
   return state?.key === key ? { ...state, reload } : { data: null, error: null, loading: true, reload };
 }
 
-type Command = { kind: 'withdraw'; requestId: string; body: { requestId: string } }
-  | { kind: 'cancel'; requestId: string; body: { requestId: string; cancelDates: string[]; reason?: string } };
+type Command = { id: string; employmentId?: string } & ({ kind: 'withdraw'; requestId: string; body: { requestId: string } }
+  | { kind: 'cancel'; requestId: string; body: { requestId: string; cancelDates: string[]; reason?: string } });
 
 function approvalLine(a: LeaveRequestDetailV2['approvals'][number]): string {
   const level = a.kindLabel ?? t('leaveLevel', { n: a.level });
@@ -154,14 +155,14 @@ export function LeaveDetailScreen({ id }: { id: string }) {
   const busy = command?.phase === 'sending';
 
   async function send(value: Command) {
-    if (flight.current || !employmentId) return;
+    if (flight.current) return;
     flight.current = true; const owner = authGeneration();
     setCommand({ value, phase: 'sending' }); setNotice(null);
     try {
-      const params = { employmentId };
+      const params = { employmentId: value.employmentId };
       const result = value.kind === 'withdraw'
-        ? await apiPostV2(leaveRequestPath(id, 'withdraw'), LeaveWithdrawResult, value.body, params)
-        : await apiPostV2(leaveRequestPath(id, 'cancellation'), LeaveCancellationResult, value.body, params);
+        ? await apiPostV2(leaveRequestPath(value.id, 'withdraw'), LeaveWithdrawResult, value.body, params)
+        : await apiPostV2(leaveRequestPath(value.id, 'cancellation'), LeaveCancellationResult, value.body, params);
       assertAuthGeneration(owner);
       setCommand(null); setPicking(null);
       setNotice(result.outcome === 'refused' ? leaveRefusalText(result)
@@ -174,21 +175,19 @@ export function LeaveDetailScreen({ id }: { id: string }) {
       else setCommand({ value, phase: 'uncertain' });
     } finally { flight.current = false; }
   }
-  function confirmWithdraw() {
+  async function confirmWithdraw() {
     const requestId = randomUUID();
-    Alert.alert(t('withdrawLeaveConfirmTitle'), t('withdrawLeaveConfirm'), [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('withdrawLeave'), style: 'destructive', onPress: () => void send({ kind: 'withdraw', requestId, body: { requestId } }) },
-    ]);
+    if (await confirmCommand(t('withdrawLeaveConfirmTitle'), t('withdrawLeaveConfirm'), t('withdrawLeave'), true)) {
+      await send({ id, employmentId: employmentId ?? undefined, kind: 'withdraw', requestId, body: { requestId } });
+    }
   }
-  function confirmCancel() {
+  async function confirmCancel() {
     if (!picking || picking.dates.length === 0) return;
     const requestId = randomUUID(), reason = picking.reason.trim();
     const body = { requestId, cancelDates: [...picking.dates].sort(), ...(reason ? { reason } : {}) };
-    Alert.alert(t('cancelDatesConfirmTitle', { n: body.cancelDates.length }), t('cancelDatesConfirm', { dates: body.cancelDates.join(', ') }), [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('cancelLeaveDates'), style: 'destructive', onPress: () => void send({ kind: 'cancel', requestId, body }) },
-    ]);
+    if (await confirmCommand(t('cancelDatesConfirmTitle', { n: body.cancelDates.length }), t('cancelDatesConfirm', { dates: body.cancelDates.join(', ') }), t('cancelLeaveDates'), true)) {
+      await send({ id, employmentId: employmentId ?? undefined, kind: 'cancel', requestId, body });
+    }
   }
   const toggle = (date: string) => setPicking((p) => p && ({ ...p, dates: p.dates.includes(date) ? p.dates.filter((d) => d !== date) : [...p.dates, date] }));
   const radius = design.schemaVersion === 2 ? design.composition.layout.radius : design.corners === 'soft' ? 12 : 4;

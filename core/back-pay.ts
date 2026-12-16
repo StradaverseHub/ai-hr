@@ -128,6 +128,7 @@ import {
 } from './pay-rule';
 import { unpaidDaysByEmployment } from './payroll';
 import { insertIndividualTxnsTx } from './payroll-individual-txn';
+import { seededPayItemAiSensitive } from './ai-sensitive-names';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const money = (n: number): string => n.toFixed(2);
@@ -1200,12 +1201,13 @@ async function ensureBackPayComponentTx(tx: Tx, ctx: SessionContext, kind: 'earn
     .where(and(eq(payComponent.tenantId, ctx.tenantId), eq(payComponent.code, code)))
     .limit(1);
   if (existing) return existing.id;
+  const name = kind === 'earning' ? 'Back Pay (Arrears)' : 'Back Pay Recovery';
   const [row] = await tx
     .insert(payComponent)
     .values({
       tenantId: ctx.tenantId,
       code,
-      name: kind === 'earning' ? 'Back Pay (Arrears)' : 'Back Pay Recovery',
+      name,
       kind: kind === 'earning' ? 'allowance' : 'deduction',
       includedInEpf: true,
       includedInSocsoEis: true,
@@ -1229,6 +1231,8 @@ async function ensureBackPayComponentTx(tx: Tx, ctx: SessionContext, kind: 'earn
       pcbRemunerationType: null,
       pcbExemptionCode: null,
       displayCategory: kind === 'earning' ? 'allowance' : 'deduction',
+      // AI-native S6b: a standard item the product creates is marked by the frozen word-list rule (core/ai-sensitive-names.ts).
+      aiSensitive: seededPayItemAiSensitive(name),
     })
     .returning({ id: payComponent.id });
   await appendEvent(tx, {

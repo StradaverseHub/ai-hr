@@ -8,6 +8,7 @@ import {copyFileSync,mkdtempSync,mkdirSync,readFileSync,rmSync,writeFileSync} fr
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import type {createDb} from '../../db/client';
+import {AI_SENSITIVE_TABLES,legacyAiSensitive,legacyTypeNames,type AiSensitiveTable} from './ai-sensitive-legacy';
 type Database=ReturnType<typeof createDb>;
 type Row=Record<string,unknown>;
 export const APPROVED_UPGRADE_TAIL=[
@@ -662,6 +663,40 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:12570,when:1795495009170,tag:'9170_access_workforce_company_fast_path'},
  // 15 Dec 2026 (f9b437f4) — date first registered with PERKESO: one nullable date on employee_statutory_my.
  {idx:12610,when:1795495009210,tag:'9210_perkeso_first_registered'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — attendance task headers run each per-request reader only where the caller's facts can admit (one function body).
+ {idx:12840,when:1795495009440,tag:'9440_attendance_headers_reader_gates'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — My Team subject set checks roles once per company; the boolean reads one subject (two function bodies).
+ {idx:12850,when:1795495009450,tag:'9450_my_team_role_check_per_company'},
+ // 15 Dec 2026 (access sweep Part 2, provisional number) Access sweep Part 2 — AI spend payroll admission checks each employer company once (one function body).
+ {idx:12860,when:1795495009460,tag:'9460_spend_source_payroll_employer_once'},
+ // 15 Dec 2026 — Contract list: per-case permission check only for superior and PBP candidate cases (function body only; no data change).
+ {idx:12870,when:1795495009470,tag:'9470_contract_list_candidate_rows'},
+ // 14 Dec 2026 (AI-native S6b, PROVISIONAL number) — whether a type's name is kept from the AI: one NOT NULL column on
+ // each of four type tables, derived from each existing type's names; one private strict-setting table and two definers.
+ {idx:12900,when:1795495009500,tag:'9500_ai_sensitive_type_mark'},
+ // 14 Dec 2026 (AI-native rebuild S3, provisional 9510) — the AI change review record: three new forced-RLS tables with no
+ // application grant, their definers and a retention tick (additive and dormant; no existing object changes).
+ {idx:12910,when:1795495009510,tag:'9510_ai_change_review'},
+ // 15 Dec 2026 (AI-native rebuild S4, provisional 9520) — named agents, agent mandates, the runner's run and step records,
+ // the acting session, its event attribution and the person-only refusals (dormant: the release gate is off).
+ {idx:12920,when:1795495009520,tag:'9520_ai_agent_runs'},
+ // 15 Dec 2026 (AI-native follow-up, provisional 9530) — the AI control context's company scope checks each
+ // navigation-visible employment once: one owner-only function body replaced in place (no table, policy or grant change).
+ {idx:12930,when:1795495009530,tag:'9530_control_context_visible_check_once'},
+ // 15 Dec 2026 (AI-native rebuild S7, provisional 9540, renumbered from 9530) — one Leave skill end to end: the agent run kind, the run's goal
+ // (a new forced-RLS table with no application grant) and Today reader, ended-mandate triggers on teras_mandate and
+ // ai_agent, one active agent mandate per grantor and agent, and the AI feature agent_skill_planning (five restated
+ // functions, each with one addition).
+ {idx:12940,when:1795495009540,tag:'9540_ai_agent_skill_runs'},
+ // 15 Dec 2026 (6b7f4edf rev 2) — Alliance Excel bank files: nullable bytes and media type on bank_payment_export.
+ {idx:12960,when:1795495009560,tag:'9560_bank_payment_export_bytes'},
+ // 15 Dec 2026 (f9b437f4 revision 3) — "Malaysian Permanent Resident" for SOCSO and EIS: one defaulted boolean on
+ // employee_statutory_my, its one-time backfill (EPF pr + non-Malaysian Nationality), and the ESS insert baseline.
+ {idx:12980,when:1795495009580,tag:'9580_socso_eis_permanent_resident'},
+ // 15 Dec 2026 (2e1666ba Part 3) — Event / Lifetime Quota leave cycle: 'event' admitted by the override CHECK, three
+ // nullable quota columns on leave_type and a nullable event_date on leave_request (idx 13000: 12880-12990 are held
+ // by reservations that land before it).
+ {idx:13000,when:1795495009600,tag:'9600_leave_event_quota'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -754,6 +789,18 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9110_reward_budget_sharing':'bd9835075153e3ebf39900cc2b76f51efbb090d9a0d1edd9678c7f165c4e0b83',
  '9150_error_record':'169618f8aa6d87a2fa5343d94b7a4774f404ad870d820e049b3405ff0e4ab4f7',
  '9210_perkeso_first_registered':'6677aeb60ef4958d94f97f4aaf0b8c03bfafb43fe7af412ae9f7e0639c7c27f1',
+ '9440_attendance_headers_reader_gates':'b626bf24275fa64da3259addd9363fa14a96d4e0bcac73a05dae4081248ba3a5',
+ '9450_my_team_role_check_per_company':'6978763ea5b12fec3a10cf409d68e308e17879f5bee4984d67eaa11a0fde54a7',
+ '9460_spend_source_payroll_employer_once':'96c6d84abdd139eb72f6016644214b7271bfe84d0cd02c83e188fca98890f666',
+ '9470_contract_list_candidate_rows':'51ff468cb28342bad48cbce75e96b143f58f79ae118088746f330efb69dc12bc',
+ '9500_ai_sensitive_type_mark':'4031e259b9dea37261492bb5f3f76dceb2a01bed776798a46695b0c3e588e872',
+ '9510_ai_change_review':'43625a472fe6fd31d8bda4e2c4373c0cd677c42e37ab64a99578774fd21bf884',
+ '9520_ai_agent_runs':'ce20b74900f36b6a1e44af41b6b40e56e08c8c9a07520e7485dfaa0ee29dfae9',
+ '9530_control_context_visible_check_once':'8b896b22458d8376e3fb86ac612a249d82fba7298372d44081d6c16d2d12c8bf',
+ '9540_ai_agent_skill_runs':'4f7136559fcdff39183e8a5da86258f7ca51268abed68878f9a85ac418ab272a',
+ '9560_bank_payment_export_bytes':'69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412',
+ '9580_socso_eis_permanent_resident':'76d85ef96fee317f2b61b492b329ed3b1b7b65200c8a8bec4b00bf2d1d52205f',
+ '9600_leave_event_quota':'96178a7f11dc39f526e7faa7e3730621f906a44d63a8b049b6fb456ca158ede4',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',
@@ -1221,6 +1268,8 @@ async function table(db:Database,name:string):Promise<Row[]>{return (await db.cl
  * may hold a value there. migrateApprovedUpgrade proves each column present and null on every row once its
  * migration is applied; a retained row is then compared without it (withoutCombinedReleaseNulls). */
 export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;columns:readonly string[]}[]=Object.freeze([
+ // 6b7f4edf rev 2: an Excel bank file's bytes and media type; NULL on every generated file that predates 9560 (text content).
+ {tag:'9560_bank_payment_export_bytes',table:'bank_payment_export',columns:['content_bytes','content_type']},
  // 5932fc04: an entry's IR / ER case projection; NULL (no case on the list: the earlier marks apply) on every entry
  // that predates 8310 unless its person had a Data check ER mark, which the one-off backfill brings onto the list.
  // fc1ce5ce: the source a sync wrote for each changed person, and who asked for a requested run; NULL on every row that
@@ -1285,8 +1334,21 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  {tag:'6691_payroll_history_native_baseline_source',table:'payroll_history_import_revision',columns:['native_source']},
  ...['department','position','cost_center','business_unit','label_company_assignment','profile_option','job_grade','grade_group','grade_group_member']
   .map(table=>({tag:'5070_system_label_import_staged_job',table,columns:['import_pending_attempt_id']})),
+ // 2e1666ba Part 3 (9600): no leave type that predates it is on the Event / Lifetime Quota cycle, and no request
+ // that predates it names an event date.
+ {tag:'9600_leave_event_quota',table:'leave_type',columns:['event_days_per_event','event_max_events','event_max_total_days']},
+ {tag:'9600_leave_event_quota',table:'leave_request',columns:['event_date']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false}] as const);
+/** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
+ * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
+ * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same
+ * on every row once the migration is applied. */
+export const COMBINED_RELEASE_DERIVED_COLUMNS:readonly {tag:string;table:AiSensitiveTable;column:string;reads:readonly string[];derive:(row:Row)=>unknown}[]=Object.freeze(
+ // 9500 (AI-native S6b): a type existing before 9500 is marked sensitive exactly when today's word list matches one of
+ // its shown names (coordinator ruling 1, 14 Dec 2026), frozen in test/helpers/ai-sensitive-legacy.ts.
+ AI_SENSITIVE_TABLES.map(table=>({tag:'9500_ai_sensitive_type_mark',table,column:'ai_sensitive',
+  reads:table==='leave_type'?['name','i18n']:table==='pay_component'?['name','label']:['name'],derive:(row:Row)=>legacyAiSensitive(table,row)})));
 // Snapshot keys that name a widened table by another word.
 const SNAPSHOT_TABLE_ALIASES:Readonly<Record<string,string>>={audit:'domain_event',people:'person'};
 /** A retained row of a widened table, compared without the combined release's columns. Each one the row carries
@@ -1295,6 +1357,11 @@ export function withoutCombinedReleaseNulls(name:string,row:Row):Row{
  const tableName=name.replace(/^public\./,''),target=SNAPSHOT_TABLE_ALIASES[tableName]??tableName;
  let normalized=row;
  for(const entry of COMBINED_RELEASE_DEFAULT_COLUMNS)if(entry.table===target&&Object.hasOwn(normalized,entry.column)){expect(normalized[entry.column],tableName+'.'+entry.column+' ('+entry.tag+') on a retained row').toBe(entry.value);const {[entry.column]:_added,...original}=normalized;normalized=original;}
+ for(const entry of COMBINED_RELEASE_DERIVED_COLUMNS)if(entry.table===target&&Object.hasOwn(normalized,entry.column)){
+  for(const read of entry.reads)expect(Object.hasOwn(normalized,read),tableName+'.'+entry.column+' ('+entry.tag+') is checked against '+read).toBe(true);
+  expect(normalized[entry.column],tableName+'.'+entry.column+' ('+entry.tag+') derived on a retained row').toBe(entry.derive(normalized));
+  const {[entry.column]:_added,...original}=normalized;normalized=original;
+ }
  for(const entry of COMBINED_RELEASE_NULL_COLUMNS)if(entry.table===target)for(const column of entry.columns){
   if(!Object.hasOwn(normalized,column))continue;
   expect(normalized[column],tableName+'.'+column+' ('+entry.tag+') on a retained row').toBeNull();
@@ -1309,6 +1376,12 @@ async function assertCombinedReleaseNulls(db:Database,migrationsFolder:string){
   if(!applied.has(entry.tag))continue;
   expect(await db.client`select 1 as present from information_schema.columns where table_schema='public' and table_name=${entry.table} and column_name=${entry.column}`,entry.table+'.'+entry.column+' added by '+entry.tag).toEqual([{present:1}]);
   expect(await db.client.unsafe('select count(*)::int as held from public."'+entry.table+'" where "'+entry.column+'" is distinct from $1',[entry.value]),entry.table+'.'+entry.column+' has its default on every upgraded row').toEqual([{held:0}]);
+ }
+ for(const entry of COMBINED_RELEASE_DERIVED_COLUMNS){
+  if(!applied.has(entry.tag))continue;
+  expect(await db.client`select 1 as present from information_schema.columns where table_schema='public' and table_name=${entry.table} and column_name=${entry.column} and is_nullable='NO'`,entry.table+'.'+entry.column+' added by '+entry.tag).toEqual([{present:1}]);
+  const rows=(await db.client.unsafe('select to_jsonb(t) as value from public."'+entry.table+'" t')).map(row=>row.value as Row);
+  for(const value of rows)expect(value[entry.column],entry.table+'.'+entry.column+' derived on '+JSON.stringify(legacyTypeNames(entry.table,value))).toBe(entry.derive(value));
  }
  for(const entry of COMBINED_RELEASE_NULL_COLUMNS){
   if(!applied.has(entry.tag))continue;

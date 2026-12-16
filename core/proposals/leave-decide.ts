@@ -11,7 +11,12 @@
  * Key facts come from native reads as the caller: the request as listLeaveRequests projects it to the
  * approver (applicant's current balance), and plannedAbsences for who else is away on those dates.
  * Confirm: the existing review command (POST /api/assistant/module-actions, page /assistant/approvals) under
- * the approver's own login. Nothing here records a decision. Not imported by the production Assistant. */
+ * the approver's own login. Nothing here records a decision.
+ *
+ * AI-native S3b: the chat no longer issues this proposal. approvals.leave.decide is prepared through the checkpoint as
+ * leave.decide_request (core/change-cards), whose card never preselects a decision. This preparer stays, with the
+ * packets below, so a proposal issued before the release can still be confirmed until it expires; their removal is a
+ * later release's, once none remain. */
 import {type SessionContext} from '../../db/client';
 import {listLeaveRequests,plannedAbsences} from '../read';
 import {prepareLeaveDecisionReview} from '../assistant-actions/leave-decision-review-store';
@@ -39,19 +44,10 @@ export async function prepareLeaveDecideProposal(supplied:SessionContext,input:L
  if(request.leaveRequestId!==input.leaveRequestId||request.currentStepId!==input.currentStepId||request.decision!==input.decision)return unavailable;
  const days=Number(request.days);if(!Number.isFinite(days))return unavailable;
  const facts:ProposalFacts={leaveType:request.leaveTypeName.slice(0,64),startDate:request.startDate,endDate:request.endDate,days,decision:request.decision,outcome:request.outcome};
- // Approver context is shown when the caller's own reads return it; a read the caller cannot make adds nothing.
- try{const [row]=await listLeaveRequests(ctx,undefined,1,{requestId:request.leaveRequestId});
-  const balance=Number(row?.applicantBalance);
-  if(row&&Number.isFinite(balance))facts.balanceNow=balance;
-  if(row){const people=await plannedAbsences(ctx,undefined,{from:request.startDate,to:request.endDate});
-   facts.othersAway=people.filter(person=>person.id!==row.personId&&person.leaves.length>0).length;}
- }catch{/* context is optional; the review route still shows the request */}
- // Step 5: the approver recommendation, when its worker is on; it never decides and its absence changes nothing.
- let recommendation:ProposalRecommendation|undefined;
- try{const result=await recommendLeaveDecision(ctx,{leaveRequestId:request.leaveRequestId});
-  if(result.kind==='recommendation'){const {verdict,checks,failedRules,recommenderVersion,recordId}=result.recommendation;
-   recommendation={verdict,recommenderVersion,recordId,checks:checks.map(check=>({...check})),failedRules:failedRules.map(rule=>({...rule}))};}
- }catch{/* a recommendation is optional */}
+ const context=await leaveDecisionContext(ctx,request);
+ if(context.balanceNow!==null)facts.balanceNow=context.balanceNow;
+ if(context.othersAway!==null)facts.othersAway=context.othersAway;
+ const recommendation=context.recommendation??undefined;
  return Object.freeze({kind:'proposal',proposal:issueProposal({
   what:{action:REVIEWED_LEAVE_DECISION_ACTION,contractVersion:review.contractVersion,entity:declared.entity,effect:declared.effect,
    selectors:{startDate:request.startDate,decision:request.decision},reviewedDigest:review.reviewedDigest},
@@ -60,6 +56,27 @@ export async function prepareLeaveDecideProposal(supplied:SessionContext,input:L
   checks:passedChecks(),
   review:{route:declared.reviewRoute,href:`${declared.reviewRoute}?review=${review.actionId}`,reference:review.actionId},
   facts,...(recommendation?{recommendation}:{}),createdAt:review.createdAt,expiresAt:review.expiresAt})});
+}
+
+/** What an approver's card shows beside the request, each read as the caller and each optional: the applicant's current
+ * balance as listLeaveRequests projects it to this approver, how many others are away on those dates (plannedAbsences),
+ * and the approver recommendation when its worker is on (only "approve" or "needs review"; it never decides). A read the
+ * caller cannot make adds nothing. Shared with the checkpoint's decision card (AI-native S3b, core/change-cards). */
+export async function leaveDecisionContext(ctx:SessionContext,request:Readonly<{leaveRequestId:string;startDate:string;endDate:string}>)
+ :Promise<Readonly<{balanceNow:number|null;othersAway:number|null;recommendation:ProposalRecommendation|null}>>{
+ let balanceNow:number|null=null,othersAway:number|null=null,recommendation:ProposalRecommendation|null=null;
+ try{const [row]=await listLeaveRequests(ctx,undefined,1,{requestId:request.leaveRequestId});
+  const balance=Number(row?.applicantBalance);
+  if(row&&Number.isFinite(balance))balanceNow=balance;
+  if(row){const people=await plannedAbsences(ctx,undefined,{from:request.startDate,to:request.endDate});
+   othersAway=people.filter(person=>person.id!==row.personId&&person.leaves.length>0).length;}
+ }catch{/* context is optional; the request is still shown */}
+ // Step 5: the approver recommendation, when its worker is on; it never decides and its absence changes nothing.
+ try{const result=await recommendLeaveDecision(ctx,{leaveRequestId:request.leaveRequestId});
+  if(result.kind==='recommendation'){const {verdict,checks,failedRules,recommenderVersion,recordId}=result.recommendation;
+   recommendation={verdict,recommenderVersion,recordId,checks:checks.map(check=>({...check})),failedRules:failedRules.map(rule=>({...rule}))};}
+ }catch{/* a recommendation is optional */}
+ return Object.freeze({balanceNow,othersAway,recommendation});
 }
 
 /** Packets the existing review command takes for a verified proposal, under the approver's own login. */

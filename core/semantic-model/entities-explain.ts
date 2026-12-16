@@ -78,7 +78,7 @@ export const EXPLAIN_ENTITIES:readonly SemanticEntity[]=freeze([
   // Entitlement tables are versioned lineages, but the breakdown does not return the version it resolved
   // (ADR-0170 §3.14 folds company-policy versions into step 5a).
   ruleVersion:null,relations:[{to:'leave_balance',kind:'many_to_one',via:'leaveType'}],page:'/leave',
-  fields:[f('leaveType','label','full','Leave type explained.'),f('leaveTypes','list','full','The caller\'s own leave type names, when the one asked for was not found.'),
+  fields:[f('leaveType','label','full','Leave type explained.',{screen:'sensitive_label'}),f('leaveTypes','list','full','The caller\'s own leave type names, when the one asked for was not found.',{screen:'sensitive_label'}),
    f('employments','list','minimum','One explanation per employment that holds the type.',{of:[...leaveEntitlementBase().filter(field=>field.name!=='employmentId'),proration]}),
    provenanceField]},
  {id:'attendance_day_explanation',label:'Attendance day explanation',meaning:'Why one of the caller\'s own attendance days reads as it does (late, early out, overtime), from the day\'s stored working.',
@@ -104,7 +104,7 @@ export const EXPLAIN_READS:readonly SemanticRead[]=freeze([
  {name:'explain_payslip_statutory',entity:'statutory_explanation',purpose:'Why an EPF, SOCSO, SKBBK, EIS, HRDF or PCB line on the asking person\'s own released payslip is what it is, from the payslip\'s own recorded working. Use it for "why is my EPF/PCB this much" questions.',
   input:[{name:'period',identifier:false,optional:true,schema:period},{name:'item',identifier:false,optional:true,schema:{type:'string',enum:[...STATUTORY_ITEMS],description:'Only this line. Leave it out for all six.'}}]},
  {name:'explain_leave_entitlement',entity:'entitlement_explanation',purpose:'Why the asking person has the entitlement they have for one of their own leave types this cycle: the table allowance, proration for a part year, carry, adjustments and use. Use it for "why do I have N days" questions.',
-  input:[{name:'leave_type',identifier:false,schema:{type:'string',maxLength:120,description:'The leave type name as the person or my_leave_balances names it, for example Annual Leave.'}},
+  input:[{name:'leave_type',identifier:false,typeName:true,schema:{type:'string',maxLength:120,description:'The leave type name as the person or my_leave_balances names it, for example Annual Leave.'}},
    {name:'as_of',identifier:false,optional:true,schema:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$',description:'Explain as at this date, YYYY-MM-DD. Leave it out for today.'}}]},
  {name:'explain_attendance_day',entity:'attendance_day_explanation',purpose:'Why one of the asking person\'s own attendance days reads as it does (late, early out, overtime), step by step from the day\'s recorded working. Use it for "why was I marked late" questions; ask for the date if it is not clear.',
   input:[{name:'date',identifier:false,schema:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$',description:'The attendance day, YYYY-MM-DD.'}}]},

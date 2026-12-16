@@ -29,5 +29,9 @@
  "8970_leave_approval_cc.sql": "test/leave-approval-cc-8970-policy-timing.test.ts",
  "8990_leave_approval_rules.sql": "test/leave-approval-rules-8990-policy-timing.test.ts",
  "9010_reward_access_single_owner.sql": "test/reward-access-9010-policy-timing.test.ts",
- "9170_access_workforce_company_fast_path.sql": "test/access-workforce-company-fast-path.test.ts"
+ "9170_access_workforce_company_fast_path.sql": "test/access-workforce-company-fast-path.test.ts",
+ "9450_my_team_role_check_per_company.sql": "test/my-team-subject-set-9450.test.ts",
+ "9510_ai_change_review.sql": "test/checkpoint-review-9510-policy-timing.test.ts",
+ "9520_ai_agent_runs.sql": "test/agent-run-9520-policy-timing.test.ts",
+ "9540_ai_agent_skill_runs.sql": "test/agent-run-9540-policy-timing.test.ts"
 }

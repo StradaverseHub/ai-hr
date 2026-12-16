@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {fireEvent, render, screen} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {NextIntlClientProvider} from 'next-intl';
 import {EpfElection} from '../components/epf-election';
@@ -7,6 +7,7 @@ import {mapEpfUiMode, epfUiModeFrom} from '../lib/epf-mode-map';
 import {epf, epfContribution, resolveEpfRates} from '../localization/my/payroll';
 import {epfElectionGap, resolveEpfElection} from '../localization/my/epf-election';
 import en from '../messages/en.json';
+import {choiceValue, isSearchableChoice, pickOption} from './helpers/choice-select';
 
 const el = {mode:'manual_percentage' as const, employeeRate:0.055, employerRate:0.065};
 const wrap=(mode='manual_percentage',employeeRate:number|null=null,employerRate:number|null=null)=>render(<NextIntlClientProvider locale="en" messages={en}><form><input name="unrelated" defaultValue="Keep this entry"/><EpfElection mode={mode} employeeRate={employeeRate} employerRate={employerRate} employeeAmount={null} employerAmount={null} manualReason={null}/><button>Save</button></form></NextIntlClientProvider>);
@@ -92,13 +93,15 @@ describe('5e204d56 manual EPF percentages',()=>{
  });
  it('b6dbadc5: switching a legacy top-up to Manual (by percentage) shows no adoption message and no tick box',async()=>{
   wrap('voluntary_excess',15,16);
-  const category=screen.getByRole('combobox');
-  expect(category).toHaveValue('voluntary_percentage');
+  // 9d152a92 — eight EPF categories: the searchable picker, driven by visible label and read from its posted value.
+  expect(isSearchableChoice('epfMode')).toBe(true);
+  expect(choiceValue('epfMode')).toBe('voluntary_percentage');
   // The legacy row shows its stored TOTAL figures; the browser bounds them only to 0–100 (the server decides).
   const employee=document.querySelector<HTMLInputElement>('input[name="epfEmployeeRate"]')!;
   expect(employee.min).toBe('0');expect(employee.max).toBe('100');
   expect(screen.getByText(en.people.detail.epfTopupLegacyHint)).toBeVisible();
-  await userEvent.selectOptions(category,'manual_percentage');
+  pickOption('epfMode',en.people.detail.epfModeManualPercentage); await act(async () => {});
+  expect(choiceValue('epfMode')).toBe('manual_percentage');
   expect(screen.queryByRole('checkbox')).toBeNull();
   expect(document.querySelector('[name="epfManualPercentageAdoptionConfirmed"]')).toBeNull();
   expect(en.people.detail).not.toHaveProperty('epfManualAdoptionPreview');

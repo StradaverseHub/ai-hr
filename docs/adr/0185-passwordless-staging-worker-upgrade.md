@@ -114,7 +114,7 @@ The release could finish only through unreviewed root steps.
 - no pending deploy;
 - `aihr` active and `/health` ok (the unchanged `healthy_web_state`);
 - the caller's lease held for that candidate in phase **`installing` only**;
-- the installed worker on `last-ok`'s source.
+- the installed worker on `last-ok`'s source (withdrawn by the 16 December 2026 amendment below).
 
 For that state the helper runs the unchanged `drain` and `activate` on a pinned view of the bundle (`ResumeWeb`).
 Its `deployment_state` admits only that exact record pair and the pinned runtime proof bytes, and returns the raw records,
@@ -149,3 +149,46 @@ worker route before `operator-release deploy`. Either:
 **Owner step.** The helper's bytes change, so the owner reinstalls it and its sudoers digest once
 ([BANK-IMPORT.md](../../deploy/systemd/BANK-IMPORT.md#passwordless-staging-worker-upgrade-aihr-worker-upgrade-adr-0185)).
 Until then the installed helper keeps refusing this state.
+
+## Amendment, 16 December 2026: a worker behind `last-ok` in the resume state
+
+**Context.** On 15 December 2026, two staging releases arrived and were handed back without the per-release signed
+worker upgrade: PR 520 (`7b6ccef5a7`) and PRs 517/523/524 (`11eeb2d50f`). The worker therefore stayed on the morning's
+release. AI-native phase 0 (candidate `94da8ca012`, gate 49568485224) adds the bulk-job kind `ai_agent_run`, so its
+deploy activated the exact CI build and failed at the final worker check, as expected. The resume helper then refused
+with "resume after activation needs the worker on the last-ok release". The worker was on a third source, two releases
+behind `last-ok`. The root `drain`/`activate` needs `current.result=ok`, and `resume-arrival` needs a worker that serves
+the new kind, so every reviewed route refused again.
+
+**Owner decision.** The owner was asked whether to extend the helper or leave staging half-installed overnight, and
+chose "Extend the helper (Recommended)" on 16 December 2026. The question stated that the helper would still check the
+worker's receipt, unit and settings exactly, and that the owner reinstalls it with sudo.
+
+**Decision.** In the resume state the installed worker may be on `last-ok`'s source or on any other release that root
+installed and the live service runs. In practice that is an earlier release. There is no ordering check, as on the normal path. The
+2 December rule "the installed worker on `last-ok`'s source" is withdrawn. Nothing else about the admitted web state
+changes. The worker's identity is never inferred from `last-ok`. The unchanged `validate_existing` binds:
+- the unit (exactly `service_unit(source)` for the single release the unit names);
+- the protected environment;
+- that source's root-owned `worker-install-v2.json` receipt;
+- the live loaded service.
+
+The drain pins that source as `--previous-worker-source`. This is the same admission the normal arrived path has
+always applied to a worker that is behind the web.
+
+**Controls.** `test/fixtures/aihr-worker-signed-upgrade-tests.py` now runs 67 controls. The refusal "a worker on a
+third source" is replaced by these cases:
+- a worker behind `last-ok` is admitted and drains its own source;
+- a rerun after an interrupted resume activates its own drain with that worker;
+- the real `update.upgrade` drain and activate with `last-ok` ahead of the worker;
+- a unit and live service naming a release without its root-owned receipt is refused before any drain;
+- a unit and receipt naming a source the live service does not run is refused before any drain.
+
+Independent review: approved with nits on 16 December 2026. The nits were a receipt test that the live-service check
+masked, the wording "earlier" (there is no ordering check) and two missing controls; all are addressed here.
+
+**Process rule.** Every staging release still runs the signed worker upgrade after arrival and before handback, so the
+worker stays on `last-ok`. This amendment is recovery, not a substitute for that step.
+
+**Owner step.** The helper's bytes change, so the owner reinstalls it and its sudoers digest once, as for the
+2 December amendment.

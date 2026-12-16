@@ -5,6 +5,7 @@ import {inputCls} from '@/components/ui';
 import {PersonnelField} from '@/components/personnel-field';
 import {personnelControl,personnelCarry,personnelFormName,personnelFormLabel,personnelOwnedChoices} from '@/lib/personnel-form-contract';
 import {clientPackFor} from '@/localization/registry.client';
+import {ChoiceSelect} from '@/components/ui/choice-select';
 export const TAX_CATEGORY_OPTIONS=personnelOwnedChoices('bank_statutory.income_tax_pcb.taxcircumstance','countryPack.taxCircumstanceOptions',clientPackFor('MY')!.payroll.taxCircumstanceOptions!);
 type Common={notSetLabel?:string;className?:string;circumstance?:string|null};
 export function TaxCategoryNoneOption(){
@@ -27,11 +28,12 @@ export function TaxCategoryField(props:
  const change=(next:string)=>{setSelected(next);props.onChange?.(next)};
  return <PersonnelField fieldId={fieldId} mode={mode} className={props.className}>
   {props.mode==='form'&&<input {...personnelCarry('bank_statutory.income_tax_pcb.taxcategory')} value={numeric}/>}
-  <select {...personnelControl(fieldId,mode)} value={value} onChange={e=>change(e.target.value)} className={inputCls} aria-label={label}>
-   {props.mode==='controlled'&&<option value="">{props.notSetLabel??''}</option>}
-   {!option&&value!==''&&<option value={value}>{t(numeric===3?'taxCategoryLegacy3':numeric===2?'taxCategoryMarriedSpouseNotWorking':'taxCategorySingle')}</option>}
-   {TAX_CATEGORY_OPTIONS.map(o=><option key={o.value} value={o.value}>{t(o.key)}</option>)}
-  </select>
+  {/* 9d152a92 — five tax circumstances, so under the 5-choice rule this opens with a search box. The draft's
+      "not set" row and the stored legacy category row are shown where they always were and are not counted. */}
+  <ChoiceSelect {...personnelControl(fieldId,mode)} value={value} onChange={change} className={inputCls} aria-label={label}
+   blank={props.mode==='controlled'?props.notSetLabel??'':null}
+   legacy={!option&&value!==''?{value,label:t(numeric===3?'taxCategoryLegacy3':numeric===2?'taxCategoryMarriedSpouseNotWorking':'taxCategorySingle')}:null}
+   options={TAX_CATEGORY_OPTIONS.map(o=>({value:o.value,label:t(o.key)}))}/>
   {value==='single'||value==='1'?<span className="text-xs text-muted-foreground">{t('taxCategorySingleHint')}</span>:null}
  </PersonnelField>
 }

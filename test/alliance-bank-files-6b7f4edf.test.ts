@@ -1,11 +1,12 @@
-/** Board 6b7f4edf stage 1 — Alliance BizSmart writers, byte for byte, and the settings schema. No database.
+/** Board 6b7f4edf stage 1 — Alliance BizSmart salary and LHDN writers, byte for byte, and the settings schema. No database.
+ * Stages 2 and 3: test/alliance-bank-statutory-6b7f4edf.test.ts (text) and test/alliance-bank-workbook-6b7f4edf.test.ts (Excel).
  * Expected records are written out by hand from the Alliance guides and samples (BP V1.8, SBP V1.2, PCB upload 2010),
  * not produced by the writer. All names and numbers are fictional. */
 import {describe, expect, it} from 'vitest';
 import {AllianceFileError, ALLIANCE_PROBLEMS_SHOWN, allianceReceivingBank, buildAllianceLhdnFile, buildAllianceSalaryFile, defaultAllianceDescription,
   type AllianceLhdnRow, type AllianceSalaryRow} from '../localization/my/alliance-file';
 import {MY_BANKS} from '../lib/my-banks';
-import {alliancePaymentSettingsSchema, DEFAULT_ALLIANCE_PAYMENT_SETTINGS, savedAllianceSettings} from '../lib/alliance-payment-settings';
+import {ALLIANCE_FILE_CATEGORIES, ALLIANCE_LAYOUTS, alliancePaymentSettingsSchema, DEFAULT_ALLIANCE_PAYMENT_SETTINGS, savedAllianceSettings} from '../lib/alliance-payment-settings';
 
 const intra: AllianceSalaryRow = {key: 'E001', name: 'FICTIONAL PAYEE ONE', employeeCode: 'E001', bank: 'alliance_bank', account: '142081213456789', amountCents: 123456, identity: '900101145678'};
 const ibg: AllianceSalaryRow = {key: 'E002', name: 'FICTIONAL PAYEE TWO', employeeCode: 'E002', bank: 'hong_leong_bank', account: '00100930757', amountCents: 100, identity: 'A1234567'};
@@ -112,13 +113,17 @@ describe('Alliance LHDN / PCB file', () => {
 });
 
 describe('Alliance file settings', () => {
-  it('keeps each category its own output and refuses an output whose layout is not built', () => {
-    expect(DEFAULT_ALLIANCE_PAYMENT_SETTINGS.formats).toEqual({salary: 'text', kwsp: null, socso: null, eis: null, lhdn: 'text', zakat: null});
+  it('keeps each category its own output, every category offering Text and Excel since stage 3', () => {
+    // The form's first-time choice is every built text layout, which is now every category.
+    expect(DEFAULT_ALLIANCE_PAYMENT_SETTINGS.formats).toEqual({salary: 'text', kwsp: 'text', socso: 'text', eis: 'text', lhdn: 'text', zakat: 'text'});
+    expect(ALLIANCE_FILE_CATEGORIES.map(category => [category, ALLIANCE_LAYOUTS[category]])).toEqual(ALLIANCE_FILE_CATEGORIES.map(category => [category, ['text', 'excel']]));
     const base = {version: 1, salaryFileType: 'sbp', description: ' SALARY ', formats: {salary: 'text', kwsp: null, socso: null, eis: null, lhdn: null, zakat: null}};
     expect(alliancePaymentSettingsSchema.parse(base)).toEqual({...base, description: 'SALARY'});
     expect(alliancePaymentSettingsSchema.parse({...base, description: '  '}).description).toBeNull();
-    for (const formats of [{...base.formats, salary: 'excel'}, {...base.formats, kwsp: 'text'}, {...base.formats, zakat: 'excel'}])
-      expect(alliancePaymentSettingsSchema.safeParse({...base, formats}).error?.issues[0].message).toBe('layoutUnavailable');
+    const mixed = {salary: 'excel', kwsp: 'text', socso: 'excel', eis: null, lhdn: 'text', zakat: 'excel'};
+    expect(alliancePaymentSettingsSchema.parse({...base, formats: mixed}).formats).toEqual(mixed);
+    expect(alliancePaymentSettingsSchema.safeParse({...base, formats: {...base.formats, kwsp: 'csv'}}).success).toBe(false);
+    expect(alliancePaymentSettingsSchema.safeParse({...base, formats: {...base.formats, payroll: 'text'}}).success).toBe(false);
     expect(alliancePaymentSettingsSchema.safeParse({...base, extra: 1}).success).toBe(false);
     expect(alliancePaymentSettingsSchema.safeParse({...base, description: 'X|Y'}).success).toBe(false);
     expect(savedAllianceSettings({version: 2})).toBeNull();

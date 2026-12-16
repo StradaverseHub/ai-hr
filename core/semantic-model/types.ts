@@ -14,8 +14,9 @@
  *             person: manager, visible_scope, assigned_approver) and for every `name` field, it leaves as an
  *             opaque text placeholder the harness restores locally for the person (the Teras harness disclosure step).
  *  - full     product vocabulary and calendar facts with no personal weight (a status, a holiday name).
- * A label field marked `screen` (a leave, claim or pay item name) is checked against the harness's list of
- * health-, religion- and similar-indicative names; a match leaves as a placeholder whatever its class. */
+ * A field marked `screen` (it may carry a leave type, claim type, claim item or pay item name) sends a value only when
+ * the turn's marks release it: a name that no type marked sensitive shows, on a turn that is not strict. Any other value
+ * leaves as a placeholder whatever its class (the harness disclosure step, S6b). */
 import type {AiJsonSchema} from '../../lib/ai/types';
 
 export type DisclosureClass='never'|'bands'|'minimum'|'full';
@@ -33,7 +34,8 @@ export type SemanticField=Readonly<{name:string;type:FieldType;disclosure:Disclo
  /** Closed vocabulary for `enum` fields. */values?:readonly string[];
  /** Row shape for `list`/`object` fields; each nested field carries its own class. An undeclared child is
   * removed (fail closed), however deep. */of?:readonly SemanticField[];
- /** A label whose values may be health-, religion- or similar-indicative (a leave, claim or pay item name). */
+ /** The value names a leave type, claim type, claim item or pay item, whose name may be health-, religion- or similar-
+  * indicative. In an AI turn it leaves only when no type marked sensitive shows that name (the harness disclosure step, S6b). */
  screen?:'sensitive_label'}>;
 export type Sensitivity='ordinary'|'pay'|'identity';
 /** Who the entity is about, relative to the caller. Never a grant: the owner's own guard decides. */
@@ -107,7 +109,13 @@ export type SemanticEntity=Readonly<{id:EntityId;label:string;meaning:string;mod
 /** One input parameter of a read. `identifier` marks a handle taken from an earlier result. */
 export type SemanticInput=Readonly<{name:string;schema:Readonly<Record<string,unknown>>;identifier:boolean;
  /** Not required. The twelve catalogue reads require every input; step 4 capabilities may default one. */
- optional?:true}>;
+ optional?:true;
+ /** S6b follow-up (15 December 2026): the input names a leave, claim or pay item type that the owner looks up by name.
+  * A type name the turn withheld comes back from the model as its placeholder, and only in an input marked here does
+  * the harness hand the owner the name instead (the harness tools' typeNameInputsOf). Never on an input whose text
+  * selects what the owner returns, such as a handbook topic: the owner would tie its answer to a name the model may not
+  * read. Not part of the input's schema, so the model never sees it. */
+ typeName?:true}>;
 /** `name` is the Assistant read (core/assistant-tools.ts ASSISTANT_TOOLS) that projects the owner's rows. */
 export type SemanticRead=Readonly<{name:string;entity:EntityId;purpose:string;input:readonly SemanticInput[]}>;
 

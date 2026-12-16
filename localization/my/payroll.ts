@@ -1,6 +1,6 @@
 import { manualEpfPercentageRates } from './epf-election';
 import type { EpfRateRounding } from './epf-rounding';
-import type { SocsoCategoryBasisV1 } from './socso-category';
+import type { SocsoCategoryBasisV1, SocsoEisResidencyV1 } from './socso-category';
 import {type SavedTaxCircumstance,readSavedTaxCircumstance} from './tax-circumstance';
 import { readPcbNonCash, type NonCashAmounts } from '../noncash-benefits';
 /**
@@ -473,15 +473,23 @@ export type StatutoryTraceV1 = {
    *  and where the entry date came from. Read by the payroll checks and the explanation, never by arithmetic. */
   socso: ScheduleTraceV1<SocsoNotApplicableReason> & { category: 1 | 2; categoryBasis?: SocsoCategoryBasisV1 };
   skbbk: ScheduleTraceV1<SkbbkNotApplicableReason>;
+  /** `notApplicable: 'non_citizen'` keeps its code for every trace already written; from revision 3 it means "foreign
+   *  for SOCSO and EIS" (`socsoEisResidency` below), no longer EPF citizenship. */
   eis: ScheduleTraceV1<EisNotApplicableReason>;
+  /** Board f9b437f4 revision 3 — who SOCSO and EIS treated as Malaysian, and why (the Nationality, a blank Nationality
+   *  calculated as Malaysian, or the Permanent Resident tick). Absent on traces written before revision 3, which
+   *  followed EPF citizenship. Read by the explanation, never by arithmetic; carries no nationality text. */
+  socsoEisResidency?: SocsoEisResidencyV1;
 };
 /** What the kernel passes to ask for the trace: the not-applicable reasons only it can name, derived once
  *  from the same expressions that set `subjectToSocso` / `eisEligible`. */
 export type StatutoryTraceRequest = {
   socsoNotApplicable?: SocsoNotApplicableReason;
   eisNotApplicable?: EisNotApplicableReason;
-  /** Board f9b437f4 — how Auto chose a non-citizen's SOCSO category (`autoSocsoCategoryMY`'s basis); absent otherwise. */
+  /** Board f9b437f4 — how Auto chose a foreign worker's SOCSO category (`autoSocsoCategoryMY`'s basis); absent otherwise. */
   socsoCategoryBasis?: SocsoCategoryBasisV1;
+  /** Board f9b437f4 revision 3 — the SOCSO and EIS residency the kernel used (`socsoEisResidencyMY`). */
+  socsoEisResidency?: SocsoEisResidencyV1;
 };
 
 type EpfSelection = { age?: number | null; citizenship?: EpfCitizenship; wageMonth?: string };
@@ -2105,6 +2113,8 @@ export function statutory(
     eis: eisRow
       ? { wage: socsoWage, band: eisRow.range, scheduleEmployee: eisRow.employee, scheduleEmployer: eisRow.employer, employee: i.employee, employer: i.employer }
       : { wage: socsoWage, employee: 0, employer: 0, notApplicable: opts.trace.eisNotApplicable ?? 'not_eligible' },
+    // Board f9b437f4 revision 3 — recorded whenever the kernel named it (every run from revision 3 on).
+    ...(opts.trace.socsoEisResidency ? { socsoEisResidency: { residency: opts.trace.socsoEisResidency.residency, basis: opts.trace.socsoEisResidency.basis } } : {}),
   } } : {};
   // None is explicit non-applicability, not a tax rate or a fourth mathematical category.
   if(opts?.taxCircumstance && !readSavedTaxCircumstance(opts.taxCircumstance))throw new StatutoryRulesetMalformedError('Invalid tax circumstance snapshot');
