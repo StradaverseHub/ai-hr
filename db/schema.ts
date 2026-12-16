@@ -1297,9 +1297,11 @@ export const employment = pgTable(
     index('employment_company_idx').on(t.companyId),
     // Board a1412a3d (migration 9690) — ONE PERSON PER EMPLOYEE ID. The old UNIQUE employment_employee_code_uq is
     // replaced by the exclusion constraint employment_employee_code_person_ex, EXCLUDE USING gist (tenant_id WITH =,
-    // employee_code WITH =, person_id WITH <>), declared in SQL only (Drizzle has no EXCLUDE builder): the same
-    // person's periods may share an ID (Rehired, Keep existing Employee ID), two people never can. This plain
-    // index keeps the (tenant, code) lookups on btree. Matchers resolve the period via core/employee-code-subject.ts.
+    // employee_code WITH =, person_id WITH <>) WHERE (employee_code IS NOT NULL AND person_id IS NOT NULL), declared in
+    // SQL only (Drizzle has no EXCLUDE builder): the same person's periods may share an ID (Rehired, Keep existing
+    // Employee ID), two people never can. The predicate keeps the gist for enforcement only: unconditioned, the planner
+    // put person lookups on it and three read budgets broke (batch4 gate). This plain index serves (tenant, code)
+    // lookups and employment_person_idx serves person lookups. Matchers resolve the period via core/employee-code-subject.ts.
     index('employment_employee_code_idx').on(t.tenantId, t.employeeCode),
     // Holiday assignment is single-axis: either a bare work_state OR a holiday group, never both. (Both
     // NULL = company-default/national fallback.)

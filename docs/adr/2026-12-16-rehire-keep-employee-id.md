@@ -19,10 +19,12 @@ every place that turns an Employee ID into an employment has to choose a period,
 ## Decisions
 
 1. **One PERSON per Employee ID.** `employment_employee_code_uq` is replaced by
-   `employment_employee_code_person_ex`: `EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>)`.
-   The same person's periods may share an ID; two different people never can, even through a direct insert (23P01).
-   NULL codes never conflict, as before. A btree `employment_employee_code_idx (tenant_id, employee_code)` keeps every
-   equality lookup on the access path it had. `lib/public-error.ts` gives this 23P01 the duplicate sentence, not the
+   `employment_employee_code_person_ex`: `EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>)
+   WHERE (employee_code IS NOT NULL AND person_id IS NOT NULL)`. The same person's periods may share an ID; two different
+   people never can, even through a direct insert (23P01). NULL codes never conflict, as before. The predicate changes
+   no answer: NULL never conflicted, and person_id is NOT NULL. It keeps the gist for enforcement only (see "Read
+   plans" below). A btree `employment_employee_code_idx (tenant_id, employee_code)` serves Employee ID lookups and
+   `employment_person_idx` serves person lookups, as before 9690. `lib/public-error.ts` gives this 23P01 the duplicate sentence, not the
    date-overlap one; `core/workforce-code.ts` reports it as "already in use".
 2. **The claim knows the person.** `app.employee_code_claim` gains an optional fifth parameter `p_same_person`. With
    it, that person's ENDED periods (the earliest of resignation date, last working day and termination date on or
@@ -71,6 +73,29 @@ every place that turns an Employee ID into an employment has to choose a period,
    per-field errors under the box. The choice and the typed value live in state and survive a refused save. Strings in
    all six locales with `[[legalEntity.*]]` tokens; the people guide's movement paragraph explains the choice.
 
+## Read plans (17 December 2026, after the batch4 gate)
+
+The first version of 9690 had no predicate, and the planner used the gist for reads. A gist answers a condition on any of
+its columns, and its cost estimate prices a person_id-only search as if every column narrowed it. So person lookups moved
+from `employment_person_idx` to the gist: `app.login_blocked_on` (reached through the access functions) and the person
+join in `app.employment_search_candidates`. person_id is the gist's third column and narrows nothing, so every probe read
+the tenant's whole subtree.
+
+The batch4 release gate (run 49828604568) caught it as three broken read budgets:
+- employee directory search "rahman": 139,397 buffers against 25,209;
+- approver codes, "another company HR": 2,108 against 2,000;
+- the 8490 employment read: 108,433 against 100,000.
+
+EXPLAIN (ANALYZE, BUFFERS) on main and on this branch (runs 49838511065 and 49838519998) showed main plus the same gist
+reproduces all three, and this branch's own code adds nothing. A query can plan on a partial index only if its own
+conditions prove the predicate. With `employee_code IS NOT NULL AND person_id IS NOT NULL`, only a lookup naming both (the
+conflict check itself) can use the gist. Run 49842138048 measured:
+- the three reads at 3,551, 926 and 29,000 buffers (main: 10,461, 944 and 29,000);
+- Employee ID lookups on `employment_employee_code_idx` and person lookups on `employment_person_idx`, as before 9690.
+
+`test/employee-code-one-person-migration.test.ts` now refuses any Employee ID-only or person-only plan on the gist. 9690
+had not been applied to any installation when it was revised.
+
 ## Release
 
 `ADD CONSTRAINT ... EXCLUDE` and `DROP INDEX` take ACCESS EXCLUSIVE on `employment`, which almost every page reads. An
@@ -83,9 +108,8 @@ Measured by `test/employee-code-one-person-migration.test.ts` on the CI PostgreS
 December 2026; one tenant of 30,000 employments with 500 shared IDs, plus a second tenant of 500: 30,500 rows): btree
 build 54 ms, exclusion (gist) build 1,705 ms. The gist build is roughly proportional to the row count, so staging's
 3,029 employments (16 December 2026) would hold the lock for about 0.2 s. The production row count has not been read
-for this change. With the constraint in place an Employee ID lookup was planned on the gist index
-(`employment_employee_code_person_ex`), not a sequential scan; the btree index stays as the cheaper equality path for
-the planner to choose. `lock_timeout` 5 s bounds the WAIT for the lock: a long transaction already holding `employment`
+for this change. The partial constraint's build measured 1,791 ms against 1,831 ms for the full gist on the same
+30,500 rows (run 49842138048), so the lock figures below stand. `lock_timeout` 5 s bounds the WAIT for the lock: a long transaction already holding `employment`
 makes the migration fail and roll back whole, rather than queueing every reader behind it.
 
 Therefore the lock is short at staging scale but NOT negligible at larger scale: about 1.7 s per 30,000 employments,

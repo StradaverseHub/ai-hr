@@ -11,7 +11,7 @@ import {randomUUID} from 'node:crypto';
 import {closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 
 const N=30_000,SHARED=500;
-const CONSTRAINT='EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>)';
+const CONSTRAINT='EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>) WHERE (((employee_code IS NOT NULL) AND (person_id IS NOT NULL)))';
 const INDEX='CREATE INDEX employment_employee_code_idx ON public.employment USING btree (tenant_id, employee_code)';
 let b:Base,other:string;
 
@@ -58,7 +58,7 @@ it('installs the reviewed constraint, lookup index, claim and grant, and removes
  expect(probation.src).toContain('SELECT DISTINCT person_id FROM employment');
 });
 
-it('the fixture holds shared Employee IDs of one person only, and an Employee ID lookup stays on an index',async()=>{
+it('the fixture holds shared Employee IDs of one person only, and Employee ID and person lookups stay on their btrees',async()=>{
  const [shape]=await owner.client<{rows:number;shared:number;people:number}[]>`select count(*)::int as rows,
    count(*) filter (where employee_code in (select employee_code from employment where tenant_id=${b.tenantId}::uuid group by employee_code having count(*)>1))::int as shared,
    (select count(*)::int from (select employee_code from employment where tenant_id=${b.tenantId}::uuid and employee_code like 'EC%' group by employee_code having count(distinct person_id)>1) x) as people
@@ -68,6 +68,20 @@ it('the fixture holds shared Employee IDs of one person only, and an Employee ID
  const text=JSON.stringify(plan[0]['QUERY PLAN']);
  console.log('[9690] Employee ID lookup plan uses:',/employment_employee_code_idx/.test(text)?'employment_employee_code_idx':/employment_employee_code_person_ex/.test(text)?'employment_employee_code_person_ex':text.slice(0,200));
  expect(text).not.toContain('"Seq Scan"');
+ // Batch4 gate (run 49828604568): without the predicate the planner used the gist for READS. person_id is its third
+ // column, so a person probe read the tenant's whole subtree. The partial constraint is enforcement-only: no lookup
+ // that names only a code, or only a person, may plan on it (runs 49838511065 and 49842138048).
+ expect(text).not.toContain('employment_employee_code_person_ex');
+ const [someone]=await owner.client<{personId:string}[]>`select person_id as "personId" from employment where tenant_id=${b.tenantId}::uuid and employee_code like 'EC%' order by employee_code limit 1`;
+ const plans={
+  person:await owner.client<{'QUERY PLAN':unknown}[]>`explain (format json) select 1 from employment where person_id=${someone.personId}::uuid`,
+  personInTenant:await owner.client<{'QUERY PLAN':unknown}[]>`explain (format json) select id from employment where person_id=${someone.personId}::uuid and tenant_id=${b.tenantId}::uuid`,
+ };
+ for(const [name,rows] of Object.entries(plans)){
+  const plan=JSON.stringify(rows[0]['QUERY PLAN']);
+  expect(plan,name).not.toContain('employment_employee_code_person_ex');
+  expect(plan,name).not.toContain('"Seq Scan"');
+ }
 });
 
 it('measures the build that runs under ACCESS EXCLUSIVE (rolled back)',async()=>{

@@ -1,7 +1,7 @@
 # Personnel: one person per Employee ID, Rehired keeps the previous ID (board a1412a3d), 16 December 2026
 
 Reserve `9690_employee_code_one_person`, journal index `13090`, timestamp `1795495009690`, SQL SHA-256
-`23c2528f4b2f2a312ff153273f1f2357d582aa9c20841a177cbae29d2c144581`. Provisional: number, index and timestamp given by
+`b37f65c009e77c75a36aebb25fe90cff5155ef53b9f2b580c1942ebe3883896a`. Provisional: number, index and timestamp given by
 the staging release coordinator on 16 December 2026. Built on main `7638305bc1`, whose journal ends at
 `9640_leave_entitlement_rounding_one_setting` (index `13040`). Competing reservations: `9660` (PR 539) and `9680`
 (board 3c2cbc4e), indexes `13060` and `13080` kept for them; until they land, this branch's journal jumps from `13040`
@@ -10,8 +10,8 @@ installations' watermarks, ordered applied hashes and every competing reservatio
 higher one is applied would be silently skipped. Applies as the restricted owner.
 
 Replaces `employment_employee_code_uq` (0003, UNIQUE (tenant_id, employee_code)) with
-`employment_employee_code_person_ex` (EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>);
-btree_gist from 0001) and a plain btree `employment_employee_code_idx` on the same columns; drops and re-creates
+`employment_employee_code_person_ex` (EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>)
+WHERE (employee_code IS NOT NULL AND person_id IS NOT NULL); btree_gist from 0001) and a plain btree `employment_employee_code_idx` on the same columns; drops and re-creates
 `app.employee_code_claim` with a defaulted fifth parameter `p_same_person` (preflight pins the 5001 body,
 `12dbe678...3576`; owner, SECURITY DEFINER, search_path and the `ai_hr_app` grant restated); restates
 `app.probation_form_import` (pinned 5762 body `c7d77af6...0662`, three anchor edits: newest period, distinct people).
@@ -23,7 +23,10 @@ Employee ID maintenance (all claim without a person: unchanged) and the void wri
 `ADD CONSTRAINT ... EXCLUDE` / `DROP INDEX` take ACCESS EXCLUSIVE on `employment`, held until the release's migration
 transaction commits (an exclusion constraint cannot be built CONCURRENTLY); these are the migration's last statements.
 Measured on CI (run 49800791351): exclusion (gist) build 1,705 ms on 30,500 employments, btree 54 ms; about 0.2 s at
-staging's 3,029. NOT negligible at scale: read the production employment count first and, above about 10,000, plan the
+staging's 3,029. The partial predicate (17 December 2026, after the batch4 gate, run 49828604568) keeps the gist for
+enforcement only: without it person lookups planned on the gist and three read budgets broke (see the 9690 header);
+its build measured 1,791 ms against 1,831 ms for the full gist (run 49842138048). The SHA-256 above is the revised
+file; 9690 had not been applied anywhere. NOT negligible at scale: read the production employment count first and, above about 10,000, plan the
 release for a quiet window (ADR `docs/adr/2026-12-16-rehire-keep-employee-id.md`, "Release"). Do not combine 9690 with
 a slow migration in one release. This entry carries no deployment authority.
 

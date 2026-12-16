@@ -21,11 +21,24 @@
 --    created); the case-insensitive fallback counts distinct PEOPLE (still at most two) and takes the newest period of
 --    the one person. Nothing else in the function changes.
 -- 3. The constraint. employment_employee_code_uq (0003: UNIQUE (tenant_id, employee_code)) is replaced by
---    employment_employee_code_person_ex: EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>).
---    A NULL employee_code (voided rows, legacy blanks) never conflicts, as before. btree_gist is installed by 0001 and
---    already backs nine EXCLUDE constraints (0590 also uses WITH <>). A plain btree index employment_employee_code_idx
---    on the same two columns keeps every equality lookup by Employee ID on the access path it had. Every existing row
---    satisfies the new rule (the unique index guaranteed one row per code), so the build cannot fail on data.
+--    employment_employee_code_person_ex: EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>)
+--    WHERE (employee_code IS NOT NULL AND person_id IS NOT NULL). A NULL employee_code (voided rows, legacy blanks)
+--    never conflicts, as before; person_id is NOT NULL. So the predicate changes no answer: it only keeps the gist
+--    for enforcement. btree_gist is installed by 0001 and already backs nine EXCLUDE constraints (0590 also uses
+--    WITH <>). A plain btree index employment_employee_code_idx on the same two columns serves Employee ID lookups.
+--    Every existing row satisfies the new rule (the unique index guaranteed one row per code), so the build cannot
+--    fail on data.
+--    WHY THE PREDICATE. Without it the planner used the gist for READS. A gist answers a condition on any of its
+--    columns, and its cost estimate prices a person_id-only search as if every column narrowed it, so person lookups
+--    (app.login_blocked_on through the access functions, app.employment_search_candidates' person join) moved from
+--    employment_person_idx to the gist. person_id is its third column and does not narrow the search, so every probe
+--    read the tenant's whole subtree. The batch4 gate (run 49828604568) caught three read-cost regressions: the
+--    directory search "rahman" 139,397 buffers against 25,209, the approver codes 2,108 against 2,000, and the 8490
+--    employment read 108,433 against 100,000. EXPLAIN (ANALYZE, BUFFERS) runs 49838511065 (head) and 49838519998
+--    (main) showed main plus the same gist reproduces them, and PR 542's own code adds nothing. A query that does not
+--    name both employee_code and person_id cannot prove this predicate, so it cannot plan on the gist. Run
+--    49842138048 measured the same three reads at 3,551, 926 and 29,000 buffers (main: 10,461, 944, 29,000), and
+--    Employee ID and person lookups on employment_employee_code_idx and employment_person_idx, as on main.
 --
 -- WRITERS REVIEWED (every path that sets employee_code): hireEmployee (core/org.ts, via app.employee_code_claim; the
 -- Rehired Keep path passes the person), the employee import and its staged job (claim per code, unchanged), drafts
@@ -135,7 +148,8 @@ END $probation_import_newest$;
 CREATE INDEX employment_employee_code_idx ON public.employment USING btree (tenant_id, employee_code);
 --> statement-breakpoint
 ALTER TABLE public.employment ADD CONSTRAINT employment_employee_code_person_ex
- EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>);
+ EXCLUDE USING gist (tenant_id WITH =, employee_code WITH =, person_id WITH <>)
+ WHERE (employee_code IS NOT NULL AND person_id IS NOT NULL);
 --> statement-breakpoint
 DROP INDEX public.employment_employee_code_uq;
 --> statement-breakpoint
