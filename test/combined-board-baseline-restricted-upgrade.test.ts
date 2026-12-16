@@ -256,6 +256,10 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:13040,version:'7',when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting',breakpoints:true},
  // 16 Dec 2026 (access sweep Part 1.2, 9660, first allocated 9620) — the administration-scope fast path, installed legacy (function bodies, invalidation triggers, the owner-only serving table, one control row).
  {idx:13060,version:'7',when:1795495009660,tag:'9660_access_admin_scope_fast_path',breakpoints:true},
+ // 16 Dec 2026 (board 3c2cbc4e, 9680) — the authorised signatory's shared owner: functions only. No company or tenant key.
+ {idx:13080,version:'7',when:1795495009680,tag:'9680_statutory_signatory_officer',breakpoints:true},
+ // 16 Dec 2026 (board a1412a3d, 9690) — one person per Employee ID (exclusion constraint on (tenant_id, employee_code, person_id)); tenant-keyed, no company key.
+ {idx:13090,version:'7',when:1795495009690,tag:'9690_employee_code_one_person',breakpoints:true},
  // 16 Dec 2026 (0fa3eb53 step 1) — movement_check may carry replaceHistory (one bulk_job_kind input_shape key, a one-row UPDATE).
  {idx:13400,version:'7',when:1795495010000,tag:'10000_movement_check_replace_history',breakpoints:true},
 ];

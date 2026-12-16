@@ -1,5 +1,4 @@
-import {sql} from 'drizzle-orm';
-import {employmentInformationAt,informationReportRelation} from '../../core/information-correction-history';
+import {informationReportRelation} from '../../core/information-correction-history';
 /**
  * e0cd4583 — CP39 PRINTED FORM: the READ.
  *
@@ -60,20 +59,18 @@ import {employmentInformationAt,informationReportRelation} from '../../core/info
  * The review screen has to NAME them, which it cannot do if the read has already dropped them; the gate
  * lives in `app/payroll/cp39/shared.ts` and refuses the DOCUMENT, not the preview.
  */
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../../db/client';
 import {
-  assignment,
   company,
   companyStatutoryAuthority,
   companyStatutoryMy,
   employeeStatutoryMy,
   employment,
-  person,
-  position,
 } from '../../db/schema';
 import { cp39DeductionPeriodFor, deductionMonthLabel, formDate } from '../../lib/cp39-form';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { statutorySignatoryOfficerTx } from '../../core/statutory-signatory';
 import type { ReportParams } from './reports';
 
 /**
@@ -199,20 +196,13 @@ export function cp39FormExtras(
     let preparerIc = '';
     let preparerPosition = '';
     if (auth?.signatoryPersonId) {
-      const [rep] = await tx
-        .select({ name: person.fullName, ic: employeeStatutoryMy.icNumber, title: position.title })
-        .from(informationReportRelation('person',p.companyId,p.periodKey))
-        .leftJoin(informationReportRelation('employee_statutory_my',p.companyId,p.periodKey), eq(employeeStatutoryMy.personId, person.id))
-        // The signatory's CURRENT assignment (valid_to null) is where their Jawatan comes from. LEFT
-        // joined throughout: a signatory who is not an employee of this company still prints their name.
-        .leftJoin(informationReportRelation('employment',p.companyId,p.periodKey), and(eq(employment.personId, person.id), eq(employmentInformationAt('companyId',sql`${p.periodKey+'-01'}`,sql`${employment.companyId}`),p.companyId)))
-        .leftJoin(informationReportRelation('assignment',p.companyId,p.periodKey), and(eq(assignment.employmentId, employment.id), isNull(assignment.validTo)))
-        .leftJoin(position, eq(position.id, assignment.positionId))
-        .where(eq(person.id, auth.signatoryPersonId))
-        .limit(1);
+      // Board 3c2cbc4e — the preparer block from the ONE shared signatory owner (core/statutory-signatory.ts): the
+      // position of their current job in this company first, otherwise of their current job in any company of the
+      // group. A signatory with no current job still prints their name.
+      const rep = await statutorySignatoryOfficerTx(tx, p.companyId, 'lhdn');
       preparerName = rep?.name ?? '';
       preparerIc = rep?.ic ?? '';
-      preparerPosition = rep?.title ?? '';
+      preparerPosition = rep?.position ?? '';
     }
 
     const header: Record<string, string> = {

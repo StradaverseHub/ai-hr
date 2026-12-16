@@ -1,5 +1,4 @@
-import {sql} from 'drizzle-orm';
-import {employmentInformationAt,informationReportRelation} from '../../core/information-correction-history';
+import {informationReportRelation} from '../../core/information-correction-history';
 /**
  * 9c8dad7a / 3aae0789 — BORANG A (KWSP monthly contribution form): the READ.
  *
@@ -69,11 +68,10 @@ import {employmentInformationAt,informationReportRelation} from '../../core/info
  * not on the form cannot be a reason the form is held. When nobody remains, the loader's "nothing to file"
  * refusal answers for the form; the i-Akaun file (r407 `refuseEmpty: false`) still builds, with no 02 line.
  */
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { type SessionContext, type Tx } from '../../db/client';
 import { withPayrollHistoryTenant as withTenant } from '../../core/payroll-history-lock';
 import {
-  assignment,
   company,
   companyStatutoryAuthority,
   companyStatutoryMy,
@@ -82,7 +80,6 @@ import {
   payrollBatch,
   payslip,
   person,
-  position,
 } from '../../db/schema';
 import {
   contributionMonthCode,
@@ -92,6 +89,7 @@ import {
   type BorangARow,
 } from '../../lib/borang-a';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { statutorySignatoryOfficerTx } from '../../core/statutory-signatory';
 import { MY_STATUTORY_VERSION } from './statutory-tables';
 // r418 (item 5c31d379) — which identity number the form prints, by EPF citizenship status. Borang 8A's rule.
 import { statutoryIdentityFor, type StatutoryIdentity } from './statutory-identity';
@@ -213,26 +211,14 @@ export function borangAReport(ctx: SessionContext, params: ReportParams): Promis
     let repIc = '';
     let repPosition = '';
     if (auth?.signatoryPersonId) {
-      const [rep] = await tx
-        .select({ name: person.fullName, ic: employeeStatutoryMy.icNumber, title: position.title })
-        .from(informationReportRelation('person',params.companyId,params.periodKey))
-        .leftJoin(informationReportRelation('employee_statutory_my',params.companyId,params.periodKey), eq(employeeStatutoryMy.personId, person.id))
-        // The signatory's CURRENT assignment (valid_to null) is where their Jawatan comes from. LEFT
-        // joined throughout: a signatory who is not an employee of this company still prints their name.
-        .leftJoin(
-          employment,
-          and(eq(employment.personId, person.id), eq(employmentInformationAt('companyId',sql`${params.periodKey+'-01'}`,sql`${employment.companyId}`),params.companyId)),
-        )
-        .leftJoin(
-          assignment,
-          and(eq(assignment.employmentId, employment.id), isNull(assignment.validTo)),
-        )
-        .leftJoin(position, eq(position.id, assignment.positionId))
-        .where(eq(person.id, auth.signatoryPersonId))
-        .limit(1);
+      // Board 3c2cbc4e — the signatory block from the ONE shared owner (core/statutory-signatory.ts): name, IC and
+      // Jawatan, the position of their current job in this company first and otherwise of their current job in any
+      // company of the group, so a director employed by a sister company prints a full block. A signatory with no
+      // current job still prints their name.
+      const rep = await statutorySignatoryOfficerTx(tx, params.companyId, 'epf');
       repName = rep?.name ?? '';
       repIc = rep?.ic ?? '';
-      repPosition = rep?.title ?? '';
+      repPosition = rep?.position ?? '';
     }
 
     const header: Record<string, string> = {

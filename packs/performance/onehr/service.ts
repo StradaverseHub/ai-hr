@@ -1910,14 +1910,17 @@ export async function importAssessmentKpis(ctx:SessionContext,cycleId:string,csv
    const matches=items.filter(i=>i.id===value||i.name.toLowerCase()===value.toLowerCase());
    if(matches.length!==1)throw Error(`${label} must identify exactly one native record in your scope: ${value}.`);return matches[0];
   }
-  function resolveEmployee(value:string){
-   const matches=employees.filter(e=>e.id===value||e.code===value);
+  function resolveEmployee(value:string,meant?:(e:(typeof employees)[number])=>boolean){
+   let matches=employees.filter(e=>e.id===value||e.code===value);
+   // a1412a3d — an Employee ID kept on Rehired names several periods of ONE person: the row means the one in this
+   // cycle (or the active one), and anything still not unique is refused, never guessed.
+   if(matches.length>1&&meant&&new Set(matches.map(e=>e.personId)).size===1){const narrowed=matches.filter(meant);if(narrowed.length===1)matches=narrowed;}
    if(matches.length!==1)throw Error(`Employee ID must identify exactly one employment in your scope: ${value}.`);return matches[0];
   }
   for(const [index,record] of records.entries()){
    try{
     if(kind==='targets'){
-     const employee=resolveEmployee(importValue(record,'Employee ID','eid','id','staff id'));
+     const employee=resolveEmployee(importValue(record,'Employee ID','eid','id','staff id'),e=>reviews.some(r=>r.row.employmentId===e.id));
      const review=reviews.find(r=>r.row.employmentId===employee.id);
      const title=importValue(record,'KPI','KPI name');
      if(!review){preview.push({row:index+2,subject:employee.code??employee.id,title,action:'skip',note:'Not a participant in this cycle.'});continue;}
@@ -1929,7 +1932,7 @@ export async function importAssessmentKpis(ctx:SessionContext,cycleId:string,csv
      const previous=current.kpis.find(k=>k.title===definition.title);
      if(previous?.locked||previous?.approvalChain?.some(a=>a.at)){preview.push({row:index+2,subject:employee.code??employee.id,title,action:'skip',note:'A moderator has already acted on this KPI.'});continue;}
      const matrix=importValue(record,'Matrix manager ID','Matrix manager employee id','matrix manager');
-     const candidate=matrix?resolveEmployee(matrix):employees.find(e=>e.id===review.reviewerEmploymentId);
+     const candidate=matrix?resolveEmployee(matrix,e=>!e.terminatedOn||e.terminatedOn>todayInKualaLumpur()):employees.find(e=>e.id===review.reviewerEmploymentId);
      if(matrix&&candidate&&(candidate.personId===employee.personId||candidate.terminatedOn&&candidate.terminatedOn<=todayInKualaLumpur()))throw Error('A matrix manager must be an active person other than the subject.');
      const moderatorEmploymentId=candidate&&candidate.personId!==employee.personId&&(!candidate.terminatedOn||candidate.terminatedOn>todayInKualaLumpur())?candidate.id:null;
      const next=kpiSchema.parse({...previous,id:previous?.id??randomUUID(),title:definition.title,category:definition.category,description:definition.description,weightBp:definition.weightBp,unit:definition.unit,scoring:definition.scoring,moderatorEmploymentId,moderatorSource:matrix?'matrix':'line',approvalChain:moderatorEmploymentId?[{employmentId:moderatorEmploymentId,actual:null,remark:'',at:null}]:[],setting:'approved',settingApprovals:[],settingRemark:'Agreed offline; imported by HR.',actual:previous?.actual??null,note:previous?.note??'',approvedActual:null,moderationRemark:'',locked:false});

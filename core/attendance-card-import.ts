@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { withTenant, type Grant, type SessionContext, type Tx } from '../db/client';
 import { employment, person } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
+import { chooseEmployeeCodePeriod, periodFactsOfEmploymentRow } from '../lib/employee-code-period';
 import { assertModuleGate } from './module-gate';
 import { CardIdInUseError, CardIdStateError, setEmploymentCardId } from './attendance-card';
 import { readCardImportWorkbook } from '../lib/card-import-workbook';
@@ -45,13 +46,16 @@ async function previewTx(tx: Tx, ctx: SessionContext, scope: string[], inputs: r
   await assertAuthority(tx, ctx, scope);
   const rows = validateCardImportRows(inputs);
   const keys = [...new Set(rows.map(row => cardImportKey(row.employeeCode)).filter(Boolean))];
-  const candidates = keys.length ? await tx.select({ id: employment.id, employeeCode: employment.employeeCode, cardId: employment.cardId, companyId: employment.companyId, employee: person.fullName })
+  const candidates = keys.length ? await tx.select({ id: employment.id, employeeCode: employment.employeeCode, cardId: employment.cardId, companyId: employment.companyId, employee: person.fullName, personId: employment.personId, resignationDate: employment.resignationDate, lastWorkingDate: employment.lastWorkingDate, hiredOn: employment.hiredOn })
     .from(employment).innerJoin(person, eq(person.id, employment.personId))
     .where(and(eq(employment.tenantId, ctx.tenantId), isNull(employment.terminatedOn), inArray(employment.companyId, scope), sql`app.is_admin_for(${employment.companyId})`, sql`lower(btrim(${employment.employeeCode})) in (${sql.join(keys.map(code => sql`${code}`), sql`,`)})`))
     .orderBy(asc(employment.id)).limit(CARD_IMPORT_MAX_ROWS * 2 + 1) : [];
   if (candidates.length > CARD_IMPORT_MAX_ROWS * 2) throw new CardImportError('catalogueLimit');
   for (const row of rows) {
-    const matches = candidates.filter(e => cardImportKey(e.employeeCode ?? '') === cardImportKey(row.employeeCode));
+    const found = candidates.filter(e => cardImportKey(e.employeeCode ?? '') === cardImportKey(row.employeeCode));
+    // a1412a3d — an Employee ID kept on Rehired names several periods of one person: a card goes on the newest.
+    const meant = chooseEmployeeCodePeriod(found, null, e => periodFactsOfEmploymentRow({ ...e, employmentId: e.id }));
+    const matches = meant === undefined ? [] : meant === 'ambiguous' ? found : [meant];
     if (matches.length !== 1) { row.issues.push(matches.length ? 'ambiguousEmployee' : 'unavailableEmployee'); row.effect = 'failed'; continue; }
     const e = matches[0];
     row.employmentId = e.id; row.companyId = e.companyId; row.employee = e.employee; row.matchedEmployeeCode = e.employeeCode!; row.previousCard = e.cardId;
