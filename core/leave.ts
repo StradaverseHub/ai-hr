@@ -9211,6 +9211,14 @@ export const leaveTypeRuleColumns = {
   // does not would make every reproject post a permanent oscillating delta against a ledger written under
   // a rule the kernel cannot see.
   roundingBands: leaveType.roundingBands,
+  // a76bbe93 (migration 9640): the Entitlement rounding trio (845903a3, 0475). It was kept OUT of this map
+  // while it only shaped a displayed figure. It now rounds the days credited for leave given up front, so it
+  // belongs here for the reason the header gives: the hire grant, the year-open and the projection kernel
+  // must read the identical rule or every reproject posts a permanent oscillating delta. See
+  // `creditRoundingFor` for which rule rounds which figure.
+  entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
+  entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
+  entitlementRoundingBands: leaveType.entitlementRoundingBands,
   maxBalanceDays: leaveType.maxBalanceDays,
 } as const;
 
@@ -9806,7 +9814,9 @@ export async function openLeaveYear(
         // / the recalc kernel's projection) so the ledger and the kernel can never disagree. The carry-in
         // (`rawCarry`) is deliberately NOT rounded — a fractional carry-over plus a whole-day grant still
         // yields a fractional balance; rounding shapes the ENTITLEMENT, not every balance.
-        const grantRoundedRaw = applyRounding(days, pol?.roundingMethod, pol?.roundingThreshold, pol?.roundingBands);
+        // a76bbe93 — an up-front grant, so its rule is the type's Entitlement rounding (`creditRoundingFor`).
+        const grantRounding = creditRoundingFor(pol);
+        const grantRoundedRaw = applyRounding(days, grantRounding.method, grantRounding.threshold, grantRounding.bands);
         // bc36c768 — THE NOT-CONFIGURED GATE HERE IS A ZEROED GRANT, NOT A `continue`, and the distinction
         // is the whole reason this gate reads differently from the other four.
         //
@@ -9934,6 +9944,34 @@ function logRow(
 export const EARNED_METHODS = ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly'] as const;
 export function isEarnedMethod(m: unknown): m is (typeof EARNED_METHODS)[number] {
   return m === 'earned_monthly' || m === 'earned_quarterly' || m === 'earned_daily' || m === 'earned_yearly';
+}
+
+/**
+ * a76bbe93 (migration 9640, ADR 2026-12-16-leave-entitlement-rounding-one-setting) — WHICH ROUNDING RULE OWNS A
+ * CREDITED FIGURE. One answer per figure, decided by the resolved earning method and nothing else:
+ *
+ *   - an EARNED (accrual) method → `leave_type.rounding_*`, the Earned to Date rule. It rounds the accrual
+ *     cumulative, the projection kernel's earned branch and the Earned to Date figure shown for that type.
+ *   - every other method (leave given up front) → `leave_type.entitlement_rounding_*`. It rounds the hire grant,
+ *     the year-open grant, the projection kernel's up-front branches and the Earned to Date figure shown for
+ *     that type. The displayed Entitlement (`displayEntitlementFor`) reads the same columns, as it always has.
+ *
+ * Before a76bbe93 every credited figure read `rounding_*`. Migration 9640 copied `rounding_*` into the
+ * entitlement columns of every up-front type that had no Entitlement rounding, and refuses to apply while a
+ * live up-front type stores two different rules, so this switch moves no figure on the day it ships.
+ *
+ * Every caller that rounds a credited or credited-derived figure asks here; a second spelling of the split is
+ * how the grant engines and the kernel would come to disagree by a day.
+ */
+export function creditRoundingFor(pol: ResolvedPolicy | null | undefined): {
+  method: LeaveRoundingMethod | undefined;
+  threshold: number | null | undefined;
+  bands: RoundingBand[] | null | undefined;
+} {
+  if (pol == null) return { method: undefined, threshold: undefined, bands: undefined };
+  return isEarnedMethod(pol.method)
+    ? { method: pol.roundingMethod, threshold: pol.roundingThreshold, bands: pol.roundingBands }
+    : { method: pol.entitlementRoundingMethod, threshold: pol.entitlementRoundingThreshold, bands: pol.entitlementRoundingBands };
 }
 
 /**
@@ -10331,10 +10369,13 @@ export function a2cFirstYearEntitledToDate(
  * joined part way through the leave year, then rounded by the leave type's own ENTITLEMENT rounding rule.
  *
  * PURE, AND DISPLAY-ONLY BY CONSTRUCTION. It returns a figure and the working behind it. It writes
- * nothing, it is not consulted by any granting engine or by the projection kernel, and its rounding
- * configuration is deliberately absent from `leaveTypeRuleColumns` — a rule the grant engine reads and
- * the kernel does not is the permanent oscillating delta that map exists to prevent. The reporter's
+ * nothing and it is not consulted by any granting engine or by the projection kernel. The reporter's
  * requirement is the same statement from the other side: EARNED TO DATE MUST NOT CHANGE.
+ *
+ * a76bbe93 — UNCHANGED BY THAT ITEM, but its rounding columns are no longer display-only. The Entitlement
+ * rounding trio now also rounds the days credited for leave given up front, so it rides
+ * `leaveTypeRuleColumns` (`creditRoundingFor` decides which rule rounds which figure). This function still
+ * reads exactly the same three columns, and an earned type's accrual still never reads them.
  *
  * THE ARITHMETIC IS `a2cFirstYearEntitledToDate`, NOT A COPY OF IT. That helper already computes
  * min((entitled / 365) x days-from-hire-to-31-Dec-inclusive, entitled) — the reporter's formula to the
@@ -10446,11 +10487,12 @@ export function displayEntitlementFor(p: {
  * 11.18 on the ledger for the rest of the cycle, and every ledger-derived screen prints it. That is the
  * production shape the reporter is looking at, and it can only be answered at the display layer.
  *
- * THE RULE IS THE ACCRUAL ROUNDING RULE, not the entitlement one. `displayEntitlementFor` above rounds the
- * prorated ENTITLEMENT with `leave_type.entitlement_rounding_*`; this figure is what the accrual engines
- * credited, so it is shaped by `leave_type.rounding_*` — the same three columns `applyRounding` is handed
- * at every engine call site, resolved once by `applyLeaveTypeRules`. Two figures, two configured rules,
- * neither borrowing the other's.
+ * THE RULE IS THE ONE THAT ROUNDED THE CREDIT. This figure is what the granting engines credited, so it is
+ * shaped by the rule those engines used, resolved once by `applyLeaveTypeRules` and picked by
+ * `creditRoundingFor` (a76bbe93): `leave_type.rounding_*` for an earned (accrual) method, and
+ * `leave_type.entitlement_rounding_*` for leave given up front. The caller (core/read.ts) passes that pick;
+ * this function only applies it. Before a76bbe93 every type passed `rounding_*`; migration 9640 made the
+ * up-front types' two rules identical before the pick changed, so no figure moved.
  *
  * NO `round2` WRAPPER, DELIBERATELY. Every branch of `applyRounding` that MOVES a value already returns
  * 2dp; the branches that do not move it return the value untouched. The input here is the r2-accumulated
@@ -11337,6 +11379,8 @@ export async function accrueEarnedLeave(
         // guard never posts a NEGATIVE top-up, switching to 'down' mid-cycle cannot claw back what is
         // already credited — only forward periods accrue less (the forward-only contract; the save-time
         // recalc kernel deliberately does not reproject on a rounding-only edit either).
+        // a76bbe93 — unchanged: only earned methods reach this line, and their rule is the Earned to Date one
+        // (`rounding_*`), which is what `creditRoundingFor` answers for them.
         earnedToDate = applyRounding(earnedToDate, pol!.roundingMethod, pol!.roundingThreshold, pol!.roundingBands);
         // Feedback 9d8cf621 — Maximum Balance Days: cap the cumulative earned so retainedCarry + earned
         // never exceeds the cap (i.e. the running balance stays ≤ cap across the cycle). null ⇒ no cap.
@@ -11672,7 +11716,11 @@ export function projectExpectedEntitlement(
   // joiner pro-ration, full grant). REQUIRED for ledger agreement: without it, any reproject triggered by
   // an unrelated days/method change would compare a raw projection against a rounded ledger and post a
   // permanent oscillating delta. `pol` null (floor-only / scheme-only) ⇒ no method ⇒ pass-through.
-  expected = applyRounding(expected, pol?.roundingMethod, pol?.roundingThreshold, pol?.roundingBands);
+  // a76bbe93 — the rule is the one the engine that CREDITED this figure used: the Earned to Date rule
+  // (`rounding_*`) for an earned method, the Entitlement rounding for leave given up front
+  // (`creditRoundingFor`), so the kernel and the three granting engines still agree to the day.
+  const projectedRounding = creditRoundingFor(pol);
+  expected = applyRounding(expected, projectedRounding.method, projectedRounding.threshold, projectedRounding.bands);
   // Feedback 9d8cf621 mirrored into the kernel (ae5b84d5): the winning band's Maximum Balance cap bounds
   // what the granting engines will ever materialize this cycle (applyMaxBalance at year-open/hire; the
   // earned room-cap in accrueEarnedLeave), so the projection must not exceed it either — on BOTH the

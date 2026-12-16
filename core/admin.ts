@@ -4661,14 +4661,15 @@ export async function setLeaveTypeRules(
      *  tests for null, not for emptiness). */
     roundingBands?: RoundingBand[] | null;
     /**
-     * 845903a3 (r313) — THE SECOND ROUNDING RULE, applied only to the DISPLAYED Entitlement figure after
+     * 845903a3 (r313) — THE SECOND ROUNDING RULE, applied to the DISPLAYED Entitlement figure after
      * proration. Same three shapes, same validation, same normalisation as the trio above, because
      * applyRounding takes its configuration as arguments and cannot tell the two apart.
      *
-     * ⚠️ It never reaches a ledger write. The accrual trio above is read by the granting engines AND the
-     * projection kernel through `leaveTypeRuleColumns`; these three are deliberately outside that map, so
-     * storing one cannot move a day count. That is the reporter's requirement stated as a constraint:
-     * EARNED TO DATE MUST NOT CHANGE.
+     * a76bbe93 (migration 9640) — it is now the ONE rounding rule an administrator edits. Besides the
+     * displayed Entitlement it rounds the days credited for leave given up front (hire grant, year-open,
+     * projection kernel), so it rides `leaveTypeRuleColumns`. It still never touches an earned (accrual)
+     * type's Earned to Date, which keeps the trio above; that trio is no longer edited by any screen, and
+     * a save that does not post `roundingMethodRendered` leaves it exactly as stored.
      */
     entitlementRoundingMethod?: 'custom' | null;
     entitlementRoundingThreshold?: number | null;
@@ -4901,6 +4902,11 @@ export async function setLeaveTypeRules(
         roundingMethod: leaveType.roundingMethod,
         roundingThreshold: leaveType.roundingThreshold,
         roundingBands: leaveType.roundingBands,
+        // a76bbe93 — the Entitlement rounding trio now rounds the days credited for leave given up front, so
+        // its change is a rule change like any other and the audit trail records both sides of it.
+        entitlementRoundingMethod: leaveType.entitlementRoundingMethod,
+        entitlementRoundingThreshold: leaveType.entitlementRoundingThreshold,
+        entitlementRoundingBands: leaveType.entitlementRoundingBands,
         maxBalanceDays: leaveType.maxBalanceDays,
       })
       .from(leaveType)
