@@ -134,7 +134,8 @@ import {
   HrdfSubjectField,
 } from '@/components/tax-relief-fields';
 import { type ComboboxOption } from '@/components/ui/combobox';
-import { ChoiceSelect, legacyChoice } from '@/components/ui/choice-select';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { legacyChoice } from '@/components/ui/choice-options';
 // r393 (685d2380 step 2) — Payment Method and Payroll Policy, the SAME field groups the Personnel record's
 // Payroll tab renders (form mode there, controlled here), so the two screens offer the same answers in the
 // same words.

@@ -3,7 +3,8 @@
 /** Shared passport controls. Non-local employees require the number; dates/country/code are optional.
  * Controlled drafts persist their values; activation and native writes use country-owned validation. */
 import { useTranslations } from 'next-intl';
-import { ChoiceSelect, legacyChoice, type ChoiceSelectOption } from '@/components/ui/choice-select';
+import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
+import { legacyChoice } from '@/components/ui/choice-options';
 import { inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
 import { personnelControl, personnelInput, personnelFormLabel } from '@/lib/personnel-form-contract';

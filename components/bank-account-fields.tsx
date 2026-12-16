@@ -37,7 +37,8 @@ import { inputCls } from '@/components/ui';
 import { PersonnelField } from '@/components/personnel-field';
 import { personnelInput, personnelControl } from '@/lib/personnel-form-contract';
 import { clientCountryPacks } from '@/localization/registry.client';
-import { ChoiceSelect, legacyChoice } from '@/components/ui/choice-select';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { legacyChoice } from '@/components/ui/choice-options';
 
 /** Canonical bank names for the picker (item ef720d3a), served by the CLIENT-SAFE pack registry
  *  (ADR-0080 rung 5b, D4): each pack's `bankNames` is its jurisdiction's payment-directory projection

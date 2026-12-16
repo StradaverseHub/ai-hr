@@ -37,7 +37,8 @@ import {
   dependentPanelOf,
 } from '@/lib/dependent-vocabulary';
 import { PersonnelField } from '@/components/personnel-field';
-import { ChoiceSelect, legacyChoice, type ChoiceSelectOption } from '@/components/ui/choice-select';
+import { ChoiceSelect, type ChoiceSelectOption } from '@/components/ui/choice-select';
+import { legacyChoice } from '@/components/ui/choice-options';
 import { personnelInput, personnelControl, personnelDisplay, personnelFormLabel, personnelFormChoices } from '@/lib/personnel-form-contract';
 import type { EmployeeDraftFamilyMember } from '@/lib/employee-draft-schema';
 

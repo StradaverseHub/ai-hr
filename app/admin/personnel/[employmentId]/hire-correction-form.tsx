@@ -6,7 +6,8 @@ import {PaymentMethodField} from '@/components/payment-method-field';
 import type {HireEmploymentInformationField} from '@/core/hire-employment-information';
 import type {PaymentMethod} from '@/lib/payment-methods';
 import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/derived-organisation-fields';
-import {ChoiceSelect,legacyChoice} from '@/components/ui/choice-select';
+import {ChoiceSelect} from '@/components/ui/choice-select';
+import {legacyChoice} from '@/components/ui/choice-options';
 
 // c063eea9 — client half of "Correct hire details" on the Hired row.
 //

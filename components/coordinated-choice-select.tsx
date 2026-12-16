@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChoiceSelect, choiceSearchable, type ChoiceSelectProps } from '@/components/ui/choice-select';
+import { ChoiceSelect, type ChoiceSelectProps } from '@/components/ui/choice-select';
+import { choiceSearchable } from '@/components/ui/choice-options';
 
 /**
  * 9d152a92 — a ChoiceSelect that a DOM-id island can still read and write.

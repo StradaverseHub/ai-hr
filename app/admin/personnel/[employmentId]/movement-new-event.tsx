@@ -21,7 +21,8 @@ import {DerivedOrganisationFields,useDerivedOrganisation} from '@/components/der
 // state. The tab shell injects the hidden `tab` field on submit, so the save lands back on the Movement tab.
 import { startTransition, useRef, useState, useActionState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChoiceSelect, legacyChoice } from '@/components/ui/choice-select';
+import { ChoiceSelect } from '@/components/ui/choice-select';
+import { legacyChoice } from '@/components/ui/choice-options';
 import { organisationChoiceLabels, sortChoicesByLabel } from '@/lib/organisation-choice-label';
 import { personnelWorkflowControl, personnelWorkflowInput, personnelFormLabel, personnelFormCatalog, personnelFormChoices } from '@/lib/personnel-form-contract';
 import { ConfirmSubmit } from '@/components/ui/confirm-submit';
