@@ -4247,7 +4247,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
      .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
      .map(restoreEpochOwner),
   };
-  expect(terminalComparable).toEqual({...beforePerformancePrivileges,policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
+  // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
+  const droppedBy10010=['app.company_org_identity_changed()','app.company_org_source_changed()'];
+  expect(beforePerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn)).map(row=>row.fn).sort()).toEqual(droppedBy10010);
+  expect(afterPerformancePrivileges.functions.filter(row=>droppedBy10010.includes(row.fn))).toEqual([]);
+  expect(terminalComparable).toEqual({...beforePerformancePrivileges,functions:beforePerformancePrivileges.functions.filter(row=>!droppedBy10010.includes(row.fn)),policies:beforePerformancePrivileges.policies.filter(row=>!isStage8610(row)&&!isBoardRetiredPolicy(row)&&!isLanePolicy(row)&&!isAccessPilotReplaced(row))});
   const complete=await ledger();expect(complete).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);expect(complete.slice(0,671)).toEqual(afterLedger);
   expect(complete.slice(0,performanceStart)).toEqual(beforePerformanceLedger);
   expect(complete.slice(671).map(row=>({hash:row.hash,created_at:row.created_at}))).toEqual(APPROVED_UPGRADE_TAIL.map(entry=>({hash:hash(readFileSync('db/migrations/'+entry.tag+'.sql')),created_at:String(entry.when)})));
