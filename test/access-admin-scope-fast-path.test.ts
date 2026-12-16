@@ -59,11 +59,18 @@ const FAST={
 const HEAD='\nDECLARE k text;memo text;r bigint;hit integer;answer boolean;bucket text;t uuid;cur uuid;nxt uuid;seen uuid[];\nBEGIN\n SELECT e.revision INTO r FROM public.company_organisation_source_epoch e WHERE e.tenant_id=app.current_tenant_id();\n';
 const TAIL=' RETURN app.is_company_descendant(p_child,p_ancestor);\nEND\n';
 const SERVES=` IF coalesce(current_setting('app.user_id',true),'')<>'' AND coalesce(current_setting('app.admin_scope_tree_writes',true),'') IN ('','0') THEN
-  SELECT true,(SELECT e.revision FROM public.company_organisation_source_epoch e WHERE e.tenant_id=x.tenant_id) INTO serve,r
-   FROM public.payroll_read_access_tenant x JOIN public.payroll_read_access_control c ON c.step=x.step AND c.mode='precomputed'
-   WHERE x.tenant_id=app.current_tenant_id() AND x.step='admin_scope_memo' AND x.trusted AND x.last_compared_at>now()-interval '2 days';
+  SELECT true,(SELECT e.revision FROM public.company_organisation_source_epoch e WHERE e.tenant_id=s.tenant_id) INTO serve,r
+   FROM public.admin_scope_serving s
+   WHERE s.tenant_id=app.current_tenant_id() AND s.mode='precomputed' AND s.trusted AND s.last_compared_at>now()-interval '2 days';
   IF serve THEN
 `;
+/** The serve decision's row: its trigger functions' bodies and its ACL (owner only; OWNER is the storage owner). */
+const SERVING_TRIGGERS={
+ 'app.admin_scope_serving_trust()':'32418836fbef4eb029d04a65c9a88461',
+ 'app.admin_scope_serving_mode()':'4cf4039e36802fe6b2953a6ea04f245b',
+ 'app.admin_scope_serving_truncated()':'a7c2b33f3b16533d2a96fa1b4f5c6f73',
+};
+const SERVING_ACL='{OWNER=arwdDxt/OWNER}';
 const md5=(t:string)=>createHash('md5').update(t).digest('hex');
 /** The memo's 256 parts (one per first two hex digits of the company asked about), '' when unset, as one SQL expression. */
 const HEX=[...'0123456789abcdef'].flatMap(a=>[...'0123456789abcdef'].map(b=>a+b));
@@ -173,7 +180,7 @@ async function defs(){
  const rows=await owner.client<{sig:string;def:string}[]>`select p.oid::regprocedure::text as sig,pg_get_functiondef(p.oid) as def from pg_proc p
   where p.oid in ('app.is_admin_for(uuid)'::regprocedure,'app.can_admin_payroll_for(uuid)'::regprocedure,'app.has_role_for(text,uuid)'::regprocedure,
    'app.admin_scope_descendant(uuid,uuid)'::regprocedure,'app.is_admin_for_fast(uuid)'::regprocedure,'app.admin_scope_is_admin_for(uuid)'::regprocedure,
-   'app.admin_scope_can_admin_payroll_for(uuid)'::regprocedure)`;
+   'app.admin_scope_can_admin_payroll_for(uuid)'::regprocedure,'app.admin_scope_serving_trust()'::regprocedure)`;
  return Object.fromEntries(rows.map(r=>[r.sig,r.def]));
 }
 
@@ -245,7 +252,8 @@ describe('administration-scope fast path (9620)',()=>{
   }
   for(const sig of ['app.is_admin_for_fast(uuid)','app.can_admin_payroll_for_fast(uuid)','app.has_role_for_fast(text,uuid)','app.admin_scope_descendant_fast(uuid,uuid)',
    'app.admin_scope_compare(uuid)','app.admin_scope_tree_write_begin()','app.admin_scope_tree_write_end()','app.admin_scope_mapping_epoch()','app.admin_scope_run_epoch()',
-   'app.admin_scope_company_tenant_moved()','app.admin_scope_tree_truncated()'])
+   'app.admin_scope_company_tenant_moved()','app.admin_scope_tree_truncated()','app.admin_scope_serving_trust()','app.admin_scope_serving_mode()',
+   'app.admin_scope_serving_truncated()'])
    expect({app:by[sig].app,pub:by[sig].pub},sig).toEqual({app:false,pub:false});
   // The reviewed sources (md5-pinned by the migration and here), and the installed bodies made of exactly them.
   for(const[sig,body]of Object.entries(FAST))expect(md5(by[sig].src),sig).toBe(body);
@@ -296,7 +304,31 @@ describe('administration-scope fast path (9620)',()=>{
    {t:'company_organisation_mapping',name:'admin_scope_mapping_epoch',type:1|4|8|16,fn:'app.admin_scope_mapping_epoch',when:false},...statement('company_organisation_mapping'),
    {t:'company_organisation_run',name:'admin_scope_run_epoch_delete',type:1|8,fn:'app.admin_scope_run_epoch',when:true},
    {t:'company_organisation_run',name:'admin_scope_run_epoch_insert',type:1|4,fn:'app.admin_scope_run_epoch',when:true},
-   {t:'company_organisation_run',name:'admin_scope_run_epoch_update',type:1|16,fn:'app.admin_scope_run_epoch',when:true},...statement('company_organisation_run')]);
+   {t:'company_organisation_run',name:'admin_scope_run_epoch_update',type:1|16,fn:'app.admin_scope_run_epoch',when:true},...statement('company_organisation_run'),
+   {t:'payroll_read_access_control',name:'admin_scope_serving_mode',type:1|4|8|16,fn:'app.admin_scope_serving_mode',when:false},
+   {t:'payroll_read_access_control',name:'admin_scope_serving_mode_truncated',type:32,fn:'app.admin_scope_serving_truncated',when:false},
+   {t:'payroll_read_access_tenant',name:'admin_scope_serving_trust',type:1|4|8|16,fn:'app.admin_scope_serving_trust',when:false},
+   {t:'payroll_read_access_tenant',name:'admin_scope_serving_trust_truncated',type:32,fn:'app.admin_scope_serving_truncated',when:false}]);
+  // The serve decision's row: owner only (RLS forced, the 7460 owner policy, no grant to the application or PUBLIC),
+  // keyed by tenant (removed with it), empty at install (the step is new).
+  const[serving]=await owner.client<{rls:boolean;force:boolean;acl:string|null;cols:string;pk:string;fk:string;n:number}[]>`select c.relrowsecurity as rls,c.relforcerowsecurity as force,c.relacl::text as acl,
+    (select string_agg(a.attname||' '||format_type(a.atttypid,a.atttypmod)||case when a.attnotnull then ' not null' else '' end,', ' order by a.attnum) from pg_attribute a where a.attrelid=c.oid and a.attnum>0 and not a.attisdropped) as cols,
+    (select pg_get_constraintdef(k.oid) from pg_constraint k where k.conrelid=c.oid and k.contype='p') as pk,
+    (select pg_get_constraintdef(k.oid) from pg_constraint k where k.conrelid=c.oid and k.contype='f') as fk,
+    (select count(*)::int from public.admin_scope_serving) as n
+   from pg_class c where c.oid='public.admin_scope_serving'::regclass`;
+  expect(serving).toEqual({rls:true,force:true,acl:SERVING_ACL.replaceAll('OWNER',o),cols:'tenant_id uuid not null, mode text not null, trusted boolean not null, last_compared_at timestamp with time zone',
+   pk:'PRIMARY KEY (tenant_id)',fk:'FOREIGN KEY (tenant_id) REFERENCES tenant(id) ON DELETE CASCADE',n:0});
+  for(const role of ['ai_hr_app','public'])for(const priv of ['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'])
+   expect(await owner.client<{ok:boolean}[]>`select has_table_privilege(${role},'public.admin_scope_serving',${priv}) as ok`.then(r=>r[0].ok),`${role} ${priv}`).toBe(false);
+  expect(await owner.client`select policyname::text,cmd::text,roles::text,qual,with_check from pg_policies where schemaname='public' and tablename='admin_scope_serving'`)
+   .toEqual([{policyname:'admin_scope_serving_owner',cmd:'ALL',roles:'{public}',qual:'app.acting_as_owner()',with_check:'app.acting_as_owner()'}]);
+  expect((await owner.client<{o:string}[]>`select pg_get_userbyid(relowner) as o from pg_class where oid='public.admin_scope_serving'::regclass`)[0].o).toBe(o);
+  // Its three trigger functions: definers with a pinned search_path, owner only, the reviewed bodies.
+  for(const[sig,body]of Object.entries(SERVING_TRIGGERS)){
+   expect(shape(by[sig]),sig).toEqual({secdef:true,vol:'v',cost:100,par:'u',lang:'plpgsql',config:sp,strict:false,leak:false,app:false,pub:false,owner:o});
+   expect(md5(by[sig].src),sig).toBe(body);
+  }
   // A caller's plan and estimates are the same in every mode: each function stays one opaque call per row (the two
   // invokers as their workers' calls, inlined; app.can_admin_perfcomp_for, a SQL function calling them, inlines as before).
   const plan=async()=>(await withTenant(actors['subtree administrator (A1)'],tx=>tx.execute<{'QUERY PLAN':string}>(sql`explain (verbose) select c.id from company c
@@ -559,6 +591,179 @@ describe('administration-scope fast path (9620)',()=>{
   try{for(const[label,apply,extra]of cases){await apply();seen[label]=await served(extra);}}
   finally{await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;await setStep('legacy');}
   expect(seen).toEqual(Object.fromEntries(cases.map(([l,,,v])=>[l,v])));
+ },600_000);
+
+
+ it('follows the serving row from the next statement: a rollback or a withdrawn trust committed by another connection reaches a running PL/pgSQL job, and a change in the same DO block reaches its next call',async()=>{
+  const leafAdmin=actors['leaf administrator'];
+  /** One statement's served check, written into a PL/pgSQL job: empty the memo, call once, '1' when the call built it. */
+  const probe=`PERFORM ${CLEAR_MEMO_SQL};PERFORM app.is_admin_for('${root}'::uuid);
+   seen:=seen||CASE WHEN (${MEMO_SQL})<>array_fill(''::text,ARRAY[256]) THEN '1' ELSE '0' END;`;
+  const key=Math.floor(Math.random()*2**40);
+  /** A job as the application role, in one top-level statement (a DO block): it calls once (served), waits on an
+   * advisory lock the test holds, and calls again. The test commits a change from another connection while it waits. */
+  const job=async(change:()=>Promise<unknown>)=>{
+   const holder=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{}});
+   try{
+    await holder`select pg_advisory_lock(${key})`;
+    const running=second.begin(async tx=>{
+     await claims(tx,leafAdmin);await tx`set local role ai_hr_app`;
+     await tx.unsafe(`DO $job$ DECLARE seen text:=''; BEGIN ${probe} PERFORM pg_advisory_xact_lock(${key}); ${probe} PERFORM set_config('aihr.job',seen,true); END $job$`);
+     return(await tx<{v:string}[]>`select current_setting('aihr.job') as v`)[0].v;
+    });
+    // The job waits on the lock once its first call is done (pg_locks: not granted).
+    for(let i=0;;i++){
+     const[w]=await owner.client<{n:number}[]>`select count(*)::int as n from pg_locks where locktype='advisory' and not granted and ((classid::bigint<<32)|objid::bigint)=${key}`;
+     if(w.n>0)break;
+     if(i>400)throw new Error('the job never reached the lock');
+     await new Promise(r=>setTimeout(r,25));
+    }
+    await change();
+    await holder`select pg_advisory_unlock(${key})`;
+    return await running;
+   }finally{await holder.end();}
+  };
+  try{
+   await stepTrust(true);await setStep('precomputed');
+   expect(await job(()=>setStep('legacy')),'rollback to legacy committed mid-job').toBe('10');
+   await setStep('precomputed');
+   expect(await job(()=>stepTrust(false)),'trust withdrawn mid-job').toBe('10');
+   await stepTrust(true);
+   expect(await job(()=>stepTrust(true,3)),'comparison aged past two days mid-job').toBe('10');
+   await stepTrust(true);
+   expect(await job(async()=>{}),'control: nothing changed mid-job').toBe('11');
+   // In one DO block (the owner: set_mode is owner only): each change reaches the next call.
+   const inBlock=await rolledBack(async tx=>{
+    await claims(tx,leafAdmin);
+    const step=(m:string)=>`PERFORM app.payroll_read_access_set_mode('${STEP}','${m}');`;
+    const trust=(set:string)=>`UPDATE public.payroll_read_access_tenant SET ${set} WHERE tenant_id='${b.tenantId}'::uuid AND step='${STEP}';`;
+    await tx.unsafe(`DO $blk$ DECLARE seen text:=''; BEGIN ${step('legacy')}${probe}${step('precomputed')}${probe}${step('shadow')}${probe}${step('precomputed')}${probe}
+     ${trust('trusted=false')}${probe}${trust('trusted=true')}${probe}${trust("last_compared_at=now()-interval '3 days'")}${probe}${trust('last_compared_at=now()')}${probe}
+     DELETE FROM public.payroll_read_access_tenant WHERE tenant_id='${b.tenantId}'::uuid AND step='${STEP}';${probe}
+     PERFORM set_config('aihr.job',seen,true); END $blk$`);
+    return(await tx<{v:string}[]>`select current_setting('aihr.job') as v`)[0].v;
+   });
+   expect(inBlock).toBe('010101010');
+  }finally{await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;await setStep('legacy');}
+ },600_000);
+
+
+ it('keeps the serving row in step with every writer of the step\'s mode and trust, including TRUNCATE, and copies a racing mode change\'s result (the copy without its lock answers stale: negative control)',async()=>{
+  type Row={t:string;mode:string;trusted:boolean;at:string|null};
+  const copies=async(c:Tx|postgres.Sql=owner.client)=>c<Row[]>`select tenant_id::text as t,mode,trusted,last_compared_at::text as at from admin_scope_serving order by 1`;
+  const expected=async(c:Tx|postgres.Sql=owner.client)=>c<Row[]>`select x.tenant_id::text as t,c.mode,x.trusted,x.last_compared_at::text as at
+   from payroll_read_access_tenant x join payroll_read_access_control c on c.step=x.step where x.step=${STEP} order by 1`;
+  const inStep=async(label:string,c:Tx|postgres.Sql=owner.client)=>{const want=await expected(c);expect([...await copies(c)],label).toEqual([...want]);return want.length;};
+  try{
+   const writers:[string,()=>Promise<unknown>,number][]=[
+    ['a tenant compared (insert)',()=>stepTrust(true),1],
+    ['the step precomputed (set_mode)',()=>setStep('precomputed'),1],
+    ['trust withdrawn',()=>stepTrust(false),1],
+    ['trust restored, compared three days ago',()=>stepTrust(true,3),1],
+    ['another tenant compared',()=>stepTrust(true,0,other.tenantId),2],
+    ['the step shadow (set_mode)',()=>setStep('shadow'),2],
+    ['the mode written directly',()=>owner.client`update payroll_read_access_control set mode='precomputed' where step=${STEP}`,2],
+    ['another step\'s mode written',()=>owner.client`update payroll_read_access_control set mode=mode where step<>${STEP}`,2],
+    ['another step\'s trust written',async()=>{await owner.client`insert into payroll_read_access_tenant(tenant_id,step,trusted) values(${b.tenantId}::uuid,'p2_admin_companies',false) on conflict(tenant_id,step) do update set trusted=false`;
+     await owner.client`delete from payroll_read_access_tenant where tenant_id=${b.tenantId}::uuid and step='p2_admin_companies'`;},2],
+    ['the comparison (another tenant)',()=>owner.client`select app.payroll_read_access_compare(${STEP},${other.tenantId}::uuid)`,2],
+    ['a tenant\'s row moved to another step',()=>owner.client`update payroll_read_access_tenant set step='p2_admin_companies' where tenant_id=${other.tenantId}::uuid and step=${STEP}`,1],
+    ['and back',()=>owner.client`update payroll_read_access_tenant set step=${STEP} where tenant_id=${other.tenantId}::uuid and step='p2_admin_companies'`,2],
+    ['a tenant\'s row moved to another tenant',async()=>{await owner.client`delete from payroll_read_access_tenant where tenant_id=${other.tenantId}::uuid and step=${STEP}`;
+     await owner.client`update payroll_read_access_tenant set tenant_id=${other.tenantId}::uuid where tenant_id=${b.tenantId}::uuid and step=${STEP}`;},1],
+    ['a tenant\'s row deleted',()=>owner.client`delete from payroll_read_access_tenant where step=${STEP}`,0],
+    ['the step legacy with no rows',()=>setStep('legacy'),0],
+    ['compared again under legacy',async()=>{await stepTrust(true);await stepTrust(true,0,other.tenantId);},2],
+   ];
+   for(const[label,write,n]of writers){await write();expect(await inStep(label),label).toBe(n);}
+   // TRUNCATE (rolled back): of the trust table every copy goes; of the control table (CASCADE) too.
+   await setStep('precomputed');
+   for(const stmt of ['truncate payroll_read_access_tenant','truncate payroll_read_access_control cascade'])
+    expect(await rolledBack(async tx=>{expect(await inStep(`before ${stmt}`,tx)).toBe(2);await tx.unsafe(stmt);return{n:await inStep(stmt,tx),left:(await copies(tx)).length};}),stmt).toEqual({n:0,left:0});
+   expect(await inStep('after the rolled-back truncates')).toBe(2);
+
+   // Outside READ COMMITTED the mode and TRUNCATE triggers refuse (an older snapshot would miss a newer tenant's copy);
+   // another step's mode is unaffected.
+   const isolated=async(iso:string,stmt:string)=>settle(()=>owner.client.begin(`isolation level ${iso}`,async tx=>{await tx.unsafe(stmt);throw new RollBack();})
+    .catch((e:unknown)=>{if(e instanceof RollBack)return 'ok';throw e;}));
+   for(const iso of ['repeatable read','serializable']){
+    for(const stmt of [`select app.payroll_read_access_set_mode('${STEP}','legacy')`,`update payroll_read_access_control set mode='legacy' where step='${STEP}'`,
+     'truncate payroll_read_access_tenant','truncate payroll_read_access_control cascade'])expect(await isolated(iso,stmt),`${iso}: ${stmt}`).toBe('error 25001');
+    expect(await isolated(iso,`update payroll_read_access_control set mode=mode where step<>'${STEP}'`),`${iso}: another step`).toBe('ok');
+   }
+   expect(await inStep('after the refused writes')).toBe(2);
+   // A tenant deleted: its trust row and its copy both go by ON DELETE CASCADE (row triggers fire on cascaded deletes);
+   // deleting a whole tenant here would run other modules' triggers, so the keys are pinned instead.
+   expect(await owner.client<{d:string}[]>`select conrelid::regclass::text||': '||pg_get_constraintdef(oid) as d from pg_constraint
+    where contype='f' and confrelid='public.tenant'::regclass and conrelid in ('public.admin_scope_serving'::regclass,'public.payroll_read_access_tenant'::regclass) order by 1`.then(r=>r.map(x=>x.d)))
+    .toEqual(['admin_scope_serving: FOREIGN KEY (tenant_id) REFERENCES tenant(id) ON DELETE CASCADE','payroll_read_access_tenant: FOREIGN KEY (tenant_id) REFERENCES tenant(id) ON DELETE CASCADE']);
+   // The reason the revision is not copied: a company-tree write holding the tenant's epoch row (uncommitted) does not
+   // hold off a rollback to legacy, which stops serving at once.
+   {
+    const leafAdmin=actors['leaf administrator'];
+    const served=async()=>rolledBack(async tx=>{await claims(tx,leafAdmin);await tx`set local role ai_hr_app`;await tx`select app.is_admin_for(${root}::uuid)`;return memoUsed(await readMemo(tx));});
+    await stepTrust(true);
+    const writer=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{}});
+    let release:(()=>void)|undefined;
+    try{
+     const gate=new Promise<void>(r=>{release=r;});
+     let begun!:()=>void;const started=new Promise<void>(r=>{begun=r;});
+     const writing=writer.begin(async tx=>{await tx`update company set parent_company_id=parent_company_id where id=${leaf}::uuid`;begun();await gate;throw new RollBack();}).catch((e:unknown)=>{if(!(e instanceof RollBack))throw e;});
+     await Promise.race([started,writing.then(()=>{throw new Error('the company write ended before holding the epoch row');})]);
+     expect(await settle(()=>second`select 1 from company_organisation_source_epoch where tenant_id=${b.tenantId}::uuid for update nowait`),'the epoch row is held').toBe('error 55P03');
+     expect(await served(),'served while the write is open').toBe(true);
+     const t0=Date.now();
+     await setStep('legacy');
+     expect(Date.now()-t0,'the rollback did not wait for the write').toBeLessThan(2000);
+     expect(await served(),'not served after the rollback, the write still open').toBe(false);
+     release!();await writing;
+    }finally{release?.();await writer.end({timeout:5});}
+    await setStep('precomputed');await stepTrust(true,0,other.tenantId);
+    expect(await inStep('after the held epoch')).toBe(2);
+   }
+
+   // A trust write racing a rollback to legacy: set_mode holds the control row from its start; the copy waits for it and
+   // takes 'legacy'. Without that lock (negative control) the copy keeps the mode it read before the commit.
+   // An insert also waits on its foreign-key check (FOR KEY SHARE on the control row); an update of the trust does not,
+   // so it is the case the trigger's own lock decides.
+   const race=async(kind:'insert'|'update')=>{
+    await owner.client`delete from payroll_read_access_tenant where tenant_id=${other.tenantId}::uuid and step=${STEP}`;
+    await setStep('precomputed');
+    if(kind==='update')await stepTrust(false,0,other.tenantId);
+    const holder=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{}});
+    let release:(()=>void)|undefined;
+    try{
+     const gate=new Promise<void>(r=>{release=r;});
+     let begun!:()=>void;const started=new Promise<void>(r=>{begun=r;});
+     const switching=holder.begin(async tx=>{await tx`select app.payroll_read_access_set_mode(${STEP},'legacy')`;begun();await gate;});
+     await Promise.race([started,switching.then(()=>{throw new Error('set_mode ended before holding the control row');})]);
+     const[{pid}]=await second<{pid:number}[]>`select pg_backend_pid() as pid`;
+     let done=false;
+     const writing=(kind==='insert'?second`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at) values(${other.tenantId}::uuid,${STEP},true,now())`
+      :second`update payroll_read_access_tenant set trusted=true where tenant_id=${other.tenantId}::uuid and step=${STEP}`).execute().then(()=>{done=true;});
+     for(let i=0;!done;i++){
+      const[w]=await owner.client<{n:number}[]>`select count(*)::int as n from pg_locks where pid=${pid} and not granted`;
+      if(w.n>0)break;
+      if(i>200)break;
+      await new Promise(r=>setTimeout(r,25));
+     }
+     const waited=!done;
+     release!();await switching;await writing;
+     const[c]=await owner.client<{mode:string}[]>`select mode from admin_scope_serving where tenant_id=${other.tenantId}::uuid`;
+     return{waited,mode:c.mode};
+    }finally{release?.();await holder.end({timeout:5});}
+   };
+   for(const kind of ['insert','update'] as const){expect(await race(kind),kind).toEqual({waited:true,mode:'legacy'});expect(await inStep(`after the ${kind} race`)).toBe(2);}
+   const[{def}]=await owner.client<{def:string}[]>`select pg_get_functiondef('app.admin_scope_serving_trust()'::regprocedure) as def`;
+   const unlocked=def.replace(" WHERE c.step='admin_scope_memo' FOR SHARE;"," WHERE c.step='admin_scope_memo';");
+   expect(unlocked).not.toBe(def);
+   await owner.client.unsafe(unlocked).simple();
+   try{expect(await race('update')).toEqual({waited:true,mode:'precomputed'});}
+   finally{await owner.client.unsafe(def).simple();}
+   const stale=await expected();
+   expect(stale.find(r=>r.t===other.tenantId)?.mode).toBe('legacy');
+  }finally{await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;await setStep('legacy');}
+  expect((await copies()).length).toBe(0);
  },600_000);
 
 

@@ -272,6 +272,29 @@ counter, not the Access generation):
   Otherwise each function runs the previous body's walk. A memo the session wrote itself under another key is
   replaced, never read. Forging one under the right key needs the claims the session already asserts through
   `app.grants`. A memo holds nothing beyond the answers to pairs the session itself asked about.
+- **The serve decision is one row (revised 16 December 2026, coordinator's option D).** The first build read the
+  decision on every call by joining the tenant's trust row (`payroll_read_access_tenant`) to the step's mode
+  (`payroll_read_access_control`), with the epoch revision in a sub-query. On Actions that check was most of what kept
+  the 5,000-company first calls for a root grant at 1.08–1.16 times the previous body (repeat 4 failed the 1.15 bound
+  at 1.156, run 49750708392, kept failed). Locally, per first call: walk 24.8 µs, serve check 5.8 µs, key and memo
+  2.8 µs; previous body 39 µs.
+  - Now an owner-only table `admin_scope_serving` holds, per tenant compared for the step, the step's mode, the trust
+    and the last comparison time. Row triggers on the two 7460 tables copy them in the writing transaction, and
+    TRUNCATE of either is covered. Each call reads that row by primary key and, only when it serves, the revision by
+    primary key, in the calling statement's snapshot, and compares the time with `now()`. Freshness is unchanged: a
+    rollback to legacy or a withdrawn trust committed by another connection stops serving from the next statement,
+    including an inner statement of a running PL/pgSQL job, and a change earlier in the same DO block reaches its next
+    call. Both are tested, with a job that waits mid-statement while another connection commits.
+  - Not a cache per top-level statement (proposed first, declined): a long batch, import or payroll step runs as one
+    top-level statement, so a rollback or a distrust would have waited for it to end.
+  - The revision stays on the epoch row and is not copied. That row is locked until commit by every writer of the
+    company tree, employment, person and grants (2126's bump triggers, `company_org_lock`), so a mode kept on it, or on
+    a row its bump also wrote, would make a rollback to legacy wait for running imports.
+  - The trust trigger reads the mode `FOR SHARE`, so a trust write racing a mode change copies the change's result.
+    An insert waits anyway (its foreign-key check). An update of the trust does not, so the test races one against a
+    rollback: with the lock the copy is `legacy`; without it (negative control) the copy keeps `precomputed`.
+  - Measured locally at 5,000 companies, root grant, first calls: 31.9 µs against the previous body's 37.7 µs (0.85),
+    from 0.90 before. CI ranges below.
 - **Tenant moves and TRUNCATE.** 2126's company trigger moves the revision of the tenant a company joins. 9620 also
   moves the revision of the tenant it leaves (owner only; the application's tenant isolation refuses the write). A
   TRUNCATE of any of the three tables moves every tenant's revision and creates the row of a tenant that has none.

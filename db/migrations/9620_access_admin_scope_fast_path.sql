@@ -37,7 +37,20 @@
 --   <the step serves this session>: the session has a user (app.user_id is not empty), no statement writing the company
 --   tree is running (below), the step's mode is 'precomputed', and the tenant has a trusted row for the step written by
 --   a clean comparison in the last two days (a tenant never compared, or whose nightly comparison stopped finishing, is
---   not served). Two primary-key probes; in 'legacy' the control row's mode stops it.
+--   not served). One statement reads it, on every call in the calling statement's snapshot: the tenant's row of
+--   public.admin_scope_serving (below) by primary key, and, only when that row serves, the epoch revision by primary
+--   key. That row holds the step's mode and the tenant's trust and last comparison time, copied by triggers in the
+--   transaction that writes payroll_read_access_control or payroll_read_access_tenant, so it changes when they
+--   commit and is read as they would be: a rollback to 'legacy' or a comparison that withdraws trust committed by
+--   another connection stops serving from the next statement (an inner statement of a running PL/pgSQL job
+--   included), and from the next statement of the same transaction or DO block that wrote it. Two days are measured
+--   against now() in the reader, as before. The revision stays on the epoch row: the epoch row is locked by every
+--   writer of the company tree, employment, person and grants until it commits, so a copy of the mode on it (or a
+--   row its bump also wrote) would make a rollback wait for those transactions. A write of a tenant's trust holds the
+--   step's control row (FOR SHARE) until it commits, so app.payroll_read_access_set_mode (lock_timeout 5s) fails
+--   rather than waits while a comparison is open: the nightly check commits each tenant's comparison on its own; a
+--   hand-run comparison of many tenants in one transaction holds a rollback off for its length. The mode and TRUNCATE
+--   triggers refuse a write outside READ COMMITTED (an older snapshot would miss a newer tenant's copy).
 --   <key>: md5 of the tenant's company_organisation_source_epoch.revision (read by primary key on every call, in the
 --   calling statement's snapshot) and the tenant, user, roles, grants and agent principal settings (the full claims),
 --   each written by quote_nullable and joined by '|' (one tuple per text). The text is built on every call and hashed
@@ -71,6 +84,8 @@
 --     restores the setting as it was. Another transaction's commit is seen by the next statement through the epoch
 --     row, exactly when the previous walk would see the tree change (READ COMMITTED).
 -- Not covered, as for every trigger: session_replication_role=replica and disabled triggers (superuser and owner only).
+-- That includes the serving row's copy of the mode and trust (below): a mode written with triggers off leaves the copy
+-- as it was, so a rollback must be made with triggers on (app.payroll_read_access_set_mode is).
 --
 -- The setting is written by the application role as the claims are: a session that can write app.admin_scope_memo_<hh> can
 -- write app.grants, so a forged memo grants nothing a forged claim could not. The comparison leaves its own claims'
@@ -94,8 +109,10 @@
 -- the tests cover that (test/access-admin-scope-fast-path.test.ts).
 --
 -- Locks: catalogue locks for the functions; CREATE TRIGGER takes SHARE ROW EXCLUSIVE on company,
--- company_organisation_mapping and company_organisation_run for a moment (lock_timeout 5s); one row in
--- payroll_read_access_control. No table, column, index, policy or data change. Applies as the restricted owner.
+-- company_organisation_mapping, company_organisation_run, payroll_read_access_control and payroll_read_access_tenant
+-- for a moment (lock_timeout 5s); one row in payroll_read_access_control. One new owner-only table
+-- (admin_scope_serving, empty: the step is new, so no tenant has a row for it); no existing table's column, index,
+-- policy or data changes. Applies as the restricted owner.
 DO $admin_scope_predecessor$
 DECLARE r record;p pg_catalog.pg_proc%ROWTYPE;owner_oid oid;
 BEGIN
@@ -112,7 +129,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM pg_catalog.pg_proc x JOIN pg_catalog.pg_namespace n ON n.oid=x.pronamespace WHERE n.nspname='app'
    AND (x.proname LIKE 'admin\_scope\_%' OR x.proname IN ('is_admin_for_legacy','is_admin_for_fast','can_admin_payroll_for_legacy',
     'can_admin_payroll_for_fast','has_role_for_legacy','has_role_for_fast')))
-  OR EXISTS(SELECT 1 FROM pg_catalog.pg_trigger t WHERE t.tgname LIKE 'admin\_scope\_%') THEN
+  OR EXISTS(SELECT 1 FROM pg_catalog.pg_trigger t WHERE t.tgname LIKE 'admin\_scope\_%') OR to_regclass('public.admin_scope_serving') IS NOT NULL THEN
   RAISE EXCEPTION 'Unexpected admin_scope helpers; review before installing' USING ERRCODE='55000';
  END IF;
  -- The three bodies replaced here and the two that call them, exactly as installed (2303, 2304, 0603, 0099, 7360),
@@ -169,7 +186,8 @@ BEGIN
  END IF;
  FOR r IN SELECT * FROM (VALUES ('public.company','SELECT'),('public.company_organisation_mapping','SELECT'),('public.company_organisation_run','SELECT'),
   ('public.company_organisation_source_epoch','SELECT'),('public.company_organisation_source_epoch','INSERT'),('public.company_organisation_source_epoch','UPDATE'),
-  ('public.payroll_read_access_control','SELECT'),('public.payroll_read_access_tenant','SELECT'),('public.payroll_read_access_tenant','INSERT'),
+  ('public.payroll_read_access_control','SELECT'),('public.payroll_read_access_control','UPDATE'),('public.tenant','REFERENCES'),
+  ('public.payroll_read_access_tenant','SELECT'),('public.payroll_read_access_tenant','INSERT'),
   ('public.payroll_read_access_tenant','UPDATE')) v(tbl,priv) LOOP
   IF NOT pg_catalog.has_table_privilege(owner_oid,r.tbl::regclass,r.priv) THEN
    RAISE EXCEPTION 'The access function owner cannot % %',r.priv,r.tbl USING ERRCODE='55000';
@@ -300,9 +318,9 @@ DECLARE
  head constant text:=E'\nDECLARE k text;memo text;r bigint;hit integer;answer boolean;bucket text;t uuid;cur uuid;nxt uuid;seen uuid[];\nBEGIN\n SELECT e.revision INTO r FROM public.company_organisation_source_epoch e WHERE e.tenant_id=app.current_tenant_id();\n';
  tail constant text:=E' RETURN app.is_company_descendant(p_child,p_ancestor);\nEND\n';
  serves constant text:=$s$ IF coalesce(current_setting('app.user_id',true),'')<>'' AND coalesce(current_setting('app.admin_scope_tree_writes',true),'') IN ('','0') THEN
-  SELECT true,(SELECT e.revision FROM public.company_organisation_source_epoch e WHERE e.tenant_id=x.tenant_id) INTO serve,r
-   FROM public.payroll_read_access_tenant x JOIN public.payroll_read_access_control c ON c.step=x.step AND c.mode='precomputed'
-   WHERE x.tenant_id=app.current_tenant_id() AND x.step='admin_scope_memo' AND x.trusted AND x.last_compared_at>now()-interval '2 days';
+  SELECT true,(SELECT e.revision FROM public.company_organisation_source_epoch e WHERE e.tenant_id=s.tenant_id) INTO serve,r
+   FROM public.admin_scope_serving s
+   WHERE s.tenant_id=app.current_tenant_id() AND s.mode='precomputed' AND s.trusted AND s.last_compared_at>now()-interval '2 days';
   IF serve THEN
 $s$;
  src text;block text;body text;after pg_catalog.pg_proc%ROWTYPE;
@@ -435,10 +453,97 @@ BEGIN
 END
 $$;
 --> statement-breakpoint
+-- The serve decision's row (see the header): one per tenant that has a payroll_read_access_tenant row for the step,
+-- holding the step's mode and that row's trust and comparison time. Written only by the triggers below, in the
+-- transaction that writes the 7460 tables; read only by app.admin_scope_descendant (its owner). A tenant without a row
+-- is not served. Owner only, as the 7460 tables are.
+CREATE TABLE public.admin_scope_serving(
+ tenant_id uuid PRIMARY KEY REFERENCES public.tenant(id) ON DELETE CASCADE,
+ mode text NOT NULL CHECK(mode IN ('legacy','shadow','precomputed')),
+ trusted boolean NOT NULL,
+ last_compared_at timestamptz
+);
+--> statement-breakpoint
+ALTER TABLE public.admin_scope_serving ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE public.admin_scope_serving FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY admin_scope_serving_owner ON public.admin_scope_serving FOR ALL USING(app.acting_as_owner()) WITH CHECK(app.acting_as_owner());
+--> statement-breakpoint
+REVOKE ALL ON public.admin_scope_serving FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+-- A tenant's row for the step written: copy it, with the step's mode read FOR SHARE, so a mode change in progress
+-- (app.payroll_read_access_set_mode holds the control row FOR UPDATE from its start) is waited for and its result
+-- copied; a mode change that starts later waits for this transaction and then rewrites the row. A row leaving the step
+-- or the tenant (DELETE, or an UPDATE of its key) removes the tenant's copy.
+CREATE FUNCTION app.admin_scope_serving_trust() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE m text;
+BEGIN
+ IF TG_OP<>'INSERT' AND OLD.step='admin_scope_memo' AND (TG_OP='DELETE' OR NEW.step IS DISTINCT FROM 'admin_scope_memo' OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id) THEN
+  DELETE FROM public.admin_scope_serving s WHERE s.tenant_id=OLD.tenant_id;
+ END IF;
+ IF TG_OP<>'DELETE' AND NEW.step='admin_scope_memo' THEN
+  SELECT c.mode INTO m FROM public.payroll_read_access_control c WHERE c.step='admin_scope_memo' FOR SHARE;
+  INSERT INTO public.admin_scope_serving AS s(tenant_id,mode,trusted,last_compared_at) VALUES(NEW.tenant_id,m,NEW.trusted,NEW.last_compared_at)
+   ON CONFLICT(tenant_id) DO UPDATE SET mode=excluded.mode,trusted=excluded.trusted,last_compared_at=excluded.last_compared_at;
+ END IF;
+ RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+-- The step's mode written: every tenant's copy takes it (one statement). The step's row leaving (DELETE, or an UPDATE
+-- of its key: refused while tenants' rows reference it) sets every copy to 'legacy'. Only under READ COMMITTED: in an
+-- older snapshot (REPEATABLE READ, SERIALIZABLE) the UPDATE would not see a tenant's copy committed after it began,
+-- which would keep serving; such a write is refused, and the operator repeats it under READ COMMITTED.
+CREATE FUNCTION app.admin_scope_serving_mode() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF current_setting('transaction_isolation')<>'read committed'
+  AND ((TG_OP<>'DELETE' AND NEW.step='admin_scope_memo') OR (TG_OP<>'INSERT' AND OLD.step='admin_scope_memo')) THEN
+  RAISE EXCEPTION 'Change the admin_scope_memo mode under READ COMMITTED' USING ERRCODE='25001';
+ END IF;
+ IF TG_OP<>'DELETE' AND NEW.step='admin_scope_memo' THEN
+  UPDATE public.admin_scope_serving s SET mode=NEW.mode WHERE s.mode IS DISTINCT FROM NEW.mode;
+ ELSIF TG_OP<>'INSERT' AND OLD.step='admin_scope_memo' THEN
+  UPDATE public.admin_scope_serving s SET mode='legacy' WHERE s.mode<>'legacy';
+ END IF;
+ RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+-- TRUNCATE fires no row trigger: of payroll_read_access_tenant, every copy goes; of payroll_read_access_control (which
+-- needs CASCADE, so truncates payroll_read_access_tenant too), every copy goes to 'legacy' first. Only under READ
+-- COMMITTED, as for the mode.
+CREATE FUNCTION app.admin_scope_serving_truncated() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF current_setting('transaction_isolation')<>'read committed' THEN
+  RAISE EXCEPTION 'Truncate the 7460 tables under READ COMMITTED' USING ERRCODE='25001';
+ END IF;
+ IF TG_TABLE_NAME='payroll_read_access_control' THEN
+  UPDATE public.admin_scope_serving s SET mode='legacy' WHERE s.mode<>'legacy';
+ ELSE
+  DELETE FROM public.admin_scope_serving;
+ END IF;
+ RETURN NULL;
+END
+$$;
+--> statement-breakpoint
 REVOKE ALL ON FUNCTION app.admin_scope_tree_write_begin(),app.admin_scope_tree_write_end(),app.admin_scope_mapping_epoch(),
- app.admin_scope_run_epoch(),app.admin_scope_company_tenant_moved(),app.admin_scope_tree_truncated() FROM PUBLIC,ai_hr_app;
+ app.admin_scope_run_epoch(),app.admin_scope_company_tenant_moved(),app.admin_scope_tree_truncated(),
+ app.admin_scope_serving_trust(),app.admin_scope_serving_mode(),app.admin_scope_serving_truncated() FROM PUBLIC,ai_hr_app;
 --> statement-breakpoint
 SET LOCAL lock_timeout='5s';
+--> statement-breakpoint
+CREATE TRIGGER admin_scope_serving_trust AFTER INSERT OR UPDATE OR DELETE ON public.payroll_read_access_tenant
+ FOR EACH ROW EXECUTE FUNCTION app.admin_scope_serving_trust();
+--> statement-breakpoint
+CREATE TRIGGER admin_scope_serving_trust_truncated AFTER TRUNCATE ON public.payroll_read_access_tenant
+ FOR EACH STATEMENT EXECUTE FUNCTION app.admin_scope_serving_truncated();
+--> statement-breakpoint
+CREATE TRIGGER admin_scope_serving_mode AFTER INSERT OR UPDATE OR DELETE ON public.payroll_read_access_control
+ FOR EACH ROW EXECUTE FUNCTION app.admin_scope_serving_mode();
+--> statement-breakpoint
+CREATE TRIGGER admin_scope_serving_mode_truncated AFTER TRUNCATE ON public.payroll_read_access_control
+ FOR EACH STATEMENT EXECUTE FUNCTION app.admin_scope_serving_truncated();
 --> statement-breakpoint
 DO $admin_scope_triggers$
 DECLARE t text;
