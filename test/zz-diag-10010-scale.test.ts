@@ -44,12 +44,15 @@ afterAll(async()=>{await teardownFixture();});
 it('diagnoses the 5,000-company first calls (DIAG_10010_SCALE)',async()=>{
  const[src]=await owner.client<{prev:string}[]>`select prosrc as prev from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure`;
  const worker=worker9660();
+ const through=(process.env.DIAG_THROUGH??'replanned') as 'direct'|'replanned';
  const variants=['previous','10010 served','9660 served'] as const;
  const loop=`do $loop$ declare t0 timestamptz; v int:=0; r uuid; begin
    perform ${CLEAR_MEMO_SQL}; t0:=clock_timestamp();
-   foreach r in array '{${calls.join(',')}}'::uuid[] loop if app.is_admin_for(r) then v:=v+1; end if; end loop;
+   foreach r in array '{${calls.join(',')}}'::uuid[] loop if ${through==='direct'?'app.is_admin_for(r)':'app.zz_diag_caller(r)'} then v:=v+1; end if; end loop;
    perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true),set_config('aihr.loop_visible',v::text,true); end $loop$`;
  const prepare=async(tx:Tx,v:typeof variants[number])=>{
+  await tx.unsafe(`CREATE FUNCTION app.zz_diag_caller(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT app.is_admin_for(p) $c$`);
+  await tx.unsafe('GRANT EXECUTE ON FUNCTION app.zz_diag_caller(uuid) TO ai_hr_app');
   if(v==='previous'){await tx.unsafe(`CREATE OR REPLACE FUNCTION app.is_admin_for(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS $v$${src.prev}$v$`);return;}
   await tx`select app.payroll_read_access_set_mode(${STEP},'precomputed')`;
   await tx`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at) values(${scaleTenant}::uuid,${STEP},true,now()) on conflict(tenant_id,step) do update set trusted=true,last_compared_at=now()`;
@@ -94,5 +97,5 @@ it('diagnoses the 5,000-company first calls (DIAG_10010_SCALE)',async()=>{
  const ratio=(n:string)=>series[n].map((x,i)=>x/series.previous[i]).sort((a,c)=>a-c);
  const stats=Object.fromEntries(variants.map(n=>{const xs=[...series[n]].sort((a,c)=>a-c);return[n,{min:xs[0],median:q(xs,0.5),max:xs[xs.length-1]}];}));
  const ratios=Object.fromEntries(['10010 served','9660 served'].map(n=>{const r=ratio(n);return[n,{min:r[0],p25:q(r,0.25),median:q(r,0.5),p75:q(r,0.75),max:r[r.length-1],over115:r.filter(x=>x>1.15).length}];}));
- console.log(`DIAG_10010_SCALE ${JSON.stringify({iterations,stats,ratios,paths,series})}`);
+ console.log(`DIAG_10010_SCALE ${JSON.stringify({through,iterations,stats,ratios,paths,series})}`);
 },3_600_000);
