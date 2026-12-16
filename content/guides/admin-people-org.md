@@ -10,6 +10,20 @@ Use [Organization](/admin/organization) and [Personnel](/admin/personnel) to mai
 For **Bank & Statutory**, upload the current CSV or Excel template and follow its background progress. This section accepts up to 250,000 rows and 128 MiB; other import sections retain their own limits. You can refresh and return to the same import while it validates. The same file cannot start another active import in the tenant. Review the validation results and affected employees before confirming any saves. Processing may retain rows already saved if later rows fail; review Import History and resolve the reported rows before retrying. A stopped or unavailable worker requires administrator attention, rather than repeated uploads.
 5. Record reporting lines so the intended supervisor can see their team and receive the workflows that use that relationship.
 
+## Export an organisation report
+
+On [Organization](/admin/organization), apply the search, Status and Statutory filters you want with **Apply filter**, then select **Export report**. The window states the filters it will use and how many companies match across all pages. Changing a filter afterwards needs **Apply filter** again before exporting.
+
+1. Tick the fields to include. They are grouped like a company's Edit page: General, Bank Account and Statutory. Each group has its own **Select all** and **Deselect all** and a count; **Select all fields** and **Deselect all fields** change every group at once. Company code and Legal name are always the first two columns. At least one other field must be ticked.
+2. Select **Preview** to see the first 100 rows exactly as the file will hold them, with the total number of rows. While the preview is open it follows every field you tick or untick.
+3. Select **Download Excel (.xls)**. The file is an Excel 97-2003 workbook with one sheet and every matching company, not only the current page. Account, registration and employer numbers are kept as text, so leading zeros are not lost, and empty fields stay empty.
+
+A company with several bank accounts appears on one row per account, primary account first, with its General and Statutory columns repeated on each row. A company with no bank account keeps one row with empty bank columns. Each ticked Statutory field becomes one column per statutory body where it applies, for example "EPF (KWSP) - Employer account / reference no."; Filing number exists only for EPF, SOCSO and Income Tax, and HRDF Contribution Rate only for HRD Corp. As on the Edit page, bank and statutory columns are filled only for Malaysian companies. Default payroll cycle is offered only when Payroll is switched on. When Status is left on all statuses, archived companies are included.
+
+An Excel 97-2003 sheet holds at most 65,535 data rows. If the companies and bank accounts that match are more than that, the window says so and the download is refused; narrow the filters and export again. If no company matches, Preview and Download stay unavailable.
+
+Only HR administrators who can open company Edit pages see **Export report**, and the report contains only the companies they may manage. Each download is recorded in the audit trail with who downloaded it, when, which fields and how many companies; the values are not recorded. The file contains bank account and statutory employer numbers, so store and share it with care.
+
 ## Changes over time
 
 Use the relevant dated change action for salary and assignment changes. Check the effective date rather than replacing a historical value to make the current screen look right. Payroll resolves compensation for the selected period; a future salary change must not be treated as today's salary. Grade and compensation do not necessarily share the same effective-dating model.
