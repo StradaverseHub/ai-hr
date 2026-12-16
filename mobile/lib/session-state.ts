@@ -78,8 +78,12 @@ export function createSessionState(ports: Ports, initialVisibility: Visibility =
         ...(next !== 'active' && snapshot.status === 'signedIn' ? { status: 'locked' as const } : {}) });
     },
     blur() {
-      if (snapshot.unlocking) generation += 1; // the notification shade must invalidate a pending prompt too
-      update({ unlocking: false, ...(snapshot.status === 'signedIn' ? { status: 'locked' as const } : {}) });
+      // While an unlock is pending, Android's own BiometricPrompt takes window focus: that blur is the prompt itself (the
+      // Android counterpart of iOS's transient 'inactive'), so it must not cancel the unlock it belongs to, or every
+      // unlock started from a focused app is discarded. Leaving the app during the prompt still cancels it through
+      // setVisibility('background'); a blur while signed in (notification shade) still locks.
+      if (snapshot.unlocking) return;
+      if (snapshot.status === 'signedIn') update({ status: 'locked' });
     },
     dispose() { generation += 1; listeners.clear(); },
   };
