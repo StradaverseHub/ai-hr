@@ -191,6 +191,88 @@ over five runs), so the bound sat inside a shared runner's noise and failed once
 application's prepared reads force generic plans, so "forced generic meets the same bound as auto against the previous
 body" is the guarantee that matters in production. The generic/auto ratio is still logged.
 
+### Amendment, 16 December 2026: Part 1.2's memo is keyed on the organisation source epoch (migration 9620)
+
+Part 1 item 2 keyed the administration-scope memo on "the access-write generation". A source check before building
+(16 December 2026) found that the only Access generation, `app.access_profile_write_generation` (0579), is moved only by
+writes to `access_configuration` and four ESS profile settings. No company, mapping or run write moves it. A memo keyed
+on it would deny a company created under an administered parent, and allow a company moved out of the subtree, until
+the transaction ended. Moving it from tree writes would take the tenant's access-configuration advisory lock and a row
+lock on every company write. The build coordinator chose instead (16 December 2026; not a new transaction-local
+counter, not the Access generation):
+
+- **Key.** The memo is keyed on the tenant, the session's full claims (user, roles, grants, agent principal),
+  `company_organisation_source_epoch.revision` and the transaction's `now()`. The revision is read by primary key on
+  every call. The tree the memo copies is the one `app.company_org_descendant_for_tenant` walks: `company` parents,
+  overridden by the latest mapping row of a published run effective today.
+- **Every tree write moves the revision.** It is per tenant. 2126 already moves it on every company insert, update and
+  delete (row trigger), and on 2126 and 8630 publications. 9620 adds row triggers:
+  - on `company_organisation_mapping`, for writes into a published run or a missing one (prepared runs' mapping rows
+    stay out, so preparation and publication freshness are unchanged);
+  - on `company_organisation_run`, for a run that is or becomes published, when its state, effective date, publication
+    time, id or tenant changes;
+  - a revision bump for every tenant on TRUNCATE.
+
+  That covers 8230's Business Unit decision, which published a run and inserted its mapping without a bump.
+- **Visible behaviour change (recorded for the release note).** A Business Unit confirm (8230) now makes a waiting
+  Group structure preview stale. The checker's decision then marks the run stale, and its page shows "Stale — prepare
+  a new preview" with the reason "The population, mapping or source changed. Prepare a fresh preview." A preview
+  prepared again is fresh.
+  - Nothing is blocked and nothing raises an error. The only reader of the revision is `app.company_org_run_fresh`,
+    and only the Group structure run workflow calls it (decide, process, 8630's publication start). Each marks its own
+    run stale and returns.
+  - Imports and payroll only move the revision; they never read it.
+  - Before 9620, the 2126 triggers already moved the same revision on every write to company, role, user, employment,
+    assignment, person and Business Unit rows. A confirm joins those writes.
+  - No application user can reach this today. 8450 took the Business Unit commands away from the application, and
+    before that 8230 had taken the run functions away. So the two flows never meet outside an owner's hand-run SQL.
+  - Pinned in `test/group-structure-restore-bdaae643-db.test.ts`.
+- **No new lock class.** The new bumps take the epoch row lock that `app.company_org_source_changed` takes, in the
+  same advisory-then-epoch order.
+- **Inside a writing statement nothing is served.** Statement-level BEFORE/AFTER triggers on the three tables hold a
+  depth counter in a transaction-local setting. While a write statement runs (its own row triggers and policy checks
+  included), the functions walk the tree. A savepoint rolled back reverts the tree, the revision and the memo setting
+  together.
+- **Serving conditions.** The memo serves only when all of these hold:
+  - the step is `precomputed`;
+  - the tenant compared clean within two days;
+  - a user is present;
+  - no tree write is running.
+
+  Otherwise each function runs the previous body's walk. A memo the session wrote itself under another key is
+  replaced, never read. Forging one under the right key needs the claims the session already asserts through
+  `app.grants`.
+- **Tests.** `test/access-admin-scope-fast-path.test.ts` covers:
+  - a company move by a second connection, under READ COMMITTED and REPEATABLE READ;
+  - a savepoint rollback;
+  - 8230's two writes;
+  - a grant given and claimed in one transaction;
+  - a restructure published for tomorrow, then today;
+  - as negative controls, the move and the Business Unit writes with their bumps taken back. The memo then answers
+    stale.
+
+Per call, µs, test fixture (70 companies), PostgreSQL 16, local; best of five. "Cached" is a loop calling the function
+(the function keeps its plans). "Re-planned" calls it through a SQL function whose executor is rebuilt on every call,
+as under the SQL callers. Each memo was built inside the measurement:
+
+| Persona | Previous body (cached / re-planned) | 9620, step off | 9620, served | Memo rebuilt per call (negative control) |
+|---|---|---|---|---|
+| Company administrator (A1, 8 companies) | 35 / 69 | 35 / 45 | 16 / 19 | 92 / 109 |
+| Two-company administrator | 60 / 99 | 64 / 78 | 26 / 29 | 200 / 200 |
+| Leaf administrator | 45 / 70 | 44 / 46 | 17 / 19 | 104 / 105 |
+| Group administrator | 4 / 28 | 4 / 6 | 4 / 5 | 4 / 6 |
+| Employee | 4 / 28 | 4 / 6 | 4 / 6 | 4 / 5 |
+
+Forced generic plans measure the same within 1 µs. On a reader that calls `app.is_admin_for` once per row over 1,000
+employments joined to their people (`POLICY_TIMING_9620`):
+
+- A1 administrator: 96 ms (25,421 buffers) before, 42 ms (13,845) served.
+- Two-company administrator: 163 ms → 61 ms.
+- Group administrator: unchanged, 6 ms.
+
+The test bounds the new bodies at 1.15 times the previous body with the step off and 0.6 times served, with a
+memo rebuilt per call as the negative control. Staging measurements per tenant follow the release.
+
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
 
 The `label_selection_guard` trigger (3400) on `person`, `person_emergency_contact`, `employee_dependent` and

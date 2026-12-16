@@ -1,0 +1,747 @@
+/** Access-primitive sweep Part 1.2 (migration 9620, docs/adr/2026-12-14-access-primitive-sweep.md, amended 16 December
+ * 2026): app.is_admin_for, app.can_admin_payroll_for and app.has_role_for answer the company-tree question from a
+ * per-transaction memo when the 7460 step 'admin_scope_memo' serves the session, and walk the tree as before otherwise;
+ * app.can_admin_perfcomp_for and app.admin_company_ids are unchanged and call them.
+ *
+ * On the 7210 fixture (test/access-effective-company-fixture.ts: 70 companies in a three-level tree, another tenant,
+ * administrators of every grant shape), with fictional additions (a manager, a company-scoped manager, a payroll
+ * partner, a performance partner, a two-company administrator, an agent principal, a session with no user, the other
+ * tenant's administrator):
+ *  - pins: the previous bodies byte for byte (the _legacy copies), the installed bodies assembled from the reviewed
+ *    _fast sources (the memo block's md5 pinned), every attribute and grant callers and the planner see, the
+ *    invalidation triggers, the generic comparison's hand-off, and an unchanged caller plan;
+ *  - equivalence: every actor's answer from all five functions (has_role_for for every role) on every company, no
+ *    company, an unknown id and the other tenant's company is identical with the step 'legacy' and 'precomputed',
+ *    after a committed company move and a published restructure (effective tomorrow, then today);
+ *  - invalidation inside one transaction: a company move, a grant change, a savepoint rolled back, the two writes a
+ *    Business Unit decision (8230) makes, a write from a second connection committed mid-transaction (READ COMMITTED
+ *    and REPEATABLE READ), and inside the writing statement; with the epoch bump suppressed as the negative control
+ *    (the memo then answers stale);
+ *  - serving conditions; injection through the setting (a memo with another key, malformed claims, other claims,
+ *    another tenant); what the memo discloses;
+ *  - the comparison: counts against an independent expectation, the nightly check reaches it, a wrong fast side is
+ *    found, distrusts the tenant (which then walks the tree), and the re-trust refuses until it is fixed;
+ *  - cost: per call from a loop and from a caller re-planned per row (a SQL function, as most of the 394 callers are),
+ *    the new bodies with the step off and served bounded against the previous bodies, with generic plans, and a
+ *    memo rebuilt on every call as the negative control; and the access-rule timing (policy-rewrite-evidence.json):
+ *    a reader calling app.is_admin_for once per row over the fixture's 1,000 employments joined to their people,
+ *    EXPLAIN ANALYZE, POLICY_TIMING_9620. Fictional data only. */
+import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import {createHash,randomUUID} from 'node:crypto';
+import postgres from 'postgres';
+import {sql} from 'drizzle-orm';
+import {withTenant,type SessionContext} from '../db/client';
+import * as s from '../db/schema';
+import {payrollReadAccessCheck,payrollReadAccessExitCode} from '../core/payroll-read-access-check';
+import {adminCtx,owner} from './harness';
+import {a1,actors,approverId,b,beta,betaChild,buildFixture,day,leaf,level1,level2,other,root,teardownFixture} from './access-effective-company-fixture';
+
+const STEP='admin_scope_memo';
+const PREVIOUS={
+ 'app.is_admin_for(uuid)':'8a83ceba9a9ccfcc503bf3591a38d6ef',
+ 'app.can_admin_payroll_for(uuid)':'fc01a7300d64de6a324c63d973b98fd5',
+ 'app.has_role_for(text,uuid)':'e8a6315d53cf3e89b21852823e1d3589',
+};
+const UNCHANGED={'app.can_admin_perfcomp_for(uuid)':'57f094709f0279dfb4c21c4002d064c1','app.admin_company_ids()':'721d53202139c58af14d02b22b62d66f'};
+/** The reviewed memo block (app.admin_scope_descendant_fast) and the three fast bodies, as 9620 pins them. */
+const FAST={
+ 'app.admin_scope_descendant_fast(uuid,uuid)':'04ee27f2ec3eefa48ebf485b318581f3',
+ 'app.is_admin_for_fast(uuid)':'3336b76663e2b939da58806a5ff6d0c1',
+ 'app.can_admin_payroll_for_fast(uuid)':'dd549b8d9c569d459ea2e2daf50da32c',
+ 'app.has_role_for_fast(text,uuid)':'4bc131e1b2db7271fb35d7f06cd2c742',
+};
+const HEAD='\nDECLARE k text;memo text;r bigint;\nBEGIN\n SELECT e.revision INTO r FROM public.company_organisation_source_epoch e WHERE e.tenant_id=app.current_tenant_id();\n';
+const TAIL=' RETURN app.is_company_descendant(p_child,p_ancestor);\nEND\n';
+const SERVES=` IF coalesce(current_setting('app.user_id',true),'')<>'' AND coalesce(current_setting('app.admin_scope_tree_writes',true),'') IN ('','0') THEN
+  SELECT true,(SELECT e.revision FROM public.company_organisation_source_epoch e WHERE e.tenant_id=x.tenant_id) INTO serve,r
+   FROM public.payroll_read_access_tenant x JOIN public.payroll_read_access_control c ON c.step=x.step AND c.mode='precomputed'
+   WHERE x.tenant_id=app.current_tenant_id() AND x.step='admin_scope_memo' AND x.trusted AND x.last_compared_at>now()-interval '2 days';
+  IF serve THEN
+`;
+const md5=(t:string)=>createHash('md5').update(t).digest('hex');
+const UNKNOWN=randomUUID();
+const MAIN=['app.is_admin_for(uuid)','app.can_admin_payroll_for(uuid)','app.has_role_for(text,uuid)','app.admin_scope_descendant(uuid,uuid)'] as const;
+const installedDefs:Record<string,string>={};
+
+let targets:(string|null)[]=[];
+let allB:string[]=[];
+let roles:string[]=[];
+let second:postgres.Sql;
+const pgArray=(ids:(string|null)[])=>`{${ids.map(x=>x??'NULL').join(',')}}`;
+const bit=(x:boolean|null)=>x===null?'n':x?'1':'0';
+const subtree=(top:string)=>[top,...level2.filter((_,i)=>level1[i%9]===top)];
+async function setStep(mode:'legacy'|'shadow'|'precomputed'){await owner.client`select app.payroll_read_access_set_mode(${STEP},${mode})`;}
+/** The tenant's trust row for the step, as a comparison leaves it (null: never compared). */
+async function stepTrust(trusted:boolean|null,comparedDaysAgo=0,tenant=b.tenantId){
+ if(trusted===null)await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;
+ else await owner.client`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at) values(${tenant}::uuid,${STEP},${trusted},now()-make_interval(days=>${comparedDaysAgo}))
+  on conflict(tenant_id,step) do update set trusted=excluded.trusted,last_compared_at=excluded.last_compared_at`;
+}
+const settle=async<T>(fn:()=>Promise<T>):Promise<T|string>=>{try{return await fn();}catch(e){return `error ${(e as {code?:string}).code??(e as Error).name}`;}};
+type Tx=postgres.TransactionSql;
+/** The session settings withTenant writes for a context (the claims the functions read). */
+async function claims(tx:Tx,ctx:SessionContext){
+ await tx`select set_config('app.tenant_id',${ctx.tenantId},true),set_config('app.user_id',${ctx.userId??''},true),set_config('app.roles',${(ctx.roles??[]).join(',')},true),
+  set_config('app.grants',${JSON.stringify(ctx.grants??[])},true),set_config('app.agent_principal_id',${ctx.agent?.principalId??''},true),set_config('jit','off',true)`;
+}
+/** Run work in a transaction that is always rolled back. */
+async function rolledBack<T>(work:(tx:Tx)=>Promise<T>):Promise<T>{
+ let out:T|undefined;
+ await owner.client.begin(async tx=>{out=await work(tx);throw new RollBack();}).catch((e:unknown)=>{if(!(e instanceof RollBack))throw e;});
+ return out as T;
+}
+class RollBack extends Error{}
+/** The companies of the tenant the session administers, as the application role (the installed body: served when the
+ * step serves) and as the owner through the previous body, in the same transaction. */
+async function adminSets(tx:Tx){
+ await tx`set local role ai_hr_app`;
+ const[app]=await tx<{ids:string[]}[]>`select coalesce(array_agg(c.id::text order by c.id),'{}') as ids from unnest(${allB}::uuid[]) c(id) where app.is_admin_for(c.id)`;
+ await tx`reset role`;
+ const[legacy]=await tx<{ids:string[]}[]>`select coalesce(array_agg(c.id::text order by c.id),'{}') as ids from unnest(${allB}::uuid[]) c(id) where app.is_admin_for_legacy(c.id)`;
+ const[m]=await tx<{memo:string}[]>`select coalesce(current_setting('app.admin_scope_memo',true),'') as memo`;
+ return{app:app.ids,legacy:legacy.ids,memo:m.memo};
+}
+const revision=async(tx:Tx|postgres.Sql=owner.client)=>Number((await tx<{r:string|null}[]>`select (select revision::text from company_organisation_source_epoch where tenant_id=${b.tenantId}::uuid) as r`)[0].r??0);
+const sorted=(ids:string[])=>[...ids].sort();
+
+/** One actor's answers from all five functions, in one transaction, as the application role. */
+async function answers(ctx:SessionContext){
+ return settle(()=>withTenant(ctx,async tx=>{
+  const rows=await tx.execute<{a:boolean|null;p:boolean|null;c:boolean|null}>(sql`select app.is_admin_for(t.id) as a,app.can_admin_payroll_for(t.id) as p,app.can_admin_perfcomp_for(t.id) as c
+   from unnest(${pgArray(targets)}::uuid[]) with ordinality t(id,n) order by t.n`);
+  const byRole=await tx.execute<{role:string|null;v:string}>(sql`select r.role,string_agg(case app.has_role_for(r.role,t.id) when true then '1' when false then '0' else 'n' end,'' order by t.n) as v
+   from unnest(${pgArray(roles)}::text[]) with ordinality r(role,k) cross join unnest(${pgArray(targets)}::uuid[]) with ordinality t(id,n) group by r.role,r.k order by r.k`);
+  const[ids]=await tx.execute<{ids:string[]}>(sql`select app.admin_company_ids()::text[] as ids`);
+  const[m]=await tx.execute<{memo:string}>(sql`select coalesce(current_setting('app.admin_scope_memo',true),'') as memo`);
+  return{admin:rows.map(r=>bit(r.a)).join(''),payroll:rows.map(r=>bit(r.p)).join(''),perfcomp:rows.map(r=>bit(r.c)).join(''),
+   roles:Object.fromEntries(byRole.map(r=>[r.role??'(none)',r.v])),ids:ids.ids,memo:m.memo!==''};
+ }));
+}
+type Answers=Awaited<ReturnType<typeof answers>>;
+const count=(o:Answers,k:'admin'|'payroll'|'perfcomp'='admin')=>typeof o==='string'?-1:[...o[k].slice(0,allB.length)].filter(c=>c==='1').length;
+async function observeAll(){
+ const out:Record<string,Answers>={};
+ for(const[label,ctx]of Object.entries(actors))out[label]=await answers(ctx);
+ return out;
+}
+/** Step 'legacy', then served (the tenant compared clean): identical answers for every actor, and the memo really
+ * built for a company administrator (not vacuous). The memo flag is not part of the answers compared. */
+async function expectEquivalent(phase:string){
+ await setStep('legacy');
+ const before=await observeAll();
+ await stepTrust(true);
+ await setStep('precomputed');
+ const after=await observeAll();
+ await setStep('legacy');
+ const strip=(o:Answers)=>typeof o==='string'?o:{...o,memo:undefined};
+ for(const key of Object.keys(before))expect(strip(after[key]),`${phase} · ${key}`).toEqual(strip(before[key]));
+ for(const key of ['subtree administrator (A1)','two-company administrator','payroll partner (A1)']){
+  const a=after[key],p=before[key];
+  expect(typeof a!=='string'&&a.memo,`${phase} · ${key} served from the memo`).toBe(true);
+  expect(typeof p!=='string'&&p.memo,`${phase} · ${key} walks with the step legacy`).toBe(false);
+ }
+ const noUser=after['session with no user'];
+ expect(typeof noUser!=='string'&&noUser.memo,`${phase} · a session without a user is never served`).toBe(false);
+ return before;
+}
+type Comparison={step:string;users:number;claimSets:number;evaluations:number;valuesDiffer:number;raisesDiffer:number;trusted:boolean};
+async function compare(){
+ const[row]=await owner.client<{r:Comparison}[]>`select app.payroll_read_access_compare(${STEP},${b.tenantId}::uuid) as r`;
+ return row.r;
+}
+async function retrust(){
+ const[row]=await owner.client<{r:Comparison}[]>`select app.payroll_read_access_retrust(${STEP},${b.tenantId}::uuid) as r`;
+ return row.r;
+}
+async function defs(){
+ const rows=await owner.client<{sig:string;def:string}[]>`select p.oid::regprocedure::text as sig,pg_get_functiondef(p.oid) as def from pg_proc p
+  where p.oid in ('app.is_admin_for(uuid)'::regprocedure,'app.can_admin_payroll_for(uuid)'::regprocedure,'app.has_role_for(text,uuid)'::regprocedure,
+   'app.admin_scope_descendant(uuid,uuid)'::regprocedure,'app.is_admin_for_fast(uuid)'::regprocedure)`;
+ return Object.fromEntries(rows.map(r=>[r.sig,r.def]));
+}
+
+beforeAll(async()=>{
+ await buildFixture();
+ Object.assign(installedDefs,await defs());
+ allB=(await owner.client<{id:string}[]>`select id::text as id from company where tenant_id=${b.tenantId}::uuid order by id`).map(r=>r.id);
+ targets=[...allB,other.companyId,null,UNKNOWN];
+ roles=[...(await owner.client<{r:string}[]>`select unnest(enum_range(null::role))::text as r`).map(r=>r.r),null as unknown as string];
+ const roleUser=async(assignments:{role:string;companyId:string|null}[])=>{
+  const[u]=await owner.db.insert(s.appUser).values({tenantId:b.tenantId,workosUserId:`fixture_${randomUUID()}`}).returning({id:s.appUser.id});
+  for(const a of assignments)await owner.client`insert into role_assignment(tenant_id,app_user_id,role,company_id) values(${b.tenantId}::uuid,${u.id}::uuid,${a.role}::role,${a.companyId}::uuid)`;
+  return{...adminCtx(b),userId:u.id,roles:[...new Set(assignments.map(a=>a.role))],grants:assignments} as SessionContext;
+ };
+ actors['manager']=await roleUser([{role:'manager',companyId:null}]);
+ actors['company manager (A1)']=await roleUser([{role:'manager',companyId:a1}]);
+ actors['payroll partner (A1)']=await roleUser([{role:'payroll_partner',companyId:a1}]);
+ actors['performance partner (Beta)']=await roleUser([{role:'performance_comp_partner',companyId:beta}]);
+ actors['two-company administrator']=await roleUser([{role:'hr_admin',companyId:level1[1]},{role:'hr_admin',companyId:betaChild}]);
+ await owner.client`insert into app.ai_agent_principal(tenant_id) values(${b.tenantId}::uuid) on conflict(tenant_id) do nothing`;
+ const[agent]=await owner.client<{id:string}[]>`select id::text as id from app.ai_agent_principal where tenant_id=${b.tenantId}::uuid`;
+ actors['agent principal']={tenantId:b.tenantId,roles:[],grants:[],entitlements:adminCtx(b).entitlements,agent:{principalId:agent.id,enablements:[]}} as SessionContext;
+ actors['session with no user']={...adminCtx(b),userId:undefined,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:a1}]} as SessionContext;
+ actors['other tenant administrator']={...adminCtx(other),roles:['hr_admin'],grants:[{role:'hr_admin',companyId:other.companyId}]} as SessionContext;
+ second=postgres(process.env.TEST_MIGRATION_DATABASE_URL!,{max:1,onnotice:()=>{}});
+},600_000);
+afterAll(async()=>{try{
+ await setStep('legacy');await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;
+ // The comparison test replaces a fast body and restores it; restore every installed body here too if a failure left
+ // another in place.
+ const now=await defs();
+ for(const[sig,def]of Object.entries(installedDefs))if(now[sig]!==def)await owner.client.unsafe(def).simple();
+ await second?.end();
+}finally{await teardownFixture();}});
+
+describe('administration-scope fast path (9620)',()=>{
+ it('installs inert, keeps every attribute callers and the planner see, and assembles the bodies from the reviewed sources',async()=>{
+  const[step]=await owner.client<{mode:string}[]>`select mode from payroll_read_access_control where step=${STEP}`;
+  expect(step.mode).toBe('legacy');
+  const fns=await owner.client<{sig:string;src:string;secdef:boolean;vol:string;cost:number;rows:number;par:string;lang:string;config:string[]|null;strict:boolean;leak:boolean;app:boolean;pub:boolean;owner:string}[]>`
+   select p.oid::regprocedure::text as sig,p.prosrc as src,p.prosecdef as secdef,p.provolatile::text as vol,p.procost::float8 as cost,p.prorows::float8 as rows,p.proparallel::text as par,
+    l.lanname as lang,p.proconfig as config,p.proisstrict as strict,p.proleakproof as leak,has_function_privilege('ai_hr_app',p.oid,'execute') as app,
+    exists(select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a where a.grantee=0 and a.privilege_type='EXECUTE') as pub,pg_get_userbyid(p.proowner) as owner
+   from pg_proc p join pg_language l on l.oid=p.prolang join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='app' and (p.proname in ('is_admin_for','can_admin_payroll_for','has_role_for','can_admin_perfcomp_for','admin_company_ids','payroll_read_access_compare','is_company_descendant')
+    or p.proname like 'admin\\_scope\\_%' or p.proname ~ '^(is_admin_for|can_admin_payroll_for|has_role_for)_(legacy|fast)$') order by 1`;
+  const by=Object.fromEntries(fns.map(f=>[f.sig,f]));
+  const sp=['search_path=pg_catalog, public, pg_temp'];
+  // What callers and the planner see is unchanged: the two invokers stay invokers without settings, has_role_for a
+  // definer with its search_path, all STABLE, COST 100, unsafe, not strict, not leakproof, the same owner and grants.
+  const shape=(f:typeof fns[number])=>({secdef:f.secdef,vol:f.vol,cost:f.cost,par:f.par,lang:f.lang,config:f.config,strict:f.strict,leak:f.leak,app:f.app,pub:f.pub,owner:f.owner});
+  const o=by['app.is_admin_for(uuid)'].owner;
+  expect(shape(by['app.is_admin_for(uuid)'])).toEqual({secdef:false,vol:'s',cost:100,par:'u',lang:'plpgsql',config:null,strict:false,leak:false,app:true,pub:true,owner:o});
+  expect(shape(by['app.can_admin_payroll_for(uuid)'])).toEqual({secdef:false,vol:'s',cost:100,par:'u',lang:'plpgsql',config:null,strict:false,leak:false,app:true,pub:true,owner:o});
+  expect(shape(by['app.has_role_for(text,uuid)'])).toEqual({secdef:true,vol:'s',cost:100,par:'u',lang:'plpgsql',config:sp,strict:false,leak:false,app:true,pub:true,owner:o});
+  // The served path is executable as app.is_company_descendant is (the invokers call it as their caller).
+  expect(shape(by['app.admin_scope_descendant(uuid,uuid)'])).toEqual({...shape(by['app.is_company_descendant(uuid,uuid)']),lang:'plpgsql',app:true,pub:true});
+  // Unchanged, byte for byte.
+  for(const[sig,body]of Object.entries(UNCHANGED))expect(md5(by[sig].src),sig).toBe(body);
+  // The previous bodies, byte for byte, with the attributes of the functions they come from; owner only.
+  for(const[sig,body]of Object.entries(PREVIOUS)){
+   const copy=by[sig.replace('(','_legacy(')];
+   expect(md5(copy.src),sig).toBe(body);
+   expect({...shape(copy),lang:copy.lang},sig).toEqual({...shape(by[sig]),lang:'sql',app:false,pub:false});
+  }
+  for(const sig of ['app.is_admin_for_fast(uuid)','app.can_admin_payroll_for_fast(uuid)','app.has_role_for_fast(text,uuid)','app.admin_scope_descendant_fast(uuid,uuid)',
+   'app.admin_scope_compare(uuid)','app.admin_scope_tree_write_begin()','app.admin_scope_tree_write_end()','app.admin_scope_mapping_epoch()','app.admin_scope_run_epoch()','app.admin_scope_tree_truncated()'])
+   expect({app:by[sig].app,pub:by[sig].pub},sig).toEqual({app:false,pub:false});
+  // The reviewed sources (md5-pinned by the migration and here), and the installed bodies made of exactly them.
+  for(const[sig,body]of Object.entries(FAST))expect(md5(by[sig].src),sig).toBe(body);
+  for(const sig of ['app.is_admin_for(uuid)','app.can_admin_payroll_for(uuid)','app.has_role_for(text,uuid)'])
+   expect(by[sig].src,sig).toBe(by[sig.replace('(','_fast(')].src.replace('app.admin_scope_descendant_fast(','app.admin_scope_descendant('));
+  const fast=by['app.admin_scope_descendant_fast(uuid,uuid)'].src;
+  expect(fast.startsWith(HEAD)&&fast.endsWith(TAIL)).toBe(true);
+  const block=fast.slice(HEAD.length,fast.length-TAIL.length);
+  expect(by['app.admin_scope_descendant(uuid,uuid)'].src).toBe(`\nDECLARE k text;memo text;r bigint;serve boolean;\nBEGIN\n${SERVES}${block}  END IF;\n END IF;\n${TAIL}`);
+  // The generic comparison hands this step to its own, in one line right after BEGIN, and is otherwise 9170's.
+  const generic=by['app.payroll_read_access_compare(text,uuid)'];
+  const hand=" IF p_step='admin_scope_memo' THEN RETURN app.admin_scope_compare(p_tenant); END IF;\n";
+  const at=generic.src.indexOf('\nBEGIN\n')+7;
+  expect(generic.src.slice(at,at+hand.length)).toBe(hand);
+  expect(md5(generic.src.slice(0,at)+generic.src.slice(at+hand.length))).toBe('27504dac65549dbd91c0e9e8aaeee514');
+  // The invalidation triggers, enabled, with their timing, level and events (tgtype bits: 1 row, 2 before, 4 insert,
+  // 8 delete, 16 update, 32 truncate).
+  const triggers=await owner.client<{t:string;name:string;type:number;fn:string;when:boolean}[]>`select t.tgrelid::regclass::text as t,t.tgname as name,t.tgtype::int as type,t.tgfoid::regproc::text as fn,t.tgqual is not null as when
+   from pg_trigger t where not t.tgisinternal and t.tgenabled in ('O','A') and t.tgname like 'admin\\_scope\\_%' order by 1,2`;
+  const statement=(tbl:string)=>[{t:tbl,name:'admin_scope_tree_truncated',type:32,fn:'app.admin_scope_tree_truncated',when:false},
+   {t:tbl,name:'admin_scope_tree_write_begin',type:2|4|8|16|32,fn:'app.admin_scope_tree_write_begin',when:false},
+   {t:tbl,name:'admin_scope_tree_write_end',type:4|8|16|32,fn:'app.admin_scope_tree_write_end',when:false}];
+  expect(triggers).toEqual([...statement('company'),
+   {t:'company_organisation_mapping',name:'admin_scope_mapping_epoch',type:1|4|8|16,fn:'app.admin_scope_mapping_epoch',when:false},...statement('company_organisation_mapping'),
+   {t:'company_organisation_run',name:'admin_scope_run_epoch_delete',type:1|8,fn:'app.admin_scope_run_epoch',when:true},
+   {t:'company_organisation_run',name:'admin_scope_run_epoch_insert',type:1|4,fn:'app.admin_scope_run_epoch',when:true},
+   {t:'company_organisation_run',name:'admin_scope_run_epoch_update',type:1|16,fn:'app.admin_scope_run_epoch',when:true},...statement('company_organisation_run')]);
+  // A caller's plan and estimates are the same in every mode: each function stays one opaque call per row.
+  const plan=async()=>(await withTenant(actors['subtree administrator (A1)'],tx=>tx.execute<{'QUERY PLAN':string}>(sql`explain (verbose) select c.id from company c
+   where app.is_admin_for(c.id) or app.can_admin_payroll_for(c.id) or app.has_role_for('manager',c.id) or app.can_admin_perfcomp_for(c.id)`))).map(r=>r['QUERY PLAN']).join('\n');
+  await stepTrust(true);
+  const plans:string[]=[];
+  try{for(const mode of ['legacy','shadow','precomputed'] as const){await setStep(mode);plans.push(await plan());}}finally{await setStep('legacy');await stepTrust(null);}
+  expect(plans[0]).toMatch(/Filter: \(app\.is_admin_for\(c\.id\) OR app\.can_admin_payroll_for\(c\.id\) OR app\.has_role_for\('manager'::text, c\.id\) OR app\.is_admin_for\(c\.id\) OR app\.has_role_for\('performance_comp_partner'::text, c\.id\)\)/);
+  expect(new Set(plans).size).toBe(1);
+ },600_000);
+
+
+ it('answers identically for every actor, function, role and company, after a company move and across a published restructure',async()=>{
+  const seen=await expectEquivalent('fixture');
+  // Not vacuous, against independent expectations (the functions read the claims, not the account state).
+  const a1n=subtree(a1).length,betaN=subtree(beta).length,a2n=subtree(level1[1]).length;
+  expect([a1n,betaN,a2n]).toEqual([8,7,8]);
+  for(const label of ['group administrator','super administrator','claim wider than grant','login-blocked administrator','archived administrator','holder of both roles, claiming both'])
+   expect(count(seen[label]),label).toBe(70);
+  expect(count(seen['subtree administrator (A1)'])).toBe(a1n);
+  expect(count(seen['claim narrower than grant'])).toBe(a1n);
+  expect(count(seen['holder of both roles, claiming A1 hr only'])).toBe(a1n);
+  expect(count(seen['leaf administrator'])).toBe(1);
+  expect(count(seen['second-tree administrator (Beta)'])).toBe(betaN);
+  expect(count(seen['two-company administrator'])).toBe(a2n+1);
+  expect([count(seen['payroll partner (A1)']),count(seen['payroll partner (A1)'],'payroll')]).toEqual([0,a1n]);
+  expect([count(seen['performance partner (Beta)']),count(seen['performance partner (Beta)'],'perfcomp')]).toEqual([0,betaN]);
+  for(const none of ['employee','manager','company manager (A1)','agent principal'])expect(count(seen[none]),none).toBe(0);
+  // The functions read the claims, so a session without a user answers for its claimed A1 subtree (walked: never served).
+  expect(count(seen['session with no user'])).toBe(a1n);
+  const mgr=seen['company manager (A1)'];
+  expect(typeof mgr!=='string'&&[...mgr.roles.manager.slice(0,allB.length)].filter(c=>c==='1').length).toBe(a1n);
+  // admin_company_ids is the tenant's administered companies, in order.
+  const ids=(label:string)=>{const o=seen[label];return typeof o==='string'?o:o.ids;};
+  expect(ids('subtree administrator (A1)')).toEqual(sorted(subtree(a1)));
+  expect(ids('group administrator')).toEqual(allB);
+  expect(ids('employee')).toEqual([]);
+  // Company-scoped sessions answer false for the other tenant's company, no company and an unknown id.
+  for(const label of ['subtree administrator (A1)','leaf administrator','two-company administrator','payroll partner (A1)']){
+   const o=seen[label];
+   expect(typeof o!=='string'&&o.admin.slice(allB.length)+o.payroll.slice(allB.length),label).toMatch(/^0{6}$/);
+  }
+  // The other tenant's administrator answers for its own company only.
+  const foreign=seen['other tenant administrator'];
+  expect(typeof foreign!=='string'&&foreign.admin).toMatch(/^0{70}100$/);
+
+  // A committed move: the leaf under Beta.
+  await owner.client`update company set parent_company_id=${beta}::uuid where id=${leaf}::uuid`;
+  try{
+   const moved=await expectEquivalent('leaf moved under Beta');
+   expect(count(moved['subtree administrator (A1)'])).toBe(a1n-1);
+   expect(count(moved['second-tree administrator (Beta)'])).toBe(betaN+1);
+  }finally{await owner.client`update company set parent_company_id=${a1}::uuid where id=${leaf}::uuid`;}
+
+  // A restructure published for tomorrow (A1 under Beta in the mapping) changes nothing today; effective today, it
+  // moves A1's subtree. Each write bumps the tenant's epoch (the new run and mapping triggers).
+  const r0=await revision();
+  const[run]=await owner.client<{id:string}[]>`insert into company_organisation_run(tenant_id,kind,effective_on,state,company_ids,authority_company_ids,mapping,source_epoch,digest,requested_by,published_at)
+   values(${b.tenantId}::uuid,'restructure',${day(1)}::date,'published',${`{${a1}}`}::uuid[],${`{${a1}}`}::uuid[],'{}'::jsonb,0,'fictional-restructure-9620',${b.adminUserId}::uuid,now()) returning id`;
+  const r1=await revision();
+  await owner.client`insert into company_organisation_mapping(run_id,tenant_id,company_id,parent_company_id) values(${run.id}::uuid,${b.tenantId}::uuid,${a1}::uuid,${beta}::uuid)`;
+  const r2=await revision();
+  expect([r1-r0,r2-r1]).toEqual([1,1]);
+  try{
+   const tomorrow=await expectEquivalent('restructure published, effective tomorrow');
+   expect(count(tomorrow['second-tree administrator (Beta)'])).toBe(betaN);
+   await owner.client`update company_organisation_run set effective_on=${day(0)}::date where id=${run.id}::uuid`;
+   expect(await revision()).toBe(r2+1);
+   const today=await expectEquivalent('restructure effective today');
+   expect(count(today['second-tree administrator (Beta)'])).toBe(betaN+a1n);
+   expect(count(today['subtree administrator (A1)'])).toBe(a1n);
+  }finally{
+   await owner.client`delete from company_organisation_mapping where run_id=${run.id}::uuid`;
+   await owner.client`delete from company_organisation_run where id=${run.id}::uuid`;
+  }
+  expect(await revision()).toBe(r2+3);
+ },900_000);
+
+
+ it('sees every tree and grant write of the same transaction, keeps nothing across a rolled-back savepoint, and answers stale only when the epoch bump is suppressed (negative control)',async()=>{
+  await stepTrust(true);await setStep('precomputed');
+  const sub=actors['subtree administrator (A1)'];
+  const a1Set=sorted(subtree(a1)),movedSet=sorted(subtree(a1).filter(id=>id!==leaf));
+  try{
+   // A company move in the same transaction: the next statement sees it, as the previous walk does.
+   const move=await rolledBack(async tx=>{
+    await claims(tx,sub);
+    const first=await adminSets(tx);
+    await tx`update company set parent_company_id=${beta}::uuid where id=${leaf}::uuid`;
+    const next=await adminSets(tx);
+    return{first,next};
+   });
+   expect(move.first.memo).not.toBe('');
+   expect(move.first.app).toEqual(a1Set);expect(move.first.legacy).toEqual(a1Set);
+   expect(move.next.app).toEqual(movedSet);expect(move.next.legacy).toEqual(movedSet);
+   expect(move.next.memo.slice(0,33)).not.toBe(move.first.memo.slice(0,33));
+   // Negative control: the same move with its epoch bump taken back, the memo keeps the stale tree.
+   const unbump=(tx:Tx,n:number)=>tx`update company_organisation_source_epoch set revision=revision-${n} where tenant_id=${b.tenantId}::uuid`;
+   const stale=await rolledBack(async tx=>{
+    await claims(tx,sub);
+    const first=await adminSets(tx);
+    const r0=await revision(tx);
+    await tx`update company set parent_company_id=${beta}::uuid where id=${leaf}::uuid`;
+    await unbump(tx,(await revision(tx))-r0);
+    return{first,next:await adminSets(tx)};
+   });
+   expect(stale.next.legacy).toEqual(movedSet);
+   expect(stale.next.app).toEqual(a1Set);
+   expect(stale.next.memo).toBe(stale.first.memo);
+
+   // A savepoint rolled back: the tree, the epoch and the memo setting all return to the savepoint's state.
+   const saved=await rolledBack(async tx=>{
+    await claims(tx,sub);
+    const first=await adminSets(tx);
+    const inside=await tx.savepoint(async sp=>{
+     await sp`update company set parent_company_id=${beta}::uuid where id=${leaf}::uuid`;
+     const r=await adminSets(sp as unknown as Tx);
+     throw Object.assign(new RollBack(),{r});
+    }).catch((e:{r?:Awaited<ReturnType<typeof adminSets>>})=>{if(!e.r)throw e;return e.r;});
+    return{first,inside,after:await adminSets(tx)};
+   });
+   expect(saved.inside.app).toEqual(movedSet);
+   expect(saved.after.app).toEqual(a1Set);expect(saved.after.legacy).toEqual(a1Set);
+   expect(saved.after.memo).toBe(saved.first.memo);
+
+   // A grant given and claimed in the same transaction: the claims are in the key.
+   const granted=await rolledBack(async tx=>{
+    await claims(tx,sub);
+    const first=await adminSets(tx);
+    await tx`insert into role_assignment(tenant_id,app_user_id,role,company_id) values(${b.tenantId}::uuid,${sub.userId!}::uuid,'hr_admin',${level1[1]}::uuid)`;
+    await claims(tx,{...sub,grants:[...sub.grants!,{role:'hr_admin',companyId:level1[1]}]});
+    return{first,next:await adminSets(tx)};
+   });
+   expect(granted.next.app).toEqual(sorted([...a1Set,...subtree(level1[1])]));
+   expect(granted.next.legacy).toEqual(granted.next.app);
+
+   // The two writes a Business Unit decision makes (8230's decide_company_business_unit: its run to 'published', then
+   // its mapping row; 8450 retired the page, so they are issued here as it issued them). Each bumps the epoch, so a
+   // parent changed by them is seen by the next statement. With the two bumps taken back, the memo answers stale.
+   const businessUnit=async(suppress:boolean)=>rolledBack(async tx=>{
+    await claims(tx,sub);
+    const batch=randomUUID();
+    const[r]=await tx<{id:string}[]>`insert into company_organisation_run(tenant_id,kind,effective_on,state,company_ids,authority_company_ids,mapping,source_epoch,digest,requested_by,batch_id,company_id,request_reason)
+     values(${b.tenantId}::uuid,'business_unit',${day(0)}::date,'prepared',${`{${leaf}}`}::uuid[],${`{${leaf}}`}::uuid[],${JSON.stringify({[leaf]:{companyId:leaf}})}::jsonb,0,'fictional-bu-9620',${b.adminUserId}::uuid,${batch}::uuid,${leaf}::uuid,'Fictional Business Unit change') returning id`;
+    const prepared=await revision(tx);
+    const first=await adminSets(tx);
+    await tx`update company_organisation_run set state='published',checked_by=${approverId}::uuid,checked_at=now(),published_at=now(),reason='Fictional check',
+     mapping=${JSON.stringify({[leaf]:{companyId:leaf,parentCompanyId:beta}})}::jsonb where id=${r.id}::uuid`;
+    const published=await revision(tx);
+    await tx`insert into company_organisation_mapping(run_id,tenant_id,company_id,business_unit_id,parent_company_id,business_group_id,before_business_unit_id)
+     values(${r.id}::uuid,${b.tenantId}::uuid,${leaf}::uuid,null,${beta}::uuid,null,null)`;
+    const mapped=await revision(tx);
+    if(suppress)await unbump(tx,mapped-prepared);
+    return{first,next:await adminSets(tx),bumps:[published-prepared,mapped-published]};
+   });
+   const bu=await businessUnit(false);
+   expect(bu.bumps).toEqual([1,1]);
+   expect(bu.first.app).toEqual(a1Set);
+   expect(bu.next.legacy).toEqual(movedSet);expect(bu.next.app).toEqual(movedSet);
+   const buStale=await businessUnit(true);
+   expect(buStale.bumps).toEqual([1,1]);
+   expect(buStale.next.legacy).toEqual(movedSet);expect(buStale.next.app).toEqual(a1Set);
+
+   // Inside the writing statement the memo does not serve (the epoch moves only when its row triggers run): the
+   // statement-level depth is 1, nothing is memoised, and the answer is the walk's. After it, the depth is 0 again.
+   const during=await rolledBack(async tx=>{
+    await claims(tx,sub);
+    await tx`select set_config('app.admin_scope_memo','',true)`;
+    const[r]=await tx<{depth:string;admin:boolean;memo:string}[]>`update company set parent_company_id=${beta}::uuid where id=${leaf}::uuid
+     returning current_setting('app.admin_scope_tree_writes') as depth,app.is_admin_for(${leaf}::uuid) as admin,coalesce(current_setting('app.admin_scope_memo',true),'') as memo`;
+    const[after]=await tx<{depth:string}[]>`select current_setting('app.admin_scope_tree_writes') as depth`;
+    return{...r,after:after.depth,legacy:(await tx<{v:boolean}[]>`select app.is_admin_for_legacy(${leaf}::uuid) as v`)[0].v};
+   });
+   expect(during).toMatchObject({depth:'1',memo:'',after:'0'});
+   expect(during.admin).toBe(true);
+  }finally{await setStep('legacy');await stepTrust(null);}
+ },600_000);
+
+
+ it('sees a company move committed by another connection from the next statement (READ COMMITTED), and not under REPEATABLE READ, as the walk does',async()=>{
+  await stepTrust(true);await setStep('precomputed');
+  const sub=actors['subtree administrator (A1)'];
+  const a1Set=sorted(subtree(a1)),movedSet=sorted(subtree(a1).filter(id=>id!==leaf));
+  try{
+   for(const isolation of ['read committed','repeatable read'] as const){
+    const seen=await rolledBack(async tx=>{
+     await tx.unsafe(`set transaction isolation level ${isolation}`);
+     await claims(tx,sub);
+     const first=await adminSets(tx);
+     // Connection 2 moves the leaf and commits while connection 1's transaction is open.
+     await second`update company set parent_company_id=${beta}::uuid where id=${leaf}::uuid`;
+     try{return{first,next:await adminSets(tx)};}
+     finally{await second`update company set parent_company_id=${a1}::uuid where id=${leaf}::uuid`;}
+    });
+    expect(seen.first.app,isolation).toEqual(a1Set);
+    const expected=isolation==='read committed'?movedSet:a1Set;
+    expect(seen.next.legacy,isolation).toEqual(expected);
+    expect(seen.next.app,isolation).toEqual(expected);
+    expect(seen.next.memo,isolation).not.toBe('');
+   }
+  }finally{await setStep('legacy');await stepTrust(null);}
+ },600_000);
+
+
+ it('serves only when the step is precomputed, the tenant compared clean in the last two days, a user is present and no tree write is running',async()=>{
+  const leafAdmin=actors['leaf administrator'];
+  /** Whether a call builds the memo (the served path) in a fresh transaction, with optional extra settings. */
+  const served=async(extra:Record<string,string>={},ctx:SessionContext=leafAdmin)=>rolledBack(async tx=>{
+   await claims(tx,ctx);
+   for(const[k,v]of Object.entries(extra))await tx`select set_config(${k},${v},true)`;
+   await tx`set local role ai_hr_app`;
+   const[r]=await tx<{v:boolean;memo:string}[]>`select app.is_admin_for(${root}::uuid) as v,coalesce(current_setting('app.admin_scope_memo',true),'') as memo`;
+   expect(r.v).toBe(false);
+   return r.memo!=='';
+  });
+  await stepTrust(true);
+  const cases:[string,()=>Promise<unknown>,Record<string,string>,boolean][]=[
+   ['step legacy',()=>setStep('legacy'),{},false],
+   ['step shadow',()=>setStep('shadow'),{},false],
+   ['step precomputed',()=>setStep('precomputed'),{},true],
+   ['step untrusted for the tenant',()=>stepTrust(false),{},false],
+   ['step trusted again',()=>stepTrust(true),{},true],
+   ['last compared three days ago',()=>stepTrust(true,3),{},false],
+   ['tenant never compared',()=>stepTrust(null),{},false],
+   ['another tenant untrusted only',async()=>{await stepTrust(true);await stepTrust(false,0,other.tenantId);},{},true],
+   ['no user in the session',async()=>{},{'app.user_id':''},false],
+   ['a tree write running (depth 1)',async()=>{},{'app.admin_scope_tree_writes':'1'},false],
+   ['a depth the session wrote that is not a number',async()=>{},{'app.admin_scope_tree_writes':'x'},false],
+   ['depth 0',async()=>{},{'app.admin_scope_tree_writes':'0'},true],
+  ];
+  const seen:Record<string,boolean>={};
+  try{for(const[label,apply,extra]of cases){await apply();seen[label]=await served(extra);}}
+  finally{await owner.client`delete from payroll_read_access_tenant where step=${STEP}`;await setStep('legacy');}
+  expect(seen).toEqual(Object.fromEntries(cases.map(([l,,,v])=>[l,v])));
+ },600_000);
+
+
+ it('ignores a memo written under another key, answers malformed and unusual claims as before, and discloses only the claimed subtrees',async()=>{
+  await stepTrust(true);await stepTrust(true,0,other.tenantId);await setStep('precomputed');
+  const sub=actors['subtree administrator (A1)'];
+  try{
+   // A memo the session wrote itself, with another key, claiming the leaf administrator administers the root: replaced,
+   // never read.
+   const forged=await rolledBack(async tx=>{
+    await claims(tx,actors['leaf administrator']);
+    await tx`select set_config('app.admin_scope_memo',${`${'0'.repeat(32)};@${leaf};${leaf}>${root};`},true)`;
+    await tx`set local role ai_hr_app`;
+    const[r]=await tx<{v:boolean;memo:string}[]>`select app.is_admin_for(${root}::uuid) as v,current_setting('app.admin_scope_memo') as memo`;
+    return r;
+   });
+   expect(forged.v).toBe(false);
+   expect(forged.memo).toMatch(new RegExp(`^[0-9a-f]{32};@${leaf};${leaf}>${leaf};$`));
+   // A memo built under other claims, another user or another tenant is not reused: each answer is the walk's.
+   const switched=await rolledBack(async tx=>{
+    const out:Record<string,{app:string[];legacy:string[];key:string}>={};
+    for(const[label,ctx]of [['A1',sub],['leaf',actors['leaf administrator']],['A1 again',sub],['A1 claims, another user',{...sub,userId:actors['leaf administrator'].userId}],
+     ['A1 claims, other tenant',{...sub,tenantId:other.tenantId}]] as [string,SessionContext][]){
+     await claims(tx,ctx);
+     const r=await adminSets(tx);
+     out[label]={app:r.app,legacy:r.legacy,key:r.memo.slice(0,32)};
+    }
+    return out;
+   });
+   for(const[label,r]of Object.entries(switched))expect(r.app,label).toEqual(r.legacy);
+   expect(switched['A1'].app).toEqual(sorted(subtree(a1)));
+   expect(new Set(Object.values(switched).map(r=>r.key)).size).toBe(4);
+   expect(switched['A1 again'].key).toBe(switched['A1'].key);
+   // In another tenant only the claimed company itself still matches (a grant equal to the company never consults the
+   // tree or the tenant, before and after), and none of its subtree.
+   expect(switched['A1 claims, other tenant'].app).toEqual([a1]);
+   // Unusual claims: an upper-case company id, delimiter characters in a role, an empty company id (group-wide), a
+   // grant without a role, and claims that are not valid JSON (both raise the same error).
+   const unusual:[string,string][]=[
+    ['upper-case company',JSON.stringify([{role:'hr_admin',companyId:a1.toUpperCase()}])],
+    ['delimiters in the role',JSON.stringify([{role:`hr_admin;@${a1};${a1}>${root};`,companyId:a1},{role:'hr_admin',companyId:leaf}])],
+    ['empty company',JSON.stringify([{role:'hr_admin',companyId:''}])],
+    ['no role',JSON.stringify([{companyId:a1}])],
+    ['not JSON','[{"role":"hr_admin","companyId":'],
+    ['an object, not an array',JSON.stringify({role:'hr_admin',companyId:a1})],
+   ];
+   for(const[label,grants]of unusual){
+    const r=await rolledBack(async tx=>{
+     await claims(tx,sub);
+     await tx`select set_config('app.grants',${grants},true)`;
+     const run=async(fn:string)=>{try{
+      const rows=await tx.unsafe(`select coalesce(array_agg(c.id::text order by c.id),'{}') as ids from unnest($1::uuid[]) c(id) where ${fn}(c.id)`,[allB as never]);
+      return(rows[0] as {ids:string[]}).ids;
+     }catch(e){return `error ${(e as {code?:string}).code}`;}};
+     await tx`savepoint a`;const installed=await run('app.is_admin_for');await tx`rollback to savepoint a`;
+     const previous=await run('app.is_admin_for_legacy');await tx`rollback to savepoint a`;
+     return{installed,previous};
+    });
+    expect(r.installed,label).toEqual(r.previous);
+    if(label==='upper-case company')expect(r.installed).toEqual(sorted(subtree(a1)));
+    if(label==='delimiters in the role')expect(r.installed).toEqual([leaf]);
+    if(label==='not JSON')expect(r.installed).toBe('error 22P02');
+   }
+   // What the memo holds: the claimed grant companies and their subtrees in this tenant, nothing else.
+   const two=await rolledBack(async tx=>{await claims(tx,actors['two-company administrator']);return adminSets(tx);});
+   const tokens=two.memo.split(';').slice(1,-1);
+   expect(tokens.filter(t=>t.startsWith('@')).sort()).toEqual(sorted([`@${level1[1]}`,`@${betaChild}`]));
+   expect(tokens.filter(t=>!t.startsWith('@')).sort()).toEqual(sorted([...subtree(level1[1]).map(id=>`${level1[1]}>${id}`),`${betaChild}>${betaChild}`]));
+   const foreign=await rolledBack(async tx=>{await claims(tx,actors['other tenant administrator']);await adminSets(tx);
+    return(await tx<{memo:string}[]>`select current_setting('app.admin_scope_memo') as memo`)[0].memo;});
+   expect(foreign.split(';').slice(1,-1)).toEqual([`@${other.companyId}`,`${other.companyId}>${other.companyId}`]);
+   // The application role reaches the served path only through the five functions and app.admin_scope_descendant,
+   // which answers exactly app.is_company_descendant's question for any pair.
+   const pairs=await rolledBack(async tx=>{
+    await claims(tx,sub);
+    await tx`set local role ai_hr_app`;
+    return tx<{n:number;d:number}[]>`select count(*)::int as n,count(*) filter (where app.admin_scope_descendant(x.id,y.id) is distinct from app.is_company_descendant(x.id,y.id))::int as d
+     from unnest(${pgArray(targets)}::uuid[]) x(id) cross join unnest(${pgArray([a1,leaf,beta,root,other.companyId,null])}::uuid[]) y(id)`;
+   });
+   expect(pairs[0]).toEqual({n:targets.length*6,d:0});
+   for(const fn of ['app.is_admin_for_fast(uuid)','app.admin_scope_descendant_fast(uuid,uuid)','app.is_admin_for_legacy(uuid)','app.admin_scope_compare(uuid)']){
+    const[r]=await owner.client<{x:boolean}[]>`select has_function_privilege('ai_hr_app',${fn},'execute') as x`;
+    expect(r.x,fn).toBe(false);
+   }
+  }finally{await setStep('legacy');await stepTrust(null);}
+ },600_000);
+
+
+ it('compares every company-scoped holder under each sign-in shape; a wrong fast side is found, distrusts the tenant, and the re-trust waits for the fix',async()=>{
+  // Independent expectation: users holding a company-scoped assignment, plus the first 20 others; each under all of
+  // their assignments, and each assignment alone when they have more than one; then the whole tree.
+  const people=await owner.client<{id:string;scoped:boolean;grants:{role:string;company:string|null}[]}[]>`select u.id::text as id,
+    exists(select 1 from role_assignment r where r.app_user_id=u.id and r.company_id is not null) as scoped,
+    coalesce((select json_agg(json_build_object('role',r.role,'company',r.company_id)) from role_assignment r where r.app_user_id=u.id),'[]') as grants
+   from app_user u where u.tenant_id=${b.tenantId}::uuid order by u.id`;
+  const holders=people.filter(p=>p.scoped),others=people.filter(p=>!p.scoped).slice(0,20);
+  const compared=[...holders,...others];
+  const T=targets.length,R=roles.length;
+  const per=(gs:{company:string|null}[])=>3*T+R*T+new Set(gs.filter(g=>g.company).map(g=>g.company)).size*T+1;
+  let claimSets=0,evaluations=0;
+  for(const p of compared){
+   claimSets++;evaluations+=per(p.grants);
+   if(p.grants.length>1)for(const g of p.grants){claimSets++;evaluations+=per([g]);}
+  }
+  claimSets++;evaluations+=allB.length*T;
+  expect(holders.length).toBeGreaterThanOrEqual(8);
+  expect(compared.some(p=>p.grants.length>1)).toBe(true);
+  const clean=await compare();
+  expect(clean).toEqual({step:STEP,users:compared.length,claimSets,evaluations,valuesDiffer:0,raisesDiffer:0,trusted:true});
+  const[fastDef]=await owner.client<{def:string}[]>`select pg_get_functiondef('app.is_admin_for_fast(uuid)'::regprocedure) as def`;
+  await setStep('shadow');
+  try{
+   // The nightly check reaches this step's comparison through the generic one once it is out of 'legacy'.
+   const lines:string[]=[];
+   const run=await payrollReadAccessCheck(owner.db,l=>lines.push(l));
+   expect(run).toMatchObject({stepsCompared:1,comparisonsFailed:0,comparisonsDiffering:0,untrusted:0});
+   expect(payrollReadAccessExitCode(run)).toBe(0);
+   // A wrong fast side (every company administered): the comparison counts it and distrusts the tenant.
+   await owner.client.unsafe(fastDef.def.replace(/BEGIN\n RETURN EXISTS \(/,'BEGIN\n RETURN p_company IS NOT NULL OR EXISTS ('));
+   const nightly=await payrollReadAccessCheck(owner.db,l=>lines.push(l));
+   expect(nightly).toMatchObject({comparisonsDiffering:1,untrusted:1});
+   expect(payrollReadAccessExitCode(nightly)).toBe(3);
+   expect(lines.join('\n')).toMatch(/DIFFERENCE step=admin_scope_memo tenant=[0-9a-f-]+ users=\d+ values=[1-9]\d* raises=0/);
+   const[t]=await owner.client<{trusted:boolean;n:number}[]>`select trusted,last_difference_count::int as n from payroll_read_access_tenant where tenant_id=${b.tenantId}::uuid and step=${STEP}`;
+   expect(t.trusted).toBe(false);expect(t.n).toBeGreaterThanOrEqual(1);
+   // Untrusted: even in 'precomputed' the memo does not serve.
+   await setStep('precomputed');
+   const walked=await answers(actors['subtree administrator (A1)']);
+   expect(typeof walked!=='string'&&walked.memo).toBe(false);
+   const refused=await retrust();
+   expect(refused).toMatchObject({step:STEP,trusted:false});
+   expect(refused.valuesDiffer).toBeGreaterThanOrEqual(1);
+   await owner.client.unsafe(fastDef.def);
+   expect(await retrust()).toMatchObject({step:STEP,trusted:true,valuesDiffer:0,raisesDiffer:0});
+   const served=await answers(actors['subtree administrator (A1)']);
+   expect(typeof served!=='string'&&served.memo).toBe(true);
+  }finally{
+   await owner.client.unsafe(fastDef.def);
+   await setStep('legacy');await stepTrust(null);
+  }
+  const[restored]=await owner.client<{m:string}[]>`select md5(prosrc) as m from pg_proc where oid='app.is_admin_for_fast(uuid)'::regprocedure`;
+  expect(restored.m).toBe(FAST['app.is_admin_for_fast(uuid)']);
+ },900_000);
+
+
+ it('costs no more than the previous bodies per call, from a loop and from a caller re-planned per row, with generic plans; served costs less (a memo rebuilt per call fails it)',async()=>{
+  // Each measurement: 280 calls (the 70 companies four times) from a PL/pgSQL loop, as the application role, the memo
+  // cleared first so its build is included; directly ('direct': the function's plans are kept for the session) and
+  // through a SQL function with a setting (never inlined: its executor is rebuilt on every call, so an SQL body under
+  // it is planned again on every call, as under the SQL callers listed in function-authority.json). Every variant
+  // runs in a transaction that is rolled back (the bodies swapped, the step switched), best of five rounds alternated.
+  const LEGACY_RATIO=1.15,SERVED_RATIO=0.6;
+  // A group-wide grant or none costs about 1 ms per 280 calls, where timer noise alone is a tenth of that: those bounds
+  // allow 0.3 ms (about 1 microsecond a call) besides the ratio.
+  const noMore=(prev:number)=>Math.max(prev*LEGACY_RATIO,prev+0.3);
+  const calls=[...allB,...allB,...allB,...allB];
+  const[srcs]=await owner.client<{prev:string;desc:string}[]>`select (select prosrc from pg_proc where oid='app.is_admin_for_legacy(uuid)'::regprocedure) as prev,
+   (select prosrc from pg_proc where oid='app.admin_scope_descendant(uuid,uuid)'::regprocedure) as desc`;
+  const memoSet="  PERFORM set_config('app.admin_scope_memo',memo,true);\n";
+  expect(srcs.desc.split(memoSet)).toHaveLength(2);
+  const variants={
+   previous:`CREATE OR REPLACE FUNCTION app.is_admin_for(p_company uuid) RETURNS boolean LANGUAGE sql STABLE AS $v$${srcs.prev}$v$`,
+   installed:'',
+   rebuilt:`CREATE OR REPLACE FUNCTION app.admin_scope_descendant(p_child uuid,p_ancestor uuid) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $v$${srcs.desc.replace(memoSet,'')}$v$`,
+  };
+  type Variant=keyof typeof variants;
+  const loop=(through:'direct'|'replanned')=>`do $loop$ declare t0 timestamptz; v int:=0; r uuid; begin
+    perform set_config('app.admin_scope_memo','',true); t0:=clock_timestamp();
+    foreach r in array '${pgArray(calls)}'::uuid[] loop if ${through==='direct'?'app.is_admin_for(r)':'app.zz_admin_scope_cost_caller(r)'} then v:=v+1; end if; end loop;
+    perform set_config('aihr.loop_ms',extract(epoch from clock_timestamp()-t0)::text,true); perform set_config('aihr.loop_visible',v::text,true); end $loop$`;
+  const measure1=(ctx:SessionContext,variant:Variant,served:boolean,through:'direct'|'replanned',generic:boolean)=>rolledBack(async tx=>{
+   if(variants[variant])await tx.unsafe(variants[variant]);
+   await tx.unsafe(`CREATE FUNCTION app.zz_admin_scope_cost_caller(p uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public,pg_temp AS $c$ SELECT app.is_admin_for(p) $c$`);
+   await tx.unsafe('GRANT EXECUTE ON FUNCTION app.zz_admin_scope_cost_caller(uuid) TO ai_hr_app');
+   if(served){
+    await tx`select app.payroll_read_access_set_mode(${STEP},'precomputed')`;
+    await tx`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at) values(${b.tenantId}::uuid,${STEP},true,now()) on conflict(tenant_id,step) do update set trusted=true,last_compared_at=now()`;
+   }
+   await claims(tx,ctx);
+   await tx`set local role ai_hr_app`;
+   await tx.unsafe(`set local plan_cache_mode=${generic?'force_generic_plan':'auto'}`);
+   await tx.unsafe(loop(through));
+   await tx.unsafe(loop(through));
+   const[x]=await tx<{ms:string;visible:string;memo:string}[]>`select current_setting('aihr.loop_ms') as ms,current_setting('aihr.loop_visible') as visible,coalesce(current_setting('app.admin_scope_memo',true),'') as memo`;
+   return{ms:Number(x.ms)*1000,visible:Number(x.visible),memo:x.memo!==''};
+  });
+  type Key=`${Variant}${''|' served'}${''|' generic'}`;
+  const keys:[Variant,boolean,boolean][]=[['previous',false,false],['installed',false,false],['installed',true,false],['installed',false,true],['installed',true,true],['rebuilt',true,false]];
+  const personas={'subtree administrator (A1)':actors['subtree administrator (A1)'],'two-company administrator':actors['two-company administrator'],
+   'leaf administrator':actors['leaf administrator'],'group administrator':actors['group administrator'],'employee':actors['employee']};
+  const results:Record<string,Record<string,Partial<Record<Key,{ms:number;visible:number;memo:boolean}>>>>={};
+  for(const through of ['direct','replanned'] as const){
+   results[through]={};
+   for(const[label,ctx]of Object.entries(personas)){
+    const best:Partial<Record<Key,{ms:number;visible:number;memo:boolean}>>={};
+    for(let round=0;round<5;round++)for(const[variant,served,generic]of keys){
+     const key=`${variant}${served?' served':''}${generic?' generic':''}` as Key;
+     const m=await measure1(ctx,variant,served,through,generic);
+     if(!best[key]||m.ms<best[key]!.ms)best[key]=m;
+    }
+    results[through][label]=best;
+   }
+  }
+  const now=await defs();
+  for(const[sig,def]of Object.entries(installedDefs))expect(now[sig],sig).toBe(def);
+  console.log(`[access-admin-scope] ms per 280 calls ${JSON.stringify(results)}`);
+  for(const through of ['direct','replanned'] as const)for(const[label,best]of Object.entries(results[through])){
+   const at=`${through} · ${label}`,prev=best['previous']!.ms;
+   // The same answers whichever body runs.
+   expect(new Set(Object.values(best).map(m=>m!.visible)).size,at).toBe(1);
+   // With the step off, and under generic plans, no more than the previous body.
+   expect(best['installed']!.ms,at).toBeLessThanOrEqual(noMore(prev));
+   expect(best['installed generic']!.ms,at).toBeLessThanOrEqual(noMore(prev));
+   const scoped=label!=='group administrator'&&label!=='employee';
+   if(scoped){
+    // Served: the memo is built once per transaction and answers each call for a fraction of the walk.
+    expect(best['installed served']!.memo,at).toBe(true);
+    expect(best['installed served']!.ms,at).toBeLessThanOrEqual(prev*SERVED_RATIO);
+    expect(best['installed served generic']!.ms,at).toBeLessThanOrEqual(prev*SERVED_RATIO);
+    // Negative control: a memo rebuilt on every call fails the served bound.
+    expect(best['rebuilt served']!.ms,at).toBeGreaterThan(prev*SERVED_RATIO);
+   }else{
+    // A group-wide grant or none never reaches the tree: served costs what the previous body costs.
+    expect(best['installed served']!.memo,at).toBe(false);
+    expect(best['installed served']!.ms,at).toBeLessThanOrEqual(noMore(prev));
+   }
+  }
+  // Not vacuous: the group administrator administers every call's company, the leaf administrator four of them.
+  expect(results.direct['group administrator']['installed']!.visible).toBe(280);
+  expect(results.direct['leaf administrator']['installed']!.visible).toBe(4);
+  expect(results.direct['subtree administrator (A1)']['installed']!.visible).toBe(4*subtree(a1).length);
+ },1_800_000);
+
+
+ it('times a reader that calls app.is_admin_for once per row over 1,000 employments (POLICY_TIMING_9620)',async()=>{
+  const reader=async(ctx:SessionContext)=>withTenant(ctx,async tx=>{
+   const body=sql`from employment e join person p on p.id=e.person_id where app.is_admin_for(e.company_id)`;
+   const q=sql`explain (analyze, buffers, format json) select count(*) ${body}`;
+   await tx.execute(q);
+   const[r]=await tx.execute<{'QUERY PLAN':[{Plan:Record<string,number>;'Execution Time':number}]}>(q);
+   const[c]=await tx.execute<{n:number}>(sql`select count(*)::int as n ${body}`);
+   const p=r['QUERY PLAN'][0];
+   return{rows:c.n,ms:Math.round(p['Execution Time']*10)/10,buffers:p.Plan['Shared Hit Blocks']+p.Plan['Shared Read Blocks']};
+  });
+  const out:Record<string,{legacy:Awaited<ReturnType<typeof reader>>;served:Awaited<ReturnType<typeof reader>>}>={};
+  for(const label of ['subtree administrator (A1)','two-company administrator','group administrator']){
+   await setStep('legacy');
+   const legacy=await reader(actors[label]);
+   await stepTrust(true);await setStep('precomputed');
+   let served:Awaited<ReturnType<typeof reader>>;
+   try{served=await reader(actors[label]);}finally{await setStep('legacy');await stepTrust(null);}
+   out[label]={legacy,served};
+   expect(served.rows,label).toBe(legacy.rows);
+  }
+  console.log(`POLICY_TIMING_9620 ${JSON.stringify({reader:'employment join person where app.is_admin_for(e.company_id)',...out})}`);
+  expect(out['group administrator'].legacy.rows).toBeGreaterThan(900);
+  expect(out['subtree administrator (A1)'].legacy.rows).toBeGreaterThan(0);
+  expect(out['subtree administrator (A1)'].served.ms).toBeLessThan(out['subtree administrator (A1)'].legacy.ms);
+  expect(out['two-company administrator'].served.ms).toBeLessThan(out['two-company administrator'].legacy.ms);
+ },600_000);
+});

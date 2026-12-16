@@ -98,9 +98,10 @@ describe('database functions: direct calls of per-row access functions only shri
    found:['app.can_admin_perfcomp_for_legacy(uuid) | has_role_for','app.payroll_history_self_issued_legacy(uuid) | has_role_for',
     'app.read_cost_legacy_canary_reader(uuid) | is_admin_for','app.visible_employment_ids_legacy(uuid) | has_role_for'],
    own:['app.admin_company_ids_legacy(uuid)']});
-  // The real one (9170): private, compared by an owner-only function, not listed.
+  // The real ones (9170, 9620): private, compared by an owner-only function, not listed.
   const {own}=await inventory(owner.client);
-  expect([...own].sort()).toEqual(['app.access_workforce_company_legacy(uuid,text)']);
+  expect([...own].sort()).toEqual(['app.access_workforce_company_legacy(uuid,text)','app.can_admin_payroll_for_legacy(uuid)',
+   'app.has_role_for_legacy(text,uuid)','app.is_admin_for_legacy(uuid)']);
  });
 
  it('adds no database function that calls a shared per-row access function',async()=>{

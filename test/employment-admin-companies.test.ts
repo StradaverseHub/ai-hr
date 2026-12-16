@@ -141,8 +141,11 @@ describe('employment administration once per statement (7760)',()=>{
   expect(pinned.map(p=>p.fn).sort()).toEqual(['app.can_admin_payroll_for(uuid)','app.can_admin_perfcomp_for(uuid)','app.company_org_descendant_for_tenant(uuid,uuid,uuid)',
    'app.company_org_parent_for_tenant(uuid,uuid)','app.current_grants()','app.grants_have_role_for(jsonb,text,uuid)','app.has_role_for(text,uuid)','app.is_admin_for(uuid)',
    'app.is_company_descendant(uuid,uuid)','app.payroll_read_access_on(text)']);
+  // 9620 rewrote three of them (same answers, its own equivalence test) and kept their 7760 bytes as app.<name>_legacy.
+  const rewritten=['app.is_admin_for(uuid)','app.can_admin_payroll_for(uuid)','app.has_role_for(text,uuid)'];
   for(const p of pinned){
-   const[row]=await owner.client<{md5:string}[]>`select md5(prosrc) as md5 from pg_proc where oid=to_regprocedure(${p.fn})`;
+   const fn=rewritten.includes(p.fn)?p.fn.replace('(','_legacy('):p.fn;
+   const[row]=await owner.client<{md5:string}[]>`select md5(prosrc) as md5 from pg_proc where oid=to_regprocedure(${fn})`;
    expect(row?.md5,p.fn).toBe(p.md5);
   }
  });

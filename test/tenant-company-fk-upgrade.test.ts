@@ -457,6 +457,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  // 15 Dec 2026 (AI-native rebuild S7, provisional 9540, renumbered from 9530) — the run's goal, Today, ended-mandate triggers and agent_skill_planning.
  // The goal's key is (tenant_id, run_id) to the run, and the one-active-mandate index is not a key, so no company/tenant key changes.
  {idx:12940,version:'7',when:1795495009540,tag:'9540_ai_agent_skill_runs',breakpoints:true},
+ // 16 Dec 2026 (access sweep Part 1.2, provisional 9620) — the administration-scope fast path, installed legacy (no company or tenant key).
+ {idx:13020,version:'7',when:1795495009620,tag:'9620_access_admin_scope_fast_path',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -929,6 +931,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // 5850–5877: Recruitment's SECURITY INVOKER predicates and normalisers keep the default PUBLIC EXECUTE (they run with the
   // caller's own privileges).
   const publicFunctions:string[]=[
+   // 9620: the administration-scope memo's served path keeps the default PUBLIC EXECUTE, as app.is_company_descendant
+   // (the question it answers) does: the invoker functions app.is_admin_for and app.can_admin_payroll_for call it as
+   // whichever role evaluates them.
+   'app.admin_scope_descendant(uuid,uuid)',
    // 8050: the full set-up rights predicate is executable by every role (row-security predicates call it).
    'app.reward_full_config_admin()',
    // 8070: the full set-up rights rows list is IMMUTABLE and executable by every role, like the predicate.
@@ -2155,6 +2161,23 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.ai_agent_run_end_on_mandate_revoked()',app:false},
    {fn:'app.ai_agent_run_end_on_agent_retired()',app:false},
    {fn:'app.ai_agent_run_close_ended(integer)',app:false},
+   // 9620 (access-primitive sweep Part 1.2): the memo's served path, callable as app.is_company_descendant is (the two
+   // invoker functions call it as their caller); the previous bodies, the reviewed fast sources the installed bodies are
+   // assembled from, the step's own comparison and the invalidation trigger functions are owner only.
+   {fn:'app.admin_scope_descendant(uuid,uuid)',app:true,acl:'{=X/OWNER,OWNER=X/OWNER,ai_hr_app=X/OWNER}'},
+   {fn:'app.admin_scope_descendant_fast(uuid,uuid)',app:false},
+   {fn:'app.is_admin_for_legacy(uuid)',app:false},
+   {fn:'app.is_admin_for_fast(uuid)',app:false},
+   {fn:'app.can_admin_payroll_for_legacy(uuid)',app:false},
+   {fn:'app.can_admin_payroll_for_fast(uuid)',app:false},
+   {fn:'app.has_role_for_legacy(text,uuid)',app:false},
+   {fn:'app.has_role_for_fast(text,uuid)',app:false},
+   {fn:'app.admin_scope_compare(uuid)',app:false},
+   {fn:'app.admin_scope_tree_write_begin()',app:false},
+   {fn:'app.admin_scope_tree_write_end()',app:false},
+   {fn:'app.admin_scope_mapping_epoch()',app:false},
+   {fn:'app.admin_scope_run_epoch()',app:false},
+   {fn:'app.admin_scope_tree_truncated()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

@@ -1,3 +1,18 @@
+# Access sweep Part 1.2: administration-scope fast path, 16 December 2026
+
+Reserve `9620_access_admin_scope_fast_path`, journal index `13020`, timestamp `1795495009620`, allocated by the release
+coordinator on 16 December 2026. The index follows the number + 3400 precedent. On that day 9620 was free in this file,
+and in `db/migrations` and `MIGRATION-ALLOCATION.md` on every origin branch.
+
+- **Branch.** `claude/access-admin-scope-fast-path-e56ee1`, from `main` at `146717287c`, whose journal ends at
+  `9540_ai_agent_skill_runs` (index `12940`).
+- **Ordering.** 9620 must apply after the combined board release's 9560 (`12960`), 9580 (`12980`) and 9600 (`13000`).
+  It is integrated by merging that release's aligned main before the gate. Nothing is reserved above it; 9700 and up
+  are unavailable.
+- **SHA-256.** Recorded in `test/helpers/approved-upgrade.ts`. It changes until 9620 is applied anywhere.
+- **Content.** Function bodies, triggers and one 7460 control row only: no table, key or data change. Shipped at
+  `legacy`, so there is no behaviour change at install.
+
 # AI-native S7: one Leave skill end to end (provisional), 15 December 2026
 
 Provisional `9540_ai_agent_skill_runs`, journal index `12940`, timestamp `1795495009540`, renumbered from 9530 because PR
