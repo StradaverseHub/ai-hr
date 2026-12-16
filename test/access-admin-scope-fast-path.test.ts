@@ -68,7 +68,8 @@ const SERVES=` IF coalesce(current_setting('app.user_id',true),'')<>'' AND coale
 `;
 /** The serve decision's row: its trigger functions' bodies and its ACL (owner only; OWNER is the storage owner). */
 const SERVING_TRIGGERS={
- 'app.admin_scope_serving_trust()':'32418836fbef4eb029d04a65c9a88461',
+ // 10010: the serving row is rewritten only when its copy changes (ON CONFLICT ... DO UPDATE ... WHERE IS DISTINCT FROM).
+ 'app.admin_scope_serving_trust()':'f5b7e5e6c2bfd986d1c5496c0e98b48f',
  // 10010: the mode triggers also install the bodies for the mode (app.admin_scope_install_bodies, owner only).
  'app.admin_scope_serving_mode()':'5e17e051f74895601219970a1685064d',
  'app.admin_scope_serving_truncated()':'9150327d0fe280f08ce77b0e820b05d0',
@@ -271,7 +272,7 @@ describe('administration-scope fast path (9660)',()=>{
    expect({...shape(copy),lang:copy.lang},sig).toEqual({...shape(by[sig]),lang:'sql',app:false,pub:false});
   }
   for(const sig of ['app.is_admin_for_fast(uuid)','app.can_admin_payroll_for_fast(uuid)','app.has_role_for_fast(text,uuid)','app.admin_scope_descendant_fast(uuid,uuid)',
-   'app.admin_scope_compare(uuid)','app.admin_scope_tree_write_begin()','app.admin_scope_tree_write_end()','app.admin_scope_mapping_epoch()','app.admin_scope_run_epoch()',
+   'app.admin_scope_compare(uuid)','app.admin_scope_tree_write_begin()','app.admin_scope_tree_write_end()','app.admin_scope_mapping_rows_epoch()','app.admin_scope_run_epoch()',
    'app.admin_scope_company_tenant_moved()','app.admin_scope_tree_truncated()','app.admin_scope_serving_trust()','app.admin_scope_serving_mode()',
    'app.admin_scope_serving_truncated()'])
    expect({app:by[sig].app,pub:by[sig].pub},sig).toEqual({app:false,pub:false});
@@ -317,7 +318,9 @@ describe('administration-scope fast path (9660)',()=>{
    {t:tbl,name:'admin_scope_tree_write_begin',type:2|4|8|16|32,fn:'app.admin_scope_tree_write_begin',when:false},
    {t:tbl,name:'admin_scope_tree_write_end',type:4|8|16|32,fn:'app.admin_scope_tree_write_end',when:false}];
   expect(triggers).toEqual([{t:'company',name:'admin_scope_company_tenant_moved',type:1|16,fn:'app.admin_scope_company_tenant_moved',when:true},...statement('company'),
-   {t:'company_organisation_mapping',name:'admin_scope_mapping_epoch',type:1|4|8|16,fn:'app.admin_scope_mapping_epoch',when:false},...statement('company_organisation_mapping'),
+   // 10010: the mapping's bump is a statement trigger per event (aa_admin_scope_mapping_epoch_*, pinned with the
+   // other epoch statement triggers in test/access-admin-scope-epoch-statement.test.ts).
+   ...statement('company_organisation_mapping'),
    {t:'company_organisation_run',name:'admin_scope_run_epoch_delete',type:1|8,fn:'app.admin_scope_run_epoch',when:true},
    {t:'company_organisation_run',name:'admin_scope_run_epoch_insert',type:1|4,fn:'app.admin_scope_run_epoch',when:true},
    {t:'company_organisation_run',name:'admin_scope_run_epoch_update',type:1|16,fn:'app.admin_scope_run_epoch',when:true},...statement('company_organisation_run'),

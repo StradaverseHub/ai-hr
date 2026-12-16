@@ -45,14 +45,37 @@
 --      policies change: the walk's tables (company_organisation_mapping, company_organisation_run) keep theirs, so the
 --      previous walk costs what it cost.
 --
--- Not changed: the memo, its key and invalidation (9660's app.admin_scope_descendant and its triggers, byte for byte),
--- the comparison (it calls the _fast copies by name), app.can_admin_perfcomp_for, app.admin_company_ids, any grant, and
--- any table's columns, keys or data.
+--   3. The epoch (2126's company_organisation_source_epoch) moves once per writing statement instead of once per row.
+--      Why: every served call reads the tenant's epoch row (and its serving row) by key, and a statement writing N rows
+--      of a source table left N versions of that one row. A 5,000-company insert left about 5,000, all live to the
+--      writing transaction so never pruned in it: one read then cost 33 buffers against 2, and the 5,000-company first
+--      calls measured 1.09-1.11 times the previous body on Actions, 2.48 times after three such tenants (run
+--      49883597068). The revision is also the Group structure runs' freshness stamp (2126 and 5010 copy it into
+--      company_organisation_run.source_epoch; app.company_org_run_fresh compares), so it must still move after every
+--      writing statement: once per transaction would let a run prepared between two writes of one transaction read
+--      fresh. Once per statement keeps exactly that: row triggers fire at the end of their statement, so the revision
+--      only ever moved at statement boundaries; it now moves by one there.
+--      * The row triggers of 2126 (app_user, assignment, business_unit, company, employment,
+--        employment_organisation_classification, label_company_assignment, person, role_assignment and
+--        app_external_identity) and 9660's on company_organisation_mapping become AFTER STATEMENT triggers over the
+--        statement's transition tables, one per event, with the same rule per row (each tenant once, in tenant order).
+--        They are named to fire first among each table's AFTER STATEMENT triggers, as the row bumps fired before all
+--        of them: before 9660's admin_scope_tree_write_end lets the memo serve again.
+--      * Unchanged, as row triggers: the run triggers (one run row per statement, with their WHEN), the tenant move,
+--        TRUNCATE (every tenant), and the explicit bumps of 5012, 5070 and 8630 (one per call).
+--      * The serving row is rewritten only when its copy changes.
+--      * Both per-call tables: fillfactor 50 (updated versions stay on their page, heap-only), and autovacuum after 50
+--        dead or inserted versions instead of a share of the table.
+--
+-- Not changed: the memo, its key and invalidation (9660's app.admin_scope_descendant, byte for byte), the comparison
+-- (it calls the _fast copies by name), app.can_admin_perfcomp_for, app.admin_company_ids, any grant, and any table's
+-- columns, keys or data. When the epoch moves is unchanged (after each writing statement); only by how much.
 --
 -- Locks: catalogue locks for the functions; ALTER POLICY takes ACCESS EXCLUSIVE on admin_scope_serving (owner only,
 -- read only by the served path) and company_organisation_source_epoch (owner only: the served path and the tree
--- writers' bump) for a moment, under lock_timeout 5s, so the migration fails rather than queues behind a writer.
--- Applies as the restricted owner.
+-- writers' bump) for a moment; replacing the triggers takes SHARE ROW EXCLUSIVE on the eleven tables (writes wait,
+-- reads do not); ALTER TABLE SET takes SHARE UPDATE EXCLUSIVE on the two per-call tables. All under lock_timeout 5s,
+-- so the migration fails rather than queues behind a writer. Applies as the restricted owner.
 DO $admin_scope_mode_bodies_predecessor$
 DECLARE r record;p pg_catalog.pg_proc%ROWTYPE;
 BEGIN
@@ -227,3 +250,170 @@ ALTER POLICY admin_scope_serving_owner ON public.admin_scope_serving
 ALTER POLICY company_org_epoch_owner ON public.company_organisation_source_epoch
  USING (pg_catalog.pg_has_role(CURRENT_USER,(SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='public.app_user'::pg_catalog.regclass),'USAGE'))
  WITH CHECK (pg_catalog.pg_has_role(CURRENT_USER,(SELECT c.relowner FROM pg_catalog.pg_class c WHERE c.oid='public.app_user'::pg_catalog.regclass),'USAGE'));
+--> statement-breakpoint
+-- Header, 3: the epoch moves once per writing statement, not once per row. Every check below must hold first.
+DO $admin_scope_epoch_statement_predecessor$
+DECLARE r record;
+BEGIN
+ FOR r IN SELECT * FROM (VALUES
+  ('app.company_org_source_changed()','d6aa4e45fa55f2fc780dc66c843e19c5'),
+  ('app.company_org_identity_changed()','6a251776667757d5dc32b3e66bdf6163'),
+  ('app.admin_scope_mapping_epoch()','a99b8c15aba12ceae5e57f1b3bd0b07b'),
+  ('app.admin_scope_serving_trust()','32418836fbef4eb029d04a65c9a88461')) v(fn,body) LOOP
+  IF to_regprocedure(r.fn) IS NULL OR (SELECT md5(x.prosrc) FROM pg_catalog.pg_proc x WHERE x.oid=to_regprocedure(r.fn)) IS DISTINCT FROM r.body THEN
+   RAISE EXCEPTION 'Unexpected % predecessor; review before building on it',r.fn USING ERRCODE='55000';
+  END IF;
+ END LOOP;
+ -- The row triggers replaced below, exactly: AFTER INSERT OR UPDATE OR DELETE FOR EACH ROW, no WHEN, no columns, enabled;
+ -- and nothing else fires the three functions.
+ FOR r IN SELECT * FROM (VALUES
+  ('public.app_user','company_org_user_epoch','app.company_org_source_changed()'),
+  ('public.assignment','company_org_assignment_epoch','app.company_org_source_changed()'),
+  ('public.business_unit','company_org_bu_epoch','app.company_org_source_changed()'),
+  ('public.company','company_org_company_epoch','app.company_org_source_changed()'),
+  ('public.employment','company_org_employment_epoch','app.company_org_source_changed()'),
+  ('public.employment_organisation_classification','company_org_classification_epoch','app.company_org_source_changed()'),
+  ('public.label_company_assignment','company_org_criteria_epoch','app.company_org_source_changed()'),
+  ('public.person','company_org_person_epoch','app.company_org_source_changed()'),
+  ('public.role_assignment','company_org_grant_epoch','app.company_org_source_changed()'),
+  ('public.app_external_identity','company_org_identity_epoch','app.company_org_identity_changed()'),
+  ('public.company_organisation_mapping','admin_scope_mapping_epoch','app.admin_scope_mapping_epoch()')) v(tbl,trg,fn) LOOP
+  IF NOT EXISTS(SELECT 1 FROM pg_catalog.pg_trigger t WHERE t.tgrelid=r.tbl::regclass AND t.tgname=r.trg AND t.tgfoid=r.fn::regprocedure
+    AND t.tgtype=29 AND t.tgqual IS NULL AND t.tgattr::text='' AND t.tgenabled='O' AND NOT t.tgisinternal AND t.tgnargs=0) THEN
+   RAISE EXCEPTION 'Unexpected trigger % on %; review before replacing it',r.trg,r.tbl USING ERRCODE='55000';
+  END IF;
+ END LOOP;
+ IF (SELECT count(*) FROM pg_catalog.pg_trigger t WHERE t.tgfoid IN ('app.company_org_source_changed()'::regprocedure,
+   'app.company_org_identity_changed()'::regprocedure,'app.admin_scope_mapping_epoch()'::regprocedure))<>11
+  OR EXISTS(SELECT 1 FROM pg_catalog.pg_proc x WHERE x.prosrc ~ '(company_org_source_changed|company_org_identity_changed|admin_scope_mapping_epoch)\(') THEN
+  RAISE EXCEPTION 'Something else uses the epoch row-trigger functions; review before replacing them' USING ERRCODE='55000';
+ END IF;
+ IF to_regprocedure('app.company_org_source_rows_changed()') IS NOT NULL OR to_regprocedure('app.company_org_identity_rows_changed()') IS NOT NULL
+  OR to_regprocedure('app.admin_scope_mapping_rows_epoch()') IS NOT NULL THEN
+  RAISE EXCEPTION 'The statement-level epoch functions already exist' USING ERRCODE='55000';
+ END IF;
+END;
+$admin_scope_epoch_statement_predecessor$;
+--> statement-breakpoint
+-- The nine source tables (2126's app.company_org_source_changed): a row bumped its own tenant, the old row's for a
+-- DELETE and the new row's otherwise. Now each tenant in the statement's rows is bumped once, in tenant order (two
+-- statements bump overlapping tenants in the same order, so they cannot deadlock on the epoch rows).
+CREATE FUNCTION app.company_org_source_rows_changed() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF TG_OP='DELETE' THEN
+  INSERT INTO public.company_organisation_source_epoch AS e(tenant_id,revision) SELECT DISTINCT o.tenant_id,1 FROM old_rows o ORDER BY 1
+   ON CONFLICT(tenant_id) DO UPDATE SET revision=e.revision+1;
+ ELSE
+  INSERT INTO public.company_organisation_source_epoch AS e(tenant_id,revision) SELECT DISTINCT n.tenant_id,1 FROM new_rows n ORDER BY 1
+   ON CONFLICT(tenant_id) DO UPDATE SET revision=e.revision+1;
+ END IF;
+ RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+-- app_external_identity (2126's app.company_org_identity_changed): the tenant of the row's user, when it has one.
+CREATE FUNCTION app.company_org_identity_rows_changed() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF TG_OP='DELETE' THEN
+  INSERT INTO public.company_organisation_source_epoch AS e(tenant_id,revision)
+   SELECT DISTINCT u.tenant_id,1 FROM old_rows o JOIN public.app_user u ON u.id=o.app_user_id WHERE u.tenant_id IS NOT NULL ORDER BY 1
+   ON CONFLICT(tenant_id) DO UPDATE SET revision=e.revision+1;
+ ELSE
+  INSERT INTO public.company_organisation_source_epoch AS e(tenant_id,revision)
+   SELECT DISTINCT u.tenant_id,1 FROM new_rows n JOIN public.app_user u ON u.id=n.app_user_id WHERE u.tenant_id IS NOT NULL ORDER BY 1
+   ON CONFLICT(tenant_id) DO UPDATE SET revision=e.revision+1;
+ END IF;
+ RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+-- company_organisation_mapping (9660's app.admin_scope_mapping_epoch): the old row's tenant (UPDATE, DELETE) and the
+-- new row's (INSERT, UPDATE), each only while its run is published or gone.
+CREATE FUNCTION app.admin_scope_mapping_rows_epoch() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF TG_OP='INSERT' THEN
+  INSERT INTO public.company_organisation_source_epoch AS e(tenant_id,revision)
+   SELECT DISTINCT n.tenant_id,1 FROM new_rows n
+    WHERE NOT EXISTS(SELECT 1 FROM public.company_organisation_run x WHERE x.id=n.run_id AND x.state<>'published') ORDER BY 1
+   ON CONFLICT(tenant_id) DO UPDATE SET revision=e.revision+1;
+ ELSIF TG_OP='DELETE' THEN
+  INSERT INTO public.company_organisation_source_epoch AS e(tenant_id,revision)
+   SELECT DISTINCT o.tenant_id,1 FROM old_rows o
+    WHERE NOT EXISTS(SELECT 1 FROM public.company_organisation_run x WHERE x.id=o.run_id AND x.state<>'published') ORDER BY 1
+   ON CONFLICT(tenant_id) DO UPDATE SET revision=e.revision+1;
+ ELSE
+  INSERT INTO public.company_organisation_source_epoch AS e(tenant_id,revision)
+   SELECT DISTINCT z.tenant_id,1 FROM (
+    SELECT o.tenant_id FROM old_rows o WHERE NOT EXISTS(SELECT 1 FROM public.company_organisation_run x WHERE x.id=o.run_id AND x.state<>'published')
+    UNION ALL
+    SELECT n.tenant_id FROM new_rows n WHERE NOT EXISTS(SELECT 1 FROM public.company_organisation_run x WHERE x.id=n.run_id AND x.state<>'published')) z
+   ORDER BY 1
+   ON CONFLICT(tenant_id) DO UPDATE SET revision=e.revision+1;
+ END IF;
+ RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.company_org_source_rows_changed(),app.company_org_identity_rows_changed(),app.admin_scope_mapping_rows_epoch() FROM PUBLIC,ai_hr_app;
+--> statement-breakpoint
+-- The triggers, one per event (a trigger with transition tables takes one event). Named aa_* so that each fires first
+-- among its table's AFTER STATEMENT triggers (they fire in name order, after every AFTER ROW trigger), as the row bumps
+-- did: in particular before 9660's admin_scope_tree_write_end lets the memo serve again on company and the mapping.
+DO $admin_scope_epoch_statement_triggers$
+DECLARE r record;
+BEGIN
+ FOR r IN SELECT * FROM (VALUES
+  ('public.app_user','company_org_user_epoch','company_org','app.company_org_source_rows_changed'),
+  ('public.assignment','company_org_assignment_epoch','company_org','app.company_org_source_rows_changed'),
+  ('public.business_unit','company_org_bu_epoch','company_org','app.company_org_source_rows_changed'),
+  ('public.company','company_org_company_epoch','company_org','app.company_org_source_rows_changed'),
+  ('public.employment','company_org_employment_epoch','company_org','app.company_org_source_rows_changed'),
+  ('public.employment_organisation_classification','company_org_classification_epoch','company_org','app.company_org_source_rows_changed'),
+  ('public.label_company_assignment','company_org_criteria_epoch','company_org','app.company_org_source_rows_changed'),
+  ('public.person','company_org_person_epoch','company_org','app.company_org_source_rows_changed'),
+  ('public.role_assignment','company_org_grant_epoch','company_org','app.company_org_source_rows_changed'),
+  ('public.app_external_identity','company_org_identity_epoch','company_org_identity','app.company_org_identity_rows_changed'),
+  ('public.company_organisation_mapping','admin_scope_mapping_epoch','admin_scope_mapping','app.admin_scope_mapping_rows_epoch')) v(tbl,old_trg,stem,fn) LOOP
+  EXECUTE format('DROP TRIGGER %I ON %s',r.old_trg,r.tbl);
+  EXECUTE format('CREATE TRIGGER %I AFTER INSERT ON %s REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION %s()',
+   'aa_'||r.stem||'_epoch_insert',r.tbl,r.fn);
+  EXECUTE format('CREATE TRIGGER %I AFTER UPDATE ON %s REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION %s()',
+   'aa_'||r.stem||'_epoch_update',r.tbl,r.fn);
+  EXECUTE format('CREATE TRIGGER %I AFTER DELETE ON %s REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION %s()',
+   'aa_'||r.stem||'_epoch_delete',r.tbl,r.fn);
+ END LOOP;
+ -- Each new trigger is its table's first AFTER STATEMENT trigger.
+ IF EXISTS(SELECT 1 FROM pg_catalog.pg_trigger a JOIN pg_catalog.pg_trigger o ON o.tgrelid=a.tgrelid AND NOT o.tgisinternal
+   AND (o.tgtype & 1)=0 AND (o.tgtype & 2)=0 AND (o.tgtype & 64)=0 AND (o.tgtype & a.tgtype & 28)<>0 AND o.tgname<a.tgname AND o.tgname NOT LIKE 'aa\_%'
+   WHERE a.tgname LIKE 'aa\_%\_epoch\_%' AND a.tgfoid IN ('app.company_org_source_rows_changed()'::regprocedure,
+    'app.company_org_identity_rows_changed()'::regprocedure,'app.admin_scope_mapping_rows_epoch()'::regprocedure)) THEN
+  RAISE EXCEPTION 'An AFTER STATEMENT trigger would fire before an epoch bump; review the trigger names' USING ERRCODE='55000';
+ END IF;
+END;
+$admin_scope_epoch_statement_triggers$;
+--> statement-breakpoint
+DROP FUNCTION app.company_org_source_changed(),app.company_org_identity_changed(),app.admin_scope_mapping_epoch();
+--> statement-breakpoint
+-- The serving row is rewritten only when its copy changes (a comparison that finds the same trust and time, or a
+-- repeated write, leaves the row and its version as they are). Otherwise as 9660 wrote it.
+CREATE OR REPLACE FUNCTION app.admin_scope_serving_trust() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE m text;
+BEGIN
+ IF TG_OP<>'INSERT' AND OLD.step='admin_scope_memo' AND (TG_OP='DELETE' OR NEW.step IS DISTINCT FROM 'admin_scope_memo' OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id) THEN
+  DELETE FROM public.admin_scope_serving s WHERE s.tenant_id=OLD.tenant_id;
+ END IF;
+ IF TG_OP<>'DELETE' AND NEW.step='admin_scope_memo' THEN
+  SELECT c.mode INTO m FROM public.payroll_read_access_control c WHERE c.step='admin_scope_memo' FOR SHARE;
+  INSERT INTO public.admin_scope_serving AS s(tenant_id,mode,trusted,last_compared_at) VALUES(NEW.tenant_id,m,NEW.trusted,NEW.last_compared_at)
+   ON CONFLICT(tenant_id) DO UPDATE SET mode=excluded.mode,trusted=excluded.trusted,last_compared_at=excluded.last_compared_at
+   WHERE (s.mode,s.trusted,s.last_compared_at) IS DISTINCT FROM (excluded.mode,excluded.trusted,excluded.last_compared_at);
+ END IF;
+ RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+-- The two rows every served call reads: room on their pages for updated versions (heap-only, no new index entry), and
+-- their committed dead versions vacuumed after a small fixed count instead of a share of a table this small.
+ALTER TABLE public.company_organisation_source_epoch SET (fillfactor=50,autovacuum_vacuum_scale_factor=0,autovacuum_vacuum_threshold=50,autovacuum_vacuum_insert_scale_factor=0,autovacuum_vacuum_insert_threshold=50);
+--> statement-breakpoint
+ALTER TABLE public.admin_scope_serving SET (fillfactor=50,autovacuum_vacuum_scale_factor=0,autovacuum_vacuum_threshold=50,autovacuum_vacuum_insert_scale_factor=0,autovacuum_vacuum_insert_threshold=50);

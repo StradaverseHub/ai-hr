@@ -496,6 +496,81 @@ Per descendant pair, served and warm, compared with the previous walk: 13.0 µs 
     control.
   - A security review of 10010 (installer, mode triggers, body switch, policies) found no exploitable issue.
 
+**The epoch moves once per writing statement (10010, integrator decision of 17 December 2026).**
+- **Why.** A per-row bump left one epoch row version per row written. A 5,000-row statement left about 5,000 versions,
+  and the writing transaction cannot prune them. The served path's per-call reads (the serve decision and the
+  epoch row by key) then cost 33–36 shared buffers instead of 2–4. That churn caused the 5,000-company timing
+  misses.
+- **Why not once per transaction.** The revision is also the Group structure runs' freshness stamp: the preparer
+  copies it into `source_epoch`, and `app.company_org_run_fresh` compares the two. A run prepared between two writes
+  of one transaction would then read fresh.
+- **Why per statement keeps the meaning.** Row AFTER triggers already fire at statement end, so the revision only
+  ever moved at statement boundaries.
+- **Change.** The eleven row triggers (nine source tables, `app_external_identity` and `company_organisation_mapping`)
+  are replaced. Each table gets three statement triggers, one per event, `aa_<stem>_epoch_<event>`, over transition
+  tables, with the same filters as before:
+  - an identity bumps its user's tenant, and only when that user has one;
+  - mapping rows bump unless their run exists and is not published.
+  Tenants are bumped `ORDER BY` tenant. The `aa_` prefix makes them fire first among their table's AFTER STATEMENT
+  triggers, before 9660's `admin_scope_tree_write_end` re-enables serving. A migration check refuses any other
+  trigger that would sort ahead of them.
+  - The run triggers, the company tenant move and TRUNCATE stay as they were: one row at a time, or every tenant.
+  - The serving-trust upsert now rewrites its row only when the copy changes.
+  - `company_organisation_source_epoch` and `admin_scope_serving` take fillfactor 50 and prompt autovacuum (scale
+    factor 0, threshold 50).
+- **Proofs.**
+  - `test/access-admin-scope-epoch-statement.test.ts`:
+    - **Parity.** For each of the eleven tables, every INSERT, UPDATE and DELETE shape runs over rows of both
+      tenants, and over rows the old trigger ignored: an identity of no user, mapping rows of a run being prepared,
+      and statements that change no row. The same statements run under the previous row function (reinstalled from
+      2126 and 9660's text) and under the statement triggers. The same tenants move, each once per statement.
+    - **Order.** Two connections insert one row per tenant in opposite orders, with a test-only per-row sleep. The
+      statement bump never deadlocks. The previous row trigger deadlocks every time (negative control).
+    - **Churn.** One 5,000-row statement: 1 epoch-row update and a revision move of 1. Per-call reads afterwards:
+      serve 4 and epoch 2 buffers, within the bound of 6. The previous trigger gives 5,000 updates and 35/33
+      buffers, which fails both.
+    - Plus the serving no-op and the storage parameters.
+  - `test/group-structure-restore-bdaae643-db.test.ts`: write → prepare run R → write → commit leaves R stale through
+    the real `app.company_org_run_fresh`. Write → prepare → commit leaves it fresh. Both are checked for the
+    installed preparer and for the 2126 and 5010 texts.
+  - The existing correctness tests are unchanged: same transaction, savepoint rollback, two-connection READ
+    COMMITTED, BU confirm (still +2), publish, compare and equivalence, and the replay.
+- **Writers that issue one statement per row inside one transaction.** The statement bump does not merge their
+  statements, so each still leaves one version per statement. Measured: a synchronous employee import leaves 4
+  versions per hire (1, 10 and 100 rows gave 4, 40 and 400).
+  - **Employee import.**
+    - Worker per-row path: `applyStepTx`, up to 64 steps or 100 ms per chunk transaction, up to about 256.
+    - Group path: one classification statement per employment, up to 64.
+    - Synchronous whole-file import (`commitEmployeeImport`, used by chat import; the only cap is 900 KB of text):
+      4 per row, so thousands for a large file.
+  - **Group structure.**
+    - Publication job: 25 employees per chunk, about 3–5 statements each.
+    - Unused in-request `processCompanyOrganisationRun`, with 2126's `finish_company_organisation_publication` loop:
+      every changed employee in one transaction.
+    - `app.decide_company_business_unit`: one mapping insert per company, tens.
+  - **Bulk jobs.**
+    - Section import: up to 32 people per group, several statements each.
+    - Schedule Group bulk job: 32 per chunk, including rolled-back check steps.
+    - Movement import and its revert: 4 per chunk.
+  - **Labels.**
+    - System label import and the Settings bulk label save: per-label inserts, plus the per-row
+      `seed_label_company_criteria` trigger.
+    - `setLabelCriteriaBatch`: 2–3 per label.
+  - **Small loops:** leave half-day companies and per-role grant changes.
+  These counts are the same as under the per-row trigger (single-row statements). 10010 fixes set-based statements
+  and does not make these worse. The synchronous import and the worker chunk reach hundreds or more per
+  transaction, and are reported to the integrator before the head is frozen.
+- **Security review of the new trigger functions.**
+  - All three are SECURITY DEFINER, owned like the tables, with `search_path=pg_catalog,public,pg_temp`. They are
+    revoked from PUBLIC and the application, and pinned by the epoch test.
+  - They take no argument and build no dynamic SQL. They read only their own statement's transition tables, which
+    exist only inside the trigger, plus `app_user` or `company_organisation_run` by key.
+  - They write only `company_organisation_source_epoch`.
+  - A writer cannot use them to read rows it cannot see. It can only move the epoch of tenants whose rows its own
+    statement wrote, as before.
+  - Definer rights are kept because the writer may not have rights on the epoch table, which is owner only.
+  - No exploitable issue was found.
+
 ### Recorded case for Part 1.4, 15 December 2026: Person writes and `can_see_employment`
 
 The `label_selection_guard` trigger (3400) on `person`, `person_emergency_contact`, `employee_dependent` and

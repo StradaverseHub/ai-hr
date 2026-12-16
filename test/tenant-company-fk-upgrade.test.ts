@@ -2185,7 +2185,6 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.admin_scope_compare(uuid)',app:false},
    {fn:'app.admin_scope_tree_write_begin()',app:false},
    {fn:'app.admin_scope_tree_write_end()',app:false},
-   {fn:'app.admin_scope_mapping_epoch()',app:false},
    {fn:'app.admin_scope_run_epoch()',app:false},
    {fn:'app.admin_scope_company_tenant_moved()',app:false},
    {fn:'app.admin_scope_tree_truncated()',app:false},
@@ -2194,6 +2193,11 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.admin_scope_serving_truncated()',app:false},
    // 10010: the bodies for the step's mode, installed by the mode triggers; owner only.
    {fn:'app.admin_scope_install_bodies(boolean)',app:false},
+   // 10010: the epoch bumps once per writing statement (statement triggers over transition tables); owner only. They
+   // replace 9660's app.admin_scope_mapping_epoch() and 2126's two row-trigger functions.
+   {fn:'app.admin_scope_mapping_rows_epoch()',app:false},
+   {fn:'app.company_org_source_rows_changed()',app:false},
+   {fn:'app.company_org_identity_rows_changed()',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
