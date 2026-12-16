@@ -1,4 +1,4 @@
-/** Access-primitive sweep Part 1.2 (migration 9620, docs/adr/2026-12-14-access-primitive-sweep.md, amended 16 December
+/** Access-primitive sweep Part 1.2 (migration 9660, docs/adr/2026-12-14-access-primitive-sweep.md, amended 16 December
  * 2026): app.is_admin_for, app.can_admin_payroll_for and app.has_role_for answer the company-tree question from a
  * per-transaction memo of the walk's own answers (256 capped parts, app.admin_scope_memo_<hh>) when the 7460 step
  * 'admin_scope_memo' serves the session, and walk the tree as before otherwise;
@@ -27,7 +27,7 @@
  *    the new bodies with the step off and served bounded against the previous bodies, with generic plans, and a
  *    memo that keeps nothing as the negative control; and the access-rule timing (policy-rewrite-evidence.json):
  *    a reader calling app.is_admin_for once per row over the fixture's 1,000 employments joined to their people,
- *    EXPLAIN ANALYZE, POLICY_TIMING_9620. Fictional data only. */
+ *    EXPLAIN ANALYZE, POLICY_TIMING_9660. Fictional data only. */
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {createHash,randomUUID} from 'node:crypto';
 import postgres from 'postgres';
@@ -49,7 +49,7 @@ const UNCHANGED={'app.can_admin_perfcomp_for(uuid)':'57f094709f0279dfb4c21c4002d
  'app.is_company_descendant(uuid,uuid)':'c2eef5afe581a29e6d041200bdcac85c',
  'app.company_org_descendant_for_tenant(uuid,uuid,uuid)':'611ae737787339a50c98e136d4b0e964',
  'app.company_org_parent_for_tenant(uuid,uuid)':'3ae3f6628230ba9775a4a5609922e1e2'};
-/** The reviewed memo block (app.admin_scope_descendant_fast) and the three fast bodies, as 9620 pins them. */
+/** The reviewed memo block (app.admin_scope_descendant_fast) and the three fast bodies, as 9660 pins them. */
 const FAST={
  'app.admin_scope_descendant_fast(uuid,uuid)':'6aa92c7f99ee522c987c71f05f8e338b',
  'app.is_admin_for_fast(uuid)':'3336b76663e2b939da58806a5ff6d0c1',
@@ -102,6 +102,21 @@ async function stepTrust(trusted:boolean|null,comparedDaysAgo=0,tenant=b.tenantI
 }
 const settle=async<T>(fn:()=>Promise<T>):Promise<T|string>=>{try{return await fn();}catch(e){return `error ${(e as {code?:string}).code??(e as Error).name}`;}};
 type Tx=postgres.TransactionSql;
+/** Every session of this database that waits on a lock, with what blocks it (pg_blocking_pids) and the ungranted
+ * locks: printed as LOCKWAIT_9660 when a cross-connection wait below runs past its limit. */
+async function lockReport(){
+ const sessions=await owner.client`select pid,pg_blocking_pids(pid) as blocked_by,state,wait_event_type,wait_event,(now()-xact_start)::text as in_xact,left(regexp_replace(query,'\s+',' ','g'),200) as query
+  from pg_stat_activity where datname=current_database() and pid<>pg_backend_pid() order by pid`;
+ const locks=await owner.client`select pid,locktype,mode,relation::regclass::text as rel,transactionid::text as xid,classid,objid from pg_locks where not granted order by pid`;
+ return{sessions,locks};
+}
+/** A cross-connection wait, bounded: past ms it prints the lock report and fails with it, so a lock queue between the
+ * serving row's triggers and another writer shows which sessions block which. */
+async function bounded<T>(label:string,work:Promise<T>,ms=30_000):Promise<T>{
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ const timeout=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{void lockReport().then(r=>{const text=JSON.stringify(r);console.log(`LOCKWAIT_9660 ${label} ${text}`);reject(new Error(`${label} did not finish in ${ms} ms: ${text}`));},reject);},ms);});
+ try{return await Promise.race([work,timeout]);}finally{clearTimeout(timer);}
+}
 /** The session settings withTenant writes for a context (the claims the functions read). */
 const readMemo=async(tx:Tx|postgres.Sql)=>((await tx.unsafe(`select ${MEMO_SQL} as memo`))[0] as unknown as {memo:Memo}).memo;
 async function claims(tx:Tx,ctx:SessionContext){
@@ -216,7 +231,7 @@ afterAll(async()=>{try{
  await second?.end();
 }finally{await teardownFixture();}});
 
-describe('administration-scope fast path (9620)',()=>{
+describe('administration-scope fast path (9660)',()=>{
  it('installs inert, keeps every attribute callers and the planner see, and assembles the bodies from the reviewed sources',async()=>{
   const[step]=await owner.client<{mode:string}[]>`select mode from payroll_read_access_control where step=${STEP}`;
   expect(step.mode).toBe('legacy');
@@ -387,7 +402,7 @@ describe('administration-scope fast path (9620)',()=>{
   // moves A1's subtree. Each write bumps the tenant's epoch (the new run and mapping triggers).
   const r0=await revision();
   const[run]=await owner.client<{id:string}[]>`insert into company_organisation_run(tenant_id,kind,effective_on,state,company_ids,authority_company_ids,mapping,source_epoch,digest,requested_by,published_at)
-   values(${b.tenantId}::uuid,'restructure',${day(1)}::date,'published',${`{${a1}}`}::uuid[],${`{${a1}}`}::uuid[],'{}'::jsonb,0,'fictional-restructure-9620',${b.adminUserId}::uuid,now()) returning id`;
+   values(${b.tenantId}::uuid,'restructure',${day(1)}::date,'published',${`{${a1}}`}::uuid[],${`{${a1}}`}::uuid[],'{}'::jsonb,0,'fictional-restructure-9660',${b.adminUserId}::uuid,now()) returning id`;
   const r1=await revision();
   await owner.client`insert into company_organisation_mapping(run_id,tenant_id,company_id,parent_company_id) values(${run.id}::uuid,${b.tenantId}::uuid,${a1}::uuid,${beta}::uuid)`;
   const r2=await revision();
@@ -472,7 +487,7 @@ describe('administration-scope fast path (9620)',()=>{
     await claims(tx,sub);
     const batch=randomUUID();
     const[r]=await tx<{id:string}[]>`insert into company_organisation_run(tenant_id,kind,effective_on,state,company_ids,authority_company_ids,mapping,source_epoch,digest,requested_by,batch_id,company_id,request_reason)
-     values(${b.tenantId}::uuid,'business_unit',${day(0)}::date,'prepared',${`{${leaf}}`}::uuid[],${`{${leaf}}`}::uuid[],${JSON.stringify({[leaf]:{companyId:leaf}})}::jsonb,0,'fictional-bu-9620',${b.adminUserId}::uuid,${batch}::uuid,${leaf}::uuid,'Fictional Business Unit change') returning id`;
+     values(${b.tenantId}::uuid,'business_unit',${day(0)}::date,'prepared',${`{${leaf}}`}::uuid[],${`{${leaf}}`}::uuid[],${JSON.stringify({[leaf]:{companyId:leaf}})}::jsonb,0,'fictional-bu-9660',${b.adminUserId}::uuid,${batch}::uuid,${leaf}::uuid,'Fictional Business Unit change') returning id`;
     const prepared=await revision(tx);
     const first=await adminSets(tx);
     await tx`update company_organisation_run set state='published',checked_by=${approverId}::uuid,checked_at=now(),published_at=now(),reason='Fictional check',
@@ -540,7 +555,7 @@ describe('administration-scope fast path (9620)',()=>{
   };
   // A fictional company with nothing referring to it, moved to the other tenant (owner only).
   const moved=await rolledBack(async tx=>{
-   const[c]=await tx<{id:string}[]>`insert into company(tenant_id,legal_name,parent_company_id) values(${b.tenantId}::uuid,'Fictional Tenant Move 9620 Sdn Bhd',${a1}::uuid) returning id::text as id`;
+   const[c]=await tx<{id:string}[]>`insert into company(tenant_id,legal_name,parent_company_id) values(${b.tenantId}::uuid,'Fictional Tenant Move 9660 Sdn Bhd',${a1}::uuid) returning id::text as id`;
    const before={b:await rev(tx,b.tenantId),other:await rev(tx,other.tenantId)};
    await tx`update company set tenant_id=${other.tenantId}::uuid,parent_company_id=null where id=${c.id}::uuid`;
    return{before,after:{b:await rev(tx,b.tenantId),other:await rev(tx,other.tenantId)}};
@@ -620,7 +635,7 @@ describe('administration-scope fast path (9620)',()=>{
     }
     await change();
     await holder`select pg_advisory_unlock(${key})`;
-    return await running;
+    return await bounded('the job',running);
    }finally{await holder.end();}
   };
   try{
@@ -709,14 +724,14 @@ describe('administration-scope fast path (9620)',()=>{
      const gate=new Promise<void>(r=>{release=r;});
      let begun!:()=>void;const started=new Promise<void>(r=>{begun=r;});
      const writing=writer.begin(async tx=>{await tx`update company set parent_company_id=parent_company_id where id=${leaf}::uuid`;begun();await gate;throw new RollBack();}).catch((e:unknown)=>{if(!(e instanceof RollBack))throw e;});
-     await Promise.race([started,writing.then(()=>{throw new Error('the company write ended before holding the epoch row');})]);
+     await bounded('the company write starting',Promise.race([started,writing.then(()=>{throw new Error('the company write ended before holding the epoch row');})]));
      expect(await settle(()=>second`select 1 from company_organisation_source_epoch where tenant_id=${b.tenantId}::uuid for update nowait`),'the epoch row is held').toBe('error 55P03');
      expect(await served(),'served while the write is open').toBe(true);
      const t0=Date.now();
-     await setStep('legacy');
+     await bounded('set_mode while the epoch row is held',setStep('legacy'));
      expect(Date.now()-t0,'the rollback did not wait for the write').toBeLessThan(2000);
      expect(await served(),'not served after the rollback, the write still open').toBe(false);
-     release!();await writing;
+     release!();await bounded('the company write',writing);
     }finally{release?.();await writer.end({timeout:5});}
     await setStep('precomputed');await stepTrust(true,0,other.tenantId);
     expect(await inStep('after the held epoch')).toBe(2);
@@ -736,7 +751,7 @@ describe('administration-scope fast path (9620)',()=>{
      const gate=new Promise<void>(r=>{release=r;});
      let begun!:()=>void;const started=new Promise<void>(r=>{begun=r;});
      const switching=holder.begin(async tx=>{await tx`select app.payroll_read_access_set_mode(${STEP},'legacy')`;begun();await gate;});
-     await Promise.race([started,switching.then(()=>{throw new Error('set_mode ended before holding the control row');})]);
+     await bounded('set_mode starting',Promise.race([started,switching.then(()=>{throw new Error('set_mode ended before holding the control row');})]));
      const[{pid}]=await second<{pid:number}[]>`select pg_backend_pid() as pid`;
      let done=false;
      const writing=(kind==='insert'?second`insert into payroll_read_access_tenant(tenant_id,step,trusted,last_compared_at) values(${other.tenantId}::uuid,${STEP},true,now())`
@@ -748,7 +763,7 @@ describe('administration-scope fast path (9620)',()=>{
       await new Promise(r=>setTimeout(r,25));
      }
      const waited=!done;
-     release!();await switching;await writing;
+     release!();await bounded('set_mode in the race',switching);await bounded('the trust write in the race',writing);
      const[c]=await owner.client<{mode:string}[]>`select mode from admin_scope_serving where tenant_id=${other.tenantId}::uuid`;
      return{waited,mode:c.mode};
     }finally{release?.();await holder.end({timeout:5});}
@@ -1030,7 +1045,7 @@ describe('administration-scope fast path (9620)',()=>{
    from pg_class c where c.oid='public.company'::regclass or c.oid in (select indexrelid from pg_index where indrelid='public.company'::regclass) order by 1`).map(r=>[r.rel,r.pages]));
   const sizesBefore=await companySizes();
   const scaleResults:Record<string,{previous:{ms:number;visible:number};served:{ms:number;visible:number;memo:boolean}}>={};
-  await owner.client`insert into tenant(id,workos_org_id,name) values(${scaleTenant}::uuid,${'fixture_scale_'+scaleTenant},'Fictional scale tenant 9620')`;
+  await owner.client`insert into tenant(id,workos_org_id,name) values(${scaleTenant}::uuid,${'fixture_scale_'+scaleTenant},'Fictional scale tenant 9660')`;
   try{
    const[scaleRoot]=await owner.client<{id:string}[]>`insert into company(tenant_id,legal_name) values(${scaleTenant}::uuid,'Fictional Scale Root Bhd') returning id::text as id`;
    const groups=(await owner.client<{id:string}[]>`insert into company(tenant_id,legal_name,parent_company_id)
@@ -1108,7 +1123,7 @@ describe('administration-scope fast path (9620)',()=>{
    }
   }
   for(const[key,r]of Object.entries(scaleResults))ratios[`scale5000|${key}|installed served|first`]=Math.round(r.served.ms/r.previous.ms*1000)/1000;
-  console.log(`COST_RATIOS_9620 ${JSON.stringify(ratios)}`);
+  console.log(`COST_RATIOS_9660 ${JSON.stringify(ratios)}`);
   for(const fn of FNS)for(const through of ['direct','replanned'] as const)for(const[label,best]of Object.entries(results[fn][through])){
    const at=`${fn} · ${through} · ${label}`,prev=best['previous']!.ms,p=best['previous']!;
    // The same answers whichever body runs.
@@ -1119,7 +1134,7 @@ describe('administration-scope fast path (9620)',()=>{
    const scoped=label!=='group administrator'&&label!=='employee';
    if(scoped){
     // Served, the two 9170 bounds applied to the two kinds of call (docs/adr/2026-12-14-access-primitive-sweep.md,
-    // 9620 amendment): a pair's first call walks and keeps the answer, so it is bounded as a walk is (LEGACY_RATIO of
+    // 9660 amendment): a pair's first call walks and keeps the answer, so it is bounded as a walk is (LEGACY_RATIO of
     // the previous body's same calls, no absolute allowance); its later calls read the answer back and are bounded as
     // served (SERVED_RATIO of the previous body's same calls); and all 280 together cost strictly less than the
     // previous body.
@@ -1149,7 +1164,7 @@ describe('administration-scope fast path (9620)',()=>{
  },1_800_000);
 
 
- it('times a reader that calls app.is_admin_for once per row over 1,000 employments (POLICY_TIMING_9620)',async()=>{
+ it('times a reader that calls app.is_admin_for once per row over 1,000 employments (POLICY_TIMING_9660)',async()=>{
   const reader=async(ctx:SessionContext)=>withTenant(ctx,async tx=>{
    const body=sql`from employment e join person p on p.id=e.person_id where app.is_admin_for(e.company_id)`;
    const q=sql`explain (analyze, buffers, format json) select count(*) ${body}`;
@@ -1169,7 +1184,7 @@ describe('administration-scope fast path (9620)',()=>{
    out[label]={legacy,served};
    expect(served.rows,label).toBe(legacy.rows);
   }
-  console.log(`POLICY_TIMING_9620 ${JSON.stringify({reader:'employment join person where app.is_admin_for(e.company_id)',...out})}`);
+  console.log(`POLICY_TIMING_9660 ${JSON.stringify({reader:'employment join person where app.is_admin_for(e.company_id)',...out})}`);
   expect(out['group administrator'].legacy.rows).toBeGreaterThan(900);
   expect(out['subtree administrator (A1)'].legacy.rows).toBeGreaterThan(0);
   expect(out['subtree administrator (A1)'].served.ms).toBeLessThan(out['subtree administrator (A1)'].legacy.ms);

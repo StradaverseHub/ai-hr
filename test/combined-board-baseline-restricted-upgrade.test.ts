@@ -252,8 +252,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:12980,version:'7',when:1795495009580,tag:'9580_socso_eis_permanent_resident',breakpoints:true},
  // 15 Dec 2026 (2e1666ba Part 3) — Event / Lifetime Quota leave cycle (override CHECK widened, three nullable quota columns, a nullable request event date). No company or tenant key.
  {idx:13000,version:'7',when:1795495009600,tag:'9600_leave_event_quota',breakpoints:true},
- // 16 Dec 2026 (access sweep Part 1.2, provisional 9620) — the administration-scope fast path, installed legacy (function bodies, invalidation triggers, one control row).
- {idx:13020,version:'7',when:1795495009620,tag:'9620_access_admin_scope_fast_path',breakpoints:true},
+ // 16 Dec 2026 (access sweep Part 1.2, 9660, first allocated 9620) — the administration-scope fast path, installed legacy (function bodies, invalidation triggers, the owner-only serving table, one control row).
+ {idx:13060,version:'7',when:1795495009660,tag:'9660_access_admin_scope_fast_path',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

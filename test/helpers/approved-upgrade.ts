@@ -697,12 +697,13 @@ export const APPROVED_UPGRADE_TAIL=[
  // nullable quota columns on leave_type and a nullable event_date on leave_request (idx 13000: 12880-12990 are held
  // by reservations that land before it).
  {idx:13000,when:1795495009600,tag:'9600_leave_event_quota'},
- // 16 Dec 2026 (access-primitive sweep Part 1.2, 9620) — app.is_admin_for, app.can_admin_payroll_for and app.has_role_for
- // keep the company-tree walk's answers in a capped per-transaction memo behind the 7460 step admin_scope_memo,
- // installed legacy: function bodies replaced in place (same attributes and grants), private copies of the previous
- // bodies, statement and row triggers on company, company_organisation_mapping and company_organisation_run that move
- // the tenant's organisation epoch, and one control row; no table, key or data change.
- {idx:13020,when:1795495009620,tag:'9620_access_admin_scope_fast_path'},
+ // 16 Dec 2026 (access-primitive sweep Part 1.2, 9660, first allocated 9620) — app.is_admin_for, app.can_admin_payroll_for
+ // and app.has_role_for keep the company-tree walk's answers in a capped per-transaction memo behind the 7460 step
+ // admin_scope_memo, installed legacy: function bodies replaced in place (same attributes and grants), private copies of
+ // the previous bodies, statement and row triggers on company, company_organisation_mapping and company_organisation_run
+ // that move the tenant's organisation epoch, one control row, and the owner-only table admin_scope_serving (empty) with
+ // its triggers on the 7460 tables; no existing table, key or data change.
+ {idx:13060,when:1795495009660,tag:'9660_access_admin_scope_fast_path'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -807,7 +808,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9560_bank_payment_export_bytes':'69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412',
  '9580_socso_eis_permanent_resident':'76d85ef96fee317f2b61b492b329ed3b1b7b65200c8a8bec4b00bf2d1d52205f',
  '9600_leave_event_quota':'96178a7f11dc39f526e7faa7e3730621f906a44d63a8b049b6fb456ca158ede4',
- '9620_access_admin_scope_fast_path':'d5d50d19710e22658ac233c7c657247d33a64d16b94a1732b77c19b8bf74fa0d',
+ '9660_access_admin_scope_fast_path':'387653fae2934cbe575a1de9916bfb64e6cce4284e50f5e6b87e3e0378c51e5a',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

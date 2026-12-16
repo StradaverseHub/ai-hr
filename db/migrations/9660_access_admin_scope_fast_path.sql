@@ -1,5 +1,5 @@
--- Allocated 16 December 2026 (docs/MIGRATION-ALLOCATION.md): 9620_access_admin_scope_fast_path, idx 13020, when 1795495009620.
--- Applies after the combined board release's 9560, 9580 and 9600.
+-- Allocated 16 December 2026 (docs/MIGRATION-ALLOCATION.md): 9660_access_admin_scope_fast_path, idx 13060, when 1795495009660 (first allocated as 9620, idx 13020; renumbered above BOARD 1's 9640 the same day).
+-- Applies after the combined board release's 9560, 9580 and 9600, and after BOARD 1's 9640.
 --
 -- Access-primitive sweep, Part 1.2 (docs/adr/2026-12-14-access-primitive-sweep.md, amended 16 December 2026): the
 -- administration-scope fast path. Five shared access functions keep their names, signatures, security, attributes,

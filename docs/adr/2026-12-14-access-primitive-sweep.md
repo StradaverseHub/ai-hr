@@ -191,7 +191,7 @@ over five runs), so the bound sat inside a shared runner's noise and failed once
 application's prepared reads force generic plans, so "forced generic meets the same bound as auto against the previous
 body" is the guarantee that matters in production. The generic/auto ratio is still logged.
 
-### Amendment, 16 December 2026: Part 1.2's memo is keyed on the organisation source epoch (migration 9620)
+### Amendment, 16 December 2026: Part 1.2's memo is keyed on the organisation source epoch (migration 9660, first allocated 9620)
 
 Part 1 item 2 keyed the administration-scope memo on "the access-write generation". A source check before building
 (16 December 2026) found that the only Access generation, `app.access_profile_write_generation` (0579), is moved only by
@@ -231,9 +231,9 @@ counter, not the Access generation):
     first calls measure 0.76-0.80 times the previous body at 70 companies and 0.92-1.07 times at 5,000 (direct
     calls, local; CI ranges below).
     The gain comes only from repeated pairs: a per-row reader over 1,000 employments in 70 companies runs in about
-    half the time (`POLICY_TIMING_9620` below).
+    half the time (`POLICY_TIMING_9660` below).
 - **Every tree write moves the revision.** It is per tenant. 2126 already moves it on every company insert, update and
-  delete (row trigger), and on 2126 and 8630 publications. 9620 adds row triggers:
+  delete (row trigger), and on 2126 and 8630 publications. 9660 adds row triggers:
   - on `company_organisation_mapping`, for writes into a published run or a missing one (prepared runs' mapping rows
     stay out, so preparation and publication freshness are unchanged);
   - on `company_organisation_run`, for a run that is or becomes published, when its state, effective date, publication
@@ -249,7 +249,7 @@ counter, not the Access generation):
     and only the Group structure run workflow calls it (decide, process, 8630's publication start). Each marks its own
     run stale and returns.
   - Imports and payroll only move the revision; they never read it.
-  - Before 9620, the 2126 triggers already moved the same revision on every write to company, role, user, employment,
+  - Before 9660, the 2126 triggers already moved the same revision on every write to company, role, user, employment,
     assignment, person and Business Unit rows. A confirm joins those writes.
   - No application user can reach this today. 8450 took the Business Unit commands away from the application, and
     before that 8230 had taken the run functions away. So the two flows never meet outside an owner's hand-run SQL.
@@ -295,7 +295,7 @@ counter, not the Access generation):
     rollback: with the lock the copy is `legacy`; without it (negative control) the copy keeps `precomputed`.
   - Measured locally at 5,000 companies, root grant, first calls: 31.9 µs against the previous body's 37.7 µs (0.85),
     from 0.90 before. CI ranges below.
-- **Tenant moves and TRUNCATE.** 2126's company trigger moves the revision of the tenant a company joins. 9620 also
+- **Tenant moves and TRUNCATE.** 2126's company trigger moves the revision of the tenant a company joins. 9660 also
   moves the revision of the tenant it leaves (owner only; the application's tenant isolation refuses the write). A
   TRUNCATE of any of the three tables moves every tenant's revision and creates the row of a tenant that has none.
 - **What the comparison cannot see.** The comparison runs in one transaction. It checks answers read back from the
@@ -335,7 +335,7 @@ Per call, µs, test fixture (70 companies), PostgreSQL 16, local; best of five. 
 (the function keeps its plans). "Re-planned" calls it through a SQL function whose executor is rebuilt on every call,
 as under the SQL callers. Each memo was built inside the measurement:
 
-| Persona | Previous body (cached / re-planned) | 9620, step off | 9620, served | Memo rebuilt per call (negative control) |
+| Persona | Previous body (cached / re-planned) | 9660, step off | 9660, served | Memo rebuilt per call (negative control) |
 |---|---|---|---|---|
 | Company administrator (A1, 8 companies) | 35 / 69 | 35 / 45 | 16 / 19 | 92 / 109 |
 | Two-company administrator | 60 / 99 | 64 / 78 | 26 / 29 | 200 / 200 |
@@ -344,7 +344,7 @@ as under the SQL callers. Each memo was built inside the measurement:
 | Employee | 4 / 28 | 4 / 6 | 4 / 6 | 4 / 5 |
 
 Forced generic plans measure the same within 1 µs. On a reader that calls `app.is_admin_for` once per row over 1,000
-employments joined to their people (`POLICY_TIMING_9620`):
+employments joined to their people (`POLICY_TIMING_9660`):
 
 - A1 administrator: 96 ms (25,421 buffers) before, 42 ms (13,845) served.
 - Two-company administrator: 163 ms → 61 ms.

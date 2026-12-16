@@ -1,17 +1,22 @@
 # Access sweep Part 1.2: administration-scope fast path, 16 December 2026
 
-Reserve `9620_access_admin_scope_fast_path`, journal index `13020`, timestamp `1795495009620`, allocated by the release
-coordinator on 16 December 2026. The index follows the number + 3400 precedent. On that day 9620 was free in this file,
-and in `db/migrations` and `MIGRATION-ALLOCATION.md` on every origin branch.
+Reserve `9660_access_admin_scope_fast_path`, journal index `13060`, timestamp `1795495009660`, accepted by the release
+coordinator (ORCHESTRATOR) on 16 December 2026. The index follows the number + 3400 precedent. First allocated the same
+day as `9620` (index `13020`, timestamp `1795495009620`); renumbered before any installation applied it, because the next
+staging batch carries BOARD 1's `9640` (index `13040`), and a `9620` arriving after `9640` was applied would sit below
+the watermark and be silently skipped. On renumbering, `9660` was free in this file on `origin/main`, `origin/alpha` and
+`origin/claude/board1-approved-batch`, and no migration numbered `9650`-`9990` existed on the 120 most recently updated
+origin branches (only `9640` did).
 
-- **Branch.** `claude/access-admin-scope-fast-path-e56ee1`, from `main` at `146717287c`, whose journal ends at
-  `9540_ai_agent_skill_runs` (index `12940`).
-- **Ordering.** 9620 must apply after the combined board release's 9560 (`12960`), 9580 (`12980`) and 9600 (`13000`).
-  It is integrated by merging that release's aligned main before the gate. Nothing is reserved above it; 9700 and up
-  are unavailable.
-- **SHA-256.** Recorded in `test/helpers/approved-upgrade.ts`. It changes until 9620 is applied anywhere.
-- **Content.** Function bodies, triggers and one 7460 control row only: no table, key or data change. Shipped at
-  `legacy`, so there is no behaviour change at install.
+- **Branch.** `claude/access-admin-scope-fast-path-e56ee1`, merged with main `3a8d3b29cf` (= alpha), whose journal ends
+  at `9600_leave_event_quota` (index `13000`; staging ledger 9600 by the coordinator's 16 December report).
+- **Ordering.** 9660 applies after 9600 and after BOARD 1's `9640`. Admission must recheck both installations'
+  watermarks and ordered applied hashes. Nothing is reserved above it here; 9700 and up are unavailable.
+- **SHA-256.** Recorded in `test/helpers/approved-upgrade.ts`. It changes until 9660 is applied anywhere.
+- **Content.** Function bodies, triggers, one 7460 control row, and one new owner-only table, `admin_scope_serving`
+  (tenant key `ON DELETE CASCADE`, RLS enabled and forced with the 7460 owner policy, `REVOKE ALL` from PUBLIC and
+  `ai_hr_app`, empty at install). No existing table, column, key or data changes. Shipped at `legacy`, so there is no
+  behaviour change at install. Applies as the restricted owner.
 
 # Leave: Event / Lifetime Quota leave cycle (board 2e1666ba Part 3), 15 December 2026
 
