@@ -10,7 +10,6 @@ import {
 } from '../core/error-record';
 import {createServer,request as httpRequest} from 'node:http';
 import type {AddressInfo} from 'node:net';
-import {Readable} from 'node:stream';
 import {recordRequestError,requestErrorKind} from '../core/error-record-request';
 import {formatErrorId,normalizeErrorSearch,parseErrorId} from '../lib/error-id';
 import {ERROR_EXPLANATION_KEYS,explainError} from '../lib/error-explanations';
@@ -122,18 +121,30 @@ describe('a8305c22: no private value reaches the log or the record (ADR-0146)',(
  });
 });
 
-/** Runs a real Node server: the handler reads the body as Next.js does (a web stream) and reports what it caught, then
- *  records each failure inside the request. 'part' sends a fraction of a promised body and hangs up; 'whole' sends it. */
-async function failInsideRequest(send:'part'|'whole',failures:(caught:unknown)=>unknown[]):Promise<{caught:unknown;ids:(string|undefined)[]}>{
+type Outcome={caught:unknown;ids:(string|undefined)[];completeAtHangUp?:boolean};
+const databaseReset=()=>Object.assign(new Error('read ECONNRESET'),{code:'ECONNRESET',errno:-104,syscall:'read'});
+
+/** Runs a real Node server whose handler builds its Request as Next.js 16 does for a route handler (the Node request itself
+ *  is the body, read lazily: next/dist/server/web/spec-extension/adapters/next-request.js), reports what reading the body
+ *  caught, then records each failure inside the request. 'part' sends a fraction of a promised body and hangs up while it
+ *  is read. 'left' sends the whole body, as nginx does once it has buffered it, and hangs up while the handler is still
+ *  checking sign-in, before it reads. 'whole' sends the body and stays. */
+async function failInsideRequest(send:'part'|'left'|'whole',failures:(caught:unknown)=>unknown[]):Promise<Outcome>{
  installErrorRecordContext();
- let started!:()=>void,done!:(value:{caught:unknown;ids:(string|undefined)[]})=>void;
+ let started!:()=>void,done!:(value:Outcome)=>void;
  const reading=new Promise<void>(resolve=>{started=resolve;});
- const result=new Promise<{caught:unknown;ids:(string|undefined)[]}>(resolve=>{done=resolve;});
+ const result=new Promise<Outcome>(resolve=>{done=resolve;});
  const server=createServer(async(req,res)=>{
   noteErrorSubject(subject);
-  let caught:unknown;
-  try{const reader=Readable.toWeb(req).getReader();started();for(;;){if((await reader.read()).done)break;}}catch(error){caught=error;}
-  done({caught,ids:failures(caught).map(error=>recordRequestError(error,'route'))});
+  const request=new Request('http://127.0.0.1/admin/personnel/search',{method:'POST',body:req as unknown as BodyInit,duplex:'half'} as RequestInit&{duplex:'half'});
+  let caught:unknown,completeAtHangUp:boolean|undefined;
+  if(send==='left'){
+   // The sign-in check: the whole body is in by now, and the caller leaves before the handler gets to read it.
+   const gone=new Promise<void>(resolve=>req.once('close',()=>{completeAtHangUp=req.complete;resolve();}));
+   await new Promise(resolve=>setImmediate(resolve));started();await gone;
+  }
+  try{const reader=request.body!.getReader();if(send!=='left')started();for(;;){if((await reader.read()).done)break;}}catch(error){caught=error;}
+  done({caught,ids:failures(caught).map(error=>recordRequestError(error,'route')),...(send==='left'?{completeAtHangUp}:{})});
   res.end();
  });
  await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -143,7 +154,7 @@ async function failInsideRequest(send:'part'|'whole',failures:(caught:unknown)=>
  client.on('error',()=>{});
  client.on('response',response=>response.resume());
  client.write(body);
- if(send==='part')void reading.then(()=>client.destroy());else client.end();
+ if(send==='whole')client.end();else void reading.then(()=>client.destroy());
  try{return await result;}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 }
 
@@ -162,7 +173,6 @@ describe('a8305c22: the request hook',()=>{
  // its body was being read, and Node's own reset (ECONNRESET, no syscall) was recorded as a database "system" failure.
  it('records nothing when the caller hangs up before its request has arrived, but still records real resets',async()=>{
   const log=vi.spyOn(console,'error').mockImplementation(()=>{});
-  const databaseReset=()=>Object.assign(new Error('read ECONNRESET'),{code:'ECONNRESET',errno:-104,syscall:'read'});
   const hungUp=await failInsideRequest('part',caught=>[caught,databaseReset()]);
   expect(hungUp.caught).toBeInstanceOf(Error);
   expect(hungUp.caught).toMatchObject({code:'ECONNRESET'});
@@ -173,7 +183,7 @@ describe('a8305c22: the request hook',()=>{
   expect(writes.map(w=>[w.row.errorId,w.row.kind,w.row.route])).toEqual([[hungUp.ids[1],'system','/admin/personnel/search']]);
   expect(log.mock.calls.filter(c=>String(c[0]).startsWith('[error-record'))).toHaveLength(1);
   writes=[];__resetErrorRecorderForTests();log.mockClear();
-  // After the whole request arrived, neither reset is the caller's: both get an Error ID (one record, the repeat counted later).
+  // After the whole body was read, neither reset is the caller's: both get an Error ID (one record, the repeat counted later).
   const arrived=await failInsideRequest('whole',()=>[databaseReset(),Object.assign(new Error('aborted'),{code:'ECONNRESET'})]);
   expect(arrived.caught).toBeUndefined();
   expect(arrived.ids).toHaveLength(2);
@@ -181,6 +191,22 @@ describe('a8305c22: the request hook',()=>{
   await errorRecordWritesSettled();
   expect(writes.map(w=>w.row.kind)).toEqual(['system']);
   expect(log.mock.calls.filter(c=>String(c[0]).startsWith('[error-record'))).toHaveLength(2);
+ });
+ // The case production actually had: staging and production run behind nginx, which buffers the whole body before passing
+ // it on, so the request has fully arrived when the caller leaves during the sign-in check. Node still fails the unread
+ // body with its own reset. The first fix (destroyed and incomplete) missed this and recorded it as "system".
+ it('records nothing when the caller leaves after the whole request arrived but before its body was read',async()=>{
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+  const left=await failInsideRequest('left',caught=>[caught,databaseReset()]);
+  expect(left.completeAtHangUp).toBe(true);
+  expect(left.caught).toBeInstanceOf(Error);
+  expect(left.caught).toMatchObject({code:'ECONNRESET'});
+  expect('syscall' in (left.caught as Error)).toBe(false);
+  expect(left.ids[0]).toBeUndefined();
+  expect(left.ids[1]).toMatch(ID);
+  await errorRecordWritesSettled();
+  expect(writes.map(w=>[w.row.errorId,w.row.kind,w.row.route])).toEqual([[left.ids[1],'system','/admin/personnel/search']]);
+  expect(log.mock.calls.filter(c=>String(c[0]).startsWith('[error-record'))).toHaveLength(1);
  });
  it('names modules by area',()=>{
   expect(moduleOfRoute('/admin/payroll/runs/[id]')).toBe('payroll');
