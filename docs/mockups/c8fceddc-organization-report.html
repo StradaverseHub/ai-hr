@@ -1,0 +1,152 @@
+<meta charset="utf-8">
+<title>c8fceddc - Organization report: choose columns, preview, download Excel</title>
+<!--
+  Board c8fceddc, plan revision 1. Sketch only, drawn in the Atelier layout's colours (app/atelier.css).
+  Company names and numbers are fictional. Everything inline: scripts/mockup/render.ts blocks external
+  requests.
+-->
+<style>
+  :root{--fg:#1c1c1f;--mf:#5f5f67;--line:#e8e8eb;--strong:#dcdce0;--muted:#f4f4f5;--acc:#efeff1;--pri:#c2410c;--wash:#fdf1ea;
+        --ok:#17703f;--okw:#e8f5ed;--warn:#8a5300;--warnw:#fdf4e1;--side:#f8f8f9}
+  *{box-sizing:border-box}
+  body{margin:0;padding:22px 26px 26px;background:#fff;color:var(--fg);width:1320px;
+       font:13px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:var(--mf);margin:0 0 16px}
+  .tag{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--wash);color:#9a3412;font-size:12px;font-weight:700;margin-left:8px;vertical-align:2px}
+  .stage{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;height:560px;background:#fff}
+  .screen{padding:18px 22px;filter:saturate(.9)}
+  .hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+  .hdr h2{margin:0;font-size:20px}.hdr p{margin:2px 0 0;color:var(--mf)}
+  .btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:9px;font-weight:600;font-size:13px;border:1px solid var(--strong);background:#fff;color:var(--fg)}
+  .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+  .btn.new{outline:3px solid rgb(194 65 12/.35);outline-offset:2px}
+  .btn.dis{opacity:.45}
+  .newtag{position:absolute;right:178px;top:62px;background:var(--pri);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px}
+  .card{border:1px solid var(--line);border-radius:12px}
+  .filters{display:flex;gap:12px;align-items:flex-end;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mf)}
+  .inp{height:32px;border:1px solid var(--strong);border-radius:8px;padding:6px 10px;color:var(--fg);font-size:13px;background:#fff}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:12px;color:var(--mf);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
+  .ok{background:var(--okw);color:var(--ok)}.miss{background:var(--warnw);color:var(--warn)}.nr{background:var(--muted);color:#4b4b52}
+  .dim{position:absolute;left:0;right:0;bottom:0;top:78px;background:rgb(20 20 30/.38)}
+  .dlg{position:absolute;left:40px;right:40px;top:96px;bottom:18px;background:#fff;border-radius:14px;box-shadow:0 16px 40px -8px rgb(20 20 30/.3);display:flex;flex-direction:column}
+  .dh{padding:16px 20px 10px;border-bottom:1px solid var(--line)}
+  .dh h3{margin:0;font-size:17px}
+  .uses{margin:6px 0 0;color:var(--mf)}
+  .uses b{color:var(--fg)}
+  .chip{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--muted);color:var(--fg);font-size:12px;margin-right:4px}
+  .db{display:grid;grid-template-columns:220px 1fr;gap:18px;padding:14px 20px;flex:1;min-height:0}
+  .pick h4,.prev h4{margin:0 0 8px;font-size:13px}
+  .links{display:flex;gap:12px;margin-bottom:8px;font-size:12.5px}
+  .links a{color:var(--pri);font-weight:600;text-decoration:none}
+  .cb{display:flex;align-items:center;gap:9px;height:30px;font-size:13px}
+  .box{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--strong);background:#fff;display:inline-grid;place-items:center;flex:none}
+  .box.on{background:var(--pri);border-color:var(--pri)}
+  .box.on:after{content:"";width:8px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+  .count{margin-top:8px;font-size:12.5px;color:var(--mf)}
+  .prev{border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow:hidden}
+  .prev td,.prev th{padding:7px 9px}
+  .prev .note{color:var(--mf);font-size:12.5px;margin:0 0 8px}
+  .df{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid var(--line)}
+  .df .hint{color:var(--mf);font-size:12.5px}
+  .row2{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin-top:16px}
+  .panel{border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .panel h4{margin:0 0 8px;font-size:14px}
+  .xl{border:1px solid #c9d3c9;border-radius:8px;overflow:hidden;font-size:12.5px}
+  .xl .bar{background:#1f6f43;color:#fff;padding:5px 10px;font-weight:600;font-size:12.5px}
+  .xl table th{background:#f1f5f1;color:#1c1c1f;font-weight:700;border:1px solid #d9e2d9;font-size:12.5px}
+  .xl table td{border:1px solid #e3e8e3;padding:5px 8px}
+  .xl .rn{background:#f6f8f6;color:#5f5f67;text-align:center;width:28px}
+  .empty{border:1px dashed var(--strong);border-radius:10px;padding:16px;text-align:center;color:var(--fg)}
+  .empty p{margin:4px 0 0;color:var(--mf);font-size:12.5px}
+  .bul{margin:8px 0 0;padding-left:18px;color:var(--mf);font-size:12.5px}
+  .bul li{margin:3px 0}
+</style>
+
+<h1>Organization: export a report of the columns you choose <span class="tag">Sketch · plan revision 1</span></h1>
+<p class="sub">A new <b>Export report</b> button opens a window over the Organization screen. It uses the search and filters you have applied.</p>
+
+<div class="stage">
+  <div class="screen">
+    <div class="hdr">
+      <div><h2>Organization</h2><p>Each company manages its details, statutory identity and bank profiles</p></div>
+      <div style="display:flex;gap:8px"><span class="btn new">⤓ Export report</span><span class="newtag">new</span><span class="btn pri">+ Add new company</span></div>
+    </div>
+    <div class="card">
+      <div class="filters">
+        <label class="f">Search<span class="inp" style="width:260px">holdings</span></label>
+        <label class="f">Status<span class="inp" style="width:150px">Active</span></label>
+        <label class="f">Statutory<span class="inp" style="width:150px">All</span></label>
+        <span class="btn pri">Apply filter</span>
+      </div>
+      <table><thead><tr><th>Code</th><th>Legal name</th><th>Reg. no.</th><th>Statutory</th><th>Display group</th><th>Parent company</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>NWH</td><td>Northwind Holdings Sdn Bhd</td><td>201901001234</td><td><span class="pill ok">Complete</span></td><td>Business Unit · BU1 – Building</td><td></td><td>Active</td></tr>
+        <tr><td>NWC</td><td>Northwind Construction Sdn Bhd</td><td>201401005678</td><td><span class="pill miss">Missing</span></td><td>Business Unit · BU1 – Building</td><td>Northwind Holdings Sdn Bhd</td><td>Active</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="dim"></div>
+  <div class="dlg">
+    <div class="dh">
+      <h3>Export report</h3>
+      <p class="uses">Uses your applied search and filters: <span class="chip">Search: holdings</span><span class="chip">Status: Active</span><span class="chip">Statutory: All</span> &nbsp;<b>12 companies</b>, including those on other pages.</p>
+    </div>
+    <div class="db">
+      <div class="pick">
+        <h4>Information to include</h4>
+        <div class="links"><a>Select all</a><a>Deselect all</a></div>
+        <div class="cb"><span class="box on"></span>Company Code</div>
+        <div class="cb"><span class="box on"></span>Legal Name</div>
+        <div class="cb"><span class="box on"></span>Registration Number</div>
+        <div class="cb"><span class="box on"></span>Statutory Status</div>
+        <div class="cb"><span class="box"></span>Display Group</div>
+        <div class="cb"><span class="box on"></span>Parent Company</div>
+        <div class="cb"><span class="box"></span>Company Status</div>
+        <div class="count">5 of 7 selected. Tick at least one.</div>
+      </div>
+      <div class="prev">
+        <h4>Preview</h4>
+        <p class="note">Showing the columns you ticked, for the first 100 companies. The download includes all 12.</p>
+        <table><thead><tr><th>Company Code</th><th>Legal Name</th><th>Registration Number</th><th>Statutory Status</th><th>Parent Company</th></tr></thead>
+        <tbody>
+          <tr><td>NWH</td><td>Northwind Holdings Sdn Bhd</td><td>201901001234</td><td>Complete</td><td></td></tr>
+          <tr><td>NWC</td><td>Northwind Construction Sdn Bhd</td><td>201401005678</td><td>Missing</td><td>Northwind Holdings Sdn Bhd</td></tr>
+          <tr><td>NWP</td><td>Northwind Properties Sdn Bhd</td><td>201601009012</td><td>Complete</td><td>Northwind Holdings Sdn Bhd</td></tr>
+          <tr><td>BRH</td><td>Bayside Retail Holdings Sdn Bhd</td><td>202001003456</td><td>Complete</td><td></td></tr>
+          <tr><td>BRG</td><td>Bayside Retail Group</td><td></td><td>Not required</td><td>Bayside Retail Holdings Sdn Bhd</td></tr>
+          <tr><td colspan="5" style="color:var(--mf)">… 7 more</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+    <div class="df">
+      <span class="hint">Untick a column and the preview updates straight away.</span>
+      <div style="display:flex;gap:8px"><span class="btn">Cancel</span><span class="btn">Preview</span><span class="btn pri">⤓ Download Excel</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="row2">
+  <div class="panel">
+    <h4>The Excel file: only the ticked columns, every matching company, in the screen's order</h4>
+    <div class="xl"><div class="bar">organization-report-2026-12-16.xlsx</div>
+      <table><thead><tr><th class="rn"></th><th>Company Code</th><th>Legal Name</th><th>Registration Number</th><th>Statutory Status</th><th>Parent Company</th></tr></thead>
+      <tbody>
+        <tr><td class="rn">2</td><td>NWH</td><td>Northwind Holdings Sdn Bhd</td><td>201901001234</td><td>Complete</td><td></td></tr>
+        <tr><td class="rn">3</td><td>NWC</td><td>Northwind Construction Sdn Bhd</td><td>201401005678</td><td>Missing</td><td>Northwind Holdings Sdn Bhd</td></tr>
+        <tr><td class="rn">…</td><td colspan="5" style="color:#5f5f67">10 more rows, 12 in all</td></tr>
+      </tbody></table>
+    </div>
+    <ul class="bul"><li>The heading row stays visible as you scroll and has filter arrows.</li><li>Values are exactly as on the screen. Empty fields stay empty.</li></ul>
+  </div>
+  <div class="panel">
+    <h4>When nothing matches</h4>
+    <div class="empty"><b>No companies match these filters</b><p>Change the search or filters on the Organization screen, then press Apply filter and try again.</p></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><span class="btn dis">Preview</span><span class="btn pri dis">⤓ Download Excel</span></div>
+    <p style="margin:10px 0 0;color:var(--mf);font-size:12.5px">Preview and Download also stay unavailable until at least one column is ticked.</p>
+  </div>
+</div>

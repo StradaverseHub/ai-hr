@@ -1,0 +1,102 @@
+VERDICT: Not built yet   ·   SIZE: Moderate
+
+THE SITUATION TODAY
+
+The Organization screen lists your companies with seven columns: code, legal name, registration number, statutory status, display group, parent company and status. You can search and filter by Status and Statutory, but there is no way to take the list out of the system. To share it, someone has to copy it page by page.
+
+WHAT WE'LL CHANGE
+
+- A new Export report button sits next to Add new company on the Organization screen.
+
+- It opens a window that lists the seven pieces of information as tick boxes: Company Code, Legal Name, Registration Number, Statutory Status, Display Group, Parent Company and Company Status. All seven start ticked. Select all and Deselect all links sit above the list, with a running count such as 5 of 7 selected.
+
+- At least one box must be ticked. Until then, Preview and Download Excel stay unavailable.
+
+- The top of the window shows which search and filters will be used, and how many companies match in total, including those on other pages.
+
+- Preview shows a table with only the ticked columns and the matching companies, in the same order as the screen. If you untick a column, the preview updates straight away. The preview shows up to the first 100 companies and says how many the download will contain.
+
+- Download Excel saves an Excel file with only the ticked columns and every matching company, not just the current page. The heading row stays visible while you scroll and has filter arrows. The values are exactly what the screen shows, and empty fields stay empty.
+
+- If no company matches the search and filters, the window says so clearly, and Preview and Download stay unavailable.
+
+WHAT YOU'LL GET
+
+You can pick the company details you need, check them on screen, and download them as one Excel file in a few clicks. The file follows the same search and filters you already use on the screen.
+
+GOOD TO KNOW
+
+- The file is in the current Excel format (.xlsx). Every recent version of Excel opens it directly. The older .xls format makes Excel show a warning about the file before opening it, so we recommend .xlsx. If you specifically need .xls, reject this plan and say so.
+
+- The report uses the search and filters you have applied with the Apply filter button. If you change a filter, press Apply filter first, then export.
+
+- When Status is left on All, archived companies are included, just as they are on the screen.
+
+- The report shows only companies you are allowed to manage, exactly like the screen. Only people who can open the Organization screen see the button, and the report changes nothing in the records.
+
+- The column names in the window and in the file appear in the language you are using the system in.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Facts (origin/main 146717287c, checked 2026-12-16):
+
+- Page: app/admin/organization/page.tsx, a server component with one i18n namespace, admin.organization. Guard: scopedAdmin() (hr_admin or super_admin). Data scope: listCompanies with adminOnly uses app.is_admin_for.
+- Reads (page.tsx 88-92): companyRegistrationOverview, companyTree and companyDisplayGroups, in parallel.
+- The full matching set, in screen order and before paging, is the rows variable at page.tsx 109-119:
+  - selectCompanyRows applies q, status and sort, plus the statutory filter. For missing, it also requires registrationCounted.
+  - It then re-sorts by display group (when any exist) and active employees first.
+- The seven fields are all on screen today:
+  - companyLabel and legalName are stored.
+  - registrationNo is stored.
+  - Statutory status is derived: complete, missing or not_required.
+  - The display group text is formatted at page.tsx 102-108.
+  - The parent is resolved through resolveGroupTree and cut to the viewer's scope.
+  - Status is archived_at, shown as Active or Archived.
+- No export exists on this listing. The organisation-tagging CSV is a different feature.
+
+Change:
+
+- Extract page.tsx 88-119 into app/admin/organization/listing.ts, as organizationListing(s, t, params) returning rows (plus groups/statutory for the page). Keep parsePageQuery, paginateRows and pageState in page.tsx, because test/read-cost-ratchets/page-by-number.json pins one of each there. The page and the route then share one row builder, so the export's filters and order cannot drift from the screen.
+- New GET route app/admin/organization/export/route.ts, guarded by scopedAdmin() like the page and wrapped in capacityAwareRead. Cache-Control: private, no-store.
+  - Params are q, status, statutory and sort (as on the page), plus cols. cols is a closed set: code, legalName, regNo, statutory, displayGroup, parent, status. Dedupe and keep the canonical order. Fewer than one gives 400.
+  - format=preview returns JSON with the total and the first 100 rows, holding only the requested cols.
+  - format=xlsx returns a genuine .xlsx through lib/report-xlsx.ts toOpenXmlReport: bold frozen header, autofilter, text cells, never formulas. Headers use new labels under admin.organization.report.col. The Statutory and Status values reuse the registration status labels and statusActive/statusArchived.
+  - The filename is organization-report-YYYY-MM-DD.xlsx, using the RFC 5987 contentDisposition helper copied from app/payroll/transaction-view/grid-export/route.ts.
+  - An empty set gives 422 with noMatches. A row cap of 10,000 gives 413, following the personnel export precedent.
+  - This is a GET route handler, not a server action, so it needs no read-budget registry entry and no agent-capability-inventory entry. Route handlers are not in lib/permissions.ts (precedent: app/admin/personnel/export/route.ts 19-22).
+- New client island app/admin/organization/report-dialog.tsx (Radix Dialog), with labels pre-translated by the page.
+  - Props: matching count (rows.length), the applied q/status/statutory/sort, and the column labels. Never pass the rows themselves.
+  - Contents:
+    - seven checkboxes, all ticked by default;
+    - Select all / Deselect all and an "n of 7 selected" line;
+    - Preview, which fetches the JSON once with all seven cols and then hides or shows columns locally;
+    - Download Excel, through components/use-export-download.ts.
+  - Show the empty message and the error text inside the dialog. use-export-download drops the server's error text, so the dialog cannot rely on it.
+  - Applied filters only: the route reads the URL params, not unsubmitted form edits.
+- Audit: none for this read-only download (personnel and grid export precedent).
+- i18n: add keys under admin.organization.report in en, ms, ta, th, vi and zh with real translations. English strings use [[legalEntity.one]]-style tokens, as test/organisation-names-leftover.test.ts and test/organization-list-detail.test.ts 599-617 require. Keep one namespace per file.
+- AI coverage: the six messages json files are covered, so regenerate both manifests and have the coordinator re-bind under scale rule 19. app/admin/organization files are not covered.
+- Definition of done: page:/admin/organization already exists. The dialog adds no new page. Add one paragraph to content/guides/admin-people-org.md, following the translation-hash rules in docs/KNOWLEDGE-BASE-MAINTENANCE.md.
+- Migration: none.
+
+Tests:
+
+- Route against Postgres with mocked scope (pattern: test/recruitment-export-route.test.ts):
+  - for q, status, statutory (including missing with uncounted rows) and sort, the rows and order equal the page helper's output, including the display-group/active-employee re-sort;
+  - a company outside the admin's scope is absent;
+  - the cols closed set is enforced and an empty selection gives 400;
+  - empty gives 422;
+  - preview caps at 100 with the true total;
+  - parse the .xlsx with SheetJS and check the localized headers, only the ticked columns, Archived and Not required values, and blank cells.
+- DOM test across six locales (pattern: test/system-label-export-button.dom.test.tsx):
+  - Select all / Deselect all and the count;
+  - zero ticked disables both buttons;
+  - a zero-match count shows the message;
+  - unticking hides the preview column without a refetch;
+  - the button is disabled while the download is pending.
+- Read cost: the route issues the same set-based statements as the page (observeStatements) and has no per-row loops.
+- Keep test/company-registration-page.test.ts and test/organization-list-detail.test.ts green.
+
+Mockup: docs/mockups/c8fceddc-organization-report.html (png attached).

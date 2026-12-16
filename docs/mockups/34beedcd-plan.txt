@@ -1,0 +1,146 @@
+VERDICT: Partly there already   ·   SIZE: Large
+
+THE SITUATION TODAY
+
+On Payroll Exclusion, + Add Employee opens a small window. You choose one company from a plain list, search for one employee by name or Employee ID, then enter Effective From, Effective To and Reason. Each save adds one person, so excluding 40 people means 40 separate saves.
+
+You cannot filter by department, position or any other profile detail. The search also does not find employees who already have a leaving date set.
+
+WHAT WE'LL CHANGE
+
+- + Add Employee opens a larger window: companies first, then filters or a direct search, then tick employees, then one set of dates and reason for all of them.
+
+- Companies: pick one or more from a searchable list, with Select all, Clear and a count. Only companies where you may add payroll exclusions are listed.
+
+- Filters (optional): + Add filter narrows the list by the Employee Profile's own dropdown fields, with the same names and choices. Only choices that apply to the selected companies are shown, and you can tick several. The fields are Business Unit, Department, Position, Job Grade, Employment Type, Division, Branch, Region, Line, Section, Team, Base, Category and Nationality.
+
+- Direct search: type an Employee Name or Employee ID to find someone in the selected companies, with or without filters.
+
+- Results: Employee Name, Employee ID, Company, Department and Position, a tick box on each row, the total that match, and pages of 25.
+
+- Selecting: tick people one by one, or use Select all results to take everyone who matches on every page. Clear selection empties it, and a running count shows how many are selected.
+
+- Your selection is kept when you change the search or the page. A Selected list shows everyone picked. Anyone who no longer matches after a filter change is marked "No longer matches the filters" and stays selected until you untick them. Removing a company takes its employees out of the selection, and the window says how many.
+
+- Effective From, Effective To and Reason work exactly as today. One set applies to everyone selected.
+
+- Review before saving: every selected employee is checked with today's rules, for example already excluded for those dates, or not with that company on the start date. You see how many are ready, who can't be excluded and why, and the usual heads-up warnings as totals (active loans, unpaid claims and so on).
+
+- Saving: Exclude saves all the ready employees together. The ones that can't be excluded are left out. If anything changes between your review and your save, nothing is saved and the review refreshes, so you never get a half-finished batch.
+
+WHAT YOU'LL GET
+
+You can exclude a whole group in one go, for example everyone on contract in two departments across three companies. You pick them with the same profile fields HR already uses, and you see exactly who will be excluded, and who can't be and why, before anything is saved.
+
+GOOD TO KNOW
+
+- Edit and Remove on each row of the Payroll Exclusion list stay exactly as today. You can still add a single person: tick just one.
+
+- The filters leave out personal details such as religion, race, gender and marital status. Those personal details should not decide who is paid through payroll. If you need one of them, reject this plan and say which one.
+
+- Employees with a leaving date in the future can now be found too. The review still refuses anyone who is not with the company on the Effective From date.
+
+- Up to 2,000 employees can be added in one go. For larger groups, the window asks you to narrow the filters or split the batch.
+
+- Large selections are checked and saved in the background, with a progress bar, so the screen never freezes. Other people's work is not slowed down.
+
+- As today, closed payrolls are never changed. Processed payrolls these employees belong in are marked to be reprocessed, and the closed-payroll notice still appears.
+
+- No change to existing exclusions, Employee Profile fields or their dropdown choices.
+
+------------------------------------------------------------
+
+BUILD NOTES (technical - skip this if you are reviewing the request)
+
+Facts (origin/main 146717287c, checked 2026-12-16; original feature board 6c833a14, migration 8210):
+
+- Page: app/payroll/exclusion/page.tsx. Guard is scopedAdmin plus requireModule('payroll').
+  - The company list (line 65) is listCompanies with adminOnly, i.e. is_admin_for, not payroll-admin.
+  - The Add button (lines 170-177) is not gated on payroll.exclusion.add. payrollExclusionActionsAllowed (core/payroll-exclusion.ts:566) is asked only for listed rows.
+- Dialog: app/payroll/exclusion/exclusion-dialog.tsx. ExclusionForm is at 309-446, with a single company select at 365-388.
+  - EmployeeSearch (197-271) POSTs /api/employee-choices with one companyId and status 'active'. That means terminatedOn is null, so future leavers are not findable. It uses OFFSET paging with at most 200 rows.
+  - Facts and warnings come from one payrollExclusionFactsAction per picked employee.
+- Save: app/payroll/exclusion/actions.ts savePayrollExclusionAction calls addPayrollExclusion (core/payroll-exclusion.ts:294) once, for one employee. In one transaction it does:
+  - validate;
+  - take the shared Access lock;
+  - assertCompanyTx (can_admin_payroll_for), then assertPermissionTx payroll.exclusion.add;
+  - assertInCompanyOnTx;
+  - lockPayrollInputsTx (one advisory lock per key in a loop);
+  - assertShapeTx: overlap, adjacent, split month, company move;
+  - insert plus an appendEvent;
+  - markAndNoticeTx: markBatchesNeedRecalcTx is set-based; the closed-run notice is capped at 60.
+- RLS on payroll_exclusion: company_id = ANY(app.payroll_admin_company_ids()). Insert requires created_by = current user. A gist constraint blocks live overlaps.
+- Filter vocabulary: core/org-criteria-form.ts buildOrgCriteriaSections, with the resolvers resolveOrgCriteriaTargets / countOrgCriteriaTargets in core/org-criteria.ts. They match employment.companyId (home company).
+  - Registry source of the chosen fields: lib/personnel-field-registry.ts.
+    - Employment tab, Organisation assignment: businessUnit, department, position, grade, employmentType.
+    - Employment tab, Additional organisation labels: orgDivision, orgBranch, orgRegion, orgLine, orgSection, orgTeam, orgBase, employmentCategory.
+    - Profile tab, nationality.
+    - All are choice fields with report.filter true.
+  - Religion, race, gender, marital status and salutation are deliberately not offered.
+- Precedents:
+  - Roster picker: components/roster-employee-picker.tsx with readEmployeeChoiceIdsTx (core/employee-choice.ts:161), covering select-all ids, a JSON id field and a hard cap.
+  - Company MultiSelectPopover: app/payroll/income-tax-recalculation/workflow.tsx 212-217.
+  - Reprocess select-all ceiling: core/payroll.ts REPROCESS_SELECT_ALL_CEILING.
+
+Change:
+
+1. Gate. The page's Add button and the company list use companies where can_admin_payroll_for AND payroll.exclusion.add, resolved in one call with resolvePayrollPermissionsTx for all scope companies. Hide the button when the set is empty.
+
+2. Candidate reader. Add core/payroll-exclusion-candidates.ts, one set-based keyset query:
+   - inputs: companyIds[] (intersected with the gate set), OrgCriteria subset, q (name / employee code, ILIKE on the existing indexed columns), keyset cursor;
+   - population: employments in those companies with terminatedOn null or >= today;
+   - returns: employmentId, name, code, company, department, position, plus cappedTotal;
+   - reuse the org-criteria predicate builder (expose it as a SQL fragment rather than an id list).
+   - GET routes, guarded scopedAdmin + requireModule + the gate:
+     - app/payroll/exclusion/candidates/route.ts: pages of 25;
+     - .../candidates/ids: all matching ids, refused above 2,000 with a named message.
+   - POST .../candidates/match: body {companyIds, criteria, employmentIds ≤2000}. Returns the subset still matching the filters, ignoring q, which drives the "No longer matches" marker. Classify it as a read in lib/ai/agent-capability-inventory.ts.
+
+3. Filter options. Add multi-company catalogue reads. Department, Position and BU through labelIdsForCompanies. Profile options and job grades need a companyIds[] variant of listAllProfileOptions / listJobGrades (scopeCompanyIds && $ids OR null), one statement each. Employment type uses the profile's own list (employment.type).
+
+4. Bulk save. Add bulk job kind payroll_exclusion_bulk in the payroll lane (core/bulk-job-lanes.ts, test/bulk-job-lanes.test.ts), plus a bulk_job_kind row in a new migration allocated through docs/MIGRATION-ALLOCATION.md.
+   - Prepare (review): one set-based pass over employmentIds[] for:
+     - company gate and permission per company;
+     - in-company on From;
+     - shape checks (overlap / adjacent / split month / company move) as set queries over payroll_exclusion and assignment history;
+     - warning counts (loan, claims, CP38, zakat, fixed items).
+     It returns ready[] and refused[{employmentId, reasonKey}], reusing lib/payroll-exclusion-form.ts keys.
+   - Confirm: one transaction over the ready ids only:
+     - recheck with the same set queries; any new refusal aborts all and returns to the review;
+     - lock with a single statement over sorted keys (replace the per-key loop in lockPayrollInputsTx, keeping its behaviour);
+     - set-based INSERT, then appendEvents;
+     - markBatchesNeedRecalcTx for all affected companies;
+     - the closed-run notice aggregated.
+   - Selections of up to 50 may run inline through the same functions. Larger ones run in the job with progress. Keep the page frame (no revalidatePath).
+   - The existing single-row Edit and Remove paths are unchanged. The old single Add form is replaced by the new window.
+
+5. Client. Replace ExclusionAddButton / ExclusionForm add mode with a wide dialog containing:
+   - a company MultiSelectPopover;
+   - filter rows using MultiSelectPopover;
+   - q search, results table and keyset pager;
+   - select-all-results via the ids route;
+   - Clear selection, a Selected list with markers, and the dates/reason fields;
+   - Review and Confirm.
+   Labels are pre-translated by the page (the ExclusionDialogLabels pattern).
+
+Scale and checks:
+- No per-row or per-company loops in a request (rule 2). Reads never take the exclusive Access lock.
+- Read budgets in test/read-cost-ratchets/read-budget-registry.json for any new server action (prepare/confirm), measured at 70 companies x 1,000 employments under All companies and one company. Statement counts must not grow with the selection size.
+- New i18n keys under payroll.exclusion in six locales with real translations and [[legalEntity.one]]-style tokens.
+- AI coverage: messages, core/payroll-exclusion.ts and core/org-criteria.ts are covered. Regenerate both manifests and have the coordinator re-bind under scale rule 19.
+- Update content/guides/admin-payroll-statutory.md (around line 67) for the new Add flow.
+- Definition of done: page:/payroll/exclusion keeps its existing listed gaps, with no new page.
+
+Tests:
+- DB, extending test/payroll-exclusion-db.test.ts scenarios a-m to bulk:
+  - mixed ready and refused sets give the right reasons;
+  - a confirm race (overlap inserted after the review) aborts everything;
+  - closed runs are untouched and processed runs are marked;
+  - RLS refuses a company outside payroll-admin;
+  - payroll.exclusion.add off for one company refuses only that company's rows;
+  - a future leaver is findable but refused when the end date is before From.
+- Reader: filters and options are limited to the selected companies; keyset order is stable; the cap of 2,000 is refused, not clipped; q finds by code and name.
+- DOM: selection survives search and page changes; Select all results; Clear; the "No longer matches" marker; removing a company drops its employees with a notice; Review and Confirm disabled states; six locales.
+- Keep test/payroll-exclusion-8210-policy-timing.test.ts, test/payroll-exclusion-row-actions.dom.test.tsx and test/payroll-exclusion-dates.test.ts green.
+
+Mockup: docs/mockups/34beedcd-exclusion-bulk-add.html (png attached).

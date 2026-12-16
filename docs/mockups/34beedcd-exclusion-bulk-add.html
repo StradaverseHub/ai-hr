@@ -1,0 +1,165 @@
+<meta charset="utf-8">
+<title>34beedcd - Payroll Exclusion: choose companies, filter or search, select many employees</title>
+<!--
+  Board 34beedcd, plan revision 1. Sketch only, drawn in the Atelier layout's colours (app/atelier.css).
+  Names, IDs and numbers are fictional. Everything inline: scripts/mockup/render.ts blocks external
+  requests.
+-->
+<style>
+  :root{--fg:#1c1c1f;--mf:#5f5f67;--line:#e8e8eb;--strong:#dcdce0;--muted:#f4f4f5;--acc:#efeff1;--pri:#c2410c;--wash:#fdf1ea;
+        --ok:#17703f;--okw:#e8f5ed;--warn:#8a5300;--warnw:#fdf4e1;--bad:#b42318;--badw:#fef3f2}
+  *{box-sizing:border-box}
+  body{margin:0;padding:22px 26px 26px;background:#fff;color:var(--fg);width:1320px;
+       font:13px/1.45 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:var(--mf);margin:0 0 14px}
+  .tag{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--wash);color:#9a3412;font-size:12px;font-weight:700;margin-left:8px;vertical-align:2px}
+  .win{border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px -12px rgb(20 20 30/.22);overflow:hidden}
+  .wh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .wh h3{margin:0;font-size:16px}
+  .steps{display:flex;gap:6px;font-size:12px}
+  .st{padding:2px 10px;border-radius:999px;background:var(--muted);color:var(--mf);font-weight:600}
+  .st.on{background:var(--wash);color:#9a3412}
+  .grid{display:grid;grid-template-columns:330px 1fr;min-height:0}
+  .left{border-right:1px solid var(--line);padding:14px 16px;background:#fcfcfd}
+  .right{padding:14px 16px}
+  .lbl{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;margin:0 0 6px}
+  .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:999px;background:var(--pri);color:#fff;font-size:12px}
+  .help{color:var(--mf);font-size:12.5px;margin:0 0 6px}
+  .inp{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-height:34px;border:1px solid var(--strong);border-radius:8px;padding:5px 8px;background:#fff;font-size:13px}
+  .ph{color:var(--mf)}
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:999px;background:var(--acc);font-size:12.5px}
+  .chip b{font-weight:400;color:var(--mf)}
+  .sect{margin-bottom:14px}
+  .count{font-size:12.5px;color:var(--mf);margin-top:4px}
+  .flt{display:flex;flex-direction:column;gap:6px}
+  .frow{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:8px;font-size:12.5px}
+  .frow .inp{min-height:30px;padding:3px 8px}
+  .addf{color:var(--pri);font-weight:600;font-size:12.5px}
+  .menu{border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 8px 20px -8px rgb(20 20 30/.2);padding:6px;font-size:12.5px;margin-top:6px}
+  .menu .g{color:var(--mf);font-size:12px;font-weight:700;padding:4px 8px 2px}
+  .menu .o{padding:3px 8px}
+  .or{display:flex;align-items:center;gap:8px;color:var(--mf);font-size:12px;margin:10px 0}
+  .or:before,.or:after{content:"";flex:1;border-top:1px solid var(--line)}
+  .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .bar .big{font-weight:700;font-size:14px}
+  .lnk{color:var(--pri);font-weight:600;font-size:12.5px;margin-left:12px}
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:12px;color:var(--mf);font-weight:600;padding:7px 9px;border-bottom:1px solid var(--line);background:var(--muted)}
+  td{padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+  tr.sel td{background:#fffaf6}
+  .box{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--strong);background:#fff;display:inline-grid;place-items:center;vertical-align:-3px}
+  .box.on{background:var(--pri);border-color:var(--pri)}
+  .box.on:after{content:"";width:8px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+  .pager{display:flex;justify-content:space-between;color:var(--mf);font-size:12.5px;margin-top:6px}
+  .selp{margin-top:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .selh{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--wash);font-weight:700}
+  .warnt{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--warnw);color:var(--warn);font-size:12px;font-weight:700}
+  .det{display:grid;grid-template-columns:170px 170px 1fr;gap:12px;padding:12px 18px;border-top:1px solid var(--line);background:#fcfcfd;align-items:end}
+  .f{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mf)}
+  .f .inp{color:var(--fg)}
+  .foot{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+  .btn{display:inline-flex;align-items:center;height:34px;padding:0 14px;border-radius:9px;font-weight:600;border:1px solid var(--strong);background:#fff}
+  .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+  .row2{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-top:16px}
+  .panel{border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .panel h4{margin:0 0 4px;font-size:14px}
+  .sum{display:flex;gap:10px;margin:10px 0}
+  .tile{flex:1;border-radius:10px;padding:10px 12px}
+  .tile .v{font-size:22px;font-weight:700}
+  .tile.ok{background:var(--okw);color:var(--ok)}.tile.bad{background:var(--badw);color:var(--bad)}
+  .ref td{font-size:12.5px}
+  .ul{margin:6px 0 0;padding-left:18px;color:var(--fg);font-size:12.5px}
+  .ul li{margin:3px 0}
+  .old{border:1px dashed var(--strong);border-radius:10px;padding:12px;background:#fcfcfd}
+  .old .f{margin-bottom:8px}
+  .strike{color:var(--mf);font-size:12.5px;margin:8px 0 0}
+</style>
+
+<h1>Payroll Exclusion: add many employees at once <span class="tag">Sketch · plan revision 1</span></h1>
+<p class="sub">The <b>+ Add Employee</b> button opens a larger window. Companies first, then filters or a direct search, then tick employees, then one set of dates and reason for all of them.</p>
+
+<div class="win">
+  <div class="wh"><h3>Add employees to Payroll Exclusion</h3>
+    <div class="steps"><span class="st on">1 Choose employees</span><span class="st">2 Review and save</span></div></div>
+  <div class="grid">
+    <div class="left">
+      <div class="sect">
+        <div class="lbl"><span class="n">1</span>Companies</div>
+        <div class="inp"><span class="chip">Northwind Construction Sdn Bhd ✕</span><span class="chip">Northwind Properties Sdn Bhd ✕</span><span class="chip">Bayside Retail Sdn Bhd ✕</span><span class="ph">Search companies…</span></div>
+        <div class="count">3 companies selected · Select all · Clear</div>
+      </div>
+      <div class="sect">
+        <div class="lbl"><span class="n">2</span>Filter by Employee Profile fields</div>
+        <p class="help">Optional. Same names and choices as the Employee Profile, limited to the companies above.</p>
+        <div class="flt">
+          <div class="frow">Department<span class="inp"><span class="chip">Site Operations ✕</span><span class="chip">Logistics ✕</span></span></div>
+          <div class="frow">Employment Type<span class="inp"><span class="chip">Contract ✕</span></span></div>
+          <div class="frow">Nationality<span class="inp"><span class="chip">Indonesia ✕</span><span class="chip">Nepal ✕</span></span></div>
+        </div>
+        <div style="margin-top:8px"><span class="addf">+ Add filter</span></div>
+        <div class="menu">
+          <div class="g">Organisation assignment</div><div class="o">Business Unit · Department · Position · Job Grade · Employment Type</div>
+          <div class="g">Additional organisation labels</div><div class="o">Division · Branch · Region · Line · Section · Team · Base · Category</div>
+          <div class="g">Personal details</div><div class="o">Nationality</div>
+        </div>
+      </div>
+      <div class="or">or find someone directly</div>
+      <div class="sect">
+        <div class="lbl"><span class="n">3</span>Employee name or ID</div>
+        <div class="inp"><span class="ph">e.g. NWC0142 or Ahmad</span></div>
+        <p class="help" style="margin-top:4px">Searches the selected companies. No filters needed.</p>
+      </div>
+    </div>
+    <div class="right">
+      <div class="bar"><span><span class="big">128 employees match</span><span class="lnk">Select all 128 results</span><span class="lnk">Clear selection</span></span><span class="warnt" style="background:var(--wash);color:#9a3412">42 selected</span></div>
+      <table><thead><tr><th style="width:34px"><span class="box"></span></th><th>Employee Name</th><th>Employee ID</th><th>Company</th><th>Department</th><th>Position</th></tr></thead>
+      <tbody>
+        <tr class="sel"><td><span class="box on"></span></td><td>Agus Santoso</td><td>NWC0142</td><td>Northwind Construction Sdn Bhd</td><td>Site Operations</td><td>Site Supervisor</td></tr>
+        <tr class="sel"><td><span class="box on"></span></td><td>Bishnu Thapa</td><td>NWC0188</td><td>Northwind Construction Sdn Bhd</td><td>Site Operations</td><td>General Worker</td></tr>
+        <tr><td><span class="box"></span></td><td>Dewi Lestari</td><td>NWP0031</td><td>Northwind Properties Sdn Bhd</td><td>Logistics</td><td>Store Assistant</td></tr>
+        <tr class="sel"><td><span class="box on"></span></td><td>Hari Prasad Gurung</td><td>BRS0417</td><td>Bayside Retail Sdn Bhd</td><td>Logistics</td><td>Driver</td></tr>
+        <tr><td><span class="box"></span></td><td>Joko Prasetyo</td><td>NWC0203</td><td>Northwind Construction Sdn Bhd</td><td>Site Operations</td><td>Rigger</td></tr>
+      </tbody></table>
+      <div class="pager"><span>1–25 of 128</span><span>‹ Previous · Next ›</span></div>
+      <div class="selp">
+        <div class="selh"><span>Selected (42)</span><span class="lnk" style="margin:0">Hide</span></div>
+        <table><tbody>
+          <tr><td><span class="box on"></span></td><td>Agus Santoso · NWC0142</td><td>Northwind Construction Sdn Bhd</td><td></td></tr>
+          <tr><td><span class="box on"></span></td><td>Ravi Kumar · NWC0099</td><td>Northwind Construction Sdn Bhd</td><td><span class="warnt">No longer matches the filters</span></td></tr>
+          <tr><td colspan="4" style="color:var(--mf)">… 40 more. Selections stay when you change the search or the page. Untick to remove.</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </div>
+  <div class="det">
+    <label class="f">Effective From *<span class="inp">01/01/2027</span></label>
+    <label class="f">Effective To<span class="inp ph">Blank = until removed</span></label>
+    <label class="f">Reason *<span class="inp">Paid by the overseas entity</span></label>
+  </div>
+  <div class="foot"><span style="color:var(--mf)">The same dates and reason apply to all 42 selected employees.</span>
+    <span style="display:flex;gap:8px"><span class="btn">Cancel</span><span class="btn pri">Review 42 employees</span></span></div>
+</div>
+
+<div class="row2">
+  <div class="panel">
+    <h4>2 Review and save: every employee is checked before anything is saved</h4>
+    <div class="sum"><div class="tile ok"><div class="v">40</div>ready to exclude</div><div class="tile bad"><div class="v">2</div>can't be excluded</div></div>
+    <table class="ref"><thead><tr><th>Employee</th><th>Why not</th></tr></thead><tbody>
+      <tr><td>Hari Prasad Gurung · BRS0417</td><td>Already excluded from 01/12/2026 to 31/01/2027</td></tr>
+      <tr><td>Ravi Kumar · NWC0099</td><td>Not with this company on 01/01/2027</td></tr>
+    </tbody></table>
+    <ul class="ul"><li>Heads up: 6 have an active loan, 3 have approved claims not yet paid. These won't run through payroll while excluded.</li><li>The 2 are left out and nothing is saved for them. Fix them and add them later, or go back and change your selection.</li></ul>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><span class="btn">Back to selection</span><span class="btn pri">Exclude 40 employees</span></div>
+  </div>
+  <div class="panel">
+    <h4>Today, for comparison</h4>
+    <div class="old">
+      <label class="f">Company *<span class="inp">Northwind Construction Sdn Bhd ▾</span></label>
+      <label class="f">Employee *<span class="inp ph">Employee ID or name (one person)</span></label>
+      <label class="f">Effective From * · Effective To · Reason *<span class="inp ph">…</span></label>
+    </div>
+    <p class="strike">One company and one employee per save. Adding 42 people means 42 separate saves.</p>
+    <ul class="ul"><li>Effective From, Effective To and Reason stay exactly as today.</li><li>Edit and Remove on each row of the list stay as today.</li></ul>
+  </div>
+</div>
