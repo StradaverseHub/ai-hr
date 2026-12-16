@@ -819,6 +819,11 @@ const carryFlagField = (fd: FormData, name: string): boolean | undefined =>
  *  - marker present + anything else (incl. 'none') ⇒ `null` = explicit CLEAR (omit the key).
  * Only the form that actually renders the dropdown (Earning Method) posts the marker.
  *
+ * a76bbe93 — NO FORM RENDERS IT ANY MORE. The earning form shows the stored Earned to Date rule read-only and
+ * edits only the Entitlement rounding, so it posts no `roundingMethodRendered`, and every save PRESERVES
+ * `rounding_*`. The three parsers stay, unchanged, so a posted marker keeps its meaning and the service's
+ * tri-state contract is untouched (test/leave-rounding-persistence.test.ts still drives it directly).
+ *
  * 8fec719e narrowed the accepted set to the TWO the reporter now has: 'custom' = SET, anything else
  * (including 'none' and the three retired methods) = CLEAR. The add-entitlement form no longer renders a
  * rounding control at all, so the JSONB surface has no writer left — rounding is a leave-TYPE rule.

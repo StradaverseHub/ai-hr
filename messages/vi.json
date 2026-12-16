@@ -12459,9 +12459,7 @@
         "earningMappingHelp": "Toàn bộ quyền lợi (cấp trước) cấp số ngày được hưởng vào đầu chu kỳ nghỉ phép — với Nghỉ phép năm, nhân viên vào làm giữa năm vẫn chỉ được ghi có số tháng còn lại trong năm vào làm, còn Nghỉ ốm và Nghỉ nằm viện được ghi có đầy đủ dù vào làm tháng nào. Tích lũy theo tháng tích lũy một phần mười hai mỗi tháng, ghi có vào ngày bạn chọn. Tích lũy theo ngày chia số ngày được hưởng hằng năm thành từng phần theo ngày trong suốt năm nghỉ phép, sau đó áp dụng quy tắc làm tròn của loại nghỉ phép. Tích lũy theo năm ghi có số ngày được hưởng của năm vào mỗi ngày kỷ niệm vào làm, khi đã hoàn thành một năm làm việc đầy đủ — không ghi có gì trước ngày kỷ niệm đầu tiên.",
         "earningOptionsLabel": "Ý nghĩa của từng phương thức tích lũy",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the company or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
-        "roundingMethodLabel": "Phương thức làm tròn",
         "roundingNone": "Không làm tròn (giữ nguyên giá trị đã tính)",
-        "roundingHelp": "Được áp dụng ở bước cuối cùng, SAU khi tính xong quyền lợi — quy tắc tích lũy không thay đổi. Con số đã làm tròn chính là con số được ghi có, nên nó thể hiện trong số dư phép, quyền lợi lũy kế từ đầu năm, bảng chi tiết tính quyền lợi và quy trình tích lũy. Thiết lập riêng cho từng loại phép.",
         "carryPolicyLabel": "Chính sách chuyển tiếp",
         "carryNone": "Không (không chuyển tiếp)",
         "carryNoneDormant": "Chuyển tiếp đang tắt, nên không có ngày nào được chuyển sang năm nghỉ phép tiếp theo. Mức tối đa {days} ngày đã đặt trước đó vẫn được giữ nhưng không có hiệu lực — nó không ảnh hưởng đến số dư nào, và sẽ áp dụng lại nếu bạn bật chuyển tiếp.",
@@ -12499,6 +12497,10 @@
         "accrualDayLabel": "Day of month",
         "accrualDayHelp": "Leave is credited on this day of each month. In a month shorter than the day you pick, it is credited on that month's last day — so 31 credits on 28 February, and on 29 February in a leap year. No month is ever skipped.",
         "dailyRoundingWarning": "Daily Accrual applies your rounding rule to the running total, not to each day's slice, so a rule that rounds a decimal upward will credit a whole day from the employee's very first day. No rounding is the recommended pairing with Daily Accrual.",
+        "earnedToDateRoundingLine": "Đã tích lũy đến nay giữ cách làm tròn riêng: {rule}",
+        "earnedToDateRoundingUp": "luôn làm tròn lên ngày nguyên tiếp theo",
+        "earnedToDateRoundingDown": "luôn làm tròn xuống ngày nguyên trước đó",
+        "earnedToDateRoundingNearestHalf": "làm tròn đến nửa ngày gần nhất",
         "annualLeaveSwitchLabel": "Đây là Nghỉ phép năm của chúng tôi",
         "annualLeaveSwitchOnHelp": "Tích lũy áp dụng cho loại nghỉ phép này. Chỉ một loại nghỉ phép đang hoạt động có thể là Nghỉ phép năm của bạn.",
         "annualLeaveSwitchOffHelp": "Bật mục này nếu đây là Nghỉ phép năm của bạn. Tích lũy chỉ áp dụng cho Nghỉ phép năm, và chỉ một loại nghỉ phép đang hoạt động có thể là Nghỉ phép năm của bạn.",
@@ -12509,7 +12511,7 @@
         "earningEntitlementBasedNote": "{type} được cấp theo quyền lợi. Chỉ Nghỉ phép năm mới có thể được hưởng qua Tích lũy.",
         "earningStrandedNote": "{type} vẫn được đặt để hưởng ngày nghỉ qua Tích lũy, nhưng Tích lũy chỉ áp dụng cho Nghỉ phép năm, nên không lần chạy nào cộng thêm ngày cho loại này. Thiết lập được giữ nguyên khi bạn lưu. Để khắc phục, hãy đổi phương thức tích lũy thành {none}.",
         "entitlementRoundingMethodLabel": "Làm tròn quyền lợi",
-        "entitlementRoundingHelp": "Áp dụng cho cột Quyền lợi sau khi chia theo tỷ lệ, với nhân viên vào làm giữa năm nghỉ phép. Không ảnh hưởng đến Đã tích lũy đến nay, vốn giữ cách làm tròn riêng ở trên."
+        "entitlementRoundingHelp": "Áp dụng sau khi chia theo tỷ lệ cho Quyền lợi hiển thị của nhân viên vào làm giữa năm nghỉ phép, và cho số ngày được ghi có của loại nghỉ cấp trước (Toàn bộ quyền lợi). Không thay đổi cách làm tròn Đã tích lũy đến nay của Tích lũy theo tháng, theo ngày hoặc theo năm."
       },
       "conditionStep": {
         "criteria": "Tiêu chí",

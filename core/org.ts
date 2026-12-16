@@ -48,7 +48,7 @@ import { generateEmployeeCode } from './employee-id-config';
 // so the rule cannot live there without a cycle — and two copies of it would let an ID be issued twice.
 import { findEmployeeCodeClaim } from './employee-code-claims';
 import { requireEmployeeCode } from '../lib/employee-code';
-import { applyMaxBalance, applyRounding, composeEntitlement, EVENT_CYCLE_OVERRIDE, hireYearGrantDays, isAccrualUnconfigured, isEarnedMethod, leaveTypeRuleColumns } from './leave';
+import { applyMaxBalance, applyRounding, composeEntitlement, creditRoundingFor, EVENT_CYCLE_OVERRIDE, hireYearGrantDays, isAccrualUnconfigured, isEarnedMethod, leaveTypeRuleColumns } from './leave';
 // 6e9a126e RELEASE TWO — the entitlement TEMPLATE resolver. Imported from its own module rather than
 // re-exported through core/leave, which core/org.ts already imports: one hop, no cycle either way.
 import { buildTemplateEntitlementResolver } from './entitlement-template';
@@ -406,7 +406,10 @@ export function hireOpeningGrantDays({ pack, leaveType: lt, templateBand, rules,
   // and order openLeaveYear / accrueEarnedLeave / projectExpectedEntitlement apply it, so the
   // credited ledger row and the recalc kernel's projection can never disagree. The pro-ration
   // formula itself (whole months remaining) is unchanged. No method ⇒ pass-through.
-  const grantRounded = applyRounding(grantRaw, polFor?.roundingMethod, polFor?.roundingThreshold, polFor?.roundingBands);
+  // a76bbe93 — an up-front grant (earned types returned above), so its rule is the type's Entitlement
+  // rounding, picked by the same `creditRoundingFor` the year-open and the projection kernel ask.
+  const grantRounding = creditRoundingFor(polFor);
+  const grantRounded = applyRounding(grantRaw, grantRounding.method, grantRounding.threshold, grantRounding.bands);
   // Feedback 9d8cf621 — Maximum Balance Days: a new hire has 0 prior balance, so clamp the initial
   // grant so it never opens above the resolved band's cap. null ⇒ pass-through (grant unchanged).
   const { grant } = applyMaxBalance(0, grantRounded, polFor?.maxBalanceDays);

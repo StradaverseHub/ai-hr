@@ -697,6 +697,10 @@ export const APPROVED_UPGRADE_TAIL=[
  // nullable quota columns on leave_type and a nullable event_date on leave_request (idx 13000: 12880-12990 are held
  // by reservations that land before it).
  {idx:13000,when:1795495009600,tag:'9600_leave_event_quota'},
+ // 16 Dec 2026 (a76bbe93) — one Entitlement rounding setting: up-front leave types whose Entitlement rounding is unset
+ // get their Rounding method copied into it (rounding_* untouched), behind a read-only guard that refuses when a type's
+ // two rules would round its credited days differently (idx 13040: 13020 is held for 9620).
+ {idx:13040,when:1795495009640,tag:'9640_leave_entitlement_rounding_one_setting'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -801,6 +805,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '9560_bank_payment_export_bytes':'69e5576f75a76392a38f5465631e17c4212b5d381131d46d0ce7462492506412',
  '9580_socso_eis_permanent_resident':'76d85ef96fee317f2b61b492b329ed3b1b7b65200c8a8bec4b00bf2d1d52205f',
  '9600_leave_event_quota':'96178a7f11dc39f526e7faa7e3730621f906a44d63a8b049b6fb456ca158ede4',
+ '9640_leave_entitlement_rounding_one_setting':'44004b13e40bc84e48bc422fea8962c978da2420eecce5b959186c7b537c4357',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

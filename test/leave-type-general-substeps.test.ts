@@ -348,8 +348,11 @@ describe('9816a5ad step 2 · Earning Method + Carry Forward write the leave TYPE
     expect(earningForm).toMatch(/<option value="daily" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningDaily'\)\}\s*<\/option>/);
     expect(earningForm).toMatch(/<option value="yearly" disabled=\{!annualOn\}>\s*\{t\('subStep\.earningYearly'\)\}\s*<\/option>/);
     // Exactly three real choices (the Not configured placeholder is value ""), counted in the earning select
-    // only — the Rounding select below it has its own "none".
-    const earningSelect = earningForm.slice(0, earningForm.indexOf('name="roundingMethodRendered"'));
+    // only — the Rounding select below it has its own "none". a76bbe93: that select is now the Entitlement
+    // rounding (the Rounding method left the form), so the slice ends at ITS marker.
+    const roundingAt = earningForm.indexOf('name="entitlementRoundingMethodRendered"');
+    expect(roundingAt, 'the Entitlement rounding marker').toBeGreaterThan(0);
+    const earningSelect = earningForm.slice(0, roundingAt);
     expect([...earningSelect.matchAll(/<option value="(none|monthly|daily|yearly)"/g)].map((m) => m[1])).toEqual([
       'none',
       'monthly',
@@ -552,10 +555,17 @@ describe('e1a51aea · i18n — all six locales', () => {
         // 8fec719e reduced the choice to two and retired 'roundingUp' / 'roundingDown' with the options
         // they named; 'roundingCustom' is the second choice and the band-table keys live in
         // leave-config-ui-r86a.test.ts, which owns that surface.
-        'roundingMethodLabel',
+        // a76bbe93 — ONE rounding setting. 'roundingMethodLabel' and 'roundingHelp' retired with the Rounding
+        // method field (asserted absent below); 'roundingNone' / 'roundingCustom' are the Entitlement
+        // rounding's two choices; the read-only Earned to Date line and its three retired-method phrases.
         'roundingNone',
         'roundingCustom',
-        'roundingHelp',
+        'entitlementRoundingMethodLabel',
+        'entitlementRoundingHelp',
+        'earnedToDateRoundingLine',
+        'earnedToDateRoundingUp',
+        'earnedToDateRoundingDown',
+        'earnedToDateRoundingNearestHalf',
         'carryPolicyLabel',
         'carryNone',
         // ed6f7a7b — the line that says a maximum RETAINED while carry is off is dormant. Appended here
@@ -582,6 +592,12 @@ describe('e1a51aea · i18n — all six locales', () => {
       for (const key of ['workflow', 'workflowUnavailable']) {
         expect(sub[key], `${loc}.admin.leave.subStep.${key} should be retired`).toBeUndefined();
       }
+      // a76bbe93 — retired with the Rounding method field, their only caller.
+      for (const key of ['roundingMethodLabel', 'roundingHelp']) {
+        expect(sub[key], `${loc}.admin.leave.subStep.${key} should be retired`).toBeUndefined();
+      }
+      // The Earned to Date line is filled with the rule; every catalogue must keep the placeholder.
+      expect(sub.earnedToDateRoundingLine, `${loc} earnedToDateRoundingLine names the rule`).toContain('{rule}');
     }
   });
 });

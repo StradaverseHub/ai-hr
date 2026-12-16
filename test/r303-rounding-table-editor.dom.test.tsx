@@ -15,6 +15,11 @@
  * missing key paints MISSING_MESSAGE only in the browser. The real component, the SHIPPING catalogues, and
  * an `onError` that records every next-intl error so a missing or broken message fails the test.
  *
+ * a76bbe93 — THE SAME EDITOR, NOW ON "ENTITLEMENT ROUNDING". The earning form's "Rounding method" and its
+ * table were removed; the one table left is the Entitlement rounding table, drawn by the very same
+ * `RoundingBandsEditor`. Every assertion below is unchanged and now runs against that table: the fixture
+ * stores the table as the Entitlement rounding rule and the posted field is `entitlementRoundingBands`.
+ *
  * NOTHING ABOUT THE SERVICE IS ASSERTED HERE — test/leave-rounding-bands.test.ts §2 and
  * test/leave-rounding-bands-0473.test.ts §3 refuse and accept against a real database.
  */
@@ -62,10 +67,10 @@ const CONVERTED: LeaveTypeRules['roundingBands'] = [
   { from: 0.7, to: 0.99, result: 1 },
 ];
 
-const custom = (roundingBands: LeaveTypeRules['roundingBands']): LeaveTypeRules => ({
+const custom = (roundingBands: LeaveTypeRules['entitlementRoundingBands']): LeaveTypeRules => ({
   accrualMethod: 'grant_on_hire_prorated',
-  roundingMethod: 'custom',
-  roundingBands,
+  entitlementRoundingMethod: 'custom',
+  entitlementRoundingBands: roundingBands,
 });
 
 function Mount({ rules }: { rules: LeaveTypeRules }) {
@@ -89,7 +94,7 @@ const mount = (rules: LeaveTypeRules, locale = 'en', messages: Record<string, un
 const subOf = (messages: Record<string, unknown>) => (messages as typeof en).admin.leave.subStep as Sub;
 const cells = (label: string) => screen.getAllByRole('spinbutton', { name: label }) as HTMLInputElement[];
 const posted = (container: HTMLElement) =>
-  JSON.parse((container.querySelector('input[name="roundingBands"]') as HTMLInputElement).value) as unknown;
+  JSON.parse((container.querySelector('input[name="entitlementRoundingBands"]') as HTMLInputElement).value) as unknown;
 const text = (container: HTMLElement) => container.textContent ?? '';
 /** Every problem message the table draws, in order, as [kind, text]. `data-problem` is on each paragraph. */
 const problemsShown = (container: HTMLElement) =>

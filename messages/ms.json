@@ -12459,9 +12459,7 @@
         "earningMappingHelp": "Kelayakan Penuh (Diberi Awal) memberikan kelayakan pada permulaan kitaran cuti — untuk Cuti Tahunan, pekerja yang menyertai pada pertengahan tahun masih dikreditkan hanya untuk bulan yang berbaki dalam tahun mereka menyertai, manakala Cuti Sakit dan Cuti Hospital dikreditkan sepenuhnya walau dalam bulan apa pun seseorang menyertai. Akruan Bulanan memperoleh satu perdua belas setiap bulan, dikreditkan pada hari yang anda pilih. Akruan Harian memperoleh kelayakan tahunan dalam bahagian harian sepanjang tahun cuti, kemudian menggunakan peraturan pembundaran jenis cuti tersebut. Akruan Tahunan mengkreditkan kelayakan setahun pada setiap ulang tahun penyertaan, setelah setahun perkhidmatan penuh dilengkapkan — tiada apa-apa dikreditkan sebelum ulang tahun pertama.",
         "earningOptionsLabel": "Maksud setiap kaedah perolehan",
         "earningHelp": "The earning method is a leave-TYPE setting: one choice here governs every entitlement row under this type, whatever the company or grade. Changing it takes effect on the next grant, accrual run or recalculation.",
-        "roundingMethodLabel": "Kaedah pembundaran",
         "roundingNone": "Tiada pembundaran (kekalkan nilai yang dikira)",
-        "roundingHelp": "Digunakan sebagai langkah terakhir, SELEPAS pengiraan kelayakan — peraturan perolehan itu sendiri tidak berubah. Angka yang dibundarkan itulah yang dikreditkan, jadi ia mengalir ke baki cuti, kelayakan YTD, pecahan kelayakan dan proses akruan. Ditetapkan berasingan bagi setiap jenis cuti.",
         "carryPolicyLabel": "Polisi bawa ke hadapan",
         "carryNone": "Tiada (tiada bawa ke hadapan)",
         "carryNoneDormant": "Bawa ke hadapan dimatikan, jadi tiada apa-apa dibawa ke tahun cuti berikutnya. Maksimum {days} hari yang ditetapkan sebelum ini dikekalkan tetapi tidak aktif — ia tidak memberi kesan kepada mana-mana baki, dan ia akan digunakan semula jika anda menghidupkan bawa ke hadapan.",
@@ -12499,6 +12497,10 @@
         "accrualDayLabel": "Day of month",
         "accrualDayHelp": "Leave is credited on this day of each month. In a month shorter than the day you pick, it is credited on that month's last day — so 31 credits on 28 February, and on 29 February in a leap year. No month is ever skipped.",
         "dailyRoundingWarning": "Daily Accrual applies your rounding rule to the running total, not to each day's slice, so a rule that rounds a decimal upward will credit a whole day from the employee's very first day. No rounding is the recommended pairing with Daily Accrual.",
+        "earnedToDateRoundingLine": "Diperoleh Sehingga Kini mengekalkan pembundarannya sendiri: {rule}",
+        "earnedToDateRoundingUp": "sentiasa dibundarkan ke atas ke hari penuh berikutnya",
+        "earnedToDateRoundingDown": "sentiasa dibundarkan ke bawah ke hari penuh sebelumnya",
+        "earnedToDateRoundingNearestHalf": "dibundarkan ke setengah hari terdekat",
         "annualLeaveSwitchLabel": "Ini Cuti Tahunan kami",
         "annualLeaveSwitchOnHelp": "Akruan Terperoleh berfungsi pada jenis cuti ini. Hanya satu jenis cuti aktif boleh menjadi Cuti Tahunan anda.",
         "annualLeaveSwitchOffHelp": "Hidupkan ini jika ini Cuti Tahunan anda. Akruan Terperoleh hanya berfungsi pada Cuti Tahunan, dan hanya satu jenis cuti aktif boleh menjadi Cuti Tahunan anda.",
@@ -12509,7 +12511,7 @@
         "earningEntitlementBasedNote": "{type} adalah berasaskan kelayakan. Hanya Cuti Tahunan boleh diperoleh melalui Akruan Terperoleh.",
         "earningStrandedNote": "{type} masih ditetapkan untuk memperoleh harinya melalui Akruan Terperoleh, tetapi Akruan Terperoleh hanya terpakai untuk Cuti Tahunan, jadi tiada larian yang menambah hari kepadanya. Tetapan ini dikekalkan seperti sedia ada apabila anda menyimpan. Untuk membetulkannya, tukar kaedah perolehan kepada {none}.",
         "entitlementRoundingMethodLabel": "Pembundaran kelayakan",
-        "entitlementRoundingHelp": "Digunakan pada lajur Kelayakan selepas pembahagian pro rata, bagi pekerja yang menyertai pertengahan tahun cuti. Ia tidak menjejaskan Diperoleh Sehingga Kini, yang mengekalkan pembundarannya sendiri di atas."
+        "entitlementRoundingHelp": "Digunakan selepas pembahagian pro rata pada Kelayakan yang dipaparkan bagi pekerja yang menyertai pertengahan tahun cuti, dan pada hari yang dikreditkan bagi cuti yang diberi awal (Kelayakan Penuh). Ia tidak mengubah cara Diperoleh Sehingga Kini dibundarkan bagi Akruan Bulanan, Harian atau Tahunan."
       },
       "conditionStep": {
         "criteria": "Kriteria",
