@@ -418,16 +418,19 @@ export async function movementImportCompaniesTx(tx:Tx,ctx:SessionContext):Promis
  * Board 0fa3eb53 — THE one place an Employee ID alone (a version 5 "New events" row) becomes an employment's company:
  * one bounded read of the employments with these codes in the companies the actor may import movements for
  * (`companyIds`, already narrowed to administered companies by movementImportCompaniesTx: no per-row access call). A code with no such
- * employment is `employee_company_unknown`; with more than one (the same code in two companies, or twice in one) it
- * is `employee_company_ambiguous` and the Correct existing events template, which names the Company ID, is the way
- * through. Kept in this single function so it can be pointed at the shared employee-code resolver (board a1412a3d)
- * without touching its callers.
+ * employment is `employee_company_unknown`; a code whose employments are in more than one company is
+ * `employee_company_ambiguous` and the Correct existing events template, which names the Company ID, is the way
+ * through. It counts COMPANIES, not employments: this only answers "which company", and subjectTx then decides which
+ * employment in that company the rows belong to. Today an Employee ID is unique in the tenant, so the two counts agree;
+ * once one person may keep an Employee ID across periods (board a1412a3d, migration 9690: Rehired, Keep existing
+ * Employee ID), counting employments would refuse every such rehired employee in a New events file. Kept in this single
+ * function so it can be pointed at the shared employee-code resolver (board a1412a3d) without touching its callers.
  */
 async function employeeCodeCompaniesTx(tx:Tx,ctx:SessionContext,codes:string[],companyIds:string[]):Promise<Map<string,{companyId:string}|{error:'employee_company_unknown'|'employee_company_ambiguous'}>>{
  const result=new Map<string,{companyId:string}|{error:'employee_company_unknown'|'employee_company_ambiguous'}>();
  if(!codes.length)return result;
  // One row per code (at most 50 codes, the file limit), whatever the number of employments behind it.
- const rows=companyIds.length?await tx.select({code:employment.employeeCode,count:sql<number>`count(*)::int`,companyId:sql<string>`min(${employment.companyId}::text)`}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),inArray(employment.employeeCode,codes),anyUuid(employment.companyId,companyIds))).groupBy(employment.employeeCode).limit(codes.length):[];
+ const rows=companyIds.length?await tx.select({code:employment.employeeCode,count:sql<number>`count(distinct ${employment.companyId})::int`,companyId:sql<string>`min(${employment.companyId}::text)`}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),inArray(employment.employeeCode,codes),anyUuid(employment.companyId,companyIds))).groupBy(employment.employeeCode).limit(codes.length):[];
  const byCode=new Map(rows.map(row=>[row.code,row]));
  for(const code of codes){
   const found=byCode.get(code);
